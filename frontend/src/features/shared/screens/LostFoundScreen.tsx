@@ -1,0 +1,571 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  SafeAreaView,
+  TouchableOpacity,
+  ScrollView,
+  TextInput,
+  ActivityIndicator,
+  Alert
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSelector, useDispatch } from 'react-redux';
+import { RootState } from '../../../state/store';
+import { router } from 'expo-router';
+import { useGetLostFoundItemsQuery, useClaimLostFoundItemMutation } from '../../../state/features/apiSlice';
+import { useTheme } from '../../../theme/ThemeContext';
+import type { AppTheme } from '../../../theme/theme';
+
+
+const FilterTab = ({
+  title,
+  isActive,
+  onPress
+}: {
+  title: string;
+  isActive: boolean;
+  onPress: () => void;
+}) => (
+  <TouchableOpacity
+    style={[styles.filterTab, isActive && styles.filterTabActive]}
+    onPress={onPress}
+  >
+    <Text style={[styles.filterTabText, isActive && styles.filterTabTextActive]}>
+      {title}
+    </Text>
+  </TouchableOpacity>
+);
+
+const ItemCard = ({
+  item,
+  onViewDetails,
+  onMarkReturned
+}: {
+  item: any;
+  onViewDetails: () => void;
+  onMarkReturned: () => void;
+}) => {
+  const statusConfig: Record<string, { color: string; bg: string; label: string }> = {
+    Escalated: { color: '#DC3545', bg: '#FFE5E5', label: 'Escalated' },
+    Awaiting: { color: '#856404', bg: '#FFF3CD', label: 'Awaiting' },
+    'High Value': { color: '#7C3AED', bg: '#EDE9FE', label: 'High Value' },
+    Returned: { color: '#16A34A', bg: '#D1FAE5', label: 'Returned' }
+  };
+
+  const config = statusConfig[item.status] || statusConfig.Awaiting;
+
+  return (
+    <View style={styles.itemCard}>
+      <View style={styles.itemHeader}>
+        <View style={styles.itemLeft}>
+          <View style={styles.itemIconContainer}>
+            <Ionicons name={item.iconName || 'help-circle-outline'} size={24} color="#7F8C8D" />
+          </View>
+          <View style={styles.itemInfo}>
+            <View style={styles.itemTitleRow}>
+              <Text style={styles.itemName}>{item.item_name || item.name}</Text>
+              <View style={[styles.statusBadge, { backgroundColor: config.bg }]}>
+                <Text style={[styles.statusText, { color: config.color }]}>
+                  {config.label}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.itemDescription}>{item.description || item.type}</Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.itemDetails}>
+        <View style={styles.detailRow}>
+          <Ionicons name="location" size={16} color="#7F8C8D" />
+          <Text style={styles.detailText}>Found: {item.address?.name || item.location_found || 'Unknown location'}</Text>
+        </View>
+        <View style={styles.detailRow}>
+          <Ionicons name="person" size={16} color="#7F8C8D" />
+          <Text style={styles.detailText}>Tagged by: {item.creator?.name || item.found_by || 'Unknown'}</Text>
+        </View>
+        <View style={styles.detailRow}>
+          <Ionicons name="time" size={16} color="#7F8C8D" />
+          <Text style={styles.detailText}>{item.created_at ? new Date(item.created_at).toLocaleString() : item.time || 'Unknown time'}</Text>
+        </View>
+        <View style={styles.detailRow}>
+          <Ionicons name="pricetag" size={16} color="#7F8C8D" />
+          <Text style={styles.detailText}>Item ID: {item.id}</Text>
+        </View>
+      </View>
+
+      <View style={styles.itemActions}>
+        <TouchableOpacity style={styles.viewDetailsButton} onPress={onViewDetails}>
+          <Text style={styles.viewDetailsButtonText}>View Details</Text>
+        </TouchableOpacity>
+        {item.status !== 'Escalated' && item.status !== 'Returned' && (
+          <TouchableOpacity style={styles.markReturnedButton} onPress={onMarkReturned}>
+            <Text style={styles.markReturnedButtonText}>Mark Returned</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    </View>
+  );
+};
+
+const LostFoundScreen = () => {
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const [activeFilter, setActiveFilter] = useState('All Items');
+  const [searchText, setSearchText] = useState('');
+  const dispatch = useDispatch();
+  const { user } = useSelector((state: RootState) => state.auth);
+
+  const filters = ['All Items', 'Awaiting', 'High Value', 'Returned'];
+
+  const { data: lostItems, isLoading, error } = useGetLostFoundItemsQuery();
+  const [claimItem] = useClaimLostFoundItemMutation();
+
+  const filteredItems = React.useMemo(() => {
+    if (!lostItems) return [];
+
+    let items = [...lostItems];
+
+    if (activeFilter !== 'All Items') {
+      const filterMap: Record<string, string[]> = {
+        Awaiting: ['pending', 'awaiting'],
+        'High Value': ['high value', 'valuable'],
+        Returned: ['returned', 'claimed']
+      };
+      const filterTerms = filterMap[activeFilter] || [];
+      items = items.filter(item =>
+        filterTerms.some(term =>
+          (item.status?.toLowerCase() || '').includes(term) ||
+          (item.description?.toLowerCase() || '').includes(term)
+        )
+      );
+    }
+
+    if (searchText) {
+      const search = searchText.toLowerCase();
+      items = items.filter(item =>
+        (item.item_name?.toLowerCase() || '').includes(search) ||
+        (item.description?.toLowerCase() || '').includes(search) ||
+        (item.address?.name?.toLowerCase() || '').includes(search)
+      );
+    }
+
+    return items;
+  }, [lostItems, activeFilter, searchText]);
+
+  const handleClaimItem = async (itemId: number) => {
+    try {
+      await claimItem(itemId).unwrap();
+      Alert.alert('Success', 'Item marked as returned successfully');
+    } catch (err) {
+      Alert.alert('Error', 'Failed to update item status');
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#3B82F6" />
+          <Text style={styles.loadingText}>Loading lost & found items...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.errorContainer}>
+          <Ionicons name="alert-circle-outline" size={48} color="#EF4444" />
+          <Text style={styles.errorText}>Failed to load items. Please try again.</Text>
+          <TouchableOpacity style={styles.retryButton} onPress={() => router.reload()}>
+            <Text style={styles.retryButtonText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.container}>
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+              <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+            </TouchableOpacity>
+            <View>
+              <Text style={styles.headerTitle}>Lost & Found</Text>
+              <Text style={styles.headerSubtitle}>Item registry & management</Text>
+            </View>
+          </View>
+          <View style={styles.headerIcons}>
+            <TouchableOpacity style={styles.headerIconButton} onPress={() => router.push('/(app)/lost_and_found/add')}>
+              <Ionicons name="add" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.headerIconButton} onPress={() => router.push('/(app)/notifications')}>
+              <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.statsBar}>
+          <View style={styles.statItem}>
+            <Text style={styles.statNumber}>{lostItems?.length || 0}</Text>
+            <Text style={styles.statLabel}>Total Items</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statItem}>
+            <Text style={styles.statNumber}>{lostItems?.filter((i: any) => i.status === 'pending').length || 0}</Text>
+            <Text style={styles.statLabel}>Pending</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.statItem}>
+            <Text style={styles.statNumber}>{lostItems?.filter((i: any) => i.status === 'returned').length || 0}</Text>
+            <Text style={styles.statLabel}>Returned</Text>
+          </View>
+        </View>
+
+        <View style={styles.filtersSection}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filtersContainer}>
+            {filters.map((filter) => (
+              <FilterTab
+                key={filter}
+                title={filter}
+                isActive={activeFilter === filter}
+                onPress={() => setActiveFilter(filter)}
+              />
+            ))}
+          </ScrollView>
+        </View>
+
+        <View style={styles.searchSection}>
+          <View style={styles.searchBar}>
+            <Ionicons name="search" size={20} color="#7F8C8D" style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search lost items..."
+              placeholderTextColor="#7F8C8D"
+              value={searchText}
+              onChangeText={setSearchText}
+            />
+          </View>
+        </View>
+
+        <View style={styles.itemsSection}>
+          {filteredItems.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Ionicons name="archive-outline" size={64} color="#9CA3AF" />
+              <Text style={styles.emptyTitle}>No items found</Text>
+              <Text style={styles.emptySubtitle}>
+                {searchText ? 'Try a different search term' : 'No items match the selected filter'}
+              </Text>
+            </View>
+          ) : (
+            filteredItems.map((item: any) => (
+              <ItemCard
+                key={item.id}
+                item={item}
+                onViewDetails={() => router.push({ pathname: '/(app)/lost_and_found/[id]', params: { id: item.id } } as any)}
+                onMarkReturned={() => handleClaimItem(item.id)}
+              />
+            ))
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const createStyles = (theme: AppTheme) => StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#2C3E50',
+  },
+  container: {
+    flexGrow: 1,
+    paddingBottom: 30,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#2C3E50',
+  },
+  loadingText: {
+    color: '#FFFFFF',
+    marginTop: 16,
+    fontSize: 16,
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#2C3E50',
+    padding: 20,
+  },
+  errorText: {
+    color: '#EF4444',
+    marginTop: 16,
+    fontSize: 16,
+    textAlign: 'center',
+  },
+  retryButton: {
+    marginTop: 20,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    backgroundColor: '#3B82F6',
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+  },
+  header: {
+    backgroundColor: '#2C3E50',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 20,
+  },
+  statsBar: {
+    flexDirection: 'row',
+    backgroundColor: '#3B82F6',
+    marginHorizontal: 20,
+    marginTop: -10,
+    borderRadius: 12,
+    padding: 16,
+    justifyContent: 'space-around',
+  },
+  statItem: {
+    alignItems: 'center',
+  },
+  statNumber: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+  },
+  statLabel: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.8)',
+  },
+  statDivider: {
+    width: 1,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#34495E',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: theme.colors.textSecondary,
+    marginTop: 2,
+  },
+  headerIcons: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  headerIconButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#34495E',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  filtersSection: {
+    backgroundColor: theme.colors.background,
+    paddingVertical: 20,
+  },
+  filtersContainer: {
+    paddingHorizontal: 20,
+  },
+  filterTab: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+    marginRight: 12,
+    backgroundColor: theme.colors.card,
+  },
+  filterTabActive: {
+    backgroundColor: '#4285F4',
+  },
+  filterTabText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#7F8C8D',
+  },
+  filterTabTextActive: {
+    color: '#FFFFFF',
+  },
+  searchSection: {
+    backgroundColor: theme.colors.background,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.card,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    height: 48,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  searchIcon: {
+    marginRight: 12,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: '#2C3E50',
+  },
+  itemsSection: {
+    backgroundColor: theme.colors.background,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: theme.colors.text,
+    marginTop: 16,
+  },
+  emptySubtitle: {
+    color: theme.colors.textSecondary,
+    marginTop: 8,
+  },
+  itemCard: {
+    backgroundColor: theme.colors.card,
+    padding: 20,
+    borderRadius: 12,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  itemHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
+  itemLeft: {
+    flexDirection: 'row',
+    flex: 1,
+  },
+  itemIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#F5F5F5',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  itemInfo: {
+    flex: 1,
+  },
+  itemTitleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  itemName: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#2C3E50',
+    flex: 1,
+  },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginLeft: 8,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  itemDescription: {
+    fontSize: 14,
+    color: '#7F8C8D',
+  },
+  itemDetails: {
+    marginBottom: 16,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  detailText: {
+    fontSize: 14,
+    color: '#7F8C8D',
+    marginLeft: 8,
+  },
+  itemActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  viewDetailsButton: {
+    backgroundColor: '#4285F4',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  viewDetailsButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  markReturnedButton: {
+    backgroundColor: '#4CAF50',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  markReturnedButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  highValueIndicator: {
+    marginLeft: 'auto',
+  },
+  highValueText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#DC3545',
+  },
+});
+
+export default LostFoundScreen;

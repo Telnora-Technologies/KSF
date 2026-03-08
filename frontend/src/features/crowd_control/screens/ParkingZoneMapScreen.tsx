@@ -1,0 +1,297 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  SafeAreaView,
+  TouchableOpacity,
+  ScrollView,
+  Image,
+  ActivityIndicator,
+  Alert
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../../state/store';
+import { User } from '../../../types';
+import { router } from 'expo-router';
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import {
+    useGetParkingZonesQuery,
+    useGetVehiclesQuery,
+    useAssignParkingZoneMutation,
+    useSetParkingZoneOpenMutation,
+    useUpdateParkingZoneCapacityMutation,
+    useGetUserInfoQuery
+} from '../../../state/features/apiSlice';
+import { useTheme } from '../../../theme/ThemeContext';
+import type { AppTheme } from '../../../theme/theme';
+
+
+const Header = ({ user }: { user: User | null }) => (
+    <View style={styles.header}>
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+            <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Parking Zone Map</Text>
+        <View style={styles.headerRight}>
+            <TouchableOpacity>
+                <Ionicons name="apps-outline" size={24} color="#FFFFFF" />
+            </TouchableOpacity>
+            <Image source={{ uri: user?.avatar }} style={styles.headerAvatar} />
+        </View>
+    </View>
+);
+
+const StatCard = ({ count, label, color, isLoading }: { count: string, label: string, color: string, isLoading?: boolean }) => (
+    <View style={[styles.statCard, { borderTopColor: color }]}>
+        {isLoading ? (
+            <ActivityIndicator size="small" color={color} />
+        ) : (
+            <Text style={styles.statCount}>{count}</Text>
+        )}
+        <Text style={styles.statLabel}>{label}</Text>
+    </View>
+);
+
+const PendingAssignmentCard = ({ item, onAssign, isAssigning }: { item: any, onAssign: (vehicleId: number) => void, isAssigning: boolean }) => (
+    <View style={[styles.pendingCard, { borderLeftColor: item.color }]}>
+        <View>
+            <Text style={styles.pendingTitle}>{item.title}</Text>
+            <Text style={styles.pendingSubtitle}>{item.subtitle}</Text>
+            <Text style={styles.pendingTime}>{item.time}</Text>
+        </View>
+        <TouchableOpacity style={styles.assignButton} onPress={() => onAssign(item.vehicleId)} disabled={isAssigning}>
+            {isAssigning ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.assignButtonText}>Assign</Text>}
+        </TouchableOpacity>
+    </View>
+);
+
+const ZoneManagementCard = ({ item, onPress, isLoading }: { item: any, onPress: (action: string) => void, isLoading?: boolean }) => (
+    <TouchableOpacity style={[styles.zoneActionCard, { backgroundColor: item.bgColor }]} onPress={() => onPress(item.action)} disabled={isLoading}>
+        {isLoading ? <ActivityIndicator size="small" color={item.color} /> : <Ionicons name={item.icon as any} size={28} color={item.color} />}
+        <Text style={[styles.zoneActionText, { color: item.color }]}>{item.title}</Text>
+    </TouchableOpacity>
+);
+
+const ParkingZoneMapScreen = () => {
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+    const { user } = useSelector((state: RootState) => state.auth);
+    const [selectedZoneId, setSelectedZoneId] = useState<number | null>(null);
+    const [actionLoading, setActionLoading] = useState<string | null>(null);
+    
+    const { data: parkingZonesData, isLoading: isLoadingZones, refetch: refetchZones } = useGetParkingZonesQuery();
+    const { data: vehiclesData, isLoading: isLoadingVehicles } = useGetVehiclesQuery();
+    const { data: userInfo } = useGetUserInfoQuery();
+    const [assignParkingZone, { isLoading: isAssigning }] = useAssignParkingZoneMutation();
+    const [setParkingZoneOpen] = useSetParkingZoneOpenMutation();
+    const [updateParkingZoneCapacity] = useUpdateParkingZoneCapacityMutation();
+
+    const userLocation = userInfo?.current_location;
+
+    const pendingAssignments = React.useMemo(() => {
+        if (!vehiclesData) return [];
+        return vehiclesData.slice(0, 5).map((vehicle, index) => ({
+            id: vehicle.id,
+            vehicleId: vehicle.id,
+            title: `${vehicle.plate_number} • ${vehicle.owner?.name || 'Unknown Owner'}`,
+            subtitle: 'Waiting for assignment',
+            time: `Entry: ${new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`,
+            color: '#F59E0B'
+        }));
+    }, [vehiclesData]);
+
+    const zoneActions = [
+        { title: 'Close Zone', icon: 'close-circle-outline', color: '#DC2626', bgColor: '#FEE2E2', action: 'close' },
+        { title: 'Open Zone', icon: 'checkmark-circle-outline', color: '#16A34A', bgColor: '#D1FAE5', action: 'open' },
+        { title: 'Generate QR', icon: 'qr-code-outline', color: '#7C3AED', bgColor: '#F3E8FF', action: 'qr' },
+        { title: 'Capacity Alert', icon: 'warning-outline', color: '#D97706', bgColor: '#FEF3C7', action: 'capacity' },
+    ];
+
+    const initialRegion = { 
+        latitude: userLocation?.latitude || 9.029, 
+        longitude: userLocation?.longitude || 38.76, 
+        latitudeDelta: 0.005, 
+        longitudeDelta: 0.005 
+    };
+
+    const parkingZones = React.useMemo(() => {
+        if (!parkingZonesData) return [];
+        const colors = ['#8B5CF6', '#3B82F6', '#10B981', '#F97316'];
+        return parkingZonesData.map((zone, index) => {
+            const color = colors[index % colors.length];
+            const zoneName = zone.name.toLowerCase().includes('vip') ? 'VIP' :
+                           zone.name.toLowerCase().includes('staff') ? 'Staff' :
+                           zone.name.toLowerCase().includes('general') ? 'General' : 'Delivery';
+            return {
+                id: zone.id,
+                lat: zone.location?.latitude || 9.029 + (index * 0.001),
+                lon: zone.location?.longitude || 38.760 + (index * 0.001),
+                title: zone.name,
+                description: `${zone.occupied || 0}/${zone.capacity || 10} spots filled`,
+                color,
+                occupied: zone.occupied || 0,
+                capacity: zone.capacity || 10,
+                zoneName,
+                isOpen: zone.is_open !== false
+            };
+        });
+    }, [parkingZonesData]);
+
+    const handleAssignVehicle = async (vehicleId: number) => {
+        const zoneId = selectedZoneId || parkingZones[0]?.id;
+        if (!zoneId) {
+            Alert.alert('Error', 'No parking zones available');
+            return;
+        }
+        try {
+            await assignParkingZone({ zone_id: zoneId, other_user_id: vehicleId }).unwrap();
+            Alert.alert('Success', 'Vehicle assigned to parking zone');
+            refetchZones();
+        } catch (err: any) {
+            Alert.alert('Error', err?.data?.message || 'Failed to assign vehicle');
+        }
+    };
+
+    const handleZoneAction = async (action: string) => {
+        const zoneId = selectedZoneId || parkingZones[0]?.id;
+        if (!zoneId) {
+            Alert.alert('Select Zone', 'Please select a parking zone first by tapping on the map marker', [{ text: 'OK' }]);
+            return;
+        }
+        setActionLoading(action);
+        try {
+            switch (action) {
+                case 'close':
+                    await setParkingZoneOpen({ zoneId, payload: { open: false } }).unwrap();
+                    Alert.alert('Success', 'Zone closed successfully');
+                    break;
+                case 'open':
+                    await setParkingZoneOpen({ zoneId, payload: { open: true } }).unwrap();
+                    Alert.alert('Success', 'Zone opened successfully');
+                    break;
+                case 'qr':
+                    Alert.alert('Generate QR', 'QR code generation feature coming soon');
+                    break;
+                case 'capacity':
+                    Alert.prompt('Update Capacity', 'Enter new capacity:', [
+                        { text: 'Cancel', style: 'cancel' },
+                        { text: 'Update', onPress: async (value) => {
+                            const newCapacity = parseInt(value || '0', 10);
+                            if (newCapacity > 0) {
+                                await updateParkingZoneCapacity({ zoneId, payload: { capacity: newCapacity } }).unwrap();
+                                Alert.alert('Success', 'Capacity updated');
+                                refetchZones();
+                            }
+                        }}
+                    ], 'plain-text', '', 'number-pad');
+                    break;
+            }
+            refetchZones();
+        } catch (err: any) {
+            Alert.alert('Error', err?.data?.message || 'Action failed');
+        } finally {
+            setActionLoading(null);
+        }
+    };
+
+    return (
+        <SafeAreaView style={styles.safeArea}>
+            <Header user={user} />
+            <ScrollView contentContainerStyle={styles.container}>
+                <View style={styles.statsContainer}>
+                    {isLoadingZones ? (
+                        <ActivityIndicator size="large" color="#3B82F6" style={{ flex: 1 }} />
+                    ) : parkingZones.length > 0 ? (
+                        parkingZones.slice(0, 4).map((zone) => <StatCard key={zone.id} count={`${zone.occupied}/${zone.capacity}`} label={zone.zoneName} color={zone.color} />)
+                    ) : (
+                        <Text style={{ flex: 1, textAlign: 'center', color: theme.colors.textSecondary }}>No parking zones available</Text>
+                    )}
+                </View>
+
+                <View style={styles.section}>
+                    <View style={styles.card}>
+                        <View style={styles.sectionHeader}>
+                            <Text style={styles.sectionTitle}>Interactive Venue Map</Text>
+                            <View style={{flexDirection: 'row', gap: 8}}>
+                                <TouchableOpacity style={styles.mapButtonSecondary}><Text style={styles.mapButtonSecondaryText}>Zoom</Text></TouchableOpacity>
+                                <TouchableOpacity style={styles.mapButtonPrimary} onPress={() => refetchZones()}><Text style={styles.mapButtonPrimaryText}>Refresh</Text></TouchableOpacity>
+                            </View>
+                        </View>
+                        {selectedZoneId && (
+                            <View style={styles.selectedZoneBanner}>
+                                <Text style={styles.selectedZoneText}>Selected: {parkingZones.find(z => z.id === selectedZoneId)?.title || 'Unknown'}</Text>
+                                <TouchableOpacity onPress={() => setSelectedZoneId(null)}><Ionicons name="close-circle" size={20} color="#3B82F6" /></TouchableOpacity>
+                            </View>
+                        )}
+                        <View style={styles.mapPlaceholder}>
+                            <MapView provider={PROVIDER_GOOGLE} style={styles.map} initialRegion={initialRegion} mapType="hybrid">
+                                {!isLoadingZones && parkingZones.map(zone => (
+                                    <Marker key={zone.id} coordinate={{ latitude: zone.lat, longitude: zone.lon }} title={zone.title} description={zone.description} pinColor={selectedZoneId === zone.id ? '#EF4444' : zone.color} onPress={() => setSelectedZoneId(zone.id)} />
+                                ))}
+                            </MapView>
+                        </View>
+                    </View>
+                </View>
+                
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Pending Vehicle Assignments</Text>
+                    <View style={styles.card}>
+                        {isLoadingVehicles ? (
+                            <ActivityIndicator size="large" color="#3B82F6" style={{ padding: 20 }} />
+                        ) : pendingAssignments.length > 0 ? (
+                            pendingAssignments.map((item) => <PendingAssignmentCard key={item.id} item={item} onAssign={handleAssignVehicle} isAssigning={isAssigning} />)
+                        ) : (
+                            <Text style={{ textAlign: 'center', color: theme.colors.textSecondary, padding: 16 }}>No pending assignments</Text>
+                        )}
+                    </View>
+                </View>
+
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Zone Management</Text>
+                    <View style={styles.zoneActionsGrid}>
+                        {zoneActions.map((item, index) => <ZoneManagementCard key={index} item={item} onPress={handleZoneAction} isLoading={actionLoading === item.action} />)}
+                    </View>
+                </View>
+            </ScrollView>
+        </SafeAreaView>
+    );
+};
+
+const createStyles = (theme: AppTheme) => StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: theme.colors.background },
+  container: { backgroundColor: theme.colors.background, paddingBottom: 30 },
+  header: { backgroundColor: theme.colors.background, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'space-between' },
+  backButton: { padding: 8 },
+  headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#FFFFFF' },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  headerAvatar: { width: 40, height: 40, borderRadius: 20 },
+  statsContainer: { flexDirection: 'row', gap: 12, padding: 16 },
+  statCard: { flex: 1, backgroundColor: theme.colors.card, padding: 16, borderRadius: 12, borderTopWidth: 4 },
+  statCount: { fontSize: 24, fontWeight: 'bold', color: theme.colors.text },
+  statLabel: { color: theme.colors.textSecondary, marginTop: 2 },
+  section: { marginTop: 0, paddingHorizontal: 16 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  sectionTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.text, marginBottom: 12 },
+  card: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 16 },
+  mapButtonSecondary: { backgroundColor: theme.colors.card, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
+  mapButtonSecondaryText: { color: theme.colors.text, fontWeight: '600' },
+  mapButtonPrimary: { backgroundColor: '#3B82F6', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
+  mapButtonPrimaryText: { color: '#FFFFFF', fontWeight: '600' },
+  selectedZoneBanner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#DBEAFE', padding: 8, borderRadius: 8, marginBottom: 8 },
+  selectedZoneText: { color: '#1E40AF', fontWeight: '600' },
+  mapPlaceholder: { height: 200, borderRadius: 8, overflow: 'hidden' },
+  map: { ...StyleSheet.absoluteFillObject },
+  pendingCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#FAFAFA', borderRadius: 8, padding: 12, marginBottom: 8, borderLeftWidth: 4 },
+  pendingTitle: { fontWeight: 'bold', color: theme.colors.text },
+  pendingSubtitle: { color: theme.colors.textSecondary, marginVertical: 2 },
+  pendingTime: { fontSize: 12, color: theme.colors.textSecondary },
+  assignButton: { backgroundColor: '#3B82F6', paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8 },
+  assignButtonText: { color: '#FFFFFF', fontWeight: 'bold' },
+  zoneActionsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  zoneActionCard: { width: '48%', borderRadius: 12, padding: 20, alignItems: 'center', marginBottom: 12, gap: 8 },
+  zoneActionText: { fontSize: 14, fontWeight: 'bold' },
+});
+
+export default ParkingZoneMapScreen;

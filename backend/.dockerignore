@@ -1,0 +1,8 @@
+.git
+.gitignore
+logs
+*.log
+#.env
+*.md
+test/
+scripts/

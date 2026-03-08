@@ -1,0 +1,438 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal,
+  ActivityIndicator, Alert, Platform, FlatList, TextInput,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import type { Operation } from '../../../api/data';
+import { apiGetAllOperations, apiGetAllUsers } from '../../../api';
+import { User } from '../../../types';
+import { useTheme } from '../../../theme/ThemeContext';
+import type { AppTheme } from '../../../theme/theme';
+
+// ─── Special role definitions ────────────────────────────────────────────────
+const SPECIAL_ROLES = [
+  { id: 'qrf', label: 'QRF', fullName: 'Quick Reaction Force', icon: 'flash-outline' as const, color: '#EF4444', description: 'Rapid response unit for critical incidents' },
+  { id: 'medical', label: 'Medical', fullName: 'Medical Response Team', icon: 'medkit-outline' as const, color: '#10B981', description: 'First aid and medical emergency response' },
+  { id: 'k9', label: 'K9 Unit', fullName: 'Canine Deployment', icon: 'paw-outline' as const, color: '#F59E0B', description: 'Search and detection canine units' },
+  { id: 'vip_detail', label: 'VIP Detail', fullName: 'VIP Protection Officers', icon: 'star-outline' as const, color: '#8B5CF6', description: 'Close protection for VIPs and dignitaries' },
+  { id: 'intel', label: 'Intelligence', fullName: 'Intelligence & Surveillance', icon: 'eye-outline' as const, color: '#06B6D4', description: 'On-ground intelligence and monitoring' },
+  { id: 'crowd', label: 'Crowd Control', fullName: 'Crowd Control Team', icon: 'people-outline' as const, color: '#F97316', description: 'Crowd management and barrier control' },
+  { id: 'comms', label: 'Comms Officer', fullName: 'Communications Coordinator', icon: 'radio-outline' as const, color: '#3B82F6', description: 'Radio and communications management' },
+  { id: 'logistics', label: 'Logistics', fullName: 'Logistics Coordinator', icon: 'cube-outline' as const, color: '#84CC16', description: 'Equipment and supply chain management' },
+] as const;
+
+type SpecialRoleId = typeof SPECIAL_ROLES[number]['id'];
+
+interface RoleAssignment {
+  roleId: SpecialRoleId;
+  userId: string;
+  userName: string;
+  operationId: string;
+  operationTitle: string;
+  assignedAt: string;
+}
+
+// ─── Assignment Card ──────────────────────────────────────────────────────────
+const AssignmentCard = ({
+  assignment, onRemove, theme,
+}: { assignment: RoleAssignment; onRemove: (a: RoleAssignment) => void; theme: AppTheme }) => {
+  const s = useMemo(() => createStyles(theme), [theme]);
+  const role = SPECIAL_ROLES.find(r => r.id === assignment.roleId)!;
+  return (
+    <View style={[s.assignCard, { borderLeftColor: role.color }]}>
+      <View style={[s.assignIcon, { backgroundColor: `${role.color}20` }]}>
+        <Ionicons name={role.icon} size={18} color={role.color} />
+      </View>
+      <View style={{ flex: 1, marginLeft: 12 }}>
+        <Text style={s.assignRoleName}>{role.fullName}</Text>
+        <Text style={s.assignUserName}>{assignment.userName}</Text>
+        <Text style={s.assignOpName} numberOfLines={1}>↳ {assignment.operationTitle}</Text>
+      </View>
+      <TouchableOpacity onPress={() => onRemove(assignment)} style={s.removeBtn}>
+        <Ionicons name="close-circle" size={20} color={theme.colors.error} />
+      </TouchableOpacity>
+    </View>
+  );
+};
+
+// ─── Main Screen ─────────────────────────────────────────────────────────────
+export default function SpecialRolesScreen() {
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+
+  const [users, setUsers] = useState<User[]>([]);
+  const [operations, setOperations] = useState<Operation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [assignments, setAssignments] = useState<RoleAssignment[]>([]);
+  const [showAssignModal, setShowAssignModal] = useState(false);
+
+  // Assign modal state
+  const [selRole, setSelRole] = useState<SpecialRoleId | null>(null);
+  const [selUser, setSelUser] = useState<User | null>(null);
+  const [selOp, setSelOp] = useState<Operation | null>(null);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [search, setSearch] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [rawUsers, ops] = await Promise.all([
+        apiGetAllUsers(),
+        apiGetAllOperations(),
+      ]);
+      setUsers(rawUsers);
+      setOperations(ops);
+    } catch {
+      Alert.alert('Error', 'Failed to load data.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const filteredUsers = useMemo(() => {
+    if (!search.trim()) return users;
+    const q = search.toLowerCase();
+    return users.filter(u => u.name.toLowerCase().includes(q));
+  }, [users, search]);
+
+  const handleConfirmAssign = () => {
+    if (!selRole || !selUser || !selOp) {
+      Alert.alert('Incomplete', 'Please complete all steps.');
+      return;
+    }
+    const newAssignment: RoleAssignment = {
+      roleId: selRole,
+      userId: selUser.id,
+      userName: selUser.name,
+      operationId: selOp.id,
+      operationTitle: selOp.title,
+      assignedAt: new Date().toISOString(),
+    };
+    setAssignments(prev => [...prev, newAssignment]);
+    setShowAssignModal(false);
+    resetModal();
+    Alert.alert('Assigned', `${selUser.name} assigned as ${SPECIAL_ROLES.find(r => r.id === selRole)?.fullName} for ${selOp.title}.`);
+  };
+
+  const resetModal = () => {
+    setSelRole(null);
+    setSelUser(null);
+    setSelOp(null);
+    setStep(1);
+    setSearch('');
+  };
+
+  const handleRemove = (a: RoleAssignment) => {
+    Alert.alert('Remove Assignment', `Remove ${a.userName} from ${SPECIAL_ROLES.find(r => r.id === a.roleId)?.fullName}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => setAssignments(prev => prev.filter(x => !(x.userId === a.userId && x.roleId === a.roleId && x.operationId === a.operationId))) },
+    ]);
+  };
+
+  const roleStats = useMemo(() => {
+    const counts: Record<string, number> = {};
+    assignments.forEach(a => { counts[a.roleId] = (counts[a.roleId] || 0) + 1; });
+    return counts;
+  }, [assignments]);
+
+  return (
+    <SafeAreaView style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
+        </TouchableOpacity>
+        <View style={{ flex: 1, marginLeft: 12 }}>
+          <Text style={styles.title}>Special Roles</Text>
+          <Text style={styles.subtitle}>QRF, Medical, Intel & specialist assignments</Text>
+        </View>
+        <TouchableOpacity
+          style={styles.addBtn}
+          onPress={() => { setShowAssignModal(true); setStep(1); }}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="add" size={20} color="#fff" />
+          <Text style={styles.addBtnText}>Assign</Text>
+        </TouchableOpacity>
+      </View>
+
+      {loading ? (
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text style={styles.loadingText}>Loading data…</Text>
+        </View>
+      ) : (
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+
+          {/* Role overview grid */}
+          <Text style={styles.sectionTitle}>Role Overview</Text>
+          <View style={styles.roleGrid}>
+            {SPECIAL_ROLES.map(role => (
+              <View key={role.id} style={[styles.roleChip, { borderColor: role.color }]}>
+                <View style={[styles.roleChipIcon, { backgroundColor: `${role.color}20` }]}>
+                  <Ionicons name={role.icon} size={14} color={role.color} />
+                </View>
+                <Text style={styles.roleChipLabel}>{role.label}</Text>
+                <Text style={[styles.roleChipCount, { color: role.color }]}>{roleStats[role.id] || 0}</Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Current assignments */}
+          <Text style={styles.sectionTitle}>
+            Active Assignments · {assignments.length}
+          </Text>
+          {assignments.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Ionicons name="shield-outline" size={36} color={theme.colors.textSecondary} />
+              <Text style={styles.emptyTitle}>No special role assignments yet</Text>
+              <Text style={styles.emptySub}>Tap "Assign" to assign personnel to specialist roles for an operation.</Text>
+            </View>
+          ) : (
+            assignments.map((a, i) => (
+              <AssignmentCard key={i} assignment={a} onRemove={handleRemove} theme={theme} />
+            ))
+          )}
+        </ScrollView>
+      )}
+
+      {/* Assignment modal */}
+      <Modal visible={showAssignModal} animationType="slide" onRequestClose={() => setShowAssignModal(false)}>
+        <SafeAreaView style={styles.modalSafe}>
+          {/* Modal header */}
+          <View style={styles.modalHeader}>
+            <TouchableOpacity onPress={() => { setShowAssignModal(false); resetModal(); }}>
+              <Ionicons name="close" size={22} color={theme.colors.text} />
+            </TouchableOpacity>
+            <Text style={styles.modalTitle}>
+              {step === 1 ? 'Select Role' : step === 2 ? 'Select Personnel' : 'Select Operation'}
+            </Text>
+            <Text style={styles.modalStep}>Step {step}/3</Text>
+          </View>
+
+          {/* Step progress */}
+          <View style={styles.stepBar}>
+            {[1, 2, 3].map(s => (
+              <View key={s} style={[styles.stepDot, step >= s && styles.stepDotActive]} />
+            ))}
+          </View>
+
+          {/* Step 1: Choose role */}
+          {step === 1 && (
+            <ScrollView contentContainerStyle={styles.modalContent}>
+              <Text style={styles.modalInstruction}>Choose the special role for this assignment:</Text>
+              {SPECIAL_ROLES.map(role => (
+                <TouchableOpacity
+                  key={role.id}
+                  style={[styles.roleRow, selRole === role.id && styles.roleRowSelected]}
+                  onPress={() => { setSelRole(role.id); setStep(2); }}
+                  activeOpacity={0.8}
+                >
+                  <View style={[styles.roleRowIcon, { backgroundColor: `${role.color}20` }]}>
+                    <Ionicons name={role.icon} size={20} color={role.color} />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={styles.roleRowName}>{role.fullName}</Text>
+                    <Text style={styles.roleRowDesc}>{role.description}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
+
+          {/* Step 2: Choose user */}
+          {step === 2 && (
+            <>
+              <View style={styles.modalSearchBar}>
+                <Ionicons name="search" size={15} color={theme.colors.textSecondary} />
+                <TextInput
+                  style={styles.modalSearchInput}
+                  placeholder="Search personnel…"
+                  placeholderTextColor={theme.colors.textSecondary}
+                  value={search}
+                  onChangeText={setSearch}
+                />
+              </View>
+              <FlatList
+                data={filteredUsers}
+                keyExtractor={item => item.id}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={[styles.roleRow, selUser?.id === item.id && styles.roleRowSelected]}
+                    onPress={() => { setSelUser(item); setStep(3); }}
+                    activeOpacity={0.8}
+                  >
+                    <View style={[styles.roleRowIcon, { backgroundColor: `${theme.colors.primary}15` }]}>
+                      <Ionicons name="person" size={18} color={theme.colors.primary} />
+                    </View>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={styles.roleRowName}>{item.name}</Text>
+                      <Text style={styles.roleRowDesc}>{(item as any).role || 'Personnel'}</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+                  </TouchableOpacity>
+                )}
+                contentContainerStyle={{ paddingBottom: 40 }}
+                ListEmptyComponent={<View style={{ padding: 32, alignItems: 'center' }}><Text style={{ color: theme.colors.textSecondary }}>No personnel found</Text></View>}
+              />
+            </>
+          )}
+
+          {/* Step 3: Choose operation */}
+          {step === 3 && (
+            <>
+              <View style={styles.selectionSummary}>
+                <View style={styles.selSumItem}>
+                  <Ionicons name={SPECIAL_ROLES.find(r => r.id === selRole)?.icon || 'star'} size={14} color={theme.colors.primary} />
+                  <Text style={styles.selSumText}>{SPECIAL_ROLES.find(r => r.id === selRole)?.fullName}</Text>
+                </View>
+                <View style={styles.selSumItem}>
+                  <Ionicons name="person" size={14} color={theme.colors.primary} />
+                  <Text style={styles.selSumText}>{selUser?.name}</Text>
+                </View>
+              </View>
+              <FlatList
+                data={operations}
+                keyExtractor={item => item.id}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={[styles.roleRow, selOp?.id === item.id && styles.roleRowSelected]}
+                    onPress={() => setSelOp(item)}
+                    activeOpacity={0.8}
+                  >
+                    <View style={[styles.roleRowIcon, { backgroundColor: `${theme.colors.success}15` }]}>
+                      <Ionicons name="layers" size={18} color={theme.colors.success} />
+                    </View>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={styles.roleRowName}>{item.title}</Text>
+                      <Text style={styles.roleRowDesc}>OP-{item.id} · {item.status}</Text>
+                    </View>
+                    {selOp?.id === item.id && <Ionicons name="checkmark-circle" size={20} color={theme.colors.success} />}
+                  </TouchableOpacity>
+                )}
+                contentContainerStyle={{ paddingBottom: 100 }}
+              />
+              {selOp && (
+                <View style={styles.confirmFooter}>
+                  <TouchableOpacity style={styles.confirmBtn} onPress={handleConfirmAssign} activeOpacity={0.85}>
+                    <Ionicons name="checkmark-circle" size={18} color="#fff" />
+                    <Text style={styles.confirmBtnText}>Confirm Assignment</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </>
+          )}
+        </SafeAreaView>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const createStyles = (theme: AppTheme) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: theme.colors.background },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 },
+  backBtn: { padding: 6 },
+  title: { fontSize: 22, fontWeight: '800', color: theme.colors.text, letterSpacing: -0.4 },
+  subtitle: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 },
+  addBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    backgroundColor: theme.colors.primary, borderRadius: 10,
+    paddingHorizontal: 12, paddingVertical: 8,
+    ...Platform.select({ ios: { shadowColor: theme.colors.primary, shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } }, android: { elevation: 4 } }),
+  },
+  addBtnText: { fontSize: 13, fontWeight: '700', color: '#fff' },
+
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  loadingText: { marginTop: 12, fontSize: 14, color: theme.colors.textSecondary },
+
+  scroll: { flex: 1 },
+  scrollContent: { paddingHorizontal: 16, paddingBottom: 32 },
+  sectionTitle: {
+    fontSize: 13, fontWeight: '700', color: theme.colors.text,
+    textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 12, marginTop: 4,
+  },
+
+  roleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
+  roleChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 8,
+    borderRadius: 10, borderWidth: 1.5, backgroundColor: theme.colors.card,
+  },
+  roleChipIcon: { width: 26, height: 26, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  roleChipLabel: { fontSize: 12, fontWeight: '700', color: theme.colors.text },
+  roleChipCount: { fontSize: 16, fontWeight: '800', marginLeft: 4 },
+
+  assignCard: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.card,
+    borderRadius: 12, padding: 14, marginBottom: 10,
+    borderLeftWidth: 3, borderWidth: 1, borderColor: theme.colors.border,
+  },
+  assignIcon: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  assignRoleName: { fontSize: 13, fontWeight: '700', color: theme.colors.text },
+  assignUserName: { fontSize: 14, fontWeight: '800', color: theme.colors.primary, marginTop: 2 },
+  assignOpName: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
+  removeBtn: { padding: 4 },
+
+  emptyCard: {
+    alignItems: 'center', paddingVertical: 48, paddingHorizontal: 32,
+    backgroundColor: theme.colors.card, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, gap: 10,
+  },
+  emptyTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.text },
+  emptySub: { fontSize: 13, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20 },
+
+  // Modal
+  modalSafe: { flex: 1, backgroundColor: theme.colors.background },
+  modalHeader: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 16, paddingVertical: 14,
+    borderBottomWidth: 1, borderBottomColor: theme.colors.border,
+  },
+  modalTitle: { fontSize: 17, fontWeight: '800', color: theme.colors.text },
+  modalStep: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary },
+  stepBar: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12, justifyContent: 'center' },
+  stepDot: { width: 32, height: 4, borderRadius: 2, backgroundColor: `${theme.colors.textSecondary}30` },
+  stepDotActive: { backgroundColor: theme.colors.primary },
+  modalContent: { padding: 16 },
+  modalInstruction: { fontSize: 14, color: theme.colors.textSecondary, marginBottom: 14 },
+  modalSearchBar: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: theme.colors.card, borderRadius: 12,
+    margin: 16, paddingHorizontal: 14, paddingVertical: Platform.OS === 'ios' ? 11 : 8,
+    borderWidth: 1, borderColor: theme.colors.border,
+  },
+  modalSearchInput: { flex: 1, fontSize: 14, color: theme.colors.text },
+
+  roleRow: {
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14,
+    borderBottomWidth: 1, borderBottomColor: theme.colors.border,
+  },
+  roleRowSelected: { backgroundColor: `${theme.colors.primary}08` },
+  roleRowIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  roleRowName: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
+  roleRowDesc: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
+
+  selectionSummary: {
+    flexDirection: 'row', gap: 10, padding: 12, margin: 12,
+    backgroundColor: `${theme.colors.primary}08`,
+    borderRadius: 10, borderWidth: 1, borderColor: `${theme.colors.primary}20`,
+  },
+  selSumItem: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
+  selSumText: { fontSize: 13, fontWeight: '600', color: theme.colors.text },
+
+  confirmFooter: {
+    position: 'absolute', bottom: 0, left: 0, right: 0,
+    padding: 16, backgroundColor: theme.colors.card,
+    borderTopWidth: 1, borderTopColor: theme.colors.border,
+  },
+  confirmBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    paddingVertical: 14, borderRadius: 12, backgroundColor: theme.colors.primary,
+    ...Platform.select({ ios: { shadowColor: theme.colors.primary, shadowOpacity: 0.4, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } }, android: { elevation: 6 } }),
+  },
+  confirmBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+});

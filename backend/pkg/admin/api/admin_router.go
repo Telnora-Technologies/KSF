@@ -1,0 +1,29 @@
+package api
+
+import (
+	"github.com/gorilla/mux"
+	userhandler "github.com/ksf-service/pkg/users/api"
+	req "github.com/ksf-service/utils/http"
+)
+
+// AdminHandler handles routing
+func Router(router *mux.Router) {
+	baseRoute := router.PathPrefix("/api/v1/admin").Subrouter()
+
+	// add auth middleware
+	baseRoute.Use(req.AuthMiddlewareAdmin)
+	baseRoute.HandleFunc("/roles", userhandler.GetAllRoles).Methods("GET")
+	baseRoute.HandleFunc("/register", AdminRegisterUser).Methods("POST")
+	baseRoute.HandleFunc("/other-user", AdminCreateOtherUser).Methods("POST")
+	baseRoute.HandleFunc("/other-user", AdminGetAllOtherUsers).Methods("GET")
+	baseRoute.HandleFunc("/other-user/{user_id}", AdminEditOtherUser).Methods("PATCH")
+	baseRoute.HandleFunc("/other-user/upload", AdminuploadHandler).Methods("POST")
+	baseRoute.HandleFunc("/audit-logs/{user_id}", AdminGetAuditLogsForUser).Methods("GET")
+	baseRoute.HandleFunc("/analytics", AdminAnalytics).Methods("GET")
+
+	// User endpoints accessible by both Admin and Gideon roles
+	userRoute := router.PathPrefix("/api/v1/admin").Subrouter()
+	userRoute.Use(req.AuthMiddlewareAdminOrGideonOrUnitHead)
+	userRoute.HandleFunc("/user/{user_id}", AdminGetUser).Methods("GET")
+	userRoute.HandleFunc("/users", AdminGetAllUsers).Methods("GET")
+}

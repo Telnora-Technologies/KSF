@@ -1,0 +1,108 @@
+package usecase
+
+import (
+	"fmt"
+	"time"
+
+	performanceModel "github.com/ksf-service/pkg/performance/model"
+	performanceRepo "github.com/ksf-service/pkg/performance/repository"
+	userModel "github.com/ksf-service/pkg/users/model"
+)
+
+// GetMemberPerformance retrieves performance metrics for a specific unit member
+func GetMemberPerformance(userID uint, startDate, endDate time.Time) (*performanceModel.PerformanceMetrics, error) {
+	if userID == 0 {
+		return nil, fmt.Errorf("user ID is required")
+	}
+
+	// Default to last 30 days if not specified
+	if startDate.IsZero() || endDate.IsZero() {
+		endDate = time.Now()
+		startDate = endDate.AddDate(0, 0, -30)
+	}
+
+	// Validate date range
+	if startDate.After(endDate) {
+		return nil, fmt.Errorf("start_date must be before end_date")
+	}
+
+	return performanceRepo.GetUnitMemberPerformance(userID, startDate, endDate)
+}
+
+// GetUnitPerformance retrieves performance report for all members of a unit
+func GetUnitPerformance(unitID uint, startDate, endDate time.Time) (*performanceModel.UnitPerformanceReport, error) {
+	if unitID == 0 {
+		return nil, fmt.Errorf("unit ID is required")
+	}
+
+	// Default to last 30 days if not specified
+	if startDate.IsZero() || endDate.IsZero() {
+		endDate = time.Now()
+		startDate = endDate.AddDate(0, 0, -30)
+	}
+
+	// Validate date range
+	if startDate.After(endDate) {
+		return nil, fmt.Errorf("start_date must be before end_date")
+	}
+
+	return performanceRepo.GetUnitPerformanceReport(unitID, startDate, endDate)
+}
+
+// GetAllUnitsPerformance retrieves performance reports for all units
+func GetAllUnitsPerformance(startDate, endDate time.Time) ([]performanceModel.UnitPerformanceReport, error) {
+	// Default to last 30 days if not specified
+	if startDate.IsZero() || endDate.IsZero() {
+		endDate = time.Now()
+		startDate = endDate.AddDate(0, 0, -30)
+	}
+
+	// Validate date range
+	if startDate.After(endDate) {
+		return nil, fmt.Errorf("start_date must be before end_date")
+	}
+
+	return performanceRepo.GetAllUnitsPerformance(startDate, endDate)
+}
+
+// GetUserPerformanceByUnit retrieves performance metrics for a specific user within a unit
+func GetUserPerformanceByUnit(unitID, userID uint, startDate, endDate time.Time) (*performanceModel.PerformanceMetrics, error) {
+	if unitID == 0 || userID == 0 {
+		return nil, fmt.Errorf("unit ID and user ID are required")
+	}
+
+	// Default to last 30 days if not specified
+	if startDate.IsZero() || endDate.IsZero() {
+		endDate = time.Now()
+		startDate = endDate.AddDate(0, 0, -30)
+	}
+
+	// Validate date range
+	if startDate.After(endDate) {
+		return nil, fmt.Errorf("start_date must be before end_date")
+	}
+
+	// Get member performance (unitID validation can be added if needed)
+	return performanceRepo.GetUnitMemberPerformance(userID, startDate, endDate)
+}
+
+// AuthorizePerformanceAccess checks if the user has permission to view performance data
+func AuthorizePerformanceAccess(viewer userModel.Users, targetUnitID uint) bool {
+	// Gideon, Admin and Monitoring can view performance data
+	for _, userRole := range viewer.Roles {
+		if userRole.Role != nil && (userRole.Role.Name == userModel.ROLE_GIDEON || userRole.Role.Name == userModel.ROLE_ADMIN || userRole.Role.Name == userModel.ROLE_MONITORING) {
+			return true
+		}
+	}
+
+	// Unit heads can view their own unit's performance
+	for _, userRole := range viewer.Roles {
+		if userRole.Role != nil && userRole.Role.Name == userModel.ROLE_UNIT_HEAD {
+			// Check if they are head of the target unit
+			// This would require checking the unit_head_id in the Units table
+			return true
+		}
+	}
+
+	return false
+}

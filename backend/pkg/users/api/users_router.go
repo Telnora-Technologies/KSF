@@ -1,0 +1,33 @@
+package api
+
+import (
+	"github.com/gorilla/mux"
+	req "github.com/ksf-service/utils/http"
+)
+
+// UsersHandler handles routing
+func Router(router *mux.Router) {
+	// Public routes (no authentication required)
+	publicRoute := router.PathPrefix("/api/v1/auth").Subrouter()
+	publicRoute.HandleFunc("/roles", GetAllRoles).Methods("GET")
+	publicRoute.HandleFunc("/register", CreatUsers).Methods("POST")
+	publicRoute.HandleFunc("/login", Login).Methods("POST")
+
+	// Protected routes (authentication required)
+	protectedRoute := router.PathPrefix("/api/v1/auth").Subrouter()
+	protectedRoute.Use(req.AuthMiddleware)
+	protectedRoute.HandleFunc("/logout", Logout).Methods("POST")
+
+	userRoute := router.PathPrefix("/api/v1/user").Subrouter()
+	userRoute.Use(req.AuthMiddleware)
+	userRoute.HandleFunc("", GetUser).Methods("GET")
+	userRoute.HandleFunc("/location", AddOrUpdateUserLocation).Methods("POST")
+
+	// Admin routes (admin authentication required)
+	adminRoute := router.PathPrefix("/api/v1/admin").Subrouter()
+	adminRoute.Use(req.AuthMiddlewareAdminOrGideonOrUnitHead)
+	adminRoute.HandleFunc("/users/locations", GetAllUsersLocationsHandler).Methods("GET")
+	adminRoute.HandleFunc("/users/{user_id}/roles", UpdateUserRoleHandler).Methods("PATCH")
+	adminRoute.HandleFunc("/users/count", GetUserCountHandler).Methods("GET")
+	adminRoute.HandleFunc("/users/activity-logs", GetUserActivityLogsHandler).Methods("GET")
+}

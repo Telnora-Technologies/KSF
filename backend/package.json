@@ -1,0 +1,11 @@
+{
+  "name": "ksf-backend",
+  "private": true,
+  "scripts": {
+    "dev": "nodemon --watch . --ext go --exec \"go run main.go\""
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.0"
+  }
+}
+

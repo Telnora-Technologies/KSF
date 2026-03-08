@@ -1,0 +1,508 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  TextInput,
+  Alert,
+  ActivityIndicator,
+  Modal,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, router } from 'expo-router';
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import {
+  useGetQRFAssignedIncidentsQuery,
+  useAcceptIncidentMutation,
+  useMarkEnRouteMutation,
+  useMarkOnSceneMutation,
+  useCloseIncidentMutation,
+  useAddIncidentNoteMutation,
+} from '../../../state/features/apiSlice';
+import { useAppTheme } from '../../../theme/useAppTheme';
+import { Incident, QRFStatus, ResolutionType } from '../../../types';
+
+import { ScreenContainer } from '../../shared/components/ScreenContainer';
+import { StatusBadge } from '../../shared/components/StatusBadge';
+
+const QRFIncidentDetailScreen = () => {
+  const theme = useAppTheme();
+  const styles = createStyles(theme);
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const incidentId = parseInt(id || '0', 10);
+
+  const { data: incidents } = useGetQRFAssignedIncidentsQuery();
+  const [acceptIncident, { isLoading: accepting }] = useAcceptIncidentMutation();
+  const [markEnRoute, { isLoading: enRouting }] = useMarkEnRouteMutation();
+  const [markOnScene, { isLoading: onScening }] = useMarkOnSceneMutation();
+  const [closeIncident, { isLoading: closing }] = useCloseIncidentMutation();
+  const [addNote, { isLoading: addingNote }] = useAddIncidentNoteMutation();
+
+  const incident = incidents?.find(i => i.id === incidentId);
+
+  const [noteText, setNoteText] = useState('');
+  const [showCloseModal, setShowCloseModal] = useState(false);
+  const [resolutionType, setResolutionType] = useState<ResolutionType>('');
+  const [actionTaken, setActionTaken] = useState('');
+  const [outcome, setOutcome] = useState('');
+  const [closeNotes, setCloseNotes] = useState('');
+
+  const getSeverityColor = (severity?: string) => {
+    switch (severity?.toLowerCase()) {
+      case 'critical': return '#EF4444';
+      case 'moderate': return '#F59E0B';
+      case 'minor': return '#10B981';
+      default: return '#6B7280';
+    }
+  };
+
+  const getQRFStatusColor = (status?: string) => {
+    switch (status) {
+      case 'Pending': return '#6B7280';
+      case 'Accepted': return '#3B82F6';
+      case 'EnRoute': return '#F59E0B';
+      case 'OnScene': return '#EF4444';
+      case 'Completed': return '#10B981';
+      default: return '#6B7280';
+    }
+  };
+
+  const formatDateTime = (dateString?: string) => {
+    if (!dateString) return 'N/A';
+    const date = new Date(dateString);
+    return date.toLocaleString('en-US', {
+      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+  };
+
+  const handleAccept = async () => {
+    try {
+      await acceptIncident(incidentId).unwrap();
+      Alert.alert('Success', 'Incident accepted');
+    } catch (error) {
+      Alert.alert('Error', 'Failed to accept incident');
+    }
+  };
+
+  const handleEnRoute = async () => {
+    try {
+      await markEnRoute(incidentId).unwrap();
+      Alert.alert('Success', 'Marked as En Route');
+    } catch (error) {
+      Alert.alert('Error', 'Failed to update status');
+    }
+  };
+
+  const handleOnScene = async () => {
+    try {
+      await markOnScene(incidentId).unwrap();
+      Alert.alert('Success', 'Marked as On Scene');
+    } catch (error) {
+      Alert.alert('Error', 'Failed to update status');
+    }
+  };
+
+  const handleClose = async () => {
+    if (!resolutionType) {
+      Alert.alert('Error', 'Please select a resolution type');
+      return;
+    }
+    try {
+      await closeIncident({
+        id: incidentId,
+        payload: {
+          resolution_type: resolutionType,
+          notes: closeNotes,
+          action_taken: actionTaken,
+          outcome: outcome,
+        },
+      }).unwrap();
+      Alert.alert('Success', 'Incident closed');
+      setShowCloseModal(false);
+      router.back();
+    } catch (error) {
+      Alert.alert('Error', 'Failed to close incident');
+    }
+  };
+
+  const handleAddNote = async () => {
+    if (!noteText.trim()) {
+      Alert.alert('Error', 'Please enter a note');
+      return;
+    }
+    try {
+      await addNote({ incidentId, note: noteText }).unwrap();
+      Alert.alert('Success', 'Note added');
+      setNoteText('');
+    } catch (error) {
+      Alert.alert('Error', 'Failed to add note');
+    }
+  };
+
+  const canAccept = incident?.qrf_status === 'Pending' || !incident?.qrf_status;
+  const canEnRoute = incident?.qrf_status === 'Accepted';
+  const canOnScene = incident?.qrf_status === 'EnRoute';
+  const canClose = incident?.qrf_status === 'OnScene' || incident?.qrf_status === 'Accepted' || incident?.qrf_status === 'EnRoute';
+  const isClosed = incident?.status === 'Closed';
+
+  if (!incident) {
+    return (
+      <ScreenContainer edges={['top']}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text style={styles.loadingText}>Loading incident...</Text>
+        </View>
+      </ScreenContainer>
+    );
+  }
+
+  return (
+    <ScreenContainer edges={['top']}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Incident Details</Text>
+        <View style={{ width: 40 }} />
+      </View>
+
+      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={[styles.severityBanner, { backgroundColor: getSeverityColor(incident.severity) }]}>
+          <Text style={styles.severityText}>{incident.severity?.toUpperCase()} SEVERITY</Text>
+        </View>
+
+        <View style={styles.statusRow}>
+          <View style={styles.statusItem}>
+            <Text style={styles.statusLabel}>Status</Text>
+            <StatusBadge label={incident.status} type={incident.severity === 'critical' ? 'error' : 'warning'} />
+          </View>
+          <View style={styles.statusItem}>
+            <Text style={styles.statusLabel}>QRF Status</Text>
+            <View style={[styles.qrfStatusBadge, { backgroundColor: getQRFStatusColor(incident.qrf_status) }]}>
+              <Text style={styles.qrfStatusText}>{incident.qrf_status || 'Pending'}</Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{incident.type}</Text>
+          <Text style={styles.description}>{incident.description}</Text>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Details</Text>
+          <View style={styles.detailRow}>
+            <Ionicons name="code-slash" size={18} color={theme.colors.textSecondary} />
+            <Text style={styles.detailLabel}>Code:</Text>
+            <Text style={styles.detailValue}>{incident.incident_code}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Ionicons name="time-outline" size={18} color={theme.colors.textSecondary} />
+            <Text style={styles.detailLabel}>Created:</Text>
+            <Text style={styles.detailValue}>{formatDateTime(incident.created_at)}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Ionicons name="person-outline" size={18} color={theme.colors.textSecondary} />
+            <Text style={styles.detailLabel}>Created By:</Text>
+            <Text style={styles.detailValue}>{incident.creator?.firstname} {incident.creator?.lastname}</Text>
+          </View>
+          {incident.time_accepted && (
+            <View style={styles.detailRow}>
+              <Ionicons name="checkmark-circle-outline" size={18} color={theme.colors.textSecondary} />
+              <Text style={styles.detailLabel}>Accepted:</Text>
+              <Text style={styles.detailValue}>{formatDateTime(incident.time_accepted)}</Text>
+            </View>
+          )}
+          {incident.time_en_route && (
+            <View style={styles.detailRow}>
+              <Ionicons name="car-outline" size={18} color={theme.colors.textSecondary} />
+              <Text style={styles.detailLabel}>En Route:</Text>
+              <Text style={styles.detailValue}>{formatDateTime(incident.time_en_route)}</Text>
+            </View>
+          )}
+          {incident.time_on_scene && (
+            <View style={styles.detailRow}>
+              <Ionicons name="location-outline" size={18} color={theme.colors.textSecondary} />
+              <Text style={styles.detailLabel}>On Scene:</Text>
+              <Text style={styles.detailValue}>{formatDateTime(incident.time_on_scene)}</Text>
+            </View>
+          )}
+          {incident.time_resolved && (
+            <View style={styles.detailRow}>
+              <Ionicons name="checkmark-done-outline" size={18} color={theme.colors.textSecondary} />
+              <Text style={styles.detailLabel}>Resolved:</Text>
+              <Text style={styles.detailValue}>{formatDateTime(incident.time_resolved)}</Text>
+            </View>
+          )}
+        </View>
+
+        {incident.incident_location && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Location</Text>
+            <View style={styles.mapContainer}>
+              <MapView
+                provider={PROVIDER_GOOGLE}
+                style={styles.map}
+                initialRegion={{
+                  latitude: incident.incident_location.latitude || 9.029,
+                  longitude: incident.incident_location.longitude || 38.76,
+                  latitudeDelta: 0.01,
+                  longitudeDelta: 0.01,
+                }}
+              >
+                <Marker
+                  coordinate={{
+                    latitude: incident.incident_location.latitude || 9.029,
+                    longitude: incident.incident_location.longitude || 38.76,
+                  }}
+                  title={incident.incident_location.address}
+                />
+              </MapView>
+            </View>
+            {incident.incident_location.address && (
+              <Text style={styles.addressText}>{incident.incident_location.address}</Text>
+            )}
+          </View>
+        )}
+
+        {incident.notes && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Notes</Text>
+            <Text style={styles.notesText}>{incident.notes}</Text>
+          </View>
+        )}
+
+        {incident.resolution_type && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Resolution</Text>
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Type:</Text>
+              <Text style={styles.detailValue}>{incident.resolution_type}</Text>
+            </View>
+            {incident.action_taken && (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>Action Taken:</Text>
+                <Text style={styles.detailValue}>{incident.action_taken}</Text>
+              </View>
+            )}
+            {incident.outcome && (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>Outcome:</Text>
+                <Text style={styles.detailValue}>{incident.outcome}</Text>
+              </View>
+            )}
+          </View>
+        )}
+
+        {!isClosed && (
+          <>
+            <View style={styles.workflowSection}>
+              <Text style={styles.sectionTitle}>Workflow Actions</Text>
+              <View style={styles.buttonGrid}>
+                {canAccept && (
+                  <TouchableOpacity
+                    style={[styles.workflowButton, { backgroundColor: '#3B82F6' }]}
+                    onPress={handleAccept}
+                    disabled={accepting}
+                  >
+                    {accepting ? <ActivityIndicator color="#fff" /> : <Ionicons name="checkmark" size={20} color="#fff" />}
+                    <Text style={styles.buttonLabel}>Accept</Text>
+                  </TouchableOpacity>
+                )}
+                {canEnRoute && (
+                  <TouchableOpacity
+                    style={[styles.workflowButton, { backgroundColor: '#F59E0B' }]}
+                    onPress={handleEnRoute}
+                    disabled={enRouting}
+                  >
+                    {enRouting ? <ActivityIndicator color="#fff" /> : <Ionicons name="car" size={20} color="#fff" />}
+                    <Text style={styles.buttonLabel}>En Route</Text>
+                  </TouchableOpacity>
+                )}
+                {canOnScene && (
+                  <TouchableOpacity
+                    style={[styles.workflowButton, { backgroundColor: '#EF4444' }]}
+                    onPress={handleOnScene}
+                    disabled={onScening}
+                  >
+                    {onScening ? <ActivityIndicator color="#fff" /> : <Ionicons name="location" size={20} color="#fff" />}
+                    <Text style={styles.buttonLabel}>On Scene</Text>
+                  </TouchableOpacity>
+                )}
+                {canClose && (
+                  <TouchableOpacity
+                    style={[styles.workflowButton, { backgroundColor: '#10B981' }]}
+                    onPress={() => setShowCloseModal(true)}
+                    disabled={closing}
+                  >
+                    <Ionicons name="close-circle" size={20} color="#fff" />
+                    <Text style={styles.buttonLabel}>Close</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+
+            <View style={styles.noteSection}>
+              <Text style={styles.sectionTitle}>Add Note</Text>
+              <TextInput
+                style={styles.noteInput}
+                placeholder="Enter note..."
+                placeholderTextColor={theme.colors.textSecondary}
+                value={noteText}
+                onChangeText={setNoteText}
+                multiline
+              />
+              <TouchableOpacity
+                style={styles.addNoteButton}
+                onPress={handleAddNote}
+                disabled={addingNote}
+              >
+                {addingNote ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <>
+                    <Ionicons name="add" size={20} color="#fff" />
+                    <Text style={styles.addNoteText}>Add Note</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
+
+        {isClosed && (
+          <View style={styles.closedBanner}>
+            <Ionicons name="checkmark-done-circle" size={24} color="#10B981" />
+            <Text style={styles.closedText}>This incident has been closed</Text>
+          </View>
+        )}
+
+        <View style={{ height: 40 }} />
+      </ScrollView>
+
+      <Modal visible={showCloseModal} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Close Incident</Text>
+
+            <Text style={styles.inputLabel}>Resolution Type *</Text>
+            <View style={styles.resolutionOptions}>
+              {(['Resolved', 'Transferred', 'False Alarm'] as ResolutionType[]).map((type) => (
+                <TouchableOpacity
+                  key={type}
+                  style={[styles.resolutionOption, resolutionType === type && styles.resolutionOptionSelected]}
+                  onPress={() => setResolutionType(type)}
+                >
+                  <Text style={[styles.resolutionOptionText, resolutionType === type && styles.resolutionOptionTextSelected]}>
+                    {type}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.inputLabel}>Action Taken</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Describe actions taken..."
+              placeholderTextColor={theme.colors.textSecondary}
+              value={actionTaken}
+              onChangeText={setActionTaken}
+            />
+
+            <Text style={styles.inputLabel}>Outcome</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Describe outcome..."
+              placeholderTextColor={theme.colors.textSecondary}
+              value={outcome}
+              onChangeText={setOutcome}
+            />
+
+            <Text style={styles.inputLabel}>Notes</Text>
+            <TextInput
+              style={[styles.input, styles.noteInputField]}
+              placeholder="Additional notes..."
+              placeholderTextColor={theme.colors.textSecondary}
+              value={closeNotes}
+              onChangeText={setCloseNotes}
+              multiline
+            />
+
+            <View style={styles.modalButtons}>
+              <TouchableOpacity style={styles.cancelButton} onPress={() => setShowCloseModal(false)}>
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.confirmButton}
+                onPress={handleClose}
+                disabled={closing}
+              >
+                {closing ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.confirmButtonText}>Close Incident</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </ScreenContainer>
+  );
+};
+
+const createStyles = (theme: any) => StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  backButton: { padding: 8 },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: theme.colors.text },
+  content: { flex: 1, paddingHorizontal: 16 },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loadingText: { marginTop: 12, color: theme.colors.textSecondary },
+  severityBanner: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8, marginVertical: 16, alignItems: 'center' },
+  severityText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  statusRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
+  statusItem: { flex: 1 },
+  statusLabel: { fontSize: 12, color: theme.colors.textSecondary, marginBottom: 4 },
+  qrfStatusBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, alignSelf: 'flex-start' },
+  qrfStatusText: { color: '#fff', fontWeight: '600', fontSize: 12 },
+  section: { marginBottom: 20 },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.text, marginBottom: 12 },
+  description: { fontSize: 14, color: theme.colors.textSecondary, lineHeight: 20 },
+  detailRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
+  detailLabel: { fontSize: 14, color: theme.colors.textSecondary, marginLeft: 8, width: 90 },
+  detailValue: { fontSize: 14, color: theme.colors.text, flex: 1 },
+  mapContainer: { height: 150, borderRadius: 12, overflow: 'hidden', marginBottom: 8 },
+  map: { ...StyleSheet.absoluteFillObject },
+  addressText: { fontSize: 13, color: theme.colors.textSecondary },
+  notesText: { fontSize: 14, color: theme.colors.text, lineHeight: 20 },
+  workflowSection: { marginBottom: 20 },
+  buttonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  workflowButton: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 10, gap: 8 },
+  buttonLabel: { color: '#fff', fontWeight: '600', fontSize: 14 },
+  noteSection: { marginBottom: 20 },
+  noteInput: { backgroundColor: theme.colors.card, borderRadius: 8, padding: 12, color: theme.colors.text, minHeight: 80, textAlignVertical: 'top', borderWidth: 1, borderColor: theme.colors.border },
+  addNoteButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.primary, padding: 12, borderRadius: 8, marginTop: 12, gap: 8 },
+  addNoteText: { color: '#fff', fontWeight: '600' },
+  closedBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#ECFDF5', padding: 16, borderRadius: 8, gap: 8, marginBottom: 20 },
+  closedText: { color: '#10B981', fontWeight: '600' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: theme.colors.background, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, maxHeight: '80%' },
+  modalTitle: { fontSize: 20, fontWeight: '700', color: theme.colors.text, marginBottom: 20, textAlign: 'center' },
+  inputLabel: { fontSize: 14, fontWeight: '600', color: theme.colors.text, marginBottom: 8, marginTop: 12 },
+  input: { backgroundColor: theme.colors.card, borderRadius: 8, padding: 12, color: theme.colors.text, borderWidth: 1, borderColor: theme.colors.border },
+  noteInputField: { minHeight: 80, textAlignVertical: 'top' },
+  resolutionOptions: { flexDirection: 'row', gap: 8 },
+  resolutionOption: { flex: 1, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center' },
+  resolutionOptionSelected: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+  resolutionOptionText: { fontSize: 12, color: theme.colors.text },
+  resolutionOptionTextSelected: { color: '#fff', fontWeight: '600' },
+  modalButtons: { flexDirection: 'row', gap: 12, marginTop: 24 },
+  cancelButton: { flex: 1, padding: 14, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center' },
+  cancelButtonText: { color: theme.colors.text, fontWeight: '600' },
+  confirmButton: { flex: 1, padding: 14, borderRadius: 8, backgroundColor: '#10B981', alignItems: 'center' },
+  confirmButtonText: { color: '#fff', fontWeight: '600' },
+});
+
+export default QRFIncidentDetailScreen;

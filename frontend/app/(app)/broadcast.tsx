@@ -1,0 +1,20 @@
+import React from 'react';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../src/state/store';
+import GideonBroadcastScreen from '../../src/features/gideon/screens/BroadcastScreen';
+import AdminHubScreen from '../../src/features/admin/screens/AdminHubScreen';
+import PlaceholderScreen from '../../src/features/shared/placeholder/PlaceholderScreen';
+
+export default function BroadcastScreen() {
+  // CORRECTED: Switched from `user.role` to `selectedRole` for consistency
+  const selectedRole = useSelector((state: RootState) => state.auth.selectedRole);
+
+  switch (selectedRole) {
+    case 'admin':
+      return <AdminHubScreen />;
+    case 'gideon':
+      return <GideonBroadcastScreen />;
+    default:
+      return <PlaceholderScreen />;
+  }
+}

@@ -1,0 +1,129 @@
+package cmd
+
+import (
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"time"
+
+	"github.com/ksf-service/config/database"
+	"github.com/ksf-service/middleware"
+	"github.com/ksf-service/utils/logger"
+
+	broadcastInit "github.com/ksf-service/pkg/Broadcast/init"
+	TrainingInit "github.com/ksf-service/pkg/Training/init"
+	accessControlInit "github.com/ksf-service/pkg/access_control/init"
+	adminInit "github.com/ksf-service/pkg/admin/init"
+	aiAssistanceInit "github.com/ksf-service/pkg/ai_assistance/init"
+	blacklistInit "github.com/ksf-service/pkg/blacklist/init"
+	chatInit "github.com/ksf-service/pkg/chat/init"
+	crowdControlInit "github.com/ksf-service/pkg/crowd_control/init"
+	directMessageInit "github.com/ksf-service/pkg/direct_message/init"
+	geofencingInit "github.com/ksf-service/pkg/geofencing/init"
+	incidentInit "github.com/ksf-service/pkg/incident/init"
+	lostFoundInit "github.com/ksf-service/pkg/lost_and_found/init"
+	lostPassRequestInit "github.com/ksf-service/pkg/lost_pass_request/init"
+	operationsInit "github.com/ksf-service/pkg/operations/init"
+	parkingInit "github.com/ksf-service/pkg/parking/init"
+	performanceInit "github.com/ksf-service/pkg/performance/init"
+	ruleEngineInit "github.com/ksf-service/pkg/rule_engine/init"
+	shiftsInit "github.com/ksf-service/pkg/shifts/init"
+	systemSettingsInit "github.com/ksf-service/pkg/system_settings/init"
+	trafficControlInit "github.com/ksf-service/pkg/traffic_control/init"
+	transportInit "github.com/ksf-service/pkg/transport/init"
+	unitsInit "github.com/ksf-service/pkg/units/init"
+	userInit "github.com/ksf-service/pkg/users/init"
+	workforceInit "github.com/ksf-service/pkg/workforce/init"
+
+	sentrynegroni "github.com/getsentry/sentry-go/negroni"
+	"github.com/gorilla/mux"
+	"github.com/joho/godotenv"
+	"github.com/urfave/negroni"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"gopkg.in/natefinch/lumberjack.v2"
+)
+
+// HandleInit handles the initialization of the project
+func Initialize() {
+	godotenv.Load()
+	// connect to database
+	database.ConnectDB()
+	// connect to redis
+	database.ConnectRedis()
+	// initialize logger
+	InitializeLogger()
+}
+
+// initialize daily log rotation
+func InitializeLogger() {
+	logFile := &lumberjack.Logger{
+		Filename:   "logs/app-" + time.Now().Format("2006-01-02") + ".log",
+		MaxSize:    10, // megabytes
+		MaxBackups: 7,
+		MaxAge:     28, // days
+		Compress:   true,
+	}
+	// Create a multi-writer (log to file & console)
+	multiWriter := io.MultiWriter(os.Stdout, logFile)
+	log.SetOutput(multiWriter)
+	log.SetFlags(log.Ldate | log.Ltime | log.Lshortfile)
+	log.Println("Logger initialized!")
+
+	logger.SendLog("Logger initialized at "+time.Now().Format("2006-01-02 15:04:05")+" with daily rotation."+
+		"\nLog file path: "+logFile.Filename, nil)
+}
+
+// register middleare and default routing
+func RegisterMiddleware(router *mux.Router) *negroni.Negroni {
+	n := negroni.Classic()
+	n.Use(sentrynegroni.New(sentrynegroni.Options{Repanic: true}))
+	n.Use(negroni.HandlerFunc(middleware.Secure().HandlerFuncWithNext))
+	n.Use(middleware.Cors())
+	otelWrappedRouter := otelhttp.NewHandler(router, "ksf service service", otelhttp.WithSpanNameFormatter(func(operation string, r *http.Request) string {
+		// This allows dynamic naming of the span based on the route.
+		// Adjust according to your needs.
+		return r.Method + " " + r.URL.Path
+	}))
+	n.UseHandler(otelWrappedRouter)
+	router.HandleFunc("/", func(writer http.ResponseWriter, request *http.Request) {
+		writer.Write([]byte("ksf service service is up and running..."))
+	})
+
+	router.HandleFunc("/health", func(writer http.ResponseWriter, request *http.Request) {
+		writer.Write([]byte("Service is healthy"))
+	})
+
+	return n
+}
+
+// register services
+func RegisterServices(router *mux.Router) {
+	// register services here
+	userInit.InitUsers(router)
+	adminInit.InitUsers(router)
+	unitsInit.Initunits(router)
+	operationsInit.InitOperations(router)
+	broadcastInit.InitBroadCast(router)
+	workforceInit.InitWorkforce(router)
+	incidentInit.InitIncident(router)
+	// new service
+	crowdControlInit.InitCrowdControl(router)
+	trafficControlInit.InitTrafficControl(router)
+	lostFoundInit.InitLostAndFound(router)
+
+	TrainingInit.InitTraining(router)
+	shiftsInit.InitShifts(router)
+	blacklistInit.InitBlacklist(router)
+	ruleEngineInit.InitRuleEngine(router)
+	accessControlInit.InitAccessControl(router)
+	performanceInit.InitPerformance(router)
+	lostPassRequestInit.InitLostPassRequest(router)
+	chatInit.InitChat(router)
+	directMessageInit.InitDirectMessage(router)
+	parkingInit.InitParking(router)
+	transportInit.InitTransport(router)
+	aiAssistanceInit.InitAIAssistance(router)
+	geofencingInit.InitGeofencing(router)
+	systemSettingsInit.InitSystemSettings(router)
+}

@@ -1,0 +1,318 @@
+package api
+
+// IncidentHandler handles HTTP requests
+import (
+	"log"
+	"net/http"
+	"strconv"
+
+	"github.com/ksf-service/pkg/incident/model"
+	"github.com/ksf-service/pkg/incident/usecase"
+	req "github.com/ksf-service/utils/http"
+)
+
+type CloseIncidentRequest struct {
+	ResolutionType string `json:"resolution_type"`
+	Notes          string `json:"notes"`
+	ActionTaken    string `json:"action_taken"`
+	Outcome        string `json:"outcome"`
+}
+
+type AddNoteRequest struct {
+	Note string `json:"note"`
+}
+
+type AttachMediaRequest struct {
+	MediaBase64 string `json:"media_base64"`
+	MediaType   string `json:"media_type"`
+}
+
+type ReassignIncidentRequest struct {
+	UnitID uint `json:"unit_id"`
+}
+
+func CreateIncident(w http.ResponseWriter, r *http.Request) {
+	incident := model.Incident{}
+	req.GetRequestBody(r, &incident)
+	user := req.GetLoggedInUser()
+	err := incident.Validate()
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	//item, _ := req.GetRequestParams(r, "assigned_to")
+	item := req.GetRequestQueryItem(r, "assigned_to")
+	log.Println("item", item)
+	if item != "" {
+		intID, err := strconv.Atoi(item)
+		if err != nil {
+			log.Println("============= invalid assigned_to id was passed ===========")
+			req.SendSuccessResponse(w, false, nil, "invalid assigned_to id", http.StatusBadRequest)
+			return
+		}
+		incident.AssignedTo = uint(intID)
+	} else {
+		incident.AssignedTo = 0
+	}
+	inc, err := usecase.ReportIncident(incident, user)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, inc, "Incident reported", 201)
+}
+
+func GetUserIncidents(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser()
+	user.AttachUnit()
+	incidents, err := usecase.GetIncidents(user)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, incidents, "Incidents retrieved", 200)
+}
+
+// GetIncidentsByUserID fetches incidents created by a specific user id (route param)
+func GetIncidentsByUserID(w http.ResponseWriter, r *http.Request) {
+	item, _ := req.GetRequestParams(r, "user_id")
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		log.Println("============= invalid user id was passed ===========")
+		req.SendSuccessResponse(w, false, nil, "invalid user id", http.StatusBadRequest)
+		return
+	}
+	incidents, err := usecase.GetIncidentsByUserID(uint(intID))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, incidents, "Incidents retrieved", 200)
+}
+
+func UpdateIncidentStatus(w http.ResponseWriter, r *http.Request) {
+	incident := model.Incident{}
+	req.GetRequestBody(r, &incident)
+	//get incident id from query param
+	item, _ := req.GetRequestParams(r, "incident_id")
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		log.Println("============= invalid incident id was passed ===========")
+		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
+		return
+	}
+	err = usecase.UpdateIncidentStatus(uint(intID), incident.Status)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, nil, "Incident status updated", 200)
+}
+
+func UpdateIncidentDetails(w http.ResponseWriter, r *http.Request) {
+	incident := model.Incident{}
+	req.GetRequestBody(r, &incident)
+	user := req.GetLoggedInUser()
+	//get incident id from query param
+	item, _ := req.GetRequestParams(r, "incident_id")
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		log.Println("============= invalid incident id was passed ===========")
+		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
+		return
+	}
+	inc, err := usecase.UpdateIncidentDetails(uint(intID), incident.ActionTaken, user, incident.Outcome)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, inc, "Incident details updated", 200)
+}
+
+func GetQRFAssignedIncidents(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser()
+	incidents, err := usecase.GetQRFAssignedIncidents(user.ID)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, incidents, "QRF assigned incidents retrieved", 200)
+}
+
+func GetClosedTodayIncidents(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser()
+	incidents, err := usecase.GetClosedTodayIncidents(user.ID)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	type ResponseItem struct {
+		model.Incident
+		ResponseDuration string `json:"response_duration"`
+	}
+	var responseItems []ResponseItem
+	for _, inc := range incidents {
+		duration := usecase.CalculateResponseDuration(inc)
+		responseItems = append(responseItems, ResponseItem{
+			Incident:         inc,
+			ResponseDuration: duration.String(),
+		})
+	}
+	req.SendSuccessResponse(w, true, responseItems, "Closed today incidents retrieved", 200)
+}
+
+func AcceptIncident(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser()
+	item, _ := req.GetRequestParams(r, "incident_id")
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
+		return
+	}
+	inc, err := usecase.AcceptIncident(uint(intID), user.ID)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, inc, "Incident accepted", 200)
+}
+
+func MarkEnRoute(w http.ResponseWriter, r *http.Request) {
+	item, _ := req.GetRequestParams(r, "incident_id")
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
+		return
+	}
+	inc, err := usecase.MarkEnRoute(uint(intID))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, inc, "Marked as en route", 200)
+}
+
+func MarkOnScene(w http.ResponseWriter, r *http.Request) {
+	item, _ := req.GetRequestParams(r, "incident_id")
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
+		return
+	}
+	inc, err := usecase.MarkOnScene(uint(intID))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, inc, "Marked as on scene", 200)
+}
+
+func CloseIncident(w http.ResponseWriter, r *http.Request) {
+	var reqBody CloseIncidentRequest
+	req.GetRequestBody(r, &reqBody)
+	user := req.GetLoggedInUser()
+	item, _ := req.GetRequestParams(r, "incident_id")
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
+		return
+	}
+	inc, err := usecase.CloseIncident(uint(intID), reqBody.ResolutionType, reqBody.Notes, reqBody.ActionTaken, reqBody.Outcome, user)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, inc, "Incident closed", 200)
+}
+
+func AddIncidentNote(w http.ResponseWriter, r *http.Request) {
+	var reqBody AddNoteRequest
+	req.GetRequestBody(r, &reqBody)
+	item, _ := req.GetRequestParams(r, "incident_id")
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
+		return
+	}
+	inc, err := usecase.AddIncidentNote(uint(intID), reqBody.Note)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, inc, "Note added", 200)
+}
+
+func AttachIncidentMedia(w http.ResponseWriter, r *http.Request) {
+	var reqBody AttachMediaRequest
+	req.GetRequestBody(r, &reqBody)
+	item, _ := req.GetRequestParams(r, "incident_id")
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
+		return
+	}
+	inc, err := usecase.AttachMediaToIncident(uint(intID), reqBody.MediaBase64, reqBody.MediaType)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, inc, "Media attached", 200)
+}
+
+// GetIncidentsByUnitID fetches incidents created by users in a specific unit
+func GetIncidentsByUnitID(w http.ResponseWriter, r *http.Request) {
+	item, _ := req.GetRequestParams(r, "unit_id")
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		log.Println("============= invalid unit id was passed ===========")
+		req.SendSuccessResponse(w, false, nil, "invalid unit id", http.StatusBadRequest)
+		return
+	}
+	incidents, err := usecase.GetIncidentsByUnitID(uint(intID))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, incidents, "Unit incidents retrieved", 200)
+}
+
+// EscalateIncidentToAdmin escalates an incident to admin level
+func EscalateIncidentToAdmin(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser()
+	item, _ := req.GetRequestParams(r, "incident_id")
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
+		return
+	}
+	inc, err := usecase.EscalateIncidentToAdmin(uint(intID), user.ID)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, inc, "Incident escalated to admin", 200)
+}
+
+// ReassignIncident reassigns an incident to a different unit
+func ReassignIncident(w http.ResponseWriter, r *http.Request) {
+	var reqBody ReassignIncidentRequest
+	req.GetRequestBody(r, &reqBody)
+	user := req.GetLoggedInUser()
+	item, _ := req.GetRequestParams(r, "incident_id")
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
+		return
+	}
+	if reqBody.UnitID == 0 {
+		req.SendSuccessResponse(w, false, nil, "unit_id is required", http.StatusBadRequest)
+		return
+	}
+	inc, err := usecase.ReassignIncidentToUnit(uint(intID), reqBody.UnitID, user.ID)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, inc, "Incident reassigned", 200)
+}

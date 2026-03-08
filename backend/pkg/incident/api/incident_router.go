@@ -1,0 +1,37 @@
+package api
+
+// IncidentHandler handles routing
+import (
+	"github.com/gorilla/mux"
+	req "github.com/ksf-service/utils/http"
+)
+
+func Router(router *mux.Router) {
+	baseRoute := router.PathPrefix("/api/v1/incident").Subrouter()
+	//add auth middleware
+	baseRoute.Use(req.AuthMiddleware)
+	baseRoute.HandleFunc("", CreateIncident).Methods("POST")
+	baseRoute.HandleFunc("", GetUserIncidents).Methods("GET")
+	// fetch incidents by creator user id
+	baseRoute.HandleFunc("/{user_id:[0-9]+}", GetIncidentsByUserID).Methods("GET")
+	// fetch incidents by unit id
+	baseRoute.HandleFunc("/unit/{unit_id:[0-9]+}", GetIncidentsByUnitID).Methods("GET")
+	baseRoute.HandleFunc("/status/{incident_id:[0-9]+}", UpdateIncidentStatus).Methods("PUT")
+	baseRoute.HandleFunc("/details/{incident_id:[0-9]+}", UpdateIncidentDetails).Methods("PUT")
+	// escalate incident to admin
+	baseRoute.HandleFunc("/{incident_id:[0-9]+}/escalate-admin", EscalateIncidentToAdmin).Methods("POST")
+	// reassign incident to another unit
+	baseRoute.HandleFunc("/{incident_id:[0-9]+}/reassign", ReassignIncident).Methods("POST")
+
+	// QRF Routes
+	qrfRoute := router.PathPrefix("/api/v1/qrf").Subrouter()
+	qrfRoute.Use(req.AuthMiddleware)
+	qrfRoute.HandleFunc("/incidents/assigned", GetQRFAssignedIncidents).Methods("GET")
+	qrfRoute.HandleFunc("/incidents/closed-today", GetClosedTodayIncidents).Methods("GET")
+	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/accept", AcceptIncident).Methods("POST")
+	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/enroute", MarkEnRoute).Methods("POST")
+	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/onscene", MarkOnScene).Methods("POST")
+	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/close", CloseIncident).Methods("POST")
+	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/note", AddIncidentNote).Methods("POST")
+	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/media", AttachIncidentMedia).Methods("POST")
+}

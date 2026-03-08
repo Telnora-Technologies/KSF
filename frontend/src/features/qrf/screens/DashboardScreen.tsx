@@ -1,0 +1,212 @@
+import React, { useMemo } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ActivityIndicator,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../../state/store';
+import { router } from 'expo-router';
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import {
+  useGetBroadcastsQuery,
+  useGetQRFAssignedIncidentsQuery,
+  useGetClosedTodayIncidentsQuery,
+  useGetUserInfoQuery,
+} from '../../../state/features/apiSlice';
+import { useAppTheme } from '../../../theme/useAppTheme';
+import { Incident } from '../../../types';
+
+import { ScreenContainer } from '../../shared/components/ScreenContainer';
+import { AppHeader } from '../../shared/components/AppHeader';
+import { DashboardSection } from '../../shared/components/DashboardSection';
+import { StatCard } from '../../shared/components/StatCard';
+import { ActionGrid } from '../../shared/components/ActionGrid';
+import { StatusBadge } from '../../shared/components/StatusBadge';
+
+const QRFDashboardScreen = () => {
+  const theme = useAppTheme();
+  const styles = createStyles(theme);
+  const { user } = useSelector((state: RootState) => state.auth);
+  const { data: broadcasts } = useGetBroadcastsQuery();
+  const { data: incidents, isLoading: incidentsLoading } = useGetQRFAssignedIncidentsQuery();
+  const { data: closedToday } = useGetClosedTodayIncidentsQuery();
+  const { data: userInfo } = useGetUserInfoQuery();
+
+  const broadcastCount = broadcasts?.length || 0;
+  const closedTodayCount = closedToday?.length || 0;
+
+    const initialRegion = {
+        latitude: userInfo?.current_location?.latitude || 9.029,
+        longitude: userInfo?.current_location?.longitude || 38.76,
+        latitudeDelta: 0.01,
+        longitudeDelta: 0.01,
+    };
+
+  const assignedIncidents = incidents?.slice(0, 5) || [];
+
+  const getSeverityColor = (severity: string) => {
+    switch (severity?.toLowerCase()) {
+      case 'critical':
+        return '#EF4444';
+      case 'moderate':
+        return '#F59E0B';
+      case 'minor':
+        return '#10B981';
+      default:
+        return '#6B7280';
+    }
+  };
+
+  const formatTime = (dateString?: string) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  };
+
+  const formatDate = (dateString?: string) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
+
+  const handleIncidentPress = (incident: Incident) => {
+    router.push({
+      pathname: '/(app)/incidentHistory',
+      params: { id: incident.id.toString() },
+    });
+  };
+
+  return (
+    <ScreenContainer edges={['top']}>
+      <AppHeader
+        title="QRF Operations"
+        subtitle="Rapid Response Center"
+        icon="shield-checkmark"
+        notificationCount={broadcastCount}
+        userAvatar={user?.avatar}
+      />
+
+      <View style={styles.statsContainer}>
+        <StatCard count={assignedIncidents.length} label="Active Tasks" color="#EF4444" />
+        <StatCard count={closedTodayCount} label="Closed Today" color="#10B981" />
+        <StatCard count="A" label="Rating" color="#3B82F6" />
+      </View>
+
+      <View style={styles.emergencyRow}>
+        <TouchableOpacity style={styles.sosButton} onPress={() => router.push('/(app)/emergencyPush')}>
+          <Ionicons name="alert-circle" size={24} color="#FFFFFF" />
+          <Text style={styles.buttonText}>SOS</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.backupButton} onPress={() => router.push('/(app)/emergencyPush')}>
+          <Ionicons name="people" size={24} color="#FFFFFF" />
+          <Text style={styles.buttonText}>BACKUP</Text>
+        </TouchableOpacity>
+      </View>
+
+      <DashboardSection
+        title="Critical Assignments"
+        actionText="View All"
+        onActionPress={() => router.push('/(app)/incidentHistory')}
+      >
+        {incidentsLoading ? (
+          <ActivityIndicator color={theme.colors.primary} style={styles.loader} />
+        ) : assignedIncidents.length > 0 ? (
+          assignedIncidents.map((inc) => (
+            <TouchableOpacity
+              key={inc.id}
+              style={styles.incidentCard}
+              onPress={() => handleIncidentPress(inc)}
+            >
+              <View style={[styles.severityIndicator, { backgroundColor: getSeverityColor(inc.severity) }]} />
+              <View style={styles.incidentInfo}>
+                <View style={styles.incidentHeader}>
+                  <Text style={styles.incidentTitle} numberOfLines={1}>{inc.type}</Text>
+                  <StatusBadge
+                    label={inc.status.toUpperCase()}
+                    type={inc.severity === 'critical' ? 'error' : 'warning'}
+                  />
+                </View>
+                <Text style={styles.incidentSubtitle} numberOfLines={1}>{inc.description}</Text>
+                <View style={styles.incidentMeta}>
+                  <View style={styles.metaItem}>
+                    <Ionicons name="time-outline" size={12} color={theme.colors.textSecondary} />
+                    <Text style={styles.metaText}>{formatDate(inc.created_at)}</Text>
+                  </View>
+                  {inc.incident_location?.address && (
+                    <View style={styles.metaItem}>
+                      <Ionicons name="location-outline" size={12} color={theme.colors.textSecondary} />
+                      <Text style={styles.metaText} numberOfLines={1}>{inc.incident_location.address}</Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+            </TouchableOpacity>
+          ))
+        ) : (
+          <Text style={styles.emptyText}>No assigned incidents</Text>
+        )}
+      </DashboardSection>
+
+      <DashboardSection title="Tactical Map">
+        <View style={styles.mapContainer}>
+          <MapView
+            provider={PROVIDER_GOOGLE}
+            style={styles.map}
+            initialRegion={initialRegion}
+            mapType="hybrid"
+          >
+            {assignedIncidents.map(inc => (
+              <Marker
+                key={inc.id}
+                coordinate={{
+                  latitude: inc.incident_location?.latitude || 9.029,
+                  longitude: inc.incident_location?.longitude || 38.76,
+                }}
+                title={inc.type}
+                pinColor={inc.severity === 'critical' ? 'red' : inc.severity === 'moderate' ? 'orange' : 'green'}
+              />
+            ))}
+          </MapView>
+        </View>
+      </DashboardSection>
+
+      <DashboardSection title="Quick Links">
+        <ActionGrid items={[
+          { icon: "chatbubbles", iconColor: "#3B82F6", title: "Unit Chat", subtitle: "Communication", href: "/(app)/teamCommunication" },
+          { icon: "document-text", iconColor: "#10B981", title: "Report", subtitle: "Field Entry", href: "/(app)/reports" },
+          { icon: "notifications", iconColor: "#F59E0B", title: "Broadcasts", subtitle: "Alerts Feed", href: "/(app)/notifications" },
+          { icon: "settings", iconColor: "#6B7280", title: "Config", subtitle: "App settings", href: "/(app)/settings" },
+        ]} />
+      </DashboardSection>
+
+    </ScreenContainer>
+  );
+};
+
+const createStyles = (theme: any) => StyleSheet.create({
+  statsContainer: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginTop: -24, marginBottom: 16 },
+  emergencyRow: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginBottom: 20 },
+  sosButton: { flex: 1, backgroundColor: theme.colors.error, padding: 16, borderRadius: 12, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8, elevation: 4 },
+  backupButton: { flex: 1, backgroundColor: theme.colors.warning, padding: 16, borderRadius: 12, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8, elevation: 4 },
+  buttonText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16 },
+  incidentCard: { backgroundColor: theme.colors.card, padding: 12, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: theme.colors.border, flexDirection: 'row', alignItems: 'center' },
+  severityIndicator: { width: 4, height: '100%', borderRadius: 2, marginRight: 12, minHeight: 50 },
+  incidentInfo: { flex: 1, marginRight: 8 },
+  incidentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  incidentTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.text, flex: 1 },
+  incidentSubtitle: { fontSize: 12, color: theme.colors.textSecondary, marginBottom: 6 },
+  incidentMeta: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaText: { fontSize: 11, color: theme.colors.textSecondary },
+  mapContainer: { height: 220, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: theme.colors.border },
+  map: { ...StyleSheet.absoluteFillObject },
+  emptyText: { textAlign: 'center', color: theme.colors.textSecondary, padding: 20 },
+  loader: { padding: 20 },
+});
+
+export default QRFDashboardScreen;

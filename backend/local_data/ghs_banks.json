@@ -1,0 +1,254 @@
+[
+  {
+    "bank_name": "ECOBANK GHANA",
+    "short_code": "ECO",
+    "bank_code": "ECO",
+    "institutionCode": "ECO",
+    "institutionName": "ECOBANK GHANA"
+  },
+  {
+    "bank_name": "MTN MOBILE MONEY",
+    "short_code": "MTN",
+    "bank_code": "MTN",
+    "institutionCode": "MTN",
+    "institutionName": "MTN MOBILE MONEY"
+  },
+  {
+    "bank_name": "CBG",
+    "short_code": "CBG",
+    "bank_code": "CBG",
+    "institutionCode": "CBG",
+    "institutionName": "CBG"
+  },
+  {
+    "bank_name": "BOA",
+    "short_code": "BOA",
+    "bank_code": "BOA",
+    "institutionCode": "BOA",
+    "institutionName": "BOA"
+  },
+  {
+    "bank_name": "PBL",
+    "short_code": "PRB",
+    "bank_code": "PRB",
+    "institutionCode": "PRB",
+    "institutionName": "PBL"
+  },
+  {
+    "bank_name": "VODAFONE CASH",
+    "short_code": "VOD",
+    "bank_code": "VOD",
+    "institutionCode": "VOD",
+    "institutionName": "VODAFONE CASH"
+  },
+  {
+    "bank_name": "STANDARD CHARTERED",
+    "short_code": "SCB",
+    "bank_code": "SCB",
+    "institutionCode": "SCB",
+    "institutionName": "STANDARD CHARTERED"
+  },
+  {
+    "bank_name": "CAL BANK",
+    "short_code": "CAL",
+    "bank_code": "CAL",
+    "institutionCode": "CAL",
+    "institutionName": "CAL BANK"
+  },
+  {
+    "bank_name": "GHL BANK",
+    "short_code": "GHL",
+    "bank_code": "GHL",
+    "institutionCode": "GHL",
+    "institutionName": "GHL BANK"
+  },
+  {
+    "bank_name": "UBA",
+    "short_code": "UBA",
+    "bank_code": "UBA",
+    "institutionCode": "UBA",
+    "institutionName": "UBA"
+  },
+  {
+    "bank_name": "ZEEPAY GHANA",
+    "short_code": "ZEE",
+    "bank_code": "ZEE",
+    "institutionCode": "ZEE",
+    "institutionName": "ZEEPAY GHANA"
+  },
+  {
+    "bank_name": "GT BANK",
+    "short_code": "GTB",
+    "bank_code": "GTB",
+    "institutionCode": "GTB",
+    "institutionName": "GT BANK"
+  },
+  {
+    "bank_name": "AIRTELTIGO MONEY",
+    "short_code": "AIR",
+    "bank_code": "AIR",
+    "institutionCode": "AIR",
+    "institutionName": "AIRTELTIGO MONEY"
+  },
+  {
+    "bank_name": "ACCESS BANK",
+    "short_code": "ACB",
+    "bank_code": "ACB",
+    "institutionCode": "ACB",
+    "institutionName": "ACCESS BANK"
+  },
+  {
+    "bank_name": "SERVICES INTEGRITY SAVINGS & LOANS",
+    "short_code": "SIS",
+    "bank_code": "SIS",
+    "institutionCode": "SIS",
+    "institutionName": "SERVICES INTEGRITY SAVINGS & LOANS"
+  },
+  {
+    "bank_name": "FAB",
+    "short_code": "FAB",
+    "bank_code": "FAB",
+    "institutionCode": "FAB",
+    "institutionName": "FAB"
+  },
+  {
+    "bank_name": "OMNI BANK",
+    "short_code": "OMN",
+    "bank_code": "OMN",
+    "institutionCode": "OMN",
+    "institutionName": "OMNI BANK"
+  },
+  {
+    "bank_name": "FNB",
+    "short_code": "FNB",
+    "bank_code": "FNB",
+    "institutionCode": "FNB",
+    "institutionName": "FNB"
+  },
+  {
+    "bank_name": "ABSA BANK",
+    "short_code": "ABS",
+    "bank_code": "ABS",
+    "institutionCode": "ABS",
+    "institutionName": "ABSA BANK"
+  },
+  {
+    "bank_name": "G-MONEY",
+    "short_code": "GMO",
+    "bank_code": "GMO",
+    "institutionCode": "GMO",
+    "institutionName": "G-MONEY"
+  },
+  {
+    "bank_name": "ADB",
+    "short_code": "ADB",
+    "bank_code": "ADB",
+    "institutionCode": "ADB",
+    "institutionName": "ADB"
+  },
+  {
+    "bank_name": "FBN BANK",
+    "short_code": "FBN",
+    "bank_code": "FBN",
+    "institutionCode": "FBN",
+    "institutionName": "FBN BANK"
+  },
+  {
+    "bank_name": "ZENITH BANK",
+    "short_code": "ZEB",
+    "bank_code": "ZEB",
+    "institutionCode": "ZEB",
+    "institutionName": "ZENITH BANK"
+  },
+  {
+    "bank_name": "FIDELITY BANK",
+    "short_code": "FIB",
+    "bank_code": "FIB",
+    "institutionCode": "FIB",
+    "institutionName": "FIDELITY BANK"
+  },
+  {
+    "bank_name": "SG",
+    "short_code": "SGB",
+    "bank_code": "SGB",
+    "institutionCode": "SGB",
+    "institutionName": "SG"
+  },
+  {
+    "bank_name": "BANK OF GHANA",
+    "short_code": "BOG",
+    "bank_code": "BOG",
+    "institutionCode": "BOG",
+    "institutionName": "BANK OF GHANA"
+  },
+  {
+    "bank_name": "UMB",
+    "short_code": "UMB",
+    "bank_code": "UMB",
+    "institutionCode": "UMB",
+    "institutionName": "UMB"
+  },
+  {
+    "bank_name": "STANBIC BANK",
+    "short_code": "STB",
+    "bank_code": "STB",
+    "institutionCode": "STB",
+    "institutionName": "STANBIC BANK"
+  },
+  {
+    "bank_name": "NIB",
+    "short_code": "NIB",
+    "bank_code": "NIB",
+    "institutionCode": "NIB",
+    "institutionName": "NIB"
+  },
+  {
+    "bank_name": "GCB BANK",
+    "short_code": "GCB",
+    "bank_code": "GCB",
+    "institutionCode": "GCB",
+    "institutionName": "GCB BANK"
+  },
+  {
+    "bank_name": "REPUBLIC BANK",
+    "short_code": "RPB",
+    "bank_code": "RPB",
+    "institutionCode": "RPB",
+    "institutionName": "REPUBLIC BANK"
+  },
+  {
+    "bank_name": "APEX BANK",
+    "short_code": "ARB",
+    "bank_code": "ARB",
+    "institutionCode": "ARB",
+    "institutionName": "APEX BANK"
+  },
+        {
+            "bank_name": "AIRTEL NETWORK",
+            "short_code": "AIR",
+            "bank_code": "AIR",
+            "institutionCode": "AIR",
+            "institutionName": "AIRTEL NETWORK"
+        },
+        {
+            "bank_name": "TIGO NETWORK",
+            "short_code": "TIG",
+            "bank_code": "TIG",
+            "institutionCode": "TIG",
+            "institutionName": "TIGO NETWORK"
+        },
+        {
+            "bank_name": "VODAFONE NETWORK",
+            "short_code": "VOD",
+            "bank_code": "VOD",
+            "institutionCode": "VOD",
+            "institutionName": "VODAFONE NETWORK"
+        },
+        {
+            "bank_name": "MTN NETWORK",
+            "short_code": "MTN",
+            "bank_code": "MTNN",
+            "institutionCode": "MTNN",
+            "institutionName": "MTN NETWORK"
+        }
+    ]

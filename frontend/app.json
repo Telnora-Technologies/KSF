@@ -1,0 +1,56 @@
+{
+  "expo": {
+    "name": "KSF Person",
+    "slug": "ksf-person",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/logoksf.png",
+    "scheme": "myapp",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/images/logoksf.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.yourcompany.churchapp",
+      "config": {
+        "googleMapsApiKey": "AIzaSyALocaLdU2Zkq_Ka590XnURQyqw9WxlDLE"
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/logoksf.png",
+        "backgroundColor": "#ffffff"
+      },
+      "package": "com.yourcompany.churchapp",
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyALocaLdU2Zkq_Ka590XnURQyqw9WxlDLE"
+        }
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/images/logoksf.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-web-browser",
+      "@react-native-community/datetimepicker",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "def73d3e-f8be-466d-b34c-c0cfcc5e7455"
+      }
+    }
+  }
+}

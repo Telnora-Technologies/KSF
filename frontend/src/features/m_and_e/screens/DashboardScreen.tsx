@@ -1,0 +1,110 @@
+import React from 'react';
+import {
+    View,
+    Text,
+    StyleSheet,
+    ActivityIndicator
+} from 'react-native';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../../state/store';
+import { useAppTheme } from '../../../theme/useAppTheme';
+import { 
+    useGetBroadcastsQuery, 
+    useGetBlacklistQuery, 
+    useGetTriggersQuery, 
+    useGetTriggerLogsQuery, 
+    useGetIncidentsQuery 
+} from '../../../state/features/apiSlice';
+
+// Shared Components
+import { ScreenContainer } from '../../shared/components/ScreenContainer';
+import { AppHeader } from '../../shared/components/AppHeader';
+import { DashboardSection } from '../../shared/components/DashboardSection';
+import { StatCard } from '../../shared/components/StatCard';
+import { ActionGrid } from '../../shared/components/ActionGrid';
+import { ActionRow } from '../../shared/components/ActionRow';
+import { StatusBadge } from '../../shared/components/StatusBadge';
+
+const MEDashboardScreen = () => {
+    const theme = useAppTheme();
+    const styles = createStyles(theme);
+    const { user } = useSelector((state: RootState) => state.auth);
+    const { data: broadcasts } = useGetBroadcastsQuery();
+    const { data: blacklist } = useGetBlacklistQuery();
+    const { data: triggers } = useGetTriggersQuery();
+    const { data: triggerLogs } = useGetTriggerLogsQuery();
+    const { data: incidents } = useGetIncidentsQuery();
+
+    const broadcastCount = broadcasts?.length || 0;
+    const activeAlerts = incidents?.filter((i: any) => i.status !== 'Resolved' && i.status !== 'Closed').length || 0;
+    const blacklistCount = blacklist?.length || 0;
+    const firedLogsCount = triggerLogs?.length || 0;
+  
+    return (
+        <ScreenContainer edges={['top']}>
+            <AppHeader 
+                title="M&E Dashboard" 
+                subtitle="Monitoring & Evaluation" 
+                icon="analytics"
+                notificationCount={broadcastCount}
+                userAvatar={user?.avatar}
+            />
+
+            <View style={styles.statsContainer}>
+                <StatCard count={activeAlerts} label="Alerts" color="#EF4444" />
+                <StatCard count={blacklistCount} label="Blacklist" color="#F97316" />
+                <StatCard count={firedLogsCount} label="Events" color="#3B82F6" />
+            </View>
+
+            <DashboardSection title="M&E Controls">
+                <ActionGrid items={[
+                    { icon: "close-circle", iconColor: "#EF4444", title: "Blacklist", subtitle: "Threat Intel", href: "/(app)/blacklist" },
+                    { icon: "flash", iconColor: "#8B5CF6", title: "Rule Engine", subtitle: "Detections", href: "/(app)/rule_engine" },
+                    { icon: "shield-checkmark", iconColor: "#10B981", title: "Compliance", subtitle: "Metrics", href: "/(app)/compliance" },
+                    { icon: "bar-chart", iconColor: "#3B82F6", title: "Analytics", subtitle: "Efficiency", href: "/(app)/analytics" },
+                ]} />
+            </DashboardSection>
+
+            <DashboardSection title="Recent Trigger Events">
+                {triggerLogs && triggerLogs.slice(0, 4).map((log: any, index: number) => (
+                    <View key={index} style={styles.eventCard}>
+                        <View style={styles.eventInfo}>
+                            <Text style={styles.eventTitle}>{log.trigger?.name || 'System Alert'}</Text>
+                            <Text style={styles.eventSubtitle} numberOfLines={1}>{log.details}</Text>
+                        </View>
+                        <StatusBadge label={log.trigger?.escalation_target || 'INFO'} type="warning" />
+                    </View>
+                ))}
+                {(!triggerLogs || triggerLogs.length === 0) && (
+                    <Text style={styles.emptyText}>No recent trigger events</Text>
+                )}
+            </DashboardSection>
+
+            <DashboardSection title="Quick Actions">
+                <ActionRow icon="list" iconColor="#F97316" title="View Trigger Logs" subtitle="Full history of fired rules" href="/(app)/rule_engine/logs" />
+                <ActionRow icon="download" iconColor="#10B981" title="Export Compliance" subtitle="Download audit reports" href="/(app)/reports" />
+            </DashboardSection>
+
+        </ScreenContainer>
+    );
+};
+
+const createStyles = (theme: any) => StyleSheet.create({
+  statsContainer: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginTop: -24, marginBottom: 16 },
+  eventCard: {
+    backgroundColor: theme.colors.card,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  eventInfo: { flex: 1, marginRight: 12 },
+  eventTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
+  eventSubtitle: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 },
+  emptyText: { textAlign: 'center', color: theme.colors.textSecondary, padding: 20 },
+});
+
+export default MEDashboardScreen;

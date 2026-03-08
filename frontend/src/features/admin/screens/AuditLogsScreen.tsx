@@ -1,0 +1,151 @@
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Image,
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  ScrollView,
+  Modal,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../../state/store';
+import { User, AuditLog } from '../../../types';
+import { useGetAuditLogsQuery, useGetUsersQuery } from '../../../state/features/apiSlice';
+import { useAppTheme } from '../../../theme/useAppTheme';
+
+// Shared Components
+import { ScreenContainer } from '../../shared/components/ScreenContainer';
+import { AppHeader } from '../../shared/components/AppHeader';
+import { StatCard } from '../../shared/components/StatCard';
+import { StatusBadge } from '../../shared/components/StatusBadge';
+
+const LogItem = ({ item, styles }: { item: AuditLog, styles: any }) => {
+    const actionMap: { [key: string]: { title: string; icon: keyof typeof Ionicons.glyphMap; type: any; } } = {
+        login: { title: 'Logged In', icon: 'log-in', type: 'success' },
+        edit_unit: { title: 'Unit Edited', icon: 'create', type: 'warning' },
+        view: { title: 'Viewed Data', icon: 'eye', type: 'info' },
+        login_failed: { title: 'Login Failed', icon: 'alert-circle', type: 'error' },
+        default: { title: 'System Action', icon: 'settings', type: 'neutral' }
+    };
+    const logStyle = actionMap[item.action] || actionMap.default;
+
+    return (
+        <View style={[styles.logCard, item.action.includes('failed') && { borderColor: '#EF4444' }]}>
+            <View style={styles.logHeader}>
+                <View style={styles.logMain}>
+                    <Ionicons name={logStyle.icon} size={20} color="#6B7280" />
+                    <Text style={styles.logTitle}>{logStyle.title}</Text>
+                </View>
+                <Text style={styles.logTime}>{new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+            </View>
+            <Text style={styles.logDetails}>{item.details}</Text>
+            <View style={styles.logFooter}>
+                <StatusBadge label={item.action.replace(/_/g, ' ')} type={logStyle.type} />
+                <TouchableOpacity><Text style={styles.detailBtn}>DETAILS</Text></TouchableOpacity>
+            </View>
+        </View>
+    );
+};
+
+const AuditLogsScreen = () => {
+    const theme = useAppTheme();
+    const styles = createStyles(theme);
+    const { user } = useSelector((state: RootState) => state.auth);
+
+    const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+    const [refreshing, setRefreshing] = useState(false);
+
+    const { data: users = [], isLoading: isLoadingUsers } = useGetUsersQuery();
+    const { data: logs = [], isLoading: isLoadingLogs, refetch } = useGetAuditLogsQuery(selectedUserId!, {
+      skip: selectedUserId === null,
+    });
+
+    useFocusEffect(useCallback(() => { if (selectedUserId !== null) refetch(); }, [selectedUserId, refetch]));
+
+    const onRefresh = useCallback(() => {
+        setRefreshing(true);
+        if (selectedUserId !== null) refetch().finally(() => setRefreshing(false));
+        else setRefreshing(false);
+    }, [selectedUserId, refetch]);
+    
+    const stats = useMemo(() => ({
+        total: logs.length,
+        failed: logs.filter(l => l.action.includes('failed')).length,
+    }), [logs]);
+
+    return (
+        <ScreenContainer edges={['top']} scrollable={false}>
+            <AppHeader title="Audit & Logs" subtitle="Force Activity Trail" icon="server" showBackButton userAvatar={user?.avatar} />
+
+            <View style={styles.statsContainer}>
+                <StatCard count={stats.total} label="Total Actions" color="#3B82F6" />
+                <StatCard count={stats.failed} label="Failures" color="#EF4444" />
+                <StatCard count="LIVE" label="Log Stream" color="#10B981" />
+            </View>
+
+            <View style={styles.userSelector}>
+                <Text style={styles.selectorTitle}>Select Personnel</Text>
+                <FlatList
+                    data={users}
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyExtractor={(item) => item.id.toString()}
+                    renderItem={({ item }) => (
+                        <TouchableOpacity
+                            style={[styles.userCard, selectedUserId === parseInt(item.id, 10) && styles.userCardSelected]}
+                            onPress={() => setSelectedUserId(parseInt(item.id, 10))}
+                        >
+                            <Image source={{ uri: item.avatar }} style={styles.userAvatar} />
+                            <Text style={styles.userName} numberOfLines={1}>{item.name}</Text>
+                        </TouchableOpacity>
+                    )}
+                    contentContainerStyle={{ paddingHorizontal: 20 }}
+                />
+            </View>
+
+            <FlatList
+                data={logs}
+                renderItem={({ item }) => <LogItem item={item} styles={styles} />}
+                keyExtractor={(item) => item.id.toString()}
+                contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
+                ListEmptyComponent={() => (
+                    <View style={styles.empty}>
+                        <Ionicons name="document-text-outline" size={48} color="#9CA3AF" />
+                        <Text style={styles.emptyText}>{selectedUserId ? "No activity found" : "Select a user to view history"}</Text>
+                    </View>
+                )}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+            />
+        </ScreenContainer>
+    );
+};
+
+const createStyles = (theme: any) => StyleSheet.create({
+    statsContainer: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginTop: -24, marginBottom: 16 },
+    userSelector: { marginBottom: 10 },
+    selectorTitle: { fontSize: 14, fontWeight: '800', color: theme.colors.text, marginHorizontal: 20, marginBottom: 12, textTransform: 'uppercase', letterSpacing: 1 },
+    userCard: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 12, alignItems: 'center', marginRight: 12, borderWidth: 1, borderColor: theme.colors.border, width: 90 },
+    userCardSelected: { borderColor: theme.colors.primary, backgroundColor: theme.isDark ? 'rgba(74, 92, 255, 0.1)' : '#F0F2FF' },
+    userAvatar: { width: 44, height: 44, borderRadius: 22, marginBottom: 8 },
+    userName: { fontSize: 11, fontWeight: '700', color: theme.colors.text, textAlign: 'center' },
+    logCard: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: theme.colors.border },
+    logHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+    logMain: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    logTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
+    logTime: { fontSize: 11, color: theme.colors.textSecondary, fontWeight: '600' },
+    logDetails: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 18 },
+    logFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: theme.colors.border },
+    detailBtn: { fontSize: 11, fontWeight: '800', color: theme.colors.primary, letterSpacing: 0.5 },
+    empty: { alignItems: 'center', marginTop: 40, gap: 12 },
+    emptyText: { color: theme.colors.textSecondary, fontWeight: '600' },
+});
+export default AuditLogsScreen;

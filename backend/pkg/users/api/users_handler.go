@@ -1,0 +1,224 @@
+package api
+
+import (
+	"net/http"
+	"strconv"
+
+	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/pkg/users/usecase"
+	req "github.com/ksf-service/utils/http"
+	"github.com/ksf-service/utils/token"
+)
+
+func GetAllRoles(w http.ResponseWriter, r *http.Request) {
+	roles, err := usecase.GetAllRoles()
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, roles, "Roles retrieved successfully", http.StatusOK)
+}
+
+// UsersHandler handles HTTP requests
+func CreatUsers(w http.ResponseWriter, r *http.Request) {
+	user := userModel.Users{}
+	request := userModel.UserRequest{}
+	req.GetRequestBody(r, &request)
+	err := request.ValidateCreateUser()
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	user.Firstname = request.Firstname
+	user.Lastname = request.Lastname
+	user.Othername = request.Othername
+	user.UserName = request.UserName
+	user.Password = request.Password
+	user.Contact = request.Contact
+	user.Photo = request.Photo
+	user, err = usecase.RegisterUser(user, request.Roles)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	// Send success response
+	req.SendSuccessResponse(w, true, user, "User created successfully", http.StatusCreated)
+}
+
+func Login(w http.ResponseWriter, r *http.Request) {
+	request := userModel.UserRequest{}
+	req.GetRequestBody(r, &request)
+	err := request.ValidateLogin()
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	users := userModel.Users{
+		UserName: request.UserName,
+		Password: request.Password,
+	}
+
+	users, jwt, err := usecase.LoginUser(users)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Store token in Redis on successful login
+	err = token.StoreToken(jwt, users.ID)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Error storing session: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	data := make(map[string]interface{})
+	data["user"] = users
+	data["token"] = jwt
+	req.SendSuccessResponse(w, true, data, "Login successful", 200)
+}
+
+func GetUser(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser()
+	user.GetRoles()
+	user.AttachUnit()
+	user.AttachSubUnit()
+	req.SendSuccessResponse(w, true, user, "user info retrieved", 200)
+}
+
+func AddOrUpdateUserLocation(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser()
+	address := userModel.CurrentLocation{}
+	req.GetRequestBody(r, &address)
+	err := address.ValidateUpdateLocation()
+	if err != nil {
+		req.SendErrorResponse(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	users, err := usecase.AddOrUpdateAddress(address, user)
+	if err != nil {
+		req.SendErrorResponse(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, users, "Location updated successfully", 200)
+}
+
+func GetAllUsersLocationsHandler(w http.ResponseWriter, r *http.Request) {
+	users, err := usecase.GetAllUsersLocations()
+	if err != nil {
+		req.SendErrorResponse(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, users, "Users locations retrieved successfully", http.StatusOK)
+}
+
+func Logout(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser()
+
+	// Extract token from Authorization header
+	authHeader := req.GetRequestHeaderItem(r, "Authorization")
+	if authHeader == "" {
+		req.SendSuccessResponse(w, false, nil, "Authorization header not found", http.StatusBadRequest)
+		return
+	}
+
+	extractedToken, err := token.ExtractTokenFromHeader(authHeader)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Invalidate token in Redis
+	err = token.InvalidateToken(extractedToken)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Update last login and audit log
+	err = usecase.LogoutUser(user)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	usecase.UpdateUserLogoutAudit(user)
+	req.SendSuccessResponse(w, true, nil, "Logout successful", http.StatusOK)
+}
+
+func GetUserCountHandler(w http.ResponseWriter, r *http.Request) {
+	total, byRole, byDept, err := usecase.GetUserCounts()
+	if err != nil {
+		req.SendErrorResponse(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	data := map[string]interface{}{
+		"total":         total,
+		"by_role":       byRole,
+		"by_department": byDept,
+	}
+	req.SendSuccessResponse(w, true, data, "User counts retrieved successfully", http.StatusOK)
+}
+
+func GetUserActivityLogsHandler(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	action := query.Get("action")
+	from := query.Get("from")
+	to := query.Get("to")
+
+	var userID *uint
+	if userIDStr := query.Get("user_id"); userIDStr != "" {
+		id, err := strconv.ParseUint(userIDStr, 10, 32)
+		if err != nil {
+			req.SendErrorResponse(w, "Invalid user_id", http.StatusBadRequest)
+			return
+		}
+		uid := uint(id)
+		userID = &uid
+	}
+
+	logs, err := usecase.GetUserActivityLogs(userID, action, from, to)
+	if err != nil {
+		req.SendErrorResponse(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, logs, "Activity logs retrieved successfully", http.StatusOK)
+}
+
+func UpdateUserRoleHandler(w http.ResponseWriter, r *http.Request) {
+	// Get user ID from URL parameters
+	userIDStr, err := req.GetRequestParams(r, "user_id")
+	if err != nil {
+		req.SendErrorResponse(w, "Invalid user ID", http.StatusBadRequest)
+		return
+	}
+
+	userID, err := strconv.ParseUint(userIDStr, 10, 32)
+	if err != nil {
+		req.SendErrorResponse(w, "Invalid user ID format", http.StatusBadRequest)
+		return
+	}
+
+	// Parse request body
+	var request struct {
+		Roles []uint `json:"roles"`
+	}
+	req.GetRequestBody(r, &request)
+
+	// Validate roles
+	if len(request.Roles) == 0 {
+		req.SendErrorResponse(w, "At least one role is required", http.StatusBadRequest)
+		return
+	}
+
+	// Get admin user for audit logging
+	admin := req.GetLoggedInUser()
+
+	// Update user roles
+	err = usecase.UpdateUserRole(uint(userID), request.Roles, admin)
+	if err != nil {
+		req.SendErrorResponse(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, nil, "User roles updated successfully", http.StatusOK)
+}
