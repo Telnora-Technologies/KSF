@@ -1,0 +1,72 @@
+package database
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/go-redis/redis/v8"
+	"gorm.io/driver/mysql"
+	"gorm.io/gorm"
+)
+
+var dbInstance *gorm.DB
+var redisClientInstance *redis.Client
+
+// GetDB retrieves the database connection instance
+func GetDB() *gorm.DB {
+	return dbInstance
+}
+
+// SetTestDB sets a test database instance (for testing purposes only)
+func SetTestDB(testDB *gorm.DB) {
+	dbInstance = testDB
+}
+
+// GetRedisClient retrieves the redis connection instance
+func GetRedisClient() *redis.Client {
+	return redisClientInstance
+}
+
+// ConnectDB connects to the database
+func ConnectDB() {
+
+	// Construct the connection string
+	con := fmt.Sprintf("%s:%s@tcp(%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
+		os.Getenv("DB_USER"),
+		os.Getenv("DB_PASSWORD"),
+		os.Getenv("DB_HOST"),
+		os.Getenv("DB_NAME"))
+
+	// Connect to the database
+	db, err := gorm.Open(mysql.Open(con), &gorm.Config{})
+	if err != nil {
+		panic("failed to connect database")
+	}
+	fmt.Println("Connected to database")
+	dbInstance = db
+}
+
+// connect redis
+func ConnectRedis() {
+
+	// Create the Redis client
+	client := redis.NewClient(&redis.Options{
+		Addr:         os.Getenv("REDIS_ADDR"),
+		DialTimeout:  time.Second * 30,
+		ReadTimeout:  time.Second * 30,
+		WriteTimeout: time.Second * 30,
+		// No Password or TLSConfig needed
+	})
+
+	// Ping the Redis server to test the connection
+	_, err := client.Ping(context.Background()).Result()
+	if err != nil {
+		log.Println("error connecting to redis instance, app will not start", err)
+		panic("failed to connect redis")
+	}
+	fmt.Println("Connected to redis")
+	redisClientInstance = client
+}

@@ -1,0 +1,94 @@
+import React, { useState, useMemo } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../../state/store';
+import { router } from 'expo-router';
+import {
+    useGetUsersQuery,
+    useGetOperationsQuery,
+    useAttachGideonToOperationMutation,
+    useGetBroadcastsQuery
+} from '../../../state/features/apiSlice';
+import { Picker } from '@react-native-picker/picker';
+import { useAppTheme } from '../../../theme/useAppTheme';
+
+// Shared Components
+import { ScreenContainer } from '../../shared/components/ScreenContainer';
+import { AppHeader } from '../../shared/components/AppHeader';
+import { DashboardSection } from '../../shared/components/DashboardSection';
+
+const AssignGideonScreen = () => {
+  const theme = useAppTheme();
+  const styles = createStyles(theme);
+  const [selectedGideonId, setSelectedGideonId] = useState<string | null>(null);
+  const [selectedOperationId, setSelectedOperationId] = useState<string | null>(null);
+  const { user } = useSelector((state: RootState) => state.auth);
+
+  const { data: usersData, isLoading: isLoadingUsers } = useGetUsersQuery();
+  const { data: operationsData } = useGetOperationsQuery();
+  const { data: broadcasts } = useGetBroadcastsQuery();
+  const [attachGideon, { isLoading: isAssigning }] = useAttachGideonToOperationMutation();
+
+  const gideonUsers = useMemo(() => {
+    if (!usersData) return [];
+    return usersData.filter(u => u.roles.includes('gideon'));
+  }, [usersData]);
+
+  const handleAssignGideon = async () => {
+    if (!selectedGideonId || !selectedOperationId) return Alert.alert('Error', 'Selection required');
+    try {
+      await attachGideon({ operation_id: parseInt(selectedOperationId, 10), user_id: parseInt(selectedGideonId, 10) }).unwrap();
+      Alert.alert('Success', 'Commander assigned.');
+      router.back();
+    } catch (error) { Alert.alert('Error', 'Assignment failed'); }
+  };
+
+  return (
+    <ScreenContainer edges={['top']}>
+      <AppHeader title="Assign Commander" subtitle="Operation Gideon" icon="ribbon" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
+
+      <DashboardSection title="Leader Selection" containerStyle={{ marginTop: -20 }}>
+        <Text style={styles.label}>Select Gideon Officer</Text>
+        <View style={styles.pickerBox}>
+            <Picker selectedValue={selectedGideonId} onValueChange={setSelectedGideonId} mode="dropdown" dropdownIconColor={theme.colors.text} style={{ color: theme.colors.text, backgroundColor: theme.isDark ? '#2A2D32' : '#FFFFFF' }} itemStyle={{ color: theme.colors.text }}>
+                <Picker.Item label="-- Choose Leader --" value={null} color={theme.colors.text} />
+                {gideonUsers.map(u => <Picker.Item key={u.id} label={u.name} value={u.id} color={theme.colors.text} />)}
+            </Picker>
+        </View>
+      </DashboardSection>
+
+      <DashboardSection title="Operation Target">
+        <Text style={styles.label}>Operational Command</Text>
+        <View style={styles.pickerBox}>
+            <Picker selectedValue={selectedOperationId} onValueChange={setSelectedOperationId} mode="dropdown" dropdownIconColor={theme.colors.text} style={{ color: theme.colors.text, backgroundColor: theme.isDark ? '#2A2D32' : '#FFFFFF' }} itemStyle={{ color: theme.colors.text }}>
+                <Picker.Item label="-- Choose Operation --" value={null} color={theme.colors.text} />
+                {operationsData?.map(op => <Picker.Item key={op.id} label={op.title} value={op.id} color={theme.colors.text} />)}
+            </Picker>
+        </View>
+      </DashboardSection>
+
+      <View style={{ padding: 20 }}>
+          <TouchableOpacity style={[styles.submitBtn, (!selectedGideonId || !selectedOperationId || isAssigning) && { opacity: 0.6 }]} onPress={handleAssignGideon} disabled={!selectedGideonId || !selectedOperationId || isAssigning}>
+              {isAssigning ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="diamond" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>CONFIRM COMMANDER</Text></>}
+          </TouchableOpacity>
+      </View>
+    </ScreenContainer>
+  );
+};
+
+const createStyles = (theme: any) => StyleSheet.create({
+  label: { fontSize: 13, fontWeight: '800', color: theme.colors.text, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
+  pickerBox: { backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 24, overflow: 'hidden' },
+  submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.colors.primary, padding: 18, borderRadius: 16 },
+  submitBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
+});
+
+export default AssignGideonScreen;

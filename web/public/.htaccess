@@ -1,0 +1,14 @@
+Options -MultiViews
+RewriteEngine On
+RewriteBase /
+
+# Serve existing files/directories as-is
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Skip API calls (adjust path if your API lives elsewhere)
+RewriteRule ^api/ - [L]
+
+# SPA fallback to index.html
+RewriteRule ^ index.html [L]

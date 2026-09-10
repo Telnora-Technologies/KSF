@@ -1,0 +1,1755 @@
+# KSF Service - Complete API Endpoints Documentation
+
+## Overview
+This document provides a comprehensive list of all API endpoints available in the KSF (Kalamoon Security Force) service. Endpoints are organized by module/feature, with their HTTP methods, paths, request bodies, and descriptions.
+
+---
+
+## 1. Authentication & User Management (`/api/v1/auth`, `/api/v1/user`, `/api/v1/admin`)
+
+### Public Authentication Routes (No Auth Required)
+
+#### `GET /api/v1/auth/roles`
+- **Description**: Retrieve all available user roles
+- **Request Body**: None
+
+#### `POST /api/v1/auth/register`
+- **Description**: Register a new user account
+- **Request Body**:
+```json
+{
+  "firstname": "string (required, 1-100 chars)",
+  "lastname": "string (required, 1-100 chars)",
+  "othername": "string (optional)",
+  "user_name": "string (required, 3-50 chars)",
+  "password": "string (required, min 8 chars)",
+  "contact": "string (required)",
+  "photo": "string (required, base64 encoded image)",
+  "roles": [1, 2, 3]
+}
+```
+
+#### `POST /api/v1/auth/login`
+- **Description**: Login with credentials and receive authentication token
+- **Request Body**:
+```json
+{
+  "user_name": "string (required)",
+  "password": "string (required)"
+}
+```
+
+### Protected User Routes (Auth Required)
+
+#### `POST /api/v1/auth/logout`
+- **Description**: Logout the authenticated user
+- **Request Body**: None
+
+#### `GET /api/v1/user`
+- **Description**: Get the current logged-in user's profile information
+- **Request Body**: None
+
+#### `POST /api/v1/user/location`
+- **Description**: Add or update the user's location
+- **Request Body**:
+```json
+{
+  "longitude": -74.006,
+  "latitude": 40.7128,
+  "address": "123 Main St, City, Country"
+}
+```
+
+### Admin User Management Routes (Admin Auth Required)
+
+#### `GET /api/v1/admin/roles`
+- **Description**: Retrieve all available user roles (admin view)
+- **Request Body**: None
+
+#### `POST /api/v1/admin/register`
+- **Description**: Register a new user as admin
+- **Request Body**:
+```json
+{
+  "firstname": "string (required, 1-100 chars)",
+  "lastname": "string (required, 1-100 chars)",
+  "othername": "string (optional)",
+  "user_name": "string (required, 3-50 chars)",
+  "password": "string (required, min 8 chars)",
+  "contact": "string (required)",
+  "photo": "string (required, base64 encoded image)",
+  "roles": [1, 2, 3]
+}
+```
+
+#### `GET /api/v1/admin/user/{user_id}`
+- **Description**: Get a specific user by ID
+- **Request Body**: None
+
+#### `GET /api/v1/admin/users`
+- **Description**: Get all users in the system
+- **Request Body**: None
+
+#### `POST /api/v1/admin/other-user`
+- **Description**: Create another user (non-admin user)
+- **Request Body**:
+```json
+{
+  "firstname": "string (required, 1-100 chars)",
+  "lastname": "string (required, 1-100 chars)",
+  "othername": "string (optional)",
+  "user_name": "string (required, 3-50 chars)",
+  "password": "string (required, min 8 chars)",
+  "contact": "string (required)",
+  "photo": "string (required, base64 encoded image)",
+  "roles": [1, 2, 3]
+}
+```
+
+#### `GET /api/v1/admin/other-user`
+- **Description**: List all non-admin users
+- **Request Body**: None
+
+#### `PATCH /api/v1/admin/other-user/{user_id}`
+- **Description**: Edit a non-admin user's information
+- **Request Body**:
+```json
+{
+  "firstname": "string (optional)",
+  "lastname": "string (optional)",
+  "othername": "string (optional)",
+  "user_name": "string (optional)",
+  "contact": "string (optional)",
+  "photo": "string (optional, base64 encoded image)"
+}
+```
+
+#### `PATCH /api/v1/admin/users/{user_id}/roles`
+- **Description**: Update a user's roles
+- **Request Body**:
+```json
+{
+  "roles": [1, 2, 3]
+}
+```
+
+#### `POST /api/v1/admin/other-user/upload`
+- **Description**: Upload user data (bulk/file upload)
+- **Request Body**: Form-data with file field
+
+#### `GET /api/v1/admin/audit-logs/{user_id}`
+- **Description**: Get audit logs for a specific user
+- **Request Body**: None
+
+#### `GET /api/v1/admin/users/locations`
+- **Description**: Get all users' locations (longitude, latitude, address)
+- **Request Body**: None
+
+#### `GET /api/v1/admin/analytics`
+- **Description**: Get analytics and statistics data
+- **Request Body**: None
+
+---
+
+## 2. Access Control & Badges (`/api/v1/access_control`)
+
+### Entry Badge Management (Auth Required)
+
+#### `POST /api/v1/access_control/badges`
+- **Description**: Create a new entry badge
+- **Request Body**:
+```json
+{
+  "first_name": "string (required, 1-100 chars)",
+  "last_name": "string (required, 1-100 chars)",
+  "contact": "string (required)",
+  "photo": "string (required, base64 encoded image)",
+  "company": "string (required)",
+  "role": "string (required)",
+  "area_access": ["Zone A", "Zone B"],
+  "start_time": "2024-01-20T08:00:00Z",
+  "end_time": "2024-01-20T18:00:00Z"
+}
+```
+
+#### `GET /api/v1/access_control/badges`
+- **Description**: Get all entry badges
+- **Request Body**: None
+
+#### `GET /api/v1/access_control/badges/{id}`
+- **Description**: Get a specific entry badge by ID
+- **Request Body**: None
+
+#### `GET /api/v1/access_control/badges/badge-number/{badge_number}`
+- **Description**: Get badge by badge number
+- **Request Body**: None
+
+#### `PUT /api/v1/access_control/badges/{id}`
+- **Description**: Update an entry badge
+- **Request Body**:
+```json
+{
+  "first_name": "string (optional)",
+  "last_name": "string (optional)",
+  "contact": "string (optional)",
+  "photo": "string (optional, base64 encoded image)",
+  "company": "string (optional)",
+  "role": "string (optional)",
+  "area_access": ["Zone A", "Zone B"],
+  "start_time": "2024-01-20T08:00:00Z",
+  "end_time": "2024-01-20T18:00:00Z"
+}
+```
+
+#### `POST /api/v1/access_control/badges/{id}/revoke`
+- **Description**: Revoke an entry badge
+- **Request Body**: None
+
+#### `POST /api/v1/access_control/badges/{id}/activate`
+- **Description**: Activate an entry badge
+- **Request Body**: None
+
+#### `GET /api/v1/access_control/badges/expired`
+- **Description**: Get all expired badges
+- **Request Body**: None
+
+#### `POST /api/v1/access_control/badges/{id}/report-lost`
+- **Description**: Report an entry badge as lost
+- **Request Body**:
+```json
+{
+  "reported_by": "string (required)",
+  "notes": "string (optional)"
+}
+```
+
+#### `POST /api/v1/access_control/badges/{id}/reprint`
+- **Description**: Request reprinting of a badge
+- **Request Body**: None
+
+#### `POST /api/v1/access_control/badges/{id}/mark-printed`
+- **Description**: Mark a badge as printed
+- **Request Body**: None
+
+#### `GET /api/v1/access_control/badges/activities`
+- **Description**: Get recent badge activities
+- **Request Body**: None
+
+#### `GET /api/v1/access_control/badges/{id}/activities`
+- **Description**: Get activities for a specific badge
+- **Request Body**: None
+
+### VIP Pass Management (Auth Required)
+
+#### `POST /api/v1/access_control/vip-passes`
+- **Description**: Create a new VIP pass
+- **Request Body**:
+```json
+{
+  "first_name": "string (required, 1-100 chars)",
+  "last_name": "string (required, 1-100 chars)",
+  "contact": "string (required)",
+  "photo": "string (optional, base64 encoded image)",
+  "pass_number": "string (optional, auto-generated if not provided)",
+  "access_level": "string (required, e.g., 'VIP', 'SPECIAL', 'ALL_ACCESS')",
+  "area_access": ["Zone A", "Zone B"],
+  "start_time": "2024-01-20T08:00:00Z",
+  "end_time": "2024-01-20T18:00:00Z",
+  "sponsor": "string (optional)"
+}
+```
+
+#### `GET /api/v1/access_control/vip-passes`
+- **Description**: Get all VIP passes
+- **Request Body**: None
+
+#### `GET /api/v1/access_control/vip-passes/{id}`
+- **Description**: Get a specific VIP pass by ID
+- **Request Body**: None
+
+#### `GET /api/v1/access_control/vip-passes/pass-number/{pass_number}`
+- **Description**: Get VIP pass by pass number
+- **Request Body**: None
+
+#### `PUT /api/v1/access_control/vip-passes/{id}`
+- **Description**: Update a VIP pass
+- **Request Body**:
+```json
+{
+  "first_name": "string (optional)",
+  "last_name": "string (optional)",
+  "contact": "string (optional)",
+  "photo": "string (optional, base64 encoded image)",
+  "access_level": "string (optional)",
+  "area_access": ["Zone A", "Zone B"],
+  "start_time": "2024-01-20T08:00:00Z",
+  "end_time": "2024-01-20T18:00:00Z",
+  "sponsor": "string (optional)"
+}
+```
+
+#### `POST /api/v1/access_control/vip-passes/{id}/revoke`
+- **Description**: Revoke a VIP pass
+- **Request Body**: None
+
+#### `POST /api/v1/access_control/vip-passes/{id}/activate`
+- **Description**: Activate a VIP pass
+- **Request Body**: None
+
+#### `POST /api/v1/access_control/vip-passes/{id}/suspend`
+- **Description**: Suspend a VIP pass
+- **Request Body**:
+```json
+{
+  "reason": "string (required)",
+  "suspended_until": "2024-01-20T18:00:00Z"
+}
+```
+
+#### `GET /api/v1/access_control/vip-passes/expired`
+- **Description**: Get expired VIP passes
+- **Request Body**: None
+
+#### `GET /api/v1/access_control/vip-passes/active`
+- **Description**: Get active VIP passes by access level
+- **Request Body**: None
+
+#### `POST /api/v1/access_control/vip-passes/{id}/report-lost`
+- **Description**: Report a VIP pass as lost
+- **Request Body**:
+```json
+{
+  "reported_by": "string (required)",
+  "notes": "string (optional)"
+}
+```
+
+#### `POST /api/v1/access_control/vip-passes/{id}/reprint`
+- **Description**: Request reprinting of a VIP pass
+- **Request Body**: None
+
+#### `POST /api/v1/access_control/vip-passes/{id}/mark-printed`
+- **Description**: Mark a VIP pass as printed
+- **Request Body**: None
+
+---
+
+## 3. Chat & Messaging
+
+### Chat Rooms (`/api/v1/chat`, Auth Required)
+
+#### `POST /api/v1/chat/rooms`
+- **Description**: Create a new chat room
+- **Request Body**:
+```json
+{
+  "name": "string (required, 1-100 chars)",
+  "description": "string (optional)",
+  "is_private": false,
+  "member_ids": [1, 2, 3]
+}
+```
+
+#### `GET /api/v1/chat/rooms`
+- **Description**: Get all chat rooms for the user
+- **Request Body**: None
+
+#### `GET /api/v1/chat/rooms/{id}`
+- **Description**: Get a specific chat room by ID
+- **Request Body**: None
+
+#### `PUT /api/v1/chat/rooms/{id}`
+- **Description**: Update a chat room
+- **Request Body**:
+```json
+{
+  "name": "string (optional)",
+  "description": "string (optional)",
+  "is_private": false
+}
+```
+
+#### `DELETE /api/v1/chat/rooms/{id}`
+- **Description**: Delete a chat room
+- **Request Body**: None
+
+### Chat Messages (`/api/v1/chat`, Auth Required)
+
+#### `POST /api/v1/chat/rooms/{id}/messages`
+- **Description**: Send a message to a chat room
+- **Request Body**:
+```json
+{
+  "content": "string (required, 1-2000 chars)",
+  "message_type": "text",
+  "attachments": ["base64_encoded_file"]
+}
+```
+
+#### `GET /api/v1/chat/rooms/{id}/messages`
+- **Description**: Get all messages in a chat room
+- **Request Body**: None
+
+#### `PUT /api/v1/chat/rooms/{id}/messages/{message_id}`
+- **Description**: Edit a message
+- **Request Body**:
+```json
+{
+  "content": "string (required, 1-2000 chars)"
+}
+```
+
+#### `DELETE /api/v1/chat/rooms/{id}/messages/{message_id}`
+- **Description**: Delete a message
+- **Request Body**: None
+
+#### `GET /api/v1/chat/rooms/{id}/messages/search`
+- **Description**: Search messages in a chat room
+- **Request Body**: None
+
+### Chat Room Members (`/api/v1/chat`, Auth Required)
+
+#### `GET /api/v1/chat/rooms/{id}/members`
+- **Description**: Get all members of a chat room
+- **Request Body**: None
+
+#### `POST /api/v1/chat/rooms/{id}/members`
+- **Description**: Add a member to a chat room
+- **Request Body**:
+```json
+{
+  "user_id": 123
+}
+```
+
+#### `DELETE /api/v1/chat/rooms/{id}/members/{user_id}`
+- **Description**: Remove a member from a chat room
+- **Request Body**: None
+
+### Chat Read Status (`/api/v1/chat`, Auth Required)
+
+#### `POST /api/v1/chat/rooms/{id}/mark-read`
+- **Description**: Mark chat room as read
+- **Request Body**: None
+
+#### `GET /api/v1/chat/rooms/{id}/unread-count`
+- **Description**: Get unread message count for a room
+- **Request Body**: None
+
+### Direct Messages (`/api/v1/messages`, Auth Required)
+
+#### `POST /api/v1/messages`
+- **Description**: Send a direct message (creates conversation if needed)
+- **Request Body**:
+```json
+{
+  "recipient_id": 123,
+  "content": "string (required, 1-2000 chars)",
+  "message_type": "text",
+  "attachments": ["base64_encoded_file"]
+}
+```
+
+#### `GET /api/v1/messages`
+- **Description**: Get all conversations with messages
+- **Request Body**: None
+
+#### `GET /api/v1/messages/conversation/{conversation_id}`
+- **Description**: Get messages in a specific conversation
+- **Request Body**: None
+
+#### `PUT /api/v1/messages/message/{message_id}`
+- **Description**: Edit a direct message
+- **Request Body**:
+```json
+{
+  "content": "string (required, 1-2000 chars)"
+}
+```
+
+#### `DELETE /api/v1/messages/message/{message_id}`
+- **Description**: Delete a direct message
+- **Request Body**: None
+
+#### `GET /api/v1/messages/conversation/{conversation_id}/search`
+- **Description**: Search messages in a conversation
+- **Request Body**: None
+
+#### `POST /api/v1/messages/conversation/{conversation_id}/read`
+- **Description**: Mark conversation as read
+- **Request Body**: None
+
+#### `POST /api/v1/messages/conversation/{conversation_id}/block`
+- **Description**: Toggle block on a conversation
+- **Request Body**: None
+
+### WebSocket (Direct Messages)
+
+#### `WS /ws/direct-message`
+- **Description**: WebSocket endpoint for real-time direct messaging
+- **Request Body**: WebSocket connection
+
+---
+
+## 4. Parking (`/api/v1/parking`, Auth Required)
+
+### Traffic Parking
+
+#### `POST /api/v1/parking/traffic`
+- **Description**: Record traffic parking entry
+- **Request Body**:
+```json
+{
+  "plate_number": "string (required, e.g., 'ABC-123')",
+  "vehicle_type": "string (required, e.g., 'car', 'truck', 'motorcycle')",
+  "zone_id": 1,
+  "entry_time": "2024-01-20T10:00:00Z",
+  "notes": "string (optional)"
+}
+```
+
+#### `GET /api/v1/parking/zone/traffic`
+- **Description**: Get traffic parking data by zone
+- **Request Body**: None
+
+### Access Parking
+
+#### `POST /api/v1/parking/access`
+- **Description**: Record access-controlled parking entry
+- **Request Body**:
+```json
+{
+  "plate_number": "string (required, e.g., 'ABC-123')",
+  "badge_number": "string (required)",
+  "zone_id": 1,
+  "entry_time": "2024-01-20T10:00:00Z"
+}
+```
+
+#### `GET /api/v1/parking/zone/access`
+- **Description**: Get access parking data by zone
+- **Request Body**: None
+
+### General Parking Operations
+
+#### `GET /api/v1/parking/current`
+- **Description**: Get currently parked vehicles
+- **Request Body**: None
+
+#### `GET /api/v1/parking/range`
+- **Description**: Get parking data by date range
+- **Request Body**: None
+
+#### `GET /api/v1/parking/summary`
+- **Description**: Get parking summary statistics
+- **Request Body**: None
+
+#### `GET /api/v1/parking/{id}`
+- **Description**: Get parking entry by ID
+- **Request Body**: None
+
+#### `PATCH /api/v1/parking/{id}/status`
+- **Description**: Update parking status
+- **Request Body**:
+```json
+{
+  "status": "string (required, e.g., 'active', 'completed', 'expired')",
+  "exit_time": "2024-01-20T14:00:00Z"
+}
+```
+
+---
+
+## 5. Traffic Control & Vehicles (`/api/v1/traffic_control`, Auth Required)
+
+### Vehicle Plate Check
+
+#### `GET /api/v1/traffic_control/plate/{number}`
+- **Description**: Check vehicle by number plate
+- **Request Body**: None
+
+### Vehicle Management
+
+#### `POST /api/v1/traffic_control/vehicles`
+- **Description**: Create a new vehicle record
+- **Request Body**:
+```json
+{
+  "plate_number": "string (required, e.g., 'ABC-123')",
+  "vehicle_type": "string (required, e.g., 'car', 'truck', 'motorcycle')",
+  "make": "string (optional, e.g., 'Toyota')",
+  "model": "string (optional, e.g., 'Camry')",
+  "color": "string (optional, e.g., 'Black')",
+  "owner_name": "string (optional)",
+  "owner_contact": "string (optional)",
+  "notes": "string (optional)"
+}
+```
+
+#### `GET /api/v1/traffic_control/vehicles`
+- **Description**: Get all vehicles
+- **Request Body**: None
+
+#### `PATCH /api/v1/traffic_control/vehicles/{vehicle_id}/owner`
+- **Description**: Update vehicle owner
+- **Request Body**:
+```json
+{
+  "owner_name": "string (required)",
+  "owner_contact": "string (required)"
+}
+```
+
+### Vehicle Activity
+
+#### `POST /api/v1/traffic_control/vehicles/{vehicle_id}/activity`
+- **Description**: Record vehicle activity
+- **Request Body**:
+```json
+{
+  "activity_type": "string (required, e.g., 'entry', 'exit', 'violation')",
+  "location": "string (required)",
+  "timestamp": "2024-01-20T10:00:00Z",
+  "notes": "string (optional)"
+}
+```
+
+#### `GET /api/v1/traffic_control/vehicles/{vehicle_id}/activity/statistics`
+- **Description**: Get vehicle activity statistics
+- **Request Body**: None
+
+#### `GET /api/v1/traffic_control/vehicles/{vehicle_id}/activity/history`
+- **Description**: Get vehicle activity history
+- **Request Body**: None
+
+### Parking Zones
+
+#### `POST /api/v1/traffic_control/parking_zones`
+- **Description**: Create a parking zone
+- **Request Body**:
+```json
+{
+  "name": "string (required, 1-100 chars)",
+  "description": "string (optional)",
+  "total_capacity": 100,
+  "zone_type": "string (required, e.g., 'traffic', 'access_control')",
+  "is_open": true
+}
+```
+
+#### `GET /api/v1/traffic_control/parking_zones`
+- **Description**: Get all parking zones
+- **Request Body**: None
+
+#### `GET /api/v1/traffic_control/parking_zones/{zone_id}/capacity`
+- **Description**: Get zone capacity
+- **Request Body**: None
+
+#### `PATCH /api/v1/traffic_control/parking_zones/{zone_id}/capacity`
+- **Description**: Update zone capacity
+- **Request Body**:
+```json
+{
+  "total_capacity": 150
+}
+```
+
+#### `PATCH /api/v1/traffic_control/parking_zones/{zone_id}/open`
+- **Description**: Set zone open/closed status
+- **Request Body**:
+```json
+{
+  "is_open": false
+}
+```
+
+### Vehicle Assignment
+
+#### `POST /api/v1/traffic_control/assignments`
+- **Description**: Create a vehicle assignment
+- **Request Body**:
+```json
+{
+  "vehicle_id": 123,
+  "zone_id": 1,
+  "assignment_type": "string (required, e.g., 'parking', 'access')",
+  "start_time": "2024-01-20T08:00:00Z",
+  "end_time": "2024-01-20T18:00:00Z"
+}
+```
+
+#### `PUT /api/v1/traffic_control/assignments/{id}`
+- **Description**: Mark assignment as exited
+- **Request Body**: None
+
+---
+
+## 6. Lost Pass Request (`/api/v1/lost-pass-request`, Auth Required)
+
+### General Lost Pass Routes
+
+#### `POST /api/v1/lost-pass-request`
+- **Description**: Create a new lost pass request
+- **Request Body**:
+```json
+{
+  "pass_type": "string (required, e.g., 'badge', 'vip_pass')",
+  "pass_number": "string (required)",
+  "lost_date": "2024-01-20T10:00:00Z",
+  "lost_location": "string (optional)",
+  "description": "string (optional)",
+  "contact_info": "string (required)"
+}
+```
+
+#### `GET /api/v1/lost-pass-request`
+- **Description**: List all lost pass requests (with filters: status, pass_type, pass_number, page, limit)
+- **Request Body**: None
+
+#### `GET /api/v1/lost-pass-request/my-requests`
+- **Description**: Get user's own lost pass requests
+- **Request Body**: None
+
+#### `GET /api/v1/lost-pass-request/{id}`
+- **Description**: Get a specific lost pass request
+- **Request Body**: None
+
+### Gideon-Only Routes (Gideon Auth Required)
+
+#### `POST /api/v1/lost-pass-request/{id}/approve`
+- **Description**: Approve a lost pass request
+- **Request Body**:
+```json
+{
+  "notes": "string (optional)"
+}
+```
+
+#### `POST /api/v1/lost-pass-request/{id}/reject`
+- **Description**: Reject a lost pass request
+- **Request Body**:
+```json
+{
+  "reason": "string (required)"
+}
+```
+
+#### `POST /api/v1/lost-pass-request/{id}/resolve`
+- **Description**: Resolve a lost pass request
+- **Request Body**:
+```json
+{
+  "resolution_notes": "string (optional)",
+  "replacement_pass_number": "string (optional)"
+}
+```
+
+---
+
+## 7. Incidents (`/api/v1/incident`, Auth Required)
+
+#### `POST /api/v1/incident`
+- **Description**: Create a new incident report
+- **Request Body**:
+```json
+{
+  "type": "string (required, e.g., 'Security breach', 'Medical emergency')",
+  "description": "string (required)",
+  "severity": "string (required, e.g., 'minor', 'moderate', 'critical')",
+  "incident_location": {
+    "longitude": -74.006,
+    "latitude": 40.7128,
+    "address": "string (required)",
+    "region": "string (required)"
+  },
+  "media_urls": "string (optional, photo/video/audio URLs)",
+  "assigned_to": 123
+}
+```
+
+#### `GET /api/v1/incident`
+- **Description**: Get user's incidents
+- **Request Body**: None
+
+#### `GET /api/v1/incident/{user_id}`
+- **Description**: Get incidents by user ID
+- **Request Body**: None
+
+#### `PUT /api/v1/incident/status/{incident_id}`
+- **Description**: Update incident status
+- **Request Body**:
+```json
+{
+  "status": "string (required, e.g., 'Open', 'In Progress', 'Resolved', 'Closed')",
+  "time_resolved": "2024-01-20T14:00:00Z"
+}
+```
+
+#### `PUT /api/v1/incident/details/{incident_id}`
+- **Description**: Update incident details
+- **Request Body**:
+```json
+{
+  "action_taken": "string (optional)",
+  "name_of_responder": "string (optional)",
+  "outcome": "string (optional)",
+  "description": "string (optional)"
+}
+```
+
+---
+
+## 8. Operations (`/api/v1/operations`, Admin Auth Required)
+
+### Operation Management
+
+#### `POST /api/v1/operations/zone/create`
+- **Description**: Create an operation zone
+- **Request Body**:
+```json
+{
+  "name": "string (required, 1-100 chars, unique)",
+  "zone": "string (required, unique)",
+  "longitude": -74.006,
+  "latitude": 40.7128,
+  "address": "string (required)"
+}
+```
+
+#### `GET /api/v1/operations/zone`
+- **Description**: Get all operation zones
+- **Request Body**: None
+
+#### `PUT /api/v1/operations/zone/{zone_id}`
+- **Description**: Restrict/unrestrict an operation zone
+- **Request Body**:
+```json
+{
+  "is_restricted": true
+}
+```
+
+#### `POST /api/v1/operations`
+- **Description**: Create a new operation
+- **Request Body**:
+```json
+{
+  "name": "string (required, 1-100 chars, unique)",
+  "venue": "string (required)",
+  "event_date": "string (required)",
+  "operational_zone_id": 1
+}
+```
+
+#### `PATCH /api/v1/operations`
+- **Description**: Attach operation to user
+- **Request Body**:
+```json
+{
+  "user_id": 123,
+  "operation_id": 1
+}
+```
+
+#### `GET /api/v1/operations`
+- **Description**: Get all operations
+- **Request Body**: None
+
+### Gideon-Specific Operations (Gideon Auth Required)
+
+#### `GET /api/v1/gideon/operations`
+- **Description**: Get all operations by Gideon ID
+- **Request Body**: None
+
+#### `GET /api/v1/gideon/operations/{operation_id}`
+- **Description**: Get specific operation by Gideon ID and operation ID
+- **Request Body**: None
+
+#### `PATCH /api/v1/gideon/operations/{operation_id}`
+- **Description**: Add operation event summary
+- **Request Body**:
+```json
+{
+  "event_summary": {
+    "key": "value",
+    "notes": "Event summary details"
+  }
+}
+```
+
+---
+
+## 9. Units & Sub-Units (`/api/v1/units`, Admin Auth Required)
+
+### Unit Management
+
+#### `GET /api/v1/units`
+- **Description**: Get all units
+- **Request Body**: None
+
+#### `POST /api/v1/units`
+- **Description**: Create a new unit
+- **Request Body**:
+```json
+{
+  "name": "string (required, 1-100 chars, unique)",
+  "description": "string (required)",
+  "unit_head_id": 123
+}
+```
+
+#### `PUT /api/v1/units`
+- **Description**: Edit a unit
+- **Request Body**:
+```json
+{
+  "id": 1,
+  "name": "string (optional)",
+  "description": "string (optional)",
+  "status": "string (optional, e.g., 'active', 'inactive')"
+}
+```
+
+#### `DELETE /api/v1/units/{id}`
+- **Description**: Delete a unit
+- **Request Body**: None
+
+#### `GET /api/v1/units/user/{id}`
+- **Description**: Get users in a unit
+- **Request Body**: None
+
+### Sub-Unit Management
+
+#### `GET /api/v1/units/subunits`
+- **Description**: Get all sub-units
+- **Request Body**: None
+
+#### `POST /api/v1/units/subunits`
+- **Description**: Create a new sub-unit
+- **Request Body**:
+```json
+{
+  "name": "string (required, 1-100 chars, unique)",
+  "description": "string (required)",
+  "unit_id": 1
+}
+```
+
+#### `PUT /api/v1/units/subunits`
+- **Description**: Edit a sub-unit
+- **Request Body**:
+```json
+{
+  "id": 1,
+  "name": "string (optional)",
+  "description": "string (optional)",
+  "status": "string (optional, e.g., 'active', 'inactive')"
+}
+```
+
+#### `DELETE /api/v1/units/subunits/{id}`
+- **Description**: Delete a sub-unit
+- **Request Body**: None
+
+#### `GET /api/v1/units/user/sub/{id}`
+- **Description**: Get users in a sub-unit
+- **Request Body**: None
+
+### Unit Assignment
+
+#### `POST /api/v1/units/assign-head`
+- **Description**: Assign a unit head
+- **Request Body**:
+```json
+{
+  "unit_id": 1,
+  "user_id": 123
+}
+```
+
+#### `PATCH /api/v1/units`
+- **Description**: Attach units to user
+- **Request Body**:
+```json
+{
+  "user_id": 123,
+  "units": [1, 2, 3]
+}
+```
+
+#### `PATCH /api/v1/units/subunits`
+- **Description**: Attach sub-units to user
+- **Request Body**:
+```json
+{
+  "user_id": 123,
+  "sub_units": [1, 2, 3]
+}
+```
+
+#### `DELETE /api/v1/units/user/{userId}/{unitId}`
+- **Description**: Remove a user from a unit
+- **Request Body**: None
+
+#### `DELETE /api/v1/units/subunit-user/{userId}/{subUnitId}`
+- **Description**: Remove a user from a sub-unit
+- **Request Body**: None
+
+---
+
+## 10. Blacklist Management (`/api/v1/blacklist`, Admin Auth Required)
+
+#### `POST /api/v1/blacklist`
+- **Description**: Add person/entity to blacklist
+- **Request Body**:
+```json
+{
+  "name": "string (required, 1-200 chars)",
+  "identification": "string (optional, ID/passport number)",
+  "reason": "string (required)",
+  "contact": "string (optional)",
+  "photo": "string (optional, base64 encoded image)",
+  "blacklist_type": "string (required, e.g., 'person', 'vehicle', 'company')",
+  "notes": "string (optional)"
+}
+```
+
+#### `GET /api/v1/blacklist`
+- **Description**: List all blacklisted entries
+- **Request Body**: None
+
+#### `GET /api/v1/blacklist/check`
+- **Description**: Check if person/entity is blacklisted
+- **Request Body**:
+```json
+{
+  "name": "string (optional)",
+  "identification": "string (optional)"
+}
+```
+
+#### `DELETE /api/v1/blacklist/{id}`
+- **Description**: Remove entry from blacklist
+- **Request Body**: None
+
+---
+
+## 11. Shifts (`/api/v1/shifts`, Admin/Gideon/Unit Head Auth Required)
+
+#### `POST /api/v1/shifts`
+- **Description**: Create a new shift
+- **Request Body**:
+```json
+{
+  "start_time": "2024-01-20T08:00:00Z",
+  "end_time": "2024-01-20T16:00:00Z",
+  "assigned_personnel_id": 123
+}
+```
+
+#### `GET /api/v1/shifts`
+- **Description**: Get all shifts
+- **Request Body**: None
+
+#### `PUT /api/v1/shifts/{shift_id}`
+- **Description**: Modify shift time
+- **Request Body**:
+```json
+{
+  "start_time": "2024-01-20T09:00:00Z",
+  "end_time": "2024-01-20T17:00:00Z"
+}
+```
+
+#### `PATCH /api/v1/shifts/{shift_id}/assign`
+- **Description**: Assign shift to personnel
+- **Request Body**:
+```json
+{
+  "assigned_personnel_id": 456
+}
+```
+
+#### `PATCH /api/v1/shifts/{shift_id}/tag`
+- **Description**: Add special duty tag to shift
+- **Request Body**:
+```json
+{
+  "special_duty_tag": "string (required, e.g., 'night', 'weekend', 'holiday')"
+}
+```
+
+#### `GET /api/v1/shifts/user/{user_id}`
+- **Description**: Get shifts for a specific user
+- **Request Body**: None
+
+---
+
+## 12. Crowd Control (`/api/v1/crowd_control`, Auth Required)
+
+#### `GET /api/v1/crowd_control`
+- **Description**: Health check endpoint
+- **Request Body**: None
+
+---
+
+## 13. Lost & Found (`/api/v1/lost_and_found`, Auth Required)
+
+#### `POST /api/v1/lost_and_found`
+- **Description**: Create a lost & found item entry
+- **Request Body**:
+```json
+{
+  "item_name": "string (required, 1-200 chars)",
+  "description": "string (required)",
+  "category": "string (required, e.g., 'electronics', 'clothing', 'documents')",
+  "location_found": "string (required)",
+  "date_found": "2024-01-20T10:00:00Z",
+  "photo": "string (optional, base64 encoded image)",
+  "found_by": "string (optional)",
+  "notes": "string (optional)"
+}
+```
+
+#### `GET /api/v1/lost_and_found`
+- **Description**: List all lost & found items
+- **Request Body**: None
+
+#### `GET /api/v1/lost_and_found/{id}`
+- **Description**: Get a specific lost & found item
+- **Request Body**: None
+
+#### `POST /api/v1/lost_and_found/{id}/claim`
+- **Description**: Claim a lost & found item
+- **Request Body**:
+```json
+{
+  "claimant_name": "string (required)",
+  "claimant_contact": "string (required)",
+  "claimant_identification": "string (required, ID number)",
+  "proof_description": "string (required, description to prove ownership)"
+}
+```
+
+---
+
+## 14. Performance & Analytics (`/api/v1/performance`, Auth Required)
+
+### Member Performance
+
+#### `GET /api/v1/performance/members/{id}`
+- **Description**: Get performance metrics for a member
+- **Request Body**: None
+
+### Unit Performance
+
+#### `GET /api/v1/performance/units/{id}`
+- **Description**: Get performance metrics for a unit
+- **Request Body**: None
+
+#### `GET /api/v1/performance/units/{unit_id}/members/{member_id}`
+- **Description**: Get user performance by unit
+- **Request Body**: None
+
+#### `GET /api/v1/performance/all-units`
+- **Description**: Get performance metrics for all units
+- **Request Body**: None
+
+---
+
+## 15. Training (`/api/v1/training` & `/api/v1/admin/training`)
+
+### User Training Routes (`/api/v1/training`, Auth Required)
+
+#### `GET /api/v1/training`
+- **Description**: Get training sessions for the user
+- **Request Body**: None
+
+### Admin Training Routes (`/api/v1/admin/training`, Admin Auth Required)
+
+#### `POST /api/v1/admin/training`
+- **Description**: Create a new training session
+- **Request Body**:
+```json
+{
+  "title": "string (required, 1-200 chars)",
+  "description": "string (optional)",
+  "start_date": "2024-01-20T09:00:00Z",
+  "end_date": "2024-01-22T17:00:00Z",
+  "location": "string (optional)",
+  "trainer": "string (optional)",
+  "attendee_ids": [1, 2, 3],
+  "training_type": "string (optional, e.g., 'security', 'first_aid', 'crowd_control')",
+  "notes": "string (optional)"
+}
+```
+
+#### `GET /api/v1/admin/training`
+- **Description**: Get all training sessions
+- **Request Body**: None
+
+---
+
+## 16. Workforce (`/api/v1/workforce`, Admin Auth Required)
+
+### Workforce Management
+
+#### `GET /api/v1/workforce`
+- **Description**: Get all workforce entries
+- **Request Body**: None
+
+#### `POST /api/v1/workforce`
+- **Description**: Create a new workforce entry
+- **Request Body**:
+```json
+{
+  "label": "string (required, 1-100 chars, unique)",
+  "user_id": 123,
+  "department_id": 1,
+  "workforce_region_id": 1,
+  "is_active": true
+}
+```
+
+#### `PUT /api/v1/workforce/{id}`
+- **Description**: Update a workforce entry
+- **Request Body**:
+```json
+{
+  "label": "string (optional)",
+  "user_id": 456,
+  "department_id": 2,
+  "workforce_region_id": 2,
+  "is_active": false
+}
+```
+
+### Department Management
+
+#### `GET /api/v1/workforce/department`
+- **Description**: Get all departments
+- **Request Body**: None
+
+#### `POST /api/v1/workforce/department`
+- **Description**: Create a new department
+- **Request Body**:
+```json
+{
+  "name": "string (required, 1-100 chars)",
+  "expression": "string (required, 1-50 chars, unique)",
+  "region_id": 1
+}
+```
+
+#### `PUT /api/v1/workforce/department/{id}`
+- **Description**: Update a department
+- **Request Body**:
+```json
+{
+  "name": "string (optional)",
+  "expression": "string (optional)",
+  "region_id": 2
+}
+```
+
+### Region Management
+
+#### `GET /api/v1/workforce/region`
+- **Description**: Get all workforce regions
+- **Request Body**: None
+
+#### `POST /api/v1/workforce/region`
+- **Description**: Create a new region
+- **Request Body**:
+```json
+{
+  "name": "string (required, 1-100 chars, unique)",
+  "expression": "string (required, 1-50 chars, unique)"
+}
+```
+
+#### `PUT /api/v1/workforce/region/{id}`
+- **Description**: Update a region
+- **Request Body**:
+```json
+{
+  "name": "string (optional)",
+  "expression": "string (optional)"
+}
+```
+
+#### `GET /api/v1/workforce/region/{regionId}/departments`
+- **Description**: Get departments by region
+- **Request Body**: None
+
+---
+
+## 17. Broadcast (`/api/v1/broadcast`, Auth Required)
+
+#### `POST /api/v1/broadcast`
+- **Description**: Create a broadcast message
+- **Request Body**:
+```json
+{
+  "title": "string (required, 1-200 chars)",
+  "message": "string (required)",
+  "recipient_type": "string (required, e.g., 'all', 'unit', 'department', 'individual')",
+  "recipient_ids": [1, 2, 3],
+  "priority": "string (optional, e.g., 'low', 'medium', 'high')",
+  "expires_at": "2024-01-25T00:00:00Z"
+}
+```
+
+#### `GET /api/v1/broadcast`
+- **Description**: Get broadcasts for the user
+- **Request Body**: None
+
+---
+
+## 18. AI Assistance (`/api/v1/ai`, Admin Auth Required)
+
+#### `POST /api/v1/ai/query`
+- **Description**: Process an AI query
+- **Request Body**:
+```json
+{
+  "query": "string (required)",
+  "context": "string (optional, e.g., 'analytics', 'incidents', 'operations')",
+  "parameters": {
+    "key": "value"
+  }
+}
+```
+
+#### `GET /api/v1/ai/history`
+- **Description**: Get AI query history
+- **Request Body**: None
+
+---
+
+## 19. Transport (`/api/v1/transport`, Auth Required)
+
+### Dashboard
+
+#### `GET /api/v1/transport/dashboard/overview`
+- **Description**: Get transport dashboard overview with program metrics
+- **Request Body**: None
+
+### Programs (Transport Lead Auth Required for write operations)
+
+#### `POST /api/v1/transport/programs`
+- **Description**: Create a transport program
+- **Request Body**:
+```json
+{
+  "name": "string (required, 1-200 chars)",
+  "venue_name": "string (required)",
+  "venue_address": "string (required)",
+  "pickup_window": "string (required, e.g., '08:00-09:00')",
+  "return_window": "string (required, e.g., '18:00-19:00')",
+  "notes": "string (optional)",
+  "program_date": "2024-01-20T10:00:00Z"
+}
+```
+
+#### `GET /api/v1/transport/programs`
+- **Description**: Get all transport programs
+- **Request Body**: None
+
+#### `GET /api/v1/transport/programs/{id}`
+- **Description**: Get a specific program by ID
+- **Request Body**: None
+
+#### `PUT /api/v1/transport/programs/{id}`
+- **Description**: Update a transport program
+- **Request Body**:
+```json
+{
+  "name": "string (optional)",
+  "venue_name": "string (optional)",
+  "venue_address": "string (optional)",
+  "pickup_window": "string (optional)",
+  "return_window": "string (optional)",
+  "notes": "string (optional)",
+  "program_date": "2024-01-20T10:00:00Z"
+}
+```
+
+#### `PUT /api/v1/transport/programs/{id}/status`
+- **Description**: Update program status
+- **Request Body**:
+```json
+{
+  "status": "string (required, one of: 'planned', 'pickup_active', 'return_active', 'closed')"
+}
+```
+
+#### `DELETE /api/v1/transport/programs/{id}`
+- **Description**: Delete a transport program
+- **Request Body**: None
+
+#### `GET /api/v1/transport/programs/{id}/overview`
+- **Description**: Get program overview with metrics
+- **Request Body**: None
+
+#### `GET /api/v1/transport/programs/{program_id}/routes`
+- **Description**: Get all routes for a specific program
+- **Request Body**: None
+
+### Routes
+
+#### `POST /api/v1/transport/routes`
+- **Description**: Create a new route (Transport Lead)
+- **Request Body**:
+```json
+{
+  "name": "string (required, 1-200 chars)",
+  "program_id": 1,
+  "meeting_point_address": "string (required)",
+  "meeting_point_lat": 40.7128,
+  "meeting_point_lng": -74.006,
+  "pickup_time_window": "string (required, e.g., '08:00-09:00')",
+  "expected_attendance": 50,
+  "estimated_arrival": "string (optional, e.g., '09:30')",
+  "notes": "string (optional)"
+}
+```
+
+#### `GET /api/v1/transport/routes`
+- **Description**: Get all routes
+- **Request Body**: None
+
+#### `GET /api/v1/transport/routes/{id}`
+- **Description**: Get a specific route with details
+- **Request Body**: None
+
+#### `PUT /api/v1/transport/routes/{id}`
+- **Description**: Update a route (Transport Lead)
+- **Request Body**:
+```json
+{
+  "name": "string (optional)",
+  "meeting_point_address": "string (optional)",
+  "meeting_point_lat": 40.7128,
+  "meeting_point_lng": -74.006,
+  "pickup_time_window": "string (optional)",
+  "expected_attendance": 60,
+  "estimated_arrival": "string (optional)",
+  "notes": "string (optional)"
+}
+```
+
+#### `PUT /api/v1/transport/routes/{id}/status`
+- **Description**: Update route status (Transport Lead or Ops)
+- **Request Body**:
+```json
+{
+  "status": "string (required, one of: 'planned', 'active', 'pickup_done', 'return', 'completed')"
+}
+```
+
+#### `DELETE /api/v1/transport/routes/{id}`
+- **Description**: Delete a route (Transport Lead)
+- **Request Body**: None
+
+### Coordinators
+
+#### `POST /api/v1/transport/routes/{route_id}/coordinators`
+- **Description**: Assign a coordinator to a route (Transport Lead)
+- **Request Body**:
+```json
+{
+  "coordinator_id": 123
+}
+```
+
+#### `DELETE /api/v1/transport/routes/{route_id}/coordinators`
+- **Description**: Remove coordinator from a route (Transport Lead)
+- **Request Body**: None
+
+#### `GET /api/v1/transport/coordinator/my-route`
+- **Description**: Get coordinator's assigned route
+- **Request Body**: None
+
+#### `POST /api/v1/transport/coordinator/routes/{route_id}/data`
+- **Description**: Submit coordinator data for a route
+- **Request Body**:
+```json
+{
+  "confirmed_live_count": 45,
+  "route_status": "string (optional, e.g., 'on_track', 'delayed')",
+  "issue_flags": "string (optional)",
+  "notes": "string (optional)"
+}
+```
+
+### Fleet/Vehicles
+
+#### `POST /api/v1/transport/fleet/vehicles`
+- **Description**: Create a vehicle (Transport Lead)
+- **Request Body**:
+```json
+{
+  "plate_number": "string (required, unique)",
+  "vehicle_type": "string (required, e.g., 'bus', 'van', 'car')",
+  "make": "string (optional, e.g., 'Toyota')",
+  "model": "string (optional, e.g., 'Hiace')",
+  "year": 2023,
+  "color": "string (optional)",
+  "capacity": 15,
+  "driver_id": 123,
+  "notes": "string (optional)"
+}
+```
+
+#### `GET /api/v1/transport/fleet/vehicles`
+- **Description**: Get all fleet vehicles
+- **Request Body**: None
+
+#### `GET /api/v1/transport/fleet/vehicles/{id}`
+- **Description**: Get a specific vehicle
+- **Request Body**: None
+
+#### `PUT /api/v1/transport/fleet/vehicles/{id}`
+- **Description**: Update a vehicle (Transport Lead)
+- **Request Body**:
+```json
+{
+  "plate_number": "string (optional)",
+  "vehicle_type": "string (optional)",
+  "make": "string (optional)",
+  "model": "string (optional)",
+  "year": 2024,
+  "color": "string (optional)",
+  "capacity": 20,
+  "driver_id": 456,
+  "notes": "string (optional)",
+  "is_active": true
+}
+```
+
+#### `DELETE /api/v1/transport/fleet/vehicles/{id}`
+- **Description**: Delete a vehicle (Transport Lead)
+- **Request Body**: None
+
+#### `GET /api/v1/transport/fleet/vehicles/{id}/history`
+- **Description**: Get vehicle assignment history
+- **Request Body**: None
+
+### Vehicle Assignments
+
+#### `POST /api/v1/transport/vehicle-assignments`
+- **Description**: Assign vehicle to route (Transport Lead)
+- **Request Body**:
+```json
+{
+  "route_id": 1,
+  "vehicle_id": 2,
+  "is_return_trip": false,
+  "notes": "string (optional)"
+}
+```
+
+#### `GET /api/v1/transport/routes/{route_id}/vehicles`
+- **Description**: Get vehicle assignments by route
+- **Request Body**: None
+
+#### `PUT /api/v1/transport/vehicle-assignments/{id}/status`
+- **Description**: Update vehicle assignment status (Transport Lead or Ops)
+- **Request Body**:
+```json
+{
+  "status": "string (required, one of: 'assigned', 'dispatched', 'arrived_pickup', 'loading', 'departed_pickup', 'arrived_venue', 'return_loading', 'return_departed', 'return_completed')",
+  "notes": "string (optional)"
+}
+```
+
+#### `DELETE /api/v1/transport/vehicle-assignments/{id}`
+- **Description**: Remove vehicle assignment (Transport Lead)
+- **Request Body**: None
+
+### Alerts
+
+#### `POST /api/v1/transport/alerts`
+- **Description**: Create an alert
+- **Request Body**:
+```json
+{
+  "type": "string (required, one of: 'capacity_shortage', 'coordinator_inactive', 'vehicle_delay', 'route_issue', 'breakdown')",
+  "severity": "string (required, one of: 'low', 'medium', 'high', 'critical')",
+  "title": "string (required)",
+  "description": "string (optional)",
+  "route_id": 1,
+  "vehicle_id": 2,
+  "program_id": 1
+}
+```
+
+#### `GET /api/v1/transport/alerts/program/{program_id}`
+- **Description**: Get alerts by program
+- **Request Body**: None
+
+#### `GET /api/v1/transport/alerts/{id}`
+- **Description**: Get a specific alert
+- **Request Body**: None
+
+#### `PUT /api/v1/transport/alerts/{id}/resolve`
+- **Description**: Resolve an alert (Transport Lead)
+- **Request Body**:
+```json
+{
+  "resolution_notes": "string (required)"
+}
+```
+
+#### `GET /api/v1/transport/alerts/program/{program_id}/active-count`
+- **Description**: Get active alert count for a program
+- **Request Body**: None
+
+### Operations Logs
+
+#### `GET /api/v1/transport/operations-log`
+- **Description**: Get operations logs
+- **Request Body**: None
+
+### Shifts
+
+#### `POST /api/v1/transport/shifts`
+- **Description**: Create a transport shift (Transport Lead)
+- **Request Body**:
+```json
+{
+  "user_id": 123,
+  "program_id": 1,
+  "start_time": "2024-01-20T07:00:00Z",
+  "end_time": "2024-01-20T20:00:00Z",
+  "shift_type": "string (required, one of: 'pickup', 'return', 'full')",
+  "notes": "string (optional)"
+}
+```
+
+#### `GET /api/v1/transport/shifts/{id}`
+- **Description**: Get a specific shift
+- **Request Body**: None
+
+#### `GET /api/v1/transport/shifts/program/{program_id}`
+- **Description**: Get shifts by program
+- **Request Body**: None
+
+#### `GET /api/v1/transport/shifts/my-shifts`
+- **Description**: Get current user's shifts
+- **Request Body**: None
+
+#### `PUT /api/v1/transport/shifts/{id}`
+- **Description**: Update a shift (Transport Lead)
+- **Request Body**:
+```json
+{
+  "start_time": "2024-01-20T08:00:00Z",
+  "end_time": "2024-01-20T21:00:00Z",
+  "shift_type": "string (optional)",
+  "notes": "string (optional)",
+  "is_active": true
+}
+```
+
+#### `POST /api/v1/transport/shifts/{id}/checkin`
+- **Description**: Check in/out for shift
+- **Request Body**:
+```json
+{
+  "action": "string (required, one of: 'check_in', 'check_out')"
+}
+```
+
+#### `DELETE /api/v1/transport/shifts/{id}`
+- **Description**: Delete a shift (Transport Lead)
+- **Request Body**: None
+
+### Return Transport
+
+#### `POST /api/v1/transport/return/routes/{route_id}/data`
+- **Description**: Submit return transport data
+- **Request Body**:
+```json
+{
+  "return_expected_count": 45,
+  "extra_riders_count": 5,
+  "notes": "string (optional)"
+}
+```
+
+#### `GET /api/v1/transport/return/routes/{route_id}`
+- **Description**: Get return status for a route
+- **Request Body**: None
+
+#### `POST /api/v1/transport/return/assign-vehicle`
+- **Description**: Assign return vehicle (Transport Lead)
+- **Request Body**:
+```json
+{
+  "return_transport_id": 1,
+  "vehicle_id": 2
+}
+```
+
+#### `PUT /api/v1/transport/return/assignments/{id}/status`
+- **Description**: Update return vehicle status (Transport Lead or Ops)
+- **Request Body**:
+```json
+{
+  "status": "string (required, one of: 'return_loading', 'return_departed', 'return_completed')"
+}
+```
+
+---
+
+## Authentication Middleware Overview
+
+### Authentication Types Used in the Application:
+
+1. **No Auth (Public)** - Accessible without authentication
+   - User registration, login
+   - View roles
+
+2. **AuthMiddleware** - Standard user authentication required
+   - Most general user operations
+   - Access to user data and features
+
+3. **AuthMiddlewareAmin** - Admin authentication required
+    - Administrative operations
+    - User management
+    - System configuration
+    - AI assistance queries
+
+4. **AuthMiddlewareAdminOrGideonOrUnitHead** - Admin, Gideon, or Unit Head authentication required
+    - User role management
+    - Shift management
+    - Some operations management
+    - Some lost pass request actions
+
+5. **AuthMiddlewareGideon** - Gideon-specific authentication required
+   - Gideon role specific operations
+   - Lost pass request approval/rejection
+   - Operation management by Gideon
+
+---
+
+## Summary Statistics
+
+- **Total Endpoints**: 185+
+- **Total Modules**: 19
+- **Public Endpoints**: 3
+- **Protected Endpoints**: 182+
+
+---
+
+## Notes
+
+- All timestamps use ISO 8601 format (e.g., `2024-12-31T23:59:59Z`)
+- All IDs use integer format
+- Query parameters are supported for filtering and pagination where applicable
+- Response format is JSON with standard success/error structure
+- WebSocket connections are available for real-time messaging features
+- Photos and media should be base64 encoded when uploading
+- Required fields are marked explicitly in each request body

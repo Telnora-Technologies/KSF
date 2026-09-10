@@ -1,0 +1,3103 @@
+import { createApi } from '@reduxjs/toolkit/query/react';
+// `apiClient` is dynamically imported inside `axiosBaseQuery` to avoid circular imports
+import {
+  User,
+  UserRole,
+  Notification,
+  AppNotification,
+  Unit,
+  SubUnit,
+  NewUnitPayload,
+  UpdateUnitPayload,
+  AttachUnitPayload,
+  NewSubUnitPayload,
+  UpdateSubUnitPayload,
+  AttachSubUnitPayload,
+  Workforce,
+  Department,
+  Region,
+  NewWorkforcePayload,
+  UpdateWorkforcePayload,
+  NewDepartmentPayload,
+  UpdateDepartmentPayload,
+  NewRegionPayload,
+  TrainingMaterial,
+  CreateTrainingMaterialRequest,
+  AuditLog,
+  Incident,
+  CreateIncidentPayload,
+  CloseIncidentPayload,
+  UpdateIncidentStatusPayload,
+  UpdateIncidentDetailsPayload,
+  ParkingZone,
+  CreateParkingZonePayload,
+  VehicleOwner,
+  ParkingAssignment,
+  AssignParkingZonePayload,
+  LostFoundItem,
+  CreateLostFoundPayload,
+  Vehicle,
+  CreateVehiclePayload,
+  AttachOwnerToVehiclePayload,
+  UpdateParkingZoneCapacityPayload,
+  SetParkingZoneOpenPayload,
+  Shift,
+  CreateShiftPayload,
+  ModifyShiftTimePayload,
+  AssignShiftPayload,
+  AddShiftTagPayload,
+  BlacklistEntry,
+  AddToBlacklistPayload,
+  UpdateBlacklistPayload,
+  BlacklistCheck,
+  Broadcast,
+  PlateCheckResponse,
+  TransportProgram,
+  TransportRoute,
+  TransportVehicle,
+  VehicleAssignment,
+  RouteDetailData,
+  CoordinatorAssignedRoute,
+  SubmitCoordinatorDataPayload,
+  TransportAlert,
+  CreateAlertPayload,
+  ResolveAlertPayload,
+  DashboardOverview,
+  TransportShift,
+  CreateTransportShiftPayload,
+  ReturnTransportData,
+  SubmitReturnDataPayload,
+  CreateProgramPayload,
+  UpdateProgramPayload,
+  CreateRoutePayload,
+  CreateTransportVehiclePayload,
+  AssignVehiclePayload,
+  UpdateVehicleStatusPayload,
+  AssignReturnVehiclePayload,
+  TransportOperationsLog,
+  TransportProgramStatus,
+  TransportRouteStatus,
+  TransportMessage,
+  GeofenceZone,
+  CreateGeofencePayload,
+  UpdateGeofencePayload,
+  GeofenceAlert,
+  UserGeofenceStatus,
+  CheckGeofencePayload,
+  ChatParticipant,
+  ChatConversation,
+  ChatMessage,
+  CreateDirectChatPayload,
+  CreateGroupChatPayload,
+  SendChatMessagePayload,
+  NewUserPayload,
+  ChangePasswordPayload,
+  NewVipUserPayload,
+  NewOperationPayload,
+  UpdateOperationPayload,
+  NewZonePayload,
+  Role,
+  Zone,
+  Operation,
+  OperationReport,
+} from '../../types';
+
+import { logout } from './authSlice';
+
+// Badge Types
+export interface Badge {
+  id: number;
+  badge_number: string;
+  first_name: string;
+  last_name: string;
+  contact: string;
+  company: string;
+  role: string;
+  photo?: string;
+  area_access: string[];
+  start_time: string;
+  end_time: string;
+  status: 'active' | 'expired' | 'revoked' | 'lost' | 'inactive';
+  created_at: string;
+  updated_at: string;
+}
+
+// Access types for entry badges
+export type BadgeAccessType = 'visitor' | 'contractor' | 'vendor' | 'temporary' | 'emergency';
+
+export interface CreateBadgePayload {
+  first_name: string;
+  last_name: string;
+  contact_number: string;
+  access_type: BadgeAccessType;
+  photo: string; // base64 encoded (required)
+  // Optional personal identity fields
+  prefix?: string;
+  middle_name?: string;
+  aliases?: string;
+  suffix?: string;
+  // Optional contact & demographics
+  email?: string;
+  address?: string;
+  state_of_origin?: string;
+  lga?: string;
+  gender?: string;
+  marital_status?: string;
+  // Optional family & membership
+  has_children?: boolean;
+  number_of_children?: number;
+  membership_status?: string;
+  year_joined?: number;
+  department_unit_affiliation?: string;
+  // Optional hospitality & assistance
+  hospitality_needs?: string;
+  personal_assistant_name?: string;
+  personal_assistant_number?: string;
+  personal_assistant_address?: string;
+  // Optional emergency contact
+  emergency_contact_name?: string;
+  emergency_contact_relationship?: string;
+  emergency_contact_number?: string;
+  // Optional privileges
+  parking_privileges?: string;
+  privileged_seating_position?: boolean;
+  motorcade?: boolean;
+  number_of_cars_in_motorcade?: number;
+  plate_number_of_priority_car?: string;
+  // Other optional fields
+  expires_at?: string; // ISO 8601 format
+  notes?: string;
+}
+
+export interface UpdateBadgePayload {
+  id: number;
+  first_name?: string;
+  last_name?: string;
+  contact_number?: string;
+  access_type?: BadgeAccessType;
+  photo?: string;
+  prefix?: string;
+  middle_name?: string;
+  aliases?: string;
+  suffix?: string;
+  email?: string;
+  address?: string;
+  state_of_origin?: string;
+  lga?: string;
+  gender?: string;
+  marital_status?: string;
+  has_children?: boolean;
+  number_of_children?: number;
+  membership_status?: string;
+  year_joined?: number;
+  department_unit_affiliation?: string;
+  hospitality_needs?: string;
+  personal_assistant_name?: string;
+  personal_assistant_number?: string;
+  personal_assistant_address?: string;
+  emergency_contact_name?: string;
+  emergency_contact_relationship?: string;
+  emergency_contact_number?: string;
+  parking_privileges?: string;
+  privileged_seating_position?: boolean;
+  motorcade?: boolean;
+  number_of_cars_in_motorcade?: number;
+  plate_number_of_priority_car?: string;
+  expires_at?: string;
+  notes?: string;
+}
+
+export interface BadgeActivity {
+  id: number;
+  badge_id: number;
+  action: string;
+  performed_by: string;
+  timestamp: string;
+}
+
+// VIP Pass Types
+export interface VipPass {
+  id: number;
+  pass_number: string;
+  first_name: string;
+  last_name: string;
+  contact: string;
+  photo?: string;
+  access_level: 'VIP' | 'SPECIAL' | 'ALL_ACCESS';
+  area_access: string[];
+  start_time: string;
+  end_time: string;
+  sponsor?: string;
+  status: 'active' | 'expired' | 'revoked' | 'suspended' | 'lost' | 'inactive';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateVipPassPayload {
+  first_name: string;
+  last_name: string;
+  contact_number: string;
+  photo: string; // base64 encoded (required)
+  // Optional personal identity fields
+  prefix?: string;
+  middle_name?: string;
+  aliases?: string;
+  suffix?: string;
+  // Optional contact & demographics
+  email?: string;
+  address?: string;
+  state_of_origin?: string;
+  lga?: string;
+  gender?: string;
+  marital_status?: string;
+  // Optional family & membership
+  has_children?: boolean;
+  number_of_children?: number;
+  membership_status?: string;
+  year_joined?: number;
+  department_unit_affiliation?: string;
+  // Optional hospitality & assistance
+  hospitality_needs?: string;
+  personal_assistant_name?: string;
+  personal_assistant_number?: string;
+  personal_assistant_address?: string;
+  // Optional emergency contact
+  emergency_contact_name?: string;
+  emergency_contact_relationship?: string;
+  emergency_contact_number?: string;
+  // Optional privileges
+  parking_privileges?: string;
+  privileged_seating_position?: boolean;
+  motorcade?: boolean;
+  number_of_cars_in_motorcade?: number;
+  plate_number_of_priority_car?: string;
+  // Other optional fields
+  expires_at?: string; // ISO 8601 format
+  notes?: string;
+  allowed_areas?: string; // Comma-separated list of allowed areas
+}
+
+// Performance Types
+export interface PerformanceMember {
+  id: number;
+  user_id: number;
+  user_name: string;
+  total_shifts: number;
+  completed_shifts: number;
+  attendance_rate: number;
+  incidents_reported: number;
+  response_time_avg: number;
+  performance_score: number;
+  period: string;
+}
+
+export interface PerformanceUnit {
+  id: number;
+  unit_id: number;
+  unit_name: string;
+  total_members: number;
+  active_members: number;
+  total_shifts: number;
+  completed_shifts: number;
+  attendance_rate: number;
+  incidents_handled: number;
+  performance_score: number;
+  period: string;
+}
+
+export interface PerformanceUnitMember {
+  user_id: number;
+  user_name: string;
+  unit_id: number;
+  attendance_rate: number;
+  incidents_reported: number;
+  response_time_avg: number;
+  performance_score: number;
+}
+
+export interface AllUnitsPerformance {
+  units: PerformanceUnit[];
+  overall_score: number;
+  period: string;
+}
+
+// VIP Vehicle Types
+export interface VipVehicle {
+  id: number;
+  plate_number: string;
+  vehicle_type: string;
+  vehicle_make?: string;
+  vehicle_model?: string;
+  vehicle_color?: string;
+  vehicle_year?: number;
+  owner_name: string;
+  owner_phone?: string;
+  owner_email?: string;
+  owner_address?: string;
+  owner_title?: string;
+  owner_affiliation?: string;
+  driver_name?: string;
+  driver_phone?: string;
+  vip_level: 'standard' | 'priority' | 'vvip';
+  access_areas?: string;
+  parking_slot?: string;
+  is_motorcade: boolean;
+  motorcade_id?: string;
+  status: 'active' | 'inactive' | 'blacklisted' | 'expired';
+  is_on_premises: boolean;
+  last_entry_time?: string;
+  last_exit_time?: string;
+  entry_gate?: string;
+  exit_gate?: string;
+  expires_at?: string;
+  photo?: string;
+  notes?: string;
+  tags?: string;
+  registered_by_id: number;
+  vehicle_code?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateVipVehiclePayload {
+  plate_number: string;
+  vehicle_type: string;
+  vehicle_make?: string;
+  vehicle_model?: string;
+  vehicle_color?: string;
+  vehicle_year?: number;
+  owner_name: string;
+  owner_phone?: string;
+  owner_email?: string;
+  owner_address?: string;
+  owner_title?: string;
+  owner_affiliation?: string;
+  driver_name?: string;
+  driver_phone?: string;
+  vip_level?: string;
+  access_areas?: string;
+  parking_slot?: string;
+  is_motorcade?: boolean;
+  motorcade_id?: string;
+  expires_at?: string;
+  photo?: string;
+  notes?: string;
+  tags?: string;
+}
+
+export interface UpdateVipVehiclePayload extends Partial<CreateVipVehiclePayload> {
+  id: number;
+}
+
+export interface VipVehicleActivity {
+  id: number;
+  vehicle_id: number;
+  activity_type: 'entry' | 'exit' | 'registered' | 'updated' | 'blocked' | 'unblocked';
+  gate?: string;
+  performed_by_id: number;
+  notes?: string;
+  location?: string;
+  created_at: string;
+}
+
+export interface MarkVehicleEntryExitPayload {
+  gate?: string;
+  notes?: string;
+  location?: string;
+}
+
+// Lost Pass Request Types
+export interface LostPassRequest {
+  id: number;
+  pass_type: 'badge' | 'vip_pass';
+  pass_number: string;
+  lost_date: string;
+  lost_location?: string;
+  description?: string;
+  contact_info: string;
+  status: 'pending' | 'approved' | 'rejected' | 'resolved';
+  requested_by: number;
+  requester_name?: string;
+  created_at: string;
+  updated_at: string;
+  resolved_at?: string;
+  resolution_notes?: string;
+  replacement_pass_number?: string;
+}
+
+export interface CreateLostPassRequestPayload {
+  pass_type: 'badge' | 'vip_pass';
+  pass_number: string;
+  lost_date: string;
+  lost_location?: string;
+  description?: string;
+  contact_info: string;
+}
+
+export interface ApproveLostPassRequestPayload {
+  notes?: string;
+}
+
+export interface RejectLostPassRequestPayload {
+  reason: string;
+}
+
+export interface ResolveLostPassRequestPayload {
+  resolution_notes?: string;
+  replacement_pass_number?: string;
+}
+
+// Add this interface for the broadcast payload
+export interface BroadcastTargetPayload {
+  unit_id?: number;
+  user_id?: number;
+  unit_heads_only?: boolean;
+}
+
+export interface NewBroadcastPayload {
+  title: string;
+  type: 'text' | 'audio' | 'emergency';
+  message: string;
+  unit_id?: number;
+  targets?: BroadcastTargetPayload[];
+}
+
+// Adapter: use the existing axios instance so RTK Query shares the same client
+const axiosBaseQuery = async (args: any, api: any, extraOptions: any) => {
+  try {
+    const { apiClient } = await import('../../api');
+    const { url, method = 'GET', body, params, headers } = typeof args === 'string' ? { url: args } : args;
+    const response = await apiClient.request({ url, method, data: body ?? args.data, params, headers });
+    return { data: response.data };
+  } catch (err: any) {
+    return { error: { status: err.response?.status, data: err.response?.data || err.message } };
+  }
+};
+
+const baseQueryWithReauth = async (args: any, api: any, extraOptions: any) => {
+  const result = await axiosBaseQuery(args, api, extraOptions);
+  if (result.error && result.error.status === 401) {
+    api.dispatch(logout());
+  }
+  return result;
+};
+
+export const apiSlice = createApi({
+  reducerPath: 'api',
+  baseQuery: baseQueryWithReauth,
+  keepUnusedDataFor: 300,
+  tagTypes: [
+    'User',
+    'Users',
+    'Operation',
+    'Zone',
+    'Role',
+    'Notification',
+    'Broadcast',
+    'SystemSettings',
+    'Unit',
+    'SubUnit',
+    'Workforce',
+    'Department',
+    'Region',
+    'Trainings',
+    'AuditLogs',
+    'ParkingZone',
+    'ParkingAssignment',
+    'Incident',
+    'LostFound',
+    'Vehicle',
+    'Shift',
+    'Escalation',
+    'Blacklist',
+    'TransportProgram',
+    'TransportRoute',
+    'TransportVehicle',
+    'TransportAlert',
+    'VehicleAssignment',
+    'TransportShift',
+    'ReturnTransport',
+    'TransportDashboard',
+    'Badge',
+    'GeofenceZone',
+    'GeofenceAlert',
+    'UserGeofenceStatus',
+    'Performance',
+    'LostPassRequest',
+    'VipVehicle',
+    'QRFIncident',
+    'Chat',
+    'SpecialRole',
+  ],
+  endpoints: (builder) => ({
+        getDashboardStats: builder.query<{ total_users: number; total_other_users: number; total_audits: number; audits_last_7_days: number; users_by_role: Record<string, number> }, void>({
+      query: () => 'admin/analytics',
+      transformResponse: (response: { data: any }) => response.data,
+      providesTags: ['Users', 'Operation', 'Incident'],
+    }),
+    
+    updateUserPhoto: builder.mutation<any, string>({
+      query: (photo) => ({
+        url: 'user/photo',
+        method: 'POST',
+        body: { photo },
+      }),
+      invalidatesTags: ['Users'],
+    }),
+    uploadWorkforceCsv: builder.mutation<any, FormData>({
+      query: (formData) => ({
+        url: 'admin/other-user/upload',
+        method: 'POST',
+        body: formData,
+      }),
+      invalidatesTags: ['Workforce'],
+    }),
+    // --- USER COUNTERS & ACTIVITY LOGS ---
+        getUserCounts: builder.query<{
+          total: number;
+          by_role: Record<string, number>;
+          by_department: Record<string, number>;
+        }, void>({
+          query: () => 'admin/users/count',
+          transformResponse: (response: { success: boolean; data: any }) => response.data,
+          providesTags: ['Users'],
+        }),
+
+        getUserActivityLogs: builder.query<AuditLog[], { user_id?: number; action?: string; from?: string; to?: string }>({
+          query: (params) => {
+            const q = new URLSearchParams();
+            if (params?.user_id) q.append('user_id', params.user_id.toString());
+            if (params?.action) q.append('action', params.action);
+            if (params?.from) q.append('from', params.from);
+            if (params?.to) q.append('to', params.to);
+            return `admin/users/activity-logs?${q.toString()}`;
+          },
+          transformResponse: (response: { success: boolean; data: AuditLog[] }) => response.data,
+          providesTags: ['AuditLogs'],
+        }),
+    // USERS ---
+    getUsers: builder.query<User[], void>({
+      query: () => 'admin/users',
+      transformResponse: (response: { data: any[] }) => {
+        const apiUsers = response.data || [];
+        return apiUsers.map(
+          (apiUser: any): User => {
+            const primaryRole =
+              apiUser.roles && apiUser.roles.length > 0
+                ? apiUser.roles[0].role.name.toLowerCase().replace(/\s+/g, '_')
+                : 'team_member';
+
+            const userUnit = apiUser.units && apiUser.units.length > 0
+              ? apiUser.units[0].unit
+              : undefined;
+
+            const userSubUnit = apiUser.sub_units && apiUser.sub_units.length > 0
+              ? apiUser.sub_units[0].sub_unit
+              : undefined;
+
+            return {
+              id: apiUser.id.toString(),
+              name: apiUser.name || `${apiUser.firstname} ${apiUser.lastname}`,
+              role: primaryRole as UserRole,
+              roles: (apiUser.roles || []).map((r: any) =>
+                r.role?.name?.toLowerCase().replace(/\s+/g, '_')
+              ).filter(Boolean) as UserRole[],
+              avatar: apiUser.avatar || apiUser.photo || `https://i.pravatar.cc/150?u=${apiUser.id}`,
+              details: apiUser.details || apiUser.user_name,
+              unit: userUnit,
+              subUnit: userSubUnit,
+              firstname: apiUser.firstname,
+              lastname: apiUser.lastname,
+              email: apiUser.email,
+              rank: apiUser.rank,
+              status: apiUser.status,
+            };
+          }
+        );
+      },
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Users' as const, id })), { type: 'Users', id: 'LIST' }]
+          : [{ type: 'Users', id: 'LIST' }],
+    }),
+
+    getUsersByUnit: builder.query<User[], number>({
+        query: (unitId) => `units/user/${unitId}`,
+        transformResponse: (response: any) => {
+            const apiUsers = response?.data?.users || response?.data || response || [];
+            if (!Array.isArray(apiUsers)) {
+                return [];
+            }
+            return apiUsers.map((apiUser: any): User => {
+                 const primaryRole = (apiUser.roles && apiUser.roles.length > 0)
+                ? apiUser.roles[0].role.name.toLowerCase().replace(/\s+/g, '_')
+                : 'team_member';
+                return {
+                    id: apiUser.id?.toString(),
+                    name: `${apiUser.firstname || ''} ${apiUser.lastname || ''}`.trim(),
+                    role: primaryRole as UserRole,
+                    roles: apiUser.roles?.map((r: any) => r.role?.name?.toLowerCase().replace(/\s+/g, '_')).filter(Boolean) as UserRole[] || [],
+                    avatar: apiUser.photo || `https://i.pravatar.cc/150?u=${apiUser.id}`,
+                    details: apiUser.user_name,
+                }
+            });
+        },
+        providesTags: (result, error, unitId) => [{ type: 'User', id: `LIST_UNIT_${unitId}` }],
+    }),
+
+    getUsersBySubUnit: builder.query<{ users: User[], total: number }, number>({
+        query: (subUnitId) => `units/user/sub/${subUnitId}`,
+        providesTags: (result, error, subUnitId) => [{ type: 'Users', id: `subunit-${subUnitId}` }],
+        transformResponse: (response: { data: { users: any[], total: number } }): { users: User[], total: number } => {
+            const userList = response.data.users || [];
+            const total = response.data.total || 0;
+            const transformedUsers = userList.map(user => ({
+                id: user.id.toString(),
+                name: `${user.firstname} ${user.lastname}`,
+              avatar: user.photo || `https://i.pravatar.cc/150?u=${user.id}`,
+              role: 'team_member' as UserRole,
+              roles: [] as UserRole[],
+                details: user.user_name,
+            }));
+            return { users: transformedUsers, total };
+        },
+    }),
+
+    getChatUsers: builder.query<ChatParticipant[], void>({
+      query: () => 'chat/users',
+      transformResponse: (response: any) => {
+        const responseData = response?.data;
+        if (!responseData) {
+          console.error('No data in chat users response:', response);
+          return [];
+        }
+        // The API returns { success, data, message, ... } structure
+        const apiUsers = (responseData.data || responseData) as any[];
+        if (!Array.isArray(apiUsers)) {
+          console.error('Users is not an array:', apiUsers);
+          return [];
+        }
+        return apiUsers.map((user: any): ChatParticipant => ({
+          id: Number(user.id),
+          name: user.name,
+          user_name: user.user_name,
+          avatar: user.avatar || `https://i.pravatar.cc/150?u=${user.id}`,
+          roles: (user.roles || []) as UserRole[],
+        }));
+      },
+      providesTags: ['Chat'],
+    }),
+
+    getChatConversations: builder.query<ChatConversation[], void>({
+      query: () => 'chat/conversations',
+      transformResponse: (response: any) => {
+        const responseData = response?.data;
+        if (!responseData) {
+          console.error('No data in response:', response);
+          return [];
+        }
+        // The API returns { success, data, message, ... } structure
+        const conversations = (responseData.data || responseData) as any[];
+        if (!Array.isArray(conversations)) {
+          console.error('Conversations is not an array:', conversations, 'Type:', typeof conversations);
+          return [];
+        }
+        return conversations.map((conversation: any): ChatConversation => ({
+          id: Number(conversation.id),
+          type: conversation.type,
+          name: conversation.name,
+          created_at: conversation.created_at,
+          updated_at: conversation.updated_at,
+          last_message_at: conversation.last_message_at,
+          unread_count: Number(conversation.unread_count || 0),
+          last_read_at: conversation.last_read_at,
+          members: (conversation.members || []).map((member: any): ChatParticipant => ({
+            id: Number(member.id),
+            name: member.name,
+            user_name: member.user_name,
+            avatar: member.avatar || `https://i.pravatar.cc/150?u=${member.id}`,
+            roles: (member.roles || []) as UserRole[],
+          })),
+          last_message: conversation.last_message
+            ? {
+                id: Number(conversation.last_message.id),
+                created_at: conversation.last_message.created_at,
+                updated_at: conversation.last_message.updated_at,
+                conversation_id: Number(conversation.last_message.conversation_id),
+                sender_id: Number(conversation.last_message.sender_id),
+                sender: conversation.last_message.sender
+                  ? {
+                      id: Number(conversation.last_message.sender.id),
+                      name: `${conversation.last_message.sender.firstname || ''} ${conversation.last_message.sender.lastname || ''}`.trim(),
+                      user_name: conversation.last_message.sender.user_name,
+                      avatar: conversation.last_message.sender.photo || `https://i.pravatar.cc/150?u=${conversation.last_message.sender.id}`,
+                      roles: [],
+                    }
+                  : undefined,
+                message: conversation.last_message.message,
+              }
+            : undefined,
+        }));
+      },
+      providesTags: ['Chat'],
+    }),
+
+    createDirectChat: builder.mutation<ChatConversation, CreateDirectChatPayload>({
+      query: (payload) => ({
+        url: 'chat/direct',
+        method: 'POST',
+        body: payload,
+      }),
+      transformResponse: (response: any) => {
+        const result = response?.data?.data || response?.data;
+        return result;
+      },
+      invalidatesTags: ['Chat'],
+    }),
+
+    createGroupChat: builder.mutation<ChatConversation, CreateGroupChatPayload>({
+      query: (payload) => ({
+        url: 'chat/groups',
+        method: 'POST',
+        body: payload,
+      }),
+      transformResponse: (response: any) => {
+        const result = response?.data?.data || response?.data;
+        return result;
+      },
+      invalidatesTags: ['Chat'],
+    }),
+
+     getChatMessages: builder.query<ChatMessage[], number>({
+      query: (conversationId) => `chat/conversations/${conversationId}/messages`,
+      transformResponse: (response: any) => {
+        const responseData = response?.data;
+        if (!responseData) {
+          console.error('No data in messages response:', response);
+          return [];
+        }
+        // The API returns { success, data, message, ... } structure
+        const messages = (responseData.data || responseData) as any[];
+        if (!Array.isArray(messages)) {
+          console.error('Messages is not an array:', messages, 'Type:', typeof messages);
+          return [];
+        }
+        return messages.map((message: any): ChatMessage => ({
+          id: Number(message.id),
+          created_at: message.created_at,
+          updated_at: message.updated_at,
+          conversation_id: Number(message.conversation_id),
+          sender_id: Number(message.sender_id),
+          sender: message.sender
+            ? {
+                id: Number(message.sender.id),
+                name: `${message.sender.firstname || ''} ${message.sender.lastname || ''}`.trim(),
+                user_name: message.sender.user_name,
+                avatar: message.sender.photo || `https://i.pravatar.cc/150?u=${message.sender.id}`,
+                roles: [],
+              }
+            : undefined,
+          message: message.message,
+        }));
+      },
+      providesTags: (result, error, conversationId) => [{ type: 'Chat', id: `MESSAGES_${conversationId}` }],
+    }),
+
+    sendChatMessage: builder.mutation<ChatMessage, SendChatMessagePayload>({
+      query: ({ conversation_id, message }) => ({
+        url: `chat/conversations/${conversation_id}/messages`,
+        method: 'POST',
+        body: { message },
+      }),
+      transformResponse: (response: any) => response?.data?.data || response?.data,
+      invalidatesTags: (result, error, { conversation_id }) => ['Chat', { type: 'Chat', id: `MESSAGES_${conversation_id}` }],
+    }),
+
+    markChatConversationRead: builder.mutation<{ success: boolean }, number>({
+      query: (conversationId) => ({
+        url: `chat/conversations/${conversationId}/read`,
+        method: 'POST',
+      }),
+      transformResponse: (response: any) => ({ success: response?.data?.success ?? true }),
+      invalidatesTags: ['Chat'],
+    }),
+
+    // mmmm
+    createUser: builder.mutation<any, NewUserPayload>({
+      query: (newUser) => ({
+        url: 'admin/register',
+        method: 'POST',
+        body: newUser,
+      }),
+      invalidatesTags: [{ type: 'User', id: 'LIST' }],
+    }),
+
+    deleteUser: builder.mutation<{ success: boolean; message: string }, number | string>({
+      query: (userId) => ({
+        url: `admin/users/${userId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: [{ type: 'Users', id: 'LIST' }],
+    }),
+
+    updateUser: builder.mutation<User, { id: number; userData: Partial<NewUserPayload> }>({
+      query: ({ id, userData }) => ({
+        url: `admin/users/${id}`,
+        method: 'PATCH',
+        body: userData,
+      }),
+      invalidatesTags: (result, error, { id }) => [
+        { type: 'Users', id },
+        { type: 'Users', id: 'LIST' },
+        'User'
+      ],
+    }),
+
+    changePassword: builder.mutation<{ success: boolean; message: string }, ChangePasswordPayload>({
+      query: (payload) => ({
+        url: 'user/password',
+        method: 'PATCH',
+        body: payload,
+      }),
+    }),
+
+    assignUnitsToUser: builder.mutation<{ success: boolean; message: string }, { user_id: number; units: number[] }>({
+      query: (body) => ({
+        url: 'units',
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: [{ type: 'Users', id: 'LIST' }],
+    }),
+
+    assignSubUnitsToUser: builder.mutation<{ success: boolean; message: string }, { user_id: number; units: number[] }>({
+      query: (body) => ({
+        url: 'units/subunits',
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: [{ type: 'Users', id: 'LIST' }],
+    }),
+    // Note: Using createVipPass from BADGES section above for VIP pass creation
+
+    uploadUsersCsv: builder.mutation<any, FormData>({
+        query: (formData) => ({
+            url: 'access_control/vip-passes',
+            method: 'POST',
+            body: formData,
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        }),
+        invalidatesTags: ['Users'],
+    }),
+
+    // BADGES ---
+    createBadge: builder.mutation<Badge, CreateBadgePayload>({
+      query: (payload) => ({
+        url: 'access_control/badges',
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    // VIP PASSES ---
+    createVipPass: builder.mutation<VipPass, CreateVipPassPayload>({
+      query: (payload) => ({
+        url: 'access_control/vip-passes',
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    getVipPasses: builder.query<VipPass[], void>({
+      query: () => 'access_control/vip-passes',
+      transformResponse: (response: { data: VipPass[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.map(({ id }) => ({ type: 'Badge' as const, id })),
+              { type: 'Badge', id: 'LIST' },
+            ]
+          : [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    updateVipPass: builder.mutation<VipPass, { id: number; payload: Partial<CreateVipPassPayload> }>({
+      query: ({ id, payload }) => ({
+        url: `access_control/vip-passes/${id}`,
+        method: 'PUT',
+        body: payload,
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    deleteVipPass: builder.mutation<VipPass, number>({
+      query: (id) => ({
+        url: `access_control/vip-passes/${id}/revoke`,
+        method: 'POST',
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    getBadges: builder.query<Badge[], void>({
+      query: () => 'access_control/badges',
+      transformResponse: (response: { data: Badge[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.map(({ id }) => ({ type: 'Badge' as const, id })),
+              { type: 'Badge', id: 'LIST' },
+            ]
+          : [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    getBadgeById: builder.query<Badge, number>({
+      query: (id) => `access_control/badges/${id}`,
+      providesTags: (result, error, id) => [{ type: 'Badge', id }],
+    }),
+
+    getBadgeByNumber: builder.query<Badge, string>({
+      query: (badgeNumber) => `access_control/badges/badge-number/${badgeNumber}`,
+      providesTags: ['Badge'],
+    }),
+
+    updateBadge: builder.mutation<Badge, UpdateBadgePayload>({
+      query: (payload) => ({
+        url: `access_control/badges/${payload.id}`,
+        method: 'PUT',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'Badge', id }],
+    }),
+
+    revokeBadge: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `access_control/badges/${id}/revoke`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }],
+    }),
+
+    activateBadge: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `access_control/badges/${id}/activate`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }],
+    }),
+
+    reportLostBadge: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `access_control/badges/${id}/report-lost`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }],
+    }),
+
+    reprintBadge: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `access_control/badges/${id}/reprint`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }],
+    }),
+
+    markBadgePrinted: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `access_control/badges/${id}/mark-printed`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }],
+    }),
+
+    getExpiredBadges: builder.query<Badge[], void>({
+      query: () => 'access_control/badges/expired',
+      transformResponse: (response: { data: Badge[] }) => response.data || [],
+      providesTags: ['Badge'],
+    }),
+
+    getBadgeActivities: builder.query<BadgeActivity[], void>({
+      query: () => 'access_control/badges/activities',
+      transformResponse: (response: { data: BadgeActivity[] }) => response.data || [],
+      providesTags: ['Badge'],
+    }),
+
+    getBadgeActivitiesById: builder.query<BadgeActivity[], number>({
+      query: (id) => `access_control/badges/${id}/activities`,
+      transformResponse: (response: { data: BadgeActivity[] }) => response.data || [],
+      providesTags: (result, error, id) => [{ type: 'Badge', id }],
+    }),
+
+    // OPERATIONS ---
+    getOperations: builder.query<Operation[], void>({
+      query: () => 'operations',
+      transformResponse: (response: { data: any[] }) => {
+        const apiOperations = response.data || [];
+        return apiOperations.map(
+          (op: any): Operation => ({
+            id: op.id.toString(),
+            title: op.title || op.name,
+            date: op.date || new Date(op.event_date).toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+            }),
+            time: op.time || new Date(op.event_date).toLocaleTimeString('en-US', {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+            location: op.location || op.venue,
+            gideon: op.gideon_id
+              ? (op.gideon ? `${op.gideon.firstname} ${op.gideon.lastname}` : `Gideon #${op.gideon_id}`)
+              : 'Not Assigned',
+            gideon_id: op.gideon_id || null,
+            status:
+              op.status === 'pending' ? 'Standby' :
+              op.status === 'completed' ? 'Completed' :
+              op.status === 'archived' ? 'Archived' :
+              op.status === 'cancelled' ? 'Cancelled' : 'Active',
+            status_raw: op.status,
+            personnel: op.gideon_id ? 1 : 0,
+            incidents: op.incidentCount || 0,
+            checkins: op.checkinCount || 0,
+            event_summary: op.event_summary || null,
+          })
+        );
+      },
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Operation' as const, id })), { type: 'Operation', id: 'LIST' }]
+          : [{ type: 'Operation', id: 'LIST' }],
+    }),
+    searchOperations: builder.query<Operation[], { name?: string; venue?: string; status?: string }>({
+      query: (params) => {
+        const q = new URLSearchParams();
+        if (params.name) q.append('name', params.name);
+        if (params.venue) q.append('venue', params.venue);
+        if (params.status) q.append('status', params.status);
+        return `operations/search?${q.toString()}`;
+      },
+      transformResponse: (response: { data: any[] }) => {
+        const apiOperations = response.data || [];
+        return apiOperations.map(
+          (op: any): Operation => ({
+            id: op.id.toString(),
+            title: op.title || op.name,
+            date: op.date || new Date(op.event_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
+            time: op.time || new Date(op.event_date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+            location: op.location || op.venue,
+            gideon: op.gideon_id ? (op.gideon ? `${op.gideon.firstname} ${op.gideon.lastname}` : `Gideon #${op.gideon_id}`) : 'Not Assigned',
+            gideon_id: op.gideon_id || null,
+            status:
+              op.status === 'pending' ? 'Standby' :
+              op.status === 'completed' ? 'Completed' :
+              op.status === 'archived' ? 'Archived' :
+              op.status === 'cancelled' ? 'Cancelled' : 'Active',
+            status_raw: op.status,
+            personnel: op.gideon_id ? 1 : 0,
+            incidents: op.incidentCount || 0,
+            checkins: op.checkinCount || 0,
+            event_summary: op.event_summary || null,
+          })
+        );
+      },
+      providesTags: [{ type: 'Operation', id: 'LIST' }],
+    }),
+    archiveOperation: builder.mutation<any, number>({
+      query: (id) => ({
+        url: `operations/${id}/archive`,
+        method: 'PATCH',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'Operation', id }, { type: 'Operation', id: 'LIST' }],
+    }),
+    getOperationReports: builder.query<OperationReport[], { operationId: number; unit?: string; type?: string; sort?: 'asc' | 'desc' }>({
+      query: ({ operationId, unit, type, sort }) => {
+        const q = new URLSearchParams();
+        if (unit) q.append('unit', unit);
+        if (type) q.append('type', type);
+        if (sort) q.append('sort', sort);
+        const qs = q.toString();
+        return `gideon/operations/${operationId}/incidents${qs ? `?${qs}` : ''}`;
+      },
+      transformResponse: (response: { data: OperationReport[] }) => response.data || [],
+      providesTags: (result, error, { operationId }) => [{ type: 'Incident', id: `OP-${operationId}` }],
+    }),
+    createOperation: builder.mutation<any, NewOperationPayload>({
+      query: (newOperation) => ({
+        url: 'operations',
+        method: 'POST',
+        body: newOperation,
+      }),
+      invalidatesTags: [{ type: 'Operation', id: 'LIST' }],
+    }),
+
+    updateOperation: builder.mutation<any, { id: number; data: Partial<NewOperationPayload> }>({
+      query: ({ id, data }) => ({
+        url: `operations/${id}`,
+        method: 'PUT',
+        body: data,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'Operation', id }, { type: 'Operation', id: 'LIST' }],
+    }),
+
+    deleteOperation: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `operations/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: [{ type: 'Operation', id: 'LIST' }],
+    }),
+
+    addEventSummary: builder.mutation<any, { operationId: number; summary: Record<string, any> }>({
+      query: ({ operationId, summary }) => ({
+        url: `gideon/operations/${operationId}`,
+        method: 'PATCH',
+        body: { event_summary: summary },
+      }),
+      invalidatesTags: (result, error, { operationId }) => [{ type: 'Operation', id: operationId }],
+    }),
+
+    attachGideonToOperation: builder.mutation<any, { user_id: number; operation_id: number }>({
+
+        query: (body) => ({
+            url: 'operations',
+            method: 'PATCH',
+            body,
+        }),
+        invalidatesTags: [{ type: 'Operation', id: 'LIST' }],
+    }),
+
+    getZones: builder.query<Zone[], void>({
+      query: () => 'operations/zone',
+      transformResponse: (response: { data: Zone[] }) => response.data || [],
+      providesTags: ['Zone'],
+    }),
+
+    updateZoneRestriction: builder.mutation<Zone, { id: number; restrict: boolean }>({
+      query: ({ id, ...body }) => ({
+        url: `operations/zone/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'Zone', id }, { type: 'Zone', id: 'LIST' }],
+    }),
+
+    updateZone: builder.mutation<Zone, { id: number; data: Partial<NewZonePayload> }>({
+      query: ({ id, data }) => ({
+        url: `operations/zone/${id}`,
+        method: 'PATCH',
+        body: data,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'Zone', id }, { type: 'Zone', id: 'LIST' }],
+    }),
+
+    deleteZone: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `operations/zone/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: [{ type: 'Zone', id: 'LIST' }],
+    }),
+
+    createZone: builder.mutation<any, NewZonePayload>({
+      query: (newZone) => ({
+        url: 'operations/zone/create',
+        method: 'POST',
+        body: newZone,
+      }),
+      invalidatesTags: ['Zone'],
+    }),
+    getRoles: builder.query<Role[], void>({
+      query: () => 'admin/roles',
+      transformResponse: (response: { data: Role[] }) => response.data || [],
+      providesTags: ['Role'],
+    }),
+    updateUserRoles: builder.mutation<void, { userId: number; roles: number[] }>({
+      query: ({ userId, roles }) => ({
+        url: `admin/users/${userId}/roles`,
+        method: 'PATCH',
+        body: { roles },
+      }),
+      invalidatesTags: [{ type: 'Users', id: 'LIST' }],
+    }),
+
+    // units and sub units
+    getUnits: builder.query<Unit[], void>({
+      query: () => 'units',
+      transformResponse: (response: { data: Unit[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Unit' as const, id })), { type: 'Unit', id: 'LIST' }]
+          : [{ type: 'Unit', id: 'LIST' }],
+    }),
+    createUnit: builder.mutation<Unit, NewUnitPayload>({
+      query: (newUnit) => ({
+        url: 'units',
+        method: 'POST',
+        body: newUnit,
+      }),
+      invalidatesTags: [{ type: 'Unit', id: 'LIST' }],
+    }),
+    updateUnit: builder.mutation<Unit, UpdateUnitPayload>({
+      query: ({ id, ...body }) => ({
+        url: `units/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'Unit', id }],
+    }),
+    deleteUnit: builder.mutation<{ success: boolean; id: number }, number>({
+      query: (id) => ({
+        url: `units/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'Unit', id }],
+    }),
+    attachUnitToUser: builder.mutation<User, AttachUnitPayload>({
+      query: (payload) => ({
+        url: 'units',
+        method: 'PATCH',
+        body: payload,
+      }),
+      invalidatesTags: ['User'],
+    }),
+    assignUnitHead: builder.mutation<{ unit: Unit; unit_head?: User }, { unit_id: number; user_id: number }>({
+      query: (payload) => ({
+        url: 'units/assign-head',
+        method: 'POST',
+        body: payload,
+      }),
+      transformResponse: (response: { data: { unit: Unit; unit_head?: User } }) => response.data,
+      invalidatesTags: (result) => [
+        { type: 'Unit', id: result?.unit.id },
+        { type: 'Unit', id: 'LIST' },
+        { type: 'Users', id: 'LIST' },
+      ],
+    }),
+    removeUnitHead: builder.mutation<Unit, number>({
+      query: (unitId) => ({
+        url: `units/remove-head/${unitId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (result, error, unitId) => [
+        { type: 'Unit', id: unitId },
+        { type: 'Unit', id: 'LIST' },
+        { type: 'Users', id: 'LIST' },
+      ],
+    }),
+
+    // --- SUB-UNITS ---
+    getSubUnits: builder.query<SubUnit[], void>({
+      query: () => 'units/subunits',
+      transformResponse: (response: { data: SubUnit[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'SubUnit' as const, id })), { type: 'SubUnit', id: 'LIST' }]
+          : [{ type: 'SubUnit', id: 'LIST' }],
+    }),
+    createSubUnit: builder.mutation<SubUnit, NewSubUnitPayload>({
+      query: (newSubUnit) => ({
+        url: 'units/subunits',
+        method: 'POST',
+        body: newSubUnit,
+      }),
+      invalidatesTags: [{ type: 'SubUnit', id: 'LIST' }],
+    }),
+    updateSubUnit: builder.mutation<SubUnit, UpdateSubUnitPayload>({
+      query: ({ id, ...body }) => ({
+        url: `units/subunits/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'SubUnit', id }],
+    }),
+    deleteSubUnit: builder.mutation<{ success: boolean; id: number }, number>({
+      query: (id) => ({
+        url: `units/subunits/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'SubUnit', id }],
+    }),
+    attachSubUnitToUser: builder.mutation<User, AttachSubUnitPayload>({
+      query: (payload) => ({
+        url: 'units/subunits',
+        method: 'PATCH',
+        body: payload,
+      }),
+      invalidatesTags: ['User'],
+    }),
+
+    // --- WORKFORCE, DEPARTMENTS, REGIONS ---
+    getWorkforce: builder.query<Workforce[], void>({
+      query: () => 'workforce',
+      transformResponse: (response: { data: Workforce[] }) => response.data || [],
+      providesTags: ['Workforce'],
+    }),
+    createWorkforce: builder.mutation<Workforce, NewWorkforcePayload>({
+      query: (newWorkforce) => ({
+        url: 'workforce',
+        method: 'POST',
+        body: newWorkforce,
+      }),
+      invalidatesTags: ['Workforce'],
+    }),
+    updateWorkforce: builder.mutation<Workforce, UpdateWorkforcePayload>({
+      query: ({ id, ...body }) => ({
+        url: `workforce/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'Workforce', id }, { type: 'Workforce', id: 'LIST' }],
+    }),
+    deleteWorkforce: builder.mutation<{ success: boolean; id: number }, number>({
+      query: (id) => ({
+        url: `workforce/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'Workforce', id }, { type: 'Workforce', id: 'LIST' }],
+    }),
+    getDepartments: builder.query<Department[], void>({
+      query: () => 'workforce/department',
+      transformResponse: (response: { data: Department[] }) => response.data || [],
+      providesTags: ['Department'],
+    }),
+    createDepartment: builder.mutation<Department, NewDepartmentPayload>({
+      query: (newDepartment) => ({
+        url: 'workforce/department',
+        method: 'POST',
+        body: newDepartment,
+      }),
+      invalidatesTags: ['Department'],
+    }),
+    updateDepartment: builder.mutation<Department, UpdateDepartmentPayload>({
+      query: ({ id, ...body }) => ({
+        url: `workforce/department/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'Department', id }, { type: 'Department', id: 'LIST' }],
+    }),
+    getRegions: builder.query<Region[], void>({
+      query: () => 'workforce/region',
+      transformResponse: (response: { data: Region[] }) => response.data || [],
+      providesTags: ['Region'],
+    }),
+    createRegion: builder.mutation<Region, NewRegionPayload>({
+      query: (newRegion) => ({
+        url: 'workforce/region',
+        method: 'POST',
+        body: newRegion,
+      }),
+      invalidatesTags: ['Region'],
+    }),
+
+    // --- NOTIFICATIONS & BROADCASTS ---
+    getNotifications: builder.query<Notification[], void>({
+      query: () => 'notifications',
+      transformResponse: (response: { data: Notification[] }) => response.data || [],
+      providesTags: ['Notification'],
+    }),
+    // Real server-side notifications feed (pkg/notifications) — separate from
+    // the legacy broadcast-derived `getNotifications` above, which predates
+    // the notifications module and only ever showed broadcasts.
+    getAppNotifications: builder.query<AppNotification[], { unread?: boolean } | void>({
+      query: (params) => `notifications${params?.unread ? '?unread=true' : ''}`,
+      transformResponse: (response: { data: AppNotification[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Notification' as const, id })), { type: 'Notification', id: 'LIST' }]
+          : [{ type: 'Notification', id: 'LIST' }],
+    }),
+    markAppNotificationRead: builder.mutation<any, number>({
+      query: (id) => ({
+        url: `notifications/${id}/read`,
+        method: 'PATCH',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'Notification', id }, { type: 'Notification', id: 'LIST' }],
+    }),
+    markAllAppNotificationsRead: builder.mutation<any, void>({
+      query: () => ({
+        url: 'notifications/read-all',
+        method: 'PATCH',
+      }),
+      invalidatesTags: [{ type: 'Notification', id: 'LIST' }],
+    }),
+    createBroadcast: builder.mutation<any, NewBroadcastPayload>({
+      query: (newBroadcast) => ({
+        url: 'broadcast',
+        method: 'POST',
+        body: newBroadcast,
+      }),
+      invalidatesTags: ['Broadcast'],
+    }),
+    getBroadcasts: builder.query<Broadcast[], void>({
+      query: () => 'broadcast',
+      transformResponse: (response: { data: Broadcast[] }) => response.data || [],
+      providesTags: ['Broadcast'],
+    }),
+
+    // --- SYSTEM SETTINGS (LOCKDOWN) ---
+    getLockdownStatus: builder.query<{ lockdown: boolean }, void>({
+      query: () => 'system/lockdown',
+      transformResponse: (response: { data: { lockdown: boolean } }) => response.data,
+      providesTags: ['SystemSettings'],
+    }),
+    setLockdown: builder.mutation<{ lockdown: boolean }, boolean>({
+      query: (lockdown) => ({
+        url: 'system/lockdown',
+        method: 'POST',
+        body: { lockdown },
+      }),
+      transformResponse: (response: { data: { lockdown: boolean } }) => response.data,
+      invalidatesTags: ['SystemSettings'],
+    }),
+
+    // --- USER LOCATION & INFO ---
+    getUsersLocations: builder.query<User[], void>({
+      query: () => 'admin/users/locations',
+      transformResponse: (response: { data: any[] }) => {
+        const apiUsers = response.data || [];
+        return apiUsers.map((apiUser: any): User => {
+          const fullName = apiUser.firstname && apiUser.lastname 
+            ? `${apiUser.firstname} ${apiUser.lastname}` 
+            : apiUser.name || apiUser.user_name || 'Unknown';
+          
+          // Extract unit info from preloaded Units array
+          const userUnit = apiUser.units && apiUser.units.length > 0 
+            ? apiUser.units[0].unit 
+            : null;
+          
+          // Extract subunit info from preloaded SubUnits array
+          const userSubUnit = apiUser.sub_units && apiUser.sub_units.length > 0
+            ? apiUser.sub_units[0].sub_unit
+            : null;
+          
+          return {
+            id: apiUser.id.toString(),
+            name: fullName,
+            firstname: apiUser.firstname,
+            lastname: apiUser.lastname,
+            role: 'team_member' as UserRole,
+            roles: [] as UserRole[],
+            avatar: apiUser.photo || `https://i.pravatar.cc/150?u=${apiUser.id}`,
+            details: apiUser.user_name,
+            unit: userUnit ? {
+              id: userUnit.id,
+              name: userUnit.name,
+              description: userUnit.description || '',
+              created_at: userUnit.created_at || new Date().toISOString(),
+              updated_at: userUnit.updated_at || new Date().toISOString(),
+              created_by: userUnit.created_by || 0,
+              user_count: userUnit.user_count || 0,
+            } : undefined,
+            subUnit: userSubUnit ? {
+              id: userSubUnit.id,
+              name: userSubUnit.name,
+              description: userSubUnit.description || '',
+              unit_id: userSubUnit.unit_id || 0,
+              unit: userUnit ? {
+                id: userUnit.id,
+                name: userUnit.name,
+                description: userUnit.description || '',
+                created_at: userUnit.created_at || new Date().toISOString(),
+                updated_at: userUnit.updated_at || new Date().toISOString(),
+                created_by: userUnit.created_by || 0,
+                user_count: userUnit.user_count || 0,
+              } : {
+                id: 0,
+                name: '',
+                description: '',
+                created_at: '',
+                updated_at: '',
+                created_by: 0,
+                user_count: 0,
+              },
+              created_at: userSubUnit.created_at || new Date().toISOString(),
+              updated_at: userSubUnit.updated_at || new Date().toISOString(),
+              created_by: userSubUnit.created_by || 0,
+              user_count: userSubUnit.user_count || 0,
+            } : undefined,
+            current_location: apiUser.current_location ? {
+              longitude: apiUser.current_location.longitude,
+              latitude: apiUser.current_location.latitude,
+              address: apiUser.current_location.address,
+              created_at: apiUser.current_location.created_at,
+              updated_at: apiUser.current_location.updated_at,
+            } : undefined,
+          };
+        });
+      },
+      providesTags: ['Users'],
+    }),
+    updateUserLocation: builder.mutation<any, { address: string; latitude: number; longitude: number }>({
+      query: (location) => ({
+        url: 'user/location',
+        method: 'POST',
+        body: location,
+      }),
+      invalidatesTags: ['Users', 'User'],
+    }),
+    getUserInfo: builder.query<User, void>({
+      query: () => 'user',
+      transformResponse: (response: { data: User }) => response.data,
+      providesTags: ['User'],
+    }),
+
+    // --- TRAINING MATERIALS ---
+    createTraining: builder.mutation<{ success: boolean; data: TrainingMaterial }, CreateTrainingMaterialRequest>({
+      query: (body) => ({
+        url: 'admin/training',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Trainings'], // Refetch training lists after creation
+    }),
+
+    getAdminTrainings: builder.query<TrainingMaterial[], void>({
+      query: () => 'admin/training',
+      providesTags: ['Trainings'], // Cache and identify this data with the 'Trainings' tag
+      transformResponse: (response: { success: boolean; data: TrainingMaterial[] }) => response.data,
+    }),
+
+    getUnitTrainings: builder.query<TrainingMaterial[], void>({
+      query: () => 'training',
+      providesTags: ['Trainings'], // Cache and identify this data with the 'Trainings' tag
+      transformResponse: (response: { success: boolean; data: TrainingMaterial[] }) => response.data,
+    }),
+
+    getAuditLogs: builder.query<AuditLog[], number>({
+      query: (userId) => `admin/audit-logs/${userId}`,
+      providesTags: (result, error, userId) => [{ type: 'AuditLogs', id: userId }],
+      transformResponse: (response: { success: boolean; data: AuditLog[] }) => response.data,
+    }),
+
+    // --- Traffic Control Endpoints (Updated) ---
+    createParkingZone: builder.mutation<ParkingZone, CreateParkingZonePayload>({
+      query: (body) => ({
+        url: 'traffic_control/parking_zones', // Corrected endpoint
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [{ type: 'ParkingZone', id: 'LIST' }],
+    }),
+
+    checkPlate: builder.query<PlateCheckResponse, string>({ 
+      query: (plateNumber) => `traffic_control/plate/${plateNumber}`,
+      transformResponse: (response: { data: PlateCheckResponse }) => response.data,
+    }),
+
+    getParkingZones: builder.query<ParkingZone[], void>({
+      query: () => 'traffic_control/parking_zones', // Corrected endpoint
+      transformResponse: (response: { data: ParkingZone[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'ParkingZone' as const, id })), { type: 'ParkingZone', id: 'LIST' }]
+          : [{ type: 'ParkingZone', id: 'LIST' }],
+    }),
+
+    assignParkingZone: builder.mutation<ParkingAssignment, AssignParkingZonePayload>({
+      query: (body) => ({
+        url: 'traffic_control/assignments',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [{ type: 'ParkingAssignment', id: 'LIST' }],
+    }),
+
+    updateParkingAssignment: builder.mutation<ParkingAssignment, number>({
+      query: (assignmentId) => ({
+        url: `traffic_control/assignments/${assignmentId}`,
+        method: 'PUT',
+      }),
+      invalidatesTags: (result, error, assignmentId) => [
+        { type: 'ParkingAssignment', id: assignmentId },
+        { type: 'ParkingAssignment', id: 'LIST' }
+      ],
+    }),
+
+    // --- NEW Traffic Control Endpoints ---
+    registerVehicle: builder.mutation<Vehicle, CreateVehiclePayload>({
+        query: (body) => ({
+            url: 'traffic_control/vehicles',
+            method: 'POST',
+            body,
+        }),
+        invalidatesTags: [{ type: 'Vehicle', id: 'LIST' }],
+    }),
+    
+    getVehicles: builder.query<Vehicle[], void>({
+        query: () => 'traffic_control/vehicles',
+        transformResponse: (response: { data: Vehicle[] }) => response.data || [],
+        providesTags: (result) =>
+            result
+            ? [...result.map(({ id }) => ({ type: 'Vehicle' as const, id })), { type: 'Vehicle', id: 'LIST' }]
+            : [{ type: 'Vehicle', id: 'LIST' }],
+    }),
+
+    attachOwnerToVehicle: builder.mutation<Vehicle, { vehicleId: number; payload: AttachOwnerToVehiclePayload }>({
+        query: ({ vehicleId, payload }) => ({
+            url: `traffic_control/vehicles/${vehicleId}/owner`,
+            method: 'PATCH',
+            body: payload,
+        }),
+        invalidatesTags: (result, error, { vehicleId }) => [{ type: 'Vehicle', id: vehicleId }],
+    }),
+
+    updateParkingZoneCapacity: builder.mutation<ParkingZone, { zoneId: number; payload: UpdateParkingZoneCapacityPayload }>({
+        query: ({ zoneId, payload }) => ({
+            url: `traffic_control/parking_zones/${zoneId}/capacity`,
+            method: 'PATCH',
+            body: payload,
+        }),
+        invalidatesTags: (result, error, { zoneId }) => [{ type: 'ParkingZone', id: zoneId }],
+    }),
+
+    setParkingZoneOpen: builder.mutation<ParkingZone, { zoneId: number; payload: SetParkingZoneOpenPayload }>({
+        query: ({ zoneId, payload }) => ({
+            url: `traffic_control/parking_zones/${zoneId}/open`,
+            method: 'PATCH',
+            body: payload,
+        }),
+        invalidatesTags: (result, error, { zoneId }) => [{ type: 'ParkingZone', id: zoneId }],
+    }),
+
+
+    // --- Incident Reporting Endpoints (Updated) ---
+    reportIncident: builder.mutation<Incident, { payload: CreateIncidentPayload; userId?: number }>({
+      query: ({ payload, userId }) => ({
+        url: `incident${userId ? `?assigned_to=${userId}` : ''}`, // Correct endpoint
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: [{ type: 'Incident', id: 'LIST' }],
+    }),
+
+    getIncidents: builder.query<Incident[], void>({
+      query: () => 'incident', // Corrected endpoint
+      transformResponse: (response: { data: Incident[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Incident' as const, id })), { type: 'Incident', id: 'LIST' }]
+          : [{ type: 'Incident', id: 'LIST' }],
+    }),
+    
+    getAssignedIncidents: builder.query<Incident[], number | string>({ // Accept string or number
+        query: (userId) => `incident?assigned_to=${userId}`,
+        transformResponse: (response: { data: Incident[] }) => response.data || [],
+        providesTags: (result, error, userId) => [{ type: 'Incident', id: `ASSIGNED_${userId}` }],
+    }),
+
+    // Get incidents by unit ID (for Unit Head)
+    getIncidentsByUnit: builder.query<Incident[], number | string>({
+        query: (unitId) => `incident/unit/${unitId}`,
+        transformResponse: (response: { data: Incident[] }) => response.data || [],
+        providesTags: (result, error, unitId) => [{ type: 'Incident', id: `UNIT_${unitId}` }],
+    }),
+
+    // Escalate incident to admin (for Gideon)
+    escalateIncidentToAdmin: builder.mutation<Incident, number>({
+        query: (incidentId) => ({
+            url: `incident/${incidentId}/escalate-admin`,
+            method: 'POST',
+        }),
+        transformResponse: (response: { data: Incident }) => response.data,
+        invalidatesTags: [{ type: 'Incident', id: 'LIST' }],
+    }),
+
+    // Reassign incident to another unit (for Gideon)
+    reassignIncident: builder.mutation<Incident, { incidentId: number; unitId: number }>({
+        query: ({ incidentId, unitId }) => ({
+            url: `incident/${incidentId}/reassign`,
+            method: 'POST',
+            body: { unit_id: unitId },
+        }),
+        transformResponse: (response: { data: Incident }) => response.data,
+        invalidatesTags: [{ type: 'Incident', id: 'LIST' }],
+    }),
+
+    updateIncidentStatus: builder.mutation<void, { id: number; payload: UpdateIncidentStatusPayload }>({
+      query: ({ id, payload }) => ({
+        url: `incident/status/${id}`, // Corrected endpoint
+        method: 'PUT',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'Incident', id: id }, { type: 'Incident', id: 'LIST' }],
+    }),
+
+    updateIncidentDetails: builder.mutation<Incident, { id: number; payload: UpdateIncidentDetailsPayload }>({
+      query: ({ id, payload }) => ({
+        url: `incident/details/${id}`, // Corrected endpoint
+        method: 'PUT',
+        body: payload,
+      }),
+      transformResponse: (response: { data: Incident }) => response.data,
+      invalidatesTags: (result, error, { id }) => [{ type: 'Incident', id: id }, { type: 'Incident', id: 'LIST' }],
+    }),
+
+    // --- QRF Endpoints ---
+    getQRFAssignedIncidents: builder.query<Incident[], void>({
+      query: () => 'qrf/incidents/assigned',
+      transformResponse: (response: { data: Incident[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'QRFIncident' as const, id })), { type: 'QRFIncident', id: 'LIST' }]
+          : [{ type: 'QRFIncident', id: 'LIST' }],
+    }),
+
+    getClosedTodayIncidents: builder.query<{ incident: Incident; response_duration: string }[], void>({
+      query: () => 'qrf/incidents/closed-today',
+      transformResponse: (response: { data: { incident: Incident; response_duration: string }[] }) => response.data || [],
+      providesTags: [{ type: 'QRFIncident', id: 'CLOSED_TODAY' }],
+    }),
+
+    acceptIncident: builder.mutation<Incident, number>({
+      query: (incidentId) => ({
+        url: `qrf/incident/${incidentId}/accept`,
+        method: 'POST',
+      }),
+      transformResponse: (response: { data: Incident }) => response.data,
+      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }],
+    }),
+
+    markEnRoute: builder.mutation<Incident, number>({
+      query: (incidentId) => ({
+        url: `qrf/incident/${incidentId}/enroute`,
+        method: 'POST',
+      }),
+      transformResponse: (response: { data: Incident }) => response.data,
+      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }],
+    }),
+
+    markOnScene: builder.mutation<Incident, number>({
+      query: (incidentId) => ({
+        url: `qrf/incident/${incidentId}/onscene`,
+        method: 'POST',
+      }),
+      transformResponse: (response: { data: Incident }) => response.data,
+      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }],
+    }),
+
+    closeIncident: builder.mutation<Incident, { id: number; payload: CloseIncidentPayload }>({
+      query: ({ id, payload }) => ({
+        url: `qrf/incident/${id}/close`,
+        method: 'POST',
+        body: payload,
+      }),
+      transformResponse: (response: { data: Incident }) => response.data,
+      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }],
+    }),
+
+    addIncidentNote: builder.mutation<Incident, { incidentId: number; note: string }>({
+      query: ({ incidentId, note }) => ({
+        url: `qrf/incident/${incidentId}/note`,
+        method: 'POST',
+        body: { note },
+      }),
+      transformResponse: (response: { data: Incident }) => response.data,
+      invalidatesTags: (result, error, { incidentId }) => [{ type: 'QRFIncident', id: incidentId }],
+    }),
+
+    attachIncidentMedia: builder.mutation<Incident, { incidentId: number; mediaBase64: string; mediaType: string }>({
+      query: ({ incidentId, mediaBase64, mediaType }) => ({
+        url: `qrf/incident/${incidentId}/media`,
+        method: 'POST',
+        body: { media_base64: mediaBase64, media_type: mediaType },
+      }),
+      transformResponse: (response: { data: Incident }) => response.data,
+      invalidatesTags: (result, error, { incidentId }) => [{ type: 'QRFIncident', id: incidentId }],
+    }),
+
+    // --- Lost and Found Endpoints (Updated) ---
+    createLostFoundItem: builder.mutation<LostFoundItem, CreateLostFoundPayload>({
+      query: (body) => ({
+        url: 'lost_and_found',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [{ type: 'LostFound', id: 'LIST' }],
+    }),
+
+    getLostFoundItems: builder.query<LostFoundItem[], void>({
+      query: () => 'lost_and_found',
+      transformResponse: (response: { data: LostFoundItem[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'LostFound' as const, id })), { type: 'LostFound', id: 'LIST' }]
+          : [{ type: 'LostFound', id: 'LIST' }],
+    }),
+
+    getLostFoundItemById: builder.query<LostFoundItem, number>({
+      query: (id) => `lost_and_found/${id}`,
+      transformResponse: (response: { data: LostFoundItem }) => response.data,
+      providesTags: (result, error, id) => [{ type: 'LostFound', id }],
+    }),
+
+    claimLostFoundItem: builder.mutation<any, number>({
+      query: (id) => ({
+        url: `lost_and_found/${id}/claim`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'LostFound', id }, { type: 'LostFound', id: 'LIST' }],
+    }),
+
+    // --- NEW Shift Endpoints ---
+    createShift: builder.mutation<Shift, CreateShiftPayload>({
+        query: (body) => ({
+            url: 'shifts',
+            method: 'POST',
+            body,
+        }),
+        invalidatesTags: [{ type: 'Shift', id: 'LIST' }],
+    }),
+    
+    modifyShiftTime: builder.mutation<Shift, { shiftId: number; payload: ModifyShiftTimePayload }>({
+        query: ({ shiftId, payload }) => ({
+            url: `shifts/${shiftId}`,
+            method: 'PUT',
+            body: payload,
+        }),
+        invalidatesTags: (result, error, { shiftId }) => [{ type: 'Shift', id: shiftId }],
+    }),
+
+    assignShift: builder.mutation<Shift, { shiftId: number; payload: AssignShiftPayload }>({
+        query: ({ shiftId, payload }) => ({
+            url: `shifts/${shiftId}/assign`,
+            method: 'PATCH',
+            body: payload,
+        }),
+        invalidatesTags: (result, error, { shiftId }) => [{ type: 'Shift', id: shiftId }],
+    }),
+
+    addShiftTag: builder.mutation<Shift, { shiftId: number; payload: AddShiftTagPayload }>({
+        query: ({ shiftId, payload }) => ({
+            url: `shifts/${shiftId}/tag`,
+            method: 'PATCH',
+            body: payload,
+        }),
+        invalidatesTags: (result, error, { shiftId }) => [{ type: 'Shift', id: shiftId }],
+    }),
+
+    batchCreateShifts: builder.mutation<Shift[], { personnel_ids: number[]; start_time: string; end_time: string; special_duty_tag?: string }>({
+        query: (body) => ({
+            url: 'shifts/batch',
+            method: 'POST',
+            body,
+        }),
+        invalidatesTags: [{ type: 'Shift', id: 'LIST' }],
+    }),
+
+    deleteShift: builder.mutation<{ success: boolean }, number>({
+        query: (id) => ({
+            url: `shifts/${id}`,
+            method: 'DELETE',
+        }),
+        invalidatesTags: [{ type: 'Shift', id: 'LIST' }],
+    }),
+
+    completeShift: builder.mutation<Shift, number>({
+        query: (id) => ({
+            url: `shifts/${id}/complete`,
+            method: 'PATCH',
+        }),
+        invalidatesTags: (result, error, id) => [{ type: 'Shift', id }],
+    }),
+
+    batchDeleteShifts: builder.mutation<{ success: boolean }, number[]>({
+        query: (ids) => ({
+            url: 'shifts/batch',
+            method: 'DELETE',
+            body: { ids },
+        }),
+        invalidatesTags: [{ type: 'Shift', id: 'LIST' }],
+    }),
+
+    batchCompleteShifts: builder.mutation<{ success: boolean }, number[]>({
+        query: (ids) => ({
+            url: 'shifts/batch/complete',
+            method: 'PATCH',
+            body: { ids },
+        }),
+        invalidatesTags: [{ type: 'Shift', id: 'LIST' }],
+    }),
+
+    startShift: builder.mutation<Shift, number>({
+        query: (id) => ({
+            url: `shifts/${id}/start`,
+            method: 'PATCH',
+        }),
+        invalidatesTags: (result, error, id) => [{ type: 'Shift', id }, { type: 'Shift', id: 'LIST' }],
+    }),
+
+    endShift: builder.mutation<Shift, number>({
+        query: (id) => ({
+            url: `shifts/${id}/end`,
+            method: 'PATCH',
+        }),
+        invalidatesTags: (result, error, id) => [{ type: 'Shift', id }, { type: 'Shift', id: 'LIST' }],
+    }),
+
+    getOnDutyPersonnel: builder.query<Shift[], void>({
+        query: () => 'shifts/on-duty',
+        transformResponse: (response: { data: Shift[] }) => response.data || [],
+        providesTags: [{ type: 'Shift', id: 'ON_DUTY' }],
+    }),
+
+    // --- NEW Blacklist Endpoints ---
+    addToBlacklist: builder.mutation<BlacklistEntry, AddToBlacklistPayload>({
+        query: (body) => ({
+            url: 'blacklist',
+            method: 'POST',
+            body,
+        }),
+        invalidatesTags: [{ type: 'Blacklist', id: 'LIST' }],
+    }),
+    
+    getShifts: builder.query<Shift[], void>({
+        query: () => 'shifts',
+        transformResponse: (response: { data: Shift[] }) => response.data || [],
+        providesTags: (result) =>
+            result
+            ? [...result.map(({ id }) => ({ type: 'Shift' as const, id })), { type: 'Shift', id: 'LIST' }]
+            : [{ type: 'Shift', id: 'LIST' }],
+    }),
+
+    getShiftsByUser: builder.query<Shift[], number>({
+        query: (userId) => `shifts/user/${userId}`,
+        transformResponse: (response: { data: Shift[] }) => response.data || [],
+        providesTags: (result, error, userId) =>
+            result
+            ? [...result.map(({ id }) => ({ type: 'Shift' as const, id })), { type: 'Shift', id: `USER_${userId}` }]
+            : [{ type: 'Shift', id: `USER_${userId}` }],
+    }),
+
+    getEscalations: builder.query<any[], void>({
+        query: () => 'escalations',
+        transformResponse: (response: { data: any[] }) => response.data || [],
+        providesTags: ['Escalation'],
+    }),
+
+    getBlacklist: builder.query<BlacklistEntry[], void>({
+        query: () => 'blacklist',
+        transformResponse: (response: { data: BlacklistEntry[] }) => response.data || [],
+        providesTags: (result) =>
+            result
+            ? [...result.map(({ id }) => ({ type: 'Blacklist' as const, id })), { type: 'Blacklist', id: 'LIST' }]
+            : [{ type: 'Blacklist', id: 'LIST' }],
+    }),
+    
+    checkBlacklist: builder.query<BlacklistCheck, { user_id?: number, other_user_id?: number }>({
+        query: (params) => ({
+            url: 'check',
+            params,
+        }),
+        transformResponse: (response: { data: BlacklistCheck }) => response.data,
+    }),
+
+    removeFromBlacklist: builder.mutation<{ success: boolean, message: string }, number>({
+        query: (id) => ({
+            url: `blacklist/${id}`,
+            method: 'DELETE',
+        }),
+        invalidatesTags: [{ type: 'Blacklist', id: 'LIST' }],
+    }),
+
+    updateBlacklist: builder.mutation<BlacklistEntry, { id: number; body: UpdateBlacklistPayload }>({
+        query: ({ id, body }) => ({
+            url: `blacklist/${id}`,
+            method: 'PUT',
+            body,
+        }),
+        invalidatesTags: [{ type: 'Blacklist', id: 'LIST' }],
+    }),
+
+    // AI Chat endpoint
+    queryAI: builder.mutation<{ success: boolean; data: { question: string; answer: string; data_fetched?: any } }, { query: string }>({
+        query: (body) => ({
+            url: 'ai/query',
+            method: 'POST',
+            body,
+        }),
+    }),
+
+    // --- RULE ENGINE ---
+    getTriggers: builder.query<any[], void>({
+      query: () => 'rules/triggers',
+      transformResponse: (response: { data: any[] }) => response.data || [],
+      providesTags: ['Blacklist'], // Using Blacklist tags for simplicity as they are related
+    }),
+
+    createTrigger: builder.mutation<any, any>({
+      query: (body) => ({
+        url: 'rules/triggers',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Blacklist'],
+    }),
+
+    updateTrigger: builder.mutation<any, { id: number; body: any }>({
+      query: ({ id, body }) => ({
+        url: `rules/triggers/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['Blacklist'],
+    }),
+
+    getTriggerLogs: builder.query<any[], void>({
+      query: () => 'rules/logs',
+      transformResponse: (response: { data: any[] }) => response.data || [],
+      providesTags: ['Blacklist'],
+    }),
+
+    // --- SPECIAL ROLE ASSIGNMENTS ---
+    getSpecialRoleAssignments: builder.query<any[], number | void>({
+      query: (operationId) => `special-roles/assignments${operationId ? `?operation_id=${operationId}` : ''}`,
+      transformResponse: (response: { data: any[] }) => response.data || [],
+      providesTags: ['SpecialRole'],
+    }),
+
+    createSpecialRoleAssignment: builder.mutation<any, { role: string; user_id: number; operation_id: number }>({
+      query: (body) => ({
+        url: 'special-roles/assignments',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['SpecialRole'],
+    }),
+
+    deleteSpecialRoleAssignment: builder.mutation<any, number>({
+      query: (id) => ({
+        url: `special-roles/assignments/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['SpecialRole'],
+    }),
+
+    // --- TRANSPORT UNIT ENDPOINTS ---
+    // Dashboard
+    getTransportDashboardOverview: builder.query<DashboardOverview, number>({
+      query: (programId) => `transport/dashboard/overview?program_id=${programId}`,
+      transformResponse: (response: { data: DashboardOverview }) => response.data,
+      providesTags: (result, error, programId) => [{ type: 'TransportDashboard', id: programId }],
+    }),
+
+    // Programs
+    getTransportPrograms: builder.query<TransportProgram[], { status?: TransportProgramStatus; page?: number; limit?: number }>({
+      query: (params) => ({
+        url: 'transport/programs',
+        params,
+      }),
+      transformResponse: (response: { data: TransportProgram[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'TransportProgram' as const, id })), { type: 'TransportProgram', id: 'LIST' }]
+          : [{ type: 'TransportProgram', id: 'LIST' }],
+    }),
+
+    getTransportProgramById: builder.query<TransportProgram, number>({
+      query: (id) => `transport/programs/${id}`,
+      transformResponse: (response: { data: TransportProgram }) => response.data,
+      providesTags: (result, error, id) => [{ type: 'TransportProgram', id }],
+    }),
+
+    createTransportProgram: builder.mutation<TransportProgram, CreateProgramPayload>({
+      query: (body) => ({
+        url: 'transport/programs',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [{ type: 'TransportProgram', id: 'LIST' }],
+    }),
+
+    updateTransportProgram: builder.mutation<TransportProgram, { id: number; payload: UpdateProgramPayload }>({
+      query: ({ id, payload }) => ({
+        url: `transport/programs/${id}`,
+        method: 'PUT',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'TransportProgram', id }],
+    }),
+
+    updateTransportProgramStatus: builder.mutation<TransportProgram, { id: number; status: TransportProgramStatus }>({
+      query: ({ id, status }) => ({
+        url: `transport/programs/${id}/status`,
+        method: 'PUT',
+        body: { status },
+      }),
+      invalidatesTags: (result, error, { id }) => [
+        { type: 'TransportProgram', id },
+        { type: 'TransportDashboard', id },
+      ],
+    }),
+
+    deleteTransportProgram: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `transport/programs/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: [{ type: 'TransportProgram', id: 'LIST' }],
+    }),
+
+    // Routes
+    getTransportRoutes: builder.query<TransportRoute[], { page?: number; limit?: number }>({
+      query: (params) => ({
+        url: 'transport/routes',
+        params,
+      }),
+      transformResponse: (response: { data: TransportRoute[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'TransportRoute' as const, id })), { type: 'TransportRoute', id: 'LIST' }]
+          : [{ type: 'TransportRoute', id: 'LIST' }],
+    }),
+
+    getTransportRoutesByProgram: builder.query<TransportRoute[], number>({
+      query: (programId) => `transport/programs/${programId}/routes`,
+      transformResponse: (response: { data: TransportRoute[] }) => response.data || [],
+      providesTags: (result, error, programId) => [{ type: 'TransportRoute', id: `PROGRAM_${programId}` }],
+    }),
+
+    getTransportRouteById: builder.query<RouteDetailData, number>({
+      query: (id) => `transport/routes/${id}`,
+      transformResponse: (response: { data: RouteDetailData }) => response.data,
+      providesTags: (result, error, id) => [{ type: 'TransportRoute', id }],
+    }),
+
+    createTransportRoute: builder.mutation<TransportRoute, CreateRoutePayload>({
+      query: (body) => ({
+        url: 'transport/routes',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (result, error, body) => [
+        { type: 'TransportRoute', id: 'LIST' },
+        { type: 'TransportRoute', id: `PROGRAM_${body.program_id}` },
+      ],
+    }),
+
+    updateTransportRoute: builder.mutation<TransportRoute, { id: number; payload: Partial<TransportRoute> }>({
+      query: ({ id, payload }) => ({
+        url: `transport/routes/${id}`,
+        method: 'PUT',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'TransportRoute', id }],
+    }),
+
+    updateTransportRouteStatus: builder.mutation<TransportRoute, { id: number; status: TransportRouteStatus }>({
+      query: ({ id, status }) => ({
+        url: `transport/routes/${id}/status`,
+        method: 'PUT',
+        body: { status },
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'TransportRoute', id }],
+    }),
+
+    deleteTransportRoute: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `transport/routes/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (result, error, id) => [
+        { type: 'TransportRoute', id: 'LIST' },
+        { type: 'TransportDashboard' },
+      ],
+    }),
+
+    splitTransportRoute: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `transport/routes/${id}/split`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'TransportRoute', id }],
+    }),
+
+    // Coordinators
+    getMyAssignedRoute: builder.query<CoordinatorAssignedRoute, void>({
+      query: () => 'transport/coordinator/my-route',
+      transformResponse: (response: { data: CoordinatorAssignedRoute }) => response.data,
+      providesTags: ['TransportRoute'],
+    }),
+
+    submitCoordinatorData: builder.mutation<void, { routeId: number; payload: SubmitCoordinatorDataPayload }>({
+      query: ({ routeId, payload }) => ({
+        url: `transport/coordinator/routes/${routeId}/data`,
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { routeId }) => [
+        { type: 'TransportRoute', id: routeId },
+        { type: 'TransportDashboard' },
+      ],
+    }),
+
+    getTransportMessages: builder.query<TransportMessage[], number>({
+      query: (routeId) => `transport/routes/${routeId}/messages`,
+      transformResponse: (response: { data: TransportMessage[] }) => response.data || [],
+      providesTags: (result, error, routeId) => [{ type: 'TransportRoute', id: `MESSAGES_${routeId}` }],
+    }),
+
+    submitTransportMessage: builder.mutation<TransportMessage, { route_id: number; type: string; content: string }>({
+      query: (body) => ({
+        url: 'transport/messages',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (result, error, body) => [{ type: 'TransportRoute', id: `MESSAGES_${body.route_id}` }],
+    }),
+
+    assignCoordinator: builder.mutation<void, { routeId: number; coordinatorId: number }>({
+      query: ({ routeId, coordinatorId }) => ({
+        url: `transport/routes/${routeId}/coordinators`,
+        method: 'POST',
+        body: { coordinator_id: coordinatorId },
+      }),
+      invalidatesTags: (result, error, { routeId }) => [
+        { type: 'TransportRoute', id: routeId },
+        { type: 'TransportRoute', id: 'LIST' },
+      ],
+    }),
+
+    removeCoordinator: builder.mutation<void, number>({
+      query: (routeId) => ({
+        url: `transport/routes/${routeId}/coordinators`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (result, error, routeId) => [{ type: 'TransportRoute', id: routeId }],
+    }),
+
+    // Fleet/Vehicles
+    getTransportVehicles: builder.query<TransportVehicle[], { is_active?: boolean; page?: number; limit?: number }>({
+      query: (params) => ({
+        url: 'transport/fleet/vehicles',
+        params,
+      }),
+      transformResponse: (response: { data: TransportVehicle[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'TransportVehicle' as const, id })), { type: 'TransportVehicle', id: 'LIST' }]
+          : [{ type: 'TransportVehicle', id: 'LIST' }],
+    }),
+
+    getTransportVehicleById: builder.query<TransportVehicle, number>({
+      query: (id) => `transport/fleet/vehicles/${id}`,
+      transformResponse: (response: { data: TransportVehicle }) => response.data,
+      providesTags: (result, error, id) => [{ type: 'TransportVehicle', id }],
+    }),
+
+    createTransportVehicle: builder.mutation<TransportVehicle, CreateTransportVehiclePayload>({
+      query: (body) => ({
+        url: 'transport/fleet/vehicles',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [{ type: 'TransportVehicle', id: 'LIST' }],
+    }),
+
+    updateTransportVehicle: builder.mutation<TransportVehicle, { id: number; payload: Partial<CreateTransportVehiclePayload> }>({
+      query: ({ id, payload }) => ({
+        url: `transport/fleet/vehicles/${id}`,
+        method: 'PUT',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'TransportVehicle', id }],
+    }),
+
+    deleteTransportVehicle: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `transport/fleet/vehicles/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: [{ type: 'TransportVehicle', id: 'LIST' }],
+    }),
+
+    // Vehicle Assignments
+    assignVehicleToRoute: builder.mutation<VehicleAssignment, AssignVehiclePayload>({
+      query: (body) => ({
+        url: 'transport/vehicle-assignments',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (result, error, body) => [
+        { type: 'VehicleAssignment', id: 'LIST' },
+        { type: 'TransportRoute', id: body.route_id },
+      ],
+    }),
+
+    getVehicleAssignmentsByRoute: builder.query<VehicleAssignment[], { routeId: number; isReturn?: boolean }>({
+      query: ({ routeId, isReturn }) => ({
+        url: `transport/routes/${routeId}/vehicles`,
+        params: isReturn !== undefined ? { is_return: isReturn } : undefined,
+      }),
+      transformResponse: (response: { data: VehicleAssignment[] }) => response.data || [],
+      providesTags: (result, error, { routeId }) => [{ type: 'VehicleAssignment', id: `ROUTE_${routeId}` }],
+    }),
+
+    updateVehicleAssignmentStatus: builder.mutation<VehicleAssignment, { assignmentId: number; payload: UpdateVehicleStatusPayload }>({
+      query: ({ assignmentId, payload }) => ({
+        url: `transport/vehicle-assignments/${assignmentId}/status`,
+        method: 'PUT',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { assignmentId }) => [
+        { type: 'VehicleAssignment', id: assignmentId },
+        'TransportDashboard',
+      ],
+    }),
+
+    removeVehicleAssignment: builder.mutation<void, number>({
+      query: (assignmentId) => ({
+        url: `transport/vehicle-assignments/${assignmentId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: [{ type: 'VehicleAssignment', id: 'LIST' }],
+    }),
+
+    // Alerts
+    getTransportAlerts: builder.query<TransportAlert[], { programId: number; isResolved?: boolean; severity?: string; page?: number; limit?: number }>({
+      query: ({ programId, ...params }) => ({
+        url: `transport/alerts/program/${programId}`,
+        params,
+      }),
+      transformResponse: (response: { data: TransportAlert[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'TransportAlert' as const, id })), { type: 'TransportAlert', id: 'LIST' }]
+          : [{ type: 'TransportAlert', id: 'LIST' }],
+    }),
+
+    getTransportAlertById: builder.query<TransportAlert, number>({
+      query: (id) => `transport/alerts/${id}`,
+      transformResponse: (response: { data: TransportAlert }) => response.data,
+      providesTags: (result, error, id) => [{ type: 'TransportAlert', id }],
+    }),
+
+    createTransportAlert: builder.mutation<TransportAlert, CreateAlertPayload>({
+      query: (body) => ({
+        url: 'transport/alerts',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [{ type: 'TransportAlert', id: 'LIST' }],
+    }),
+
+    resolveTransportAlert: builder.mutation<TransportAlert, { alertId: number; payload: ResolveAlertPayload }>({
+      query: ({ alertId, payload }) => ({
+        url: `transport/alerts/${alertId}/resolve`,
+        method: 'PUT',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { alertId }) => [
+        { type: 'TransportAlert', id: alertId },
+        { type: 'TransportAlert', id: 'LIST' },
+      ],
+    }),
+
+    escalateTransportAlert: builder.mutation<void, number>({
+      query: (alertId) => ({
+        url: `transport/alerts/${alertId}/escalate`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, id) => [
+        { type: 'TransportAlert', id },
+        { type: 'TransportAlert', id: 'LIST' },
+      ],
+    }),
+
+    getActiveAlertCount: builder.query<number, number>({
+      query: (programId) => `transport/alerts/program/${programId}/active-count`,
+      transformResponse: (response: { data: number }) => response.data,
+      providesTags: ['TransportAlert'],
+    }),
+
+    // Shifts
+    getTransportShifts: builder.query<TransportShift[], void>({
+      query: () => 'transport/shifts',
+      transformResponse: (response: { data: TransportShift[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'TransportShift' as const, id })), { type: 'TransportShift', id: 'LIST' }]
+          : [{ type: 'TransportShift', id: 'LIST' }],
+    }),
+
+    getTransportShiftsByProgram: builder.query<TransportShift[], number>({
+      query: (programId) => `transport/shifts/program/${programId}`,
+      transformResponse: (response: { data: TransportShift[] }) => response.data || [],
+      providesTags: (result, error, programId) => [{ type: 'TransportShift', id: `PROGRAM_${programId}` }],
+    }),
+
+    getMyTransportShifts: builder.query<TransportShift[], void>({
+      query: () => 'transport/shifts/my-shifts',
+      transformResponse: (response: { data: TransportShift[] }) => response.data || [],
+      providesTags: ['TransportShift'],
+    }),
+
+    createTransportShift: builder.mutation<TransportShift, CreateTransportShiftPayload>({
+      query: (body) => ({
+        url: 'transport/shifts',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [{ type: 'TransportShift', id: 'LIST' }],
+    }),
+
+    updateTransportShift: builder.mutation<TransportShift, { id: number; payload: Partial<CreateTransportShiftPayload> }>({
+      query: ({ id, payload }) => ({
+        url: `transport/shifts/${id}`,
+        method: 'PUT',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'TransportShift', id }],
+    }),
+
+    checkInOutShift: builder.mutation<TransportShift, { shiftId: number; action: 'check_in' | 'check_out' }>({
+      query: ({ shiftId, action }) => ({
+        url: `transport/shifts/${shiftId}/checkin`,
+        method: 'POST',
+        body: { action },
+      }),
+      invalidatesTags: (result, error, { shiftId }) => [{ type: 'TransportShift', id: shiftId }],
+    }),
+
+    deleteTransportShift: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `transport/shifts/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: [{ type: 'TransportShift', id: 'LIST' }],
+    }),
+
+    // Return Transport
+    getReturnTransportStatus: builder.query<ReturnTransportData, number>({
+      query: (routeId) => `transport/return/routes/${routeId}`,
+      transformResponse: (response: { data: ReturnTransportData }) => response.data,
+      providesTags: (result, error, routeId) => [{ type: 'ReturnTransport', id: routeId }],
+    }),
+
+    submitReturnData: builder.mutation<ReturnTransportData, { routeId: number; payload: SubmitReturnDataPayload }>({
+      query: ({ routeId, payload }) => ({
+        url: `transport/return/routes/${routeId}/data`,
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { routeId }) => [{ type: 'ReturnTransport', id: routeId }],
+    }),
+
+    assignReturnVehicle: builder.mutation<void, AssignReturnVehiclePayload>({
+      query: (body) => ({
+        url: 'transport/return/assign-vehicle',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['ReturnTransport', 'VehicleAssignment'],
+    }),
+
+    updateReturnVehicleStatus: builder.mutation<void, { assignmentId: number; status: string }>({
+      query: ({ assignmentId, status }) => ({
+        url: `transport/return/assignments/${assignmentId}/status`,
+        method: 'PUT',
+        body: { status },
+      }),
+      invalidatesTags: ['ReturnTransport', 'VehicleAssignment'],
+    }),
+
+    // Operations Log
+    getTransportOperationsLog: builder.query<TransportOperationsLog[], { entityType?: string; entityId?: number; page?: number; limit?: number }>({
+      query: (params) => ({
+        url: 'transport/operations-log',
+        params,
+      }),
+      transformResponse: (response: { data: TransportOperationsLog[] }) => response.data || [],
+    }),
+
+    // GEOFENCING ---
+    createGeofenceZone: builder.mutation<GeofenceZone, CreateGeofencePayload>({
+      query: (payload) => ({
+        url: 'geofencing/zones',
+        method: 'POST',
+        data: payload,
+      }),
+      transformResponse: (response: { data: any }) => response.data,
+      invalidatesTags: [{ type: 'GeofenceZone', id: 'LIST' }],
+    }),
+
+    getGeofenceZones: builder.query<GeofenceZone[], void>({
+      query: () => 'geofencing/zones',
+      transformResponse: (response: { data: GeofenceZone[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'GeofenceZone' as const, id })), { type: 'GeofenceZone', id: 'LIST' }]
+          : [{ type: 'GeofenceZone', id: 'LIST' }],
+    }),
+
+    getActiveGeofenceZones: builder.query<GeofenceZone[], void>({
+      query: () => 'geofencing/zones/active',
+      transformResponse: (response: { data: GeofenceZone[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'GeofenceZone' as const, id })), { type: 'GeofenceZone', id: 'ACTIVE_LIST' }]
+          : [{ type: 'GeofenceZone', id: 'ACTIVE_LIST' }],
+    }),
+
+    getGeofenceZoneById: builder.query<GeofenceZone, number>({
+      query: (id) => `geofencing/zones/${id}`,
+      transformResponse: (response: { data: any }) => response.data,
+      providesTags: (result, error, id) => [{ type: 'GeofenceZone', id }],
+    }),
+
+    updateGeofenceZone: builder.mutation<GeofenceZone, { id: number; payload: UpdateGeofencePayload }>({
+      query: ({ id, payload }) => ({
+        url: `geofencing/zones/${id}`,
+        method: 'PUT',
+        data: payload,
+      }),
+      transformResponse: (response: { data: any }) => response.data,
+      invalidatesTags: (result, error, { id }) => [
+        { type: 'GeofenceZone', id },
+        { type: 'GeofenceZone', id: 'LIST' },
+        { type: 'GeofenceZone', id: 'ACTIVE_LIST' },
+      ],
+    }),
+
+    deleteGeofenceZone: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `geofencing/zones/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: [{ type: 'GeofenceZone', id: 'LIST' }, { type: 'GeofenceZone', id: 'ACTIVE_LIST' }],
+    }),
+
+    checkUserLocation: builder.mutation<GeofenceZone[], CheckGeofencePayload>({
+      query: (payload) => ({
+        url: 'geofencing/check',
+        method: 'POST',
+        data: payload,
+      }),
+      transformResponse: (response: { data: GeofenceZone[] }) => response.data || [],
+    }),
+
+    checkAndTriggerAlerts: builder.mutation<void, { user_id: number; latitude: number; longitude: number }>({
+      query: (payload) => ({
+        url: 'geofencing/check-alerts',
+        method: 'POST',
+        data: payload,
+      }),
+      invalidatesTags: [{ type: 'GeofenceAlert', id: 'LIST' }],
+    }),
+
+    getGeofenceAlertsByZone: builder.query<GeofenceAlert[], number>({
+      query: (geofenceId) => `geofencing/alerts/geofence/${geofenceId}`,
+      transformResponse: (response: { data: GeofenceAlert[] }) => response.data || [],
+      providesTags: (result, error, geofenceId) => [{ type: 'GeofenceAlert', id: `ZONE_${geofenceId}` }],
+    }),
+
+    getGeofenceAlertsByUser: builder.query<GeofenceAlert[], number>({
+      query: (userId) => `geofencing/alerts/user/${userId}`,
+      transformResponse: (response: { data: GeofenceAlert[] }) => response.data || [],
+      providesTags: (result, error, userId) => [{ type: 'GeofenceAlert', id: `USER_${userId}` }],
+    }),
+
+    getUnacknowledgedGeofenceAlerts: builder.query<GeofenceAlert[], void>({
+      query: () => 'geofencing/alerts/unacknowledged',
+      transformResponse: (response: { data: GeofenceAlert[] }) => response.data || [],
+      providesTags: [{ type: 'GeofenceAlert', id: 'UNACKNOWLEDGED' }],
+    }),
+
+    acknowledgeGeofenceAlert: builder.mutation<void, number>({
+      query: (alertId) => ({
+        url: `geofencing/alerts/${alertId}/acknowledge`,
+        method: 'PUT',
+      }),
+      invalidatesTags: [{ type: 'GeofenceAlert', id: 'UNACKNOWLEDGED' }, { type: 'GeofenceAlert', id: 'LIST' }],
+    }),
+
+    getUsersInGeofence: builder.query<UserGeofenceStatus[], number>({
+      query: (geofenceId) => `geofencing/zones/${geofenceId}/users`,
+      transformResponse: (response: { data: UserGeofenceStatus[] }) => response.data || [],
+      providesTags: (result, error, geofenceId) => [{ type: 'UserGeofenceStatus', id: `ZONE_${geofenceId}` }],
+    }),
+
+    getUserStatusesByGeofence: builder.query<UserGeofenceStatus[], number>({
+      query: (geofenceId) => `geofencing/zones/${geofenceId}/statuses`,
+      transformResponse: (response: { data: UserGeofenceStatus[] }) => response.data || [],
+      providesTags: (result, error, geofenceId) => [{ type: 'UserGeofenceStatus', id: `STATUSES_${geofenceId}` }],
+    }),
+
+    // Performance Endpoints
+    getMemberPerformance: builder.query<PerformanceMember, number>({
+      query: (memberId) => `performance/members/${memberId}`,
+      providesTags: (result, error, id) => [{ type: 'Performance', id }],
+    }),
+
+    getUnitPerformance: builder.query<PerformanceUnit, number>({
+      query: (unitId) => `performance/units/${unitId}`,
+      providesTags: (result, error, id) => [{ type: 'Performance', id }],
+    }),
+
+    getUnitMemberPerformance: builder.query<PerformanceUnitMember, { unitId: number; memberId: number }>({
+      query: ({ unitId, memberId }) => `performance/units/${unitId}/members/${memberId}`,
+      providesTags: (result, error, { unitId, memberId }) => [{ type: 'Performance', id: `UNIT_${unitId}_MEMBER_${memberId}` }],
+    }),
+
+    getAllUnitsPerformance: builder.query<AllUnitsPerformance, void>({
+      query: () => 'performance/all-units',
+      transformResponse: (response: { data: any[] }): AllUnitsPerformance => {
+        const reports = response.data || [];
+        const transformedUnits: PerformanceUnit[] = reports.map((report: any): PerformanceUnit => ({
+          id: report.unit_id,
+          unit_id: report.unit_id,
+          unit_name: report.unit_name,
+          total_members: report.member_count,
+          active_members: report.member_count,
+          total_shifts: report.members?.reduce((sum: number, m: any) => sum + (m.shifts_worked || 0), 0) || 0,
+          completed_shifts: report.members?.reduce((sum: number, m: any) => sum + (m.shifts_worked || 0), 0) || 0,
+          attendance_rate: report.summary?.average_attendance_rate || 0,
+          incidents_handled: report.summary?.total_incidents_reported || 0,
+          performance_score: report.average_performance_score || 0,
+          period: 'Last 30 Days'
+        }));
+
+        const overallScore = transformedUnits.length > 0 
+          ? transformedUnits.reduce((sum, u) => sum + u.performance_score, 0) / transformedUnits.length 
+          : 0;
+
+        return {
+          units: transformedUnits,
+          overall_score: overallScore,
+          period: 'Last 30 Days'
+        };
+      },
+      providesTags: [{ type: 'Performance', id: 'ALL_UNITS' }],
+    }),
+
+    // Lost Pass Request Endpoints
+    createLostPassRequest: builder.mutation<LostPassRequest, CreateLostPassRequestPayload>({
+      query: (payload) => ({
+        url: 'lost-pass-request',
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: [{ type: 'LostPassRequest', id: 'LIST' }],
+    }),
+
+    getLostPassRequests: builder.query<LostPassRequest[], { status?: string; pass_type?: string; pass_number?: string; page?: number; limit?: number }>({
+      query: (params) => ({
+        url: 'lost-pass-request',
+        params,
+      }),
+      transformResponse: (response: { success: boolean; data: LostPassRequest[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'LostPassRequest' as const, id })), { type: 'LostPassRequest', id: 'LIST' }]
+          : [{ type: 'LostPassRequest', id: 'LIST' }],
+    }),
+
+    getMyLostPassRequests: builder.query<LostPassRequest[], void>({
+      query: () => 'lost-pass-request/my-requests',
+      transformResponse: (response: { success: boolean; data: LostPassRequest[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'LostPassRequest' as const, id })), { type: 'LostPassRequest', id: 'MY_LIST' }]
+          : [{ type: 'LostPassRequest', id: 'MY_LIST' }],
+    }),
+
+    getLostPassRequestById: builder.query<LostPassRequest, number>({
+      query: (id) => `lost-pass-request/${id}`,
+      providesTags: (result, error, id) => [{ type: 'LostPassRequest', id }],
+    }),
+
+    approveLostPassRequest: builder.mutation<LostPassRequest, { id: number; payload?: ApproveLostPassRequestPayload }>({
+      query: ({ id, payload }) => ({
+        url: `lost-pass-request/${id}/approve`,
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: [{ type: 'LostPassRequest', id: 'LIST' }, { type: 'LostPassRequest', id: 'MY_LIST' }],
+    }),
+
+    rejectLostPassRequest: builder.mutation<LostPassRequest, { id: number; payload: RejectLostPassRequestPayload }>({
+      query: ({ id, payload }) => ({
+        url: `lost-pass-request/${id}/reject`,
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: [{ type: 'LostPassRequest', id: 'LIST' }, { type: 'LostPassRequest', id: 'MY_LIST' }],
+    }),
+
+    resolveLostPassRequest: builder.mutation<LostPassRequest, { id: number; payload: ResolveLostPassRequestPayload }>({
+      query: ({ id, payload }) => ({
+        url: `lost-pass-request/${id}/resolve`,
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: [{ type: 'LostPassRequest', id: 'LIST' }, { type: 'LostPassRequest', id: 'MY_LIST' }],
+    }),
+
+    // VIP VEHICLES ---
+    getVipVehicles: builder.query<VipVehicle[], void>({
+      query: () => 'access_control/vip-vehicles',
+      transformResponse: (response: { data: VipVehicle[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'VipVehicle' as const, id })), { type: 'VipVehicle', id: 'LIST' }]
+          : [{ type: 'VipVehicle', id: 'LIST' }],
+    }),
+
+    getVipVehicleById: builder.query<VipVehicle, number>({
+      query: (id) => `access_control/vip-vehicles/${id}`,
+      transformResponse: (response: { data: VipVehicle }) => response.data,
+      providesTags: (result, error, id) => [{ type: 'VipVehicle', id }],
+    }),
+
+    getVipVehicleByPlate: builder.query<VipVehicle, string>({
+      query: (plateNumber) => `access_control/vip-vehicles/plate/${plateNumber}`,
+      transformResponse: (response: { data: VipVehicle }) => response.data,
+      providesTags: ['VipVehicle'],
+    }),
+
+    createVipVehicle: builder.mutation<VipVehicle, CreateVipVehiclePayload>({
+      query: (payload) => ({
+        url: 'access_control/vip-vehicles',
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: [{ type: 'VipVehicle', id: 'LIST' }],
+    }),
+
+    updateVipVehicle: builder.mutation<VipVehicle, UpdateVipVehiclePayload>({
+      query: ({ id, ...payload }) => ({
+        url: `access_control/vip-vehicles/${id}`,
+        method: 'PUT',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'VipVehicle', id }, { type: 'VipVehicle', id: 'LIST' }],
+    }),
+
+    deleteVipVehicle: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `access_control/vip-vehicles/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: [{ type: 'VipVehicle', id: 'LIST' }],
+    }),
+
+    markVipVehicleEntry: builder.mutation<VipVehicle, { id: number; payload?: MarkVehicleEntryExitPayload }>({
+      query: ({ id, payload }) => ({
+        url: `access_control/vip-vehicles/${id}/entry`,
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'VipVehicle', id }, { type: 'VipVehicle', id: 'LIST' }, { type: 'VipVehicle', id: 'ON_PREMISES' }],
+    }),
+
+    markVipVehicleExit: builder.mutation<VipVehicle, { id: number; payload?: MarkVehicleEntryExitPayload }>({
+      query: ({ id, payload }) => ({
+        url: `access_control/vip-vehicles/${id}/exit`,
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'VipVehicle', id }, { type: 'VipVehicle', id: 'LIST' }, { type: 'VipVehicle', id: 'ON_PREMISES' }],
+    }),
+
+    blockVipVehicle: builder.mutation<VipVehicle, { id: number; reason?: string }>({
+      query: ({ id, reason }) => ({
+        url: `access_control/vip-vehicles/${id}/block`,
+        method: 'POST',
+        body: { reason },
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'VipVehicle', id }, { type: 'VipVehicle', id: 'LIST' }],
+    }),
+
+    unblockVipVehicle: builder.mutation<VipVehicle, number>({
+      query: (id) => ({
+        url: `access_control/vip-vehicles/${id}/unblock`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'VipVehicle', id }, { type: 'VipVehicle', id: 'LIST' }],
+    }),
+
+    getVipVehiclesOnPremises: builder.query<VipVehicle[], void>({
+      query: () => 'access_control/vip-vehicles/on-premises',
+      transformResponse: (response: { data: VipVehicle[] }) => response.data || [],
+      providesTags: [{ type: 'VipVehicle', id: 'ON_PREMISES' }],
+    }),
+
+    getVipVehicleActivities: builder.query<VipVehicleActivity[], number>({
+      query: (vehicleId) => `access_control/vip-vehicles/${vehicleId}/activities`,
+      transformResponse: (response: { data: VipVehicleActivity[] }) => response.data || [],
+      providesTags: (result, error, vehicleId) => [{ type: 'VipVehicle', id: `ACTIVITIES_${vehicleId}` }],
+    }),
+
+    // endpoints go above this line
+  }),
+});
+
+export const {
+    useUpdateDepartmentMutation,
+    useUpdateWorkforceMutation,
+  useGetUserCountsQuery,
+  useGetUserActivityLogsQuery,
+  useGetUsersQuery,
+  useGetUsersByUnitQuery,
+  useGetUsersBySubUnitQuery,
+  useGetChatUsersQuery,
+  useGetChatConversationsQuery,
+  useCreateDirectChatMutation,
+  useCreateGroupChatMutation,
+  useGetChatMessagesQuery,
+  useSendChatMessageMutation,
+  useMarkChatConversationReadMutation,
+  useCreateUserMutation,
+  useUpdateUserMutation,
+  useDeleteUserMutation,
+  useUpdateOperationMutation,
+  useDeleteOperationMutation,
+  useUpdateZoneMutation,
+  useDeleteZoneMutation,
+  useAssignUnitsToUserMutation,
+  useAssignSubUnitsToUserMutation,
+  useUploadUsersCsvMutation,
+  // Operations
+  useGetOperationsQuery,
+  useCreateOperationMutation,
+  useAttachGideonToOperationMutation,
+  useAddEventSummaryMutation,
+  useGetZonesQuery,
+  useCreateZoneMutation,
+  useUpdateZoneRestrictionMutation,
+  // Roles
+  useGetRolesQuery,
+  useUpdateUserRolesMutation,
+  useGetNotificationsQuery,
+  useCreateBroadcastMutation,
+  useGetBroadcastsQuery,
+  useGetLockdownStatusQuery,
+  useSetLockdownMutation,
+  useGetUnitsQuery,
+  useCreateUnitMutation,
+  useUpdateUnitMutation,
+  useDeleteUnitMutation,
+  useAttachUnitToUserMutation,
+  useAssignUnitHeadMutation,
+  useRemoveUnitHeadMutation,
+  useGetSubUnitsQuery,
+  useCreateSubUnitMutation,
+  useUpdateSubUnitMutation,
+  useDeleteSubUnitMutation,
+  useAttachSubUnitToUserMutation,
+  useGetWorkforceQuery,
+  useCreateWorkforceMutation,
+  useDeleteWorkforceMutation,
+  useGetDepartmentsQuery,
+  useCreateDepartmentMutation,
+  useGetRegionsQuery,
+  useCreateRegionMutation,
+  useGetUsersLocationsQuery,
+  useUpdateUserLocationMutation,
+  useUpdateUserPhotoMutation,
+  useUploadWorkforceCsvMutation,
+  useGetDashboardStatsQuery,
+  useGetUserInfoQuery,
+  useCreateTrainingMutation,
+  useGetAdminTrainingsQuery,
+  useGetUnitTrainingsQuery,
+  useGetAuditLogsQuery,
+  // Traffic Control
+ useCreateParkingZoneMutation,
+  useCheckPlateQuery,
+  useLazyCheckPlateQuery, // <-- *** THIS IS THE FIX ***
+  useGetParkingZonesQuery,
+  useAssignParkingZoneMutation,
+  useUpdateParkingAssignmentMutation,
+  useRegisterVehicleMutation,
+  useGetVehiclesQuery,
+  useAttachOwnerToVehicleMutation,
+  useUpdateParkingZoneCapacityMutation,
+  useSetParkingZoneOpenMutation,
+  // Incidents
+  useReportIncidentMutation,
+  useGetIncidentsQuery,
+  useGetAssignedIncidentsQuery,
+  useGetIncidentsByUnitQuery,
+  useEscalateIncidentToAdminMutation,
+  useReassignIncidentMutation,
+  useUpdateIncidentStatusMutation,
+  useUpdateIncidentDetailsMutation,
+  // QRF
+  useGetQRFAssignedIncidentsQuery,
+  useGetClosedTodayIncidentsQuery,
+  useAcceptIncidentMutation,
+  useMarkEnRouteMutation,
+  useMarkOnSceneMutation,
+  useCloseIncidentMutation,
+  useAddIncidentNoteMutation,
+  useAttachIncidentMediaMutation,
+ // Lost & Found
+  useCreateLostFoundItemMutation,
+  useGetLostFoundItemsQuery,
+  useGetLostFoundItemByIdQuery,
+  useClaimLostFoundItemMutation,
+
+  // Shifts
+  useGetShiftsQuery,
+  useGetShiftsByUserQuery,
+  useCreateShiftMutation,
+  useModifyShiftTimeMutation,
+  useAssignShiftMutation,
+  useAddShiftTagMutation,
+  useBatchCreateShiftsMutation,
+  useDeleteShiftMutation,
+  useCompleteShiftMutation,
+  useBatchDeleteShiftsMutation,
+  useBatchCompleteShiftsMutation,
+
+  // Escalations
+  useGetEscalationsQuery,
+
+  // Blacklist
+  useAddToBlacklistMutation,
+  useGetBlacklistQuery,
+  useCheckBlacklistQuery,
+  useRemoveFromBlacklistMutation,
+  useUpdateBlacklistMutation,
+
+  // AI Chat
+  useQueryAIMutation,
+
+  // Transport Unit
+  useGetTransportDashboardOverviewQuery,
+  useGetTransportProgramsQuery,
+  useGetTransportProgramByIdQuery,
+  useCreateTransportProgramMutation,
+  useUpdateTransportProgramMutation,
+  useUpdateTransportProgramStatusMutation,
+  useDeleteTransportProgramMutation,
+  useGetTransportRoutesQuery,
+  useGetTransportRoutesByProgramQuery,
+  useGetTransportRouteByIdQuery,
+  useCreateTransportRouteMutation,
+  useUpdateTransportRouteMutation,
+  useUpdateTransportRouteStatusMutation,
+  useDeleteTransportRouteMutation,
+  useGetMyAssignedRouteQuery,
+  useSubmitCoordinatorDataMutation,
+  useAssignCoordinatorMutation,
+  useRemoveCoordinatorMutation,
+  useGetTransportVehiclesQuery,
+  useGetTransportVehicleByIdQuery,
+  useCreateTransportVehicleMutation,
+  useUpdateTransportVehicleMutation,
+  useDeleteTransportVehicleMutation,
+  useAssignVehicleToRouteMutation,
+  useGetVehicleAssignmentsByRouteQuery,
+  useUpdateVehicleAssignmentStatusMutation,
+  useRemoveVehicleAssignmentMutation,
+  useGetTransportAlertsQuery,
+  useGetTransportAlertByIdQuery,
+  useCreateTransportAlertMutation,
+  useResolveTransportAlertMutation,
+  useGetActiveAlertCountQuery,
+  useGetTransportShiftsQuery,
+  useGetTransportShiftsByProgramQuery,
+  useGetMyTransportShiftsQuery,
+  useCreateTransportShiftMutation,
+  useUpdateTransportShiftMutation,
+  useCheckInOutShiftMutation,
+  useDeleteTransportShiftMutation,
+  useGetReturnTransportStatusQuery,
+  useSubmitReturnDataMutation,
+  useAssignReturnVehicleMutation,
+  useUpdateReturnVehicleStatusMutation,
+  useGetTransportOperationsLogQuery,
+  useGetTransportMessagesQuery,
+  useSubmitTransportMessageMutation,
+  useSplitTransportRouteMutation,
+  useEscalateTransportAlertMutation,
+
+  // Badges
+  useCreateBadgeMutation,
+  useGetBadgesQuery,
+  useGetBadgeByIdQuery,
+  useGetBadgeByNumberQuery,
+  useUpdateBadgeMutation,
+  useRevokeBadgeMutation,
+  useActivateBadgeMutation,
+  useReportLostBadgeMutation,
+  useReprintBadgeMutation,
+  useMarkBadgePrintedMutation,
+  useGetExpiredBadgesQuery,
+  useGetBadgeActivitiesQuery,
+  useGetBadgeActivitiesByIdQuery,
+  // VIP Passes
+  useCreateVipPassMutation,
+  useGetVipPassesQuery,
+  useUpdateVipPassMutation,
+  useDeleteVipPassMutation,
+  // Geofencing
+  useCreateGeofenceZoneMutation,
+  useGetGeofenceZonesQuery,
+  useGetActiveGeofenceZonesQuery,
+  useGetGeofenceZoneByIdQuery,
+  useUpdateGeofenceZoneMutation,
+  useDeleteGeofenceZoneMutation,
+  useCheckUserLocationMutation,
+  useCheckAndTriggerAlertsMutation,
+  useGetGeofenceAlertsByZoneQuery,
+  useGetGeofenceAlertsByUserQuery,
+  useGetUnacknowledgedGeofenceAlertsQuery,
+  useAcknowledgeGeofenceAlertMutation,
+  useGetUsersInGeofenceQuery,
+  useGetUserStatusesByGeofenceQuery,
+  // Performance
+  useGetMemberPerformanceQuery,
+  useGetUnitPerformanceQuery,
+  useGetUnitMemberPerformanceQuery,
+  useGetAllUnitsPerformanceQuery,
+  // Lost Pass Request
+  useCreateLostPassRequestMutation,
+  useGetLostPassRequestsQuery,
+  useGetMyLostPassRequestsQuery,
+  useGetLostPassRequestByIdQuery,
+  useApproveLostPassRequestMutation,
+  useRejectLostPassRequestMutation,
+  useResolveLostPassRequestMutation,
+  // Rule Engine
+  useGetTriggersQuery,
+  useCreateTriggerMutation,
+  useUpdateTriggerMutation,
+  useGetTriggerLogsQuery,
+  useGetSpecialRoleAssignmentsQuery,
+  useCreateSpecialRoleAssignmentMutation,
+  useDeleteSpecialRoleAssignmentMutation,
+  // VIP Vehicles
+  useGetVipVehiclesQuery,
+  useGetVipVehicleByIdQuery,
+  useGetVipVehicleByPlateQuery,
+  useLazyGetVipVehicleByPlateQuery,
+  useCreateVipVehicleMutation,
+  useUpdateVipVehicleMutation,
+  useDeleteVipVehicleMutation,
+  useMarkVipVehicleEntryMutation,
+  useMarkVipVehicleExitMutation,
+  useBlockVipVehicleMutation,
+  useUnblockVipVehicleMutation,
+  useGetVipVehiclesOnPremisesQuery,
+  useGetVipVehicleActivitiesQuery,
+  // Operations: search / archive / linked reports
+  useSearchOperationsQuery,
+  useArchiveOperationMutation,
+  useGetOperationReportsQuery,
+  // Real server-side notifications
+  useGetAppNotificationsQuery,
+  useMarkAppNotificationReadMutation,
+  useMarkAllAppNotificationsReadMutation,
+  // Shift check-in/check-out
+  useStartShiftMutation,
+  useEndShiftMutation,
+  useGetOnDutyPersonnelQuery,
+  // Self-service password change
+  useChangePasswordMutation,
+} = apiSlice;

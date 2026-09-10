@@ -1,0 +1,1230 @@
+package usecase
+
+import (
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/ksf-service/pkg/transport/model"
+	"github.com/ksf-service/pkg/transport/repository"
+	userModel "github.com/ksf-service/pkg/users/model"
+)
+
+// ==================== PROGRAM USE CASES ====================
+
+// CreateProgram creates a new transport program
+func CreateProgram(req model.TransportProgramRequest, creator userModel.Users) (*model.TransportProgram, error) {
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
+
+	program := &model.TransportProgram{
+		Name:         req.Name,
+		VenueName:    req.VenueName,
+		VenueAddress: req.VenueAddress,
+		PickupWindow: req.PickupWindow,
+		ReturnWindow: req.ReturnWindow,
+		ShiftType:    model.ShiftType(req.ShiftType),
+		StartTime:    req.StartTime,
+		EndTime:      req.EndTime,
+		Notes:        req.Notes,
+		ProgramDate:  req.ProgramDate,
+		CreatorId:    creator.ID,
+		Status:       model.PROGRAM_STATUS_PLANNED,
+	}
+
+	if err := repository.CreateProgram(program); err != nil {
+		return nil, err
+	}
+
+	// Log the operation
+	LogOperation(creator.ID, "create_program", "program", program.ID, program.Name,
+		fmt.Sprintf("Program created: %s at %s", program.Name, program.VenueName))
+
+	return program, nil
+}
+
+// GetProgram retrieves a program by ID
+func GetProgram(id uint) (*model.TransportProgram, error) {
+	return repository.GetProgramByID(id)
+}
+
+// GetAllPrograms retrieves all programs
+func GetAllPrograms(status string, page, limit int) ([]model.TransportProgram, int64, error) {
+	return repository.GetAllPrograms(status, page, limit)
+}
+
+// UpdateProgram updates a program
+func UpdateProgram(id uint, req model.TransportProgramRequest, user userModel.Users) (*model.TransportProgram, error) {
+	program, err := repository.GetProgramByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	updates := map[string]interface{}{
+		"name":          req.Name,
+		"venue_name":    req.VenueName,
+		"venue_address": req.VenueAddress,
+		"pickup_window": req.PickupWindow,
+		"return_window": req.ReturnWindow,
+		"shift_type":    req.ShiftType,
+		"start_time":    req.StartTime,
+		"end_time":      req.EndTime,
+		"notes":         req.Notes,
+		"program_date":  req.ProgramDate,
+	}
+
+	if err := repository.UpdateProgram(id, updates); err != nil {
+		return nil, err
+	}
+
+	// Log the operation
+	LogOperation(user.ID, "update_program", "program", id, program.Name,
+		fmt.Sprintf("Program updated by %s", user.UserName))
+
+	return repository.GetProgramByID(id)
+}
+
+// UpdateProgramStatus updates program status
+func UpdateProgramStatus(id uint, status model.ProgramStatus, user userModel.Users) error {
+	program, err := repository.GetProgramByID(id)
+	if err != nil {
+		return err
+	}
+
+	if err := repository.UpdateProgramStatus(id, status); err != nil {
+		return err
+	}
+
+	// Log the operation
+	LogOperation(user.ID, "update_program_status", "program", id, program.Name,
+		fmt.Sprintf("Status changed to %s", status))
+
+	return nil
+}
+
+// DeleteProgram deletes a program
+func DeleteProgram(id uint, user userModel.Users) error {
+	program, err := repository.GetProgramByID(id)
+	if err != nil {
+		return err
+	}
+
+	if err := repository.DeleteProgram(id); err != nil {
+		return err
+	}
+
+	// Log the operation
+	LogOperation(user.ID, "delete_program", "program", id, program.Name,
+		fmt.Sprintf("Program deleted by %s", user.UserName))
+
+	return nil
+}
+
+// GetProgramOverview gets dashboard metrics for a program
+func GetProgramOverview(programID uint) (*model.ProgramOverviewMetrics, error) {
+	return repository.GetProgramOverviewMetrics(programID)
+}
+
+// ==================== ROUTE USE CASES ====================
+
+// CreateRoute creates a new transport route
+func CreateRoute(req model.TransportRouteRequest, creator userModel.Users) (*model.TransportRoute, error) {
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
+
+	// Verify program exists
+	_, err := repository.GetProgramByID(req.ProgramID)
+	if err != nil {
+		return nil, fmt.Errorf("program not found")
+	}
+
+	route := &model.TransportRoute{
+		Name:                req.Name,
+		ProgramID:           req.ProgramID,
+		MeetingPointAddress: req.MeetingPointAddress,
+		MeetingPointLat:     req.MeetingPointLat,
+		MeetingPointLng:     req.MeetingPointLng,
+		PickupTimeWindow:    req.PickupTimeWindow,
+		ExpectedAttendance:  req.ExpectedAttendance,
+		EstimatedArrival:    req.EstimatedArrival,
+		Notes:               req.Notes,
+		CreatorId:           creator.ID,
+		Status:              model.ROUTE_STATUS_PLANNED,
+	}
+
+	if err := repository.CreateRoute(route); err != nil {
+		return nil, err
+	}
+
+	// Log the operation
+	LogOperation(creator.ID, "create_route", "route", route.ID, route.Name,
+		fmt.Sprintf("Route created for program %d: %s", req.ProgramID, route.Name))
+
+	return route, nil
+}
+
+// GetRoute retrieves a route by ID with all details
+func GetRoute(id uint) (*model.RouteDetailView, error) {
+	route, err := repository.GetRouteByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	// Get coordinator
+	coordinator, _ := repository.GetCoordinatorByRoute(id)
+
+	// Get vehicle assignments
+	assignments, _ := repository.GetVehicleAssignmentsByRoute(id, false)
+	vehicleViews := make([]model.VehicleAssignmentView, 0)
+	for _, assignment := range assignments {
+		if assignment.Vehicle != nil {
+			vehicleViews = append(vehicleViews, model.VehicleAssignmentView{
+				ID:              assignment.ID,
+				VehicleID:       assignment.VehicleID,
+				VehicleType:     assignment.Vehicle.VehicleType,
+				Capacity:        assignment.Vehicle.Capacity,
+				DriverName:      getDriverName(assignment.Vehicle.Driver),
+				PlateNumber:     assignment.Vehicle.PlateNumber,
+				VehicleImageURL: assignment.Vehicle.VehicleImageURL,
+				CurrentStatus:   string(assignment.Status),
+			})
+		}
+	}
+
+	// Get latest confirmed count
+	latestData, _ := repository.GetLatestRouteData(id)
+	latestCount := 0
+	if latestData != nil {
+		latestCount = latestData.ConfirmedLiveCount
+	}
+
+	// Get latest coordinator submission data
+	coordinatorData, _ := repository.GetLatestCoordinatorSubmissionData(id)
+
+	// Calculate capacity gap
+	totalSeats := 0
+	for _, v := range vehicleViews {
+		totalSeats += v.Capacity
+	}
+	capacityGap := totalSeats - latestCount
+
+	// Get data logs
+	logs, _ := repository.GetRouteDataLogs(id, 50)
+
+	// Get messages
+	messages, _ := repository.GetMessagesByRoute(id, 50)
+
+	view := &model.RouteDetailView{
+		Route:                 *route,
+		Coordinator:           nil,
+		Vehicles:              vehicleViews,
+		LatestConfirmedCount:  latestCount,
+		CurrentCapacityGap:    capacityGap,
+		LatestCoordinatorData: coordinatorData,
+		DataLogEntries:        logs,
+		Messages:              messages,
+	}
+
+	if coordinator != nil && coordinator.Coordinator != nil {
+		view.Coordinator = coordinator.Coordinator
+	}
+
+	return view, nil
+}
+
+// GetRoutesByProgram retrieves routes for a program
+func GetRoutesByProgram(programID uint) ([]model.TransportRoute, error) {
+	routes, err := repository.GetRoutesByProgram(programID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Enrich routes with capacity gap
+	for i := range routes {
+		assignments, _ := repository.GetVehicleAssignmentsByRoute(routes[i].ID, false)
+		totalSeats := 0
+		for _, a := range assignments {
+			if a.Vehicle != nil {
+				totalSeats += a.Vehicle.Capacity
+			}
+		}
+
+		latestData, _ := repository.GetLatestRouteData(routes[i].ID)
+		latestCount := 0
+		if latestData != nil {
+			latestCount = latestData.ConfirmedLiveCount
+		}
+
+		routes[i].CapacityGap = totalSeats - latestCount
+
+		// Set risk level
+		if routes[i].CapacityGap < 0 {
+			routes[i].RiskLevel = "high"
+		} else if routes[i].CapacityGap < 10 {
+			routes[i].RiskLevel = "medium"
+		} else {
+			routes[i].RiskLevel = "low"
+		}
+	}
+
+	return routes, nil
+}
+
+// GetAllRoutes retrieves all routes
+func GetAllRoutes(page, limit int) ([]model.TransportRoute, int64, error) {
+	return repository.GetAllRoutes(page, limit)
+}
+
+// UpdateRoute updates a route
+func UpdateRoute(id uint, req model.TransportRouteRequest, user userModel.Users) (*model.TransportRoute, error) {
+	route, err := repository.GetRouteByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	updates := map[string]interface{}{
+		"name":                  req.Name,
+		"meeting_point_address": req.MeetingPointAddress,
+		"meeting_point_lat":     req.MeetingPointLat,
+		"meeting_point_lng":     req.MeetingPointLng,
+		"pickup_time_window":    req.PickupTimeWindow,
+		"expected_attendance":   req.ExpectedAttendance,
+		"estimated_arrival":     req.EstimatedArrival,
+		"notes":                 req.Notes,
+		"last_update_time":      time.Now(),
+	}
+
+	if err := repository.UpdateRoute(id, updates); err != nil {
+		return nil, err
+	}
+
+	// Log the operation
+	LogOperation(user.ID, "update_route", "route", id, route.Name,
+		fmt.Sprintf("Route updated by %s", user.UserName))
+
+	return repository.GetRouteByID(id)
+}
+
+// UpdateRouteStatus updates route status
+func UpdateRouteStatus(id uint, status model.RouteStatus, user userModel.Users) error {
+	route, err := repository.GetRouteByID(id)
+	if err != nil {
+		return err
+	}
+
+	if err := repository.UpdateRouteStatus(id, status); err != nil {
+		return err
+	}
+
+	// Log the operation
+	LogOperation(user.ID, "update_route_status", "route", id, route.Name,
+		fmt.Sprintf("Status changed to %s", status))
+
+	return nil
+}
+
+// SplitRoute handles splitting a route into two
+func SplitRoute(id uint, user userModel.Users) error {
+	route, err := repository.GetRouteByID(id)
+	if err != nil {
+		return err
+	}
+
+	// In a real implementation, this would create a new route and reassign some vehicles
+	LogOperation(user.ID, "split_route", "route", id, route.Name,
+		fmt.Sprintf("Route split initiated by %s", user.UserName))
+
+	return nil
+}
+
+// DeleteRoute deletes a route
+func DeleteRoute(id uint, user userModel.Users) error {
+	route, err := repository.GetRouteByID(id)
+	if err != nil {
+		return err
+	}
+
+	if err := repository.DeleteRoute(id); err != nil {
+		return err
+	}
+
+	// Log the operation
+	LogOperation(user.ID, "delete_route", "route", id, route.Name,
+		fmt.Sprintf("Route deleted by %s", user.UserName))
+
+	return nil
+}
+
+// ==================== COORDINATOR USE CASES ====================
+
+// AssignCoordinator assigns a coordinator to a route
+func AssignCoordinator(routeID, coordinatorID uint, assignedBy userModel.Users) error {
+	// Verify route exists
+	route, err := repository.GetRouteByID(routeID)
+	if err != nil {
+		return err
+	}
+
+	// Verify coordinator exists
+	coordinator, err := repository.GetUserByID(coordinatorID)
+	if err != nil {
+		return fmt.Errorf("coordinator not found")
+	}
+
+	assignment := &model.RouteCoordinator{
+		RouteID:       routeID,
+		CoordinatorID: coordinatorID,
+		AssignedBy:    assignedBy.ID,
+		IsActive:      true,
+	}
+
+	if err := repository.AssignCoordinator(assignment); err != nil {
+		return err
+	}
+
+	// Log the operation
+	LogOperation(assignedBy.ID, "assign_coordinator", "route", routeID, route.Name,
+		fmt.Sprintf("Coordinator %s assigned by %s", coordinator.UserName, assignedBy.UserName))
+
+	return nil
+}
+
+// RemoveCoordinator removes a coordinator from a route
+func RemoveCoordinator(routeID uint, removedBy userModel.Users) error {
+	route, err := repository.GetRouteByID(routeID)
+	if err != nil {
+		return err
+	}
+
+	if err := repository.RemoveCoordinator(routeID); err != nil {
+		return err
+	}
+
+	// Log the operation
+	LogOperation(removedBy.ID, "remove_coordinator", "route", routeID, route.Name,
+		fmt.Sprintf("Coordinator removed by %s", removedBy.UserName))
+
+	return nil
+}
+
+// GetCoordinatorRoute retrieves the route assigned to a coordinator
+func GetCoordinatorRoute(coordinatorID uint) (*model.CoordinatorRouteView, error) {
+	return repository.GetCoordinatorRouteView(coordinatorID)
+}
+
+// SubmitCoordinatorData allows a coordinator to submit field data
+func SubmitCoordinatorData(routeID uint, req model.CoordinatorSubmissionRequest, coordinator userModel.Users) error {
+	// Verify this coordinator is assigned to this route
+	coordinatorRoute, err := repository.GetCoordinatorByRoute(routeID)
+	if err != nil || coordinatorRoute == nil {
+		return fmt.Errorf("you are not assigned to this route")
+	}
+
+	if coordinatorRoute.CoordinatorID != coordinator.ID {
+		return fmt.Errorf("you are not the assigned coordinator for this route")
+	}
+
+	// Create data log
+	log := &model.RouteDataLog{
+		RouteID:            routeID,
+		CoordinatorID:      coordinator.ID,
+		ConfirmedLiveCount: req.ConfirmedLiveCount,
+		RouteStatus:        req.RouteStatus,
+		IssueFlags:         req.IssueFlags,
+		Notes:              req.Notes,
+		SubmissionType:     "regular",
+	}
+
+	if err := repository.CreateRouteDataLog(log); err != nil {
+		return err
+	}
+
+	// Update route last update time
+	repository.UpdateRoute(routeID, map[string]interface{}{
+		"last_update_time": time.Now(),
+	})
+
+	// Log the operation
+	LogOperation(coordinator.ID, "submit_coordinator_data", "route_data_log", log.ID, "",
+		fmt.Sprintf("Coordinator %s submitted data for route %d: %d attendees",
+			coordinator.UserName, routeID, req.ConfirmedLiveCount))
+
+	// Check for capacity shortage and create alert if needed
+	checkAndCreateCapacityAlert(routeID, req.ConfirmedLiveCount, coordinatorRoute.Route.ProgramID)
+
+	return nil
+}
+
+// checkAndCreateCapacityAlert checks if there's a capacity shortage and creates an alert
+func checkAndCreateCapacityAlert(routeID uint, confirmedCount int, programID uint) {
+	assignments, err := repository.GetVehicleAssignmentsByRoute(routeID, false)
+	if err != nil {
+		return
+	}
+
+	totalSeats := 0
+	for _, a := range assignments {
+		if a.Vehicle != nil {
+			totalSeats += a.Vehicle.Capacity
+		}
+	}
+
+	if confirmedCount > totalSeats {
+		// Capacity shortage
+		alert := &model.TransportAlert{
+			Type:        model.ALERT_TYPE_CAPACITY_SHORTAGE,
+			Severity:    model.ALERT_SEVERITY_HIGH,
+			Title:       "Capacity Shortage Detected",
+			Description: fmt.Sprintf("Route has %d confirmed attendees but only %d seats assigned", confirmedCount, totalSeats),
+			RouteID:     &routeID,
+			ProgramID:   programID,
+		}
+
+		if err := repository.CreateAlert(alert); err != nil {
+			log.Printf("Failed to create capacity alert: %v", err)
+		}
+	}
+}
+
+// ==================== VEHICLE USE CASES ====================
+
+// CreateVehicle creates a new transport vehicle
+func CreateVehicle(req model.TransportVehicleRequest, creator userModel.Users) (*model.TransportVehicle, error) {
+	vehicle := &model.TransportVehicle{
+		PlateNumber: req.PlateNumber,
+		VehicleType: req.VehicleType,
+		Make:        req.Make,
+		Model:       req.Model,
+		Year:        req.Year,
+		Color:       req.Color,
+		Capacity:    req.Capacity,
+		DriverID:    req.DriverID,
+		Notes:       req.Notes,
+		CreatedBy:   creator.ID,
+		IsActive:    true,
+	}
+
+	if err := repository.CreateVehicle(vehicle); err != nil {
+		return nil, err
+	}
+
+	// Log the operation
+	LogOperation(creator.ID, "create_vehicle", "vehicle", vehicle.ID, vehicle.PlateNumber,
+		fmt.Sprintf("Vehicle %s created by %s", vehicle.PlateNumber, creator.UserName))
+
+	return vehicle, nil
+}
+
+// GetVehicle retrieves a vehicle by ID
+func GetVehicle(id uint) (*model.TransportVehicle, error) {
+	return repository.GetVehicleByID(id)
+}
+
+// GetAllVehicles retrieves all vehicles
+func GetAllVehicles(page, limit int, isActive *bool) ([]model.TransportVehicle, int64, error) {
+	return repository.GetAllVehicles(page, limit, isActive)
+}
+
+// UpdateVehicle updates a vehicle
+func UpdateVehicle(id uint, req model.TransportVehicleRequest, user userModel.Users) (*model.TransportVehicle, error) {
+	vehicle, err := repository.GetVehicleByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	updates := map[string]interface{}{
+		"plate_number": req.PlateNumber,
+		"vehicle_type": req.VehicleType,
+		"make":         req.Make,
+		"model":        req.Model,
+		"year":         req.Year,
+		"color":        req.Color,
+		"capacity":     req.Capacity,
+		"driver_id":    req.DriverID,
+		"notes":        req.Notes,
+	}
+
+	if err := repository.UpdateVehicle(id, updates); err != nil {
+		return nil, err
+	}
+
+	// Log the operation
+	LogOperation(user.ID, "update_vehicle", "vehicle", id, vehicle.PlateNumber,
+		fmt.Sprintf("Vehicle updated by %s", user.UserName))
+
+	return repository.GetVehicleByID(id)
+}
+
+// DeleteVehicle deletes a vehicle
+func DeleteVehicle(id uint, user userModel.Users) error {
+	vehicle, err := repository.GetVehicleByID(id)
+	if err != nil {
+		return err
+	}
+
+	if err := repository.DeleteVehicle(id); err != nil {
+		return err
+	}
+
+	// Log the operation
+	LogOperation(user.ID, "delete_vehicle", "vehicle", id, vehicle.PlateNumber,
+		fmt.Sprintf("Vehicle deleted by %s", user.UserName))
+
+	return nil
+}
+
+// GetVehicleHistory retrieves vehicle assignment history
+func GetVehicleHistory(vehicleID uint) (*model.VehicleHistoryView, error) {
+	vehicle, err := repository.GetVehicleByID(vehicleID)
+	if err != nil {
+		return nil, err
+	}
+
+	assignments, err := repository.GetVehicleAssignmentHistory(vehicleID)
+	if err != nil {
+		return nil, err
+	}
+
+	historyViews := make([]model.VehicleAssignmentHistory, 0)
+	for _, a := range assignments {
+		if a.Route != nil && a.Route.Program != nil {
+			completedAt := (*time.Time)(nil)
+			if a.Status == model.VEHICLE_STATUS_RETURN_COMPLETED {
+				// Use updated_at as approximation for completion
+				completedAt = &a.UpdatedAt
+			}
+
+			historyViews = append(historyViews, model.VehicleAssignmentHistory{
+				ID:          a.ID,
+				RouteName:   a.Route.Name,
+				ProgramName: a.Route.Program.Name,
+				ProgramDate: a.Route.Program.ProgramDate,
+				AssignedAt:  a.AssignedAt,
+				CompletedAt: completedAt,
+				Status:      string(a.Status),
+			})
+		}
+	}
+
+	return &model.VehicleHistoryView{
+		VehicleID:   vehicleID,
+		PlateNumber: vehicle.PlateNumber,
+		Assignments: historyViews,
+	}, nil
+}
+
+// ==================== VEHICLE ASSIGNMENT USE CASES ====================
+
+// AssignVehicleToRoute assigns a vehicle to a route
+func AssignVehicleToRoute(req model.VehicleAssignmentRequest, assignedBy userModel.Users) (*model.VehicleAssignment, error) {
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
+
+	// Verify route exists
+	route, err := repository.GetRouteByID(req.RouteID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Verify vehicle exists
+	vehicle, err := repository.GetVehicleByID(req.VehicleID)
+	if err != nil {
+		return nil, fmt.Errorf("vehicle not found")
+	}
+
+	assignment := &model.VehicleAssignment{
+		RouteID:      req.RouteID,
+		VehicleID:    req.VehicleID,
+		AssignedBy:   assignedBy.ID,
+		Status:       model.VEHICLE_STATUS_ASSIGNED,
+		IsReturnTrip: req.IsReturnTrip,
+		Notes:        req.Notes,
+	}
+
+	if err := repository.AssignVehicle(assignment); err != nil {
+		return nil, err
+	}
+
+	// Log the operation
+	tripType := "pickup"
+	if req.IsReturnTrip {
+		tripType = "return"
+	}
+	LogOperation(assignedBy.ID, "assign_vehicle", "vehicle_assignment", assignment.ID, "",
+		fmt.Sprintf("Vehicle %s assigned to route %s for %s by %s",
+			vehicle.PlateNumber, route.Name, tripType, assignedBy.UserName))
+
+	return assignment, nil
+}
+
+// UpdateVehicleStatus updates vehicle movement status
+func UpdateVehicleStatus(assignmentID uint, req model.UpdateVehicleStatusRequest, updatedBy userModel.Users) error {
+	if err := req.Validate(); err != nil {
+		return err
+	}
+
+	assignment, err := repository.GetVehicleAssignmentByID(assignmentID)
+	if err != nil {
+		return err
+	}
+
+	oldStatus := assignment.Status
+	newStatus := model.VehicleAssignmentStatus(req.Status)
+
+	if err := repository.UpdateVehicleAssignmentStatus(assignmentID, newStatus, req.Notes); err != nil {
+		return err
+	}
+
+	// Log status change
+	statusLog := &model.VehicleStatusLog{
+		AssignmentID: assignmentID,
+		OldStatus:    oldStatus,
+		NewStatus:    newStatus,
+		ChangedBy:    updatedBy.ID,
+		Notes:        req.Notes,
+	}
+	repository.LogVehicleStatusChange(statusLog)
+
+	// Log the operation
+	LogOperation(updatedBy.ID, "update_vehicle_status", "vehicle_assignment", assignmentID, "",
+		fmt.Sprintf("Vehicle status changed from %s to %s by %s", oldStatus, newStatus, updatedBy.UserName))
+
+	return nil
+}
+
+// RemoveVehicleFromRoute removes a vehicle assignment
+func RemoveVehicleFromRoute(assignmentID uint, removedBy userModel.Users) error {
+	assignment, err := repository.GetVehicleAssignmentByID(assignmentID)
+	if err != nil {
+		return err
+	}
+
+	if err := repository.RemoveVehicleAssignment(assignmentID); err != nil {
+		return err
+	}
+
+	// Log the operation
+	vehiclePlate := ""
+	if assignment.Vehicle != nil {
+		vehiclePlate = assignment.Vehicle.PlateNumber
+	}
+	LogOperation(removedBy.ID, "remove_vehicle_assignment", "vehicle_assignment", assignmentID, vehiclePlate,
+		fmt.Sprintf("Vehicle %s assignment removed by %s", vehiclePlate, removedBy.UserName))
+
+	return nil
+}
+
+// GetVehicleAssignmentsByRoute gets all vehicle assignments for a route
+func GetVehicleAssignmentsByRoute(routeID uint, isReturnTrip bool) ([]model.VehicleAssignment, error) {
+	return repository.GetVehicleAssignmentsByRoute(routeID, isReturnTrip)
+}
+
+// ==================== ALERT USE CASES ====================
+
+// CreateAlert creates a new transport alert
+func CreateAlert(req model.CreateAlertRequest, createdBy userModel.Users) (*model.TransportAlert, error) {
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
+
+	alert := &model.TransportAlert{
+		Type:        req.Type,
+		Severity:    req.Severity,
+		Title:       req.Title,
+		Description: req.Description,
+		RouteID:     req.RouteID,
+		VehicleID:   req.VehicleID,
+		ProgramID:   req.ProgramID,
+		IsResolved:  false,
+	}
+
+	if err := repository.CreateAlert(alert); err != nil {
+		return nil, err
+	}
+
+	// Log the operation
+	LogOperation(createdBy.ID, "create_alert", "alert", alert.ID, alert.Title,
+		fmt.Sprintf("Alert created by %s: %s", createdBy.UserName, alert.Title))
+
+	return alert, nil
+}
+
+// GetAlert retrieves an alert by ID
+func GetAlert(id uint) (*model.TransportAlert, error) {
+	return repository.GetAlertByID(id)
+}
+
+// GetAlertsByProgram retrieves alerts for a program
+func GetAlertsByProgram(programID uint, isResolved *bool, severity string, page, limit int) ([]model.TransportAlert, int64, error) {
+	return repository.GetAlertsByProgram(programID, isResolved, severity, page, limit)
+}
+
+// ResolveAlert resolves an alert
+func ResolveAlert(id uint, req model.ResolveAlertRequest, resolvedBy userModel.Users) error {
+	if err := req.Validate(); err != nil {
+		return err
+	}
+
+	alert, err := repository.GetAlertByID(id)
+	if err != nil {
+		return err
+	}
+
+	if alert.IsResolved {
+		return fmt.Errorf("alert is already resolved")
+	}
+
+	if err := repository.ResolveAlert(id, resolvedBy.ID, req.ResolutionNotes); err != nil {
+		return err
+	}
+
+	// Log the operation
+	LogOperation(resolvedBy.ID, "resolve_alert", "alert", id, alert.Title,
+		fmt.Sprintf("Alert resolved by %s", resolvedBy.UserName))
+
+	return nil
+}
+
+// EscalateAlert escalates an alert to the transport lead
+func EscalateAlert(id uint, user userModel.Users) error {
+	alert, err := repository.GetAlertByID(id)
+	if err != nil {
+		return err
+	}
+
+	if alert.IsResolved {
+		return fmt.Errorf("cannot escalate a resolved alert")
+	}
+
+	// Update alert status to escalated in a real app
+	// For now, just log the escalation
+	LogOperation(user.ID, "escalate_alert", "alert", id, alert.Title,
+		fmt.Sprintf("Alert escalated to lead by %s", user.UserName))
+
+	return nil
+}
+
+// GetActiveAlertCount gets count of active alerts for a program
+func GetActiveAlertCount(programID uint) (int64, error) {
+	return repository.CountActiveAlerts(programID)
+}
+
+// ==================== OPERATIONS LOG USE CASES ====================
+
+// LogOperation logs a transport operation
+func LogOperation(userID uint, action, entityType string, entityID uint, entityName, details string) {
+	operationLog := &model.TransportOperationsLog{
+		UserID:     userID,
+		Action:     action,
+		EntityType: entityType,
+		EntityID:   entityID,
+		EntityName: entityName,
+		Details:    details,
+	}
+
+	if err := repository.LogOperation(operationLog); err != nil {
+		fmt.Printf("Failed to log operation: %v\n", err)
+	}
+}
+
+// GetOperationsLogs retrieves operation logs
+func GetOperationsLogs(entityType string, entityID uint, page, limit int) ([]model.TransportOperationsLog, int64, error) {
+	return repository.GetOperationsLogs(entityType, entityID, page, limit)
+}
+
+// ==================== SHIFT USE CASES ====================
+
+// CreateShift creates a new transport shift
+func CreateShift(req model.TransportShiftRequest, createdBy userModel.Users) (*model.TransportShift, error) {
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
+
+	// Verify program exists
+	_, err := repository.GetProgramByID(req.ProgramID)
+	if err != nil {
+		return nil, fmt.Errorf("program not found")
+	}
+
+	// Verify user exists
+	_, err = repository.GetUserByID(req.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("user not found")
+	}
+
+	shift := &model.TransportShift{
+		UserID:    req.UserID,
+		ProgramID: req.ProgramID,
+		StartTime: req.StartTime,
+		EndTime:   req.EndTime,
+		ShiftType: req.ShiftType,
+		Notes:     req.Notes,
+		CreatedBy: createdBy.ID,
+		IsActive:  true,
+	}
+
+	if err := repository.CreateShift(shift); err != nil {
+		return nil, err
+	}
+
+	// Log the operation
+	LogOperation(createdBy.ID, "create_shift", "shift", shift.ID, "",
+		fmt.Sprintf("Shift created by %s for user %d", createdBy.UserName, req.UserID))
+
+	return shift, nil
+}
+
+// GetShift retrieves a shift by ID
+func GetShift(id uint) (*model.TransportShift, error) {
+	return repository.GetShiftByID(id)
+}
+
+// GetShiftsByProgram retrieves shifts for a program
+func GetShiftsByProgram(programID uint, page, limit int) ([]model.TransportShift, int64, error) {
+	return repository.GetShiftsByProgram(programID, page, limit)
+}
+
+// GetShiftsByUser retrieves shifts for a user
+func GetShiftsByUser(userID uint, page, limit int) ([]model.TransportShift, int64, error) {
+	return repository.GetShiftsByUser(userID, page, limit)
+}
+
+// UpdateShift updates a shift
+func UpdateShift(id uint, req model.UpdateShiftRequest, updatedBy userModel.Users) (*model.TransportShift, error) {
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
+
+	shift, err := repository.GetShiftByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	updates := map[string]interface{}{}
+	if req.StartTime != nil {
+		updates["start_time"] = *req.StartTime
+	}
+	if req.EndTime != nil {
+		updates["end_time"] = *req.EndTime
+	}
+	if req.ShiftType != "" {
+		updates["shift_type"] = req.ShiftType
+	}
+	if req.Notes != "" {
+		updates["notes"] = req.Notes
+	}
+	if req.IsActive != nil {
+		updates["is_active"] = *req.IsActive
+	}
+
+	if err := repository.UpdateShift(id, updates); err != nil {
+		return nil, err
+	}
+
+	// Log the operation
+	userName := ""
+	if shift.User != nil {
+		userName = shift.User.UserName
+	}
+	LogOperation(updatedBy.ID, "update_shift", "shift", id, userName,
+		fmt.Sprintf("Shift for %s updated by %s", userName, updatedBy.UserName))
+
+	return repository.GetShiftByID(id)
+}
+
+// CheckInOut handles check-in/check-out
+func CheckInOut(id uint, req model.CheckInOutRequest, user userModel.Users) error {
+	if err := req.Validate(); err != nil {
+		return err
+	}
+
+	shift, err := repository.GetShiftByID(id)
+	if err != nil {
+		return err
+	}
+
+	// Verify user owns this shift or is admin
+	if shift.UserID != user.ID {
+		// Check if user has admin role
+		hasAdmin := false
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON) {
+				hasAdmin = true
+				break
+			}
+		}
+		if !hasAdmin {
+			return fmt.Errorf("you can only check in/out for your own shifts")
+		}
+	}
+
+	if err := repository.CheckInOut(id, req.Action); err != nil {
+		return err
+	}
+
+	// Log the operation
+	LogOperation(user.ID, "shift_"+req.Action, "shift", id, "",
+		fmt.Sprintf("Shift %s by %s", req.Action, user.UserName))
+
+	return nil
+}
+
+// DeleteShift deletes a shift
+func DeleteShift(id uint, deletedBy userModel.Users) error {
+	shift, err := repository.GetShiftByID(id)
+	if err != nil {
+		return err
+	}
+
+	if err := repository.DeleteShift(id); err != nil {
+		return err
+	}
+
+	// Log the operation
+	userName := ""
+	if shift.User != nil {
+		userName = shift.User.UserName
+	}
+	LogOperation(deletedBy.ID, "delete_shift", "shift", id, userName,
+		fmt.Sprintf("Shift for %s deleted by %s", userName, deletedBy.UserName))
+
+	return nil
+}
+
+// ==================== RETURN TRANSPORT USE CASES ====================
+
+// SubmitReturnData submits return data for a route
+func SubmitReturnData(req model.ReturnDataRequest, submittedBy userModel.Users) error {
+	// Verify this coordinator is assigned to this route
+	routeID := uint(req.RouteID)
+	coordinatorRoute, err := repository.GetCoordinatorByRoute(routeID)
+	if err != nil || coordinatorRoute == nil {
+		return fmt.Errorf("you are not assigned to this route")
+	}
+
+	if coordinatorRoute.CoordinatorID != submittedBy.ID {
+		return fmt.Errorf("you are not the assigned coordinator for this route")
+	}
+
+	route, err := repository.GetRouteByID(routeID)
+	if err != nil {
+		return err
+	}
+
+	now := time.Now()
+	returnData := &model.ReturnTransport{
+		RouteID:             routeID,
+		ProgramID:           route.ProgramID,
+		ReturnExpectedCount: req.ReturnExpectedCount,
+		ExtraRidersCount:    req.ExtraRidersCount,
+		Notes:               req.Notes,
+		SubmittedBy:         submittedBy.ID,
+		SubmittedAt:         &now,
+		IsActive:            true,
+	}
+
+	if err := repository.CreateReturnTransport(returnData); err != nil {
+		return err
+	}
+
+	// Log the operation
+	LogOperation(submittedBy.ID, "submit_return_data", "return_transport", returnData.ID, "",
+		fmt.Sprintf("Return data submitted by %s for route %d", submittedBy.UserName, routeID))
+
+	// Check for capacity shortage and create alert
+	totalDemand := req.ReturnExpectedCount + req.ExtraRidersCount
+	checkAndCreateReturnCapacityAlert(routeID, totalDemand, route.ProgramID)
+
+	return nil
+}
+
+// checkAndCreateReturnCapacityAlert checks for return capacity shortage
+func checkAndCreateReturnCapacityAlert(routeID uint, totalDemand int, programID uint) {
+	// Get return vehicle assignments
+	returnData, err := repository.GetReturnTransportByRoute(routeID)
+	if err != nil || returnData == nil {
+		return
+	}
+
+	assignments, err := repository.GetReturnVehicleAssignments(returnData.ID)
+	if err != nil {
+		return
+	}
+
+	totalCapacity := 0
+	for _, a := range assignments {
+		if a.Vehicle != nil {
+			totalCapacity += a.Vehicle.Capacity
+		}
+	}
+
+	if totalDemand > totalCapacity {
+		// Capacity shortage for return
+		alert := &model.TransportAlert{
+			Type:        model.ALERT_TYPE_CAPACITY_SHORTAGE,
+			Severity:    model.ALERT_SEVERITY_HIGH,
+			Title:       "Return Capacity Shortage",
+			Description: fmt.Sprintf("Route has %d return demand but only %d seats available", totalDemand, totalCapacity),
+			RouteID:     &routeID,
+			ProgramID:   programID,
+		}
+
+		if err := repository.CreateAlert(alert); err != nil {
+			log.Printf("Failed to create return capacity alert: %v", err)
+		}
+	}
+}
+
+// AssignReturnVehicle assigns a vehicle for return transport
+func AssignReturnVehicle(req model.AssignReturnVehicleRequest, assignedBy userModel.Users) (*model.ReturnVehicleAssignment, error) {
+	// Verify return transport data exists
+	returnData, err := repository.GetReturnTransportByRoute(req.ReturnTransportID)
+	if err != nil || returnData == nil {
+		return nil, fmt.Errorf("return transport data not found")
+	}
+
+	// Verify vehicle exists
+	vehicle, err := repository.GetVehicleByID(req.VehicleID)
+	if err != nil {
+		return nil, fmt.Errorf("vehicle not found")
+	}
+
+	assignment := &model.ReturnVehicleAssignment{
+		ReturnTransportID: returnData.ID,
+		VehicleID:         req.VehicleID,
+		AssignedBy:        assignedBy.ID,
+		Status:            "assigned",
+	}
+
+	if err := repository.AssignReturnVehicle(assignment); err != nil {
+		return nil, err
+	}
+
+	// Log the operation
+	LogOperation(assignedBy.ID, "assign_return_vehicle", "return_vehicle_assignment", assignment.ID, "",
+		fmt.Sprintf("Vehicle %s assigned for return by %s", vehicle.PlateNumber, assignedBy.UserName))
+
+	return assignment, nil
+}
+
+// UpdateReturnVehicleStatus updates return vehicle status
+func UpdateReturnVehicleStatus(assignmentID uint, status string, updatedBy userModel.Users) error {
+	assignment, err := repository.GetReturnVehicleAssignments(0) // Need to get specific assignment
+	_ = assignment
+	if err != nil {
+		return err
+	}
+
+	// For now, directly update
+	if err := repository.UpdateReturnVehicleStatus(assignmentID, status); err != nil {
+		return err
+	}
+
+	// Log the operation
+	LogOperation(updatedBy.ID, "update_return_vehicle_status", "return_vehicle_assignment", assignmentID, "",
+		fmt.Sprintf("Return vehicle status updated to %s by %s", status, updatedBy.UserName))
+
+	return nil
+}
+
+// GetReturnStatus gets the return transport status for a route
+func GetReturnStatus(routeID uint) (*model.ReturnStatusView, error) {
+	returnData, err := repository.GetReturnTransportByRoute(routeID)
+	if err != nil {
+		return nil, err
+	}
+
+	if returnData == nil {
+		return nil, nil
+	}
+
+	route, err := repository.GetRouteByID(routeID)
+	if err != nil {
+		return nil, err
+	}
+
+	assignments, err := repository.GetReturnVehicleAssignments(returnData.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	vehicleViews := make([]model.ReturnVehicleView, 0)
+	totalCapacity := 0
+	for _, a := range assignments {
+		if a.Vehicle != nil {
+			totalCapacity += a.Vehicle.Capacity
+			driverName := ""
+			if a.Vehicle.Driver != nil {
+				driverName = a.Vehicle.Driver.Firstname + " " + a.Vehicle.Driver.Lastname
+			}
+			vehicleViews = append(vehicleViews, model.ReturnVehicleView{
+				ID:          a.ID,
+				VehicleID:   a.VehicleID,
+				PlateNumber: a.Vehicle.PlateNumber,
+				VehicleType: a.Vehicle.VehicleType,
+				Capacity:    a.Vehicle.Capacity,
+				DriverName:  driverName,
+				Status:      a.Status,
+				AssignedAt:  a.AssignedAt,
+				CompletedAt: a.CompletedAt,
+			})
+		}
+	}
+
+	totalDemand := returnData.ReturnExpectedCount + returnData.ExtraRidersCount
+	submittedByName := ""
+	if returnData.SubmittedByUser != nil {
+		submittedByName = returnData.SubmittedByUser.Firstname + " " + returnData.SubmittedByUser.Lastname
+	}
+
+	return &model.ReturnStatusView{
+		RouteID:             routeID,
+		RouteName:           route.Name,
+		ReturnExpectedCount: returnData.ReturnExpectedCount,
+		ExtraRidersCount:    returnData.ExtraRidersCount,
+		TotalReturnDemand:   totalDemand,
+		AvailableCapacity:   totalCapacity,
+		CapacityGap:         totalCapacity - totalDemand,
+		SubmittedBy:         submittedByName,
+		SubmittedAt:         returnData.SubmittedAt,
+		AssignedVehicles:    vehicleViews,
+	}, nil
+}
+
+// ==================== MESSAGE USE CASES ====================
+
+// SubmitMessage allows transport personnel to send a message
+func SubmitMessage(req model.TransportMessageRequest, sender userModel.Users) (*model.TransportMessage, error) {
+	message := &model.TransportMessage{
+		RouteID:  req.RouteID,
+		SenderID: sender.ID,
+		Type:     model.TransportMessageType(req.Type),
+		Content:  req.Content,
+		IsRead:   false,
+	}
+
+	if err := repository.CreateMessage(message); err != nil {
+		return nil, err
+	}
+
+	// Preload sender for response
+	message.Sender = &sender
+
+	return message, nil
+}
+
+// GetMessages retrieves messages for a route
+func GetMessages(routeID uint, limit int) ([]model.TransportMessage, error) {
+	return repository.GetMessagesByRoute(routeID, limit)
+}
+
+// Helper function
+func getDriverName(driver *userModel.Users) string {
+	if driver == nil {
+		return ""
+	}
+	return driver.Firstname + " " + driver.Lastname
+}

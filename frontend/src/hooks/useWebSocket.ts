@@ -1,0 +1,235 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert } from 'react-native';
+
+// WebSocket message types
+export interface WebSocketMessage {
+  type: string;
+  data?: any;
+  conversation_id?: number;
+  sender_id?: number;
+  timestamp?: string;
+  is_typing?: boolean;
+  user_id?: number;
+  is_online?: boolean;
+}
+
+export interface ChatMessagePayload {
+  id: number;
+  conversation_id: number;
+  sender_id: number;
+  sender?: {
+    id: number;
+    name: string;
+    user_name: string;
+    avatar: string;
+  };
+  message: string;
+  created_at: string;
+}
+
+interface UseWebSocketOptions {
+  conversationId: number | null;
+  token: string | undefined;
+  baseUrl: string;
+}
+
+/**
+ * Hook to manage WebSocket connection for real-time chat
+ */
+export function useWebSocket({
+  conversationId,
+  token,
+  baseUrl,
+}: UseWebSocketOptions) {
+  const wsRef = useRef<WebSocket | null>(null);
+  const reconnectAttempts = useRef(0);
+  const maxReconnectAttempts = 5;
+  const reconnectDelay = useRef(1000);
+
+  const [isConnected, setIsConnected] = useState(false);
+  const [newMessages, setNewMessages] = useState<ChatMessagePayload[]>([]);
+  const [typingUsers, setTypingUsers] = useState<Set<number>>(new Set());
+  const [onlineUsers, setOnlineUsers] = useState<Set<number>>(new Set());
+
+  // Build WebSocket URL
+  const wsUrl = useCallback(() => {
+    if (!conversationId || !token) return null;
+
+    // Replace http/https with ws/wss
+    const protocol = baseUrl.startsWith('https') ? 'wss' : 'ws';
+    const urlWithoutProtocol = baseUrl
+      .replace(/^https?:\/\//, '')
+      .replace(/\/api\/v1.*$/, '');
+
+    return `${protocol}://${urlWithoutProtocol}/api/v1/chat/ws?conversation_id=${conversationId}`;
+  }, [conversationId, token, baseUrl]);
+
+  // Connect to WebSocket
+  const connect = useCallback(() => {
+    const url = wsUrl();
+    if (!url || !token) return;
+
+    try {
+      const ws = new WebSocket(url);
+
+      ws.onopen = () => {
+        console.log('WebSocket connected');
+        setIsConnected(true);
+        reconnectAttempts.current = 0;
+        reconnectDelay.current = 1000;
+
+        // Send auth token
+        ws.send(JSON.stringify({
+          type: 'auth',
+          token,
+        }));
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const message: WebSocketMessage = JSON.parse(event.data);
+
+          switch (message.type) {
+            case 'new_message':
+              if (message.data) {
+                setNewMessages((prev) => [...prev, message.data]);
+              }
+              break;
+
+            case 'typing_indicator':
+              setTypingUsers((prev) => {
+                const updated = new Set(prev);
+                if (message.is_typing) {
+                  updated.add(message.user_id || 0);
+                } else {
+                  updated.delete(message.user_id || 0);
+                }
+                return updated;
+              });
+              break;
+
+            case 'user_online_status':
+              setOnlineUsers((prev) => {
+                const updated = new Set(prev);
+                if (message.is_online) {
+                  updated.add(message.user_id || 0);
+                } else {
+                  updated.delete(message.user_id || 0);
+                }
+                return updated;
+              });
+              break;
+
+            case 'pong':
+              // Heartbeat response
+              break;
+
+            default:
+              console.log('Unknown message type:', message.type);
+          }
+        } catch (error) {
+          console.error('Error parsing WebSocket message:', error);
+        }
+      };
+
+      ws.onerror = (error) => {
+        console.error('WebSocket error:', error);
+        Alert.alert('Connection Error', 'Failed to connect to chat server');
+      };
+
+      ws.onclose = () => {
+        console.log('WebSocket disconnected');
+        setIsConnected(false);
+
+        // Attempt to reconnect
+        if (reconnectAttempts.current < maxReconnectAttempts) {
+          reconnectAttempts.current += 1;
+          const delay = reconnectDelay.current;
+          reconnectDelay.current = Math.min(reconnectDelay.current * 2, 30000);
+
+          console.log(
+            `Attempting to reconnect (${reconnectAttempts.current}/${maxReconnectAttempts}) in ${delay}ms`
+          );
+          setTimeout(() => {
+            connect();
+          }, delay);
+        }
+      };
+
+      wsRef.current = ws;
+    } catch (error) {
+      console.error('WebSocket connection error:', error);
+    }
+  }, [wsUrl, token]);
+
+  // Disconnect from WebSocket
+  const disconnect = useCallback(() => {
+    if (wsRef.current) {
+      wsRef.current.close();
+      wsRef.current = null;
+      setIsConnected(false);
+    }
+  }, []);
+
+  // Send message
+  const sendMessage = useCallback((message: string) => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({
+        type: 'message',
+        data: { message },
+        conversation_id: conversationId,
+      }));
+    }
+  }, [conversationId]);
+
+  // Send typing indicator
+  const sendTypingIndicator = useCallback((isTyping: boolean) => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({
+        type: 'typing',
+        data: {
+          conversation_id: conversationId,
+          is_typing: isTyping,
+        },
+      }));
+    }
+  }, [conversationId]);
+
+  // Auto-connect when conversation changes
+  useEffect(() => {
+    if (conversationId && token) {
+      connect();
+    } else {
+      disconnect();
+    }
+
+    return () => {
+      // Don't disconnect on cleanup to allow reconnection on re-render
+    };
+  }, [conversationId, token, connect, disconnect]);
+
+  // Heartbeat to keep connection alive
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const interval = setInterval(() => {
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({
+          type: 'ping',
+        }));
+      }
+    }, 30000); // Every 30 seconds
+
+    return () => clearInterval(interval);
+  }, [isConnected]);
+
+  return {
+    isConnected,
+    newMessages,
+    typingUsers,
+    onlineUsers,
+    sendMessage,
+    sendTypingIndicator,
+    disconnect,
+  };
+}

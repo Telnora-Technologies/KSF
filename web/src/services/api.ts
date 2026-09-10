@@ -1,0 +1,2216 @@
+const API_BASE_URL = import.meta.env.PROD
+  ? 'https://api.koinoniaspecialforces.com/api/v1'
+  : '/api/v1';
+
+import { 
+  TransportProgram, 
+  TransportRoute, 
+  TransportFleetVehicle, 
+  TransportAlert, 
+  TransportShift, 
+  TransportVehicleAssignment,
+  TransportOperationsLog,
+  TransportDashboardOverview,
+  CoordinatorMyRouteResponse,
+  TransportDashboardProgramOverview
+} from '../types';
+
+export interface ApiRole {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  description?: string;
+}
+
+export interface ApiUserRole {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  role: ApiRole;
+  user_id: number;
+}
+
+export interface ApiUser {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  firstname: string;
+  lastname: string;
+  othername?: string;
+  user_name: string;
+  current_location?: {
+    id?: number;
+    longitude: number;
+    latitude: number;
+    address: string;
+    created_at?: string;
+    updated_at?: string;
+  } | null;
+  photo: string;
+  contact: string;
+  email?: string;
+  rank?: string;
+  status?: 'active' | 'inactive' | 'suspended' | string;
+  roles: ApiUserRole[] | ApiUserRole;
+  last_login?: string;
+  units?: ApiUserUnit[];
+  sub_units?: ApiUserSubUnit[];
+}
+
+export interface ApiLocationHistoryEntry {
+  id: number;
+  created_at: string;
+  user_id: number;
+  longitude: number;
+  latitude: number;
+  address: string;
+}
+
+export interface ApiOtherUser {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  identity: string;
+  contact: string;
+  photo: string;
+  plate_number: string;
+  tag: 'VIP' | 'regular';
+  creator_id: number;
+  creator?: Partial<ApiUser>;
+}
+
+export interface ApiUnit {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  description: string;
+  created_by: number;
+}
+
+export interface ApiUserUnit {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  UserId: number;
+  unit_id: number;
+  unit: ApiUnit;
+}
+
+export interface ApiSubUnit {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  description: string;
+  unit_id: number;
+  unit: ApiUnit;
+  created_by: number;
+}
+
+export interface ApiUserSubUnit {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  UserId: number;
+  sub_unit_id: number;
+  sub_unit: ApiSubUnit;
+}
+
+export interface ApiOperation {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  venue: string;
+  event_date: string;
+  operational_zone_id: number;
+  operational_zone?: ApiZone;
+  gideon?: any;
+  gideon_id?: number;
+  status?: 'active' | 'completed' | 'archived' | 'cancelled' | string;
+  event_summary?: Record<string, unknown>;
+}
+
+export interface ApiZone {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  zone: string;
+  creator_id: number;
+  is_restricted: boolean;
+  address?: string;
+  location?: {
+    longitude: number;
+    latitude: number;
+  };
+}
+
+export interface ApiBroadcastTarget {
+  id?: number;
+  unit_id?: number;
+  user_id?: number;
+  unit_heads_only?: boolean;
+}
+
+export interface ApiBroadcast {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  title: string;
+  type: string;
+  message: string;
+  recipients: any[];
+  creator?: Partial<ApiUser>;
+  creator_id?: number;
+  unit_id?: number;
+  targets?: ApiBroadcastTarget[];
+}
+
+export interface ApiTrainingMaterial {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  title: string;
+  type: 'document' | 'audio' | 'image' | 'video' | 'text';
+  message: string;
+  creator: Partial<ApiUser>;
+  creator_id: number;
+  unit_id: number;
+}
+
+export interface ApiDepartment {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  creator: Partial<ApiUser>;
+  creator_id: number;
+  name: string;
+}
+
+export interface ApiWorkforce {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  creator: Partial<ApiUser>;
+  creator_id: number;
+  label: string;
+  workforce_state: string;
+  name: string;
+  age: string;
+  department: ApiDepartment;
+  department_id: number;
+  phone_number: string;
+}
+
+export interface ApiRegion {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  creator: Partial<ApiUser>;
+  creator_id: number;
+  name: string;
+  expression: string;
+}
+
+export interface ApiAuditLog {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  action: string;
+  user_id: number;
+  details: string;
+}
+
+export interface ApiIncidentLocation {
+   id: number;
+   longitude: number;
+   latitude: number;
+   address: string;
+   region: string;
+   created_at: string;
+   updated_at: string;
+}
+
+export interface ApiIncident {
+  id: number;
+  incident_code: string;
+  title?: string;
+  report_type?: 'access_control' | 'surveillance' | 'crowd_control' | 'qrf' | 'traffic' | 'me' | 'gideon' | 'unit_head' | string;
+  unit?: string;
+  type: string;
+  description: string;
+  incident_location: ApiIncidentLocation | null;
+  severity: 'critical' | 'moderate' | 'minor';
+  media_urls: string;
+  assigned_to: number;
+  created_at: string;
+  updated_at: string;
+  creator: Partial<ApiUser>;
+  creator_id: number;
+  reviewed_by?: Partial<ApiUser>;
+  reviewed_by_id?: number;
+  remarks?: string;
+  status: 'Open' | 'Closed' | 'In Progress' | 'Investigating';
+  action_taken: string;
+  name_of_responder: string;
+  outcome: string;
+}
+
+export interface ApiBlacklistEntry {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  other_user: ApiOtherUser;
+  other_user_id: number;
+  reason: string;
+  creator: Partial<ApiUser>;
+  creator_id: number;
+}
+
+export interface ApiShift {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  creator: Partial<ApiUser>;
+  creator_id: number;
+  name?: string;
+  unit?: string;
+  duty_location?: string;
+  supervisor?: Partial<ApiUser>;
+  supervisor_id?: number;
+  start_time: string;
+  end_time: string;
+  assigned_personnel: Partial<ApiUser>;
+  assigned_personnel_id: number;
+  special_duty_tag: string;
+  status?: 'Upcoming' | 'Active' | 'Completed' | 'Cancelled' | 'MissedCheckIn' | string;
+  check_in_time?: string | null;
+  check_out_time?: string | null;
+  hours_worked?: number;
+  is_late_check_in?: boolean;
+  is_early_check_out?: boolean;
+}
+
+export interface ApiNotification {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  user_id: number;
+  type: 'new_report' | 'new_assignment' | 'shift_reminder' | 'broadcast' | 'operational_update' | 'message' | string;
+  title: string;
+  body: string;
+  reference_type?: string;
+  reference_id?: number;
+  is_read: boolean;
+}
+
+export interface ApiParkingZone {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  address: string;
+  location: {
+    longitude: number;
+    latitude: number;
+  };
+  creator_id: number;
+  creator?: Partial<ApiUser>;
+  capacity?: number;
+  occupied?: number;
+  is_open?: boolean;
+}
+
+export interface ApiParkingAssignment {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  zone_id: number;
+  other_user_id: number;
+  entry_time: string;
+  exit_time?: string;
+}
+
+export interface ApiVehicleRegistration {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  plate_number: string;
+  make: string;
+  model: string;
+  color: string;
+  owner?: ApiOtherUser;
+  owner_id?: number;
+}
+
+export interface ApiLostAndFoundItem {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  type: string;
+  description: string;
+  address: {
+    name: string;
+    longitude: number;
+    latitude: number;
+  };
+  photo: string;
+  creator: Partial<ApiUser>;
+  creator_id: number;
+}
+
+// --- New Interfaces for Access Control ---
+
+export interface ApiVipPass {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  prefix?: string;
+  first_name: string;
+  middle_name?: string;
+  last_name: string;
+  aliases?: string;
+  suffix?: string;
+  contact_number: string;
+  email?: string;
+  address?: string;
+  state_of_origin?: string;
+  lga?: string;
+  gender?: string;
+  marital_status?: string;
+  has_children?: boolean;
+  number_of_children?: number;
+  membership_status?: string;
+  year_joined?: number;
+  department_unit_affiliation?: string;
+  hospitality_needs?: string;
+  personal_assistant_name?: string;
+  personal_assistant_number?: string;
+  personal_assistant_address?: string;
+  emergency_contact_name?: string;
+  emergency_contact_relationship?: string;
+  emergency_contact_number?: string;
+  parking_privileges?: string;
+  privileged_seating_position?: boolean;
+  motorcade?: boolean;
+  number_of_cars_in_motorcade?: number;
+  plate_number_of_priority_car?: string;
+  access_level: string; // e.g., 'VIP'
+  photo: string; // base64 or URL
+  pass_number: string;
+  status: 'active' | 'inactive' | 'expired' | 'revoked' | 'suspended';
+  expires_at: string;
+  issued_by: Partial<ApiUser>;
+  issued_by_id: number;
+  notes: string;
+  allowed_areas: string;
+  print_status?: 'not_printed' | 'printed' | 'reprinted';
+  is_lost?: boolean;
+}
+
+export interface CreateVipPassRequest {
+  prefix?: string;
+  first_name: string;
+  middle_name?: string;
+  last_name: string;
+  aliases?: string;
+  suffix?: string;
+  contact_number: string;
+  email?: string;
+  address?: string;
+  state_of_origin?: string;
+  lga?: string;
+  gender?: string;
+  marital_status?: string;
+  has_children?: boolean;
+  number_of_children?: number;
+  membership_status?: string;
+  year_joined?: number;
+  department_unit_affiliation?: string;
+  hospitality_needs?: string;
+  personal_assistant_name?: string;
+  personal_assistant_number?: string;
+  personal_assistant_address?: string;
+  emergency_contact_name?: string;
+  emergency_contact_relationship?: string;
+  emergency_contact_number?: string;
+  parking_privileges?: string;
+  privileged_seating_position?: boolean;
+  motorcade?: boolean;
+  number_of_cars_in_motorcade?: number;
+  plate_number_of_priority_car?: string;
+  photo: string;
+  expires_at?: string;
+  notes?: string;
+  allowed_areas?: string;
+}
+
+export interface ApiBadge {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  prefix?: string;
+  first_name: string;
+  middle_name?: string;
+  last_name: string;
+  aliases?: string;
+  suffix?: string;
+  access_type: 'visitor' | 'contractor' | 'vendor' | 'temporary' | 'emergency';
+  contact_number: string;
+  email?: string;
+  address?: string;
+  state_of_origin?: string;
+  lga?: string;
+  gender?: string;
+  marital_status?: string;
+  has_children?: boolean;
+  number_of_children?: number;
+  membership_status?: string;
+  year_joined?: number;
+  department_unit_affiliation?: string;
+  hospitality_needs?: string;
+  personal_assistant_name?: string;
+  personal_assistant_number?: string;
+  personal_assistant_address?: string;
+  emergency_contact_name?: string;
+  emergency_contact_relationship?: string;
+  emergency_contact_number?: string;
+  parking_privileges?: string;
+  privileged_seating_position?: boolean;
+  motorcade?: boolean;
+  number_of_cars_in_motorcade?: number;
+  plate_number_of_priority_car?: string;
+  photo: string;
+  badge_number: string;
+  status: 'active' | 'inactive' | 'expired' | 'revoked' | 'suspended';
+  expires_at: string;
+  issued_by: Partial<ApiUser>;
+  issued_by_id: number;
+  notes: string;
+  print_status?: 'not_printed' | 'printed' | 'reprinted';
+  is_lost?: boolean;
+}
+
+export interface CreateBadgeRequest {
+  prefix?: string;
+  first_name: string;
+  middle_name?: string;
+  last_name: string;
+  aliases?: string;
+  suffix?: string;
+  contact_number: string;
+  email?: string;
+  address?: string;
+  state_of_origin?: string;
+  lga?: string;
+  gender?: string;
+  marital_status?: string;
+  has_children?: boolean;
+  number_of_children?: number;
+  membership_status?: string;
+  year_joined?: number;
+  department_unit_affiliation?: string;
+  hospitality_needs?: string;
+  personal_assistant_name?: string;
+  personal_assistant_number?: string;
+  personal_assistant_address?: string;
+  emergency_contact_name?: string;
+  emergency_contact_relationship?: string;
+  emergency_contact_number?: string;
+  parking_privileges?: string;
+  privileged_seating_position?: boolean;
+  motorcade?: boolean;
+  number_of_cars_in_motorcade?: number;
+  plate_number_of_priority_car?: string;
+  access_type: string;
+  photo: string;
+  expires_at?: string;
+  notes?: string;
+}
+
+export interface ApiBadgeActivity {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  badge_id: number;
+  badge: ApiBadge;
+  activity_type: string; // e.g., 'badge_printed', 'reprinted', 'reported_lost'
+  performed_by: Partial<ApiUser>;
+  performed_by_id: number;
+}
+
+export interface ApiLostPassRequest {
+  id: number;
+  pass_number: string;
+  pass_type: 'VIP' | 'Badge' | string;
+  description: string;
+  reported_at: string;
+  status: 'Pending' | 'Approved' | 'Rejected' | 'Resolved';
+  replacement_issued: boolean;
+  approval_notes: string;
+  created_at: string;
+  updated_at: string;
+  creator: Partial<ApiUser>;
+  creator_id: number;
+  approved_by?: Partial<ApiUser>;
+}
+
+// Types for Mock/Dashboard APIs
+export interface ApiDashboardStats {
+  totalUsers: number;
+  activeUsers: number;
+  totalOperations: number;
+  activeOperations: number;
+  systemHealth: number;
+  alerts: number;
+}
+
+export interface ApiSystemStatus {
+  name: string;
+  status: 'online' | 'warning' | 'error' | 'offline';
+  lastUpdated: string;
+}
+
+export interface ApiRecentActivity {
+  id: string;
+  type: 'user' | 'training' | 'system' | 'report';
+  title: string;
+  description: string;
+  timestamp: string;
+  user: string;
+}
+
+export interface ApiCamera {
+  id: string;
+  name: string;
+  location: string;
+  status: 'online' | 'offline';
+  lastUpdated: string;
+  hasAlert: boolean;
+}
+
+export interface ApiAlert {
+  id: string;
+  level: 1 | 2 | 3;
+  title: string;
+  description: string;
+  location: string;
+  timestamp: string;
+  status: 'active' | 'resolved' | 'escalated';
+  cameraId: string;
+}
+
+export interface ApiAccessEntry {
+  id: string;
+  personName: string;
+  personEmail: string;
+  badgeId: string;
+  entryPoint: string;
+  timestamp: string;
+  status: 'granted' | 'denied' | 'pending';
+}
+
+export interface GetUsersParams {
+  tag?: 'VIP' | 'regular';
+  limit?: number;
+  page?: number;
+  search?: string;
+}
+
+export interface UsersResponseData {
+  total: number;
+  users: ApiOtherUser[];
+}
+
+// Kept old ApiVehicle type for Access Control mock data
+export interface ApiVehicle {
+    id: string;
+    licensePlate: string;
+    ownerName: string;
+    make: string;
+    model: string;
+    color: string;
+    year: string;
+    status: 'active' | 'pending';
+    registeredDate: string;
+    lastAccess: string;
+}
+
+
+// --- Performance Types ---
+
+export interface ApiPerformanceUser {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  firstname: string;
+  lastname: string;
+  othername: string;
+  user_name: string;
+  current_location: any; // Simplified for brevity
+  photo: string;
+  contact: string;
+  last_login: string | null;
+}
+
+export interface ApiMemberPerformanceData {
+  id: number;
+  user: ApiPerformanceUser;
+  user_id: number;
+  tasks_completed: number;
+  tasks_pending: number;
+  tasks_overdue: number;
+  incidents_reported: number;
+  incidents_resolved: number;
+  incidents_open: number;
+  attendance_rate: number;
+  shifts_worked: number;
+  shifts_missed: number;
+  average_response_time: number;
+  last_activity_at: string | null;
+  performance_score: number;
+  status: string;
+  reported_at: string;
+}
+
+export interface ApiUnitPerformanceSummary {
+  total_tasks_completed: number;
+  total_tasks_pending: number;
+  total_incidents_reported: number;
+  total_incidents_resolved: number;
+  average_attendance_rate: number;
+  average_response_time: number;
+  highest_performer: string;
+  lowest_performer: string;
+}
+
+export interface ApiUnitPerformanceData {
+  id: number;
+  unit_id: number;
+  unit_name: string;
+  reported_at: string;
+  member_count: number;
+  average_performance_score: number;
+  members: ApiMemberPerformanceData[];
+  summary: ApiUnitPerformanceSummary;
+}
+
+export interface ApiParkingRecord {
+  id: number;
+  main_zone: 'TRAFFIC' | 'ACCESS';
+  sub_zone: string;
+  time_in: string;
+  status: 'ARRIVED' | 'PARKED' | 'EXIT';
+  plate_number: string;
+  category?: string; // Only for Access records
+  handled_by: string;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ApiParkingSummary {
+  total_records: number;
+  traffic_zone_count: number;
+  access_zone_count: number;
+  currently_parked: number;
+  traffic_counts: Record<string, number>;
+  access_counts: Record<string, number>;
+}
+
+export interface ApiParkingResponseList {
+  count: number;
+  data: ApiParkingRecord[];
+}
+
+
+export interface ApiAiResponse {
+  question: string;
+  answer: string;
+  data_fetched?: any;
+  endpoint_used?: string;
+}
+
+// API Client Class
+class ApiClient {
+  private baseUrl: string;
+  private token: string | null = null;
+
+  constructor() {
+    this.baseUrl = API_BASE_URL;
+    this.token = localStorage.getItem('ksf_auth_token') || sessionStorage.getItem('ksf_auth_token');
+  }
+
+  // Changed to PUBLIC so it can be accessed by accessControlApi
+  public async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const url = `${this.baseUrl}${endpoint}`;
+
+    console.log('Making API request to:', url, options.method || 'GET');
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      ...(this.token && { Authorization: `Bearer ${this.token}` }),
+      ...(options.headers as Record<string, string>),
+    };
+
+    if (options.body instanceof FormData) {
+      delete headers['Content-Type']; // Let browser set Content-Type for FormData
+    }
+
+    try {
+      const response = await fetch(url, {
+        ...options,
+        headers,
+        mode: 'cors',
+        credentials: 'omit',
+      });
+
+      console.log('API response status:', response.status);
+      console.log('base url:', this.baseUrl);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('API Error Response:', errorText);
+        let errorJson: any;
+        try {
+          errorJson = JSON.parse(errorText);
+        } catch (e) {
+          // Not a JSON error
+        }
+        
+        const message = errorJson?.message || errorJson?.error || errorText || `API Error: ${response.status} ${response.statusText}`;
+        throw new Error(message);
+      }
+      
+      const text = await response.text();
+      if (!text) {
+          return { success: true, message: "Operation successful" } as any;
+      }
+      
+      const data = JSON.parse(text);
+      console.log('API response data:', data);
+      
+      if (typeof data.success === 'boolean') {
+         return data;
+      } else {
+        return { success: true, data: data } as any;
+      }
+
+    } catch (error) {
+      console.error('API request failed:', error);
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        throw new Error('Cannot connect to server. Please ensure the backend API server is running and accessible.');
+      }
+      throw error;
+    }
+  }
+
+  // --- Authentication ---
+  async login(credentials: {
+    user_name: string;
+    password: string;
+  }): Promise<{ success: boolean; data: { token: string; user: ApiUser } }> {
+    const response = await this.request<{ success: boolean; data: { token: string; user: ApiUser } }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(credentials),
+    });
+
+    if (response.success && response.data.token) {
+      this.token = response.data.token;
+    }
+    return response;
+  }
+
+  async getAllRoles(): Promise<{ success: boolean; data: ApiRole[] }> {
+    return this.request('/auth/roles');
+  }
+
+  // --- Admin - User Management ---
+  async createUserAndAssignRole(userData: {
+    password: string;
+    firstname: string;
+    lastname: string;
+    user_name: string;
+    roles: number[];
+    contact: string;
+    photo?: string;
+    email?: string;
+    rank?: string;
+    status?: 'active' | 'inactive' | 'suspended';
+  }): Promise<{ success: boolean; data: ApiUser }> {
+    // Admin-created users no longer require a photo — the backend's
+    // ValidateAdminCreateUser() doesn't check for one; the new user
+    // uploads their own after first login.
+    return this.request('/admin/register', {
+      method: 'POST',
+      body: JSON.stringify(userData),
+    });
+  }
+
+
+  async getAllUsers(): Promise<{ success: boolean; data: ApiUser[] }> {
+    return this.request('/admin/users');
+  }
+
+  async getUserLocationHistory(userId: number, limit?: number): Promise<{ success: boolean; data: ApiLocationHistoryEntry[] }> {
+    return this.request(`/admin/users/${userId}/location-history${limit ? `?limit=${limit}` : ''}`);
+  }
+
+  async getUserById(userId: number): Promise<{ success: boolean; data: ApiUser }> {
+    return this.request(`/admin/user/${userId}`);
+  }
+
+  async deleteUser(userId: number): Promise<{ success: boolean; message: string }> {
+    return this.request(`/admin/users/${userId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async updateUser(userId: number, userData: {
+    firstname?: string;
+    lastname?: string;
+    othername?: string;
+    contact?: string;
+    photo?: string;
+    email?: string;
+    rank?: string;
+    status?: 'active' | 'inactive' | 'suspended';
+  }): Promise<{ success: boolean; data: ApiUser }> {
+    return this.request(`/admin/users/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(userData),
+    });
+  }
+
+  async changePassword(passwordData: {
+    old_password: string;
+    new_password: string;
+  }): Promise<{ success: boolean; message: string }> {
+    return this.request('/user/password', {
+      method: 'PATCH',
+      body: JSON.stringify(passwordData),
+    });
+  }
+
+  async updateUserRoles(userId: number, roles: number[]): Promise<{ success: boolean; message: string }> {
+    return this.request(`/admin/users/${userId}/roles`, {
+      method: 'PATCH',
+      body: JSON.stringify({ roles }),
+    });
+  }
+
+  async editOtherUser(userId: number, userData: {
+     identity?: string;
+     name?: string;
+     contact?: string;
+     tag?: 'VIP' | 'regular';
+     plate_number?: string;
+  }): Promise<{ success: boolean; data: ApiOtherUser }> {
+    return this.request(`/admin/other-user/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(userData),
+    });
+  }
+
+  async createNonWorkforceUser(userData: {
+    identity: string;
+    name: string;
+    contact: string;
+    tag: 'VIP' | 'regular';
+    photo: string;
+  }): Promise<{ success: boolean; data: ApiOtherUser }> {
+    return this.request('/admin/other-user', {
+      method: 'POST',
+      body: JSON.stringify(userData),
+    });
+  }
+
+  // async getAllSpecialUsers(params?: {
+  //   tag?: 'VIP' | 'regular';
+  //   limit?: number;
+  // }): Promise<{ success: boolean; data: ApiOtherUser[] }> {
+  //   const queryParams = new URLSearchParams();
+  //   if (params?.tag) queryParams.append('tag', params.tag);
+  //   if (params?.limit) queryParams.append('limit', params.limit.toString());
+
+  //   const endpoint = `/admin/other-user${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
+  //   return this.request(endpoint);
+  // }
+
+  async getAllSpecialUsers(params?: GetUsersParams): Promise<{ success: boolean; data: UsersResponseData }> {
+    const queryParams = new URLSearchParams();
+
+    // Set defaults if needed, otherwise append only if present
+    if (params?.tag) queryParams.append('tag', params.tag);
+    if (params?.limit) queryParams.append('limit', params.limit.toString());
+    if (params?.page) queryParams.append('page', params.page.toString());
+    if (params?.search) queryParams.append('search', params.search);
+
+    // .toString() automatically handles the leading '?' and joining with '&'
+    // If queryParams is empty, it returns an empty string
+    const queryString = queryParams.toString();
+    const endpoint = `/admin/other-user${queryString ? `?${queryString}` : ''}`;
+    
+    return this.request(endpoint);
+}
+
+  async uploadCsvForUsers(file: File): Promise<{ success: boolean; data: ApiOtherUser[] }> {
+    const formData = new FormData();
+    formData.append('csvFile', file);
+
+    return this.request('/admin/other-user/upload', {
+      method: 'POST',
+      body: formData,
+    });
+  }
+  
+  async getAuditLogs(userId: number): Promise<{ success: boolean; data: ApiAuditLog[] }> {
+    return this.request(`/admin/audit-logs/${userId}`);
+  }
+
+  // --- Admin - Training ---
+  async createTrainingMaterial(materialData: {
+    title: string;
+    type: 'document' | 'audio' | 'image' | 'video' | 'text';
+    message: string;
+  }): Promise<{ success: boolean; data: ApiTrainingMaterial }> {
+    return this.request('/admin/training', {
+      method: 'POST',
+      body: JSON.stringify(materialData),
+    });
+  }
+
+  async getAdminTrainingMaterials(): Promise<{ success: boolean; data: ApiTrainingMaterial[] }> {
+    return this.request('/admin/training');
+  }
+
+  // --- Units Management ---
+  async createUnit(unitData: {
+    name: string;
+    description: string;
+  }): Promise<{ success: boolean; data: ApiUnit }> {
+    return this.request('/units', {
+      method: 'POST',
+      body: JSON.stringify(unitData),
+    });
+  }
+
+  async getAllUnits(): Promise<{ success: boolean; data: ApiUnit[] }> {
+    return this.request('/units');
+  }
+
+  async attachUnitToUser(unitData: {
+    user_id: number;
+    units: number[];
+  }): Promise<{ success: boolean; data: ApiUser }> {
+    return this.request('/units', {
+      method: 'PATCH',
+      body: JSON.stringify(unitData),
+    });
+  }
+
+  async editUnit(unitData: {
+    id: number;
+    name: string;
+    description: string;
+  }): Promise<{ success: boolean; data: ApiUnit }> {
+    return this.request('/units', {
+      method: 'PUT',
+      body: JSON.stringify(unitData),
+    });
+  }
+
+  async deleteUnit(unitId: number): Promise<{ success: boolean; message: string }> {
+    return this.request(`/units/${unitId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // --- Sub Units ---
+  async createSubUnit(subUnitData: {
+    name: string;
+    description: string;
+    unit_id: number;
+  }): Promise<{ success: boolean; data: ApiSubUnit }> { 
+    return this.request('/units/subunits', {
+      method: 'POST',
+      body: JSON.stringify(subUnitData),
+    });
+  }
+
+  async getAllSubUnits(): Promise<{ success: boolean; data: ApiSubUnit[] }> {
+    return this.request('/units/subunits');
+  }
+
+  async attachSubUnitToUser(subUnitData: {
+    user_id: number;
+    units: number[];
+  }): Promise<{ success: boolean; data: ApiUser }> {
+    return this.request('/units/subunits', {
+      method: 'PATCH',
+      body: JSON.stringify(subUnitData),
+    });
+  }
+
+  async editSubUnit(subUnitData: {
+    id: number;
+    name: string;
+    description: string;
+  }): Promise<{ success: boolean; data: ApiSubUnit }> {
+    return this.request('/units/subunits', {
+      method: 'PUT',
+      body: JSON.stringify(subUnitData),
+    });
+  }
+
+  async deleteSubUnit(subUnitId: number): Promise<{ success: boolean; message: string }> {
+    return this.request(`/units/subunits/${subUnitId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // --- Operations ---
+  async createZone(zoneData: {
+    name: string;
+    zone: string;
+    address: string;
+    longitude: number;
+    latitude: number;
+    is_restricted: boolean;
+  }): Promise<{ success: boolean; data: ApiZone }> {
+    return this.request('/operations/zone/create', {
+      method: 'POST',
+      body: JSON.stringify(zoneData),
+    });
+  }
+
+  async getAllZones(): Promise<{ success: boolean; data: ApiZone[] }> {
+    return this.request('/operations/zone');
+  }
+  
+  async makeZoneRestrictedOrNot(zoneId: number, restrictedData: {
+    restrict: boolean;
+  }): Promise<{ success: boolean; data: ApiZone }> {
+    return this.request(`/operations/zone/${zoneId}`, {
+      method: 'PUT',
+      body: JSON.stringify(restrictedData),
+    });
+  }
+
+  async createOperation(operationData: {
+    name: string;
+    event_date: string;
+    venue: string;
+    operational_zone_id: number;
+  }): Promise<{ success: boolean; data: ApiOperation }> {
+    return this.request('/operations', {
+      method: 'POST',
+      body: JSON.stringify(operationData),
+    });
+  }
+
+  async getAllOperations(): Promise<{ success: boolean; data: ApiOperation[] }> {
+    return this.request('/operations');
+  }
+
+  async attachGideonToOperation(operationData: {
+    user_id: number;
+    operation_id: number;
+  }): Promise<{ success: boolean; message: string }> {
+    return this.request('/operations', {
+      method: 'PATCH',
+      body: JSON.stringify(operationData),
+    });
+  }
+
+  async searchOperations(params?: {
+    name?: string;
+    venue?: string;
+    status?: string;
+    from?: string;
+    to?: string;
+    zone_id?: number;
+  }): Promise<{ success: boolean; data: ApiOperation[] }> {
+    const queryParams = new URLSearchParams();
+    if (params?.name) queryParams.append('name', params.name);
+    if (params?.venue) queryParams.append('venue', params.venue);
+    if (params?.status) queryParams.append('status', params.status);
+    if (params?.from) queryParams.append('from', params.from);
+    if (params?.to) queryParams.append('to', params.to);
+    if (params?.zone_id) queryParams.append('zone_id', params.zone_id.toString());
+    const queryString = queryParams.toString();
+    return this.request(`/operations/search${queryString ? `?${queryString}` : ''}`);
+  }
+
+  async archiveOperation(operationId: number): Promise<{ success: boolean; data: ApiOperation; message: string }> {
+    return this.request(`/operations/${operationId}/archive`, {
+      method: 'PATCH',
+    });
+  }
+
+  async updateOperation(operationId: number, operationData: Partial<{
+    name: string;
+    venue: string;
+    event_date: string;
+    operational_zone_id: number;
+    status: string;
+  }>): Promise<{ success: boolean; data: ApiOperation }> {
+    return this.request(`/operations/${operationId}`, {
+      method: 'PUT',
+      body: JSON.stringify(operationData),
+    });
+  }
+
+  async deleteOperation(operationId: number): Promise<{ success: boolean; message: string }> {
+    return this.request(`/operations/${operationId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async getOperationIncidents(operationId: number, params?: {
+    unit?: string;
+    type?: string;
+    sort?: 'asc' | 'desc';
+  }): Promise<{ success: boolean; data: ApiIncident[] }> {
+    const queryParams = new URLSearchParams();
+    if (params?.unit) queryParams.append('unit', params.unit);
+    if (params?.type) queryParams.append('type', params.type);
+    if (params?.sort) queryParams.append('sort', params.sort);
+    const queryString = queryParams.toString();
+    return this.request(`/gideon/operations/${operationId}/incidents${queryString ? `?${queryString}` : ''}`);
+  }
+
+  // --- User Profile ---
+  async getUserProfile(): Promise<{ success: boolean; data: ApiUser }> {
+    return this.request('/user');
+  }
+
+  async addOrUpdateUserLiveLocation(locationData: {
+    address: string;
+    longitude: number;
+    latitude: number;
+  }): Promise<{ success: boolean; data: any }> {
+    return this.request('/user/location', {
+      method: 'POST',
+      body: JSON.stringify(locationData),
+    });
+  }
+  
+  // --- User Training ---
+  async getUserTrainingMaterials(): Promise<{ success: boolean; data: ApiTrainingMaterial[] }> {
+      return this.request('/training');
+  }
+
+  // --- Broadcasts ---
+  async createBroadcast(broadcastData: {
+    title: string;
+    type: string;
+    message: string;
+    targets?: ApiBroadcastTarget[];
+  }, unitId?: number): Promise<{ success: boolean; data: ApiBroadcast }> {
+    const endpoint = unitId ? `/broadcast?unit_id=${unitId}` : '/broadcast';
+    return this.request(endpoint, {
+      method: 'POST',
+      body: JSON.stringify(broadcastData),
+    });
+  }
+
+  async getUsersBroadcasts(unitId?: number): Promise<{ success: boolean; data: ApiBroadcast[] }> {
+    const endpoint = unitId ? `/broadcast?unit_id=${unitId}` : '/broadcast';
+    return this.request(endpoint);
+  }
+
+  // --- Workforce and Departments ---
+  async createWorkforce(workforceData: {
+    age: string;
+    department_id: number;
+    name: string;
+    phone_number: string;
+    workforce_state: string;
+  }): Promise<{ success: boolean; data: ApiWorkforce }> {
+    return this.request('/workforce', {
+      method: 'POST',
+      body: JSON.stringify(workforceData),
+    });
+  }
+  
+  async getAllWorkforce(): Promise<{ success: boolean; data: ApiWorkforce[] }> {
+    return this.request('/workforce');
+  }
+
+  async createDepartment(departmentData: {
+    name: string;
+    expression: string;
+  }): Promise<{ success: boolean; data: ApiDepartment }> {
+    return this.request('/workforce/department', {
+      method: 'POST',
+      body: JSON.stringify(departmentData),
+    });
+  }
+
+  async getAllDepartments(): Promise<{ success: boolean; data: ApiDepartment[] }> {
+    return this.request('/workforce/department');
+  }
+  
+  async createRegion(regionData: {
+      name: string;
+      expression: string;
+  }): Promise<{ success: boolean; data: ApiRegion }> {
+    return this.request('/workforce/region', {
+        method: 'POST',
+        body: JSON.stringify(regionData)
+    });
+  }
+  
+  async getAllRegions(): Promise<{ success: boolean; data: ApiRegion[] }> {
+      return this.request('/workforce/region');
+  }
+  
+  // --- Incidents ---
+  async reportIncident(incidentData: {
+      title?: string;
+      report_type?: 'access_control' | 'surveillance' | 'crowd_control' | 'qrf' | 'traffic' | 'me' | 'gideon' | 'unit_head';
+      description: string;
+      incident_location: {
+          address: string;
+          region: string;
+      };
+      severity: 'critical' | 'moderate' | 'minor';
+      type: string;
+      media_urls: string;
+  }, assignedTo?: number): Promise<{ success: boolean; data: ApiIncident }> {
+      const endpoint = assignedTo ? `/incident?assigned_to=${assignedTo}` : '/incident';
+      return this.request(endpoint, {
+          method: 'POST',
+          body: JSON.stringify(incidentData)
+      });
+  }
+  
+  async getIncidents(assignedTo?: number): Promise<{ success: boolean; data: ApiIncident[] }> {
+      const endpoint = assignedTo ? `/incident?assigned_to=${assignedTo}` : '/incident';
+      return this.request(endpoint);
+  }
+  
+  async updateIncidentStatus(incidentId: number, statusData: {
+      status: 'Open' | 'Closed';
+  }): Promise<{ success: boolean; message: string }> {
+      return this.request(`/incident/status/${incidentId}`, {
+          method: 'PUT',
+          body: JSON.stringify(statusData)
+      });
+  }
+
+  async updateIncidentDetails(incidentId: number, detailsData: {
+      status: string;
+      action_taken: string;
+      outcome: string;
+  }): Promise<{ success: boolean; data: ApiIncident }> {
+      return this.request(`/incident/details/${incidentId}`, {
+          method: 'PUT',
+          body: JSON.stringify(detailsData)
+      });
+  }
+
+  // --- Blacklist ---
+  async addUserToBlacklist(blacklistData: {
+      other_user_id?: number;
+      user_id?: number;
+  }): Promise<{ success: boolean; data: ApiBlacklistEntry }> {
+      return this.request('/blacklist', {
+          method: 'POST',
+          body: JSON.stringify(blacklistData)
+      });
+  }
+  
+  async getBlacklistedUsers(): Promise<{ success: boolean; data: ApiBlacklistEntry[] }> {
+      return this.request('/blacklist');
+  }
+  
+  async checkIfUserBlacklisted(params: {
+      user_id?: number;
+      other_user_id?: number;
+  }): Promise<{ success: boolean; data: { blacklisted: boolean } }> {
+      const query = new URLSearchParams(params as any).toString();
+      return this.request(`/blacklist/check?${query}`);
+  }
+  
+  async removeUserFromBlacklist(id: number): Promise<{ success: boolean; message: string }> {
+      return this.request(`/blacklist/${id}`, {
+          method: 'DELETE'
+      });
+  }
+  
+  // --- Shifts ---
+  async createShift(shiftData: {
+      start_time: string;
+      end_time: string;
+      assigned_personnel_id: number;
+      special_duty_tag: string;
+  }): Promise<{ success: boolean; data: ApiShift }> {
+      return this.request('/shifts', {
+          method: 'POST',
+          body: JSON.stringify(shiftData)
+      });
+  }
+  
+  async modifyShiftTime(shiftId: number, timeData: {
+      start_time: string;
+      end_time: string;
+  }): Promise<{ success: boolean; data: ApiShift }> {
+      return this.request(`/shifts/${shiftId}`, {
+          method: 'PUT',
+          body: JSON.stringify(timeData)
+      });
+  }
+  
+  async assignShiftToPersonnel(shiftId: number, personnelData: {
+      user_id: number;
+  }): Promise<{ success: boolean; data: ApiShift }> {
+      return this.request(`/shifts/${shiftId}/assign`, {
+          method: 'PATCH',
+          body: JSON.stringify(personnelData)
+      });
+  }
+  
+  async addSpecialDutyTag(shiftId: number, tagData: {
+      tag: string;
+  }): Promise<{ success: boolean; data: ApiShift }> {
+      return this.request(`/shifts/${shiftId}/tag`, {
+          method: 'PATCH',
+          body: JSON.stringify(tagData)
+      });
+  }
+
+  async getShiftsByUser(userId: number): Promise<{ success: boolean; data: ApiShift[]; message?: string }> {
+      return this.request(`/shifts/user/${userId}`);
+  }
+
+  async startShift(shiftId: number): Promise<{ success: boolean; data: ApiShift; message?: string }> {
+      return this.request(`/shifts/${shiftId}/start`, { method: 'PATCH' });
+  }
+
+  async endShift(shiftId: number): Promise<{ success: boolean; data: ApiShift; message?: string }> {
+      return this.request(`/shifts/${shiftId}/end`, { method: 'PATCH' });
+  }
+
+  async getOnDutyPersonnel(): Promise<{ success: boolean; data: ApiShift[] }> {
+      return this.request('/shifts/on-duty');
+  }
+
+  async getAllShifts(): Promise<{ success: boolean; data: ApiShift[] }> {
+      return this.request('/shifts');
+  }
+
+  async completeShift(shiftId: number): Promise<{ success: boolean; data: ApiShift }> {
+      return this.request(`/shifts/${shiftId}/complete`, { method: 'PATCH' });
+  }
+
+  async deleteShift(shiftId: number): Promise<{ success: boolean; message: string }> {
+      return this.request(`/shifts/${shiftId}`, { method: 'DELETE' });
+  }
+
+  async batchCreateShifts(batchData: {
+      personnel_ids: number[];
+      start_time: string;
+      end_time: string;
+      special_duty_tag?: string;
+  }): Promise<{ success: boolean; data: ApiShift[] }> {
+      return this.request('/shifts/batch', {
+          method: 'POST',
+          body: JSON.stringify(batchData),
+      });
+  }
+
+  // --- Notifications ---
+  async getNotifications(unreadOnly?: boolean): Promise<{ success: boolean; data: ApiNotification[] }> {
+      const endpoint = unreadOnly ? '/notifications?unread=true' : '/notifications';
+      return this.request(endpoint);
+  }
+
+  async markNotificationRead(notificationId: number): Promise<{ success: boolean; data: ApiNotification }> {
+      return this.request(`/notifications/${notificationId}/read`, { method: 'PATCH' });
+  }
+
+  async markAllNotificationsRead(): Promise<{ success: boolean; message: string }> {
+      return this.request('/notifications/read-all', { method: 'PATCH' });
+  }
+
+  // --- Traffic Control ---
+  async createParkingZone(zoneData: {
+      name: string;
+      address: string;
+      location?: {
+          longitude: number;
+          latitude: number;
+      };
+      capacity: number;
+  }): Promise<{ success: boolean; data: ApiParkingZone }> {
+      return this.request('/traffic_control/parking_zones', {
+          method: 'POST',
+          body: JSON.stringify(zoneData)
+      });
+  }
+  
+  async checkPlate(plateNumber: string): Promise<{ success: boolean; data: ApiOtherUser }> {
+      return this.request(`/traffic_control/plate/${plateNumber}`);
+  }
+  
+  async getAllParkingZones(): Promise<{ success: boolean; data: ApiParkingZone[] }> {
+      return this.request('/traffic_control/parking_zones');
+  }
+  
+  async assignParkingZone(assignmentData: {
+      zone_id: number;
+      other_user_id: number;
+  }): Promise<{ success: boolean; data: ApiParkingAssignment }> {
+      return this.request('/traffic_control/assignments', {
+          method: 'POST',
+          body: JSON.stringify(assignmentData)
+      });
+  }
+  
+  async updateParkingAssignment(assignmentId: number): Promise<{ success: boolean; data: ApiParkingAssignment }> {
+      return this.request(`/traffic_control/assignments/${assignmentId}`, {
+          method: 'PUT',
+          body: JSON.stringify({})
+      });
+  }
+  
+  async registerVehicle(vehicleData: {
+      plate_number: string;
+      make: string;
+      model: string;
+      color: string;
+  }): Promise<{ success: boolean; data: ApiVehicleRegistration }> {
+      return this.request('/traffic_control/vehicles', {
+          method: 'POST',
+          body: JSON.stringify(vehicleData)
+      });
+  }
+  
+  async getAllVehicles(): Promise<{ success: boolean; data: ApiVehicleRegistration[] }> {
+      return this.request('/traffic_control/vehicles');
+  }
+  
+  async attachOwnerToVehicle(vehicleId: number, ownerData: {
+      owner_id: number;
+  }): Promise<{ success: boolean; data: ApiVehicleRegistration }> {
+      return this.request(`/traffic_control/vehicles/${vehicleId}/owner`, {
+          method: 'PATCH',
+          body: JSON.stringify(ownerData)
+      });
+  }
+  
+  async updateZoneCapacity(zoneId: number, capacityData: {
+      capacity: number;
+  }): Promise<{ success: boolean; data: ApiParkingZone }> {
+      return this.request(`/traffic_control/parking_zones/${zoneId}/capacity`, {
+          method: 'PATCH',
+          body: JSON.stringify(capacityData)
+      });
+  }
+  
+  async setZoneOpenStatus(zoneId: number, openData: {
+      open: boolean;
+  }): Promise<{ success: boolean; data: ApiParkingZone }> {
+      return this.request(`/traffic_control/parking_zones/${zoneId}/open`, {
+          method: 'PATCH',
+          body: JSON.stringify(openData)
+      });
+  }
+
+  // --- Lost and Found ---
+  async createLostAndFoundItem(itemData: {
+      address: { name: string };
+      description: string;
+      type: string;
+      photo: string;
+  }): Promise<{ success: boolean; data: ApiLostAndFoundItem }> {
+      return this.request('/lost_and_found', {
+          method: 'POST',
+          body: JSON.stringify(itemData)
+      });
+  }
+  
+  async getLostAndFoundItems(): Promise<{ success: boolean; data: ApiLostAndFoundItem[]; metadata: any }> {
+      return this.request('/lost_and_found');
+  }
+  
+  async getLostAndFoundItemById(id: number): Promise<{ success: boolean; data: ApiLostAndFoundItem }> {
+      return this.request(`/lost_and_found/${id}`);
+  }
+  
+  async claimLostAndFoundItem(id: number): Promise<any> {
+      return this.request(`/lost_and_found/${id}/claim`);
+  }
+
+  // --- Mock Dashboard APIs ---
+  async getDashboardStats(): Promise<{ success: boolean; data: ApiDashboardStats }> {
+    return this.request('/dashboard/stats');
+  }
+
+  async getSystemStatus(): Promise<{ success: boolean; data: ApiSystemStatus[] }> {
+    return this.request('/dashboard/system-status');
+  }
+
+  async getRecentActivity(): Promise<{ success: boolean; data: ApiRecentActivity[] }> {
+    return this.request('/dashboard/recent-activity');
+  }
+
+  // --- Mock Surveillance APIs ---
+  async getCameras(): Promise<{ success: boolean; data: ApiCamera[] }> {
+    return this.request('/surveillance/cameras');
+  }
+
+  async getAlerts(): Promise<{ success: boolean; data: ApiAlert[] }> {
+    return this.request('/surveillance/alerts');
+  }
+
+  // --- Mock Access Control APIs (Legacy support) ---
+  async getAccessEntries(params?: {
+    limit?: number;
+    status?: string;
+    entryPoint?: string;
+  }): Promise<{ success: boolean; data: ApiAccessEntry[] }> {
+    const query = new URLSearchParams(params as any).toString();
+    return this.request(`/access-control/entries?${query}`);
+  }
+
+  async getBadges(params?: {
+    limit?: number;
+    status?: string;
+    department?: string;
+  }): Promise<{ success: boolean; data: ApiBadge[] }> {
+    const query = new URLSearchParams(params as any).toString();
+    return this.request(`/access-control/badges?${query}`);
+  }
+
+  async getVehicles(params?: {
+    limit?: number;
+    status?: string;
+  }): Promise<{ success: boolean; data: ApiVehicle[] }> {
+    const query = new URLSearchParams(params as any).toString();
+    return this.request(`/access-control/vehicles?${query}`);
+  }
+  
+  // --- Helper Methods ---
+  setToken(token: string) {
+    this.token = token;
+  }
+
+  clearToken() {
+    this.token = null;
+  }
+}
+
+// Export singleton instance
+export const apiClient = new ApiClient();
+
+// --- Export individual API groups ---
+
+export const authApi = {
+  login: (credentials: Parameters<ApiClient['login']>[0]) => apiClient.login(credentials),
+  getAllRoles: () => apiClient.getAllRoles(),
+};
+
+export const adminApi = {
+  createUserAndAssignRole: (userData: Parameters<ApiClient['createUserAndAssignRole']>[0]) =>
+    apiClient.createUserAndAssignRole(userData),
+  getAllUsers: () => apiClient.getAllUsers(),
+  getUserById: (userId: number) => apiClient.getUserById(userId),
+  updateUser: (userId: number, userData: Parameters<ApiClient['updateUser']>[1]) =>
+    apiClient.updateUser(userId, userData),
+  deleteUser: (userId: number) => apiClient.deleteUser(userId),
+  getUserLocationHistory: (userId: number, limit?: number) => apiClient.getUserLocationHistory(userId, limit),
+  updateUserRoles: (userId: number, roles: number[]) => apiClient.updateUserRoles(userId, roles),
+  changePassword: (passwordData: Parameters<ApiClient['changePassword']>[0]) =>
+    apiClient.changePassword(passwordData),
+  editOtherUser: (userId: number, userData: Parameters<ApiClient['editOtherUser']>[1]) =>
+    apiClient.editOtherUser(userId, userData),
+  createNonWorkforceUser: (userData: Parameters<ApiClient['createNonWorkforceUser']>[0]) =>
+    apiClient.createNonWorkforceUser(userData),
+  getAllSpecialUsers: (params?: Parameters<ApiClient['getAllSpecialUsers']>[0]) =>
+    apiClient.getAllSpecialUsers(params),
+  uploadCsvForUsers: (file: File) => apiClient.uploadCsvForUsers(file),
+  getAuditLogs: (userId: number) => apiClient.getAuditLogs(userId),
+  createTrainingMaterial: (materialData: Parameters<ApiClient['createTrainingMaterial']>[0]) => 
+    apiClient.createTrainingMaterial(materialData),
+  getAdminTrainingMaterials: () => apiClient.getAdminTrainingMaterials(),
+};
+
+export const unitsApi = {
+  createUnit: (unitData: Parameters<ApiClient['createUnit']>[0]) => apiClient.createUnit(unitData),
+  getAllUnits: () => apiClient.getAllUnits(),
+  attachUnitToUser: (unitData: Parameters<ApiClient['attachUnitToUser']>[0]) =>
+    apiClient.attachUnitToUser(unitData),
+  editUnit: (unitData: Parameters<ApiClient['editUnit']>[0]) =>
+    apiClient.editUnit(unitData),
+  deleteUnit: (unitId: number) => apiClient.deleteUnit(unitId),
+  createSubUnit: (subUnitData: Parameters<ApiClient['createSubUnit']>[0]) =>
+    apiClient.createSubUnit(subUnitData),
+  getAllSubUnits: () => apiClient.getAllSubUnits(),
+  attachSubUnitToUser: (subUnitData: Parameters<ApiClient['attachSubUnitToUser']>[0]) =>
+    apiClient.attachSubUnitToUser(subUnitData),
+  removeUserFromUnit: (userId: number, unitId: number) => 
+    apiClient.request<{ success: boolean; message: string }>(`/units/user/${userId}/${unitId}`, {
+      method: 'DELETE'
+    }),
+
+  removeUserFromSubUnit: (userId: number, subUnitId: number) => 
+    apiClient.request<{ success: boolean; message: string }>(`/units/subunit-user/${userId}/${subUnitId}`, {
+      method: 'DELETE'
+    }),
+  editSubUnit: (subUnitData: Parameters<ApiClient['editSubUnit']>[0]) =>
+    apiClient.editSubUnit(subUnitData),
+  deleteSubUnit: (subUnitId: number) => apiClient.deleteSubUnit(subUnitId),
+};
+
+export const operationsApi = {
+  createZone: (zoneData: Parameters<ApiClient['createZone']>[0]) => apiClient.createZone(zoneData),
+  getAllZones: () => apiClient.getAllZones(),
+  makeZoneRestrictedOrNot: (zoneId: number, restrictedData: Parameters<ApiClient['makeZoneRestrictedOrNot']>[1]) =>
+    apiClient.makeZoneRestrictedOrNot(zoneId, restrictedData),
+  createOperation: (operationData: Parameters<ApiClient['createOperation']>[0]) =>
+    apiClient.createOperation(operationData),
+  getAllOperations: () => apiClient.getAllOperations(),
+  attachGideonToOperation: (operationData: Parameters<ApiClient['attachGideonToOperation']>[0]) =>
+    apiClient.attachGideonToOperation(operationData),
+  searchOperations: (params?: Parameters<ApiClient['searchOperations']>[0]) =>
+    apiClient.searchOperations(params),
+  archiveOperation: (operationId: number) => apiClient.archiveOperation(operationId),
+  updateOperation: (operationId: number, operationData: Parameters<ApiClient['updateOperation']>[1]) =>
+    apiClient.updateOperation(operationId, operationData),
+  deleteOperation: (operationId: number) => apiClient.deleteOperation(operationId),
+  getOperationIncidents: (operationId: number, params?: Parameters<ApiClient['getOperationIncidents']>[1]) =>
+    apiClient.getOperationIncidents(operationId, params),
+};
+
+export const userApi = {
+  getUserProfile: () => apiClient.getUserProfile(),
+  addOrUpdateUserLiveLocation: (locationData: Parameters<ApiClient['addOrUpdateUserLiveLocation']>[0]) =>
+    apiClient.addOrUpdateUserLiveLocation(locationData),
+  getTrainingMaterials: () => apiClient.getUserTrainingMaterials(),
+};
+
+export const broadcastApi = {
+  createBroadcast: (broadcastData: Parameters<ApiClient['createBroadcast']>[0], unitId?: number) =>
+    apiClient.createBroadcast(broadcastData, unitId),
+  getUsersBroadcasts: (unitId?: number) => apiClient.getUsersBroadcasts(unitId),
+};
+
+export const workforceApi = {
+  createWorkforce: (workforceData: Parameters<ApiClient['createWorkforce']>[0]) =>
+    apiClient.createWorkforce(workforceData),
+  getAllWorkforce: () => apiClient.getAllWorkforce(),
+  createDepartment: (departmentData: Parameters<ApiClient['createDepartment']>[0]) =>
+    apiClient.createDepartment(departmentData),
+  getAllDepartments: () => apiClient.getAllDepartments(),
+  createRegion: (regionData: Parameters<ApiClient['createRegion']>[0]) =>
+    apiClient.createRegion(regionData),
+  getAllRegions: () => apiClient.getAllRegions(),
+};
+
+export const incidentApi = {
+    reportIncident: (incidentData: Parameters<ApiClient['reportIncident']>[0], assignedTo?: number) =>
+        apiClient.reportIncident(incidentData, assignedTo),
+    getIncidents: (assignedTo?: number) => apiClient.getIncidents(assignedTo),
+    updateIncidentStatus: (incidentId: number, statusData: Parameters<ApiClient['updateIncidentStatus']>[1]) =>
+        apiClient.updateIncidentStatus(incidentId, statusData),
+    updateIncidentDetails: (incidentId: number, detailsData: Parameters<ApiClient['updateIncidentDetails']>[1]) =>
+        apiClient.updateIncidentDetails(incidentId, detailsData),
+};
+
+export const blacklistApi = {
+    addUserToBlacklist: (blacklistData: Parameters<ApiClient['addUserToBlacklist']>[0]) =>
+        apiClient.addUserToBlacklist(blacklistData),
+    getBlacklistedUsers: () => apiClient.getBlacklistedUsers(),
+    checkIfUserBlacklisted: (params: Parameters<ApiClient['checkIfUserBlacklisted']>[0]) =>
+        apiClient.checkIfUserBlacklisted(params),
+    removeUserFromBlacklist: (id: number) => apiClient.removeUserFromBlacklist(id),
+};
+
+export const shiftsApi = {
+    createShift: (shiftData: Parameters<ApiClient['createShift']>[0]) =>
+        apiClient.createShift(shiftData),
+    modifyShiftTime: (shiftId: number, timeData: Parameters<ApiClient['modifyShiftTime']>[1]) =>
+        apiClient.modifyShiftTime(shiftId, timeData),
+    assignShiftToPersonnel: (shiftId: number, personnelData: Parameters<ApiClient['assignShiftToPersonnel']>[1]) =>
+        apiClient.assignShiftToPersonnel(shiftId, personnelData),
+    addSpecialDutyTag: (shiftId: number, tagData: Parameters<ApiClient['addSpecialDutyTag']>[1]) =>
+        apiClient.addSpecialDutyTag(shiftId, tagData),
+    getShiftsByUser: (userId: number) => apiClient.getShiftsByUser(userId),
+    startShift: (shiftId: number) => apiClient.startShift(shiftId),
+    endShift: (shiftId: number) => apiClient.endShift(shiftId),
+    getOnDutyPersonnel: () => apiClient.getOnDutyPersonnel(),
+    getAllShifts: () => apiClient.getAllShifts(),
+    completeShift: (shiftId: number) => apiClient.completeShift(shiftId),
+    deleteShift: (shiftId: number) => apiClient.deleteShift(shiftId),
+    batchCreateShifts: (batchData: Parameters<ApiClient['batchCreateShifts']>[0]) =>
+        apiClient.batchCreateShifts(batchData),
+};
+
+export const notificationsApi = {
+    getNotifications: (unreadOnly?: boolean) => apiClient.getNotifications(unreadOnly),
+    markNotificationRead: (notificationId: number) => apiClient.markNotificationRead(notificationId),
+    markAllNotificationsRead: () => apiClient.markAllNotificationsRead(),
+};
+
+export const trafficControlApi = {
+    createParkingZone: (zoneData: Parameters<ApiClient['createParkingZone']>[0]) =>
+        apiClient.createParkingZone(zoneData),
+    checkPlate: (plateNumber: string) => apiClient.checkPlate(plateNumber),
+    getAllParkingZones: () => apiClient.getAllParkingZones(),
+    assignParkingZone: (assignmentData: Parameters<ApiClient['assignParkingZone']>[0]) =>
+        apiClient.assignParkingZone(assignmentData),
+    updateParkingAssignment: (assignmentId: number) =>
+        apiClient.updateParkingAssignment(assignmentId),
+    registerVehicle: (vehicleData: Parameters<ApiClient['registerVehicle']>[0]) =>
+        apiClient.registerVehicle(vehicleData),
+    getAllVehicles: () => apiClient.getAllVehicles(),
+    attachOwnerToVehicle: (vehicleId: number, ownerData: Parameters<ApiClient['attachOwnerToVehicle']>[1]) =>
+        apiClient.attachOwnerToVehicle(vehicleId, ownerData),
+    updateZoneCapacity: (zoneId: number, capacityData: Parameters<ApiClient['updateZoneCapacity']>[1]) =>
+        apiClient.updateZoneCapacity(zoneId, capacityData),
+    setZoneOpenStatus: (zoneId: number, openData: Parameters<ApiClient['setZoneOpenStatus']>[1]) =>
+        apiClient.setZoneOpenStatus(zoneId, openData),
+};
+
+export const lostAndFoundApi = {
+    createLostAndFoundItem: (itemData: Parameters<ApiClient['createLostAndFoundItem']>[0]) =>
+        apiClient.createLostAndFoundItem(itemData),
+    getLostAndFoundItems: () => apiClient.getLostAndFoundItems(),
+    getLostAndFoundItemById: (id: number) => apiClient.getLostAndFoundItemById(id),
+    claimLostAndFoundItem: (id: number) => apiClient.claimLostAndFoundItem(id),
+};
+// performace apis
+export const performanceApi = {
+  getMemberPerformance: (memberId: number) => 
+    apiClient.request<{ success: boolean; data: ApiMemberPerformanceData }>(`/performance/members/${memberId}`),
+
+  getUnitPerformance: (unitId: number) => 
+    apiClient.request<{ success: boolean; data: ApiUnitPerformanceData }>(`/performance/units/${unitId}`),
+
+  getMemberUnitPerformance: (unitId: number, memberId: number) => 
+    apiClient.request<{ success: boolean; data: ApiMemberPerformanceData }>(`/performance/units/${unitId}/members/${memberId}`),
+
+  getAllUnitsPerformance: () => 
+    apiClient.request<{ success: boolean; data: ApiUnitPerformanceData[] }>('/performance/all-units'),
+};
+
+export const parkingApi = {
+  // Traffic Zone Operations
+  createTrafficRecord: (data: { 
+    sub_zone: string; 
+    plate_number: string; 
+    handled_by: string; 
+    notes?: string 
+  }) => apiClient.request<{ success: boolean; data: ApiParkingRecord }>('/parking/traffic', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    }),
+
+  getTrafficRecords: (sub_zone?: string, status?: string) => {
+    const query = new URLSearchParams();
+    if (sub_zone) query.append('sub_zone', sub_zone);
+    if (status) query.append('status', status);
+    return apiClient.request<{ success: boolean; data: ApiParkingResponseList }>(`/parking/zone/traffic?${query.toString()}`);
+  },
+
+  // Access Zone Operations
+  createAccessRecord: (data: { 
+    sub_zone: string; 
+    plate_number: string; 
+    category: string; 
+    handled_by: string; 
+    notes?: string 
+  }) => apiClient.request<{ success: boolean; data: ApiParkingRecord }>('/parking/access', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    }),
+
+  getAccessRecords: (sub_zone?: string, status?: string) => {
+    const query = new URLSearchParams();
+    if (sub_zone) query.append('sub_zone', sub_zone);
+    if (status) query.append('status', status);
+    return apiClient.request<{ success: boolean; data: ApiParkingResponseList }>(`/parking/zone/access?${query.toString()}`);
+  },
+
+  // General Parking Operations
+  updateStatus: (id: number, data: { status: string; notes?: string }) =>
+    apiClient.request<{ success: boolean; data: ApiParkingRecord }>(`/parking/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify(data)
+    }),
+
+  getRecordById: (id: number) =>
+    apiClient.request<{ success: boolean; data: ApiParkingRecord }>(`/parking/${id}`),
+
+  getCurrentParking: (zone?: 'TRAFFIC' | 'ACCESS') => {
+    const query = zone ? `?zone=${zone}` : '';
+    return apiClient.request<{ success: boolean; data: ApiParkingResponseList }>(`/parking/current${query}`);
+  },
+
+  getRecordsByDateRange: (startDate: string, endDate: string) =>
+    apiClient.request<{ success: boolean; data: ApiParkingResponseList }>(`/parking/range?start_date=${startDate}&end_date=${endDate}`),
+
+  getSummary: () =>
+    apiClient.request<{ success: boolean; data: ApiParkingSummary }>('/parking/summary'),
+};
+
+// ai chatbot
+export const aiApi = {
+  query: (query: string) => 
+    apiClient.request<{ success: boolean; data: ApiAiResponse }>('/ai/query', {
+      method: 'POST',
+      body: JSON.stringify({ query }), // Assuming 'query' is the key based on standard patterns
+    }),
+};
+
+// // --- Mock APIs (Preserved) ---
+
+export const dashboardApi = {
+  getDashboardStats: () => apiClient.getDashboardStats(),
+  getSystemStatus: () => apiClient.getSystemStatus(),
+  getRecentActivity: () => apiClient.getRecentActivity(),
+};
+
+export const surveillanceApi = {
+  getCameras: () => apiClient.getCameras(),
+  getAlerts: () => apiClient.getAlerts(),
+};
+
+// --- Updated Access Control API with new endpoints ---
+export const accessControlApi = {
+  getAccessEntries: (params?: Parameters<ApiClient['getAccessEntries']>[0]) =>
+    apiClient.getAccessEntries(params),
+  getBadges: (params?: Parameters<ApiClient['getBadges']>[0]) =>
+    apiClient.getBadges(params),
+  getVehicles: (params?: Parameters<ApiClient['getVehicles']>[0]) =>
+    apiClient.getVehicles(params),
+  
+  // VIP Passes
+  createVipPass: (data: CreateVipPassRequest) => apiClient.request<{ success: boolean; data: ApiVipPass }>('/access_control/vip-passes', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+
+  getAllVipPasses: (status?: string) => {
+    const query = status ? `?status=${status}` : '';
+    return apiClient.request<{ success: boolean; data: ApiVipPass[] }>(`/access_control/vip-passes${query}`);
+  },
+
+  getVipPassById: (id: number) => 
+    apiClient.request<{ success: boolean; data: ApiVipPass }>(`/access_control/vip-passes/${id}`),
+
+  getVipPassByPassNumber: (passNumber: string) => 
+    apiClient.request<{ success: boolean; data: ApiVipPass }>(`/access_control/vip-passes/pass-number/${passNumber}`),
+
+  updateVipPass: (id: number, data: Partial<ApiVipPass>) => 
+    apiClient.request<{ success: boolean; data: ApiVipPass }>(`/access_control/vip-passes/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  revokeVipPass: (id: number) => 
+    apiClient.request<{ success: boolean; data: ApiVipPass }>(`/access_control/vip-passes/${id}/revoke`, { method: 'POST' }),
+
+  activateVipPass: (id: number) => 
+    apiClient.request<{ success: boolean; data: ApiVipPass }>(`/access_control/vip-passes/${id}/activate`, { method: 'POST' }),
+
+  suspendVipPass: (id: number, reason: string) => 
+    apiClient.request<{ success: boolean; data: ApiVipPass }>(`/access_control/vip-passes/${id}/suspend`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  getExpiredVipPasses: () => 
+    apiClient.request<{ success: boolean; data: ApiVipPass[] }>('/access_control/vip-passes/expired'),
+
+  getActiveVipPasses: () => 
+    apiClient.request<{ success: boolean; data: ApiVipPass[] }>('/access_control/vip-passes/active'),
+
+  reportLostVipPass: (id: number) => 
+    apiClient.request<{ success: boolean; data: any }>(`/access_control/vip-passes/${id}/report-lost`, { method: 'POST' }),
+
+  recordVipPassReprint: (id: number) => 
+    apiClient.request<{ success: boolean; data: any }>(`/access_control/vip-passes/${id}/reprint`, { method: 'POST' }),
+
+  markVipPassPrinted: (id: number) => 
+    apiClient.request<{ success: boolean; data: any }>(`/access_control/vip-passes/${id}/mark-printed`, { method: 'POST' }),
+
+  // Badges
+  createBadge: (data: CreateBadgeRequest) => {
+    return apiClient.request<{ success: boolean; data: ApiBadge }>('/access_control/badges', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  updateBadge: (id: number, data: Partial<CreateBadgeRequest>) => {
+    return apiClient.request<{ success: boolean; data: ApiBadge }>(`/access_control/badges/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getAllBadges: (status?: string) => {
+    const query = status ? `?status=${status}` : '';
+    return apiClient.request<{ success: boolean; data: ApiBadge[] }>(`/access_control/badges${query}`);
+  },
+
+  getBadgeByNumber: (badgeNumber: string) => 
+    apiClient.request<{ success: boolean; data: ApiBadge }>(`/access_control/badges/badge-number/${badgeNumber}`),
+
+  getBadgeById: (id: number) => 
+    apiClient.request<{ success: boolean; data: ApiBadge }>(`/access_control/badges/${id}`),
+
+  reportLostBadge: (id: number) => 
+    apiClient.request<{ success: boolean; data: any }>(`/access_control/badges/${id}/report-lost`, { method: 'POST' }),
+
+  recordBadgeReprint: (id: number) => 
+    apiClient.request<{ success: boolean; data: any }>(`/access_control/badges/${id}/reprint`, { method: 'POST' }),
+
+  markBadgePrinted: (id: number) => 
+    apiClient.request<{ success: boolean; data: any }>(`/access_control/badges/${id}/mark-printed`, { method: 'POST' }),
+
+  getBadgeActivities: () => 
+    apiClient.request<{ success: boolean; data: ApiBadgeActivity[] }>('/access_control/badges/activities'),
+
+  getSpecificBadgeActivities: (id: number) => 
+    apiClient.request<{ success: boolean; data: ApiBadgeActivity[] }>(`/access_control/badges/${id}/activities`),
+
+  // Lost Pass Requests
+  createLostPassRequest: (data: {
+    pass_number: string;
+    pass_type: string;
+    description: string;
+  }) => apiClient.request<{ success: boolean; data: ApiLostPassRequest }>('/lost-pass-request', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+
+  getAllLostPassRequests: (params?: { status?: string; pass_type?: string; pass_number?: string; page?: number; limit?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.status) query.append('status', params.status);
+    if (params?.pass_type) query.append('pass_type', params.pass_type);
+    if (params?.pass_number) query.append('pass_number', params.pass_number);
+    if (params?.page) query.append('page', String(params.page));
+    if (params?.limit) query.append('limit', String(params.limit));
+    const qs = query.toString();
+    return apiClient.request<{ success: boolean; data: ApiLostPassRequest[] }>(`/lost-pass-request${qs ? `?${qs}` : ''}`);
+  },
+
+  approveLostPassRequest: (id: number) => 
+    apiClient.request<{ success: boolean; data: ApiLostPassRequest }>(`/lost-pass-request/${id}/approve`, { method: 'POST' }),
+
+  rejectLostPassRequest: (id: number) => 
+    apiClient.request<{ success: boolean; data: ApiLostPassRequest }>(`/lost-pass-request/${id}/reject`, { method: 'POST' }),
+
+  resolveLostPassRequest: (id: number) => 
+    apiClient.request<{ success: boolean; data: ApiLostPassRequest }>(`/lost-pass-request/${id}/resolve`, { method: 'POST' }),
+};
+
+export const transportApi = {
+  // Dashboard
+  getTransportDashboardOverview: () => 
+    apiClient.request<{ success: boolean; data: TransportDashboardOverview }>('/transport/dashboard/overview'),
+
+  getProgramDashboardOverview: (programId: number) =>
+    apiClient.request<{ success: boolean; data: TransportDashboardProgramOverview }>(`/transport/dashboard/overview?program_id=${programId}`),
+
+  // Programs
+  getAllTransportPrograms: () =>
+    apiClient.request<{ success: boolean; data: TransportProgram[] }>('/transport/programs'),
+  
+  getTransportProgramById: (id: number) =>
+    apiClient.request<{ success: boolean; data: TransportProgram }>(`/transport/programs/${id}`),
+  
+  createTransportProgram: (data: Partial<TransportProgram>) =>
+    apiClient.request<{ success: boolean; data: TransportProgram }>('/transport/programs', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  
+  updateTransportProgram: (id: number, data: Partial<TransportProgram>) =>
+    apiClient.request<{ success: boolean; data: TransportProgram }>(`/transport/programs/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  
+  updateTransportProgramStatus: (id: number, status: string) =>
+    apiClient.request<{ success: boolean; data: TransportProgram }>(`/transport/programs/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+  
+  deleteTransportProgram: (id: number) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/programs/${id}`, {
+      method: 'DELETE',
+    }),
+
+  // Routes
+  getAllTransportRoutes: () =>
+    apiClient.request<{ success: boolean; data: TransportRoute[] }>('/transport/routes'),
+  
+  getTransportRouteById: (id: number) =>
+    apiClient.request<{ success: boolean; data: TransportRoute }>(`/transport/routes/${id}`),
+  
+  createTransportRoute: (data: Partial<TransportRoute>) =>
+    apiClient.request<{ success: boolean; data: TransportRoute }>('/transport/routes', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  
+  updateTransportRoute: (id: number, data: Partial<TransportRoute>) =>
+    apiClient.request<{ success: boolean; data: TransportRoute }>(`/transport/routes/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  
+  updateTransportRouteStatus: (id: number, status: string) =>
+    apiClient.request<{ success: boolean; data: TransportRoute }>(`/transport/routes/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+  
+  deleteTransportRoute: (id: number) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/routes/${id}`, {
+      method: 'DELETE',
+    }),
+
+  // Vehicles
+  getAllTransportVehicles: () =>
+    apiClient.request<{ success: boolean; data: TransportFleetVehicle[] }>('/transport/vehicles'),
+  
+  getTransportVehicleById: (id: number) =>
+    apiClient.request<{ success: boolean; data: TransportFleetVehicle }>(`/transport/vehicles/${id}`),
+  
+  createTransportVehicle: (data: Partial<TransportFleetVehicle>) =>
+    apiClient.request<{ success: boolean; data: TransportFleetVehicle }>('/transport/vehicles', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  
+  updateTransportVehicle: (id: number, data: Partial<TransportFleetVehicle>) =>
+    apiClient.request<{ success: boolean; data: TransportFleetVehicle }>(`/transport/vehicles/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  
+  deleteTransportVehicle: (id: number) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/vehicles/${id}`, {
+      method: 'DELETE',
+    }),
+
+  // Alerts
+  getAllTransportAlerts: () =>
+    apiClient.request<{ success: boolean; data: TransportAlert[] }>('/transport/alerts'),
+  
+  getProgramAlerts: (programId: number) =>
+    apiClient.request<{ success: boolean; data: TransportAlert[] }>(`/transport/programs/${programId}/alerts`),
+  
+  getRouteAlerts: (routeId: number) =>
+    apiClient.request<{ success: boolean; data: TransportAlert[] }>(`/transport/routes/${routeId}/alerts`),
+  
+  resolveTransportAlert: (id: number, resolutionNotes: string) =>
+    apiClient.request<{ success: boolean; data: TransportAlert }>(`/transport/alerts/${id}/resolve`, {
+      method: 'POST',
+      body: JSON.stringify({ resolution_notes: resolutionNotes }),
+    }),
+
+  // Shifts
+  getAllTransportShifts: () =>
+    apiClient.request<{ success: boolean; data: TransportShift[] }>('/transport/shifts'),
+  
+  getMyTransportShifts: () =>
+    apiClient.request<{ success: boolean; data: TransportShift[] }>('/transport/shifts/my'),
+  
+  getTransportShiftById: (id: number) =>
+    apiClient.request<{ success: boolean; data: TransportShift }>(`/transport/shifts/${id}`),
+  
+  createTransportShift: (data: Partial<TransportShift>) =>
+    apiClient.request<{ success: boolean; data: TransportShift }>('/transport/shifts', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  
+  updateTransportShift: (id: number, data: Partial<TransportShift>) =>
+    apiClient.request<{ success: boolean; data: TransportShift }>(`/transport/shifts/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  
+  deleteTransportShift: (id: number) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/shifts/${id}`, {
+      method: 'DELETE',
+    }),
+  
+  checkinTransportShift: (id: number, action: 'check_in' | 'check_out') =>
+    apiClient.request<{ success: boolean; data: TransportShift }>(`/transport/shifts/${id}/${action}`, {
+      method: 'POST',
+    }),
+
+  // Vehicle Assignments
+  getRouteVehicles: (routeId: number) =>
+    apiClient.request<{ success: boolean; data: TransportVehicleAssignment[] }>(`/transport/routes/${routeId}/vehicles`),
+  
+  createVehicleAssignment: (data: {
+    route_id: number;
+    vehicle_id: number;
+    is_return_trip?: boolean;
+    notes?: string;
+  }) =>
+    apiClient.request<{ success: boolean; data: TransportVehicleAssignment }>('/transport/assignments', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  
+  updateVehicleAssignmentStatus: (id: number, statusData: { status: string }) =>
+    apiClient.request<{ success: boolean; data: TransportVehicleAssignment }>(`/transport/assignments/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify(statusData),
+    }),
+  
+  deleteVehicleAssignment: (id: number) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/assignments/${id}`, {
+      method: 'DELETE',
+    }),
+
+  // Operations Log
+  getTransportOperationsLog: () =>
+    apiClient.request<{ success: boolean; data: TransportOperationsLog[] }>('/transport/operations/log'),
+
+  // Coordinator - Get assigned route
+  getCoordinatorMyRoute: () =>
+    apiClient.request<{ success: boolean; data: CoordinatorMyRouteResponse }>('/transport/coordinator/my-route'),
+
+  // Coordinator - Submit route data
+  submitCoordinatorRouteData: (routeId: number, data: {
+    confirmed_live_count: number;
+    route_status?: string;
+    issue_flags?: string;
+    notes?: string;
+  }) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/coordinator/routes/${routeId}/data`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  // Coordinator - Submit return data
+  submitReturnData: (routeId: number, data: {
+    return_expected_count: number;
+    extra_riders_count?: number;
+    notes?: string;
+  }) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/return/routes/${routeId}/data`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+};
+
+export default apiClient;

@@ -1,0 +1,58 @@
+version: "3.8"
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root_local_password
+      MYSQL_DATABASE: ksf_service
+      MYSQL_USER: ksf
+      MYSQL_PASSWORD: ksf_local_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot_local_password"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ksf-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # Dockerfile COPYs .env into the image, so it must exist before `docker compose build`:
+    #   cp .env.example .env   (then fill in real values)
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      ENVIRONMENT: development
+      DB_HOST: mysql:3306
+      DB_USER: ksf
+      DB_PASSWORD: ksf_local_password
+      DB_NAME: ksf_service
+      REDIS_ADDR: redis:6379
+    ports:
+      - "8080:8080"
+
+volumes:
+  mysql_data:

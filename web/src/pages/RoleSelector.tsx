@@ -1,0 +1,203 @@
+import React from 'react';
+import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, ArrowRight } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth';
+import Button from '../components/ui/Button';
+
+const RoleSelector: React.FC = () => {
+  const { user, selectRole, logout } = useAuth();
+
+  const roles = [
+    {
+      id: 'admin',
+      title: 'Administrator',
+      description: 'Full system access and management capabilities',
+      icon: Shield,
+      color: 'bg-blue-600', // Role icon color - kept for visual distinction
+      hoverColor: 'hover:bg-blue-700', // Button hover color - kept
+      features: [
+        'User Management',
+        'System Configuration',
+        'Training Resources',
+        'Performance Analytics',
+        'Incident Management',
+      ],
+    },
+    {
+      id: 'surveillance',
+      title: 'Surveillance Operator',
+      description: 'Monitor security cameras and respond to alerts',
+      icon: Eye,
+      color: 'bg-green-600', // Role icon color - kept for visual distinction
+      hoverColor: 'hover:bg-green-700', // Button hover color - kept
+      features: [
+        'Live Camera Monitoring',
+        'AI Alert Management',
+        'Incident Tagging',
+        'Communication Center',
+        'Data Capture',
+      ],
+    },
+    {
+      id: 'access_control',
+      title: 'Access Control',
+      description: 'Manage building access and security permissions',
+      icon: DoorOpen,
+      color: 'bg-purple-600', // Role icon color - kept for visual distinction
+      hoverColor: 'hover:bg-purple-700', // Button hover color - kept
+      features: [
+        'Entry Management',
+        'Badge Administration',
+        'Vehicle Access Control',
+        'Lost & Found',
+        'Access Analytics',
+      ],
+    },
+    {
+      id: 'transport_lead',
+      title: 'Transport Lead',
+      description: 'Oversee fleet operations and transport programs',
+      icon: Truck,
+      color: 'bg-orange-600',
+      hoverColor: 'hover:bg-orange-700',
+      features: [
+        'Fleet Management',
+        'Route Oversight',
+        'Program Management',
+        'Transport Analytics',
+      ],
+    },
+    {
+      id: 'transport_dispatcher',
+      title: 'Dispatcher',
+      description: 'Coordinate routes and vehicle assignments',
+      icon: Radio,
+      color: 'bg-teal-600',
+      hoverColor: 'hover:bg-teal-700',
+      features: [
+        'Route Assignment',
+        'Live Vehicle Tracking',
+        'Dispatch Communications',
+      ],
+    },
+    {
+      id: 'transport_coordinator',
+      title: 'Coordinator',
+      description: 'Coordinate pickups, drop-offs and program schedules',
+      icon: MapPin,
+      color: 'bg-indigo-600',
+      hoverColor: 'hover:bg-indigo-700',
+      features: [
+        'Program Schedules',
+        'Pickup & Drop-off Coordination',
+      ],
+    },
+  ];
+
+  const availableRoles = roles.filter((role) => user?.roles.includes(role.id as any));
+
+  const handleRoleSelect = (roleId: string) => {
+    selectRole(roleId as any);
+  };
+
+  return (
+    // Changed background to light gray
+    <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+      <div className="max-w-6xl w-full">
+        {/* Header */}
+        <div className="text-center mb-12">
+          <div className="flex items-center justify-center space-x-3 mb-6">
+            {/* Adjusted header icon background and text color */}
+            <div className="w-12 h-12 bg-gray-200 rounded-lg flex items-center justify-center">
+              <Shield className="w-6 h-6 text-gray-700" />
+            </div>
+            {/* Adjusted header text color */}
+            <h1 className="text-3xl font-bold text-gray-900">
+              KSF Command Center
+            </h1>
+          </div>
+          {/* Adjusted subheader text colors */}
+          <h2 className="text-xl text-gray-700 mb-2">Select Your Role</h2>
+          <p className="text-gray-600">
+            Welcome back, {user?.firstName} {user?.lastName}. Choose your
+            operational role to continue.
+          </p>
+        </div>
+
+        {/* Role Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {availableRoles.map((role) => (
+            <div
+              key={role.id}
+              // Changed card background, border, hover border, and shadow
+              className="bg-white rounded-xl border border-gray-200 p-8 hover:border-gray-300 transition-all duration-300 hover:shadow-lg group cursor-pointer"
+              onClick={() => handleRoleSelect(role.id)}
+            >
+              {/* Role Icon styles remain the same for distinction */}
+              <div
+                className={`w-16 h-16 ${role.color} rounded-lg flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300`}
+              >
+                <role.icon className="w-8 h-8 text-white" />
+              </div>
+
+              {/* Role Info - adjusted text colors */}
+              <div className="mb-6">
+                <h3 className="text-xl font-bold text-gray-900 mb-3">
+                  {role.title}
+                </h3>
+                <p className="text-gray-600 text-sm leading-relaxed">
+                  {role.description}
+                </p>
+              </div>
+
+              {/* Features List - adjusted text colors */}
+              <div className="mb-8">
+                <h4 className="text-sm font-medium text-gray-700 mb-3">
+                  Key Features:
+                </h4>
+                <ul className="space-y-2">
+                  {role.features.map((feature, index) => (
+                    <li
+                      key={index}
+                      className="flex items-center text-sm text-gray-600"
+                    >
+                      {/* Adjusted bullet point color */}
+                      <div className="w-1.5 h-1.5 bg-gray-400 rounded-full mr-3"></div>
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Select Button styles remain the same */}
+              <Button
+                className={`w-full ${role.color} ${role.hoverColor} text-white font-medium py-3 group-hover:shadow-md transition-all duration-300`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleRoleSelect(role.id);
+                }}
+              >
+                <span>Select {role.title}</span>
+                <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform duration-300" />
+              </Button>
+            </div>
+          ))}
+        </div>
+
+        {/* Footer - adjusted text colors */}
+        <div className="text-center mt-12">
+          <p className="text-gray-600 text-sm">
+            Your access level: {user?.roles.join(', ').toUpperCase()}
+          </p>
+          <button
+            onClick={() => logout()}
+            className="text-gray-500 hover:text-gray-700 text-sm mt-2 underline"
+          >
+            Sign out and use different account
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default RoleSelector;

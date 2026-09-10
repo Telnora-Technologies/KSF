@@ -1,0 +1,54 @@
+import { areRangesOverlapping } from './dateHelpers';
+
+describe('areRangesOverlapping', () => {
+  const baseStart = new Date('2026-05-14T10:00:00Z');
+  const baseEnd = new Date('2026-05-14T12:00:00Z');
+
+  test('detects overlap when second range starts during first', () => {
+    const start2 = new Date('2026-05-14T11:00:00Z');
+    const end2 = new Date('2026-05-14T13:00:00Z');
+    expect(areRangesOverlapping(baseStart, baseEnd, start2, end2)).toBe(true);
+  });
+
+  test('detects overlap when second range ends during first', () => {
+    const start2 = new Date('2026-05-14T09:00:00Z');
+    const end2 = new Date('2026-05-14T11:00:00Z');
+    expect(areRangesOverlapping(baseStart, baseEnd, start2, end2)).toBe(true);
+  });
+
+  test('detects overlap when second range is inside first', () => {
+    const start2 = new Date('2026-05-14T10:30:00Z');
+    const end2 = new Date('2026-05-14T11:30:00Z');
+    expect(areRangesOverlapping(baseStart, baseEnd, start2, end2)).toBe(true);
+  });
+
+  test('detects overlap when first range is inside second', () => {
+    const start2 = new Date('2026-05-14T09:00:00Z');
+    const end2 = new Date('2026-05-14T13:00:00Z');
+    expect(areRangesOverlapping(baseStart, baseEnd, start2, end2)).toBe(true);
+  });
+
+  test('detects no overlap when second range starts at first range end', () => {
+    const start2 = new Date('2026-05-14T12:00:00Z');
+    const end2 = new Date('2026-05-14T14:00:00Z');
+    expect(areRangesOverlapping(baseStart, baseEnd, start2, end2)).toBe(false);
+  });
+
+  test('detects no overlap when second range ends at first range start', () => {
+    const start2 = new Date('2026-05-14T08:00:00Z');
+    const end2 = new Date('2026-05-14T10:00:00Z');
+    expect(areRangesOverlapping(baseStart, baseEnd, start2, end2)).toBe(false);
+  });
+
+  test('detects no overlap when ranges are completely separate (before)', () => {
+    const start2 = new Date('2026-05-14T07:00:00Z');
+    const end2 = new Date('2026-05-14T09:00:00Z');
+    expect(areRangesOverlapping(baseStart, baseEnd, start2, end2)).toBe(false);
+  });
+
+  test('detects no overlap when ranges are completely separate (after)', () => {
+    const start2 = new Date('2026-05-14T13:00:00Z');
+    const end2 = new Date('2026-05-14T15:00:00Z');
+    expect(areRangesOverlapping(baseStart, baseEnd, start2, end2)).toBe(false);
+  });
+});

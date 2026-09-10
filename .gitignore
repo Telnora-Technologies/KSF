@@ -1,0 +1,11 @@
+.env
+/logs
+/tmp
+/ksf-service
+*.exe
+web/build.zip
+web/dist
+node_modules/
+.expo/
+# Local Netlify folder
+.netlify

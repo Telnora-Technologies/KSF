@@ -1,0 +1,769 @@
+import React, { useCallback, useMemo, useState } from 'react'
+import {
+  ActivityIndicator,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
+import { router } from 'expo-router'
+import { useSelector } from 'react-redux'
+
+import { useNotificationReadStatus } from '../../../../hooks/useNotificationReadStatus'
+import {
+  useGetBroadcastsQuery,
+  useGetTransportAlertsQuery,
+  useGetTransportMessagesQuery,
+  useGetTransportProgramsQuery,
+  useGetTransportRoutesByProgramQuery,
+  useGetTransportShiftsByProgramQuery,
+  useSubmitTransportMessageMutation,
+} from '../../../state/features/apiSlice'
+import { RootState } from '../../../state/store'
+import { useAppTheme } from '../../../theme/useAppTheme'
+import { AppHeader } from '../../shared/components/AppHeader'
+import { ScreenContainer } from '../../shared/components/ScreenContainer'
+
+const formatRouteCode = (id?: number) => `KSF-${String(id || 0).padStart(4, '0')}`
+
+const formatTimeAgo = (iso?: string) => {
+  if (!iso) return 'Now'
+  const diff = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+  if (diff < 60) return `${diff} min ago`
+  if (diff < 1440) return `${Math.floor(diff / 60)} hr ago`
+  return `${Math.floor(diff / 1440)} day ago`
+}
+
+const TransportLeadDashboardScreen = () => {
+  const theme = useAppTheme()
+  const styles = createStyles(theme)
+  const { user } = useSelector((state: RootState) => state.auth)
+  const { isRead } = useNotificationReadStatus()
+  const [refreshing, setRefreshing] = useState(false)
+  const [dispatcherMessage, setDispatcherMessage] = useState('')
+
+  const { data: broadcasts = [] } = useGetBroadcastsQuery()
+  const { data: programs = [] } = useGetTransportProgramsQuery({})
+  const activeProgram = programs.find((program) => program.status === 'pickup_active') || programs[0]
+  const programId = activeProgram?.id || 0
+
+  const {
+    data: routes = [],
+    isLoading,
+    refetch: refetchRoutes,
+  } = useGetTransportRoutesByProgramQuery(programId, { skip: !activeProgram })
+
+  const {
+    data: alerts = [],
+    refetch: refetchAlerts,
+  } = useGetTransportAlertsQuery({ programId, isResolved: false }, { skip: !activeProgram })
+
+  const {
+    data: shifts = [],
+    refetch: refetchShifts,
+  } = useGetTransportShiftsByProgramQuery(programId, { skip: !activeProgram })
+
+  const flaggedRoutes = useMemo(
+    () => routes.filter((route) => route.capacity_gap > 0).sort((a, b) => b.capacity_gap - a.capacity_gap),
+    [routes]
+  )
+
+  const routeCount = routes.length
+  const activeRouteCount = routes.filter((route) => route.status === 'active' || route.status === 'loading').length
+  const flaggedRouteCount = flaggedRoutes.length
+
+  const unreadBroadcasts = useMemo(
+    () => broadcasts.filter((broadcast) => !isRead(String(broadcast.id))).length,
+    [broadcasts, isRead]
+  )
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true)
+    await Promise.all([
+      refetchRoutes(),
+      refetchAlerts(),
+      refetchShifts(),
+    ])
+    setRefreshing(false)
+  }, [refetchAlerts, refetchRoutes, refetchShifts])
+
+  const handleResolutionAction = (routeId: number, action: 'split' | 'assign' | 'message') => {
+    switch(action) {
+      case 'split':
+        // Implementation for split
+        router.push({ pathname: '/(app)/transportRouteDetail', params: { routeId: String(routeId) } });
+        break;
+      case 'assign':
+        router.push({ pathname: '/(app)/transportVehicleAssignment', params: { routeId: String(routeId) } });
+        break;
+      case 'message':
+        router.push({ pathname: '/(app)/chat', params: { routeId: String(routeId) } });
+        break;
+    }
+  }
+
+  if (isLoading && !routes.length) {
+    return (
+      <ScreenContainer edges={['top']}>
+        <AppHeader title="Transport Lead Dashboard" userAvatar={user?.avatar} />
+        <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 40 }} />
+      </ScreenContainer>
+    )
+  }
+
+  return (
+    <ScreenContainer
+      edges={['top']}
+      scrollViewProps={{ refreshControl: <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> }}
+    >
+      <AppHeader
+        title="Transport Lead Dashboard"
+        subtitle={activeProgram?.name || 'Transport Command'}
+        notificationCount={unreadBroadcasts}
+        userAvatar={user?.avatar}
+      />
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Quick Actions</Text>
+        <View style={styles.actionCardsRow}>
+          <TouchableOpacity
+            style={styles.actionCard}
+            onPress={() => router.push('/(app)/transportCreateProgram')}
+          >
+            <View style={styles.actionCardIcon}>
+              <Ionicons name="add-circle" size={24} color="#2563EB" />
+            </View>
+            <Text style={styles.actionCardTitle}>Add Program</Text>
+            <Text style={styles.actionCardDesc}>Create a new transport program</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            onPress={() => router.push('/(app)/transportRoutesManagement')}
+          >
+            <View style={styles.actionCardIcon}>
+              <Ionicons name="git-network" size={24} color="#2563EB" />
+            </View>
+            <Text style={styles.actionCardTitle}>Add Route</Text>
+            <Text style={styles.actionCardDesc}>Create a new route for a program</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <View style={styles.section}>
+         <Text style={styles.sectionTitle}>Command Resolutions Required ({flaggedRouteCount})</Text>
+         {flaggedRoutes.length > 0 ? (
+           flaggedRoutes.map(route => (
+            <View key={route.id} style={styles.resolutionCard}>
+              <View style={styles.resolutionHeader}>
+                <View style={styles.resolutionTitleWrap}>
+                  <Text style={styles.resolutionRouteName}>{route.name} {formatRouteCode(route.id)}</Text>
+                  <View style={styles.criticalBadge}>
+                    <Text style={styles.criticalBadgeText}>SHORTAGE: +{route.capacity_gap}</Text>
+                  </View>
+                </View>
+              </View>
+              
+              <Text style={styles.resolutionSub}>
+                {route.expected_attendance} Expected | {route.meeting_point_address}
+              </Text>
+
+              <View style={styles.resolutionActions}>
+                <TouchableOpacity 
+                  style={[styles.resolutionBtn, styles.resolutionBtnPrimary]}
+                  onPress={() => handleResolutionAction(route.id, 'split')}
+                >
+                  <Ionicons name="git-branch" size={14} color="#FFF" />
+                  <Text style={styles.resolutionBtnText}>Split Route</Text>
+                </TouchableOpacity>
+                
+                <TouchableOpacity 
+                  style={[styles.resolutionBtn, styles.resolutionBtnSecondary]}
+                  onPress={() => handleResolutionAction(route.id, 'assign')}
+                >
+                  <Ionicons name="bus" size={14} color="#1E40AF" />
+                  <Text style={[styles.resolutionBtnText, { color: '#1E40AF' }]}>Add Vehicle</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity 
+                  style={[styles.resolutionBtn, styles.resolutionBtnOutline]}
+                  onPress={() => handleResolutionAction(route.id, 'message')}
+                >
+                  <Ionicons name="chatbubble" size={14} color="#4B5563" />
+                </TouchableOpacity>
+              </View>
+            </View>
+           ))
+         ) : (
+           <View style={styles.emptyStateContainer}>
+             <Ionicons name="checkmark-done-circle" size={48} color="#10B981" />
+             <Text style={styles.emptyStateText}>All routes within capacity</Text>
+           </View>
+         )}
+      </View>
+
+      <View style={styles.section}>
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionTitle}>Programs Overview</Text>
+        </View>
+
+        {programs.map((program) => {
+          const programRoutes = program.id === programId ? routes : []
+          const programIssues = programRoutes.filter((route) => route.capacity_gap > 0).length
+
+          return (
+            <View key={program.id} style={styles.programCard}>
+              <View style={styles.programRow}>
+                <View style={styles.programTitleWrap}>
+                  <Ionicons
+                    name={program.status === 'pickup_active' ? 'warning' : 'checkmark-circle'}
+                    size={16}
+                    color={program.status === 'pickup_active' ? '#D97706' : '#16A34A'}
+                  />
+                  <Text style={styles.programTitle}>{program.name}</Text>
+                  <Text style={styles.programTime}>{program.pickup_window || program.return_window || 'Today'}</Text>
+                </View>
+                <View style={[
+                  styles.statusPill,
+                  program.status === 'pickup_active' ? styles.activePill : styles.plannedPill,
+                ]}>
+                  <Text style={[
+                    styles.statusPillText,
+                    program.status === 'pickup_active' ? styles.activePillText : styles.plannedPillText,
+                  ]}>
+                    {program.status === 'pickup_active' ? 'ACTIVE' : program.status.replace('_', ' ').toUpperCase()}
+                  </Text>
+                </View>
+              </View>
+
+              {programIssues > 0 ? (
+                <View style={styles.issueBanner}>
+                  <Ionicons name="alert-circle" size={14} color="#B45309" />
+                  <Text style={styles.issueBannerText}>CAPACITY ISSUES</Text>
+                </View>
+              ) : null}
+
+              <Text style={styles.programMeta}>{Math.max(programRoutes.length, 4)} ROUTES {programIssues ? ' | MULTIPLE SHORTAGES' : ''}</Text>
+              <Text style={styles.metaLine}>Last updated {formatTimeAgo(program.updated_at)} | Updated {formatTimeAgo(program.created_at)}</Text>
+
+              <View style={styles.actionRow}>
+                <TouchableOpacity style={styles.followButton} onPress={() => router.push('/(app)/chat')}>
+                  <Text style={styles.followButtonText}>Follow Up</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.messageButton} onPress={() => router.push('/(app)/chat')}>
+                  <Text style={styles.messageButtonText}>Message Dispatcher</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.broadcastButton} onPress={() => router.push('/(app)/broadcast')}>
+                  <Text style={styles.broadcastButtonText}>Broadcast</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )
+        })}
+      </View>
+
+      <View style={styles.section}>
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionTitle}>Active Shifts - {routeCount} Routes</Text>
+          <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
+        </View>
+
+        {routes.slice(0, 5).map((route) => (
+          <View key={route.id} style={styles.routeRow}>
+            <View style={styles.routeRowInfo}>
+              <Text style={styles.routeRowName}>{route.name}</Text>
+              <Text style={styles.routeRowMeta}>
+                {formatRouteCode(route.id)} {route.meeting_point_address}
+              </Text>
+              <Text style={styles.routeRowMeta}>
+                {route.expected_attendance}/{Math.max(route.expected_attendance - route.capacity_gap, 0)} Riders
+              </Text>
+            </View>
+            <View style={styles.routeRowActions}>
+              <TouchableOpacity
+                style={styles.viewButton}
+                onPress={() =>
+                  router.push({ pathname: '/(app)/transportRouteDetail', params: { routeId: String(route.id) } })
+                }
+              >
+                <Text style={styles.viewButtonText}>View</Text>
+              </TouchableOpacity>
+              {route.capacity_gap > 0 ? (
+                <View style={styles.shortageInlineBadge}>
+                  <Text style={styles.shortageInlineBadgeText}>Dispatch Alerted</Text>
+                </View>
+              ) : null}
+            </View>
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.summaryFooter}>
+        <Text style={styles.summaryText}>{activeRouteCount} active</Text>
+        <Text style={styles.summaryText}>{flaggedRouteCount} flagged</Text>
+        <Text style={styles.summaryText}>{shifts.length} shifts</Text>
+      </View>
+    </ScreenContainer>
+  )
+}
+
+const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
+  StyleSheet.create({
+    section: {
+      marginHorizontal: 20,
+      marginBottom: 20,
+    },
+    sectionTitle: {
+      fontSize: 17,
+      fontWeight: '700',
+      color: theme.colors.text,
+      marginBottom: 10,
+    },
+    sectionHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 10,
+    },
+    tabBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 10,
+    },
+    tabChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 8,
+      backgroundColor: theme.colors.card,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    tabChipActive: {
+      backgroundColor: '#DBEAFE',
+      borderColor: '#93C5FD',
+    },
+    tabChipText: {
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+      fontWeight: '700',
+    },
+    tabChipTextActive: {
+      fontSize: 12,
+      color: '#1D4ED8',
+      fontWeight: '700',
+    },
+    counterText: {
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+      fontWeight: '700',
+    },
+    alertCard: {
+      backgroundColor: theme.colors.card,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      padding: 14,
+      marginBottom: 12,
+    },
+    alertHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 10,
+    },
+    alertHeaderLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    alertSectionHeading: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.colors.text,
+    },
+    priorityRoute: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      marginBottom: 6,
+    },
+    priorityRouteName: {
+      flex: 1,
+      fontSize: 15,
+      fontWeight: '700',
+      color: theme.colors.text,
+    },
+    urgentBadge: {
+      backgroundColor: '#FDE68A',
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+    },
+    urgentBadgeText: {
+      color: '#92400E',
+      fontSize: 10,
+      fontWeight: '800',
+    },
+    priorityRouteSub: {
+      fontSize: 13,
+      color: '#B91C1C',
+      fontWeight: '600',
+      marginBottom: 6,
+    },
+    metaLine: {
+      fontSize: 11,
+      color: theme.colors.textSecondary,
+      marginBottom: 10,
+    },
+    actionRow: {
+      flexDirection: 'row',
+      gap: 8,
+      flexWrap: 'wrap',
+    },
+    followButton: {
+      backgroundColor: '#FDE68A',
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 8,
+    },
+    followButtonText: {
+      color: '#92400E',
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    messageButton: {
+      backgroundColor: '#3730A3',
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 8,
+    },
+    messageButtonText: {
+      color: '#FFFFFF',
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    ackButton: {
+      backgroundColor: '#F3F4F6',
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 8,
+    },
+    ackButtonText: {
+      color: '#92400E',
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    messageCard: {
+      backgroundColor: theme.colors.card,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      padding: 14,
+    },
+    messagePreview: {
+      backgroundColor: theme.isDark ? '#111827' : '#F8FAFC',
+      borderRadius: 12,
+      padding: 12,
+      marginBottom: 12,
+    },
+    messageSender: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.text,
+      marginBottom: 6,
+    },
+    messageBody: {
+      fontSize: 13,
+      color: theme.colors.textSecondary,
+      lineHeight: 18,
+    },
+    messageComposer: {
+      flexDirection: 'row',
+      gap: 8,
+      alignItems: 'center',
+    },
+    messageInput: {
+      flex: 1,
+      backgroundColor: theme.isDark ? '#111827' : '#F8FAFC',
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      color: theme.colors.text,
+      fontSize: 13,
+    },
+    sendButton: {
+      backgroundColor: '#2563EB',
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 10,
+    },
+    sendButtonText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    programCard: {
+      backgroundColor: theme.colors.card,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      padding: 14,
+      marginBottom: 12,
+    },
+    programRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: 10,
+      marginBottom: 8,
+    },
+    programTitleWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      flex: 1,
+      flexWrap: 'wrap',
+    },
+    programTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: theme.colors.text,
+    },
+    programTime: {
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+    },
+    statusPill: {
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+    },
+    statusPillText: {
+      fontSize: 10,
+      fontWeight: '800',
+    },
+    activePill: { backgroundColor: '#FDE68A' },
+    activePillText: { color: '#92400E' },
+    plannedPill: { backgroundColor: '#DCFCE7' },
+    plannedPillText: { color: '#166534' },
+    issueBanner: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: '#FEF3C7',
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      marginBottom: 8,
+    },
+    issueBannerText: {
+      color: '#92400E',
+      fontSize: 10,
+      fontWeight: '800',
+    },
+    programMeta: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.colors.text,
+      marginBottom: 6,
+    },
+    broadcastButton: {
+      backgroundColor: '#4F46E5',
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 8,
+    },
+    broadcastButtonText: {
+      color: '#FFFFFF',
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    routeRow: {
+      backgroundColor: theme.colors.card,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      padding: 14,
+      marginBottom: 10,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    routeRowInfo: { flex: 1 },
+    routeRowName: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.colors.text,
+      marginBottom: 4,
+    },
+    routeRowMeta: {
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+      marginBottom: 2,
+    },
+    routeRowActions: {
+      alignItems: 'flex-end',
+      gap: 8,
+    },
+    viewButton: {
+      backgroundColor: '#2563EB',
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+    },
+    viewButtonText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    shortageInlineBadge: {
+      backgroundColor: '#FEF3C7',
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 5,
+    },
+    shortageInlineBadgeText: {
+      color: '#92400E',
+      fontSize: 10,
+      fontWeight: '800',
+    },
+    summaryFooter: {
+      marginHorizontal: 20,
+      marginBottom: 20,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+    },
+    summaryText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.textSecondary,
+    },
+    emptyText: {
+      color: theme.colors.textSecondary,
+      fontSize: 13,
+    },
+    actionCardsRow: {
+      flexDirection: 'row',
+      gap: 12,
+    },
+    actionCard: {
+      flex: 1,
+      backgroundColor: theme.colors.card,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      padding: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    actionCardIcon: {
+      marginBottom: 10,
+    },
+    actionCardTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.colors.text,
+      textAlign: 'center',
+      marginBottom: 4,
+    },
+    actionCardDesc: {
+      fontSize: 11,
+      color: theme.colors.textSecondary,
+      textAlign: 'center',
+    },
+    resolutionCard: {
+      backgroundColor: theme.colors.card,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: '#FECACA',
+      padding: 16,
+      marginBottom: 12,
+      borderLeftWidth: 4,
+      borderLeftColor: '#DC2626',
+    },
+    resolutionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 8,
+    },
+    resolutionTitleWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      flex: 1,
+    },
+    resolutionRouteName: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: theme.colors.text,
+    },
+    criticalBadge: {
+      backgroundColor: '#FEE2E2',
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 6,
+    },
+    criticalBadgeText: {
+      color: '#DC2626',
+      fontSize: 10,
+      fontWeight: '900',
+    },
+    resolutionSub: {
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+      marginBottom: 16,
+    },
+    resolutionActions: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    resolutionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 10,
+      borderRadius: 10,
+      flex: 1,
+    },
+    resolutionBtnPrimary: {
+      backgroundColor: '#DC2626',
+    },
+    resolutionBtnSecondary: {
+      backgroundColor: '#DBEAFE',
+    },
+    resolutionBtnOutline: {
+      backgroundColor: '#F3F4F6',
+      flex: 0,
+      width: 40,
+    },
+    resolutionBtnText: {
+      color: '#FFF',
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    emptyStateContainer: {
+      alignItems: 'center',
+      padding: 30,
+      gap: 12,
+      backgroundColor: theme.colors.card,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    emptyStateText: {
+      color: theme.colors.textSecondary,
+      fontSize: 14,
+      fontWeight: '600',
+    },
+  })
+
+export default TransportLeadDashboardScreen

@@ -1,0 +1,4419 @@
+ [
+        {
+            "bank_name": "ACCESS BANK PLC",
+            "short_code": "000014",
+            "bank_code": "000014",
+            "institutionCode": "000014",
+            "institutionName": "ACCESS BANK PLC"
+        },
+        {
+            "bank_name": "KEYSTONE BANK PLC",
+            "short_code": "000002",
+            "bank_code": "000002",
+            "institutionCode": "000002",
+            "institutionName": "KEYSTONE BANK PLC"
+        },
+        {
+            "bank_name": "ACCESS BANK PLC (DIAMOND)",
+            "short_code": "000005",
+            "bank_code": "000005",
+            "institutionCode": "000005",
+            "institutionName": "ACCESS BANK PLC (DIAMOND)"
+        },
+        {
+            "bank_name": "ECOBANK NIGERIA PLC",
+            "short_code": "000010",
+            "bank_code": "000010",
+            "institutionCode": "000010",
+            "institutionName": "ECOBANK NIGERIA PLC"
+        },
+        {
+            "bank_name": "FIDELITY BANK PLC",
+            "short_code": "000007",
+            "bank_code": "000007",
+            "institutionCode": "000007",
+            "institutionName": "FIDELITY BANK PLC"
+        },
+        {
+            "bank_name": "FIRST BANK OF NIGERIA PLC",
+            "short_code": "000016",
+            "bank_code": "000016",
+            "institutionCode": "000016",
+            "institutionName": "FIRST BANK OF NIGERIA PLC"
+        },
+        {
+            "bank_name": "FIRST CITY MONUMENT BANK",
+            "short_code": "000003",
+            "bank_code": "000003",
+            "institutionCode": "000003",
+            "institutionName": "FIRST CITY MONUMENT BANK"
+        },
+        {
+            "bank_name": "GUARANTY TRUST BANK PLC",
+            "short_code": "000013",
+            "bank_code": "000013",
+            "institutionCode": "000013",
+            "institutionName": "GUARANTY TRUST BANK PLC"
+        },
+        {
+            "bank_name": "STANBIC IBTC BANK PLC",
+            "short_code": "000012",
+            "bank_code": "000012",
+            "institutionCode": "000012",
+            "institutionName": "STANBIC IBTC BANK PLC"
+        },
+        {
+            "bank_name": "CITI BANK",
+            "short_code": "000009",
+            "bank_code": "000009",
+            "institutionCode": "000009",
+            "institutionName": "CITI BANK"
+        },
+        {
+            "bank_name": "POLARIS BANK",
+            "short_code": "000008",
+            "bank_code": "000008",
+            "institutionCode": "000008",
+            "institutionName": "POLARIS BANK"
+        },
+        {
+            "bank_name": "ENTERPRISE BANK PLC",
+            "short_code": "000019",
+            "bank_code": "000019",
+            "institutionCode": "000019",
+            "institutionName": "ENTERPRISE BANK PLC"
+        },
+        {
+            "bank_name": "STANDARD CHARTERED BANK PLC",
+            "short_code": "000021",
+            "bank_code": "000021",
+            "institutionCode": "000021",
+            "institutionName": "STANDARD CHARTERED BANK PLC"
+        },
+        {
+            "bank_name": "STERLING BANK PLC",
+            "short_code": "000001",
+            "bank_code": "000001",
+            "institutionCode": "000001",
+            "institutionName": "STERLING BANK PLC"
+        },
+        {
+            "bank_name": "UNION BANK OF NIGERIA PLC",
+            "short_code": "000018",
+            "bank_code": "000018",
+            "institutionCode": "000018",
+            "institutionName": "UNION BANK OF NIGERIA PLC"
+        },
+        {
+            "bank_name": "UNITED BANK FOR AFRICA PLC",
+            "short_code": "000004",
+            "bank_code": "000004",
+            "institutionCode": "000004",
+            "institutionName": "UNITED BANK FOR AFRICA PLC"
+        },
+        {
+            "bank_name": "UNITY BANK PLC",
+            "short_code": "000011",
+            "bank_code": "000011",
+            "institutionCode": "000011",
+            "institutionName": "UNITY BANK PLC"
+        },
+        {
+            "bank_name": "WEMA BANK PLC",
+            "short_code": "000017",
+            "bank_code": "000017",
+            "institutionCode": "000017",
+            "institutionName": "WEMA BANK PLC"
+        },
+        {
+            "bank_name": "ZENITH BANK PLC",
+            "short_code": "000015",
+            "bank_code": "000015",
+            "institutionCode": "000015",
+            "institutionName": "ZENITH BANK PLC"
+        },
+        {
+            "bank_name": "HERITAGE BANK",
+            "short_code": "000020",
+            "bank_code": "000020",
+            "institutionCode": "000020",
+            "institutionName": "HERITAGE BANK"
+        },
+        {
+            "bank_name": "Paga",
+            "short_code": "100002",
+            "bank_code": "100002",
+            "institutionCode": "100002",
+            "institutionName": "Paga"
+        },
+        {
+            "bank_name": "Eartholeum (Qik Qik)",
+            "short_code": "100021",
+            "bank_code": "100021",
+            "institutionCode": "100021",
+            "institutionName": "Eartholeum (Qik Qik)"
+        },
+        {
+            "bank_name": "Kegow",
+            "short_code": "100015",
+            "bank_code": "100015",
+            "institutionCode": "100015",
+            "institutionName": "Kegow"
+        },
+        {
+            "bank_name": "Stanbic Mobile",
+            "short_code": "100007",
+            "bank_code": "100007",
+            "institutionCode": "100007",
+            "institutionName": "Stanbic Mobile"
+        },
+        {
+            "bank_name": "OPAY",
+            "short_code": "100004",
+            "bank_code": "100004",
+            "institutionCode": "100004",
+            "institutionName": "OPAY"
+        },
+        {
+            "bank_name": "E-Tranzact",
+            "short_code": "100006",
+            "bank_code": "100006",
+            "institutionCode": "100006",
+            "institutionName": "E-Tranzact"
+        },
+        {
+            "bank_name": "Ecobank Xpress Account",
+            "short_code": "100008",
+            "bank_code": "100008",
+            "institutionCode": "100008",
+            "institutionName": "Ecobank Xpress Account"
+        },
+        {
+            "bank_name": "Fortis Mobile",
+            "short_code": "100016",
+            "bank_code": "100016",
+            "institutionCode": "100016",
+            "institutionName": "Fortis Mobile"
+        },
+        {
+            "bank_name": "FIRSTMONIE WALLET",
+            "short_code": "100014",
+            "bank_code": "100014",
+            "institutionCode": "100014",
+            "institutionName": "FIRSTMONIE WALLET"
+        },
+        {
+            "bank_name": "Parkway (Ready Cash)",
+            "short_code": "100003",
+            "bank_code": "100003",
+            "institutionCode": "100003",
+            "institutionName": "Parkway (Ready Cash)"
+        },
+        {
+            "bank_name": "M-Kudi",
+            "short_code": "100011",
+            "bank_code": "100011",
+            "institutionCode": "100011",
+            "institutionName": "M-Kudi"
+        },
+        {
+            "bank_name": "FETS (My Wallet)",
+            "short_code": "100001",
+            "bank_code": "100001",
+            "institutionCode": "100001",
+            "institutionName": "FETS (My Wallet)"
+        },
+        {
+            "bank_name": "GT Mobile Money",
+            "short_code": "100009",
+            "bank_code": "100009",
+            "institutionCode": "100009",
+            "institutionName": "GT Mobile Money"
+        },
+        {
+            "bank_name": "Cellulant",
+            "short_code": "100005",
+            "bank_code": "100005",
+            "institutionCode": "100005",
+            "institutionName": "Cellulant"
+        },
+        {
+            "bank_name": "ASO Savings And Loans",
+            "short_code": "090001",
+            "bank_code": "090001",
+            "institutionCode": "090001",
+            "institutionName": "ASO Savings And Loans"
+        },
+        {
+            "bank_name": "Teasy Mobile",
+            "short_code": "100010",
+            "bank_code": "100010",
+            "institutionCode": "100010",
+            "institutionName": "Teasy Mobile"
+        },
+        {
+            "bank_name": "VTNetwork",
+            "short_code": "100012",
+            "bank_code": "100012",
+            "institutionCode": "100012",
+            "institutionName": "VTNetwork"
+        },
+        {
+            "bank_name": "AccessMoney",
+            "short_code": "100013",
+            "bank_code": "100013",
+            "institutionCode": "100013",
+            "institutionName": "AccessMoney"
+        },
+        {
+            "bank_name": "Hedonmark",
+            "short_code": "100017",
+            "bank_code": "100017",
+            "institutionCode": "100017",
+            "institutionName": "Hedonmark"
+        },
+        {
+            "bank_name": "Zenith Mobile",
+            "short_code": "100018",
+            "bank_code": "100018",
+            "institutionCode": "100018",
+            "institutionName": "Zenith Mobile"
+        },
+        {
+            "bank_name": "Fortis Microfinance Bank",
+            "short_code": "070002",
+            "bank_code": "070002",
+            "institutionCode": "070002",
+            "institutionName": "Fortis Microfinance Bank"
+        },
+        {
+            "bank_name": "Fidelity Mobile",
+            "short_code": "100019",
+            "bank_code": "100019",
+            "institutionCode": "100019",
+            "institutionName": "Fidelity Mobile"
+        },
+        {
+            "bank_name": "Jubilee Life",
+            "short_code": "090003",
+            "bank_code": "090003",
+            "institutionCode": "090003",
+            "institutionName": "Jubilee Life"
+        },
+        {
+            "bank_name": "Moneybox",
+            "short_code": "100020",
+            "bank_code": "100020",
+            "institutionCode": "100020",
+            "institutionName": "Moneybox"
+        },
+        {
+            "bank_name": "Parrallex",
+            "short_code": "090004",
+            "bank_code": "090004",
+            "institutionCode": "090004",
+            "institutionName": "Parrallex"
+        },
+        {
+            "bank_name": "Trustbond",
+            "short_code": "090005",
+            "bank_code": "090005",
+            "institutionCode": "090005",
+            "institutionName": "Trustbond"
+        },
+        {
+            "bank_name": "FSDH",
+            "short_code": "400001",
+            "bank_code": "400001",
+            "institutionCode": "400001",
+            "institutionName": "FSDH"
+        },
+        {
+            "bank_name": "JAIZ BANK",
+            "short_code": "000006",
+            "bank_code": "000006",
+            "institutionCode": "000006",
+            "institutionName": "JAIZ BANK"
+        },
+        {
+            "bank_name": "Covenant Microfinance Bank",
+            "short_code": "070006",
+            "bank_code": "070006",
+            "institutionCode": "070006",
+            "institutionName": "Covenant Microfinance Bank"
+        },
+        {
+            "bank_name": "Coronation Merchant Bank",
+            "short_code": "060001",
+            "bank_code": "060001",
+            "institutionCode": "060001",
+            "institutionName": "Coronation Merchant Bank"
+        },
+        {
+            "bank_name": "NPF MFB",
+            "short_code": "070001",
+            "bank_code": "070001",
+            "institutionCode": "070001",
+            "institutionName": "NPF MFB"
+        },
+        {
+            "bank_name": "Coronation Merchant Bank",
+            "short_code": "060001",
+            "bank_code": "060001",
+            "institutionCode": "060001",
+            "institutionName": "Coronation Merchant Bank"
+        },
+        {
+            "bank_name": "GoMoney",
+            "short_code": "100022",
+            "bank_code": "100022",
+            "institutionCode": "100022",
+            "institutionName": "GoMoney"
+        },
+        {
+            "bank_name": "VISUAL ICT",
+            "short_code": "100023",
+            "bank_code": "100023",
+            "institutionCode": "100023",
+            "institutionName": "VISUAL ICT"
+        },
+        {
+            "bank_name": "SafeTrust Mortgage Bank",
+            "short_code": "090006",
+            "bank_code": "090006",
+            "institutionCode": "090006",
+            "institutionName": "SafeTrust Mortgage Bank"
+        },
+        {
+            "bank_name": "SUNTRUST BANK",
+            "short_code": "000022",
+            "bank_code": "000022",
+            "institutionCode": "000022",
+            "institutionName": "SUNTRUST BANK"
+        },
+        {
+            "bank_name": "PayAttitude Online",
+            "short_code": "110001",
+            "bank_code": "110001",
+            "institutionCode": "110001",
+            "institutionName": "PayAttitude Online"
+        },
+        {
+            "bank_name": "Livingtrust Mortgage Bank Plc",
+            "short_code": "070007",
+            "bank_code": "070007",
+            "institutionCode": "070007",
+            "institutionName": "Livingtrust Mortgage Bank Plc"
+        },
+        {
+            "bank_name": "IMPERIAL HOMES MORTGAGE BANK (FORMERLY GTHOMES)",
+            "short_code": "100024",
+            "bank_code": "100024",
+            "institutionCode": "100024",
+            "institutionName": "IMPERIAL HOMES MORTGAGE BANK (FORMERLY GTHOMES)"
+        },
+        {
+            "bank_name": "New Prudential Bank",
+            "short_code": "090108",
+            "bank_code": "090108",
+            "institutionCode": "090108",
+            "institutionName": "New Prudential Bank"
+        },
+        {
+            "bank_name": "PAGE FINANCIALS",
+            "short_code": "070008",
+            "bank_code": "070008",
+            "institutionCode": "070008",
+            "institutionName": "PAGE FINANCIALS"
+        },
+        {
+            "bank_name": "FIRSTTRUST MORGAGES LIMITED",
+            "short_code": "090107",
+            "bank_code": "090107",
+            "institutionCode": "090107",
+            "institutionName": "FIRSTTRUST MORGAGES LIMITED"
+        },
+        {
+            "bank_name": "CARBON",
+            "short_code": "100026",
+            "bank_code": "100026",
+            "institutionCode": "100026",
+            "institutionName": "CARBON"
+        },
+        {
+            "bank_name": "miMONEY ( Powered by IntelliFin)",
+            "short_code": "100027",
+            "bank_code": "100027",
+            "institutionCode": "100027",
+            "institutionName": "miMONEY ( Powered by IntelliFin)"
+        },
+        {
+            "bank_name": "VFD MICROFINANCE BANK",
+            "short_code": "090110",
+            "bank_code": "090110",
+            "institutionCode": "090110",
+            "institutionName": "VFD MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "EKONDO MICROFINANCE BANK ",
+            "short_code": "090097",
+            "bank_code": "090097",
+            "institutionCode": "090097",
+            "institutionName": "EKONDO MICROFINANCE BANK "
+        },
+        {
+            "bank_name": "Providus Bank",
+            "short_code": "000023",
+            "bank_code": "000023",
+            "institutionCode": "000023",
+            "institutionName": "Providus Bank"
+        },
+        {
+            "bank_name": "FINATRUST MICROFINANCE BANK",
+            "short_code": "090111",
+            "bank_code": "090111",
+            "institutionCode": "090111",
+            "institutionName": "FINATRUST MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "SEED CAPITAL MICROFINANCE BANK",
+            "short_code": "090112",
+            "bank_code": "090112",
+            "institutionCode": "090112",
+            "institutionName": "SEED CAPITAL MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "TCF",
+            "short_code": "090115",
+            "bank_code": "090115",
+            "institutionCode": "090115",
+            "institutionName": "TCF"
+        },
+        {
+            "bank_name": "Empire Trust MFB",
+            "short_code": "090114",
+            "bank_code": "090114",
+            "institutionCode": "090114",
+            "institutionName": "Empire Trust MFB"
+        },
+        {
+            "bank_name": "KONGAPAY",
+            "short_code": "100025",
+            "bank_code": "100025",
+            "institutionCode": "100025",
+            "institutionName": "KONGAPAY"
+        },
+        {
+            "bank_name": "AG MORTGAGE BANK PLC",
+            "short_code": "100028",
+            "bank_code": "100028",
+            "institutionCode": "100028",
+            "institutionName": "AG MORTGAGE BANK PLC"
+        },
+        {
+            "bank_name": "MIcrovis MFB",
+            "short_code": "090113",
+            "bank_code": "090113",
+            "institutionCode": "090113",
+            "institutionName": "MIcrovis MFB"
+        },
+        {
+            "bank_name": "AMML MICROFINANCE BANK",
+            "short_code": "090116",
+            "bank_code": "090116",
+            "institutionCode": "090116",
+            "institutionName": "AMML MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Rand Merchant Bank",
+            "short_code": "000024",
+            "bank_code": "000024",
+            "institutionCode": "000024",
+            "institutionName": "Rand Merchant Bank"
+        },
+        {
+            "bank_name": "Boctrust Microfinance Bank",
+            "short_code": "090117",
+            "bank_code": "090117",
+            "institutionCode": "090117",
+            "institutionName": "Boctrust Microfinance Bank"
+        },
+        {
+            "bank_name": "Zinternet - KongaPay",
+            "short_code": "100025",
+            "bank_code": "100025",
+            "institutionCode": "100025",
+            "institutionName": "Zinternet - KongaPay"
+        },
+        {
+            "bank_name": "Innovectives Kesh",
+            "short_code": "100029",
+            "bank_code": "100029",
+            "institutionCode": "100029",
+            "institutionName": "Innovectives Kesh"
+        },
+        {
+            "bank_name": "OHAFIA MFB",
+            "short_code": "090119",
+            "bank_code": "090119",
+            "institutionCode": "090119",
+            "institutionName": "OHAFIA MFB"
+        },
+        {
+            "bank_name": "WETLAND MFB",
+            "short_code": "090120",
+            "bank_code": "090120",
+            "institutionCode": "090120",
+            "institutionName": "WETLAND MFB"
+        },
+        {
+            "bank_name": "GOWANS MFB",
+            "short_code": "090122",
+            "bank_code": "090122",
+            "institutionCode": "090122",
+            "institutionName": "GOWANS MFB"
+        },
+        {
+            "bank_name": "IBILE Microfinance Bank",
+            "short_code": "090118",
+            "bank_code": "090118",
+            "institutionCode": "090118",
+            "institutionName": "IBILE Microfinance Bank"
+        },
+        {
+            "bank_name": "TRUSTBANC J6 MICROFINANCE BANK LIMITED",
+            "short_code": "090123",
+            "bank_code": "090123",
+            "institutionCode": "090123",
+            "institutionName": "TRUSTBANC J6 MICROFINANCE BANK LIMITED"
+        },
+        {
+            "bank_name": "FBNQUEST MERCHANT BANK",
+            "short_code": "060002",
+            "bank_code": "060002",
+            "institutionCode": "060002",
+            "institutionName": "FBNQUEST MERCHANT BANK"
+        },
+        {
+            "bank_name": "CBN_TSA",
+            "short_code": "999001",
+            "bank_code": "999001",
+            "institutionCode": "999001",
+            "institutionName": "CBN_TSA"
+        },
+        {
+            "bank_name": "XSLNCE Microfinance Bank",
+            "short_code": "090124",
+            "bank_code": "090124",
+            "institutionCode": "090124",
+            "institutionName": "XSLNCE Microfinance Bank"
+        },
+        {
+            "bank_name": "Gateway Mortgage Bank",
+            "short_code": "070009",
+            "bank_code": "070009",
+            "institutionCode": "070009",
+            "institutionName": "Gateway Mortgage Bank"
+        },
+        {
+            "bank_name": "Abbey Mortgage Bank",
+            "short_code": "070010",
+            "bank_code": "070010",
+            "institutionCode": "070010",
+            "institutionName": "Abbey Mortgage Bank"
+        },
+        {
+            "bank_name": "REGENT MFB",
+            "short_code": "090125",
+            "bank_code": "090125",
+            "institutionCode": "090125",
+            "institutionName": "REGENT MFB"
+        },
+        {
+            "bank_name": "FidFund MFB",
+            "short_code": "090126",
+            "bank_code": "090126",
+            "institutionCode": "090126",
+            "institutionName": "FidFund MFB"
+        },
+        {
+            "bank_name": "NDIORAH MICROFINANCE BANK LTD.",
+            "short_code": "090128",
+            "bank_code": "090128",
+            "institutionCode": "090128",
+            "institutionName": "NDIORAH MICROFINANCE BANK LTD."
+        },
+        {
+            "bank_name": "HASAL MFB",
+            "short_code": "090121",
+            "bank_code": "090121",
+            "institutionCode": "090121",
+            "institutionName": "HASAL MFB"
+        },
+        {
+            "bank_name": "MONEYTRUST MFB",
+            "short_code": "090129",
+            "bank_code": "090129",
+            "institutionCode": "090129",
+            "institutionName": "MONEYTRUST MFB"
+        },
+        {
+            "bank_name": "BC Kash MFB",
+            "short_code": "090127",
+            "bank_code": "090127",
+            "institutionCode": "090127",
+            "institutionName": "BC Kash MFB"
+        },
+        {
+            "bank_name": "CONSUMER  MFB",
+            "short_code": "090130",
+            "bank_code": "090130",
+            "institutionCode": "090130",
+            "institutionName": "CONSUMER  MFB"
+        },
+        {
+            "bank_name": "ALLWORKERS MFB",
+            "short_code": "090131",
+            "bank_code": "090131",
+            "institutionCode": "090131",
+            "institutionName": "ALLWORKERS MFB"
+        },
+        {
+            "bank_name": "RICHWAY MFB",
+            "short_code": "090132",
+            "bank_code": "090132",
+            "institutionCode": "090132",
+            "institutionName": "RICHWAY MFB"
+        },
+        {
+            "bank_name": "ACCION MFB",
+            "short_code": "090134",
+            "bank_code": "090134",
+            "institutionCode": "090134",
+            "institutionName": "ACCION MFB"
+        },
+        {
+            "bank_name": "AL-BARKAH MFB",
+            "short_code": "090133",
+            "bank_code": "090133",
+            "institutionCode": "090133",
+            "institutionName": "AL-BARKAH MFB"
+        },
+        {
+            "bank_name": "Microcred Microfinance Bank",
+            "short_code": "090136",
+            "bank_code": "090136",
+            "institutionCode": "090136",
+            "institutionName": "Microcred Microfinance Bank"
+        },
+        {
+            "bank_name": "LBIC Mortgage Bank",
+            "short_code": "070012",
+            "bank_code": "070012",
+            "institutionCode": "070012",
+            "institutionName": "LBIC Mortgage Bank"
+        },
+        {
+            "bank_name": "Personal Trust MFB",
+            "short_code": "090135",
+            "bank_code": "090135",
+            "institutionCode": "090135",
+            "institutionName": "Personal Trust MFB"
+        },
+        {
+            "bank_name": "Refuge Mortgage Bank",
+            "short_code": "070011",
+            "bank_code": "070011",
+            "institutionCode": "070011",
+            "institutionName": "Refuge Mortgage Bank"
+        },
+        {
+            "bank_name": "Visa Microfinance Bank",
+            "short_code": "090139",
+            "bank_code": "090139",
+            "institutionCode": "090139",
+            "institutionName": "Visa Microfinance Bank"
+        },
+        {
+            "bank_name": "APEKS Microfinance Bank",
+            "short_code": "090143",
+            "bank_code": "090143",
+            "institutionCode": "090143",
+            "institutionName": "APEKS Microfinance Bank"
+        },
+        {
+            "bank_name": "Yes MFB",
+            "short_code": "090142",
+            "bank_code": "090142",
+            "institutionCode": "090142",
+            "institutionName": "Yes MFB"
+        },
+        {
+            "bank_name": "PLATINUM MORTGAGE BANK",
+            "short_code": "070013",
+            "bank_code": "070013",
+            "institutionCode": "070013",
+            "institutionName": "PLATINUM MORTGAGE BANK"
+        },
+        {
+            "bank_name": "Royal Exchange MFB",
+            "short_code": "090138",
+            "bank_code": "090138",
+            "institutionCode": "090138",
+            "institutionName": "Royal Exchange MFB"
+        },
+        {
+            "bank_name": "Pecan Trust Microfinance Bank",
+            "short_code": "090137",
+            "bank_code": "090137",
+            "institutionCode": "090137",
+            "institutionName": "Pecan Trust Microfinance Bank"
+        },
+        {
+            "bank_name": "CIT Microfinance Bank",
+            "short_code": "090144",
+            "bank_code": "090144",
+            "institutionCode": "090144",
+            "institutionName": "CIT Microfinance Bank"
+        },
+        {
+            "bank_name": "Full range MFB",
+            "short_code": "090145",
+            "bank_code": "090145",
+            "institutionCode": "090145",
+            "institutionName": "Full range MFB"
+        },
+        {
+            "bank_name": "First Generation Mortgage Bank",
+            "short_code": "070014",
+            "bank_code": "070014",
+            "institutionCode": "070014",
+            "institutionName": "First Generation Mortgage Bank"
+        },
+        {
+            "bank_name": "Trident Microfinance Bank",
+            "short_code": "090146",
+            "bank_code": "090146",
+            "institutionCode": "090146",
+            "institutionName": "Trident Microfinance Bank"
+        },
+        {
+            "bank_name": "Sagamu Microfinance Bank",
+            "short_code": "090140",
+            "bank_code": "090140",
+            "institutionCode": "090140",
+            "institutionName": "Sagamu Microfinance Bank"
+        },
+        {
+            "bank_name": "Chikum Microfinance Bank",
+            "short_code": "090141",
+            "bank_code": "090141",
+            "institutionCode": "090141",
+            "institutionName": "Chikum Microfinance Bank"
+        },
+        {
+            "bank_name": "IRL Microfinance Bank",
+            "short_code": "090149",
+            "bank_code": "090149",
+            "institutionCode": "090149",
+            "institutionName": "IRL Microfinance Bank"
+        },
+        {
+            "bank_name": "Infinity trust  Mortgage Bank",
+            "short_code": "070016",
+            "bank_code": "070016",
+            "institutionCode": "070016",
+            "institutionName": "Infinity trust  Mortgage Bank"
+        },
+        {
+            "bank_name": "Nargata MFB",
+            "short_code": "090152",
+            "bank_code": "090152",
+            "institutionCode": "090152",
+            "institutionName": "Nargata MFB"
+        },
+        {
+            "bank_name": "Mutual Trust Microfinance Bank",
+            "short_code": "090151",
+            "bank_code": "090151",
+            "institutionCode": "090151",
+            "institutionName": "Mutual Trust Microfinance Bank"
+        },
+        {
+            "bank_name": "Bowen MFB",
+            "short_code": "090148",
+            "bank_code": "090148",
+            "institutionCode": "090148",
+            "institutionName": "Bowen MFB"
+        },
+        {
+            "bank_name": "Hackman Microfinance Bank",
+            "short_code": "090147",
+            "bank_code": "090147",
+            "institutionCode": "090147",
+            "institutionName": "Hackman Microfinance Bank"
+        },
+        {
+            "bank_name": "Brent Mortgage Bank",
+            "short_code": "070015",
+            "bank_code": "070015",
+            "institutionCode": "070015",
+            "institutionName": "Brent Mortgage Bank"
+        },
+        {
+            "bank_name": "FFS Microfinance Bank",
+            "short_code": "090153",
+            "bank_code": "090153",
+            "institutionCode": "090153",
+            "institutionName": "FFS Microfinance Bank"
+        },
+        {
+            "bank_name": "Virtue MFB",
+            "short_code": "090150",
+            "bank_code": "090150",
+            "institutionCode": "090150",
+            "institutionName": "Virtue MFB"
+        },
+        {
+            "bank_name": "Flutterwave Technology solutions Limited",
+            "short_code": "110002",
+            "bank_code": "110002",
+            "institutionCode": "110002",
+            "institutionName": "Flutterwave Technology solutions Limited"
+        },
+        {
+            "bank_name": "FFS MFB",
+            "short_code": "090153",
+            "bank_code": "090153",
+            "institutionCode": "090153",
+            "institutionName": "FFS MFB"
+        },
+        {
+            "bank_name": "ADVANS LA FAYETTE MFB",
+            "short_code": "090155",
+            "bank_code": "090155",
+            "institutionCode": "090155",
+            "institutionName": "ADVANS LA FAYETTE MFB"
+        },
+        {
+            "bank_name": "FCMB Easy Account",
+            "short_code": "100031",
+            "bank_code": "100031",
+            "institutionCode": "100031",
+            "institutionName": "FCMB Easy Account"
+        },
+        {
+            "bank_name": "e-BARCs MFB",
+            "short_code": "090156",
+            "bank_code": "090156",
+            "institutionCode": "090156",
+            "institutionName": "e-BARCs MFB"
+        },
+        {
+            "bank_name": "Addosser MFB",
+            "short_code": "090160",
+            "bank_code": "090160",
+            "institutionCode": "090160",
+            "institutionName": "Addosser MFB"
+        },
+        {
+            "bank_name": "FUTO MFB",
+            "short_code": "090158",
+            "bank_code": "090158",
+            "institutionCode": "090158",
+            "institutionName": "FUTO MFB"
+        },
+        {
+            "bank_name": "Infinity MFB",
+            "short_code": "090157",
+            "bank_code": "090157",
+            "institutionCode": "090157",
+            "institutionName": "Infinity MFB"
+        },
+        {
+            "bank_name": "NOWNOW DIGITAL SYSTEMS LIMITED",
+            "short_code": "100032",
+            "bank_code": "100032",
+            "institutionCode": "100032",
+            "institutionName": "NOWNOW DIGITAL SYSTEMS LIMITED"
+        },
+        {
+            "bank_name": "Okpoga MFB",
+            "short_code": "090161",
+            "bank_code": "090161",
+            "institutionCode": "090161",
+            "institutionName": "Okpoga MFB"
+        },
+        {
+            "bank_name": "Credit Afrique MFB",
+            "short_code": "090159",
+            "bank_code": "090159",
+            "institutionCode": "090159",
+            "institutionName": "Credit Afrique MFB"
+        },
+        {
+            "bank_name": "NOWNOW DIGITAL SYSTEMS LIMITED",
+            "short_code": "100032",
+            "bank_code": "100032",
+            "institutionCode": "100032",
+            "institutionName": "NOWNOW DIGITAL SYSTEMS LIMITED"
+        },
+        {
+            "bank_name": "Okpoga MFB",
+            "short_code": "090161",
+            "bank_code": "090161",
+            "institutionCode": "090161",
+            "institutionName": "Okpoga MFB"
+        },
+        {
+            "bank_name": "First Multiple MFB",
+            "short_code": "090163",
+            "bank_code": "090163",
+            "institutionCode": "090163",
+            "institutionName": "First Multiple MFB"
+        },
+        {
+            "bank_name": "CEMCS MFB",
+            "short_code": "090154",
+            "bank_code": "090154",
+            "institutionCode": "090154",
+            "institutionName": "CEMCS MFB"
+        },
+        {
+            "bank_name": "First Royal Microfinance Bank",
+            "short_code": "090164",
+            "bank_code": "090164",
+            "institutionCode": "090164",
+            "institutionName": "First Royal Microfinance Bank"
+        },
+        {
+            "bank_name": "NOVA Merchant Bank",
+            "short_code": "060003",
+            "bank_code": "060003",
+            "institutionCode": "060003",
+            "institutionName": "NOVA Merchant Bank"
+        },
+        {
+            "bank_name": "Petra Microfinance Bank",
+            "short_code": "090165",
+            "bank_code": "090165",
+            "institutionCode": "090165",
+            "institutionName": "Petra Microfinance Bank"
+        },
+        {
+            "bank_name": "Daylight Microfinance Bank",
+            "short_code": "090167",
+            "bank_code": "090167",
+            "institutionCode": "090167",
+            "institutionName": "Daylight Microfinance Bank"
+        },
+        {
+            "bank_name": "Eso-E Microfinance Bank",
+            "short_code": "090166",
+            "bank_code": "090166",
+            "institutionCode": "090166",
+            "institutionName": "Eso-E Microfinance Bank"
+        },
+        {
+            "bank_name": "Gashua Microfinance Bank",
+            "short_code": "090168",
+            "bank_code": "090168",
+            "institutionCode": "090168",
+            "institutionName": "Gashua Microfinance Bank"
+        },
+        {
+            "bank_name": "Haggai Mortgage Bank",
+            "short_code": "070017",
+            "bank_code": "070017",
+            "institutionCode": "070017",
+            "institutionName": "Haggai Mortgage Bank"
+        },
+        {
+            "bank_name": "Alphakapital MFB",
+            "short_code": "090169",
+            "bank_code": "090169",
+            "institutionCode": "090169",
+            "institutionName": "Alphakapital MFB"
+        },
+        {
+            "bank_name": "Stanford MFB",
+            "short_code": "090162",
+            "bank_code": "090162",
+            "institutionCode": "090162",
+            "institutionName": "Stanford MFB"
+        },
+        {
+            "bank_name": "Mainstreet MFB",
+            "short_code": "090171",
+            "bank_code": "090171",
+            "institutionCode": "090171",
+            "institutionName": "Mainstreet MFB"
+        },
+        {
+            "bank_name": "Rahama MFB",
+            "short_code": "090170",
+            "bank_code": "090170",
+            "institutionCode": "090170",
+            "institutionName": "Rahama MFB"
+        },
+        {
+            "bank_name": "Reliance MFB",
+            "short_code": "090173",
+            "bank_code": "090173",
+            "institutionCode": "090173",
+            "institutionName": "Reliance MFB"
+        },
+        {
+            "bank_name": "Astrapolaris MFB",
+            "short_code": "090172",
+            "bank_code": "090172",
+            "institutionCode": "090172",
+            "institutionName": "Astrapolaris MFB"
+        },
+        {
+            "bank_name": "Malachy MFB",
+            "short_code": "090174",
+            "bank_code": "090174",
+            "institutionCode": "090174",
+            "institutionName": "Malachy MFB"
+        },
+        {
+            "bank_name": "RUBIES MFB",
+            "short_code": "090175",
+            "bank_code": "090175",
+            "institutionCode": "090175",
+            "institutionName": "RUBIES MFB"
+        },
+        {
+            "bank_name": "Bosak MFB",
+            "short_code": "090176",
+            "bank_code": "090176",
+            "institutionCode": "090176",
+            "institutionName": "Bosak MFB"
+        },
+        {
+            "bank_name": "GreenBank MFB",
+            "short_code": "090178",
+            "bank_code": "090178",
+            "institutionCode": "090178",
+            "institutionName": "GreenBank MFB"
+        },
+        {
+            "bank_name": "Amju MFB",
+            "short_code": "090180",
+            "bank_code": "090180",
+            "institutionCode": "090180",
+            "institutionName": "Amju MFB"
+        },
+        {
+            "bank_name": "FAST MFB",
+            "short_code": "090179",
+            "bank_code": "090179",
+            "institutionCode": "090179",
+            "institutionName": "FAST MFB"
+        },
+        {
+            "bank_name": "Esan MFB",
+            "short_code": "090189",
+            "bank_code": "090189",
+            "institutionCode": "090189",
+            "institutionName": "Esan MFB"
+        },
+        {
+            "bank_name": "Lapo MFB",
+            "short_code": "090177",
+            "bank_code": "090177",
+            "institutionCode": "090177",
+            "institutionName": "Lapo MFB"
+        },
+        {
+            "bank_name": "KCMB MFB",
+            "short_code": "090191",
+            "bank_code": "090191",
+            "institutionCode": "090191",
+            "institutionName": "KCMB MFB"
+        },
+        {
+            "bank_name": "Midland MFB",
+            "short_code": "090192",
+            "bank_code": "090192",
+            "institutionCode": "090192",
+            "institutionName": "Midland MFB"
+        },
+        {
+            "bank_name": "Baines Credit MFB",
+            "short_code": "090188",
+            "bank_code": "090188",
+            "institutionCode": "090188",
+            "institutionName": "Baines Credit MFB"
+        },
+        {
+            "bank_name": "Unical MFB",
+            "short_code": "090193",
+            "bank_code": "090193",
+            "institutionCode": "090193",
+            "institutionName": "Unical MFB"
+        },
+        {
+            "bank_name": "NIRSAL National microfinance bank",
+            "short_code": "090194",
+            "bank_code": "090194",
+            "institutionCode": "090194",
+            "institutionName": "NIRSAL National microfinance bank"
+        },
+        {
+            "bank_name": "Renmoney microfinance bank",
+            "short_code": "090198",
+            "bank_code": "090198",
+            "institutionCode": "090198",
+            "institutionName": "Renmoney microfinance bank"
+        },
+        {
+            "bank_name": "ABU Microfinance bank",
+            "short_code": "090197",
+            "bank_code": "090197",
+            "institutionCode": "090197",
+            "institutionName": "ABU Microfinance bank"
+        },
+        {
+            "bank_name": "Mutual Benefits MFB",
+            "short_code": "090190",
+            "bank_code": "090190",
+            "institutionCode": "090190",
+            "institutionName": "Mutual Benefits MFB"
+        },
+        {
+            "bank_name": "Pennywise Microfinance bank",
+            "short_code": "090196",
+            "bank_code": "090196",
+            "institutionCode": "090196",
+            "institutionName": "Pennywise Microfinance bank"
+        },
+        {
+            "bank_name": "UNN Microfinance bank",
+            "short_code": "090251",
+            "bank_code": "090251",
+            "institutionCode": "090251",
+            "institutionName": "UNN Microfinance bank"
+        },
+        {
+            "bank_name": "Grooming Microfinance bank",
+            "short_code": "090195",
+            "bank_code": "090195",
+            "institutionCode": "090195",
+            "institutionName": "Grooming Microfinance bank"
+        },
+        {
+            "bank_name": "Renmoney microfinance bank",
+            "short_code": "090198",
+            "bank_code": "090198",
+            "institutionCode": "090198",
+            "institutionName": "Renmoney microfinance bank"
+        },
+        {
+            "bank_name": "Alekun Microfinance bank",
+            "short_code": "090259",
+            "bank_code": "090259",
+            "institutionCode": "090259",
+            "institutionName": "Alekun Microfinance bank"
+        },
+        {
+            "bank_name": "QuickFund Microfinance bank",
+            "short_code": "090261",
+            "bank_code": "090261",
+            "institutionCode": "090261",
+            "institutionName": "QuickFund Microfinance bank"
+        },
+        {
+            "bank_name": "Stellas Microfinance bank",
+            "short_code": "090262",
+            "bank_code": "090262",
+            "institutionCode": "090262",
+            "institutionName": "Stellas Microfinance bank"
+        },
+        {
+            "bank_name": "Newdawn Microfinance Bank",
+            "short_code": "090205",
+            "bank_code": "090205",
+            "institutionCode": "090205",
+            "institutionName": "Newdawn Microfinance Bank"
+        },
+        {
+            "bank_name": "Lovonus Microfinance bank",
+            "short_code": "090265",
+            "bank_code": "090265",
+            "institutionCode": "090265",
+            "institutionName": "Lovonus Microfinance bank"
+        },
+        {
+            "bank_name": "Above Only Microfinance bank",
+            "short_code": "090260",
+            "bank_code": "090260",
+            "institutionCode": "090260",
+            "institutionName": "Above Only Microfinance bank"
+        },
+        {
+            "bank_name": "Auchi Microfinance bank",
+            "short_code": "090264",
+            "bank_code": "090264",
+            "institutionCode": "090264",
+            "institutionName": "Auchi Microfinance bank"
+        },
+        {
+            "bank_name": "Kuda Microfinance Bank",
+            "short_code": "090267",
+            "bank_code": "090267",
+            "institutionCode": "090267",
+            "institutionName": "Kuda Microfinance Bank"
+        },
+        {
+            "bank_name": "Greenville Microfinance bank",
+            "short_code": "090269",
+            "bank_code": "090269",
+            "institutionCode": "090269",
+            "institutionName": "Greenville Microfinance bank"
+        },
+        {
+            "bank_name": "Adeyemi College Staff Microfinance bank",
+            "short_code": "090268",
+            "bank_code": "090268",
+            "institutionCode": "090268",
+            "institutionName": "Adeyemi College Staff Microfinance bank"
+        },
+        {
+            "bank_name": "Uniben Microfinance bank",
+            "short_code": "090266",
+            "bank_code": "090266",
+            "institutionCode": "090266",
+            "institutionName": "Uniben Microfinance bank"
+        },
+        {
+            "bank_name": "AB Microfinance bank",
+            "short_code": "090270",
+            "bank_code": "090270",
+            "institutionCode": "090270",
+            "institutionName": "AB Microfinance bank"
+        },
+        {
+            "bank_name": "Lavender Microfinance bank",
+            "short_code": "090271",
+            "bank_code": "090271",
+            "institutionCode": "090271",
+            "institutionName": "Lavender Microfinance bank"
+        },
+        {
+            "bank_name": "Navy Microfinance bank",
+            "short_code": "090263",
+            "bank_code": "090263",
+            "institutionCode": "090263",
+            "institutionName": "Navy Microfinance bank"
+        },
+        {
+            "bank_name": "Imo Microfinance bank",
+            "short_code": "090258",
+            "bank_code": "090258",
+            "institutionCode": "090258",
+            "institutionName": "Imo Microfinance bank"
+        },
+        {
+            "bank_name": "Olabisi Onabanjo university Microfinance bank",
+            "short_code": "090272",
+            "bank_code": "090272",
+            "institutionCode": "090272",
+            "institutionName": "Olabisi Onabanjo university Microfinance bank"
+        },
+        {
+            "bank_name": "Emeralds MFB",
+            "short_code": "090273",
+            "bank_code": "090273",
+            "institutionCode": "090273",
+            "institutionName": "Emeralds MFB"
+        },
+        {
+            "bank_name": "Trustfund Microfinance Bank",
+            "short_code": "090276",
+            "bank_code": "090276",
+            "institutionCode": "090276",
+            "institutionName": "Trustfund Microfinance Bank"
+        },
+        {
+            "bank_name": "Interswitch Limited",
+            "short_code": "110003",
+            "bank_code": "110003",
+            "institutionCode": "110003",
+            "institutionName": "Interswitch Limited"
+        },
+        {
+            "bank_name": "Alhayat MFB",
+            "short_code": "090277",
+            "bank_code": "090277",
+            "institutionCode": "090277",
+            "institutionName": "Alhayat MFB"
+        },
+        {
+            "bank_name": "First Apple Limited",
+            "short_code": "110004",
+            "bank_code": "110004",
+            "institutionCode": "110004",
+            "institutionName": "First Apple Limited"
+        },
+        {
+            "bank_name": "Ikire MFB",
+            "short_code": "090279",
+            "bank_code": "090279",
+            "institutionCode": "090279",
+            "institutionName": "Ikire MFB"
+        },
+        {
+            "bank_name": "MINT-FINEX MFB",
+            "short_code": "090281",
+            "bank_code": "090281",
+            "institutionCode": "090281",
+            "institutionName": "MINT-FINEX MFB"
+        },
+        {
+            "bank_name": "Arise MFB",
+            "short_code": "090282",
+            "bank_code": "090282",
+            "institutionCode": "090282",
+            "institutionName": "Arise MFB"
+        },
+        {
+            "bank_name": "3line Card management Limited",
+            "short_code": "110005",
+            "bank_code": "110005",
+            "institutionCode": "110005",
+            "institutionName": "3line Card management Limited"
+        },
+        {
+            "bank_name": "Itex Integrated Services Limited",
+            "short_code": "090211",
+            "bank_code": "090211",
+            "institutionCode": "090211",
+            "institutionName": "Itex Integrated Services Limited"
+        },
+        {
+            "bank_name": "Paystack Payments Limited",
+            "short_code": "110006",
+            "bank_code": "110006",
+            "institutionCode": "110006",
+            "institutionName": "Paystack Payments Limited"
+        },
+        {
+            "bank_name": "Pillar MFB",
+            "short_code": "090289",
+            "bank_code": "090289",
+            "institutionCode": "090289",
+            "institutionName": "Pillar MFB"
+        },
+        {
+            "bank_name": "HALALCREDIT MICROFINANCE BANK",
+            "short_code": "090291",
+            "bank_code": "090291",
+            "institutionCode": "090291",
+            "institutionName": "HALALCREDIT MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Safe Haven MFB",
+            "short_code": "090286",
+            "bank_code": "090286",
+            "institutionCode": "090286",
+            "institutionName": "Safe Haven MFB"
+        },
+        {
+            "bank_name": "FCT MFB",
+            "short_code": "090290",
+            "bank_code": "090290",
+            "institutionCode": "090290",
+            "institutionName": "FCT MFB"
+        },
+        {
+            "bank_name": "TITAN TRUST BANK",
+            "short_code": "000025",
+            "bank_code": "000025",
+            "institutionCode": "000025",
+            "institutionName": "TITAN TRUST BANK"
+        },
+        {
+            "bank_name": "First Option MFB",
+            "short_code": "090285",
+            "bank_code": "090285",
+            "institutionCode": "090285",
+            "institutionName": "First Option MFB"
+        },
+        {
+            "bank_name": "Megapraise Microfinance Bank",
+            "short_code": "090280",
+            "bank_code": "090280",
+            "institutionCode": "090280",
+            "institutionName": "Megapraise Microfinance Bank"
+        },
+        {
+            "bank_name": "Afekhafe MFB",
+            "short_code": "090292",
+            "bank_code": "090292",
+            "institutionCode": "090292",
+            "institutionName": "Afekhafe MFB"
+        },
+        {
+            "bank_name": "THRIVE MFB",
+            "short_code": "090283",
+            "bank_code": "090283",
+            "institutionCode": "090283",
+            "institutionName": "THRIVE MFB"
+        },
+        {
+            "bank_name": "Globus Bank",
+            "short_code": "000027",
+            "bank_code": "000027",
+            "institutionCode": "000027",
+            "institutionName": "Globus Bank"
+        },
+        {
+            "bank_name": "TAJ BANK",
+            "short_code": "000026",
+            "bank_code": "000026",
+            "institutionCode": "000026",
+            "institutionName": "TAJ BANK"
+        },
+        {
+            "bank_name": "Prestige Microfinance bank",
+            "short_code": "090274",
+            "bank_code": "090274",
+            "institutionCode": "090274",
+            "institutionName": "Prestige Microfinance bank"
+        },
+        {
+            "bank_name": "Meridian MFB",
+            "short_code": "090275",
+            "bank_code": "090275",
+            "institutionCode": "090275",
+            "institutionName": "Meridian MFB"
+        },
+        {
+            "bank_name": "Glory MFB",
+            "short_code": "090278",
+            "bank_code": "090278",
+            "institutionCode": "090278",
+            "institutionName": "Glory MFB"
+        },
+        {
+            "bank_name": "Eagle Flight MFB",
+            "short_code": "090294",
+            "bank_code": "090294",
+            "institutionCode": "090294",
+            "institutionName": "Eagle Flight MFB"
+        },
+        {
+            "bank_name": "Alert MFB",
+            "short_code": "090297",
+            "bank_code": "090297",
+            "institutionCode": "090297",
+            "institutionName": "Alert MFB"
+        },
+        {
+            "bank_name": "Polyuwanna MFB",
+            "short_code": "090296",
+            "bank_code": "090296",
+            "institutionCode": "090296",
+            "institutionName": "Polyuwanna MFB"
+        },
+        {
+            "bank_name": "Team APT",
+            "short_code": "110007",
+            "bank_code": "110007",
+            "institutionCode": "110007",
+            "institutionName": "Team APT"
+        },
+        {
+            "bank_name": "Kontagora MFB",
+            "short_code": "090299",
+            "bank_code": "090299",
+            "institutionCode": "090299",
+            "institutionName": "Kontagora MFB"
+        },
+        {
+            "bank_name": "BETA-ACCESS YELLO",
+            "short_code": "100052",
+            "bank_code": "100052",
+            "institutionCode": "100052",
+            "institutionName": "BETA-ACCESS YELLO"
+        },
+        {
+            "bank_name": "Omiye MFB",
+            "short_code": "090295",
+            "bank_code": "090295",
+            "institutionCode": "090295",
+            "institutionName": "Omiye MFB"
+        },
+        {
+            "bank_name": "ASSET MATRIX",
+            "short_code": "090287",
+            "bank_code": "090287",
+            "institutionCode": "090287",
+            "institutionName": "ASSET MATRIX"
+        },
+        {
+            "bank_name": "Evangel MFB",
+            "short_code": "090304",
+            "bank_code": "090304",
+            "institutionCode": "090304",
+            "institutionName": "Evangel MFB"
+        },
+        {
+            "bank_name": "BRETHREN MICROFINANCE BANK",
+            "short_code": "090293",
+            "bank_code": "090293",
+            "institutionCode": "090293",
+            "institutionName": "BRETHREN MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "FederalPoly NasarawaMFB",
+            "short_code": "090298",
+            "bank_code": "090298",
+            "institutionCode": "090298",
+            "institutionName": "FederalPoly NasarawaMFB"
+        },
+        {
+            "bank_name": "BRIGHTWAY MFB",
+            "short_code": "090308",
+            "bank_code": "090308",
+            "institutionCode": "090308",
+            "institutionName": "BRIGHTWAY MFB"
+        },
+        {
+            "bank_name": "Purplemoney MFB",
+            "short_code": "090303",
+            "bank_code": "090303",
+            "institutionCode": "090303",
+            "institutionName": "Purplemoney MFB"
+        },
+        {
+            "bank_name": "Sulsap MFB",
+            "short_code": "090305",
+            "bank_code": "090305",
+            "institutionCode": "090305",
+            "institutionName": "Sulsap MFB"
+        },
+        {
+            "bank_name": "ACCESS BANK PLC (DIAMOND)",
+            "short_code": "000005",
+            "bank_code": "000005",
+            "institutionCode": "000005",
+            "institutionName": "ACCESS BANK PLC (DIAMOND)"
+        },
+        {
+            "bank_name": "U and C Microfinance Bank Limited",
+            "short_code": "090315",
+            "bank_code": "090315",
+            "institutionCode": "090315",
+            "institutionName": "U and C Microfinance Bank Limited"
+        },
+        {
+            "bank_name": "PalmPay",
+            "short_code": "100033",
+            "bank_code": "100033",
+            "institutionCode": "100033",
+            "institutionName": "PalmPay"
+        },
+        {
+            "bank_name": "Edfin MFB",
+            "short_code": "090310",
+            "bank_code": "090310",
+            "institutionCode": "090310",
+            "institutionName": "Edfin MFB"
+        },
+        {
+            "bank_name": "Patrick Gold",
+            "short_code": "090317",
+            "bank_code": "090317",
+            "institutionCode": "090317",
+            "institutionName": "Patrick Gold"
+        },
+        {
+            "bank_name": "Mayfair  MFB",
+            "short_code": "090321",
+            "bank_code": "090321",
+            "institutionCode": "090321",
+            "institutionName": "Mayfair  MFB"
+        },
+        {
+            "bank_name": "SPARKLE MICROFINANCE BANK",
+            "short_code": "090325",
+            "bank_code": "090325",
+            "institutionCode": "090325",
+            "institutionName": "SPARKLE MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Mainland MICROFINANCE BANK",
+            "short_code": "090323",
+            "bank_code": "090323",
+            "institutionCode": "090323",
+            "institutionName": "Mainland MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Balogun Gambari MFB",
+            "short_code": "090326",
+            "bank_code": "090326",
+            "institutionCode": "090326",
+            "institutionName": "Balogun Gambari MFB"
+        },
+        {
+            "bank_name": "Kadpoly MICROFINANCE BANK",
+            "short_code": "090320",
+            "bank_code": "090320",
+            "institutionCode": "090320",
+            "institutionName": "Kadpoly MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "MayFresh Mortgage Bank",
+            "short_code": "070019",
+            "bank_code": "070019",
+            "institutionCode": "070019",
+            "institutionName": "MayFresh Mortgage Bank"
+        },
+        {
+            "bank_name": "Bayero MICROFINANCE BANK",
+            "short_code": "090316",
+            "bank_code": "090316",
+            "institutionCode": "090316",
+            "institutionName": "Bayero MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Trust MFB",
+            "short_code": "090327",
+            "bank_code": "090327",
+            "institutionCode": "090327",
+            "institutionName": "Trust MFB"
+        },
+        {
+            "bank_name": "Kadick Integrated Limited",
+            "short_code": "110008",
+            "bank_code": "110008",
+            "institutionCode": "110008",
+            "institutionName": "Kadick Integrated Limited"
+        },
+        {
+            "bank_name": "Evergreen MICROFINANCE BANK",
+            "short_code": "090332",
+            "bank_code": "090332",
+            "institutionCode": "090332",
+            "institutionName": "Evergreen MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "FEDERAL UNIVERSITY DUTSE  MICROFINANCE BANK",
+            "short_code": "090318",
+            "bank_code": "090318",
+            "institutionCode": "090318",
+            "institutionName": "FEDERAL UNIVERSITY DUTSE  MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Xpress Payments",
+            "short_code": "090201",
+            "bank_code": "090201",
+            "institutionCode": "090201",
+            "institutionName": "Xpress Payments"
+        },
+        {
+            "bank_name": "REPHIDIM MICROFINANCE BANK",
+            "short_code": "090322",
+            "bank_code": "090322",
+            "institutionCode": "090322",
+            "institutionName": "REPHIDIM MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "IKENNE MFB",
+            "short_code": "090324",
+            "bank_code": "090324",
+            "institutionCode": "090324",
+            "institutionName": "IKENNE MFB"
+        },
+        {
+            "bank_name": "BIPC  MICROFINANCE BANK",
+            "short_code": "090336",
+            "bank_code": "090336",
+            "institutionCode": "090336",
+            "institutionName": "BIPC  MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "UNAAB MICROFINANCE BANK",
+            "short_code": "090331",
+            "bank_code": "090331",
+            "institutionCode": "090331",
+            "institutionName": "UNAAB MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "CASHCONNECT MICROFINANCE BANK",
+            "short_code": "090360",
+            "bank_code": "090360",
+            "institutionCode": "090360",
+            "institutionName": "CASHCONNECT MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "EYOWO MICROFINANCE BANK",
+            "short_code": "090328",
+            "bank_code": "090328",
+            "institutionCode": "090328",
+            "institutionName": "EYOWO MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Oche MFB",
+            "short_code": "090333",
+            "bank_code": "090333",
+            "institutionCode": "090333",
+            "institutionName": "Oche MFB"
+        },
+        {
+            "bank_name": "HEADWAY MICROFINANCE BANK",
+            "short_code": "090363",
+            "bank_code": "090363",
+            "institutionCode": "090363",
+            "institutionName": "HEADWAY MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "ACCELEREX NETWORK",
+            "short_code": "090202",
+            "bank_code": "090202",
+            "institutionCode": "090202",
+            "institutionName": "ACCELEREX NETWORK"
+        },
+        {
+            "bank_name": "Nuture MFB",
+            "short_code": "090364",
+            "bank_code": "090364",
+            "institutionCode": "090364",
+            "institutionName": "Nuture MFB"
+        },
+        {
+            "bank_name": "Agosasa MICROFINANCE BANK",
+            "short_code": "090371",
+            "bank_code": "090371",
+            "institutionCode": "090371",
+            "institutionName": "Agosasa MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "ILisan MICROFINANCE BANK",
+            "short_code": "090370",
+            "bank_code": "090370",
+            "institutionCode": "090370",
+            "institutionName": "ILisan MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "COASTLINE MICROFINANCE BANK",
+            "short_code": "090374",
+            "bank_code": "090374",
+            "institutionCode": "090374",
+            "institutionName": "COASTLINE MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "LEGEND MICROFINANCE BANK",
+            "short_code": "090372",
+            "bank_code": "090372",
+            "institutionCode": "090372",
+            "institutionName": "LEGEND MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "TF MICROFINANCE BANK",
+            "short_code": "090373",
+            "bank_code": "090373",
+            "institutionCode": "090373",
+            "institutionName": "TF MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Neptune MICROFINANCE BANK",
+            "short_code": "090329",
+            "bank_code": "090329",
+            "institutionCode": "090329",
+            "institutionName": "Neptune MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Molusi MICROFINANCE BANK",
+            "short_code": "090362",
+            "bank_code": "090362",
+            "institutionCode": "090362",
+            "institutionName": "Molusi MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Seedvest MICROFINANCE BANK",
+            "short_code": "090369",
+            "bank_code": "090369",
+            "institutionCode": "090369",
+            "institutionName": "Seedvest MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "APPLE MICROFINANCE BANK",
+            "short_code": "090376",
+            "bank_code": "090376",
+            "institutionCode": "090376",
+            "institutionName": "APPLE MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "New Golden Pastures MICROFINANCE BANK",
+            "short_code": "090378",
+            "bank_code": "090378",
+            "institutionCode": "090378",
+            "institutionName": "New Golden Pastures MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Isaleoyo MICROFINANCE BANK",
+            "short_code": "090377",
+            "bank_code": "090377",
+            "institutionCode": "090377",
+            "institutionName": "Isaleoyo MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Manny Microfinance Bank",
+            "short_code": "090383",
+            "bank_code": "090383",
+            "institutionCode": "090383",
+            "institutionName": "Manny Microfinance Bank"
+        },
+        {
+            "bank_name": "Arca Payments Company Limited",
+            "short_code": "110011",
+            "bank_code": "110011",
+            "institutionCode": "110011",
+            "institutionName": "Arca Payments Company Limited"
+        },
+        {
+            "bank_name": "Corestep MICROFINANCE BANK",
+            "short_code": "090365",
+            "bank_code": "090365",
+            "institutionCode": "090365",
+            "institutionName": "Corestep MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Firmus MICROFINANCE BANK",
+            "short_code": "090366",
+            "bank_code": "090366",
+            "institutionCode": "090366",
+            "institutionName": "Firmus MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Venture Garden Nigeria Limited",
+            "short_code": "110009",
+            "bank_code": "110009",
+            "institutionCode": "110009",
+            "institutionName": "Venture Garden Nigeria Limited"
+        },
+        {
+            "bank_name": "INTERLAND MICROFINANCE BANK",
+            "short_code": "090386",
+            "bank_code": "090386",
+            "institutionCode": "090386",
+            "institutionName": "INTERLAND MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Davodani Microfinance Bank",
+            "short_code": "090391",
+            "bank_code": "090391",
+            "institutionCode": "090391",
+            "institutionName": "Davodani Microfinance Bank"
+        },
+        {
+            "bank_name": "GTI  Microfinance Bank",
+            "short_code": "090385",
+            "bank_code": "090385",
+            "institutionCode": "090385",
+            "institutionName": "GTI  Microfinance Bank"
+        },
+        {
+            "bank_name": "Ilisan Microfinance Bank",
+            "short_code": "090370",
+            "bank_code": "090370",
+            "institutionCode": "090370",
+            "institutionName": "Ilisan Microfinance Bank"
+        },
+        {
+            "bank_name": "QR Payments",
+            "short_code": "110013",
+            "bank_code": "110013",
+            "institutionCode": "110013",
+            "institutionName": "QR Payments"
+        },
+        {
+            "bank_name": "EK-Reliable Microfinance Bank",
+            "short_code": "090389",
+            "bank_code": "090389",
+            "institutionCode": "090389",
+            "institutionName": "EK-Reliable Microfinance Bank"
+        },
+        {
+            "bank_name": "Mozfin Microfinance Bank",
+            "short_code": "090392",
+            "bank_code": "090392",
+            "institutionCode": "090392",
+            "institutionName": "Mozfin Microfinance Bank"
+        },
+        {
+            "bank_name": "9 Payment Service Bank",
+            "short_code": "120001",
+            "bank_code": "120001",
+            "institutionCode": "120001",
+            "institutionName": "9 Payment Service Bank"
+        },
+        {
+            "bank_name": "Yobe MFB",
+            "short_code": "090252",
+            "bank_code": "090252",
+            "institutionCode": "090252",
+            "institutionName": "Yobe MFB"
+        },
+        {
+            "bank_name": "KREDI MONEY MICROFINANCE BANK",
+            "short_code": "090380",
+            "bank_code": "090380",
+            "institutionCode": "090380",
+            "institutionName": "KREDI MONEY MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Borgu MFB",
+            "short_code": "090395",
+            "bank_code": "090395",
+            "institutionCode": "090395",
+            "institutionName": "Borgu MFB"
+        },
+        {
+            "bank_name": "Oscotech MFB",
+            "short_code": "090396",
+            "bank_code": "090396",
+            "institutionCode": "090396",
+            "institutionName": "Oscotech MFB"
+        },
+        {
+            "bank_name": "Federal Polytechnic Nekede Microfinance Bank",
+            "short_code": "090398",
+            "bank_code": "090398",
+            "institutionCode": "090398",
+            "institutionName": "Federal Polytechnic Nekede Microfinance Bank"
+        },
+        {
+            "bank_name": "Bridgeway Microfinance Bank",
+            "short_code": "090393",
+            "bank_code": "090393",
+            "institutionCode": "090393",
+            "institutionName": "Bridgeway Microfinance Bank"
+        },
+        {
+            "bank_name": "Girei Microfinance Bank",
+            "short_code": "090186",
+            "bank_code": "090186",
+            "institutionCode": "090186",
+            "institutionName": "Girei Microfinance Bank"
+        },
+        {
+            "bank_name": "Nwannegadi Microfinance Bank",
+            "short_code": "090399",
+            "bank_code": "090399",
+            "institutionCode": "090399",
+            "institutionName": "Nwannegadi Microfinance Bank"
+        },
+        {
+            "bank_name": "Finca Microfinance Bank",
+            "short_code": "090400",
+            "bank_code": "090400",
+            "institutionCode": "090400",
+            "institutionName": "Finca Microfinance Bank"
+        },
+        {
+            "bank_name": "Central Bank of Nigeria",
+            "short_code": "000028",
+            "bank_code": "000028",
+            "institutionCode": "000028",
+            "institutionName": "Central Bank of Nigeria"
+        },
+        {
+            "bank_name": "AMAC MICROFINANCE BANK",
+            "short_code": "090394",
+            "bank_code": "090394",
+            "institutionCode": "090394",
+            "institutionName": "AMAC MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Cyberspace Limited",
+            "short_code": "110014",
+            "bank_code": "110014",
+            "institutionCode": "110014",
+            "institutionName": "Cyberspace Limited"
+        },
+        {
+            "bank_name": "Zwallet",
+            "short_code": "100034",
+            "bank_code": "100034",
+            "institutionCode": "100034",
+            "institutionName": "Zwallet"
+        },
+        {
+            "bank_name": "Shepherd Trust Microfinance Bank",
+            "short_code": "090401",
+            "bank_code": "090401",
+            "institutionCode": "090401",
+            "institutionName": "Shepherd Trust Microfinance Bank"
+        },
+        {
+            "bank_name": "HopePSB",
+            "short_code": "120002",
+            "bank_code": "120002",
+            "institutionCode": "120002",
+            "institutionName": "HopePSB"
+        },
+        {
+            "bank_name": "DOJE Microfinance Bank Limited",
+            "short_code": "090404",
+            "bank_code": "090404",
+            "institutionCode": "090404",
+            "institutionName": "DOJE Microfinance Bank Limited"
+        },
+        {
+            "bank_name": "MONIEPOINT MICROFINANCE BANK",
+            "short_code": "090405",
+            "bank_code": "090405",
+            "institutionCode": "090405",
+            "institutionName": "MONIEPOINT MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Business Support Microfinance Bank",
+            "short_code": "090406",
+            "bank_code": "090406",
+            "institutionCode": "090406",
+            "institutionName": "Business Support Microfinance Bank"
+        },
+        {
+            "bank_name": "Maritime Microfinance Bank",
+            "short_code": "090410",
+            "bank_code": "090410",
+            "institutionCode": "090410",
+            "institutionName": "Maritime Microfinance Bank"
+        },
+        {
+            "bank_name": "GMB Microfinance Bank",
+            "short_code": "090408",
+            "bank_code": "090408",
+            "institutionCode": "090408",
+            "institutionName": "GMB Microfinance Bank"
+        },
+        {
+            "bank_name": "FCMB MFB",
+            "short_code": "090409",
+            "bank_code": "090409",
+            "institutionCode": "090409",
+            "institutionName": "FCMB MFB"
+        },
+        {
+            "bank_name": "M36",
+            "short_code": "100035",
+            "bank_code": "100035",
+            "institutionCode": "100035",
+            "institutionName": "M36"
+        },
+        {
+            "bank_name": "FAST Microfinance Bank",
+            "short_code": "090179",
+            "bank_code": "090179",
+            "institutionCode": "090179",
+            "institutionName": "FAST Microfinance Bank"
+        },
+        {
+            "bank_name": "GiGinya Microfinance Bank",
+            "short_code": "090411",
+            "bank_code": "090411",
+            "institutionCode": "090411",
+            "institutionName": "GiGinya Microfinance Bank"
+        },
+        {
+            "bank_name": "Imowo Microfinance Bank",
+            "short_code": "090417",
+            "bank_code": "090417",
+            "institutionCode": "090417",
+            "institutionName": "Imowo Microfinance Bank"
+        },
+        {
+            "bank_name": "Calabar Microfinance Bank",
+            "short_code": "090415",
+            "bank_code": "090415",
+            "institutionCode": "090415",
+            "institutionName": "Calabar Microfinance Bank"
+        },
+        {
+            "bank_name": "Chibueze Microfinance Bank",
+            "short_code": "090416",
+            "bank_code": "090416",
+            "institutionCode": "090416",
+            "institutionName": "Chibueze Microfinance Bank"
+        },
+        {
+            "bank_name": "COOP Mortgage  Bank",
+            "short_code": "070021",
+            "bank_code": "070021",
+            "institutionCode": "070021",
+            "institutionName": "COOP Mortgage  Bank"
+        },
+        {
+            "bank_name": "Preeminent Microfinance Bank",
+            "short_code": "090412",
+            "bank_code": "090412",
+            "institutionCode": "090412",
+            "institutionName": "Preeminent Microfinance Bank"
+        },
+        {
+            "bank_name": "CHANELLE MICROFINANCE  BANK",
+            "short_code": "090397",
+            "bank_code": "090397",
+            "institutionCode": "090397",
+            "institutionName": "CHANELLE MICROFINANCE  BANK"
+        },
+        {
+            "bank_name": "Peace Microfinance Bank",
+            "short_code": "090402",
+            "bank_code": "090402",
+            "institutionCode": "090402",
+            "institutionName": "Peace Microfinance Bank"
+        },
+        {
+            "bank_name": "Landgold  Microfinance Bank",
+            "short_code": "090422",
+            "bank_code": "090422",
+            "institutionCode": "090422",
+            "institutionName": "Landgold  Microfinance Bank"
+        },
+        {
+            "bank_name": "Sunbeam Microfinance Bank",
+            "short_code": "090302",
+            "bank_code": "090302",
+            "institutionCode": "090302",
+            "institutionName": "Sunbeam Microfinance Bank"
+        },
+        {
+            "bank_name": "LETSHEGO MICROFINANCE BANK",
+            "short_code": "090420",
+            "bank_code": "090420",
+            "institutionCode": "090420",
+            "institutionName": "LETSHEGO MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Benysta  Microfinance Bank",
+            "short_code": "090413",
+            "bank_code": "090413",
+            "institutionCode": "090413",
+            "institutionName": "Benysta  Microfinance Bank"
+        },
+        {
+            "bank_name": "Banex Microfinance Bank",
+            "short_code": "090425",
+            "bank_code": "090425",
+            "institutionCode": "090425",
+            "institutionName": "Banex Microfinance Bank"
+        },
+        {
+            "bank_name": "Abucoop  Microfinance Bank",
+            "short_code": "090424",
+            "bank_code": "090424",
+            "institutionCode": "090424",
+            "institutionName": "Abucoop  Microfinance Bank"
+        },
+        {
+            "bank_name": "Izon  Microfinance Bank",
+            "short_code": "090421",
+            "bank_code": "090421",
+            "institutionCode": "090421",
+            "institutionName": "Izon  Microfinance Bank"
+        },
+        {
+            "bank_name": "Tangerine Money",
+            "short_code": "090426",
+            "bank_code": "090426",
+            "institutionCode": "090426",
+            "institutionName": "Tangerine Money"
+        },
+        {
+            "bank_name": "Bluewhales  Microfinance Bank",
+            "short_code": "090431",
+            "bank_code": "090431",
+            "institutionCode": "090431",
+            "institutionName": "Bluewhales  Microfinance Bank"
+        },
+        {
+            "bank_name": "Highland Microfinance Bank",
+            "short_code": "090418",
+            "bank_code": "090418",
+            "institutionCode": "090418",
+            "institutionName": "Highland Microfinance Bank"
+        },
+        {
+            "bank_name": "Ilora Microfinance Bank",
+            "short_code": "090430",
+            "bank_code": "090430",
+            "institutionCode": "090430",
+            "institutionName": "Ilora Microfinance Bank"
+        },
+        {
+            "bank_name": "WinView Microfinance Bank",
+            "short_code": "090419",
+            "bank_code": "090419",
+            "institutionCode": "090419",
+            "institutionName": "WinView Microfinance Bank"
+        },
+        {
+            "bank_name": "Ishie  Microfinance Bank",
+            "short_code": "090428",
+            "bank_code": "090428",
+            "institutionCode": "090428",
+            "institutionName": "Ishie  Microfinance Bank"
+        },
+        {
+            "bank_name": "Mautech  Microfinance Bank",
+            "short_code": "090423",
+            "bank_code": "090423",
+            "institutionCode": "090423",
+            "institutionName": "Mautech  Microfinance Bank"
+        },
+        {
+            "bank_name": "EBSU Microfinance Bank",
+            "short_code": "090427",
+            "bank_code": "090427",
+            "institutionCode": "090427",
+            "institutionName": "EBSU Microfinance Bank"
+        },
+        {
+            "bank_name": "Rigo Microfinance Bank",
+            "short_code": "090433",
+            "bank_code": "090433",
+            "institutionCode": "090433",
+            "institutionName": "Rigo Microfinance Bank"
+        },
+        {
+            "bank_name": "Futminna Microfinance Bank",
+            "short_code": "090438",
+            "bank_code": "090438",
+            "institutionCode": "090438",
+            "institutionName": "Futminna Microfinance Bank"
+        },
+        {
+            "bank_name": "Oakland Microfinance Bank",
+            "short_code": "090437",
+            "bank_code": "090437",
+            "institutionCode": "090437",
+            "institutionName": "Oakland Microfinance Bank"
+        },
+        {
+            "bank_name": "Links  Microfinance Bank",
+            "short_code": "090435",
+            "bank_code": "090435",
+            "institutionCode": "090435",
+            "institutionName": "Links  Microfinance Bank"
+        },
+        {
+            "bank_name": "Memphis Microfinance Bank",
+            "short_code": "090432",
+            "bank_code": "090432",
+            "institutionCode": "090432",
+            "institutionName": "Memphis Microfinance Bank"
+        },
+        {
+            "bank_name": "STB Mortgage Bank",
+            "short_code": "070022",
+            "bank_code": "070022",
+            "institutionCode": "070022",
+            "institutionName": "STB Mortgage Bank"
+        },
+        {
+            "bank_name": "Spectrum Microfinance Bank",
+            "short_code": "090436",
+            "bank_code": "090436",
+            "institutionCode": "090436",
+            "institutionName": "Spectrum Microfinance Bank"
+        },
+        {
+            "bank_name": "Illorin  Microfinance Bank",
+            "short_code": "090350",
+            "bank_code": "090350",
+            "institutionCode": "090350",
+            "institutionName": "Illorin  Microfinance Bank"
+        },
+        {
+            "bank_name": "IBETO  Microfinance Bank",
+            "short_code": "090439",
+            "bank_code": "090439",
+            "institutionCode": "090439",
+            "institutionName": "IBETO  Microfinance Bank"
+        },
+        {
+            "bank_name": "Insight Microfinance Bank",
+            "short_code": "090434",
+            "bank_code": "090434",
+            "institutionCode": "090434",
+            "institutionName": "Insight Microfinance Bank"
+        },
+        {
+            "bank_name": "Giwa Microfinance Bank",
+            "short_code": "090441",
+            "bank_code": "090441",
+            "institutionCode": "090441",
+            "institutionName": "Giwa Microfinance Bank"
+        },
+        {
+            "bank_name": "Bonghe  Microfinance Bank",
+            "short_code": "090319",
+            "bank_code": "090319",
+            "institutionCode": "090319",
+            "institutionName": "Bonghe  Microfinance Bank"
+        },
+        {
+            "bank_name": "Fame  Microfinance Bank",
+            "short_code": "090330",
+            "bank_code": "090330",
+            "institutionCode": "090330",
+            "institutionName": "Fame  Microfinance Bank"
+        },
+        {
+            "bank_name": "Rima Microfinance Bank",
+            "short_code": "090443",
+            "bank_code": "090443",
+            "institutionCode": "090443",
+            "institutionName": "Rima Microfinance Bank"
+        },
+        {
+            "bank_name": "CRUTECH MICROFINANCE  BANK",
+            "short_code": "090414",
+            "bank_code": "090414",
+            "institutionCode": "090414",
+            "institutionName": "CRUTECH MICROFINANCE  BANK"
+        },
+        {
+            "bank_name": "Unilorin Microfinance Bank",
+            "short_code": "090341",
+            "bank_code": "090341",
+            "institutionCode": "090341",
+            "institutionName": "Unilorin Microfinance Bank"
+        },
+        {
+            "bank_name": "Bonghe Microfinance Bank",
+            "short_code": "090319",
+            "bank_code": "090319",
+            "institutionCode": "090319",
+            "institutionName": "Bonghe Microfinance Bank"
+        },
+        {
+            "bank_name": "Support Microfinance Bank",
+            "short_code": "090446",
+            "bank_code": "090446",
+            "institutionCode": "090446",
+            "institutionName": "Support Microfinance Bank"
+        },
+        {
+            "bank_name": "Moyofade MF Bank",
+            "short_code": "090448",
+            "bank_code": "090448",
+            "institutionCode": "090448",
+            "institutionName": "Moyofade MF Bank"
+        },
+        {
+            "bank_name": "Capstone MF Bank",
+            "short_code": "090445",
+            "bank_code": "090445",
+            "institutionCode": "090445",
+            "institutionName": "Capstone MF Bank"
+        },
+        {
+            "bank_name": "BOI MF Bank",
+            "short_code": "090444",
+            "bank_code": "090444",
+            "institutionCode": "090444",
+            "institutionName": "BOI MF Bank"
+        },
+        {
+            "bank_name": "Greenwich Merchant Bank",
+            "short_code": "060004",
+            "bank_code": "060004",
+            "institutionCode": "060004",
+            "institutionName": "Greenwich Merchant Bank"
+        },
+        {
+            "bank_name": "Stockcorp Microfinance Bank",
+            "short_code": "090340",
+            "bank_code": "090340",
+            "institutionCode": "090340",
+            "institutionName": "Stockcorp Microfinance Bank"
+        },
+        {
+            "bank_name": "Grant MF Bank",
+            "short_code": "090335",
+            "bank_code": "090335",
+            "institutionCode": "090335",
+            "institutionName": "Grant MF Bank"
+        },
+        {
+            "bank_name": "ATBU MF Bank",
+            "short_code": "090451",
+            "bank_code": "090451",
+            "institutionCode": "090451",
+            "institutionName": "ATBU MF Bank"
+        },
+        {
+            "bank_name": "REX Microfinance Bank",
+            "short_code": "090449",
+            "bank_code": "090449",
+            "institutionCode": "090449",
+            "institutionName": "REX Microfinance Bank"
+        },
+        {
+            "bank_name": "Kwasu MF Bank",
+            "short_code": "090450",
+            "bank_code": "090450",
+            "institutionCode": "090450",
+            "institutionName": "Kwasu MF Bank"
+        },
+        {
+            "bank_name": "Parkway MFB",
+            "short_code": "090390",
+            "bank_code": "090390",
+            "institutionCode": "090390",
+            "institutionName": "Parkway MFB"
+        },
+        {
+            "bank_name": "Uzondu MF Bank",
+            "short_code": "090453",
+            "bank_code": "090453",
+            "institutionCode": "090453",
+            "institutionName": "Uzondu MF Bank"
+        },
+        {
+            "bank_name": "Cherish Microfinance Bank",
+            "short_code": "090440",
+            "bank_code": "090440",
+            "institutionCode": "090440",
+            "institutionName": "Cherish Microfinance Bank"
+        },
+        {
+            "bank_name": "Ospoly Microfinance Bank",
+            "short_code": "090456",
+            "bank_code": "090456",
+            "institutionCode": "090456",
+            "institutionName": "Ospoly Microfinance Bank"
+        },
+        {
+            "bank_name": "Unilag  Microfinance Bank",
+            "short_code": "090452",
+            "bank_code": "090452",
+            "institutionCode": "090452",
+            "institutionName": "Unilag  Microfinance Bank"
+        },
+        {
+            "bank_name": "Borstal Microfinance Bank",
+            "short_code": "090454",
+            "bank_code": "090454",
+            "institutionCode": "090454",
+            "institutionName": "Borstal Microfinance Bank"
+        },
+        {
+            "bank_name": "Balogun Fulani  Microfinance Bank",
+            "short_code": "090181",
+            "bank_code": "090181",
+            "institutionCode": "090181",
+            "institutionName": "Balogun Fulani  Microfinance Bank"
+        },
+        {
+            "bank_name": "Lotus Bank",
+            "short_code": "000029",
+            "bank_code": "000029",
+            "institutionCode": "000029",
+            "institutionName": "Lotus Bank"
+        },
+        {
+            "bank_name": "Parallex Bank",
+            "short_code": "000030",
+            "bank_code": "000030",
+            "institutionCode": "000030",
+            "institutionName": "Parallex Bank"
+        },
+        {
+            "bank_name": " Safegate Microfinance Bank",
+            "short_code": "090485",
+            "bank_code": "090485",
+            "institutionCode": "090485",
+            "institutionName": " Safegate Microfinance Bank"
+        },
+        {
+            "bank_name": "OLUYOLE MICROFINANCE BANK",
+            "short_code": "090460",
+            "bank_code": "090460",
+            "institutionCode": "090460",
+            "institutionName": "OLUYOLE MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "UNIBADAN Microfinance Bank",
+            "short_code": "090461",
+            "bank_code": "090461",
+            "institutionCode": "090461",
+            "institutionName": "UNIBADAN Microfinance Bank"
+        },
+        {
+            "bank_name": "Nice  Microfinance Bank",
+            "short_code": "090459",
+            "bank_code": "090459",
+            "institutionCode": "090459",
+            "institutionName": "Nice  Microfinance Bank"
+        },
+        {
+            "bank_name": "CrossRiver Microfinance Bank",
+            "short_code": "090429",
+            "bank_code": "090429",
+            "institutionCode": "090429",
+            "institutionName": "CrossRiver Microfinance Bank"
+        },
+        {
+            "bank_name": "Monarch Microfinance Bank",
+            "short_code": "090462",
+            "bank_code": "090462",
+            "institutionCode": "090462",
+            "institutionName": "Monarch Microfinance Bank"
+        },
+        {
+            "bank_name": "Unimaid Microfinance Bank",
+            "short_code": "090464",
+            "bank_code": "090464",
+            "institutionCode": "090464",
+            "institutionName": "Unimaid Microfinance Bank"
+        },
+        {
+            "bank_name": "Rehoboth Microfinance Bank",
+            "short_code": "090463",
+            "bank_code": "090463",
+            "institutionCode": "090463",
+            "institutionName": "Rehoboth Microfinance Bank"
+        },
+        {
+            "bank_name": "CoalCamp Microfinance Bank",
+            "short_code": "090254",
+            "bank_code": "090254",
+            "institutionCode": "090254",
+            "institutionName": "CoalCamp Microfinance Bank"
+        },
+        {
+            "bank_name": "SafeHaven Microfinance Bank",
+            "short_code": "090286",
+            "bank_code": "090286",
+            "institutionCode": "090286",
+            "institutionName": "SafeHaven Microfinance Bank"
+        },
+        {
+            "bank_name": "UniUyo Microfinance Bank",
+            "short_code": "090338",
+            "bank_code": "090338",
+            "institutionCode": "090338",
+            "institutionName": "UniUyo Microfinance Bank"
+        },
+        {
+            "bank_name": "YCT Microfinance Bank",
+            "short_code": "090466",
+            "bank_code": "090466",
+            "institutionCode": "090466",
+            "institutionName": "YCT Microfinance Bank"
+        },
+        {
+            "bank_name": "Standard MFB",
+            "short_code": "090182",
+            "bank_code": "090182",
+            "institutionCode": "090182",
+            "institutionName": "Standard MFB"
+        },
+        {
+            "bank_name": "Interswitch Financial Inclusion Services (IFIS)",
+            "short_code": "110010",
+            "bank_code": "110010",
+            "institutionCode": "110010",
+            "institutionName": "Interswitch Financial Inclusion Services (IFIS)"
+        },
+        {
+            "bank_name": "Maintrust MFB",
+            "short_code": "090465",
+            "bank_code": "090465",
+            "institutionCode": "090465",
+            "institutionName": "Maintrust MFB"
+        },
+        {
+            "bank_name": "Good Neighbours Microfinance Bank",
+            "short_code": "090467",
+            "bank_code": "090467",
+            "institutionCode": "090467",
+            "institutionName": "Good Neighbours Microfinance Bank"
+        },
+        {
+            "bank_name": "Olofin Owena Microfinance Bank",
+            "short_code": "090468",
+            "bank_code": "090468",
+            "institutionCode": "090468",
+            "institutionName": "Olofin Owena Microfinance Bank"
+        },
+        {
+            "bank_name": "OLUCHUKWU MICROFINANCE BANK",
+            "short_code": "090471",
+            "bank_code": "090471",
+            "institutionCode": "090471",
+            "institutionName": "OLUCHUKWU MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "ASSETS MICROFINANCE BANK",
+            "short_code": "090473",
+            "bank_code": "090473",
+            "institutionCode": "090473",
+            "institutionName": "ASSETS MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "CARETAKER MICROFINANCE BANK",
+            "short_code": "090472",
+            "bank_code": "090472",
+            "institutionCode": "090472",
+            "institutionName": "CARETAKER MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "CROWDFORCE",
+            "short_code": "110017",
+            "bank_code": "110017",
+            "institutionCode": "110017",
+            "institutionName": "CROWDFORCE"
+        },
+        {
+            "bank_name": "Verdant Microfinance Bank",
+            "short_code": "090474",
+            "bank_code": "090474",
+            "institutionCode": "090474",
+            "institutionName": "Verdant Microfinance Bank"
+        },
+        {
+            "bank_name": "Vas2nets Limited",
+            "short_code": "110015",
+            "bank_code": "110015",
+            "institutionCode": "110015",
+            "institutionName": "Vas2nets Limited"
+        },
+        {
+            "bank_name": "Giant Stride MFB",
+            "short_code": "090475",
+            "bank_code": "090475",
+            "institutionCode": "090475",
+            "institutionName": "Giant Stride MFB"
+        },
+        {
+            "bank_name": "Anchorage MFB",
+            "short_code": "090476",
+            "bank_code": "090476",
+            "institutionCode": "090476",
+            "institutionName": "Anchorage MFB"
+        },
+        {
+            "bank_name": "DOT MFB",
+            "short_code": "090470",
+            "bank_code": "090470",
+            "institutionCode": "090470",
+            "institutionName": "DOT MFB"
+        },
+        {
+            "bank_name": "Light Microfinance Bank",
+            "short_code": "090477",
+            "bank_code": "090477",
+            "institutionCode": "090477",
+            "institutionName": "Light Microfinance Bank"
+        },
+        {
+            "bank_name": "Avuenegbe MFB",
+            "short_code": "090478",
+            "bank_code": "090478",
+            "institutionCode": "090478",
+            "institutionName": "Avuenegbe MFB"
+        },
+        {
+            "bank_name": "Microsystems Investment and Development Limited",
+            "short_code": "110018",
+            "bank_code": "110018",
+            "institutionCode": "110018",
+            "institutionName": "Microsystems Investment and Development Limited"
+        },
+        {
+            "bank_name": "NIBSSUSSD PAYMENTS",
+            "short_code": "110019",
+            "bank_code": "110019",
+            "institutionCode": "110019",
+            "institutionName": "NIBSSUSSD PAYMENTS"
+        },
+        {
+            "bank_name": "FEDETH MFB",
+            "short_code": "090482",
+            "bank_code": "090482",
+            "institutionCode": "090482",
+            "institutionName": "FEDETH MFB"
+        },
+        {
+            "bank_name": "PRISCO MFB",
+            "short_code": "090481",
+            "bank_code": "090481",
+            "institutionCode": "090481",
+            "institutionName": "PRISCO MFB"
+        },
+        {
+            "bank_name": "Kolomoni Microfinance Bank Ltd",
+            "short_code": "090480",
+            "bank_code": "090480",
+            "institutionCode": "090480",
+            "institutionName": "Kolomoni Microfinance Bank Ltd"
+        },
+        {
+            "bank_name": "ADA MFB",
+            "short_code": "090483",
+            "bank_code": "090483",
+            "institutionCode": "090483",
+            "institutionName": "ADA MFB"
+        },
+        {
+            "bank_name": "Aniocha MFB",
+            "short_code": "090469",
+            "bank_code": "090469",
+            "institutionCode": "090469",
+            "institutionName": "Aniocha MFB"
+        },
+        {
+            "bank_name": "Citizen Trust Microfinance Bank Ltd",
+            "short_code": "090343",
+            "bank_code": "090343",
+            "institutionCode": "090343",
+            "institutionName": "Citizen Trust Microfinance Bank Ltd"
+        },
+        {
+            "bank_name": "GARKI MFB",
+            "short_code": "090484",
+            "bank_code": "090484",
+            "institutionCode": "090484",
+            "institutionName": "GARKI MFB"
+        },
+        {
+            "bank_name": "First Heritage MFB",
+            "short_code": "090479",
+            "bank_code": "090479",
+            "institutionCode": "090479",
+            "institutionName": "First Heritage MFB"
+        },
+        {
+            "bank_name": "Fortress Microfinance Bank",
+            "short_code": "090486",
+            "bank_code": "090486",
+            "institutionCode": "090486",
+            "institutionName": "Fortress Microfinance Bank"
+        },
+        {
+            "bank_name": "Kingdom College  Microfinance Bank",
+            "short_code": "090487",
+            "bank_code": "090487",
+            "institutionCode": "090487",
+            "institutionName": "Kingdom College  Microfinance Bank"
+        },
+        {
+            "bank_name": "Alvana MFB",
+            "short_code": "090489",
+            "bank_code": "090489",
+            "institutionCode": "090489",
+            "institutionName": "Alvana MFB"
+        },
+        {
+            "bank_name": "Chukwunenye  Microfinance Bank",
+            "short_code": "090490",
+            "bank_code": "090490",
+            "institutionCode": "090490",
+            "institutionName": "Chukwunenye  Microfinance Bank"
+        },
+        {
+            "bank_name": "Oraukwu Microfinance Bank",
+            "short_code": "090492",
+            "bank_code": "090492",
+            "institutionCode": "090492",
+            "institutionName": "Oraukwu Microfinance Bank"
+        },
+        {
+            "bank_name": "Nsuk Microfinance Bank",
+            "short_code": "090491",
+            "bank_code": "090491",
+            "institutionCode": "090491",
+            "institutionName": "Nsuk Microfinance Bank"
+        },
+        {
+            "bank_name": "Boji Boji Microfinance Bank",
+            "short_code": "090494",
+            "bank_code": "090494",
+            "institutionCode": "090494",
+            "institutionName": "Boji Boji Microfinance Bank"
+        },
+        {
+            "bank_name": "Iperu Microfinance Bank",
+            "short_code": "090493",
+            "bank_code": "090493",
+            "institutionCode": "090493",
+            "institutionName": "Iperu Microfinance Bank"
+        },
+        {
+            "bank_name": "TajWallet",
+            "short_code": "080002",
+            "bank_code": "080002",
+            "institutionCode": "080002",
+            "institutionName": "TajWallet"
+        },
+        {
+            "bank_name": "Goodnews Microfinance Bank",
+            "short_code": "090495",
+            "bank_code": "090495",
+            "institutionCode": "090495",
+            "institutionName": "Goodnews Microfinance Bank"
+        },
+        {
+            "bank_name": "Jessefield  Microfinance Bank",
+            "short_code": "090352",
+            "bank_code": "090352",
+            "institutionCode": "090352",
+            "institutionName": "Jessefield  Microfinance Bank"
+        },
+        {
+            "bank_name": "Pristine Divitis Microfinance bank",
+            "short_code": "090499",
+            "bank_code": "090499",
+            "institutionCode": "090499",
+            "institutionName": "Pristine Divitis Microfinance bank"
+        },
+        {
+            "bank_name": "Catland  Microfinance bank",
+            "short_code": "090498",
+            "bank_code": "090498",
+            "institutionCode": "090498",
+            "institutionName": "Catland  Microfinance bank"
+        },
+        {
+            "bank_name": "Randalpha Microfinance bank",
+            "short_code": "090496",
+            "bank_code": "090496",
+            "institutionCode": "090496",
+            "institutionName": "Randalpha Microfinance bank"
+        },
+        {
+            "bank_name": "Gwong Microfinance bank",
+            "short_code": "090500",
+            "bank_code": "090500",
+            "institutionCode": "090500",
+            "institutionName": "Gwong Microfinance bank"
+        },
+        {
+            "bank_name": "Shalom Microfinance Bank",
+            "short_code": "090502",
+            "bank_code": "090502",
+            "institutionCode": "090502",
+            "institutionName": "Shalom Microfinance Bank"
+        },
+        {
+            "bank_name": "Delta Trust Mortgage bank",
+            "short_code": "070023",
+            "bank_code": "070023",
+            "institutionCode": "070023",
+            "institutionName": "Delta Trust Mortgage bank"
+        },
+        {
+            "bank_name": "Projects Microfinance Bank",
+            "short_code": "090503",
+            "bank_code": "090503",
+            "institutionCode": "090503",
+            "institutionName": "Projects Microfinance Bank"
+        },
+        {
+            "bank_name": "Nigeria Prisons Microfinance bank",
+            "short_code": "090505",
+            "bank_code": "090505",
+            "institutionCode": "090505",
+            "institutionName": "Nigeria Prisons Microfinance bank"
+        },
+        {
+            "bank_name": "Zikora Microfinance bank",
+            "short_code": "090504",
+            "bank_code": "090504",
+            "institutionCode": "090504",
+            "institutionName": "Zikora Microfinance bank"
+        },
+        {
+            "bank_name": "Palmcoast Microfinance bank",
+            "short_code": "090497",
+            "bank_code": "090497",
+            "institutionCode": "090497",
+            "institutionName": "Palmcoast Microfinance bank"
+        },
+        {
+            "bank_name": "Solid Allianze MFB",
+            "short_code": "090506",
+            "bank_code": "090506",
+            "institutionCode": "090506",
+            "institutionName": "Solid Allianze MFB"
+        },
+        {
+            "bank_name": "FIMS MFB",
+            "short_code": "090507",
+            "bank_code": "090507",
+            "institutionCode": "090507",
+            "institutionName": "FIMS MFB"
+        },
+        {
+            "bank_name": "CAPITALMETRIQ SWIFT MICROFINANCE BANK",
+            "short_code": "090509",
+            "bank_code": "090509",
+            "institutionCode": "090509",
+            "institutionName": "CAPITALMETRIQ SWIFT MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Umunnachi Microfinance Bank",
+            "short_code": "090510",
+            "bank_code": "090510",
+            "institutionCode": "090510",
+            "institutionName": "Umunnachi Microfinance Bank"
+        },
+        {
+            "bank_name": "Cloverleaf MFB",
+            "short_code": "090511",
+            "bank_code": "090511",
+            "institutionCode": "090511",
+            "institutionName": "Cloverleaf MFB"
+        },
+        {
+            "bank_name": "KEGOW(CHAMSMOBILE)",
+            "short_code": "100036",
+            "bank_code": "100036",
+            "institutionCode": "100036",
+            "institutionName": "KEGOW(CHAMSMOBILE)"
+        },
+        {
+            "bank_name": "BUBAYERO Microfinance Bank",
+            "short_code": "090512",
+            "bank_code": "090512",
+            "institutionCode": "090512",
+            "institutionName": "BUBAYERO Microfinance Bank"
+        },
+        {
+            "bank_name": "SEAP Microfinance Bank",
+            "short_code": "090513",
+            "bank_code": "090513",
+            "institutionCode": "090513",
+            "institutionName": "SEAP Microfinance Bank"
+        },
+        {
+            "bank_name": "Premium Trust bank",
+            "short_code": "000031",
+            "bank_code": "000031",
+            "institutionCode": "000031",
+            "institutionName": "Premium Trust bank"
+        },
+        {
+            "bank_name": "MoMo PSB",
+            "short_code": "120003",
+            "bank_code": "120003",
+            "institutionCode": "120003",
+            "institutionName": "MoMo PSB"
+        },
+        {
+            "bank_name": "Umuchinemere Procredit Microfinance Bank",
+            "short_code": "090514",
+            "bank_code": "090514",
+            "institutionCode": "090514",
+            "institutionName": "Umuchinemere Procredit Microfinance Bank"
+        },
+        {
+            "bank_name": "Uhuru Microfinance bank",
+            "short_code": "090517",
+            "bank_code": "090517",
+            "institutionCode": "090517",
+            "institutionName": "Uhuru Microfinance bank"
+        },
+        {
+            "bank_name": "HomeBase Mortgage",
+            "short_code": "070024",
+            "bank_code": "070024",
+            "institutionCode": "070024",
+            "institutionName": "HomeBase Mortgage"
+        },
+        {
+            "bank_name": "Rima Growth pathway Microfinance Bank",
+            "short_code": "090515",
+            "bank_code": "090515",
+            "institutionCode": "090515",
+            "institutionName": "Rima Growth pathway Microfinance Bank"
+        },
+        {
+            "bank_name": "SmartCash Payment Service Bank",
+            "short_code": "120004",
+            "bank_code": "120004",
+            "institutionCode": "120004",
+            "institutionName": "SmartCash Payment Service Bank"
+        },
+        {
+            "bank_name": "Afemai Microfinance Bank",
+            "short_code": "090518",
+            "bank_code": "090518",
+            "institutionCode": "090518",
+            "institutionName": "Afemai Microfinance Bank"
+        },
+        {
+            "bank_name": "Money Master PSB",
+            "short_code": "120005",
+            "bank_code": "120005",
+            "institutionCode": "120005",
+            "institutionName": "Money Master PSB"
+        },
+        {
+            "bank_name": "Ibom fadama Microfinance Bank",
+            "short_code": "090519",
+            "bank_code": "090519",
+            "institutionCode": "090519",
+            "institutionName": "Ibom fadama Microfinance Bank"
+        },
+        {
+            "bank_name": "Resident Fintech Limited",
+            "short_code": "110024",
+            "bank_code": "110024",
+            "institutionCode": "110024",
+            "institutionName": "Resident Fintech Limited"
+        },
+        {
+            "bank_name": "NetApps Technology Limited",
+            "short_code": "110025",
+            "bank_code": "110025",
+            "institutionCode": "110025",
+            "institutionName": "NetApps Technology Limited"
+        },
+        {
+            "bank_name": "KORAPAY",
+            "short_code": "110022",
+            "bank_code": "110022",
+            "institutionCode": "110022",
+            "institutionName": "KORAPAY"
+        },
+        {
+            "bank_name": "Capricorn Digital",
+            "short_code": "110023",
+            "bank_code": "110023",
+            "institutionCode": "110023",
+            "institutionName": "Capricorn Digital"
+        },
+        {
+            "bank_name": "Boromu Microfinance bank",
+            "short_code": "090501",
+            "bank_code": "090501",
+            "institutionCode": "090501",
+            "institutionName": "Boromu Microfinance bank"
+        },
+        {
+            "bank_name": "IC-GLOBAL Microfinance bank",
+            "short_code": "090520",
+            "bank_code": "090520",
+            "institutionCode": "090520",
+            "institutionName": "IC-GLOBAL Microfinance bank"
+        },
+        {
+            "bank_name": "Solidrock Microfinance bank",
+            "short_code": "090524",
+            "bank_code": "090524",
+            "institutionCode": "090524",
+            "institutionName": "Solidrock Microfinance bank"
+        },
+        {
+            "bank_name": "Triple A Microfinance bank",
+            "short_code": "090525",
+            "bank_code": "090525",
+            "institutionCode": "090525",
+            "institutionName": "Triple A Microfinance bank"
+        },
+        {
+            "bank_name": "Chase Microfinance bank",
+            "short_code": "090523",
+            "bank_code": "090523",
+            "institutionCode": "090523",
+            "institutionName": "Chase Microfinance bank"
+        },
+        {
+            "bank_name": "Foresight Microfinance bank",
+            "short_code": "090521",
+            "bank_code": "090521",
+            "institutionCode": "090521",
+            "institutionName": "Foresight Microfinance bank"
+        },
+        {
+            "bank_name": "Numo Microfinance bank",
+            "short_code": "090516",
+            "bank_code": "090516",
+            "institutionCode": "090516",
+            "institutionName": "Numo Microfinance bank"
+        },
+        {
+            "bank_name": "Borno Renaissance Microfinance bank",
+            "short_code": "090508",
+            "bank_code": "090508",
+            "institutionCode": "090508",
+            "institutionName": "Borno Renaissance Microfinance bank"
+        },
+        {
+            "bank_name": "Bankly Microfinance bank",
+            "short_code": "090529",
+            "bank_code": "090529",
+            "institutionCode": "090529",
+            "institutionName": "Bankly Microfinance bank"
+        },
+        {
+            "bank_name": "SPAY business",
+            "short_code": "110026",
+            "bank_code": "110026",
+            "institutionCode": "110026",
+            "institutionName": "SPAY business"
+        },
+        {
+            "bank_name": "Yello Digital financial services",
+            "short_code": "110027",
+            "bank_code": "110027",
+            "institutionCode": "110027",
+            "institutionName": "Yello Digital financial services"
+        },
+        {
+            "bank_name": "Ojokoro MFB",
+            "short_code": "090527",
+            "bank_code": "090527",
+            "institutionCode": "090527",
+            "institutionName": "Ojokoro MFB"
+        },
+        {
+            "bank_name": "Nasarawa Microfinance bank",
+            "short_code": "090349",
+            "bank_code": "090349",
+            "institutionCode": "090349",
+            "institutionName": "Nasarawa Microfinance bank"
+        },
+        {
+            "bank_name": "Crescent Microfinance bank",
+            "short_code": "090526",
+            "bank_code": "090526",
+            "institutionCode": "090526",
+            "institutionName": "Crescent Microfinance bank"
+        },
+        {
+            "bank_name": "FEWCHORE FINANCE COMPANY LIMITED",
+            "short_code": "050002",
+            "bank_code": "050002",
+            "institutionCode": "050002",
+            "institutionName": "FEWCHORE FINANCE COMPANY LIMITED"
+        },
+        {
+            "bank_name": "Isuofia MFB",
+            "short_code": "090353",
+            "bank_code": "090353",
+            "institutionCode": "090353",
+            "institutionName": "Isuofia MFB"
+        },
+        {
+            "bank_name": "Aku MFB",
+            "short_code": "090531",
+            "bank_code": "090531",
+            "institutionCode": "090531",
+            "institutionName": "Aku MFB"
+        },
+        {
+            "bank_name": "Akwa savings & Loans Limited",
+            "short_code": "070025",
+            "bank_code": "070025",
+            "institutionCode": "070025",
+            "institutionName": "Akwa savings & Loans Limited"
+        },
+        {
+            "bank_name": "Nomba financial services Limited",
+            "short_code": "110028",
+            "bank_code": "110028",
+            "institutionCode": "110028",
+            "institutionName": "Nomba financial services Limited"
+        },
+        {
+            "bank_name": "Ibu-Aje Microfinance bank",
+            "short_code": "090488",
+            "bank_code": "090488",
+            "institutionCode": "090488",
+            "institutionName": "Ibu-Aje Microfinance bank"
+        },
+        {
+            "bank_name": "Nkpolu-UST Microfinance Bank",
+            "short_code": "090535",
+            "bank_code": "090535",
+            "institutionCode": "090535",
+            "institutionName": "Nkpolu-UST Microfinance Bank"
+        },
+        {
+            "bank_name": "Woven Finance",
+            "short_code": "110029",
+            "bank_code": "110029",
+            "institutionCode": "110029",
+            "institutionName": "Woven Finance"
+        },
+        {
+            "bank_name": "Aramoko Microfinance Bank",
+            "short_code": "090307",
+            "bank_code": "090307",
+            "institutionCode": "090307",
+            "institutionName": "Aramoko Microfinance Bank"
+        },
+        {
+            "bank_name": "Ikoyi-Osun Microfinance Bank",
+            "short_code": "090536",
+            "bank_code": "090536",
+            "institutionCode": "090536",
+            "institutionName": "Ikoyi-Osun Microfinance Bank"
+        },
+        {
+            "bank_name": "Mgbidi Microfinance Bank",
+            "short_code": "090528",
+            "bank_code": "090528",
+            "institutionCode": "090528",
+            "institutionName": "Mgbidi Microfinance Bank"
+        },
+        {
+            "bank_name": "Blueprint Investments Microfinance Bank",
+            "short_code": "090538",
+            "bank_code": "090538",
+            "institutionCode": "090538",
+            "institutionName": "Blueprint Investments Microfinance Bank"
+        },
+        {
+            "bank_name": "Bud infrastructure Limited",
+            "short_code": "110021",
+            "bank_code": "110021",
+            "institutionCode": "110021",
+            "institutionName": "Bud infrastructure Limited"
+        },
+        {
+            "bank_name": "Enrich Microfinance Bank",
+            "short_code": "090539",
+            "bank_code": "090539",
+            "institutionCode": "090539",
+            "institutionName": "Enrich Microfinance Bank"
+        },
+        {
+            "bank_name": "Polyibadan Microfinance Bank",
+            "short_code": "090534",
+            "bank_code": "090534",
+            "institutionCode": "090534",
+            "institutionName": "Polyibadan Microfinance Bank"
+        },
+        {
+            "bank_name": "Aztec Microfinance Bank",
+            "short_code": "090540",
+            "bank_code": "090540",
+            "institutionCode": "090540",
+            "institutionName": "Aztec Microfinance Bank"
+        },
+        {
+            "bank_name": "Lobrem Microfinance Bank",
+            "short_code": "090537",
+            "bank_code": "090537",
+            "institutionCode": "090537",
+            "institutionName": "Lobrem Microfinance Bank"
+        },
+        {
+            "bank_name": "EXCELLENT MICROFINANCE BANK",
+            "short_code": "090541",
+            "bank_code": "090541",
+            "institutionCode": "090541",
+            "institutionName": "EXCELLENT MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "PENIEL MICROFINANCE BANK",
+            "short_code": "090379",
+            "bank_code": "090379",
+            "institutionCode": "090379",
+            "institutionName": "PENIEL MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "UDA MICROFINANCE BANK",
+            "short_code": "090403",
+            "bank_code": "090403",
+            "institutionCode": "090403",
+            "institutionName": "UDA MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "CONFIDENCE MICROFINANCE BANK",
+            "short_code": "090530",
+            "bank_code": "090530",
+            "institutionCode": "090530",
+            "institutionName": "CONFIDENCE MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Sage Grey Finance Limited",
+            "short_code": "050003",
+            "bank_code": "050003",
+            "institutionCode": "050003",
+            "institutionName": "Sage Grey Finance Limited"
+        },
+        {
+            "bank_name": "ABULESORO MICROFINANCE BANK",
+            "short_code": "090545",
+            "bank_code": "090545",
+            "institutionCode": "090545",
+            "institutionName": "ABULESORO MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "e-Naira",
+            "short_code": "000033",
+            "bank_code": "000033",
+            "institutionCode": "000033",
+            "institutionName": "e-Naira"
+        },
+        {
+            "bank_name": "ROCKSHIELD MICROFINANCE BANK",
+            "short_code": "090547",
+            "bank_code": "090547",
+            "institutionCode": "090547",
+            "institutionName": "ROCKSHIELD MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "ASPIRE MICROFINANCE BANK LTD",
+            "short_code": "090544",
+            "bank_code": "090544",
+            "institutionCode": "090544",
+            "institutionName": "ASPIRE MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "IJEBU-IFE MICROFINANCE BANK LTD",
+            "short_code": "090546",
+            "bank_code": "090546",
+            "institutionCode": "090546",
+            "institutionName": "IJEBU-IFE MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "FAIRMONEY MICROFINANCE BANK LTD",
+            "short_code": "090551",
+            "bank_code": "090551",
+            "institutionCode": "090551",
+            "institutionName": "FAIRMONEY MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "EKIMOGUN MICROFINANCE BANK",
+            "short_code": "090552",
+            "bank_code": "090552",
+            "institutionCode": "090552",
+            "institutionName": "EKIMOGUN MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "ALLY MICROFINANCE BANK",
+            "short_code": "090548",
+            "bank_code": "090548",
+            "institutionCode": "090548",
+            "institutionName": "ALLY MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "GREEN ENERGY MICROFINANCE BANK LTD",
+            "short_code": "090550",
+            "bank_code": "090550",
+            "institutionCode": "090550",
+            "institutionName": "GREEN ENERGY MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "PAYSTACK-TITAN",
+            "short_code": "100039",
+            "bank_code": "100039",
+            "institutionCode": "100039",
+            "institutionName": "PAYSTACK-TITAN"
+        },
+        {
+            "bank_name": "KC MICROFINANCE BANK",
+            "short_code": "090549",
+            "bank_code": "090549",
+            "institutionCode": "090549",
+            "institutionName": "KC MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "KAYVEE MICROFINANCE BANK",
+            "short_code": "090554",
+            "bank_code": "090554",
+            "institutionCode": "090554",
+            "institutionName": "KAYVEE MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "BISHOPGATE MICROFINANCE BANK",
+            "short_code": "090555",
+            "bank_code": "090555",
+            "institutionCode": "090555",
+            "institutionName": "BISHOPGATE MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "IWOAMA MICROFINANCE BANK",
+            "short_code": "090543",
+            "bank_code": "090543",
+            "institutionCode": "090543",
+            "institutionName": "IWOAMA MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "IWOAMA MICROFINANCE BANK",
+            "short_code": "090543",
+            "bank_code": "090543",
+            "institutionCode": "090543",
+            "institutionName": "IWOAMA MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "LIFEGATE MICROFINANCE BANK LTD",
+            "short_code": "090557",
+            "bank_code": "090557",
+            "institutionCode": "090557",
+            "institutionName": "LIFEGATE MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "SHONGOM MICROFINANCE BANK LTD",
+            "short_code": "090558",
+            "bank_code": "090558",
+            "institutionCode": "090558",
+            "institutionName": "SHONGOM MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "CONSISTENT TRUST MICROFINANCE BANK LTD",
+            "short_code": "090553",
+            "bank_code": "090553",
+            "institutionCode": "090553",
+            "institutionName": "CONSISTENT TRUST MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "EGWAFIN MICROFINANCE BANK",
+            "short_code": "090556",
+            "bank_code": "090556",
+            "institutionCode": "090556",
+            "institutionName": "EGWAFIN MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "CEDAR MICROFINANCE BANK",
+            "short_code": "090562",
+            "bank_code": "090562",
+            "institutionCode": "090562",
+            "institutionName": "CEDAR MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "IYERU OKIN  MICROFINANCE BANK LTD",
+            "short_code": "090337",
+            "bank_code": "090337",
+            "institutionCode": "090337",
+            "institutionName": "IYERU OKIN  MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "CRUST MICROFINANCE BANK LTD",
+            "short_code": "090560",
+            "bank_code": "090560",
+            "institutionCode": "090560",
+            "institutionName": "CRUST MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "BALERA MICROFINANCE BANK",
+            "short_code": "090563",
+            "bank_code": "090563",
+            "institutionCode": "090563",
+            "institutionName": "BALERA MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "OTUO MICROFINANCE BANK LTD",
+            "short_code": "090542",
+            "bank_code": "090542",
+            "institutionCode": "090542",
+            "institutionName": "OTUO MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "SUPREME MICROFINANCE BANK LTD",
+            "short_code": "090564",
+            "bank_code": "090564",
+            "institutionCode": "090564",
+            "institutionName": "SUPREME MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "COUNTY FINANCE LTD",
+            "short_code": "050001",
+            "bank_code": "050001",
+            "institutionCode": "050001",
+            "institutionName": "COUNTY FINANCE LTD"
+        },
+        {
+            "bank_name": "OKE-ARO OREDEGBE MICROFINANCE BANK LTD",
+            "short_code": "090565",
+            "bank_code": "090565",
+            "institutionCode": "090565",
+            "institutionName": "OKE-ARO OREDEGBE MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "SHIELD MICROFINANCE BANK LTD",
+            "short_code": "090559",
+            "bank_code": "090559",
+            "institutionCode": "090559",
+            "institutionName": "SHIELD MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "NEWEDGE FINANCE LTD",
+            "short_code": "050004",
+            "bank_code": "050004",
+            "institutionCode": "050004",
+            "institutionName": "NEWEDGE FINANCE LTD"
+        },
+        {
+            "bank_name": "AKUCHUKWU MICROFINANCE BANK LTD",
+            "short_code": "090561",
+            "bank_code": "090561",
+            "institutionCode": "090561",
+            "institutionName": "AKUCHUKWU MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "OROKAM MICROFINANCE BANK LTD",
+            "short_code": "090567",
+            "bank_code": "090567",
+            "institutionCode": "090567",
+            "institutionName": "OROKAM MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "AAA FINANCE",
+            "short_code": "050005",
+            "bank_code": "050005",
+            "institutionCode": "050005",
+            "institutionName": "AAA FINANCE"
+        },
+        {
+            "bank_name": "BROADVIEW MICROFINANCE BANK",
+            "short_code": "090568",
+            "bank_code": "090568",
+            "institutionCode": "090568",
+            "institutionName": "BROADVIEW MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Branch International Financial Services",
+            "short_code": "050006",
+            "bank_code": "050006",
+            "institutionCode": "050006",
+            "institutionName": "Branch International Financial Services"
+        },
+        {
+            "bank_name": "IYAMOYE MICROFINANCE BANK LTD",
+            "short_code": "090570",
+            "bank_code": "090570",
+            "institutionCode": "090570",
+            "institutionName": "IYAMOYE MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "OKUKU MICROFINANCE BANK",
+            "short_code": "090566",
+            "bank_code": "090566",
+            "institutionCode": "090566",
+            "institutionName": "OKUKU MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "FAST CREDIT",
+            "short_code": "050009",
+            "bank_code": "050009",
+            "institutionCode": "050009",
+            "institutionName": "FAST CREDIT"
+        },
+        {
+            "bank_name": "ILARO POLY MICROFINANCE BANK LTD",
+            "short_code": "090571",
+            "bank_code": "090571",
+            "institutionCode": "090571",
+            "institutionName": "ILARO POLY MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "IBOLO MICROFINANCE BANK LTD",
+            "short_code": "090532",
+            "bank_code": "090532",
+            "institutionCode": "090532",
+            "institutionName": "IBOLO MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "QUBE MICROFINANCE BANK LTD",
+            "short_code": "090569",
+            "bank_code": "090569",
+            "institutionCode": "090569",
+            "institutionName": "QUBE MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "SNOW MFB",
+            "short_code": "090573",
+            "bank_code": "090573",
+            "institutionCode": "090573",
+            "institutionName": "SNOW MFB"
+        },
+        {
+            "bank_name": "OAU MICROFINANCE BANK",
+            "short_code": "090345",
+            "bank_code": "090345",
+            "institutionCode": "090345",
+            "institutionName": "OAU MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "OCTOPUS MICROFINANCE BANK LTD",
+            "short_code": "090576",
+            "bank_code": "090576",
+            "institutionCode": "090576",
+            "institutionName": "OCTOPUS MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "FIRSTMIDAS MICROFINANCE BANK LTD",
+            "short_code": "090575",
+            "bank_code": "090575",
+            "institutionCode": "090575",
+            "institutionName": "FIRSTMIDAS MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "FHA MORTGAGE BANK LTD",
+            "short_code": "070026",
+            "bank_code": "070026",
+            "institutionCode": "070026",
+            "institutionName": "FHA MORTGAGE BANK LTD"
+        },
+        {
+            "bank_name": "EWT MFB",
+            "short_code": "090572",
+            "bank_code": "090572",
+            "institutionCode": "090572",
+            "institutionName": "EWT MFB"
+        },
+        {
+            "bank_name": "GBEDE MFB",
+            "short_code": "090579",
+            "bank_code": "090579",
+            "institutionCode": "090579",
+            "institutionName": "GBEDE MFB"
+        },
+        {
+            "bank_name": "IWADE MICROFINANCE BANK LTD",
+            "short_code": "090578",
+            "bank_code": "090578",
+            "institutionCode": "090578",
+            "institutionName": "IWADE MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "STATESIDE MFB",
+            "short_code": "090583",
+            "bank_code": "090583",
+            "institutionCode": "090583",
+            "institutionName": "STATESIDE MFB"
+        },
+        {
+            "bank_name": "BANC CORP MICROFINANCE BANK",
+            "short_code": "090581",
+            "bank_code": "090581",
+            "institutionCode": "090581",
+            "institutionName": "BANC CORP MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "ISLAND MICROFINANCE BANK",
+            "short_code": "090584",
+            "bank_code": "090584",
+            "institutionCode": "090584",
+            "institutionName": "ISLAND MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "GOMBE MICROFINANCE BANK LTD",
+            "short_code": "090586",
+            "bank_code": "090586",
+            "institutionCode": "090586",
+            "institutionName": "GOMBE MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "GOLDMAN MICROFINANCE BANK",
+            "short_code": "090574",
+            "bank_code": "090574",
+            "institutionCode": "090574",
+            "institutionName": "GOLDMAN MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Microbiz Microfinance Bank",
+            "short_code": "090587",
+            "bank_code": "090587",
+            "institutionCode": "090587",
+            "institutionName": "Microbiz Microfinance Bank"
+        },
+        {
+            "bank_name": "Island MFB",
+            "short_code": "090584",
+            "bank_code": "090584",
+            "institutionCode": "090584",
+            "institutionName": "Island MFB"
+        },
+        {
+            "bank_name": "Tekla Finance Ltd",
+            "short_code": "050007",
+            "bank_code": "050007",
+            "institutionCode": "050007",
+            "institutionName": "Tekla Finance Ltd"
+        },
+        {
+            "bank_name": "Orisun MFB",
+            "short_code": "090588",
+            "bank_code": "090588",
+            "institutionCode": "090588",
+            "institutionName": "Orisun MFB"
+        },
+        {
+            "bank_name": "OTECH MICROFINANCE BANK LTD",
+            "short_code": "090580",
+            "bank_code": "090580",
+            "institutionCode": "090580",
+            "institutionName": "OTECH MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "WAYA MICROFINANCE BANK LTD",
+            "short_code": "090590",
+            "bank_code": "090590",
+            "institutionCode": "090590",
+            "institutionName": "WAYA MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "MKOBO MICROFINANCE BANK LTD",
+            "short_code": "090455",
+            "bank_code": "090455",
+            "institutionCode": "090455",
+            "institutionName": "MKOBO MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "KANO POLY MFB",
+            "short_code": "090592",
+            "bank_code": "090592",
+            "institutionCode": "090592",
+            "institutionName": "KANO POLY MFB"
+        },
+        {
+            "bank_name": "TASUED MICROFINANCE BANK LTD",
+            "short_code": "090593",
+            "bank_code": "090593",
+            "institutionCode": "090593",
+            "institutionName": "TASUED MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "FUNDQUEST FINANCIAL SERVICES LTD",
+            "short_code": "050010",
+            "bank_code": "050010",
+            "institutionCode": "050010",
+            "institutionName": "FUNDQUEST FINANCIAL SERVICES LTD"
+        },
+        {
+            "bank_name": "Gabsyn Microfinance Bank",
+            "short_code": "090591",
+            "bank_code": "090591",
+            "institutionCode": "090591",
+            "institutionName": "Gabsyn Microfinance Bank"
+        },
+        {
+            "bank_name": "SIGNATURE BANK",
+            "short_code": "000034",
+            "bank_code": "000034",
+            "institutionCode": "000034",
+            "institutionName": "SIGNATURE BANK"
+        },
+        {
+            "bank_name": "MERCURY MICROFINANCE BANK",
+            "short_code": "090589",
+            "bank_code": "090589",
+            "institutionCode": "090589",
+            "institutionName": "MERCURY MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Greenacres MFB",
+            "short_code": "090599",
+            "bank_code": "090599",
+            "institutionCode": "090599",
+            "institutionName": "Greenacres MFB"
+        },
+        {
+            "bank_name": "IBA MFB",
+            "short_code": "090598",
+            "bank_code": "090598",
+            "institutionCode": "090598",
+            "institutionName": "IBA MFB"
+        },
+        {
+            "bank_name": "AVE MARIA MICROFINANCE BANK LTD",
+            "short_code": "090600",
+            "bank_code": "090600",
+            "institutionCode": "090600",
+            "institutionName": "AVE MARIA MICROFINANCE BANK LTD"
+        },
+        {
+            "bank_name": "KENECHUKWU MICROFINANCE BANK",
+            "short_code": "090602",
+            "bank_code": "090602",
+            "institutionCode": "090602",
+            "institutionName": "KENECHUKWU MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Macrod MFB",
+            "short_code": "090603",
+            "bank_code": "090603",
+            "institutionCode": "090603",
+            "institutionName": "Macrod MFB"
+        },
+        {
+            "bank_name": "OPTIMUS BANK",
+            "short_code": "000036",
+            "bank_code": "000036",
+            "institutionCode": "000036",
+            "institutionName": "OPTIMUS BANK"
+        },
+        {
+            "bank_name": "Enco Finance",
+            "short_code": "050012",
+            "bank_code": "050012",
+            "institutionCode": "050012",
+            "institutionName": "Enco Finance"
+        },
+        {
+            "bank_name": "Akpo Microfinance Bank",
+            "short_code": "090608",
+            "bank_code": "090608",
+            "institutionCode": "090608",
+            "institutionName": "Akpo Microfinance Bank"
+        },
+        {
+            "bank_name": "Ummah Microfinance Bank",
+            "short_code": "090609",
+            "bank_code": "090609",
+            "institutionCode": "090609",
+            "institutionName": "Ummah Microfinance Bank"
+        },
+        {
+            "bank_name": "Creditville Microfinance Bank",
+            "short_code": "090611",
+            "bank_code": "090611",
+            "institutionCode": "090611",
+            "institutionName": "Creditville Microfinance Bank"
+        },
+        {
+            "bank_name": "Dignity Finance",
+            "short_code": "050013",
+            "bank_code": "050013",
+            "institutionCode": "050013",
+            "institutionName": "Dignity Finance"
+        },
+        {
+            "bank_name": "Build Microfinance Bank",
+            "short_code": "090613",
+            "bank_code": "090613",
+            "institutionCode": "090613",
+            "institutionName": "Build Microfinance Bank"
+        },
+        {
+            "bank_name": "Leadremit Limited",
+            "short_code": "110044",
+            "bank_code": "110044",
+            "institutionCode": "110044",
+            "institutionName": "Leadremit Limited"
+        },
+        {
+            "bank_name": "AMOYE MICROFINANCE BANK",
+            "short_code": "090610",
+            "bank_code": "090610",
+            "institutionCode": "090610",
+            "institutionName": "AMOYE MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Medef Microfinance Bank",
+            "short_code": "090612",
+            "bank_code": "090612",
+            "institutionCode": "090612",
+            "institutionName": "Medef Microfinance Bank"
+        },
+        {
+            "bank_name": "Beststar Microfinance Bank",
+            "short_code": "090615",
+            "bank_code": "090615",
+            "institutionCode": "090615",
+            "institutionName": "Beststar Microfinance Bank"
+        },
+        {
+            "bank_name": "RAYYAN Microfinance Bank",
+            "short_code": "090616",
+            "bank_code": "090616",
+            "institutionCode": "090616",
+            "institutionName": "RAYYAN Microfinance Bank"
+        },
+        {
+            "bank_name": "Flourish MFB",
+            "short_code": "090614",
+            "bank_code": "090614",
+            "institutionCode": "090614",
+            "institutionName": "Flourish MFB"
+        },
+        {
+            "bank_name": "TRINITY FINANCIAL SERVICES LIMITED",
+            "short_code": "050014",
+            "bank_code": "050014",
+            "institutionCode": "050014",
+            "institutionName": "TRINITY FINANCIAL SERVICES LIMITED"
+        },
+        {
+            "bank_name": "Mab Allianz MFB",
+            "short_code": "090623",
+            "bank_code": "090623",
+            "institutionCode": "090623",
+            "institutionName": "Mab Allianz MFB"
+        },
+        {
+            "bank_name": "Iyin Ekiti MFB",
+            "short_code": "090620",
+            "bank_code": "090620",
+            "institutionCode": "090620",
+            "institutionName": "Iyin Ekiti MFB"
+        },
+        {
+            "bank_name": "GIDAUNIYAR ALHERI MICROFINANCE BANK",
+            "short_code": "090621",
+            "bank_code": "090621",
+            "institutionCode": "090621",
+            "institutionName": "GIDAUNIYAR ALHERI MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "KKU Microfinance Bank",
+            "short_code": "090606",
+            "bank_code": "090606",
+            "institutionCode": "090606",
+            "institutionName": "KKU Microfinance Bank"
+        },
+        {
+            "bank_name": "SIMPLE FINANCE LIMITED",
+            "short_code": "050008",
+            "bank_code": "050008",
+            "institutionCode": "050008",
+            "institutionName": "SIMPLE FINANCE LIMITED"
+        },
+        {
+            "bank_name": "Lukefield Finance Company Limited",
+            "short_code": "050015",
+            "bank_code": "050015",
+            "institutionCode": "050015",
+            "institutionName": "Lukefield Finance Company Limited"
+        },
+        {
+            "bank_name": "AMEGY MICROFINANCE BANK",
+            "short_code": "090629",
+            "bank_code": "090629",
+            "institutionCode": "090629",
+            "institutionName": "AMEGY MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "REXEL LIMITED",
+            "short_code": "110046",
+            "bank_code": "110046",
+            "institutionCode": "110046",
+            "institutionName": "REXEL LIMITED"
+        },
+        {
+            "bank_name": "Gabasawa MFB",
+            "short_code": "090582",
+            "bank_code": "090582",
+            "institutionCode": "090582",
+            "institutionName": "Gabasawa MFB"
+        },
+        {
+            "bank_name": "Giginya MFB",
+            "short_code": "090632",
+            "bank_code": "090632",
+            "institutionCode": "090632",
+            "institutionName": "Giginya MFB"
+        },
+        {
+            "bank_name": "Kopo Kope MFB",
+            "short_code": "090617",
+            "bank_code": "090617",
+            "institutionCode": "090617",
+            "institutionName": "Kopo Kope MFB"
+        },
+        {
+            "bank_name": "E-Finance",
+            "short_code": "050016",
+            "bank_code": "050016",
+            "institutionCode": "050016",
+            "institutionName": "E-Finance"
+        },
+        {
+            "bank_name": "CARDINALSTONE FINANCE",
+            "short_code": "050017",
+            "bank_code": "050017",
+            "institutionCode": "050017",
+            "institutionName": "CARDINALSTONE FINANCE"
+        },
+        {
+            "bank_name": "Mabinas MFB",
+            "short_code": "090630",
+            "bank_code": "090630",
+            "institutionCode": "090630",
+            "institutionName": "Mabinas MFB"
+        },
+        {
+            "bank_name": "OHHA Microfinance Bank",
+            "short_code": "090626",
+            "bank_code": "090626",
+            "institutionCode": "090626",
+            "institutionName": "OHHA Microfinance Bank"
+        },
+        {
+            "bank_name": "MINJIBIR MICROFINANCE BANK",
+            "short_code": "090607",
+            "bank_code": "090607",
+            "institutionCode": "090607",
+            "institutionName": "MINJIBIR MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "DAL Microfinance Bank",
+            "short_code": "090596",
+            "bank_code": "090596",
+            "institutionCode": "090596",
+            "institutionName": "DAL Microfinance Bank"
+        },
+        {
+            "bank_name": "Nsehe Microfinance Bank",
+            "short_code": "090628",
+            "bank_code": "090628",
+            "institutionCode": "090628",
+            "institutionName": "Nsehe Microfinance Bank"
+        },
+        {
+            "bank_name": "Briyth Covenant Microfinance Bank",
+            "short_code": "090636",
+            "bank_code": "090636",
+            "institutionCode": "090636",
+            "institutionName": "Briyth Covenant Microfinance Bank"
+        },
+        {
+            "bank_name": "Unifund Microfinance Bank",
+            "short_code": "090637",
+            "bank_code": "090637",
+            "institutionCode": "090637",
+            "institutionName": "Unifund Microfinance Bank"
+        },
+        {
+            "bank_name": "Oyan Microfinance Bank",
+            "short_code": "090635",
+            "bank_code": "090635",
+            "institutionCode": "090635",
+            "institutionName": "Oyan Microfinance Bank"
+        },
+        {
+            "bank_name": "GLOBAL INITIATIVE MFB",
+            "short_code": "090639",
+            "bank_code": "090639",
+            "institutionCode": "090639",
+            "institutionName": "GLOBAL INITIATIVE MFB"
+        },
+        {
+            "bank_name": "CASHBRIDGE MICROFINANCE BANK",
+            "short_code": "090634",
+            "bank_code": "090634",
+            "institutionCode": "090634",
+            "institutionName": "CASHBRIDGE MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Awacash Microfinance Bank",
+            "short_code": "090633",
+            "bank_code": "090633",
+            "institutionCode": "090633",
+            "institutionName": "Awacash Microfinance Bank"
+        },
+        {
+            "bank_name": "MADOBI  MFB",
+            "short_code": "090605",
+            "bank_code": "090605",
+            "institutionCode": "090605",
+            "institutionName": "MADOBI  MFB"
+        },
+        {
+            "bank_name": "DIOBU  MICROFINANCE BANK",
+            "short_code": "090643",
+            "bank_code": "090643",
+            "institutionCode": "090643",
+            "institutionName": "DIOBU  MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Royal Blue MFB",
+            "short_code": "090622",
+            "bank_code": "090622",
+            "institutionCode": "090622",
+            "institutionName": "Royal Blue MFB"
+        },
+        {
+            "bank_name": "Berachah MFB",
+            "short_code": "090618",
+            "bank_code": "090618",
+            "institutionCode": "090618",
+            "institutionName": "Berachah MFB"
+        },
+        {
+            "bank_name": "Babura Microfinance Bank",
+            "short_code": "090625",
+            "bank_code": "090625",
+            "institutionCode": "090625",
+            "institutionName": "Babura Microfinance Bank"
+        },
+        {
+            "bank_name": "SOURCE MICROFINANCE BANK",
+            "short_code": "090641",
+            "bank_code": "090641",
+            "institutionCode": "090641",
+            "institutionName": "SOURCE MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Tangale Microfinance Bank",
+            "short_code": "090638",
+            "bank_code": "090638",
+            "institutionCode": "090638",
+            "institutionName": "Tangale Microfinance Bank"
+        },
+        {
+            "bank_name": "e-Barcs Microfinance Bank",
+            "short_code": "090156",
+            "bank_code": "090156",
+            "institutionCode": "090156",
+            "institutionName": "e-Barcs Microfinance Bank"
+        },
+        {
+            "bank_name": "Amucha Microfinance Bank",
+            "short_code": "090645",
+            "bank_code": "090645",
+            "institutionCode": "090645",
+            "institutionName": "Amucha Microfinance Bank"
+        },
+        {
+            "bank_name": "Canaan Microfinance Bank",
+            "short_code": "090647",
+            "bank_code": "090647",
+            "institutionCode": "090647",
+            "institutionName": "Canaan Microfinance Bank"
+        },
+        {
+            "bank_name": "Gombe Microfinance Bank",
+            "short_code": "090586",
+            "bank_code": "090586",
+            "institutionCode": "090586",
+            "institutionName": "Gombe Microfinance Bank"
+        },
+        {
+            "bank_name": "SUNTOP MICROFINANCE BANK",
+            "short_code": "090644",
+            "bank_code": "090644",
+            "institutionCode": "090644",
+            "institutionName": "SUNTOP MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Okengwe MFB",
+            "short_code": "090646",
+            "bank_code": "090646",
+            "institutionCode": "090646",
+            "institutionName": "Okengwe MFB"
+        },
+        {
+            "bank_name": "Xpresswallet",
+            "short_code": "100040",
+            "bank_code": "100040",
+            "institutionCode": "100040",
+            "institutionName": "Xpresswallet"
+        },
+        {
+            "bank_name": "ABSU Microfinance Bank",
+            "short_code": "090640",
+            "bank_code": "090640",
+            "institutionCode": "090640",
+            "institutionName": "ABSU Microfinance Bank"
+        },
+        {
+            "bank_name": "Leadcity MFB",
+            "short_code": "090650",
+            "bank_code": "090650",
+            "institutionCode": "090650",
+            "institutionName": "Leadcity MFB"
+        },
+        {
+            "bank_name": "Cashrite MFB",
+            "short_code": "090649",
+            "bank_code": "090649",
+            "institutionCode": "090649",
+            "institutionName": "Cashrite MFB"
+        },
+        {
+            "bank_name": "BAM MFB",
+            "short_code": "090651",
+            "bank_code": "090651",
+            "institutionCode": "090651",
+            "institutionName": "BAM MFB"
+        },
+        {
+            "bank_name": "ZION MICROFINANCE BANK",
+            "short_code": "090384",
+            "bank_code": "090384",
+            "institutionCode": "090384",
+            "institutionName": "ZION MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "UMUCHUKWU MICROFINANCE BANK",
+            "short_code": "090652",
+            "bank_code": "090652",
+            "institutionCode": "090652",
+            "institutionName": "UMUCHUKWU MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "Wudil Microfinance Bank",
+            "short_code": "090253",
+            "bank_code": "090253",
+            "institutionCode": "090253",
+            "institutionName": "Wudil Microfinance Bank"
+        },
+        {
+            "bank_name": "Odoakpu MFB",
+            "short_code": "090654",
+            "bank_code": "090654",
+            "institutionCode": "090654",
+            "institutionName": "Odoakpu MFB"
+        },
+        {
+            "bank_name": "Bunkure MFB",
+            "short_code": "090655",
+            "bank_code": "090655",
+            "institutionCode": "090655",
+            "institutionName": "Bunkure MFB"
+        },
+        {
+            "bank_name": "NEXIM Bank",
+            "short_code": "030001",
+            "bank_code": "030001",
+            "institutionCode": "030001",
+            "institutionName": "NEXIM Bank"
+        },
+        {
+            "bank_name": "Vale Finance Limited",
+            "short_code": "050020",
+            "bank_code": "050020",
+            "institutionCode": "050020",
+            "institutionName": "Vale Finance Limited"
+        },
+        {
+            "bank_name": "Pyramid MFB",
+            "short_code": "090657",
+            "bank_code": "090657",
+            "institutionCode": "090657",
+            "institutionName": "Pyramid MFB"
+        },
+        {
+            "bank_name": "KABO MICROFINANCE BANK",
+            "short_code": "090597",
+            "bank_code": "090597",
+            "institutionCode": "090597",
+            "institutionName": "KABO MICROFINANCE BANK"
+        },
+        {
+            "bank_name": "MOUA MFB",
+            "short_code": "090659",
+            "bank_code": "090659",
+            "institutionCode": "090659",
+            "institutionName": "MOUA MFB"
+        },
+        {
+            "bank_name": "Alternative Bank Limited",
+            "short_code": "000037",
+            "bank_code": "000037",
+            "institutionCode": "000037",
+            "institutionName": "Alternative Bank Limited"
+        },
+        {
+            "bank_name": "Bundi MFB",
+            "short_code": "090661",
+            "bank_code": "090661",
+            "institutionCode": "090661",
+            "institutionName": "Bundi MFB"
+        },
+        {
+            "bank_name": "Awesome MFB",
+            "short_code": "090662",
+            "bank_code": "090662",
+            "institutionCode": "090662",
+            "institutionName": "Awesome MFB"
+        },
+        {
+            "bank_name": "Entity MFB",
+            "short_code": "090656",
+            "bank_code": "090656",
+            "institutionCode": "090656",
+            "institutionName": "Entity MFB"
+        },
+        {
+            "bank_name": "IROFIT TECHNOLOGIES LIMITED",
+            "short_code": "110075",
+            "bank_code": "110075",
+            "institutionCode": "110075",
+            "institutionName": "IROFIT TECHNOLOGIES LIMITED"
+        },
+        {
+            "bank_name": "Good Shephard MFB",
+            "short_code": "090664",
+            "bank_code": "090664",
+            "institutionCode": "090664",
+            "institutionName": "Good Shephard MFB"
+        },
+        {
+            "bank_name": "Prosperity Microfinance Bank",
+            "short_code": "090642",
+            "bank_code": "090642",
+            "institutionCode": "090642",
+            "institutionName": "Prosperity Microfinance Bank"
+        },
+        {
+            "bank_name": "REVELATION MICRO FINANCE BANK LIMITED",
+            "short_code": "090666",
+            "bank_code": "090666",
+            "institutionCode": "090666",
+            "institutionName": "REVELATION MICRO FINANCE BANK LIMITED"
+        },
+        {
+            "bank_name": "IMSU MFB",
+            "short_code": "090670",
+            "bank_code": "090670",
+            "institutionCode": "090670",
+            "institutionName": "IMSU MFB"
+        },
+        {
+            "bank_name": "78 Finance Company Limited",
+            "short_code": "110072",
+            "bank_code": "110072",
+            "institutionCode": "110072",
+            "institutionName": "78 Finance Company Limited"
+        },
+        {
+            "bank_name": "Kadupe MFB",
+            "short_code": "090669",
+            "bank_code": "090669",
+            "institutionCode": "090669",
+            "institutionName": "Kadupe MFB"
+        },
+        {
+            "bank_name": "Treasures MFB",
+            "short_code": "090663",
+            "bank_code": "090663",
+            "institutionCode": "090663",
+            "institutionName": "Treasures MFB"
+        },
+        {
+            "bank_name": "Habaripay",
+            "short_code": "110059",
+            "bank_code": "110059",
+            "institutionCode": "110059",
+            "institutionName": "Habaripay"
+        },
+        {
+            "bank_name": "Davenport MFB",
+            "short_code": "090673",
+            "bank_code": "090673",
+            "institutionCode": "090673",
+            "institutionName": "Davenport MFB"
+        },
+        {
+            "bank_name": "Earnwell MFB",
+            "short_code": "090674",
+            "bank_code": "090674",
+            "institutionCode": "090674",
+            "institutionName": "Earnwell MFB"
+        },
+        {
+            "bank_name": "Psuedo",
+            "short_code": "999998",
+            "bank_code": "999998",
+            "institutionCode": "999998",
+            "institutionName": "Psuedo"
+        }
+    ]

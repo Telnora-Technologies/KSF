@@ -1,0 +1,247 @@
+stages:
+  - fetch-secrets
+  - lint
+  - test
+  - build
+  - docker
+  - deploy
+
+variables:
+  AWS_ACCOUNT_ID: $AWS_ACCOUNT_ID
+  AWS_DEFAULT_REGION: us-east-1
+  ECR_URI: $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
+  ENV: secrets.env
+
+# Fetch secrets from AWS Secrets Manager (Development)
+fetch-secrets-dev:
+  stage: fetch-secrets
+  image: amazonlinux:latest
+  script:
+    - echo "Installing AWS CLI and jq..."
+    - yum install -y aws-cli jq
+    - aws --version
+    - echo "Fetching secret from AWS Secrets Manager (dev/payman)..."
+    - export AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID
+    - export AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY
+    - export AWS_DEFAULT_REGION=$AWS_DEFAULT_REGION
+    - SECRET_STRING=$(aws secretsmanager get-secret-value --secret-id dev/payman --query SecretString --output text)
+    - echo "Secrets fetched successfully."
+    - echo "Saving secrets to .env..."
+    - echo "$SECRET_STRING" | jq -r 'to_entries | map("\(.key)=\(.value|tostring | @sh)") | .[]' > $ENV
+  artifacts:
+    paths:
+      - $ENV
+    expire_in: 1h
+  only:
+    - merge_requests
+    - develop
+
+# Fetch secrets from AWS Secrets Manager (Production)
+fetch-secrets-prod:
+  stage: fetch-secrets
+  image: amazonlinux:latest
+  script:
+    - echo "Installing AWS CLI and jq..."
+    - yum install -y aws-cli jq
+    - aws --version
+    - echo "Fetching secret from AWS Secrets Manager (prod/payman)..."
+    - export AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID
+    - export AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY
+    - export AWS_DEFAULT_REGION=$AWS_DEFAULT_REGION
+    - SECRET_STRING=$(aws secretsmanager get-secret-value --secret-id prod/payman --query SecretString --output text)
+    - echo "Secrets fetched successfully."
+    - echo "Saving secrets to .env..."
+    - echo "$SECRET_STRING" | jq -r 'to_entries | map("\(.key)=\(.value|tostring | @sh)") | .[]' > $ENV
+  artifacts:
+    paths:
+      - $ENV
+    expire_in: 1h
+  only:
+    - main
+
+# Linting (Development)
+lint-dev:
+  stage: lint
+  image: golang:1.23-alpine
+  dependencies:
+    - fetch-secrets-dev
+  script:
+    - echo "Starting linting..."
+    - source $ENV
+    - go mod download
+    - go fmt ./...
+    - go vet ./...
+  only:
+    - merge_requests
+    - develop
+
+# Linting (Production)
+lint-prod:
+  stage: lint
+  image: golang:1.23-alpine
+  dependencies:
+    - fetch-secrets-prod
+  script:
+    - echo "Starting linting..."
+    - source $ENV
+    - go mod download
+    - go fmt ./...
+    - go vet ./...
+  only:
+    - main
+
+# Testing (Development)
+test-dev:
+  stage: test
+  image: golang:1.23-alpine
+  dependencies:
+    - fetch-secrets-dev
+  script:
+    - echo "Starting testing..."
+    - source $ENV
+    - go mod download
+    - go test ./...
+  only:
+    - merge_requests
+    - develop
+
+# Testing (Production)
+test-prod:
+  stage: test
+  image: golang:1.23-alpine
+  dependencies:
+    - fetch-secrets-prod
+  script:
+    - echo "Starting testing..."
+    - source $ENV
+    - go mod download
+    - go test ./...
+  only:
+    - main
+
+# Build (Development)
+build-dev:
+  stage: build
+  image: golang:1.23-alpine
+  dependencies:
+    - fetch-secrets-dev
+  script:
+    - echo "Starting build..."
+    - source $ENV
+    - go mod download
+    - go build -o payman main.go
+  artifacts:
+    paths:
+      - payman
+  only:
+    - merge_requests
+    - develop
+
+# Build (Production)
+build-prod:
+  stage: build
+  image: golang:1.23-alpine
+  dependencies:
+    - fetch-secrets-prod
+  script:
+    - echo "Starting build..."
+    - source $ENV
+    - go mod download
+    - go build -o payman main.go
+  artifacts:
+    paths:
+      - payman
+  only:
+    - main
+
+# Docker build & push (Development)
+docker-build-dev:
+  stage: docker
+  image: amazonlinux:latest
+  services:
+    - docker:24.0.5-dind
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  dependencies:
+    - fetch-secrets-dev
+  before_script:
+    - echo "Installing AWS CLI and Docker..."
+    - yum install -y aws-cli docker jq
+    - aws --version
+    - docker --version
+    - echo "Logging into AWS ECR..."
+    - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $ECR_URI
+  script:
+    - echo "Starting Docker build..."
+    - source $ENV
+    - echo "Using ECR Repository dev-payman-dev"
+    - ls -la .
+    - docker build -t ${ECR_URI}/dev-payman-dev:$CI_PIPELINE_IID .
+    - docker tag ${ECR_URI}/dev-payman-dev:$CI_PIPELINE_IID ${ECR_URI}/dev-payman-dev:latest
+    - docker push ${ECR_URI}/dev-payman-dev:$CI_PIPELINE_IID
+    - docker push ${ECR_URI}/dev-payman-dev:latest
+  only:
+    - develop
+
+# Docker build & push (Production)
+docker-build-prod:
+  stage: docker
+  image: amazonlinux:latest
+  services:
+    - docker:24.0.5-dind
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  dependencies:
+    - fetch-secrets-prod
+  before_script:
+    - echo "Installing AWS CLI and Docker..."
+    - yum install -y aws-cli docker jq
+    - aws --version
+    - docker --version
+    - echo "Logging into AWS ECR..."
+    - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $ECR_URI
+  script:
+    - echo "Starting Docker build..."
+    - source $ENV
+    - echo "Using ECR Repository prod-payman-prod"
+    - ls -la .
+    - docker build -t ${ECR_URI}/prod-payman-prod:$CI_PIPELINE_IID .
+    - docker tag ${ECR_URI}/prod-payman-prod:$CI_PIPELINE_IID ${ECR_URI}/prod-payman-prod:latest
+    - docker push ${ECR_URI}/prod-payman-prod:$CI_PIPELINE_IID
+    - docker push ${ECR_URI}/prod-payman-prod:latest
+  only:
+    - main
+
+# Deploy to staging (develop branch)
+deploy-staging:
+  stage: deploy
+  image: amazonlinux:latest
+  dependencies:
+    - docker-build-dev
+  before_script:
+    - echo "Installing AWS CLI..."
+    - yum install -y aws-cli jq
+    - aws --version
+  script:
+    - echo "Deploying to ECS staging..."
+    - aws ecs update-service --cluster dev-dev-main-cluster --service dev-payman --force-new-deployment --region $AWS_DEFAULT_REGION
+  only:
+    - develop
+
+# Deploy to production (main branch)
+deploy-production:
+  stage: deploy
+  image: amazonlinux:latest
+  dependencies:
+    - docker-build-prod
+  before_script:
+    - echo "Installing AWS CLI..."
+    - yum install -y aws-cli jq
+    - aws --version
+  script:
+    - echo "Deploying to ECS production..."
+    - aws ecs update-service --cluster prod-prod-main-cluster --service prod-payman --force-new-deployment --region $AWS_DEFAULT_REGION
+  only:
+    - main

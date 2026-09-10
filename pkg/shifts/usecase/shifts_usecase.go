@@ -1,0 +1,347 @@
+package usecase
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/ksf-service/config/database"
+	notificationsModel "github.com/ksf-service/pkg/notifications/model"
+	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
+	"github.com/ksf-service/pkg/shifts/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
+	"github.com/ksf-service/utils/exception"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+// CreateShift creates a new shift
+func CreateShift(shift model.Shift) (model.Shift, error) {
+	// validate core fields and time range
+	if err := shift.ValidateCreate(); err != nil {
+		return model.Shift{}, err
+	}
+
+	// Conflict Check
+	if shift.AssignedPersonnelId != nil {
+		conflicts, err := CheckConflicts(*shift.AssignedPersonnelId, shift.StartTime, shift.EndTime)
+		if err != nil {
+			return model.Shift{}, err
+		}
+		if len(conflicts) > 0 {
+			return model.Shift{}, fmt.Errorf("personnel already has overlapping shifts")
+		}
+	}
+
+	// If an assignee is provided, ensure the user exists
+	if shift.AssignedPersonnelId != nil && *shift.AssignedPersonnelId != 0 {
+		us, err := userrepo.GetUserById(*shift.AssignedPersonnelId)
+		if err != nil {
+			return model.Shift{}, err
+		}
+		shift.AssignedPersonnel = &us
+	}
+
+	db := database.GetDB()
+	if err := db.Save(&shift).Error; err != nil {
+		return model.Shift{}, exception.HandleDBError(err)
+	}
+	if shift.Creator != nil {
+		userrepo.UpdateAuditLog(*shift.Creator, "shift", fmt.Sprintf("admin created a new shift: %s to %s", shift.StartTime.Format(time.RFC3339), shift.EndTime.Format(time.RFC3339)))
+	}
+	return shift, nil
+}
+
+// ModifyShiftTime updates the start and end time of a shift
+func ModifyShiftTime(shiftId uint, start time.Time, end time.Time) (model.Shift, error) {
+	if !end.After(start) {
+		return model.Shift{}, fmt.Errorf("end_time must be after start_time")
+	}
+	db := database.GetDB()
+	var shift model.Shift
+	if err := db.Preload(clause.Associations).First(&shift, shiftId).Error; err != nil {
+		return model.Shift{}, exception.HandleDBError(err)
+	}
+	shift.StartTime = start
+	shift.EndTime = end
+	if err := db.Save(&shift).Error; err != nil {
+		return model.Shift{}, exception.HandleDBError(err)
+	}
+	if shift.Creator != nil {
+		userrepo.UpdateAuditLog(*shift.Creator, "shift", fmt.Sprintf("admin modified shift time to: %s - %s", start.Format(time.RFC3339), end.Format(time.RFC3339)))
+	}
+	return shift, nil
+}
+
+// AssignShiftToPersonnel assigns a shift to a personnel by user ID
+func AssignShiftToPersonnel(shiftId uint, userId uint) (model.Shift, error) {
+	db := database.GetDB()
+	var shift model.Shift
+	if err := db.Preload(clause.Associations).First(&shift, shiftId).Error; err != nil {
+		return model.Shift{}, exception.HandleDBError(err)
+	}
+
+	us, err := userrepo.GetUserById(userId)
+	if err != nil {
+		return model.Shift{}, err
+	}
+	// Attach assigned personnel
+	shift.AssignedPersonnelId = &us.ID
+	shift.AssignedPersonnel = &us
+	if err := db.Save(&shift).Error; err != nil {
+		return model.Shift{}, exception.HandleDBError(err)
+	}
+	if shift.Creator != nil {
+		userrepo.UpdateAuditLog(*shift.Creator, "shift", fmt.Sprintf("admin assigned shift to personnel: %s %s", us.Firstname, us.Lastname))
+	}
+	shiftId64 := shift.ID
+	notificationsUsecase.CreateNotification(us.ID, notificationsModel.NotifNewAssignment,
+		"New shift assignment", fmt.Sprintf("You have been assigned a shift from %s to %s", shift.StartTime.Format(time.RFC3339), shift.EndTime.Format(time.RFC3339)),
+		"shift", &shiftId64)
+	return shift, nil
+}
+
+// AddSpecialDutyTag adds or updates the special duty tag for a shift
+func AddSpecialDutyTag(shiftId uint, tag string) (model.Shift, error) {
+	db := database.GetDB()
+	var shift model.Shift
+	if err := db.Preload(clause.Associations).First(&shift, shiftId).Error; err != nil {
+		return model.Shift{}, exception.HandleDBError(err)
+	}
+	shift.SpecialDutyTag = tag
+	if err := db.Save(&shift).Error; err != nil {
+		return model.Shift{}, exception.HandleDBError(err)
+	}
+	if shift.Creator != nil {
+		userrepo.UpdateAuditLog(*shift.Creator, "shift", fmt.Sprintf("admin updated special duty tag to: %s", tag))
+	}
+	return shift, nil
+}
+
+// Helper to optionally validate time ranges with external consumers
+func ValidateTimeRange(start, end time.Time) error {
+	if start.IsZero() || end.IsZero() {
+		return fmt.Errorf("start_time and end_time are required")
+	}
+	if !end.After(start) {
+		return fmt.Errorf("end_time must be after start_time")
+	}
+	return nil
+}
+
+// GetShiftsByUser returns all shifts assigned to a specific user
+func GetShiftsByUser(userId uint) ([]model.Shift, error) {
+	if userId == 0 {
+		return nil, fmt.Errorf("invalid user id")
+	}
+	// ensure user exists
+	if _, err := userrepo.GetUserById(userId); err != nil {
+		return nil, err
+	}
+
+	db := database.GetDB()
+	var shifts []model.Shift
+	// filter by AssignedPersonnelId
+	err := db.
+		Preload(clause.Associations).
+		Where("assigned_personnel_id = ?", userId).
+		Order("start_time ASC").
+		Find(&shifts).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return []model.Shift{}, nil
+		}
+		return nil, exception.HandleDBError(err)
+	}
+	return shifts, nil
+}
+
+// CheckConflicts checks if a user has overlapping shifts
+func CheckConflicts(userId uint, start, end time.Time) ([]model.Shift, error) {
+	db := database.GetDB()
+	var shifts []model.Shift
+	err := db.Where("assigned_personnel_id = ? AND ((start_time <= ? AND end_time >= ?) OR (start_time <= ? AND end_time >= ?) OR (start_time >= ? AND end_time <= ?))",
+		userId, start, start, end, end, start, end).Find(&shifts).Error
+	return shifts, err
+}
+
+// BatchCreateShifts handles multiple assignments at once
+func BatchCreateShifts(creatorId uint, req model.BatchShiftRequest) ([]model.Shift, error) {
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
+
+	db := database.GetDB()
+	var createdShifts []model.Shift
+
+	err := db.Transaction(func(tx *gorm.DB) error {
+		for _, pid := range req.PersonnelIds {
+			// Local conflict check within transaction
+			var count int64
+			tx.Model(&model.Shift{}).Where("assigned_personnel_id = ? AND ((start_time <= ? AND end_time >= ?) OR (start_time <= ? AND end_time >= ?) OR (start_time >= ? AND end_time <= ?))",
+				pid, req.StartTime, req.StartTime, req.EndTime, req.EndTime, req.StartTime, req.EndTime).Count(&count)
+			
+			if count > 0 {
+				return fmt.Errorf("personnel ID %d has a conflict", pid)
+			}
+
+			shift := model.Shift{
+				CreatorId:           creatorId,
+				StartTime:           req.StartTime,
+				EndTime:             req.EndTime,
+				AssignedPersonnelId: &pid,
+				SpecialDutyTag:      req.SpecialDutyTag,
+				Status:              "Upcoming",
+			}
+			if err := tx.Create(&shift).Error; err != nil {
+				return err
+			}
+			createdShifts = append(createdShifts, shift)
+		}
+		return nil
+	})
+
+	return createdShifts, err
+}
+
+// CompleteShift marks a shift as completed (admin override).
+// If the shift was never checked out, stamp CheckOutTime now so HoursWorked stays consistent.
+func CompleteShift(shiftId uint) (model.Shift, error) {
+	db := database.GetDB()
+	var shift model.Shift
+	if err := db.Preload(clause.Associations).First(&shift, shiftId).Error; err != nil {
+		return model.Shift{}, exception.HandleDBError(err)
+	}
+	shift.Status = model.ShiftStatusCompleted
+	if shift.CheckOutTime == nil {
+		now := time.Now()
+		shift.CheckOutTime = &now
+		if shift.CheckInTime != nil {
+			shift.HoursWorked = now.Sub(*shift.CheckInTime).Hours()
+		}
+	}
+	if err := db.Save(&shift).Error; err != nil {
+		return model.Shift{}, exception.HandleDBError(err)
+	}
+	return shift, nil
+}
+
+// StartShift lets the assigned personnel check in to their shift.
+func StartShift(shiftId uint, userId uint) (model.Shift, error) {
+	db := database.GetDB()
+	var shift model.Shift
+	if err := db.Preload(clause.Associations).First(&shift, shiftId).Error; err != nil {
+		return model.Shift{}, exception.HandleDBError(err)
+	}
+	if shift.AssignedPersonnelId == nil || *shift.AssignedPersonnelId != userId {
+		return model.Shift{}, fmt.Errorf("only the assigned personnel can start this shift")
+	}
+	if shift.Status != model.ShiftStatusUpcoming {
+		return model.Shift{}, fmt.Errorf("shift cannot be started from its current status: %s", shift.Status)
+	}
+
+	now := time.Now()
+	shift.CheckInTime = &now
+	shift.Status = model.ShiftStatusActive
+	shift.IsLateCheckIn = now.After(shift.StartTime.Add(model.CheckInGraceWindow))
+
+	if err := db.Save(&shift).Error; err != nil {
+		return model.Shift{}, exception.HandleDBError(err)
+	}
+	return shift, nil
+}
+
+// EndShift lets the assigned personnel check out of their shift.
+func EndShift(shiftId uint, userId uint) (model.Shift, error) {
+	db := database.GetDB()
+	var shift model.Shift
+	if err := db.Preload(clause.Associations).First(&shift, shiftId).Error; err != nil {
+		return model.Shift{}, exception.HandleDBError(err)
+	}
+	if shift.AssignedPersonnelId == nil || *shift.AssignedPersonnelId != userId {
+		return model.Shift{}, fmt.Errorf("only the assigned personnel can end this shift")
+	}
+	if shift.Status != model.ShiftStatusActive {
+		return model.Shift{}, fmt.Errorf("shift cannot be ended from its current status: %s", shift.Status)
+	}
+
+	now := time.Now()
+	shift.CheckOutTime = &now
+	shift.Status = model.ShiftStatusCompleted
+	shift.IsEarlyCheckOut = now.Before(shift.EndTime.Add(-model.CheckInGraceWindow))
+	if shift.CheckInTime != nil {
+		shift.HoursWorked = now.Sub(*shift.CheckInTime).Hours()
+	}
+
+	if err := db.Save(&shift).Error; err != nil {
+		return model.Shift{}, exception.HandleDBError(err)
+	}
+	return shift, nil
+}
+
+// GetUpcomingShiftsNeedingReminder returns assigned, still-Upcoming shifts starting within
+// the given window from now — used by the shift-reminder scheduler.
+func GetUpcomingShiftsNeedingReminder(within time.Duration) ([]model.Shift, error) {
+	db := database.GetDB()
+	now := time.Now()
+	var shifts []model.Shift
+	err := db.Preload(clause.Associations).
+		Where("status = ? AND assigned_personnel_id IS NOT NULL AND start_time BETWEEN ? AND ?",
+			model.ShiftStatusUpcoming, now, now.Add(within)).
+		Find(&shifts).Error
+	if err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return shifts, nil
+}
+
+// GetOnDutyPersonnel returns all currently active (checked-in) shifts, optionally filtered by unit.
+func GetOnDutyPersonnel(unit string) ([]model.Shift, error) {
+	db := database.GetDB()
+	var shifts []model.Shift
+	q := db.Preload(clause.Associations).Where("status = ?", model.ShiftStatusActive)
+	if unit != "" {
+		q = q.Where("unit = ?", unit)
+	}
+	if err := q.Find(&shifts).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return shifts, nil
+}
+
+// DeleteShift removes a shift from the database
+func DeleteShift(shiftId uint) error {
+	db := database.GetDB()
+	if err := db.Delete(&model.Shift{}, shiftId).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// BatchDeleteShifts deletes multiple shifts by ID
+func BatchDeleteShifts(ids []uint) error {
+	db := database.GetDB()
+	if err := db.Delete(&model.Shift{}, ids).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// BatchCompleteShifts marks multiple shifts as completed
+func BatchCompleteShifts(ids []uint) error {
+	db := database.GetDB()
+	if err := db.Model(&model.Shift{}).Where("id IN ?", ids).Update("status", "Completed").Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// GetAllShifts returns all shifts in the system
+func GetAllShifts() ([]model.Shift, error) {
+	db := database.GetDB()
+	var shifts []model.Shift
+	err := db.Preload(clause.Associations).Find(&shifts).Error
+	if err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return shifts, nil
+}

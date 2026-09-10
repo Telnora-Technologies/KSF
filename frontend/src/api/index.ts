@@ -1,0 +1,126 @@
+import axios from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { LoginResponse } from '../types';
+
+// Create an Axios instance with the base URL
+export const apiClient = axios.create({
+  baseURL: 'https://api.koinoniaspecialforces.com/api/v1',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+export default apiClient;
+
+// Token storage and helper functions
+const TOKEN_KEY = 'authToken';
+let cachedToken: string | undefined = undefined;
+
+export const setAuthToken = async (token: string) => {
+    try {
+        cachedToken = token;
+        await AsyncStorage.setItem(TOKEN_KEY, token);
+        console.log('✅ Token saved successfully');
+    } catch (err) {
+        console.log('❌ Error saving token:', err);
+    }
+};
+
+export const clearAuthToken = async () => {
+    try {
+        cachedToken = undefined;
+        await AsyncStorage.removeItem(TOKEN_KEY);
+        console.log('🗑️ Token cleared');
+    } catch (err) {
+        console.log('❌ Error clearing token:', err);
+    }
+};
+
+export const getStoredAuthToken = async (): Promise<string | undefined> => {
+    if (cachedToken) {
+        console.log('🔑 Using cached token');
+        return cachedToken;
+    }
+    try {
+        const t = await AsyncStorage.getItem(TOKEN_KEY);
+        cachedToken = t ?? undefined;
+        console.log('🔑 Token retrieved from storage:', !!t);
+        return t ?? undefined;
+    } catch (err) {
+        console.log('❌ Error retrieving token:', err);
+        return undefined;
+    }
+};
+
+// Axios request interceptor to inject Authorization header from cache/storage
+apiClient.interceptors.request.use(async (config) => {
+    try {
+        if (!config.headers) config.headers = {} as any;
+        const token = cachedToken || await AsyncStorage.getItem(TOKEN_KEY);
+        
+        console.log('📡 API Request:', config.method?.toUpperCase(), config.url);
+        
+        if (token) {
+            cachedToken = token;
+            (config.headers as any)['Authorization'] = `Bearer ${token}`;
+        }
+    } catch (e) {
+        console.log('❌ Interceptor error:', e);
+    }
+    return config;
+}, (error) => {
+    return Promise.reject(error);
+});
+
+// Response interceptor for logging
+apiClient.interceptors.response.use(
+    (response) => {
+        return response;
+    },
+    (error) => {
+        console.log('❌ API Error:', error.config?.url, 'Status:', error.response?.status);
+        if (error.response?.status === 401) {
+            clearAuthToken();
+        }
+        return Promise.reject(error);
+    }
+);
+
+/**
+ * apiLogin remains here as it's the entry point that initializes the auth state
+ * outside of the RTK Query lifecycle (though it could be migrated later).
+ */
+export const apiLogin = async (username: string, password: string): Promise<LoginResponse> => {
+    try {
+        const response = await apiClient.post('/auth/login', { user_name: username, password });
+        const payload = response.data?.data || response.data;
+        const { token } = payload;
+        if (token) {
+            await setAuthToken(token);
+        }
+        // Transform raw API user to match frontend User type
+        const rawUser = payload.user;
+        if (rawUser) {
+            const units = Array.isArray(rawUser.units)
+                ? rawUser.units.map((uu: any) => ({ id: uu.unit?.id ?? uu.unit_id, name: uu.unit?.name ?? 'Unit' }))
+                : [];
+            payload.user = {
+                ...rawUser,
+                id: String(rawUser.id),
+                name: rawUser.name || `${rawUser.firstname || ''} ${rawUser.lastname || ''}`.trim(),
+                role: rawUser.roles?.[0]?.role?.name?.toLowerCase().replace(/\s+/g, '_') || 'team_member',
+                roles: (rawUser.roles || []).map((r: any) =>
+                    r.role?.name?.toLowerCase().replace(/\s+/g, '_')
+                ).filter(Boolean),
+                avatar: rawUser.avatar || rawUser.photo || `https://i.pravatar.cc/150?u=${rawUser.id}`,
+                details: rawUser.details || rawUser.user_name,
+                units,
+                activeUnitId: units.length > 0 ? units[0].id : undefined,
+            };
+        }
+        return payload;
+    } catch (error: any) {
+        console.log('❌ Login failed:', error.response?.data || error.message);
+        throw new Error(error.response?.data?.message || 'Authentication failed');
+    }
+};

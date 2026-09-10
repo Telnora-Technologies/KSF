@@ -1,0 +1,411 @@
+import React, { useState , useMemo} from 'react';
+import { 
+  View, 
+  Text, 
+  StyleSheet, 
+  SafeAreaView, 
+  TouchableOpacity, 
+  ScrollView,
+  TextInput,
+  Alert,
+  ActivityIndicator
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useReportIncidentMutation } from '../../../state/features/apiSlice';
+import { router } from 'expo-router';
+import { useAppTheme } from '../../../theme/useAppTheme';
+import type { AppTheme } from '../../../theme/theme';
+
+const IncidentTypeCard = ({ 
+  type, 
+  icon, 
+  iconColor, 
+  backgroundColor, 
+  isSelected, 
+  onPress,
+  styles
+}: { 
+  type: string; 
+  icon: keyof typeof Ionicons.glyphMap; 
+  iconColor: string; 
+  backgroundColor: string; 
+  isSelected: boolean; 
+  onPress: () => void;
+  styles: any;
+}) => (
+  <TouchableOpacity 
+    style={[
+      styles.incidentTypeCard, 
+      { backgroundColor },
+      isSelected && styles.incidentTypeCardSelected
+    ]} 
+    onPress={onPress}
+  >
+    <Ionicons name={icon} size={24} color={iconColor} />
+    <Text style={[styles.incidentTypeText, { color: iconColor }]}>{type}</Text>
+  </TouchableOpacity>
+);
+
+const EscalationLevelRow = ({ level, isSelected, onPress, styles }: { level: any, isSelected: boolean, onPress: () => void, styles: any }) => (
+    <TouchableOpacity 
+        style={[styles.escalationRow, isSelected && styles.escalationRowSelected]}
+        onPress={onPress}
+    >
+        <View style={[styles.radioButton, isSelected && styles.radioButtonActive]}>
+            {isSelected && <View style={styles.radioButtonInner} />}
+        </View>
+        <View style={{ flex: 1 }}>
+            <Text style={styles.escalationTitle}>{level.title}</Text>
+            <Text style={styles.escalationSubtitle}>{level.subtitle}</Text>
+        </View>
+    </TouchableOpacity>
+);
+
+const TagIncidentScreen = () => {
+  const theme = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const [selectedIncidentType, setSelectedIncidentType] = useState('Suspicious Behavior');
+  const [description, setDescription] = useState('');
+  const [escalationLevel, setEscalationLevel] = useState(3);
+  const [location, setLocation] = useState('');
+
+  const [reportIncident, { isLoading: isSubmitting }] = useReportIncidentMutation();
+
+  const incidentTypes = [
+    {
+      type: 'Suspicious Behavior',
+      icon: 'people-outline' as const,
+      iconColor: '#DC3545',
+      backgroundColor: '#FEE2E2',
+    },
+    {
+      type: 'Unattended Object',
+      icon: 'briefcase-outline' as const,
+      iconColor: '#D97706',
+      backgroundColor: theme.colors.card,
+    },
+    {
+      type: 'Disturbance',
+      icon: 'body-outline' as const,
+      iconColor: '#D97706',
+      backgroundColor: theme.colors.card,
+    },
+    {
+      type: 'Unauthorized Entry',
+      icon: 'lock-closed-outline' as const,
+      iconColor: '#9333EA',
+      backgroundColor: theme.colors.card,
+    },
+  ];
+
+  const escalationLevels = [
+      { id: 1, title: 'Level 1 - Info Only', subtitle: 'Send to Gideon for monitoring' },
+      { id: 2, title: 'Level 2 - Alert Admin', subtitle: 'Requires attention and response' },
+      { id: 3, title: 'Level 3 - Alert QRF & Admin', subtitle: 'Immediate response required' },
+  ];
+
+  const severityByEscalationLevel: Record<number, 'minor' | 'moderate' | 'critical'> = {
+      1: 'minor',
+      2: 'moderate',
+      3: 'critical',
+  };
+
+  const handleSubmit = async () => {
+      if (!description.trim()) {
+          Alert.alert('Error', 'Please enter a description');
+          return;
+      }
+      if (!location.trim()) {
+          Alert.alert('Error', 'Please enter the location of the incident');
+          return;
+      }
+
+      try {
+          await reportIncident({
+              payload: {
+                  title: selectedIncidentType,
+                  report_type: 'surveillance',
+                  type: selectedIncidentType,
+                  description: description,
+                  severity: severityByEscalationLevel[escalationLevel] || 'critical',
+                  incident_location: {
+                      address: location,
+                      region: 'External Observation',
+                  },
+                  media_urls: '',
+              },
+          }).unwrap();
+          Alert.alert('Success', 'Incident reported successfully', [
+              { text: 'OK', onPress: () => {
+                  router.back();
+              }}
+          ]);
+      } catch (error) {
+          Alert.alert('Error', 'Failed to report incident. Please try again.');
+      }
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.container}>
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+              <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+            </TouchableOpacity>
+            <View>
+              <Text style={styles.headerTitle}>Report Incident</Text>
+              <Text style={styles.headerSubtitle}>Create field report</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Form Section */}
+        <View style={styles.formSection}>
+          {/* Location */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>Incident Location *</Text>
+            <TextInput
+              style={styles.locationInput}
+              value={location}
+              onChangeText={setLocation}
+              placeholder="e.g. Near Gate 1, Parking Lot B..."
+              placeholderTextColor="#7F8C8D"
+            />
+          </View>
+
+          {/* Incident Type */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>Incident Type *</Text>
+            <View style={styles.incidentTypesGrid}>
+              {incidentTypes.map((incident) => (
+                <IncidentTypeCard
+                  key={incident.type}
+                  type={incident.type}
+                  icon={incident.icon}
+                  iconColor={incident.iconColor}
+                  backgroundColor={incident.backgroundColor}
+                  isSelected={selectedIncidentType === incident.type}
+                  onPress={() => setSelectedIncidentType(incident.type)}
+                  styles={styles}
+                />
+              ))}
+            </View>
+          </View>
+
+          {/* Description */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>Observation Details *</Text>
+            <TextInput
+              style={styles.descriptionInput}
+              value={description}
+              onChangeText={setDescription}
+              placeholder="Describe what you observed through external monitors or field view..."
+              placeholderTextColor="#7F8C8D"
+              multiline
+              numberOfLines={4}
+              textAlignVertical="top"
+            />
+          </View>
+
+          {/* Escalation Level */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>Escalation Level</Text>
+            {escalationLevels.map(level => (
+                <EscalationLevelRow
+                    key={level.id}
+                    level={level}
+                    isSelected={escalationLevel === level.id}
+                    onPress={() => setEscalationLevel(level.id)}
+                    styles={styles}
+                />
+            ))}
+          </View>
+          
+          {/* Action Buttons */}
+          <View style={styles.actionButtons}>
+            <TouchableOpacity 
+                style={[styles.submitButton, isSubmitting && { opacity: 0.7 }]} 
+                onPress={handleSubmit}
+                disabled={isSubmitting}
+            >
+              {isSubmitting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                  <>
+                      <Ionicons name="alert-circle-outline" size={20} color="#FFFFFF" />
+                      <Text style={styles.submitButtonText}>Submit Report</Text>
+                  </>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const createStyles = (theme: AppTheme) => StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+  container: {
+    flexGrow: 1,
+  },
+  header: {
+    backgroundColor: theme.colors.background,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 20,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: theme.colors.card,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: theme.colors.textSecondary,
+    marginTop: 2,
+  },
+  formSection: {
+    backgroundColor: theme.colors.background,
+    paddingHorizontal: 20,
+    paddingVertical: 24,
+    flex: 1,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+  },
+  inputGroup: {
+    marginBottom: 24,
+  },
+  inputLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#2C3E50',
+    marginBottom: 12,
+  },
+  locationInput: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    fontSize: 16,
+    color: '#2C3E50',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  incidentTypesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 12,
+  },
+  incidentTypeCard: {
+    width: '48%',
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  incidentTypeCardSelected: {
+    borderColor: '#4F46E5',
+    backgroundColor: '#FEE2E2'
+  },
+  incidentTypeText: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  descriptionInput: {
+    backgroundColor: theme.colors.card,
+    borderRadius: 12,
+    padding: 16,
+    fontSize: 16,
+    color: '#2C3E50',
+    minHeight: 120,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    textAlignVertical: 'top',
+  },
+  escalationRow: {
+      backgroundColor: theme.colors.card,
+      padding: 16,
+      borderRadius: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 12,
+      borderWidth: 2,
+      borderColor: theme.colors.border,
+  },
+  escalationRowSelected: {
+      borderColor: '#DC2626',
+      backgroundColor: '#FEE2E2',
+  },
+  radioButton: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: '#BDC3C7',
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 12,
+  },
+  radioButtonActive: {
+      borderColor: '#DC2626',
+  },
+  radioButtonInner: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: '#DC2626',
+  },
+  escalationTitle: {
+      fontSize: 14,
+      fontWeight: 'bold',
+      color: '#2C3E50',
+  },
+  escalationSubtitle: {
+      fontSize: 12,
+      color: '#7F8C8D',
+      marginTop: 2,
+  },
+  actionButtons: {
+    marginTop: 20,
+  },
+  submitButton: {
+    backgroundColor: '#DC3545',
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  submitButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+});
+
+export default TagIncidentScreen;

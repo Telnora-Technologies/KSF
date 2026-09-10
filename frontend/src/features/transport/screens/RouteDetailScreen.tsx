@@ -1,0 +1,1049 @@
+import React, { useCallback, useMemo, useState } from 'react'
+import {
+  ActivityIndicator,
+  Alert,
+  Modal,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
+import { router, useLocalSearchParams } from 'expo-router'
+import { useSelector } from 'react-redux'
+
+import {
+  useEscalateTransportAlertMutation,
+  useGetTransportAlertsQuery,
+  useGetTransportMessagesQuery,
+  useGetTransportProgramsQuery,
+  useGetTransportRouteByIdQuery,
+  useGetVehicleAssignmentsByRouteQuery,
+  useSplitTransportRouteMutation,
+  useSubmitTransportMessageMutation,
+  useGetUsersQuery,
+  useAssignCoordinatorMutation,
+  useUpdateTransportRouteStatusMutation,
+} from '../../../state/features/apiSlice'
+import { RootState } from '../../../state/store'
+import { useAppTheme } from '../../../theme/useAppTheme'
+
+const formatRouteCode = (routeId?: number) => `KSF-${String(routeId || 0).padStart(4, '0')}`
+
+const formatTimeAgo = (iso?: string) => {
+  if (!iso) return 'Now'
+  const diffMins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+  if (diffMins < 60) return `${diffMins} min ago`
+  if (diffMins < 1440) return `${Math.floor(diffMins / 60)} hr ago`
+  return `${Math.floor(diffMins / 1440)} day ago`
+}
+
+type ComposerMode = 'reply' | 'request_update' | 'request_ahead' | 'assign_coordinator' | null
+
+const RouteDetailScreen = () => {
+  const theme = useAppTheme()
+  const styles = createStyles(theme)
+  const { selectedRole } = useSelector((state: RootState) => state.auth)
+  const { routeId } = useLocalSearchParams<{ routeId: string }>()
+  const parsedRouteId = Number(routeId || 0)
+
+  const [refreshing, setRefreshing] = useState(false)
+  const [composerMode, setComposerMode] = useState<ComposerMode>(null)
+  const [messageText, setMessageText] = useState('')
+  const [selectedCoordinatorId, setSelectedCoordinatorId] = useState<number | null>(null)
+
+  const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
+  const activeProgram = programs[0]
+
+  const {
+    data: routeData,
+    isLoading: isLoadingRoute,
+    refetch: refetchRoute,
+  } = useGetTransportRouteByIdQuery(parsedRouteId, { skip: !parsedRouteId })
+
+  const {
+    data: assignments = [],
+    refetch: refetchAssignments,
+  } = useGetVehicleAssignmentsByRouteQuery({ routeId: parsedRouteId }, { skip: !parsedRouteId })
+
+  const {
+    data: messages = [],
+    refetch: refetchMessages,
+  } = useGetTransportMessagesQuery(parsedRouteId, { skip: !parsedRouteId })
+
+  const {
+    data: alerts = [],
+    refetch: refetchAlerts,
+  } = useGetTransportAlertsQuery(
+    { programId: activeProgram?.id || 0, isResolved: false },
+    { skip: !activeProgram }
+  )
+
+  const { data: users = [] } = useGetUsersQuery()
+  const transportStaff = useMemo(() => {
+    return users.filter(u => 
+      u.roles?.includes('transport_coordinator') || 
+      u.role === 'transport_coordinator' ||
+      u.roles?.includes('team_member') ||
+      u.role === 'team_member'
+    )
+  }, [users])
+
+  const [submitTransportMessage, { isLoading: isSubmittingMessage }] = useSubmitTransportMessageMutation()
+  const [splitRoute, { isLoading: isSplitting }] = useSplitTransportRouteMutation()
+  const [updateRouteStatus, { isLoading: isConfirmingPlan }] = useUpdateTransportRouteStatusMutation()
+  const [escalateAlert, { isLoading: isEscalating }] = useEscalateTransportAlertMutation()
+  const [assignCoordinator, { isLoading: isAssigning }] = useAssignCoordinatorMutation()
+
+  const route = routeData?.route
+  const coordinator = routeData?.coordinator
+  const latestLog = routeData?.data_log_entries?.[0]
+  const confirmedCount = routeData?.latest_confirmed_count || 0
+  const totalAssignedSeats = assignments.reduce((sum, item) => sum + (item.vehicle?.capacity || 0), 0)
+  const routeAlerts = useMemo(() => alerts.filter((alert) => alert.route_id === parsedRouteId), [alerts, parsedRouteId])
+  const primaryAlert = routeAlerts[0]
+  const latestMessage = messages[0]
+  const capacityGap = Math.max(confirmedCount - totalAssignedSeats, route?.capacity_gap || 0)
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true)
+    await Promise.all([refetchRoute(), refetchAssignments(), refetchMessages(), ...(activeProgram ? [refetchAlerts()] : [])])
+    setRefreshing(false)
+  }, [activeProgram, refetchAlerts, refetchAssignments, refetchMessages, refetchRoute])
+
+  const openComposer = useCallback((mode: ComposerMode) => {
+    setComposerMode(mode)
+    setMessageText(
+      mode === 'request_update'
+        ? 'Please send your latest count and route update.'
+        : mode === 'request_ahead'
+          ? 'Proceed ahead and report ETA to venue.'
+          : ''
+    )
+  }, [])
+
+  const closeComposer = useCallback(() => {
+    setComposerMode(null)
+    setMessageText('')
+  }, [])
+
+  const handleSendMessage = useCallback(async () => {
+    if (composerMode === 'assign_coordinator') {
+      if (!selectedCoordinatorId) return
+      try {
+        await assignCoordinator({
+          routeId: parsedRouteId,
+          coordinatorId: selectedCoordinatorId,
+        }).unwrap()
+        closeComposer()
+        refetchRoute()
+      } catch (error) {
+        console.error('Failed to assign coordinator:', error)
+      }
+      return
+    }
+
+    if (!composerMode || !messageText.trim()) return
+
+    const type = composerMode === 'reply' ? 'info' : 'urgent'
+
+    try {
+      await submitTransportMessage({
+        route_id: parsedRouteId,
+        type,
+        content: messageText.trim(),
+      }).unwrap()
+      closeComposer()
+      refetchMessages()
+    } catch (error) {
+      console.error('Failed to send transport message:', error)
+    }
+  }, [assignCoordinator, closeComposer, composerMode, messageText, parsedRouteId, refetchMessages, refetchRoute, selectedCoordinatorId, submitTransportMessage])
+
+  const handleSplitRoute = useCallback(async () => {
+    try {
+      await splitRoute(parsedRouteId).unwrap()
+      refetchRoute()
+    } catch (error) {
+      console.error('Failed to split route:', error)
+    }
+  }, [parsedRouteId, refetchRoute, splitRoute])
+
+  const handleProceedAsPlanned = useCallback(async () => {
+    try {
+      await updateRouteStatus({ id: parsedRouteId, status: 'active' }).unwrap()
+      refetchRoute()
+      Alert.alert('Confirmed', 'Route confirmed to proceed as planned.')
+    } catch (error) {
+      console.error('Failed to confirm route status:', error)
+      Alert.alert('Error', 'Failed to confirm route status. Please try again.')
+    }
+  }, [parsedRouteId, refetchRoute, updateRouteStatus])
+
+  const handleEscalate = useCallback(async () => {
+    if (!primaryAlert) return
+
+    try {
+      await escalateAlert(primaryAlert.id).unwrap()
+      refetchAlerts()
+    } catch (error) {
+      console.error('Failed to escalate transport alert:', error)
+    }
+  }, [escalateAlert, primaryAlert, refetchAlerts])
+
+  if (isLoadingRoute || !route) {
+    return (
+      <View style={styles.centerState}>
+        <ActivityIndicator color={theme.colors.primary} size="large" />
+      </View>
+    )
+  }
+
+  if (selectedRole === 'transport_lead') {
+    return (
+      <>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={styles.content}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        >
+          <View style={styles.header}>
+            <Text style={styles.routeTitle}>
+              {route.name} {formatRouteCode(route.id)} {route.meeting_point_address}
+            </Text>
+            <Text style={styles.subtitle}>{activeProgram?.name || 'Morning Shift'} · {route.pickup_time_window || 'Today 05:30 - 08:30'}</Text>
+          </View>
+
+          <View style={styles.shortageCard}>
+            <View style={styles.shortageHeader}>
+              <View style={styles.shortageLabelRow}>
+                <Ionicons name="warning" size={16} color="#D97706" />
+                <Text style={styles.shortageTitle}>+{capacityGap} Over Capacity</Text>
+              </View>
+              <View style={styles.shortageBadge}>
+                <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
+              </View>
+            </View>
+            <Text style={styles.shortageBody}>
+              {confirmedCount}/{Math.max(totalAssignedSeats, route.expected_attendance)} Riders · SHORTAGE
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={styles.metaText}>
+                {coordinator ? `${coordinator.firstname} ${coordinator.lastname}` : 'Unassigned'} · Expediter · {assignments[0]?.vehicle?.driver_name || 'Driver pending'}
+              </Text>
+              <TouchableOpacity
+                style={{ backgroundColor: '#4338CA', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                onPress={() => openComposer('assign_coordinator')}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
+                  {coordinator ? 'Reassign' : 'Assign'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionHeaderLeft}>
+                <Ionicons name="person" size={16} color="#4338CA" />
+                <Text style={styles.sectionTitle}>Coordinator Report</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
+            </View>
+            {latestMessage ? (
+              <>
+                <View style={styles.criticalInfoPill}>
+                  <Text style={styles.criticalInfoPillText}>URGENT</Text>
+                </View>
+                <Text style={styles.messageSender}>{latestMessage.sender?.name || 'Coordinator'} · {formatTimeAgo(latestMessage.created_at)}</Text>
+                <Text style={styles.messageText}>{latestMessage.content}</Text>
+                <TouchableOpacity style={styles.secondaryAction} onPress={() => openComposer('request_update')}>
+                  <Text style={styles.secondaryActionText}>Request Update</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <Text style={styles.emptyText}>No coordinator report yet.</Text>
+            )}
+          </View>
+
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionHeaderLeft}>
+                <Ionicons name="chatbubble-ellipses" size={16} color="#4338CA" />
+                <Text style={styles.sectionTitle}>Dispatcher Status</Text>
+              </View>
+            </View>
+            {messages[1] ? (
+              <>
+                <Text style={styles.messageSender}>{messages[1].sender?.name || 'Dispatcher'} · {formatTimeAgo(messages[1].created_at)}</Text>
+                <Text style={styles.messageText}>{messages[1].content}</Text>
+              </>
+            ) : (
+              <Text style={styles.emptyText}>No dispatcher follow-up yet.</Text>
+            )}
+            <Text style={styles.metaText}>
+              {routeData?.data_log_entries?.[0]?.submitted_by || 'Coordinator'} · {latestLog?.submitted_by || 'Field team'}
+            </Text>
+          </View>
+
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionHeaderLeft}>
+                <Ionicons name="analytics" size={16} color="#4338CA" />
+                <Text style={styles.sectionTitle}>Risk Analysis & Controls</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
+            </View>
+            <View style={styles.checkRow}>
+              <Ionicons name="close-circle" size={16} color="#DC2626" />
+              <Text style={styles.checkRowText}>Capacity exceeded {confirmedCount}/{route.expected_attendance} expected</Text>
+            </View>
+            <View style={styles.checkRow}>
+              <Ionicons name="square-outline" size={16} color={theme.colors.textSecondary} />
+              <Text style={styles.checkRowText}>No route split planned</Text>
+            </View>
+            <View style={styles.checkRow}>
+              <Ionicons name="checkmark-circle" size={16} color="#16A34A" />
+              <Text style={styles.checkRowText}>Expedited vehicle assignment in progress</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.pauseButton}
+              onPress={() => {
+                Alert.alert(
+                  'Pause Route',
+                  'Pausing a route in progress isn\'t supported yet. Message the dispatcher directly to coordinate a pause.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Message Dispatcher', onPress: () => openComposer('reply') },
+                  ]
+                )
+              }}
+            >
+              <Text style={styles.pauseButtonText}>Pause Route</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.sectionCard}>
+            <View style={styles.tabBar}>
+              <View style={[styles.tabChip, styles.tabChipActive]}>
+                <Text style={styles.tabChipTextActive}>UNREAD</Text>
+              </View>
+              <View style={styles.tabChip}>
+                <Text style={styles.tabChipText}>ALL</Text>
+              </View>
+              <View style={styles.tabChip}>
+                <Text style={styles.tabChipText}>SUMMARY</Text>
+              </View>
+            </View>
+            <Text style={styles.sectionTitle}>Route Log</Text>
+            {[...messages, ...(routeData?.messages || [])]
+              .slice(0, 5)
+              .map((item, index) => (
+                <View key={`${item.id}-${index}`} style={styles.logRow}>
+                  <Text style={styles.logTime}>{new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                  <View style={styles.logContent}>
+                    <Text style={styles.logAuthor}>{item.sender?.name || 'System'}</Text>
+                    <Text style={styles.logMessage}>{item.content}</Text>
+                  </View>
+                </View>
+              ))}
+          </View>
+        </ScrollView>
+
+        <View style={styles.leadBottomBar}>
+          <TouchableOpacity style={styles.bottomPrimary} onPress={() => openComposer('reply')}>
+            <Text style={styles.bottomPrimaryText}>Message Dispatcher</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.bottomSecondary} onPress={() => router.push('/(app)/broadcast')}>
+            <Text style={styles.bottomPrimaryText}>Broadcast to Route</Text>
+          </TouchableOpacity>
+        </View>
+
+        <Modal visible={!!composerMode} animationType="slide" transparent onRequestClose={closeComposer}>
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalCard}>
+              <Text style={styles.modalTitle}>
+                {composerMode === 'assign_coordinator' ? 'Assign Coordinator' : 'Lead Message'}
+              </Text>
+              {composerMode === 'assign_coordinator' ? (
+                <ScrollView style={{ maxHeight: 300 }}>
+                  {transportStaff.map((staff) => (
+                    <TouchableOpacity
+                      key={staff.id}
+                      style={{
+                        padding: 12,
+                        borderBottomWidth: 1,
+                        borderBottomColor: theme.colors.border,
+                        backgroundColor: selectedCoordinatorId === Number(staff.id) ? theme.colors.primary + '20' : 'transparent',
+                      }}
+                      onPress={() => setSelectedCoordinatorId(Number(staff.id))}
+                    >
+                      <Text style={{ color: theme.colors.text }}>{staff.firstname} {staff.lastname} ({staff.role})</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              ) : (
+                <TextInput
+                  value={messageText}
+                  onChangeText={setMessageText}
+                  multiline
+                  placeholder="Type your message..."
+                  placeholderTextColor={theme.colors.textSecondary}
+                  style={styles.modalInput}
+                />
+              )}
+              <View style={styles.modalActions}>
+                <TouchableOpacity style={styles.modalCancel} onPress={closeComposer}>
+                  <Text style={styles.modalCancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.modalSend}
+                  onPress={handleSendMessage}
+                  disabled={
+                    composerMode === 'assign_coordinator'
+                      ? isAssigning || !selectedCoordinatorId
+                      : isSubmittingMessage || !messageText.trim()
+                  }
+                >
+                  <Text style={styles.modalSendText}>
+                    {composerMode === 'assign_coordinator' ? 'Assign' : 'Send'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        <View style={styles.header}>
+          <Text style={styles.routeTitle}>
+            {formatRouteCode(route.id)} {route.name}
+          </Text>
+          <Text style={styles.subtitle}>Program: {activeProgram?.name || 'Morning Shift'}</Text>
+        </View>
+
+        <View style={styles.shortageCard}>
+          <View style={styles.shortageHeader}>
+            <View style={styles.shortageLabelRow}>
+              <Ionicons name="warning" size={16} color="#D97706" />
+              <Text style={styles.shortageTitle}>Capacity Shortage</Text>
+            </View>
+            <View style={styles.shortageBadge}>
+              <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
+            </View>
+          </View>
+          <Text style={styles.shortageBody}>
+            +{capacityGap} Over Capacity | {confirmedCount}/{Math.max(totalAssignedSeats, route.expected_attendance)} Riders
+          </Text>
+          <View style={styles.shortageFooter}>
+            <Text style={styles.metaText}>
+              Last updated by Coordinator {coordinator ? `${coordinator.firstname} ${coordinator.lastname}` : 'Unassigned'}
+            </Text>
+            <View style={styles.progressBadge}>
+              <Text style={styles.progressBadgeText}>In Progress</Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionHeaderLeft}>
+              <Ionicons name="chatbubble-ellipses" size={16} color="#2563EB" />
+              <Text style={styles.sectionTitle}>Coordinator Communication</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
+          </View>
+
+          {latestMessage ? (
+            <>
+              <View style={styles.infoRow}>
+                <View style={styles.infoPill}>
+                  <Text style={styles.infoPillText}>{latestMessage.type.toUpperCase()}</Text>
+                </View>
+                <Text style={styles.infoTime}>Last · {formatTimeAgo(latestMessage.created_at)}</Text>
+              </View>
+              <View style={styles.messageCard}>
+                <Text style={styles.messageText}>{latestMessage.content}</Text>
+                <Text style={styles.messageMeta}>
+                  {latestMessage.sender?.name || 'Coordinator'} · {formatTimeAgo(latestMessage.created_at)}
+                </Text>
+              </View>
+            </>
+          ) : (
+            <Text style={styles.emptyText}>No coordinator messages yet.</Text>
+          )}
+
+          <View style={styles.messageActionRow}>
+            <TouchableOpacity style={styles.primaryAction} onPress={() => openComposer('reply')}>
+              <Text style={styles.primaryActionText}>Reply to Coordinator</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.secondaryAction} onPress={() => openComposer('request_update')}>
+              <Text style={styles.secondaryActionText}>Request Update</Text>
+            </TouchableOpacity>
+          </View>
+
+          <TouchableOpacity style={styles.escalateRow} onPress={handleEscalate} disabled={!primaryAlert || isEscalating}>
+            <View style={styles.sectionHeaderLeft}>
+              <Ionicons name="warning" size={16} color="#B91C1C" />
+              <Text style={styles.escalateRowText}>Escalate to Transport Lead</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#B91C1C" />
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.sectionBlock}>
+          <Text style={styles.blockTitle}>Route Actions</Text>
+
+          <TouchableOpacity style={styles.proceedRow} onPress={handleProceedAsPlanned} disabled={isConfirmingPlan}>
+            <View style={styles.sectionHeaderLeft}>
+              <Ionicons name="checkmark-circle" size={16} color="#166534" />
+              <Text style={styles.proceedText}>{isConfirmingPlan ? 'Confirming...' : 'Proceed as Planned'}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#166534" />
+          </TouchableOpacity>
+
+          <View style={styles.actionTiles}>
+            <TouchableOpacity style={[styles.tile, styles.blueTile]} onPress={handleSplitRoute} disabled={isSplitting}>
+              <Text style={styles.tileTitle}>Split Route</Text>
+              <Text style={styles.tileSubtitle}>+ Bus B</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={[styles.tile, styles.blueTile]} onPress={() => openComposer('request_ahead')}>
+              <Text style={styles.tileTitle}>Request</Text>
+              <Text style={styles.tileSubtitle}>Ahead</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.tile, styles.amberTile]}
+              onPress={() =>
+                router.push({
+                  pathname: '/(app)/transportVehicleAssignment',
+                  params: { routeId: String(parsedRouteId) },
+                })
+              }
+            >
+              <Text style={[styles.tileTitle, styles.amberTileText]}>Request Additional</Text>
+              <Text style={[styles.tileSubtitle, styles.amberTileText]}>Vehicle</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.footerFlag}>
+          <Ionicons name="flag" size={14} color="#991B1B" />
+          <Text style={styles.footerFlagText}>Flag for Lead Attention</Text>
+        </View>
+
+        {latestLog ? (
+          <View style={styles.logSummary}>
+            <Text style={styles.logTitle}>Latest Route Data</Text>
+            <Text style={styles.logText}>Count: {latestLog.confirmed_live_count}</Text>
+            <Text style={styles.logText}>Status: {latestLog.route_status}</Text>
+            {latestLog.notes ? <Text style={styles.logText}>Notes: {latestLog.notes}</Text> : null}
+          </View>
+        ) : null}
+      </ScrollView>
+
+      <Modal visible={!!composerMode} animationType="slide" transparent onRequestClose={closeComposer}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>
+              {composerMode === 'reply'
+                ? 'Reply to Coordinator'
+                : composerMode === 'request_update'
+                  ? 'Request Route Update'
+                  : 'Request Ahead'}
+            </Text>
+            <TextInput
+              value={messageText}
+              onChangeText={setMessageText}
+              multiline
+              placeholder="Type your message..."
+              placeholderTextColor={theme.colors.textSecondary}
+              style={styles.modalInput}
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalCancel} onPress={closeComposer}>
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalSend}
+                onPress={handleSendMessage}
+                disabled={isSubmittingMessage || !messageText.trim()}
+              >
+                <Text style={styles.modalSendText}>Send</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </>
+  )
+}
+
+const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    content: {
+      padding: 16,
+      paddingBottom: 32,
+      gap: 14,
+    },
+    centerState: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: theme.colors.background,
+    },
+    header: {
+      gap: 4,
+    },
+    routeTitle: {
+      fontSize: 17,
+      fontWeight: '700',
+      color: theme.colors.text,
+    },
+    subtitle: {
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+    },
+    shortageCard: {
+      backgroundColor: '#FFF7ED',
+      borderWidth: 1,
+      borderColor: '#FED7AA',
+      borderRadius: 16,
+      padding: 14,
+      gap: 8,
+    },
+    shortageHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: 8,
+    },
+    shortageLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    shortageTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: '#9A3412',
+    },
+    shortageBadge: {
+      backgroundColor: '#FDE68A',
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+    },
+    shortageBadgeText: {
+      color: '#92400E',
+      fontSize: 10,
+      fontWeight: '800',
+    },
+    shortageBody: {
+      fontSize: 13,
+      color: '#9A3412',
+      fontWeight: '600',
+    },
+    shortageFooter: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: 12,
+    },
+    metaText: {
+      flex: 1,
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+    },
+    progressBadge: {
+      backgroundColor: '#2563EB',
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+    },
+    progressBadgeText: {
+      color: '#FFFFFF',
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    sectionCard: {
+      backgroundColor: theme.colors.card,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      borderRadius: 16,
+      padding: 14,
+      gap: 12,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    sectionHeaderLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    sectionTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: theme.colors.text,
+    },
+    infoRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    infoPill: {
+      backgroundColor: '#DBEAFE',
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+    },
+    infoPillText: {
+      color: '#1D4ED8',
+      fontSize: 10,
+      fontWeight: '800',
+    },
+    criticalInfoPill: {
+      alignSelf: 'flex-start',
+      backgroundColor: '#FEE2E2',
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+    },
+    criticalInfoPillText: {
+      color: '#B91C1C',
+      fontSize: 10,
+      fontWeight: '800',
+    },
+    infoTime: {
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+    },
+    messageCard: {
+      backgroundColor: theme.isDark ? '#111827' : '#F8FAFC',
+      borderRadius: 12,
+      padding: 12,
+      gap: 6,
+    },
+    messageText: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: theme.colors.text,
+    },
+    messageMeta: {
+      fontSize: 11,
+      color: theme.colors.textSecondary,
+    },
+    messageActionRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    primaryAction: {
+      flex: 1,
+      backgroundColor: '#2563EB',
+      borderRadius: 10,
+      paddingVertical: 10,
+      alignItems: 'center',
+    },
+    primaryActionText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    secondaryAction: {
+      flex: 1,
+      backgroundColor: '#F3F4F6',
+      borderRadius: 10,
+      paddingVertical: 10,
+      alignItems: 'center',
+    },
+    secondaryActionText: {
+      color: '#374151',
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    escalateRow: {
+      backgroundColor: '#FFF7ED',
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: '#FED7AA',
+      paddingHorizontal: 12,
+      paddingVertical: 12,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    escalateRowText: {
+      color: '#B91C1C',
+      fontWeight: '700',
+      fontSize: 13,
+    },
+    sectionBlock: {
+      gap: 10,
+    },
+    blockTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: theme.colors.text,
+    },
+    proceedRow: {
+      backgroundColor: '#ECFDF5',
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: '#A7F3D0',
+      paddingHorizontal: 12,
+      paddingVertical: 12,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    proceedText: {
+      color: '#166534',
+      fontWeight: '700',
+      fontSize: 13,
+    },
+    actionTiles: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    tile: {
+      flex: 1,
+      minHeight: 92,
+      borderRadius: 14,
+      padding: 12,
+      justifyContent: 'flex-end',
+    },
+    blueTile: {
+      backgroundColor: '#2563EB',
+    },
+    amberTile: {
+      backgroundColor: '#FCD34D',
+    },
+    tileTitle: {
+      color: '#FFFFFF',
+      fontSize: 13,
+      fontWeight: '800',
+      marginBottom: 4,
+    },
+    tileSubtitle: {
+      color: '#DBEAFE',
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    amberTileText: {
+      color: '#78350F',
+    },
+    footerFlag: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    footerFlagText: {
+      fontSize: 13,
+      color: '#991B1B',
+      fontWeight: '700',
+    },
+    checkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 8,
+    },
+    checkRowText: {
+      flex: 1,
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+    },
+    pauseButton: {
+      alignSelf: 'flex-start',
+      marginTop: 8,
+      backgroundColor: '#E5E7EB',
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+    },
+    pauseButtonText: {
+      color: '#6B7280',
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    logRow: {
+      flexDirection: 'row',
+      gap: 10,
+      paddingVertical: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+    },
+    logTime: {
+      width: 44,
+      fontSize: 11,
+      color: theme.colors.textSecondary,
+    },
+    logContent: {
+      flex: 1,
+    },
+    logAuthor: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.text,
+      marginBottom: 2,
+    },
+    logMessage: {
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+      lineHeight: 17,
+    },
+    leadBottomBar: {
+      position: 'absolute',
+      left: 16,
+      right: 16,
+      bottom: 16,
+      flexDirection: 'row',
+      gap: 10,
+    },
+    bottomPrimary: {
+      flex: 1,
+      backgroundColor: '#4338CA',
+      borderRadius: 10,
+      paddingVertical: 12,
+      alignItems: 'center',
+    },
+    bottomSecondary: {
+      flex: 1,
+      backgroundColor: '#4F46E5',
+      borderRadius: 10,
+      paddingVertical: 12,
+      alignItems: 'center',
+    },
+    bottomPrimaryText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    logSummary: {
+      backgroundColor: theme.colors.card,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      padding: 14,
+      gap: 4,
+    },
+    logTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.colors.text,
+      marginBottom: 2,
+    },
+    logText: {
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+    },
+    emptyText: {
+      fontSize: 13,
+      color: theme.colors.textSecondary,
+    },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.35)',
+      justifyContent: 'flex-end',
+    },
+    modalCard: {
+      backgroundColor: theme.colors.card,
+      borderTopLeftRadius: 20,
+      borderTopRightRadius: 20,
+      padding: 16,
+      gap: 12,
+    },
+    modalTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: theme.colors.text,
+    },
+    modalInput: {
+      minHeight: 120,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      borderRadius: 12,
+      padding: 12,
+      color: theme.colors.text,
+      textAlignVertical: 'top',
+    },
+    modalActions: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      gap: 10,
+    },
+    modalCancel: {
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    modalCancelText: {
+      color: theme.colors.textSecondary,
+      fontWeight: '700',
+    },
+    modalSend: {
+      backgroundColor: '#2563EB',
+      borderRadius: 10,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+    },
+    modalSendText: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+    },
+    messageSender: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.text,
+      marginBottom: 6,
+    },
+    tabBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 10,
+    },
+    tabChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 8,
+      backgroundColor: theme.colors.card,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    tabChipActive: {
+      backgroundColor: '#DBEAFE',
+      borderColor: '#93C5FD',
+    },
+    tabChipText: {
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+      fontWeight: '700',
+    },
+    tabChipTextActive: {
+      fontSize: 12,
+      color: '#1D4ED8',
+      fontWeight: '700',
+    },
+  })
+
+export default RouteDetailScreen

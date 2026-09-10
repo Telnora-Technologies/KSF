@@ -1,0 +1,407 @@
+package usecase
+
+import (
+	"errors"
+	"time"
+
+	"github.com/ksf-service/config/database"
+	tcModel "github.com/ksf-service/pkg/traffic_control/model"
+	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/exception"
+	"gorm.io/gorm/clause"
+)
+
+// CheckNumberPlate looks up a Vehicle by plate number and returns its owner and history
+func CheckNumberPlate(number string) (tcModel.NumberPlateHistoryResponse, error) {
+	db := database.GetDB()
+	var vehicle tcModel.Vehicle
+	if err := db.Preload(clause.Associations).Where(&tcModel.Vehicle{PlateNumber: number}).First(&vehicle).Error; err != nil {
+		return tcModel.NumberPlateHistoryResponse{}, exception.HandleDBError(err)
+	}
+
+	var history []tcModel.ParkingZoneAssignment
+	if err := db.Preload(clause.Associations).
+		Where("vehicle_id = ?", vehicle.ID).
+		Order("entry_time DESC").
+		Find(&history).Error; err != nil {
+		return tcModel.NumberPlateHistoryResponse{}, exception.HandleDBError(err)
+	}
+
+	var owner userModel.OtherUsers
+	if vehicle.Owner != nil {
+		owner = *vehicle.Owner
+	} else if vehicle.OwnerId != nil {
+		// load owner if not already loaded
+		_ = db.First(&owner, *vehicle.OwnerId).Error
+	}
+
+	return tcModel.NumberPlateHistoryResponse{
+		Vehicle: vehicle,
+		Owner:   owner,
+		History: history,
+	}, nil
+}
+
+// CreateParkingZone stores a new parking zone
+func CreateParkingZone(req tcModel.ParkingZoneRequest, creator userModel.Users) (tcModel.ParkingZone, error) {
+	if err := req.Validate(); err != nil {
+		return tcModel.ParkingZone{}, err
+	}
+	zone := tcModel.ParkingZone{
+		Name:      req.Name,
+		Address:   req.Address,
+		Location:  req.Location,
+		Creator:   &creator,
+		CreatorId: creator.ID,
+		Capacity:  req.Capacity,
+		IsOpen:    true,
+	}
+	db := database.GetDB()
+	if err := db.Save(&zone).Error; err != nil {
+		return tcModel.ParkingZone{}, exception.HandleDBError(err)
+	}
+	return zone, nil
+}
+
+// GetAllParkingZones retrieves all parking zones
+func GetAllParkingZones() ([]tcModel.ParkingZone, error) {
+	var zones []tcModel.ParkingZone
+	db := database.GetDB()
+	if err := db.Order("created_at DESC").Find(&zones).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return zones, nil
+}
+
+// CreateAssignment creates a new parking assignment (entry) for a Vehicle
+// Prevents overlapping open assignments per vehicle (only one record with ExitTime NULL)
+func CreateAssignment(req tcModel.CreateAssignmentRequest) (tcModel.ParkingZoneAssignment, error) {
+	if err := req.Validate(); err != nil {
+		return tcModel.ParkingZoneAssignment{}, err
+	}
+	db := database.GetDB()
+	// validate zone exists
+	var zone tcModel.ParkingZone
+	if err := db.First(&zone, req.ZoneID).Error; err != nil {
+		return tcModel.ParkingZoneAssignment{}, errors.New("parking zone not found")
+	}
+	// zone open and capacity checks
+	if !zone.IsOpen {
+		return tcModel.ParkingZoneAssignment{}, errors.New("parking zone is closed")
+	}
+	if zone.Capacity > 0 && zone.Occupied >= zone.Capacity {
+		return tcModel.ParkingZoneAssignment{}, errors.New("parking zone is full")
+	}
+	// validate vehicle exists
+	var vehicle tcModel.Vehicle
+	if err := db.First(&vehicle, req.VehicleID).Error; err != nil {
+		return tcModel.ParkingZoneAssignment{}, errors.New("vehicle not found")
+	}
+	var open tcModel.ParkingZoneAssignment
+	if err := db.Where("vehicle_id = ? AND exit_time IS NULL", req.VehicleID).First(&open).Error; err == nil {
+		return tcModel.ParkingZoneAssignment{}, errors.New("vehicle already has an open parking assignment")
+	}
+	entry := time.Now()
+	if req.EntryTime != nil && !req.EntryTime.IsZero() {
+		entry = *req.EntryTime
+	}
+	rec := tcModel.ParkingZoneAssignment{
+		ZoneID:    req.ZoneID,
+		VehicleID: req.VehicleID,
+		EntryTime: entry,
+	}
+	if err := db.Save(&rec).Error; err != nil {
+		return tcModel.ParkingZoneAssignment{}, exception.HandleDBError(err)
+	}
+	// increment occupancy
+	if err := db.Model(&zone).UpdateColumn("occupied", zone.Occupied+1).Error; err != nil {
+		return tcModel.ParkingZoneAssignment{}, exception.HandleDBError(err)
+	}
+	return rec, nil
+}
+
+// CreateVehicle registers a new vehicle and assigns an owner (OtherUser)
+func CreateVehicle(req tcModel.VehicleRequest) (tcModel.Vehicle, error) {
+	db := database.GetDB()
+
+	vehicle := tcModel.Vehicle{
+		PlateNumber: req.PlateNumber,
+		Make:        req.Make,
+		Model:       req.Model,
+		Color:       req.Color,
+	}
+	if req.OwnerId != nil && *req.OwnerId != 0 {
+		var owner userModel.OtherUsers
+		if err := db.First(&owner, *req.OwnerId).Error; err != nil {
+			return tcModel.Vehicle{}, exception.HandleDBError(err)
+		}
+
+		vehicle.OwnerId = req.OwnerId
+		vehicle.Owner = &owner
+	}
+	if err := db.Save(&vehicle).Error; err != nil {
+		return tcModel.Vehicle{}, exception.HandleDBError(err)
+	}
+	return vehicle, nil
+}
+
+// GetAllVehicles lists all registered vehicles
+func GetAllVehicles() ([]tcModel.Vehicle, error) {
+	db := database.GetDB()
+	var vehicles []tcModel.Vehicle
+	if err := db.Preload(clause.Associations).Order("created_at DESC").Find(&vehicles).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return vehicles, nil
+}
+
+// UpdateVehicleOwner assigns/updates a vehicle owner
+func UpdateVehicleOwner(vehicleId uint, ownerId uint) (tcModel.Vehicle, error) {
+	db := database.GetDB()
+	var vehicle tcModel.Vehicle
+	if err := db.First(&vehicle, vehicleId).Error; err != nil {
+		return tcModel.Vehicle{}, exception.HandleDBError(err)
+	}
+	var owner userModel.OtherUsers
+	if err := db.First(&owner, ownerId).Error; err != nil {
+		return tcModel.Vehicle{}, exception.HandleDBError(err)
+	}
+	vehicle.OwnerId = &ownerId
+	vehicle.Owner = &owner
+	if err := db.Save(&vehicle).Error; err != nil {
+		return tcModel.Vehicle{}, exception.HandleDBError(err)
+	}
+	return vehicle, nil
+}
+
+// MarkAssignmentExit sets the exit time for an assignment if not already set
+func MarkAssignmentExit(id uint, exit *time.Time) (tcModel.ParkingZoneAssignment, error) {
+	db := database.GetDB()
+	var rec tcModel.ParkingZoneAssignment
+	if err := db.Where(&tcModel.ParkingZoneAssignment{ID: id}).First(&rec).Error; err != nil {
+		return tcModel.ParkingZoneAssignment{}, exception.HandleDBError(err)
+	}
+	if rec.ExitTime != nil {
+		return tcModel.ParkingZoneAssignment{}, errors.New("assignment already closed")
+	}
+	t := time.Now()
+	if exit != nil && !exit.IsZero() {
+		t = *exit
+	}
+	rec.ExitTime = &t
+	if err := db.Save(&rec).Error; err != nil {
+		return tcModel.ParkingZoneAssignment{}, exception.HandleDBError(err)
+	}
+	// decrement occupancy for the zone
+	var zone tcModel.ParkingZone
+	if err := db.First(&zone, rec.ZoneID).Error; err == nil {
+		if zone.Occupied > 0 {
+			_ = db.Model(&zone).UpdateColumn("occupied", zone.Occupied-1).Error
+		}
+	}
+	return rec, nil
+}
+
+// GetZoneCapacity returns capacity and current occupancy for a zone
+func GetZoneCapacity(zoneId uint) (tcModel.ParkingZone, error) {
+	db := database.GetDB()
+	var zone tcModel.ParkingZone
+	if err := db.First(&zone, zoneId).Error; err != nil {
+		return tcModel.ParkingZone{}, exception.HandleDBError(err)
+	}
+	return zone, nil
+}
+
+// UpdateZoneCapacity sets a new capacity for a zone (cannot be less than current occupied)
+func UpdateZoneCapacity(zoneId uint, capacity int) (tcModel.ParkingZone, error) {
+	db := database.GetDB()
+	var zone tcModel.ParkingZone
+	if err := db.First(&zone, zoneId).Error; err != nil {
+		return tcModel.ParkingZone{}, exception.HandleDBError(err)
+	}
+	if capacity < zone.Occupied {
+		return tcModel.ParkingZone{}, errors.New("capacity cannot be less than current occupancy")
+	}
+	zone.Capacity = capacity
+	if err := db.Save(&zone).Error; err != nil {
+		return tcModel.ParkingZone{}, exception.HandleDBError(err)
+	}
+	return zone, nil
+}
+
+// SetZoneOpenClose sets zone open state
+func SetZoneOpenClose(zoneId uint, open bool) (tcModel.ParkingZone, error) {
+	db := database.GetDB()
+	var zone tcModel.ParkingZone
+	if err := db.First(&zone, zoneId).Error; err != nil {
+		return tcModel.ParkingZone{}, exception.HandleDBError(err)
+	}
+	zone.IsOpen = open
+	if err := db.Save(&zone).Error; err != nil {
+		return tcModel.ParkingZone{}, exception.HandleDBError(err)
+	}
+	return zone, nil
+}
+
+// RecordVehicleActivity records a vehicle entry or exit
+func RecordVehicleActivity(req tcModel.VehicleActivityRequest) (tcModel.VehicleActivity, error) {
+	if err := req.Validate(); err != nil {
+		return tcModel.VehicleActivity{}, err
+	}
+	db := database.GetDB()
+
+	// Verify vehicle exists
+	var vehicle tcModel.Vehicle
+	if err := db.First(&vehicle, req.VehicleID).Error; err != nil {
+		return tcModel.VehicleActivity{}, errors.New("vehicle not found")
+	}
+
+	// For entry: check if vehicle is already inside (has entry without exit)
+	if req.ActivityType == "entry" {
+		var lastActivity tcModel.VehicleActivity
+		if err := db.Where("vehicle_id = ?", req.VehicleID).
+			Order("entry_time DESC").
+			First(&lastActivity).Error; err == nil {
+			if lastActivity.ExitTime == nil {
+				return tcModel.VehicleActivity{}, errors.New("vehicle already has an active entry (no exit recorded)")
+			}
+		}
+	}
+
+	// For exit: find the last entry without exit and close it
+	if req.ActivityType == "exit" {
+		var lastEntry tcModel.VehicleActivity
+		if err := db.Where("vehicle_id = ? AND exit_time IS NULL", req.VehicleID).
+			Order("entry_time DESC").
+			First(&lastEntry).Error; err != nil {
+			return tcModel.VehicleActivity{}, errors.New("no active entry found for this vehicle")
+		}
+		// Update the existing entry with exit time
+		now := time.Now()
+		if req.EntryTime != nil && !req.EntryTime.IsZero() {
+			now = *req.EntryTime
+		}
+		lastEntry.ExitTime = &now
+		if req.Location != "" {
+			lastEntry.Location = req.Location
+		}
+		if req.Notes != "" {
+			lastEntry.Notes = req.Notes
+		}
+		if err := db.Save(&lastEntry).Error; err != nil {
+			return tcModel.VehicleActivity{}, exception.HandleDBError(err)
+		}
+		return lastEntry, nil
+	}
+
+	// Create new entry record
+	entryTime := time.Now()
+	if req.EntryTime != nil && !req.EntryTime.IsZero() {
+		entryTime = *req.EntryTime
+	}
+
+	activity := tcModel.VehicleActivity{
+		VehicleID:    req.VehicleID,
+		ActivityType: req.ActivityType,
+		EntryTime:    entryTime,
+		Location:     req.Location,
+		Notes:        req.Notes,
+	}
+
+	if err := db.Save(&activity).Error; err != nil {
+		return tcModel.VehicleActivity{}, exception.HandleDBError(err)
+	}
+
+	// Load vehicle relationship
+	if err := db.Preload("Vehicle").First(&activity, activity.ID).Error; err != nil {
+		return tcModel.VehicleActivity{}, exception.HandleDBError(err)
+	}
+
+	return activity, nil
+}
+
+// GetVehicleActivityStatistics returns statistics for a vehicle
+func GetVehicleActivityStatistics(vehicleId uint) (tcModel.VehicleActivityStatistics, error) {
+	db := database.GetDB()
+
+	// Verify vehicle exists
+	var vehicle tcModel.Vehicle
+	if err := db.First(&vehicle, vehicleId).Error; err != nil {
+		return tcModel.VehicleActivityStatistics{}, errors.New("vehicle not found")
+	}
+
+	// Count total entries
+	var totalEntries int64
+	db.Model(&tcModel.VehicleActivity{}).
+		Where("vehicle_id = ? AND activity_type = ?", vehicleId, "entry").
+		Count(&totalEntries)
+
+	// Count total exits
+	var totalExits int64
+	db.Model(&tcModel.VehicleActivity{}).
+		Where("vehicle_id = ? AND exit_time IS NOT NULL", vehicleId).
+		Count(&totalExits)
+
+	// Check if currently inside (has entry without exit)
+	var lastActivity tcModel.VehicleActivity
+	currentlyInside := false
+	var lastEntryTime *time.Time
+	var lastExitTime *time.Time
+
+	if err := db.Where("vehicle_id = ?", vehicleId).
+		Order("entry_time DESC").
+		First(&lastActivity).Error; err == nil {
+		lastEntryTime = &lastActivity.EntryTime
+		if lastActivity.ExitTime == nil {
+			currentlyInside = true
+		} else {
+			lastExitTime = lastActivity.ExitTime
+		}
+	}
+
+	// Get last exit time if vehicle is not currently inside
+	if !currentlyInside {
+		var lastExit tcModel.VehicleActivity
+		if err := db.Where("vehicle_id = ? AND exit_time IS NOT NULL", vehicleId).
+			Order("exit_time DESC").
+			First(&lastExit).Error; err == nil {
+			lastExitTime = lastExit.ExitTime
+		}
+	}
+
+	return tcModel.VehicleActivityStatistics{
+		VehicleID:       vehicleId,
+		PlateNumber:     vehicle.PlateNumber,
+		TotalEntries:    totalEntries,
+		TotalExits:      totalExits,
+		CurrentlyInside: currentlyInside,
+		LastEntryTime:   lastEntryTime,
+		LastExitTime:    lastExitTime,
+	}, nil
+}
+
+// GetVehicleActivityHistory returns activity history for a vehicle
+func GetVehicleActivityHistory(vehicleId uint, limit int) ([]tcModel.VehicleActivity, error) {
+	db := database.GetDB()
+
+	// Verify vehicle exists
+	var vehicle tcModel.Vehicle
+	if err := db.First(&vehicle, vehicleId).Error; err != nil {
+		return nil, errors.New("vehicle not found")
+	}
+
+	var activities []tcModel.VehicleActivity
+	query := db.Where("vehicle_id = ?", vehicleId).
+		Order("entry_time DESC").
+		Preload("Vehicle")
+
+	if limit > 0 {
+		query = query.Limit(limit)
+	}
+
+	if err := query.Find(&activities).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+
+	return activities, nil
+}

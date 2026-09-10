@@ -1,0 +1,1184 @@
+export type UserRole =
+  | 'admin'
+  | 'gideon'
+  | 'unit_head'
+  | 'team_member'
+  | 'monitoring_evaluation'
+  | 'surveillance'
+  | 'traffic_unit'
+  | 'crowd_control'
+  | 'access_control'
+  | 'quick_response'
+  | 'transport_coordinator'
+  | 'transport_dispatcher'
+  | 'transport_lead';
+
+export interface User {
+  id: string;
+  name: string;
+  roles: UserRole[];
+  role: UserRole;
+  avatar: string; // URL to avatar image
+  details?: string; // e.g., 'Security Officer • Unit Alpha'
+  unit?: Unit;
+  subUnit?: SubUnit;
+  units?: { id: number; name: string }[];
+  activeUnitId?: number;
+  // Added from API responses
+  firstname?: string;
+  lastname?: string;
+  email?: string;
+  rank?: string;
+  status?: 'active' | 'inactive' | 'suspended';
+  current_location?: UserLocation;
+  last_login?: string;
+}
+
+export interface UserLocation {
+  longitude: number;
+  latitude: number;
+  address: string;
+  created_at: string;
+  updated_at: string;
+}
+
+
+export interface Notification {
+  id: string;
+  title: string;
+  description: string;
+  date: string; // ISO date string
+  type: 'alert' | 'update' | 'message' | 'system';
+  read: boolean;
+  audioUrl?: string; // Added for broadcast notifications
+}
+
+// Real server-side notification (pkg/notifications) — distinct from the
+// local broadcast-derived `Notification` shape above.
+export interface AppNotification {
+  id: number;
+  created_at: string;
+  user_id: number;
+  type: 'new_report' | 'new_assignment' | 'shift_reminder' | 'broadcast' | 'operational_update' | 'message';
+  title: string;
+  body: string;
+  reference_type?: string;
+  reference_id?: number;
+  is_read: boolean;
+}
+
+export interface ChatParticipant {
+  id: number;
+  name: string;
+  user_name: string;
+  avatar: string;
+  roles: UserRole[];
+}
+
+export interface ChatMessage {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  conversation_id: number;
+  sender_id: number;
+  sender?: ChatParticipant;
+  message: string;
+}
+
+export interface ChatConversation {
+  id: number;
+  type: 'direct' | 'group';
+  name?: string;
+  created_at: string;
+  updated_at: string;
+  last_message_at?: string;
+  unread_count: number;
+  last_read_at?: string;
+  members: ChatParticipant[];
+  last_message?: ChatMessage;
+}
+
+export interface CreateDirectChatPayload {
+  user_id: number;
+}
+
+export interface CreateGroupChatPayload {
+  name: string;
+  user_ids: number[];
+}
+
+export interface SendChatMessagePayload {
+  conversation_id: number;
+  message: string;
+}
+
+
+// --- ADD THIS NEW INTERFACE ---
+export interface Broadcast {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  title: string;
+  type: 'text' | 'audio';
+  message: string; // This can be text or a data URI for audio
+  creator: User;
+  creator_id: number;
+  unit_id: number;
+}
+
+// unit and sub unit types
+export interface Unit {
+  id: number;
+  name: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
+  created_by: number;
+  user_count: number;
+  unit_head_id?: number;
+  unit_head?: {
+    id: number;
+    firstname: string;
+    lastname: string;
+    photo?: string;
+  };
+}
+
+export interface SubUnit {
+  id: number;
+  name: string;
+  description: string;
+  unit_id: number;
+  unit: Unit;
+  created_at: string;
+  updated_at: string;
+  created_by: number;
+  user_count: number;
+}
+
+export interface NewUnitPayload {
+  name: string;
+  description: string;
+}
+
+export interface UpdateUnitPayload {
+  id: number;
+  name: string;
+  description: string;
+}
+
+export interface AttachUnitPayload {
+  user_id: number;
+  units: number[];
+}
+
+export interface NewSubUnitPayload {
+  name: string;
+  description: string;
+  unit_id: number;
+}
+
+export interface UpdateSubUnitPayload {
+  id: number;
+  name: string;
+  description: string;
+}
+
+export interface AttachSubUnitPayload {
+  user_id: number;
+  units: number[]; // Backend docs refer to this as "units" for sub-units as well
+}
+
+
+// department and workforce types
+
+export interface Department {
+  id: number;
+  name: string;
+  expression: string;
+  region_id: number;
+  region?: Region;
+  created_at: string;
+  updated_at: string;
+  creator_id: number;
+}
+
+export interface Workforce {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  creator_id: number;
+  label: string;
+  user: {
+    id: number;
+    created_at: string;
+    updated_at: string;
+    firstname: string;
+    lastname: string;
+    othername: string;
+    user_name: string;
+    current_location: null;
+    photo: string;
+    contact: string;
+    last_login: string;
+  };
+  user_id: number;
+  department: {
+    id: number;
+    created_at: string;
+    updated_at: string;
+    creator_id: number;
+    name: string;
+    expression: string;
+    region_id: number;
+  };
+  department_id: number;
+  WorkForceRegion: {
+    id: number;
+    created_at: string;
+    updated_at: string;
+    creator_id: number;
+    name: string;
+    expression: string;
+  };
+  workforce_region_id: number;
+  is_active: boolean;
+}
+
+export interface Region {
+  id: number;
+  name: string;
+  expression: string;
+  created_at: string;
+  updated_at: string;
+  creator_id: number;
+}
+
+export interface NewWorkforcePayload {
+  user_id: number;
+  department_id: number;
+  workforce_region_id: number;
+}
+
+export interface UpdateWorkforcePayload {
+  id: number;
+  label?: string;
+  name?: string;
+  user_id?: number;
+  department_id?: number;
+  workforce_region_id?: number;
+  is_active?: boolean;
+}
+
+export interface NewDepartmentPayload {
+  name: string;
+  expression: string;
+  region_id: number;
+}
+
+export interface UpdateDepartmentPayload {
+  id: number;
+  name?: string;
+  expression?: string;
+  region_id?: number;
+}
+
+export interface NewRegionPayload {
+  name: string;
+  expression: string;
+}
+// traoning material types
+
+export interface TrainingMaterial {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  title: string;
+  type: 'document' | 'audio' | 'video' | 'text';
+  message: string;
+  creator: User;
+  creator_id: number;
+  unit_id: number;
+}
+
+export interface CreateTrainingMaterialRequest {
+  title: string;
+  type: 'document' | 'audio' | 'video' | 'text';
+  message: string; // Base64 encoded string
+}
+
+
+export interface AuditLog {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  action: string;
+  user_id: number;
+  details: string;
+}
+
+
+export interface AppLocation {
+  longitude: number;
+  latitude: number;
+  address?: string;
+  region?: string;
+  name?: string;
+}
+
+// --- Traffic Control ---
+export interface ParkingZone {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  address: string;
+  location: AppLocation;
+  creator_id: number;
+  capacity: number;  // Added
+  occupied: number;  // Added
+  is_open: boolean;  // Added
+}
+
+export interface CreateParkingZonePayload {
+  name: string;
+  address: string;
+  capacity: number; // Added
+  location?: {
+    longitude: number;
+    latitude: number;
+  };
+}
+
+// Plate check response
+export interface PlateCheckResponse {
+  authorized: boolean;
+  is_registered?: boolean;
+  is_blacklisted?: boolean;
+  blacklist_reason?: string;
+  vehicle?: {
+    id: number;
+    plate_number: string;
+    make: string;
+    model: string;
+    color: string;
+    owner_name?: string;
+    owner_contact?: string;
+  };
+  owner?: {
+    id: number;
+    name: string;
+    contact: string;
+    photo?: string;
+    tag: 'regular' | 'VIP';
+  };
+}
+
+// Renamed from PlateDetails for clarity
+export interface VehicleOwner {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  identity: string;
+  contact: string;
+  photo: string;
+  plate_number: string;
+  tag: 'regular' | 'VIP';
+  creator_id: number;
+}
+
+export interface ParkingAssignment {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  zone_id: number;
+  other_user_id: number;
+  entry_time: string;
+  exit_time?: string;
+}
+
+export interface AssignParkingZonePayload {
+  zone_id: number;
+  other_user_id: number;
+}
+
+// New Types for Traffic Control
+export interface Vehicle {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  plate_number: string;
+  make: string;
+  model: string;
+  color: string;
+  owner_id?: number;
+  owner?: VehicleOwner;
+  owner_name?: string;
+}
+
+export interface CreateVehiclePayload {
+  plate_number: string;
+  vehicle_type: string; // e.g., 'car', 'truck', 'motorcycle'
+  make?: string;
+  model?: string;
+  color?: string;
+  owner_name?: string;
+  owner_contact?: string;
+  notes?: string;
+}
+
+export interface AttachOwnerToVehiclePayload {
+  owner_id: number;
+}
+
+export interface UpdateParkingZoneCapacityPayload {
+  capacity: number;
+}
+
+export interface SetParkingZoneOpenPayload {
+  open: boolean;
+}
+
+
+// --- QRF Types ---
+export type QRFStatus = 'Pending' | 'Accepted' | 'EnRoute' | 'OnScene' | 'Completed';
+export type ResolutionType = 'Resolved' | 'Transferred' | 'False Alarm' | '';
+
+// --- Incident Reporting ---
+export interface Incident {
+  id: number;
+  incident_code: string;
+  type: string;
+  description: string;
+  incident_location: AppLocation;
+  severity: 'critical' | 'moderate' | 'minor'; // Corrected
+  media_urls: string;
+  assigned_to: number;
+  created_at: string;
+  updated_at: string;
+  creator: Partial<User>;
+  creator_id: number;
+  status: 'Open' | 'In Progress' | 'Resolved' | 'Closed' | 'Pending';
+  action_taken: string;
+  name_of_responder: string;
+  outcome: string;
+  // QRF-specific fields (optional for regular incidents)
+  qrf_status?: QRFStatus;
+  time_accepted?: string;
+  time_en_route?: string;
+  time_on_scene?: string;
+  time_resolved?: string;
+  notes?: string;
+  resolution_type?: ResolutionType;
+}
+
+export type UnitReportType = 'access_control' | 'surveillance' | 'crowd_control' | 'qrf' | 'traffic' | 'me' | 'gideon' | 'unit_head';
+
+export interface CreateIncidentPayload {
+  title?: string;
+  report_type?: UnitReportType;
+  description: string;
+  incident_location: {
+    address: string;
+    region: string;
+  };
+  severity: 'critical' | 'moderate' | 'minor'; // Corrected
+  type: string;
+  media_urls: string; // base64 string
+}
+
+export interface UpdateIncidentStatusPayload {
+  status: 'Open' | 'In Progress' | 'Resolved' | 'Closed' | 'Pending';
+}
+
+export interface UpdateIncidentDetailsPayload {
+  status: 'Open' | 'In Progress' | 'Resolved' | 'Closed' | 'Pending';
+  action_taken: string;
+  outcome: string;
+}
+
+export interface QRFIncident extends Incident {
+  time_accepted?: string;
+  time_en_route?: string;
+  time_on_scene?: string;
+  resolution_type: ResolutionType;
+  assigned_by: number;
+  notes: string;
+  qrf_status: QRFStatus;
+}
+
+export interface CloseIncidentPayload {
+  resolution_type: ResolutionType;
+  notes: string;
+  action_taken: string;
+  outcome: string;
+}
+
+export interface ClosedTodayIncident {
+  incident: Incident;
+  response_duration: string;
+}
+
+// --- Lost and Found ---
+export interface LostFoundItem {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  type: string;
+  description: string;
+  item_name?: string;
+  category?: string;
+  location_found?: string;
+  address: {
+    name: string;
+    longitude: number;
+    latitude: number;
+  };
+  photo?: string;
+  creator_id: number;
+  creator?: Partial<User>;
+  status?: string;
+  found_by?: string;
+}
+
+export interface CreateLostFoundPayload {
+  item_name: string;
+  description: string;
+  category: string;
+  location_found: string;
+  date_found?: string;
+  photo?: string;
+  found_by?: string;
+  notes?: string;
+}
+
+export interface UpdateLostFoundPayload {
+  item_name?: string;
+  description?: string;
+  category?: string;
+  location_found?: string;
+  notes?: string;
+  status?: string;
+}
+
+// --- Shift Management ---
+export interface Shift {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  creator: User;
+  creator_id: number;
+  name?: string;
+  unit?: string;
+  duty_location?: string;
+  supervisor?: User;
+  supervisor_id?: number;
+  start_time: string;
+  end_time: string;
+  assigned_personnel?: User;
+  assigned_personnel_id?: number;
+  assigned_to?: User; // Backward compatibility or alternative name
+  special_duty_tag?: string;
+  special_duty?: string; // Alternative name
+  status?: 'Upcoming' | 'Active' | 'Completed' | 'Cancelled' | 'MissedCheckIn' | string;
+  location?: string;
+  check_in_time?: string | null;
+  check_out_time?: string | null;
+  hours_worked?: number;
+  is_late_check_in?: boolean;
+  is_early_check_out?: boolean;
+}
+
+export interface CreateShiftPayload {
+  start_time: string; // ISO 8601 format: "2025-11-04T08:00:00Z"
+  end_time: string;   // ISO 8601 format
+  assigned_personnel_id: number;
+  special_duty_tag: string;
+  location?: string;
+  user_id?: number; // Some screens use user_id
+  special_duty?: string; // Some screens use special_duty
+}
+
+export interface ModifyShiftTimePayload {
+  start_time: string;
+  end_time: string;
+}
+
+export interface AssignShiftPayload {
+  user_id: number;
+}
+
+export interface AddShiftTagPayload {
+  tag?: string;
+  special_duty?: string;
+}
+
+// --- Blacklist Management ---
+export interface BlacklistEntry {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  name?: string;
+  identification?: string;
+  contact?: string;
+  other_user_id?: number;
+  other_user?: VehicleOwner;
+  user_id?: number;
+  user?: User;
+  reason: string;
+  threat_level?: string;
+  blacklist_type?: 'person' | 'vehicle' | 'company';
+  notes?: string;
+  evidence?: string;
+  incident_images?: string;
+  incident_video?: string;
+  incident_date?: string;
+  incident_location?: string;
+  is_active?: boolean;
+  creator: User;
+  creator_id: number;
+}
+
+export interface AddToBlacklistPayload {
+  name: string;
+  identification?: string;
+  reason: string;
+  contact?: string;
+  photo?: string;
+  user_id?: number;
+  other_user_id?: number;
+  blacklist_type: 'person' | 'vehicle' | 'company';
+  notes?: string;
+  priority?: 'HIGH' | 'MED' | 'LOW';
+  threat_level?: string;
+  incident_images?: string[];
+  incident_video?: string;
+  incident_date?: string;
+  incident_location?: string;
+}
+
+export interface UpdateBlacklistPayload {
+  name?: string;
+  identification?: string;
+  reason?: string;
+  contact?: string;
+  photo?: string;
+  blacklist_type?: 'person' | 'vehicle' | 'company';
+  notes?: string;
+  priority?: 'HIGH' | 'MED' | 'LOW';
+  threat_level?: string;
+  incident_images?: string[];
+  incident_video?: string;
+  incident_date?: string;
+  incident_location?: string;
+}
+
+export interface BlacklistCheck {
+  blacklisted: boolean;
+}
+
+// --- Transport Unit Types ---
+
+export type TransportProgramStatus = 'planned' | 'pickup_active' | 'return_active' | 'closed';
+export type TransportRouteStatus = 'planned' | 'active' | 'loading' | 'pickup_done' | 'return' | 'completed';
+export type VehicleStatus = 'assigned' | 'dispatched' | 'arrived_pickup' | 'loading' | 'departed_pickup' | 'arrived_venue' | 'return_loading' | 'return_departed' | 'return_completed';
+export type AlertType = 'capacity_shortage' | 'coordinator_inactive' | 'vehicle_delay' | 'route_issue' | 'breakdown';
+export type AlertSeverity = 'low' | 'medium' | 'high' | 'critical';
+export type ShiftType = 'pickup' | 'return' | 'full';
+
+export interface TransportProgram {
+  id: number;
+  name: string;
+  venue_name: string;
+  venue_address?: string;
+  pickup_window?: string;
+  return_window?: string;
+  shift_type: string;
+  start_time?: string;
+  end_time?: string;
+  notes?: string;
+  program_date: string;
+  status: TransportProgramStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TransportRoute {
+  id: number;
+  name: string;
+  program_id: number;
+  meeting_point_address: string;
+  meeting_point_lat?: number;
+  meeting_point_lng?: number;
+  pickup_time_window?: string;
+  expected_attendance: number;
+  estimated_arrival?: string;
+  notes?: string;
+  status: TransportRouteStatus;
+  capacity_gap: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TransportVehicle {
+  id: number;
+  plate_number: string;
+  vehicle_type: string;
+  make: string;
+  model: string;
+  year?: number;
+  color?: string;
+  capacity: number;
+  driver_id?: number;
+  driver_name?: string;
+  notes?: string;
+  is_active: boolean;
+  vehicle_image_url?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VehicleAssignment {
+  id: number;
+  route_id: number;
+  vehicle_id: number;
+  vehicle?: TransportVehicle;
+  is_return_trip: boolean;
+  status: VehicleStatus;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RouteCoordinator {
+  id: number;
+  firstname: string;
+  lastname: string;
+}
+
+export interface CoordinatorSubmissionData {
+  coordinator_id: number;
+  coordinator_name: string;
+  confirmed_count: number;
+  submitted_at: string;
+}
+
+export interface RouteDetailData {
+  route: TransportRoute;
+  coordinator: RouteCoordinator | null;
+  vehicles: VehicleAssignment[];
+  latest_confirmed_count: number;
+  current_capacity_gap: number;
+  latest_coordinator_data?: CoordinatorSubmissionData;
+  data_log_entries: CoordinatorDataLog[];
+  messages: TransportMessage[];
+}
+
+export interface CoordinatorDataLog {
+  id: number;
+  confirmed_live_count: number;
+  route_status: string;
+  issue_flags?: string;
+  notes?: string;
+  submitted_by: string;
+  submitted_at: string;
+}
+
+export interface TransportMessage {
+  id: number;
+  created_at: string;
+  route_id: number;
+  sender_id: number;
+  sender?: Partial<User>;
+  type: 'info' | 'urgent' | 'system';
+  content: string;
+  is_read: boolean;
+}
+
+export interface CoordinatorAssignedRoute {
+  route_id: number;
+  route_name: string;
+  meeting_point_address: string;
+  meeting_point_lat?: number;
+  meeting_point_lng?: number;
+  pickup_time_window?: string;
+  expected_attendance: number;
+  program_name: string;
+  venue_name: string;
+  last_submitted_count: number;
+  program_status: TransportProgramStatus;
+  route_status: TransportRouteStatus;
+}
+
+export interface SubmitCoordinatorDataPayload {
+  confirmed_live_count: number;
+  route_status: string;
+  issue_flags?: string;
+  notes?: string;
+}
+
+export interface TransportAlert {
+  id: number;
+  type: AlertType;
+  severity: AlertSeverity;
+  title: string;
+  description: string;
+  route_id?: number;
+  vehicle_id?: number;
+  program_id?: number;
+  is_resolved: boolean;
+  resolution_notes?: string;
+  resolved_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateAlertPayload {
+  type: AlertType;
+  severity: AlertSeverity;
+  title: string;
+  description: string;
+  route_id?: number;
+  vehicle_id?: number;
+  program_id?: number;
+}
+
+export interface ResolveAlertPayload {
+  resolution_notes: string;
+}
+
+export interface DashboardOverview {
+  program_id: number;
+  program_name: string;
+  status: TransportProgramStatus;
+  total_routes: number;
+  total_expected_attendance: number;
+  total_confirmed_attendance: number;
+  total_seats_assigned: number;
+  coverage_percentage: number;
+  active_vehicles: number;
+  routes_requiring_action: number;
+  open_alerts: number;
+}
+
+export interface TransportShift {
+  id: number;
+  user_id: number;
+  user?: {
+    id: number;
+    firstname: string;
+    lastname: string;
+  };
+  program_id: number;
+  program?: TransportProgram;
+  start_time: string;
+  end_time: string;
+  shift_type: ShiftType;
+  notes?: string;
+  check_in_time?: string;
+  check_out_time?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateTransportShiftPayload {
+  user_id: number;
+  program_id: number;
+  start_time: string;
+  end_time: string;
+  shift_type: ShiftType;
+  notes?: string;
+}
+
+export interface ReturnTransportData {
+  route_id: number;
+  route_name: string;
+  return_expected_count: number;
+  extra_riders_count: number;
+  total_return_demand: number;
+  available_capacity: number;
+  capacity_gap: number;
+  submitted_by: string;
+  submitted_at: string;
+  assigned_vehicles: VehicleAssignment[];
+}
+
+export interface SubmitReturnDataPayload {
+  return_expected_count: number;
+  extra_riders_count?: number;
+  notes?: string;
+}
+
+export interface CreateProgramPayload {
+  name: string;
+  venue_name: string;
+  venue_address?: string;
+  pickup_window?: string;
+  return_window?: string;
+  notes?: string;
+  program_date: string;
+}
+
+export interface UpdateProgramPayload {
+  name?: string;
+  venue_name?: string;
+  venue_address?: string;
+  pickup_window?: string;
+  return_window?: string;
+  notes?: string;
+  program_date?: string;
+}
+
+export interface CreateRoutePayload {
+  name: string;
+  program_id: number;
+  meeting_point_address: string;
+  meeting_point_lat?: number;
+  meeting_point_lng?: number;
+  pickup_time_window?: string;
+  expected_attendance: number;
+  estimated_arrival?: string;
+  notes?: string;
+}
+
+export interface CreateTransportVehiclePayload {
+  plate_number: string;
+  vehicle_type: string;
+  make: string;
+  model: string;
+  year?: number;
+  color?: string;
+  capacity: number;
+  driver_id?: number;
+  notes?: string;
+}
+
+export interface AssignVehiclePayload {
+  route_id: number;
+  vehicle_id: number;
+  is_return_trip: boolean;
+  notes?: string;
+}
+
+export interface UpdateVehicleStatusPayload {
+  status: VehicleStatus;
+  notes?: string;
+}
+
+export interface AssignReturnVehiclePayload {
+  return_transport_id: number;
+  vehicle_id: number;
+}
+
+export interface TransportOperationsLog {
+  id: number;
+  entity_type: 'program' | 'route' | 'vehicle' | 'alert';
+  entity_id: number;
+  action: string;
+  details?: string;
+  user_id?: number;
+  created_at: string;
+}
+
+// Geofencing Types
+
+export type GeofenceType = 'circle' | 'polygon';
+export type GeofenceStatus = 'active' | 'inactive';
+
+export interface GeoPoint {
+  latitude: number;
+  longitude: number;
+}
+
+export interface GeofenceZone {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  description: string;
+  type: GeofenceType;
+  status: GeofenceStatus;
+  creator_id: number;
+  creator?: User;
+  
+  // For Circle type
+  center_latitude?: number;
+  center_longitude?: number;
+  radius?: number; // in meters
+  
+  // For Polygon type
+  polygon?: GeoPoint[];
+  
+  // Additional metadata
+  color: string; // Hex color for map visualization
+  is_restricted: boolean;
+  alert_on_entry: boolean;
+  alert_on_exit: boolean;
+  notification_msg?: string;
+}
+
+export interface CreateGeofencePayload {
+  name: string;
+  description: string;
+  type: GeofenceType;
+  center_latitude?: number;
+  center_longitude?: number;
+  radius?: number;
+  polygon?: GeoPoint[];
+  color: string;
+  is_restricted?: boolean;
+  alert_on_entry: boolean;
+  alert_on_exit: boolean;
+  notification_msg?: string;
+}
+
+export interface UpdateGeofencePayload {
+  name?: string;
+  description?: string;
+  type?: GeofenceType;
+  status?: GeofenceStatus;
+  center_latitude?: number;
+  center_longitude?: number;
+  radius?: number;
+  polygon?: GeoPoint[];
+  color?: string;
+  is_restricted?: boolean;
+  alert_on_entry?: boolean;
+  alert_on_exit?: boolean;
+  notification_msg?: string;
+}
+
+export interface GeofenceAlert {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  geofence_id: number;
+  geofence?: GeofenceZone;
+  user_id: number;
+  user?: User;
+  event_type: 'entry' | 'exit';
+  latitude: number;
+  longitude: number;
+  is_acknowledged: boolean;
+}
+
+export interface UserGeofenceStatus {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  user_id: number;
+  user?: User;
+  geofence_id: number;
+  geofence?: GeofenceZone;
+  is_inside: boolean;
+  entry_time?: string;
+  exit_time?: string;
+}
+
+export interface CheckGeofencePayload {
+  latitude: number;
+  longitude: number;
+  user_id: number;
+}
+
+export interface Role {
+  id: number;
+  name: string;
+  description?: string;
+}
+
+export interface NewUserPayload {
+  firstname: string;
+  lastname: string;
+  user_name: string;
+  password?: string;
+  contact?: string;
+  email?: string;
+  rank?: string;
+  status?: 'active' | 'inactive' | 'suspended';
+  roles: number[];
+  photo?: string;
+}
+
+export interface ChangePasswordPayload {
+  old_password: string;
+  new_password: string;
+}
+
+export interface NewVipUserPayload {
+  name: string;
+  identity_number: string;
+  phone: string;
+  tag: 'VIP' | 'Regular';
+  photo?: string;
+}
+
+export interface Operation {
+  id: string;
+  title: string;
+  date: string;
+  time: string;
+  event_date_raw?: string;
+  location: string;
+  venue?: string;
+  gideon: string;
+  gideon_id?: number | null;
+  event_summary?: Record<string, any> | null;
+  personnel: number;
+  incidents: number;
+  checkins: number;
+  status: 'Active' | 'Standby' | 'Completed' | 'Archived' | 'Cancelled';
+  status_raw?: 'active' | 'pending' | 'completed' | 'archived' | 'cancelled';
+  operational_zone_id?: number;
+  incidentCount?: number;
+}
+
+export interface OperationReport {
+  id: number;
+  incident_code: string;
+  type: string;
+  description: string;
+  severity: 'critical' | 'high' | 'medium' | 'low';
+  status: string;
+  created_at: string;
+  creator?: { firstname?: string; lastname?: string };
+}
+
+export interface NewOperationPayload {
+  name: string;
+  venue: string;
+  event_date: string;
+  operational_zone_id: number;
+}
+
+export interface UpdateOperationPayload extends Partial<NewOperationPayload> {
+  status_raw?: 'active' | 'pending';
+}
+
+export interface Zone {
+  id: number;
+  name: string;
+  zone: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  is_restricted?: boolean;
+}
+
+export interface NewZonePayload {
+  name: string;
+  zone: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface LoginResponse {
+  user: User;
+  token: string;
+}
+
+// Re-export a few API-specific payloads/types that live in the api module
+// export type { Role, NewUserPayload, NewOperationPayload, UpdateOperationPayload, NewVipUserPayload, NewZonePayload, Zone } from '../api';
+// export type { Operation } from '../api/data';

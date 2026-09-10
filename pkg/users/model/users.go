@@ -1,0 +1,289 @@
+package model
+
+import (
+	"errors"
+	"log"
+	"time"
+
+	validation "github.com/go-ozzo/ozzo-validation"
+	"github.com/ksf-service/config/database"
+	unitModel "github.com/ksf-service/pkg/units/model"
+	"github.com/ksf-service/utils/exception"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+type Role string
+type Tag string
+
+const (
+	TAG_REGULAR Tag = "regular"
+	TAG_VIP     Tag = "VIP"
+)
+
+const (
+	ROLE_GIDEON                Role = "gideon"
+	ROLE_ADMIN                 Role = "admin"
+	ROLE_UNIT_HEAD             Role = "unit_head"
+	ROLE_TEAM_MEMBER           Role = "team_member"
+	ROLE_MONITORING            Role = "monitoring_evaluation"
+	ROLE_SURVEILLANCE          Role = "surveillance"
+	ROLE_ACCESS_CONTROL        Role = "access_control"
+	ROLE_TRAFFIC_UNIT          Role = "traffic_unit"
+	ROLE_CROWD_CONTROL         Role = "crowd_control"
+	ROLE_QUICK_RESPONSE        Role = "quick_response"
+	ROLE_TRANSPORT_LEAD        Role = "transport_lead"
+	ROLE_TRANSPORT_DISPATCHER  Role = "transport_dispatcher"
+	ROLE_TRANSPORT_COORDINATOR Role = "transport_coordinator"
+)
+
+type CurrentLocation struct {
+	ID        uint      `json:"id,omitempty"`
+	Longitude float64   `json:"longitude"`
+	Latitude  float64   `json:"latitude"`
+	Address   string    `json:"address"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// LocationHistory logs every location ping a user submits, unlike
+// CurrentLocation which only ever holds the latest one. Backs the GPS
+// Tracking "History" screen (replay a user's past movement).
+type LocationHistory struct {
+	ID        uint      `gorm:"primaryKey" json:"id,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UserId    uint      `gorm:"not null;index" json:"user_id"`
+	Longitude float64   `json:"longitude"`
+	Latitude  float64   `json:"latitude"`
+	Address   string    `json:"address"`
+}
+
+type Users struct {
+	ID                uint                     `bson:"_id,omitempty" json:"id,omitempty"`
+	CreatedAt         time.Time                `bson:"created_at" json:"created_at"`
+	UpdatedAt         time.Time                `bson:"updated_at" json:"updated_at"`
+	Firstname         string                   `gorm:"not null" bson:"firstname" json:"firstname"`
+	Lastname          string                   `gorm:"not null;" bson:"lastname" json:"lastname"`
+	Othername         string                   `gorm:"not null" bson:"othername" json:"othername"`
+	UserName          string                   `gorm:"not null;unique" bson:"user_name" json:"user_name"`
+	Password          string                   `gorm:"not null"  json:"-"`
+	CurrentLocation   *CurrentLocation         `gorm:"foreignKey:CurrentLocationID" json:"current_location" bson:"current_location"`
+	CurrentLocationID *uint                    `json:"-"`
+	Photo             string                   `gorm:"not null" json:"photo"`
+	Contact           string                   `gorm:"not null" json:"contact"`
+	Email             *string                  `gorm:"unique" bson:"email" json:"email,omitempty"`
+	Rank              string                   `bson:"rank" json:"rank"`
+	Status            string                   `gorm:"type:enum('active','inactive','suspended');default:'active'" bson:"status" json:"status"`
+	Roles             []UserRoles              `gorm:"-" json:"roles,omitempty"`
+	Units             []unitModel.UserUnits    `gorm:"-" json:"units,omitempty"`
+	SubUnits          []unitModel.UserSubUnits `gorm:"-" json:"sub_units,omitempty"`
+	LastLogin         *time.Time               `json:"last_login" bson:"last_login"`
+	// Soft delete: without this, db.Delete(&user) hard-deletes the row, which
+	// fails with a foreign key violation for any user referenced by shifts,
+	// incidents, operations, broadcasts, chat, etc. (i.e. almost every real
+	// user). Soft-deleting preserves those historical records' accountability
+	// trail and GORM automatically excludes soft-deleted users from queries.
+	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+const (
+	USER_STATUS_ACTIVE    = "active"
+	USER_STATUS_INACTIVE  = "inactive"
+	USER_STATUS_SUSPENDED = "suspended"
+)
+
+type Audit struct {
+	ID        uint      `bson:"_id,omitempty" json:"id,omitempty"`
+	CreatedAt time.Time `bson:"created_at" json:"created_at"`
+	UpdatedAt time.Time `bson:"updated_at" json:"updated_at"`
+	Action    string    `gorm:"not null" bson:"action" json:"action"`
+	User      *Users    `gorm:"foreignKey:UserId" json:"user,omitempty"`
+	UserId    uint      `gorm:"not null" bson:"user_id" json:"user_id"`
+	Details   string    `gorm:"type:text" bson:"details" json:"details"`
+}
+
+type OtherUsers struct {
+	ID          uint      `bson:"_id,omitempty" json:"id,omitempty"`
+	CreatedAt   time.Time `bson:"created_at" json:"created_at"`
+	UpdatedAt   time.Time `bson:"updated_at" json:"updated_at"`
+	Name        string    `gorm:"not null" bson:"name" json:"name"`
+	Identity    string    `bson:"identity" json:"identity"`
+	Contact     string    `gorm:"unique; not null" json:"contact"`
+	Photo       string    `json:"photo"`
+	PlateNumber string    `json:"plate_number"`
+	Tag         string    `gorm:"not null" bson:"tag" json:"tag"`
+	Creator     *Users    `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
+	CreatorId   uint      `gorm:"not null" bson:"creator_id" json:"creator_id"`
+}
+
+type Roles struct {
+	ID        uint      `bson:"_id,omitempty" json:"id,omitempty"`
+	CreatedAt time.Time `bson:"created_at" json:"created_at"`
+	UpdatedAt time.Time `bson:"updated_at" json:"updated_at"`
+	Name      Role      `gorm:"not null" bson:"name" json:"name"`
+}
+
+type UserRoles struct {
+	ID        uint      `bson:"_id,omitempty" json:"id,omitempty"`
+	CreatedAt time.Time `bson:"created_at" json:"created_at"`
+	UpdatedAt time.Time `bson:"updated_at" json:"updated_at"`
+	Role      *Roles    `gorm:"foreignKey:RoleID" json:"role,omitempty"`
+	RoleID    *uint     `json:"-"`
+	UserId    uint      `gorm:"not null" bson:"user_id" json:"user_id"`
+}
+
+type UserRequest struct {
+	Firstname string `json:"firstname"`
+	Lastname  string `json:"lastname"`
+	Othername string `json:"othername"`
+	UserName  string `json:"user_name"`
+	Password  string `json:"password"`
+	Contact   string `json:"contact"`
+	Photo     string `json:"photo"`
+	Email     string `json:"email"`
+	Rank      string `json:"rank"`
+	Status    string `json:"status"`
+	Roles     []uint `json:"roles"`
+}
+
+type ChangePasswordRequest struct {
+	OldPassword string `json:"old_password"`
+	NewPassword string `json:"new_password"`
+}
+
+func (u ChangePasswordRequest) Validate() error {
+	return validation.ValidateStruct(&u,
+		validation.Field(&u.OldPassword, validation.Required),
+		validation.Field(&u.NewPassword, validation.Required, validation.Length(6, 100)),
+	)
+}
+
+func (u *Users) GetRoles() error {
+	if roles := database.GetDB().Preload(clause.Associations).Where(&UserRoles{UserId: u.ID}).Find(&u.Roles); roles.Error != nil {
+		return exception.HandleDBError(roles.Error)
+	}
+	if len(u.Roles) == 0 {
+		return errors.New("no roles found for user")
+	}
+	return nil
+}
+
+func (u *Users) AttachUnit() error {
+	if roles := database.GetDB().Preload(clause.Associations).Where(&unitModel.UserUnits{UserId: u.ID}).Find(&u.Units); roles.Error != nil {
+		return exception.HandleDBError(roles.Error)
+	}
+	if len(u.Units) == 0 {
+		return errors.New("no units found for user")
+	}
+	return nil
+}
+
+func (u *Users) AttachSubUnit() error {
+	if roles := database.GetDB().Preload(clause.Associations).Where(&unitModel.UserSubUnits{UserId: u.ID}).Find(&u.SubUnits); roles.Error != nil {
+		return exception.HandleDBError(roles.Error)
+	}
+	if len(u.Roles) == 0 {
+		return errors.New("no sub units found for user")
+	}
+	return nil
+}
+
+func (u UserRequest) ValidateCreateUser() error {
+	return validation.ValidateStruct(&u,
+		validation.Field(&u.Firstname, validation.Required),
+		validation.Field(&u.Lastname, validation.Required),
+		validation.Field(&u.Roles, validation.Required),
+		validation.Field(&u.Password, validation.Required),
+		validation.Field(&u.Contact, validation.Required),
+		validation.Field(&u.UserName, validation.Required, validation.Length(3, 50)),
+		validation.Field(&u.Photo, validation.Required),
+	)
+}
+
+// ValidateAdminCreateUser is used when a Super Admin creates a user account.
+// Unlike self-registration, Photo is NOT required here — the user uploads
+// their own profile photo after first login (PATCH /api/v1/user/photo).
+func (u UserRequest) ValidateAdminCreateUser() error {
+	return validation.ValidateStruct(&u,
+		validation.Field(&u.Firstname, validation.Required),
+		validation.Field(&u.Lastname, validation.Required),
+		validation.Field(&u.Roles, validation.Required),
+		validation.Field(&u.Password, validation.Required),
+		validation.Field(&u.Contact, validation.Required),
+		validation.Field(&u.UserName, validation.Required, validation.Length(3, 50)),
+	)
+}
+
+func (u UserRequest) ValidateLogin() error {
+	return validation.ValidateStruct(&u,
+		validation.Field(&u.UserName, validation.Required),
+		validation.Field(&u.Password, validation.Required),
+	)
+}
+
+func (u UserRequest) ValidateUpdateUser() error {
+	return validation.ValidateStruct(&u,
+		validation.Field(&u.Firstname),
+		validation.Field(&u.Lastname),
+		validation.Field(&u.Contact),
+		validation.Field(&u.Photo),
+		validation.Field(&u.Email, validation.Length(0, 191)),
+		validation.Field(&u.Rank),
+		validation.Field(&u.Status, validation.In(USER_STATUS_ACTIVE, USER_STATUS_INACTIVE, USER_STATUS_SUSPENDED)),
+	)
+}
+
+func (u CurrentLocation) ValidateUpdateLocation() error {
+	return validation.ValidateStruct(&u,
+		validation.Field(&u.Longitude, validation.Required),
+		validation.Field(&u.Latitude, validation.Required),
+		validation.Field(&u.Address, validation.Required),
+	)
+}
+
+func (u *OtherUsers) ValidateOtherUserCreate() error {
+	return validation.ValidateStruct(
+		u,
+		validation.Field(&u.Name, validation.Required),
+		validation.Field(&u.Identity, validation.Required),
+		validation.Field(&u.Contact, validation.Required),
+		validation.Field(&u.Tag,
+			validation.Required,
+			validation.In(string(TAG_REGULAR), string(TAG_VIP)),
+		),
+	)
+}
+
+func Init() {
+	var db = database.GetDB()
+	db.AutoMigrate(&Users{})
+	db.AutoMigrate(&UserRoles{})
+	db.AutoMigrate(&OtherUsers{})
+	db.AutoMigrate(&Audit{})
+	db.AutoMigrate(&LocationHistory{})
+	//seed the roles
+	if (db.Migrator().HasTable(&Roles{})) {
+		if err := db.First(&Roles{}).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+			//Insert seed data
+			roles := []Roles{
+				{Name: ROLE_GIDEON},
+				{Name: ROLE_ADMIN},
+				{Name: ROLE_UNIT_HEAD},
+				{Name: ROLE_TEAM_MEMBER},
+				{Name: ROLE_MONITORING},
+				{Name: ROLE_SURVEILLANCE},
+				{Name: ROLE_ACCESS_CONTROL},
+				{Name: ROLE_TRAFFIC_UNIT},
+				{Name: ROLE_CROWD_CONTROL},
+				{Name: ROLE_QUICK_RESPONSE},
+				{Name: ROLE_TRANSPORT_LEAD},
+				{Name: ROLE_TRANSPORT_DISPATCHER},
+				{Name: ROLE_TRANSPORT_COORDINATOR},
+			}
+			save := db.Save(&roles)
+			if save.Error != nil {
+				log.Println("Seeding error for roles", save)
+			}
+		}
+	}
+}

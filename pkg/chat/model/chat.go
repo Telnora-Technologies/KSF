@@ -1,0 +1,91 @@
+package model
+
+import (
+	"time"
+
+	validation "github.com/go-ozzo/ozzo-validation"
+	"github.com/ksf-service/config/database"
+	userModel "github.com/ksf-service/pkg/users/model"
+)
+
+const (
+	ConversationTypeDirect = "direct"
+	ConversationTypeGroup  = "group"
+)
+
+type ChatConversation struct {
+	ID            uint                     `json:"id,omitempty"`
+	CreatedAt     time.Time                `json:"created_at"`
+	UpdatedAt     time.Time                `json:"updated_at"`
+	Type          string                   `gorm:"type:varchar(20);not null;index" json:"type"`
+	Name          string                   `gorm:"type:varchar(120)" json:"name,omitempty"`
+	CreatedByID   uint                     `gorm:"not null;index" json:"created_by_id"`
+	CreatedBy     *userModel.Users         `gorm:"foreignKey:CreatedByID" json:"created_by,omitempty"`
+	LastMessageAt *time.Time               `gorm:"index" json:"last_message_at,omitempty"`
+	DirectUserAID *uint                    `gorm:"index:idx_chat_direct_pair,unique" json:"-"`
+	DirectUserA   *userModel.Users         `gorm:"foreignKey:DirectUserAID" json:"-"`
+	DirectUserBID *uint                    `gorm:"index:idx_chat_direct_pair,unique" json:"-"`
+	DirectUserB   *userModel.Users         `gorm:"foreignKey:DirectUserBID" json:"-"`
+	Members       []ChatConversationMember `gorm:"foreignKey:ConversationID;references:ID" json:"members,omitempty"`
+}
+
+type ChatConversationMember struct {
+	ID             uint              `json:"id,omitempty"`
+	CreatedAt      time.Time         `json:"created_at"`
+	UpdatedAt      time.Time         `json:"updated_at"`
+	ConversationID uint              `gorm:"not null;index:idx_chat_member_conversation_user,unique" json:"conversation_id"`
+	Conversation   *ChatConversation `gorm:"foreignKey:ConversationID" json:"-"`
+	UserID         uint              `gorm:"not null;index:idx_chat_member_conversation_user,unique;index" json:"user_id"`
+	User           *userModel.Users  `gorm:"foreignKey:UserID" json:"user,omitempty"`
+	LastReadAt     *time.Time        `json:"last_read_at,omitempty"`
+}
+
+type ChatMessage struct {
+	ID             uint              `json:"id,omitempty"`
+	CreatedAt      time.Time         `json:"created_at"`
+	UpdatedAt      time.Time         `json:"updated_at"`
+	ConversationID uint              `gorm:"not null;index" json:"conversation_id"`
+	Conversation   *ChatConversation `gorm:"foreignKey:ConversationID" json:"-"`
+	SenderID       uint              `gorm:"not null;index" json:"sender_id"`
+	Sender         *userModel.Users  `gorm:"foreignKey:SenderID" json:"sender,omitempty"`
+	Message        string            `gorm:"type:text;not null" json:"message"`
+}
+
+type CreateDirectChatRequest struct {
+	UserID uint `json:"user_id"`
+}
+
+type CreateGroupChatRequest struct {
+	Name    string `json:"name"`
+	UserIDs []uint `json:"user_ids"`
+}
+
+type SendMessageRequest struct {
+	Message string `json:"message"`
+}
+
+func (r CreateDirectChatRequest) Validate() error {
+	return validation.ValidateStruct(&r,
+		validation.Field(&r.UserID, validation.Required),
+	)
+}
+
+func (r CreateGroupChatRequest) Validate() error {
+	return validation.ValidateStruct(&r,
+		validation.Field(&r.Name, validation.Required, validation.Length(2, 120)),
+		validation.Field(&r.UserIDs, validation.Required),
+	)
+}
+
+func (r SendMessageRequest) Validate() error {
+	return validation.ValidateStruct(&r,
+		validation.Field(&r.Message, validation.Required, validation.Length(1, 5000)),
+	)
+}
+
+func Init() {
+	db := database.GetDB()
+	db.AutoMigrate(&ChatConversation{})
+	db.AutoMigrate(&ChatConversationMember{})
+	db.AutoMigrate(&ChatMessage{})
+}

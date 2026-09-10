@@ -1,0 +1,174 @@
+package usecase
+
+import (
+	"fmt"
+	"log"
+
+	"github.com/ksf-service/config/database"
+	"github.com/ksf-service/pkg/Broadcast/model"
+	notificationsModel "github.com/ksf-service/pkg/notifications/model"
+	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
+	unitModel "github.com/ksf-service/pkg/units/model"
+	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
+	"github.com/ksf-service/utils/exception"
+	"github.com/ksf-service/utils/misc"
+	"gorm.io/gorm/clause"
+)
+
+// resolveRecipientUserIds figures out which users should be notified of a broadcast:
+// everyone (legacy UnitId=0 with no targets), a legacy single unit, or any combination
+// of explicit unit/user/unit-heads-only targets.
+func resolveRecipientUserIds(item model.Broadcast) []uint {
+	db := database.GetDB()
+	userIdSet := map[uint]bool{}
+
+	if item.UnitId == 0 && len(item.Targets) == 0 {
+		var ids []uint
+		db.Model(&userModel.Users{}).Pluck("id", &ids)
+		return ids
+	}
+
+	if item.UnitId != 0 {
+		var ids []uint
+		db.Model(&unitModel.UserUnits{}).Where("unit_id = ?", item.UnitId).Pluck("user_id", &ids)
+		for _, id := range ids {
+			userIdSet[id] = true
+		}
+	}
+
+	for _, t := range item.Targets {
+		if t.UserId != nil {
+			userIdSet[*t.UserId] = true
+		}
+		if t.UnitId != nil {
+			var ids []uint
+			q := db.Model(&unitModel.UserUnits{}).Where("unit_id = ?", *t.UnitId)
+			if t.UnitHeadsOnly {
+				q = q.Where("user_id IN (?)", db.Model(&userModel.UserRoles{}).
+					Select("user_id").
+					Joins("JOIN roles ON roles.id = user_roles.role_id").
+					Where("roles.name = ?", userModel.ROLE_UNIT_HEAD))
+			}
+			q.Pluck("user_id", &ids)
+			for _, id := range ids {
+				userIdSet[id] = true
+			}
+		}
+	}
+
+	result := make([]uint, 0, len(userIdSet))
+	for id := range userIdSet {
+		result = append(result, id)
+	}
+	return result
+}
+
+// "roadcastUseCase handles business logic
+func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadcast, error) {
+	item.Creator = &user
+	db := database.GetDB()
+	//check that the unit id parsed exists
+	if item.UnitId != 0 {
+		unit := unitModel.Units{ID: item.UnitId}
+		err := db.Find(&unit)
+		if err.Error != nil {
+			return model.Broadcast{}, exception.HandleDBError(err.Error)
+		}
+		if err.RowsAffected == 0 {
+			return model.Broadcast{}, fmt.Errorf("invalid unit found")
+		}
+	}
+	if item.Type == "audio" {
+		audio := item.Message
+		item.Message = ""
+		go func() {
+			//upload audio to s3
+			log.Println("=============== uploading to s3 audio in go routine ===========")
+			data, contentType, err := misc.ParseBase64Image(audio)
+			if err != nil {
+				log.Println("Error parsing base64:", err)
+				return
+			}
+			link, err := misc.UploadItemToS3(data, contentType, map[string]string{
+				"path_prefix": "audios/",
+				"extension":   ".mp3",
+			})
+			if err != nil {
+				log.Println("Error uploading audio to S3:", err)
+				return
+			}
+			log.Println("audio uploaded successfully:", link)
+
+			item.Message = link
+			save := db.Save(&item)
+			if save.Error != nil {
+				log.Println("Error saving user:", save.Error)
+				return
+			}
+		}()
+	}
+	// Preserve targets separately — GORM would otherwise try to save them before item.ID exists
+	targets := item.Targets
+	item.Targets = nil
+	db.Save(&item)
+
+	if len(targets) > 0 {
+		for i := range targets {
+			targets[i].ID = 0
+			targets[i].BroadcastId = item.ID
+		}
+		if err := db.Create(&targets).Error; err != nil {
+			return model.Broadcast{}, exception.HandleDBError(err)
+		}
+		item.Targets = targets
+	}
+
+	userrepo.UpdateAuditLog(user, "broadcast", "admin created a broadcast message: "+item.Title)
+
+	recipientIds := resolveRecipientUserIds(item)
+	broadcastId := item.ID
+	notificationsUsecase.CreateNotificationsBulk(recipientIds, notificationsModel.NotifBroadcast, item.Title, item.Message, "broadcast", &broadcastId)
+
+	return item, nil
+}
+
+func GetBroadcast(user userModel.Users) ([]model.Broadcast, error) {
+	//first get all the broadcast
+	db := database.GetDB()
+	var BroadCasts []model.Broadcast
+	var unit_ids []interface{}
+	//get the unit ids
+	log.Println("========== no of unit ids ===========", len(user.Units))
+	for _, items := range user.Units {
+		unit_ids = append(unit_ids, items.UnitID)
+	}
+	log.Println("------ unit ids for the user ----------", unit_ids)
+
+	isUnitHead := false
+	for _, ur := range user.Roles {
+		if ur.Role != nil && ur.Role.Name == userModel.ROLE_UNIT_HEAD {
+			isUnitHead = true
+			break
+		}
+	}
+
+	targetQuery := db.Model(&model.BroadcastTarget{}).
+		Select("broadcast_id").
+		Where("user_id = ? OR unit_id IN ?", user.ID, unit_ids)
+	if isUnitHead {
+		targetQuery = targetQuery.Or("unit_heads_only = ? AND unit_id IN ?", true, unit_ids)
+	}
+
+	// Everyone (legacy UnitId=0), legacy single-unit target, or any explicit
+	// BroadcastTarget row matching this user directly, their units, or (if they
+	// are a unit head) a unit-heads-only target for one of their units.
+	err := db.Preload(clause.Associations).
+		Where("unit_id = 0 OR unit_id IN ? OR id IN (?)", unit_ids, targetQuery).
+		Find(&BroadCasts).Error
+	if err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	userrepo.UpdateAuditLog(user, "broadcast", "user viewed all broadcast messages")
+	return BroadCasts, nil
+}

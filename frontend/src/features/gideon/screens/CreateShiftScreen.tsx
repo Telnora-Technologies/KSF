@@ -1,0 +1,527 @@
+import React, { useState, useMemo } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  SafeAreaView,
+  TouchableOpacity,
+  ScrollView,
+  TextInput,
+  Alert,
+  ActivityIndicator,
+  Image,
+  Modal,
+  FlatList,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../../state/store';
+import { User } from '../../../types';
+import { useBatchCreateShiftsMutation, useGetUsersByUnitQuery, useGetUsersQuery, useGetShiftsQuery } from '../../../state/features/apiSlice';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { useAppTheme } from '../../../theme/useAppTheme';
+import type { AppTheme } from '../../../theme/theme';
+import { areRangesOverlapping } from '../../../utils/dateHelpers';
+
+
+interface HeaderProps {
+  user: User | null;
+  broadcastCount: number;
+  styles: ReturnType<typeof createStyles>;
+}
+
+const Header = ({ user, broadcastCount, styles }: HeaderProps) => (
+  <View style={styles.header}>
+    <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+      <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+    </TouchableOpacity>
+    <View>
+      <Text style={styles.headerTitle}>Create Shift</Text>
+      <Text style={styles.headerSubtitle}>Add new shifts</Text>
+    </View>
+    <View style={styles.headerRight}>
+      <TouchableOpacity onPress={() => router.push('/(app)/notifications')}>
+        <Ionicons name="notifications-outline" size={26} color="#FFFFFF" />
+        {broadcastCount > 0 && (
+          <View style={styles.notificationBadge}>
+            <Text style={styles.notificationText}>{broadcastCount}</Text>
+          </View>
+        )}
+      </TouchableOpacity>
+      <Image source={{ uri: user?.avatar }} style={styles.headerAvatar} />
+    </View>
+  </View>
+);
+
+const CreateShiftScreen = () => {
+  const theme = useAppTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const [startTime, setStartTime] = useState<Date | null>(null);
+  const [endTime, setEndTime] = useState<Date | null>(null);
+  const [showStartDatePicker, setShowStartDatePicker] = useState(false);
+  const [showStartTimePicker, setShowStartTimePicker] = useState(false);
+  const [showEndDatePicker, setShowEndDatePicker] = useState(false);
+  const [showEndTimePicker, setShowEndTimePicker] = useState(false);
+  const [selectedUsers, setSelectedUsers] = useState<User[]>([]);
+  const [showUserModal, setShowUserModal] = useState(false);
+  const [specialDutyTag, setSpecialDutyTag] = useState('');
+
+  const { user } = useSelector((state: RootState) => state.auth);
+  const [batchCreateShifts, { isLoading }] = useBatchCreateShiftsMutation();
+
+  // If user is unit head, only get users for their unit. Otherwise get all users.
+  const isUnitHead = user?.roles?.includes('unit_head');
+  const unitId = user?.unit?.id;
+
+  const { data: allUsers = [], isLoading: isLoadingAll } = useGetUsersQuery(undefined, { skip: isUnitHead });
+  const { data: unitUsers = [], isLoading: isLoadingUnit } = useGetUsersByUnitQuery(unitId as number, { skip: !isUnitHead || !unitId });
+  const { data: allShifts = [] } = useGetShiftsQuery();
+
+  const usersData = isUnitHead ? unitUsers : allUsers;
+
+  const conflicts = useMemo(() => {
+    if (!startTime || !endTime || !allShifts.length) return new Set<number>();
+    
+    const conflictSet = new Set<number>();
+    const start = startTime.getTime();
+    const end = endTime.getTime();
+
+    allShifts.forEach((shift: any) => {
+      const sStart = new Date(shift.start_time);
+      const sEnd = new Date(shift.end_time);
+
+      if (areRangesOverlapping(startTime, endTime, sStart, sEnd)) {
+        conflictSet.add(Number(shift.assigned_personnel_id));
+      }
+    });
+    return conflictSet;
+  }, [startTime, endTime, allShifts]);
+  const isLoadingUsers = isUnitHead ? isLoadingUnit : isLoadingAll;
+
+  // Mock broadcast count
+  const broadcastCount = 0;
+
+  const onStartDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    if (event.type === 'set' && selectedDate) {
+      const current = startTime || new Date();
+      const updated = new Date(current);
+      updated.setFullYear(selectedDate.getFullYear());
+      updated.setMonth(selectedDate.getMonth());
+      updated.setDate(selectedDate.getDate());
+      setStartTime(updated);
+    }
+    setShowStartDatePicker(false);
+  };
+
+  const onStartTimeChange = (event: DateTimePickerEvent, selectedTime?: Date) => {
+    if (event.type === 'set' && selectedTime) {
+      const current = startTime || new Date();
+      const updated = new Date(current);
+      updated.setHours(selectedTime.getHours());
+      updated.setMinutes(selectedTime.getMinutes());
+      setStartTime(updated);
+    }
+    setShowStartTimePicker(false);
+  };
+
+  const onEndDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    if (event.type === 'set' && selectedDate) {
+      const current = endTime || new Date();
+      const updated = new Date(current);
+      updated.setFullYear(selectedDate.getFullYear());
+      updated.setMonth(selectedDate.getMonth());
+      updated.setDate(selectedDate.getDate());
+      setEndTime(updated);
+    }
+    setShowEndDatePicker(false);
+  };
+
+  const onEndTimeChange = (event: DateTimePickerEvent, selectedTime?: Date) => {
+    if (event.type === 'set' && selectedTime) {
+      const current = endTime || new Date();
+      const updated = new Date(current);
+      updated.setHours(selectedTime.getHours());
+      updated.setMinutes(selectedTime.getMinutes());
+      setEndTime(updated);
+    }
+    setShowEndTimePicker(false);
+  };
+
+  const toggleSelectUser = (user: User) => {
+    if (selectedUsers.some(u => u.id === user.id)) {
+      setSelectedUsers(selectedUsers.filter(u => u.id !== user.id));
+    } else {
+      setSelectedUsers([...selectedUsers, user]);
+    }
+  };
+
+  const handleCreateShift = async () => {
+    if (!startTime || !endTime || selectedUsers.length === 0 || !specialDutyTag) {
+      Alert.alert('Error', 'Please fill all required fields.');
+      return;
+    }
+
+    if (endTime <= startTime) {
+      Alert.alert('Error', 'End time must be after start time.');
+      return;
+    }
+
+    try {
+      const payload = {
+        start_time: startTime.toISOString(),
+        end_time: endTime.toISOString(),
+        personnel_ids: selectedUsers.map(u => parseInt(u.id)),
+        special_duty_tag: specialDutyTag,
+      };
+
+      await batchCreateShifts(payload).unwrap();
+
+      Alert.alert('Success', 'Shifts created successfully.');
+      router.back();
+    } catch (error: any) {
+      const errorMessage = error?.data?.message || error.message || 'Could not create shifts.';
+      Alert.alert('Error', errorMessage);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <Header user={user} broadcastCount={broadcastCount} styles={styles} />
+      <ScrollView contentContainerStyle={styles.scrollContainer} style={styles.scrollView}>
+        <View style={styles.formContainer}>
+          <Text style={styles.label}>Start Time</Text>
+          <View style={styles.timeContainer}>
+            <TouchableOpacity style={styles.dateTimeButton} onPress={() => setShowStartDatePicker(true)}>
+              <Ionicons name="calendar-outline" size={20} color={theme.colors.primary} />
+              <Text style={[styles.dateTimeText, !startTime && { color: '#9CA3AF' }]}>
+                {startTime ? startTime.toLocaleDateString() : 'Select Date'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.dateTimeButton} onPress={() => setShowStartTimePicker(true)}>
+              <Ionicons name="time-outline" size={20} color={theme.colors.primary} />
+              <Text style={[styles.dateTimeText, !startTime && { color: '#9CA3AF' }]}>
+                {startTime ? startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Select Time'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.label}>End Time</Text>
+          <View style={styles.timeContainer}>
+            <TouchableOpacity style={styles.dateTimeButton} onPress={() => setShowEndDatePicker(true)}>
+              <Ionicons name="calendar-outline" size={20} color={theme.colors.primary} />
+              <Text style={[styles.dateTimeText, !endTime && { color: '#9CA3AF' }]}>
+                {endTime ? endTime.toLocaleDateString() : 'Select Date'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.dateTimeButton} onPress={() => setShowEndTimePicker(true)}>
+              <Ionicons name="time-outline" size={20} color={theme.colors.primary} />
+              <Text style={[styles.dateTimeText, !endTime && { color: '#9CA3AF' }]}>
+                {endTime ? endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Select Time'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {showStartDatePicker && (
+            <DateTimePicker
+              value={startTime || new Date()}
+              mode="date"
+              display="default"
+              onChange={onStartDateChange}
+            />
+          )}
+
+          {showStartTimePicker && (
+            <DateTimePicker
+              value={startTime || new Date()}
+              mode="time"
+              display="default"
+              onChange={onStartTimeChange}
+            />
+          )}
+
+          {showEndDatePicker && (
+            <DateTimePicker
+              value={endTime || new Date()}
+              mode="date"
+              display="default"
+              onChange={onEndDateChange}
+            />
+          )}
+
+          {showEndTimePicker && (
+            <DateTimePicker
+              value={endTime || new Date()}
+              mode="time"
+              display="default"
+              onChange={onEndTimeChange}
+            />
+          )}
+
+          <Text style={styles.label}>Assigned Team Members ({selectedUsers.length})</Text>
+          <TouchableOpacity style={styles.input} onPress={() => setShowUserModal(true)}>
+             <Text style={{ color: selectedUsers.length > 0 ? theme.colors.text : '#9CA3AF', fontSize: 16 }}>
+               {selectedUsers.length > 0 
+                 ? selectedUsers.map(u => u.name).join(', ') 
+                 : 'Select Team Members'}
+             </Text>
+          </TouchableOpacity>
+
+          <Modal
+            visible={showUserModal}
+            transparent={true}
+            animationType="fade"
+            onRequestClose={() => setShowUserModal(false)}
+          >
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalContent}>
+                <View style={styles.modalHeader}>
+                   <Text style={styles.modalTitle}>Select Team Members</Text>
+                  <TouchableOpacity onPress={() => setShowUserModal(false)}>
+                    <Ionicons name="close" size={24} color={theme.colors.text} />
+                  </TouchableOpacity>
+                </View>
+                {isLoadingUsers ? (
+                  <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginVertical: 40 }} />
+                ) : usersData && usersData.length > 0 ? (
+                  <FlatList
+                    data={usersData}
+                    keyExtractor={(item) => item.id}
+                    renderItem={({ item }) => {
+                      const isSelected = selectedUsers.some(u => u.id === item.id);
+                      const hasConflict = conflicts.has(Number(item.id));
+                      return (
+                        <TouchableOpacity
+                          style={[
+                            styles.userItem, 
+                            isSelected && styles.userItemSelected,
+                            hasConflict && styles.userItemConflict
+                          ]}
+                          onPress={() => toggleSelectUser(item)}
+                        >
+                          <Image source={{ uri: item.avatar }} style={styles.userAvatar} />
+                          <View style={styles.userInfo}>
+                            <View style={styles.userNameRow}>
+                              <Text style={styles.userName}>{item.name}</Text>
+                              {hasConflict && (
+                                <View style={styles.conflictBadge}>
+                                  <Ionicons name="warning" size={12} color={theme.colors.error} />
+                                  <Text style={styles.conflictBadgeText}>Overlap</Text>
+                                </View>
+                              )}
+                            </View>
+                            <Text style={styles.userRole}>{item.roles?.join(', ')}</Text>
+                          </View>
+                          {isSelected && (
+                            <Ionicons name="checkmark-circle" size={24} color={theme.colors.primary} />
+                          )}
+                        </TouchableOpacity>
+                      );
+                    }}
+                  />
+                 ) : (
+                   <View style={styles.emptyContainer}>
+                     <Text style={styles.emptyText}>No team members available</Text>
+                   </View>
+                 )}
+                <TouchableOpacity 
+                  style={styles.modalCloseButton} 
+                  onPress={() => setShowUserModal(false)}
+                >
+                  <Text style={styles.modalCloseButtonText}>Done</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </Modal>
+
+          <Text style={styles.label}>Special Duty Tag</Text>
+          <TextInput
+            style={styles.input}
+            value={specialDutyTag}
+            onChangeText={setSpecialDutyTag}
+            placeholder="Enter special duty tag (e.g., Sector A)"
+            placeholderTextColor="#9CA3AF"
+          />
+        </View>
+      </ScrollView>
+      <View style={styles.buttonContainer}>
+        <TouchableOpacity style={styles.createButton} onPress={handleCreateShift} disabled={isLoading}>
+          {isLoading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.createButtonText}>Create Shifts</Text>}
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
+  );
+};
+
+const createStyles = (theme: AppTheme) => StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: theme.colors.background },
+  scrollView: { backgroundColor: theme.colors.background },
+  scrollContainer: { flexGrow: 1 },
+  header: {
+    backgroundColor: theme.colors.background,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 10,
+  },
+  backButton: { padding: 8 },
+  headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#FFFFFF' },
+  headerSubtitle: { fontSize: 14, color: theme.colors.textSecondary, marginTop: 2 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  notificationBadge: {
+    position: 'absolute',
+    right: -5,
+    top: -5,
+    backgroundColor: '#E74C3C',
+    borderRadius: 10,
+    width: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: theme.colors.background,
+  },
+  notificationText: { color: '#FFFFFF', fontSize: 10, fontWeight: 'bold' },
+  headerAvatar: { width: 40, height: 40, borderRadius: 20 },
+  formContainer: { padding: 20, flex: 1 },
+  label: { fontSize: 14, fontWeight: '500', color: theme.colors.text, marginBottom: 8 },
+  input: {
+    backgroundColor: theme.colors.card,
+    borderRadius: 8,
+    padding: 14,
+    fontSize: 16,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    color: theme.colors.text,
+  },
+  dateInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.card,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    paddingHorizontal: 14,
+    marginBottom: 20,
+  },
+  dateInput: {
+    flex: 1,
+    paddingVertical: 14,
+    fontSize: 16,
+    color: theme.colors.text,
+  },
+  dateTimeButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+    marginBottom: 20,
+    gap: 10,
+  },
+  dateTimeText: {
+    fontSize: 14,
+    color: theme.colors.text,
+    fontWeight: '500',
+  },
+  timeContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  buttonContainer: { padding: 20, backgroundColor: theme.colors.background, borderTopWidth: 1, borderColor: theme.colors.border },
+  createButton: { backgroundColor: theme.colors.primary, padding: 16, borderRadius: 12, alignItems: 'center' },
+  createButtonText: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    backgroundColor: theme.colors.card,
+    borderRadius: 16,
+    maxHeight: '80%',
+    width: '90%',
+    maxWidth: 400,
+    paddingBottom: 20,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: theme.colors.text,
+  },
+  userItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  userAvatar: { width: 40, height: 40, borderRadius: 20, marginRight: 12 },
+  userItemSelected: {
+    backgroundColor: theme.colors.primary + '10',
+    borderColor: theme.colors.primary,
+  },
+  modalCloseButton: {
+    backgroundColor: theme.colors.primary,
+    marginHorizontal: 20,
+    marginVertical: 10,
+    padding: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  modalCloseButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  userInfo: { flex: 1 },
+  userNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  userName: { fontSize: 16, fontWeight: '500', color: theme.colors.text },
+  userRole: { fontSize: 14, color: theme.colors.textSecondary },
+  userItemConflict: { backgroundColor: theme.colors.error + '05' },
+  conflictBadge: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    gap: 2, 
+    backgroundColor: theme.colors.error + '15',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4
+  },
+  conflictBadgeText: { 
+    fontSize: 10, 
+    fontWeight: 'bold', 
+    color: theme.colors.error 
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  emptyText: {
+    fontSize: 16,
+    color: theme.colors.textSecondary,
+  },
+});
+
+export default CreateShiftScreen;

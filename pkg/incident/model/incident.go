@@ -1,0 +1,143 @@
+package model
+
+import (
+	"fmt"
+	"time"
+
+	validation "github.com/go-ozzo/ozzo-validation/v4"
+	"github.com/ksf-service/config/database"
+	operationsModel "github.com/ksf-service/pkg/operations/model"
+	userModel "github.com/ksf-service/pkg/users/model"
+	"gorm.io/gorm"
+)
+
+type IncidentLocation struct {
+	ID        uint      `bson:"_id,omitempty" json:"id,omitempty"`
+	Longitude float64   `json:"longitude" bson:"longitude"`
+	Latitude  float64   `json:"latitude" bson:"latitude"`
+	Address   string    `json:"address" bson:"address"`
+	Region    string    `json:"region" bson:"region"`
+	CreatedAt time.Time `bson:"created_at" json:"created_at"`
+	UpdatedAt time.Time `bson:"updated_at" json:"updated_at"`
+}
+
+// Validate ensures required location fields
+func (l IncidentLocation) Validate() error {
+	return validation.ValidateStruct(&l,
+		validation.Field(&l.Address, validation.Required.Error("address is required")),
+		validation.Field(&l.Region, validation.Required.Error("region is required")),
+	)
+}
+
+// UnitReportType constrains a report to one of the operational-unit report
+// categories named in the Koinonia Security Hub requirements doc (section 11) —
+// each unit's report is tagged with its category so unit-specific forms/filters
+// can distinguish them without forking the underlying report schema.
+const (
+	ReportTypeAccessControl = "access_control"
+	ReportTypeSurveillance  = "surveillance"
+	ReportTypeCrowdControl  = "crowd_control"
+	ReportTypeQRF           = "qrf"
+	ReportTypeTraffic       = "traffic"
+	ReportTypeME            = "me"
+	ReportTypeGideon        = "gideon"
+	ReportTypeUnitHead      = "unit_head"
+)
+
+type Incident struct {
+	ID                 int               `json:"id" gorm:"primaryKey;autoIncrement"`
+	IncidentCode       string            `json:"incident_code" gorm:"size:191;uniqueIndex"`
+	Title              string            `json:"title"`
+	ReportType         string            `json:"report_type" gorm:"type:enum('access_control','surveillance','crowd_control','qrf','traffic','me','gideon','unit_head')"`
+	Unit               string            `json:"unit"`
+	Type               string            `json:"type"`
+	Description        string            `json:"description"`
+	IncidentLocation   *IncidentLocation `gorm:"foreignKey:IncidentLocationID" json:"incident_location" bson:"incident_location"`
+	IncidentLocationID *uint             `json:"-"`
+	Severity           string            `json:"severity"`
+	MediaURLs          string            `json:"media_urls"`
+	AssignedTo         uint              `json:"assigned_to"`
+	AssignedBy         uint              `json:"assigned_by"`
+	SuspectName        string            `json:"suspect_name"`
+	VehiclePlate       string            `json:"vehicle_plate"`
+	SuspectID          *uint             `json:"suspect_id"`
+	OtherSuspectID     *uint             `json:"other_suspect_id"`
+	SuspectType        string            `json:"suspect_type"`
+	CreatedAt          time.Time         `json:"created_at"`
+	UpdatedAt          time.Time         `json:"updated_at"`
+	Creator            *userModel.Users  `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
+	CreatorId          uint              `gorm:"not null" bson:"creator_id" json:"creator_id"`
+	Status             string            `json:"status" gorm:"type:enum('Open','In Progress','Resolved','Closed');default:'Open'"`
+	TimeResolved       *time.Time        `json:"time_resolved,omitempty"`
+	TimeAccepted       *time.Time        `json:"time_accepted,omitempty"`
+	TimeEnRoute        *time.Time        `json:"time_en_route,omitempty"`
+	TimeOnScene        *time.Time        `json:"time_on_scene,omitempty"`
+	ResolutionType     string            `json:"resolution_type"`
+	ActionTaken        string            `json:"action_taken"`
+	NameOfResponder    string            `json:"name_of_responder"`
+	Outcome            string            `json:"outcome"`
+	Notes              string            `json:"notes"`
+	QRFStatus          string            `json:"qrf_status" gorm:"type:enum('Pending','Accepted','EnRoute','OnScene','Completed');default:'Pending'"`
+	Operation          *operationsModel.Operations `gorm:"foreignKey:OperationId" json:"operation,omitempty"`
+	OperationId        *uint                       `json:"operation_id,omitempty"`
+	ReviewedBy         *userModel.Users            `gorm:"foreignKey:ReviewedById" json:"reviewed_by,omitempty"`
+	ReviewedById       *uint                       `json:"reviewed_by_id,omitempty"`
+	Remarks            string                      `json:"remarks"`
+}
+
+func (i *Incident) BeforeCreate(*gorm.DB) (err error) {
+	if i.IncidentCode == "" {
+		location := i.IncidentLocation.Region
+
+		timestamp := time.Now().UnixNano()
+		i.IncidentCode = fmt.Sprintf("INC-%s-%d", location, timestamp)
+	}
+	return
+}
+
+func (i Incident) Validate() error {
+	return validation.ValidateStruct(&i,
+		// Title and ReportType are populated server-side with sane defaults if
+		// omitted (see usecase.ReportIncident), so older/other call sites that
+		// predate the unit-typed-report screens keep working unchanged — only
+		// validate ReportType's shape when the caller does supply one.
+		validation.Field(&i.ReportType,
+			validation.In(
+				"", ReportTypeAccessControl, ReportTypeSurveillance, ReportTypeCrowdControl,
+				ReportTypeQRF, ReportTypeTraffic, ReportTypeME, ReportTypeGideon, ReportTypeUnitHead,
+			).Error("report_type must be one of: access_control, surveillance, crowd_control, qrf, traffic, me, gideon, unit_head"),
+		),
+		validation.Field(&i.Type, validation.Required.Error("incident type is required")),
+		validation.Field(&i.Description, validation.Required.Error("description is required")),
+		validation.Field(&i.Severity,
+			validation.Required.Error("severity is required"),
+			validation.In("minor", "moderate", "critical").Error("severity must be one of: minor, moderate, critical"),
+		),
+		validation.Field(&i.Status,
+			validation.In("Open", "In Progress", "Resolved", "Closed").
+				Error("status must be one of: Open, In Progress, Resolved, Closed"),
+		),
+		validation.Field(&i.ResolutionType,
+			validation.In("", "Resolved", "Transferred", "False Alarm", "Pending").
+				Error("resolution type must be one of: Resolved, Transferred, False Alarm"),
+		),
+		validation.Field(&i.QRFStatus,
+			validation.In("Pending", "Accepted", "EnRoute", "OnScene", "Completed").
+				Error("QRF status must be one of: Pending, Accepted, EnRoute, OnScene, Completed"),
+		),
+		validation.Field(&i.IncidentLocation,
+			validation.Required.Error("incident location is required"),
+			validation.By(func(value interface{}) error {
+				if loc, ok := value.(*IncidentLocation); ok && loc != nil {
+					return loc.Validate()
+				}
+				return validation.NewError("validation_incident_location", "invalid location data")
+			}),
+		),
+	)
+}
+
+func Init() {
+	var db = database.GetDB()
+	db.AutoMigrate(&Incident{})
+}
