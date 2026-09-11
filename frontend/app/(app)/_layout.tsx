@@ -394,6 +394,7 @@ export default function AppLayout() {
     unitHeadAssignment: { title: 'Unit Head Assignment', icon: 'person-add-outline' },
     lockdown: { title: 'Lockdown', icon: 'lock-closed-outline' },
     unitPerformance: { title: 'Performance', icon: 'analytics-outline' },
+    sendOperationReport: { title: 'Send Operation Report', icon: 'document-attach-outline' },
     dailySummary: { title: 'Daily Summary', icon: 'document-text-outline' },
     alerts: { title: 'Alerts', icon: 'alert-circle-outline' },
     sops: { title: 'SOPs', icon: 'book-outline' },

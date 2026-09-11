@@ -1072,6 +1072,61 @@ export const apiSlice = createApi({
           ? [...result.map(({ id }) => ({ type: 'Operation' as const, id })), { type: 'Operation', id: 'LIST' }]
           : [{ type: 'Operation', id: 'LIST' }],
     }),
+    // Gideon-scoped operations list — /operations is Admin-only, Gideon must
+    // use the /gideon/operations endpoint instead.
+    getGideonOperations: builder.query<Operation[], void>({
+      query: () => 'gideon/operations',
+      transformResponse: (response: { data: any[] }) => {
+        const apiOperations = response.data || [];
+        return apiOperations.map(
+          (op: any): Operation => ({
+            id: op.id.toString(),
+            title: op.title || op.name,
+            date: op.date || new Date(op.event_date).toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+            }),
+            time: op.time || new Date(op.event_date).toLocaleTimeString('en-US', {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+            location: op.location || op.venue,
+            gideon: op.gideon_id
+              ? (op.gideon ? `${op.gideon.firstname} ${op.gideon.lastname}` : `Gideon #${op.gideon_id}`)
+              : 'Not Assigned',
+            gideon_id: op.gideon_id || null,
+            status:
+              op.status === 'pending' ? 'Standby' :
+              op.status === 'completed' ? 'Completed' :
+              op.status === 'archived' ? 'Archived' :
+              op.status === 'cancelled' ? 'Cancelled' : 'Active',
+            status_raw: op.status,
+            personnel: op.gideon_id ? 1 : 0,
+            incidents: op.incidentCount || 0,
+            checkins: op.checkinCount || 0,
+            event_summary: op.event_summary || null,
+          })
+        );
+      },
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Operation' as const, id })), { type: 'Operation', id: 'GIDEON_LIST' }]
+          : [{ type: 'Operation', id: 'GIDEON_LIST' }],
+    }),
+
+    sendOperationReport: builder.mutation<any, { operationId: number; narrative: string }>({
+      query: ({ operationId, narrative }) => ({
+        url: `gideon/operations/${operationId}/report`,
+        method: 'POST',
+        body: { narrative },
+      }),
+      invalidatesTags: (result, error, { operationId }) => [
+        { type: 'Operation', id: operationId },
+        { type: 'Operation', id: 'GIDEON_LIST' },
+      ],
+    }),
+
     searchOperations: builder.query<Operation[], { name?: string; venue?: string; status?: string }>({
       query: (params) => {
         const q = new URLSearchParams();
@@ -3123,6 +3178,8 @@ export const {
   useSearchOperationsQuery,
   useArchiveOperationMutation,
   useGetOperationReportsQuery,
+  useGetGideonOperationsQuery,
+  useSendOperationReportMutation,
   // Real server-side notifications
   useGetAppNotificationsQuery,
   useMarkAppNotificationReadMutation,
