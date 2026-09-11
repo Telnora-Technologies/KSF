@@ -540,6 +540,51 @@ func RemoveUserFromSubUnit(userId uint, subUnitId uint, admin userModel.Users) e
 	return nil
 }
 
+// GetUnitsHeadedByUser returns every unit where the given user is the head —
+// used to scope a Unit Head's shift-scheduling and broadcast permissions to
+// only the unit(s) they actually lead.
+func GetUnitsHeadedByUser(userId uint) ([]unitModel.Units, error) {
+	var units []unitModel.Units
+	if err := database.GetDB().Where("unit_head_id = ?", userId).Find(&units).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return units, nil
+}
+
+// IsUnitHeadOf reports whether headUserId is the head of the given unit.
+func IsUnitHeadOf(headUserId uint, unitId uint) (bool, error) {
+	var count int64
+	if err := database.GetDB().Model(&unitModel.Units{}).
+		Where("id = ? AND unit_head_id = ?", unitId, headUserId).
+		Count(&count).Error; err != nil {
+		return false, exception.HandleDBError(err)
+	}
+	return count > 0, nil
+}
+
+// IsUserMemberOfUnitsHeadedBy reports whether targetUserId belongs to any
+// unit headed by headUserId.
+func IsUserMemberOfUnitsHeadedBy(headUserId uint, targetUserId uint) (bool, error) {
+	units, err := GetUnitsHeadedByUser(headUserId)
+	if err != nil {
+		return false, err
+	}
+	if len(units) == 0 {
+		return false, nil
+	}
+	unitIds := make([]uint, len(units))
+	for i, u := range units {
+		unitIds[i] = u.ID
+	}
+	var count int64
+	if err := database.GetDB().Model(&unitModel.UserUnits{}).
+		Where("unit_id IN ? AND user_id = ?", unitIds, targetUserId).
+		Count(&count).Error; err != nil {
+		return false, exception.HandleDBError(err)
+	}
+	return count > 0, nil
+}
+
 // RemoveUnitHead removes the unit head from a unit
 func RemoveUnitHead(unitId uint, admin userModel.Users) (unitModel.Units, error) {
 	db := database.GetDB()

@@ -9,8 +9,8 @@ import { useAppTheme } from '../../src/theme/useAppTheme';
 import { logout, setSelectedRole } from '../../src/state/features/authSlice';
 import { roleDetails } from '../../src/features/auth/screens/RoleSelectorScreen';
 import * as Location from 'expo-location';
-import { useUpdateUserLocationMutation, useGetLockdownStatusQuery, useGetChatConversationsQuery } from '../../src/state/features/apiSlice';
-import { canAccessScreen } from '../../src/utils/rolePermissions';
+import { useUpdateUserLocationMutation, useGetLockdownStatusQuery, useGetChatConversationsQuery, useGetUnitsQuery } from '../../src/state/features/apiSlice';
+import { canAccessScreen, getFunctionalScreensForUnitTypes } from '../../src/utils/rolePermissions';
 import { UserRole } from '../../src/types';
 import LockdownBlockScreen from '../../src/features/shared/components/LockdownBlockScreen';
 import { usePinLock } from '../../hooks/usePinLock';
@@ -95,6 +95,22 @@ export default function AppLayout() {
     pollingInterval: token ? 15000 : 0,
     skip: !token,
   });
+
+  // A Unit Head should see the same dashboard/screens as a regular member of
+  // whatever functional role(s) their unit(s) are tied to (e.g. heading an
+  // Access Control unit unlocks the Access Control screens), on top of their
+  // own unit-head management screens.
+  const { data: allUnitsForHead = [] } = useGetUnitsQuery(undefined, { skip: selectedRole !== 'unit_head' });
+  const headedUnitTypes = React.useMemo(() => {
+    if (selectedRole !== 'unit_head' || !user?.id) return [];
+    return allUnitsForHead
+      .filter((u) => u.unit_head_id === Number(user.id) && !!u.unit_type)
+      .map((u) => u.unit_type as string);
+  }, [selectedRole, user?.id, allUnitsForHead]);
+  const unitHeadFunctionalScreens = React.useMemo(
+    () => getFunctionalScreensForUnitTypes(headedUnitTypes),
+    [headedUnitTypes]
+  );
 
   const lastLocationRef = useRef<{ latitude: number; longitude: number; address: string } | null>(null);
 
@@ -274,21 +290,21 @@ export default function AppLayout() {
     };
     let screenName = screenAliases[rawScreenName] || rawScreenName;
 
-    if (rawScreenName === 'transportRouteDetail' && !canAccessScreen(selectedRole as UserRole, screenName)) {
+    if (rawScreenName === 'transportRouteDetail' && !canAccessScreen(selectedRole as UserRole, screenName, unitHeadFunctionalScreens)) {
       if (selectedRole === 'transport_coordinator') screenName = 'transportCoordinator';
       if (selectedRole === 'transport_lead') screenName = 'transportRoutesManagement';
     }
 
-    if (rawScreenName === 'transportVehicleAssignment' && !canAccessScreen(selectedRole as UserRole, screenName)) {
+    if (rawScreenName === 'transportVehicleAssignment' && !canAccessScreen(selectedRole as UserRole, screenName, unitHeadFunctionalScreens)) {
       if (selectedRole === 'transport_lead') screenName = 'transportRoutesManagement';
     }
     // Allow dashboard and settings for all roles
     if (!screenName || screenName === 'dashboard' || screenName === 'settings') return;
-    if (!canAccessScreen(selectedRole as UserRole, screenName)) {
+    if (!canAccessScreen(selectedRole as UserRole, screenName, unitHeadFunctionalScreens)) {
       console.warn(`[RouteGuard] Role "${selectedRole}" cannot access "${screenName}". Redirecting.`);
       router.replace('/(app)/dashboard');
     }
-  }, [pathname, selectedRole]);
+  }, [pathname, selectedRole, unitHeadFunctionalScreens]);
 
   if (!isAuthenticated || !selectedRole || isLoadingLockdown) {
     return (
@@ -508,7 +524,14 @@ export default function AppLayout() {
     return <Redirect href="/(auth)/roleSelector" />;
   }
 
-  const visibleTabs = roleTabConfigs[selectedRole] || {};
+  let visibleTabs = roleTabConfigs[selectedRole] || {};
+  if (selectedRole === 'unit_head' && headedUnitTypes.length > 0) {
+    const functionalTabs = headedUnitTypes.reduce(
+      (acc, type) => ({ ...acc, ...(roleTabConfigs[type] || {}) }),
+      {} as Record<string, { title?: string; icon?: string }>
+    );
+    visibleTabs = { ...visibleTabs, ...functionalTabs };
+  }
   const currentPath = pathname.replace('/(app)/', '').replace('/', '');
   const unreadChatCount = chatConversations.reduce((total, conversation) => total + (conversation.unread_count || 0), 0);
 

@@ -9,12 +9,63 @@ import (
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	unitModel "github.com/ksf-service/pkg/units/model"
+	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
 	"gorm.io/gorm/clause"
 )
+
+// isUnitHeadOnly reports whether user holds the Unit Head role and neither
+// Admin nor Gideon — those two broadcast across all units, so only a "plain"
+// Unit Head needs their broadcast targets scoped to units they actually head.
+func isUnitHeadOnly(user userModel.Users) bool {
+	isUnitHead := false
+	for _, r := range user.Roles {
+		if r.Role == nil {
+			continue
+		}
+		if r.Role.Name == userModel.ROLE_ADMIN || r.Role.Name == userModel.ROLE_GIDEON {
+			return false
+		}
+		if r.Role.Name == userModel.ROLE_UNIT_HEAD {
+			isUnitHead = true
+		}
+	}
+	return isUnitHead
+}
+
+// validateUnitHeadBroadcastScope ensures a plain Unit Head can only target
+// units they actually head with a broadcast.
+func validateUnitHeadBroadcastScope(item model.Broadcast, user userModel.Users) error {
+	if !isUnitHeadOnly(user) {
+		return nil
+	}
+	checkUnit := func(unitId uint) error {
+		headed, err := unitsUsecase.IsUnitHeadOf(user.ID, unitId)
+		if err != nil {
+			return err
+		}
+		if !headed {
+			return fmt.Errorf("you can only broadcast to a unit you head")
+		}
+		return nil
+	}
+	if item.UnitId != 0 {
+		if err := checkUnit(item.UnitId); err != nil {
+			return err
+		}
+	}
+	for _, t := range item.Targets {
+		if t.UnitId != nil {
+			if err := checkUnit(*t.UnitId); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
 
 // resolveRecipientUserIds figures out which users should be notified of a broadcast:
 // everyone (legacy UnitId=0 with no targets), a legacy single unit, or any combination
@@ -78,6 +129,10 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 		if err.RowsAffected == 0 {
 			return model.Broadcast{}, fmt.Errorf("invalid unit found")
 		}
+	}
+
+	if err := validateUnitHeadBroadcastScope(item, user); err != nil {
+		return model.Broadcast{}, err
 	}
 	if item.Type == "audio" {
 		audio := item.Message
