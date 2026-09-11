@@ -35,4 +35,6 @@ func Router(router *mux.Router) {
 	adminRoute.HandleFunc("/users/{user_id}", DeleteUserHandler).Methods("DELETE")
 	adminRoute.HandleFunc("/users/count", GetUserCountHandler).Methods("GET")
 	adminRoute.HandleFunc("/users/activity-logs", GetUserActivityLogsHandler).Methods("GET")
+	adminRoute.HandleFunc("/roles/assign-head", AssignRoleHead).Methods("POST")
+	adminRoute.HandleFunc("/roles/{roleId:[0-9]+}/head", RemoveRoleHead).Methods("DELETE")
 }

@@ -116,11 +116,54 @@ type OtherUsers struct {
 	CreatorId   uint      `gorm:"not null" bson:"creator_id" json:"creator_id"`
 }
 
+// RoleHeadInfo is a lightweight, non-persisted view of the user heading a
+// role, populated manually (see GetAllRoles) purely for JSON responses.
+// `gorm:"-"` is required here — omitting it is exactly the bug that broke
+// Units.UnitHead (see pkg/units/model/units.go), where GORM silently
+// inferred a bogus foreign key from a typo'd struct tag.
+type RoleHeadInfo struct {
+	ID        uint   `json:"id"`
+	Firstname string `json:"firstname"`
+	Lastname  string `json:"lastname"`
+	Photo     string `json:"photo"`
+}
+
 type Roles struct {
-	ID        uint      `bson:"_id,omitempty" json:"id,omitempty"`
-	CreatedAt time.Time `bson:"created_at" json:"created_at"`
-	UpdatedAt time.Time `bson:"updated_at" json:"updated_at"`
-	Name      Role      `gorm:"not null" bson:"name" json:"name"`
+	ID         uint          `bson:"_id,omitempty" json:"id,omitempty"`
+	CreatedAt  time.Time     `bson:"created_at" json:"created_at"`
+	UpdatedAt  time.Time     `bson:"updated_at" json:"updated_at"`
+	Name       Role          `gorm:"not null" bson:"name" json:"name"`
+	// HeadUserId is the person designated as head of this functional role
+	// (e.g. the head of the "access_control" role). Assigning it requires
+	// the target user to already hold this role (enforced in AssignRoleHead)
+	// so "head of Access Control" is always someone who actually holds it.
+	HeadUserId *uint         `gorm:"default:null" json:"head_user_id,omitempty"`
+	Head       *RoleHeadInfo `gorm:"-" json:"head,omitempty"`
+}
+
+// FunctionalRoles lists the roles that represent an operational function and
+// can therefore have a designated head. Excludes org-wide roles (gideon,
+// admin, unit_head, team_member) since "head of Admin" isn't a meaningful
+// per-role headship the same way "head of Traffic Unit" is.
+var FunctionalRoles = []Role{
+	ROLE_MONITORING,
+	ROLE_SURVEILLANCE,
+	ROLE_ACCESS_CONTROL,
+	ROLE_TRAFFIC_UNIT,
+	ROLE_CROWD_CONTROL,
+	ROLE_QUICK_RESPONSE,
+	ROLE_TRANSPORT_LEAD,
+	ROLE_TRANSPORT_DISPATCHER,
+	ROLE_TRANSPORT_COORDINATOR,
+}
+
+func IsFunctionalRole(name Role) bool {
+	for _, r := range FunctionalRoles {
+		if r == name {
+			return true
+		}
+	}
+	return false
 }
 
 type UserRoles struct {

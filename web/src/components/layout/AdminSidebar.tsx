@@ -15,7 +15,8 @@ import {
   Calendar,
   Package,    // Added
   Briefcase,   // Added
-  BarChart3
+  BarChart3,
+  FileBarChart
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button'; // This path is correct for this file
@@ -36,6 +37,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const menuItems = [
     { id: 'dashboard', title: 'Dashboard', icon: Home },
     { id: 'operations', title: 'Operations', icon: Shield },
+    { id: 'operation-reports', title: 'Operation Reports', icon: FileBarChart },
     { id: 'schedules', title: 'Schedules', icon: Calendar },
     { id: 'performance', title: 'Performance', icon: BarChart3 }, // Added here
     // { id: 'facial-recognition', title: 'Facial Recognition', icon: User },
