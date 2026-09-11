@@ -526,24 +526,39 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
 };
 
 /**
+ * Screens available to whatever functional role(s) a Unit Head actually
+ * heads (looked up by their unit's `unit_type`, e.g. "access_control") — so
+ * heading a unit unlocks the same operational screens a regular member of
+ * that role sees. Callers merge this into the Unit Head's own screens.
+ */
+export const getFunctionalScreensForUnitTypes = (unitTypes: string[]): string[] => {
+  const screens = unitTypes.flatMap((type) => rolePermissions[type as UserRole]?.allowedScreens || []);
+  return Array.from(new Set(screens));
+};
+
+/**
  * Check if a role has access to a specific screen
  * Handles nested routes like 'blacklist/index', 'blacklist/add', etc.
+ * `extraScreens` (e.g. from getFunctionalScreensForUnitTypes) are merged in
+ * on top of the role's own allowedScreens.
  */
-export const canAccessScreen = (role: UserRole, screenName: string): boolean => {
+export const canAccessScreen = (role: UserRole, screenName: string, extraScreens: string[] = []): boolean => {
   const perms = rolePermissions[role];
   if (!perms) return false;
 
   if (screenName === 'chat') return true;
-  
+
+  const allowed = extraScreens.length ? [...perms.allowedScreens, ...extraScreens] : perms.allowedScreens;
+
   // Exact match
-  if (perms.allowedScreens.includes(screenName)) return true;
-  
+  if (allowed.includes(screenName)) return true;
+
   // Check if any allowed screen starts with screenName/ (for nested routes)
   // e.g., screenName='blacklist' should match 'blacklist/index', 'blacklist/add', etc.
-  const hasNestedAccess = perms.allowedScreens.some(
+  const hasNestedAccess = allowed.some(
     (allowed) => allowed.startsWith(screenName + '/')
   );
-  
+
   return hasNestedAccess;
 };
 

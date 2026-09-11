@@ -136,6 +136,7 @@ export interface Unit {
   created_by: number;
   user_count: number;
   unit_head_id?: number;
+  unit_type?: string;
   unit_head?: {
     id: number;
     firstname: string;

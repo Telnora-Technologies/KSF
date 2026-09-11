@@ -94,7 +94,8 @@ func AssignShiftToPersonnel(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "user_id is required", http.StatusBadRequest)
 		return
 	}
-	shift, err := usecase.AssignShiftToPersonnel(uint(intID), b.UserId)
+	actor := req.GetLoggedInUser()
+	shift, err := usecase.AssignShiftToPersonnel(uint(intID), b.UserId, actor)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -180,8 +181,8 @@ func BatchCreateShifts(w http.ResponseWriter, r *http.Request) {
 	request := model.BatchShiftRequest{}
 	req.GetRequestBody(r, &request)
 	admin := req.GetLoggedInUser()
-	
-	shifts, err := usecase.BatchCreateShifts(admin.ID, request)
+
+	shifts, err := usecase.BatchCreateShifts(admin, request)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
