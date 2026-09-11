@@ -12,14 +12,31 @@ import {
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
-import { useGetIncidentsQuery } from '../../src/state/features/apiSlice'
+import { useSelector } from 'react-redux'
+import { RootState } from '../../src/state/store'
+import { useGetIncidentsQuery, useGetIncidentsByUserQuery } from '../../src/state/features/apiSlice'
 import { useAppTheme } from '../../src/theme/useAppTheme'
 import type { AppTheme } from '../../src/theme/theme'
 
 const IncidentHistoryScreen = () => {
   const theme = useAppTheme()
   const styles = useMemo(() => createStyles(theme), [theme])
-  const { data: incidentsData, isLoading, refetch } = useGetIncidentsQuery()
+  const { user } = useSelector((state: RootState) => state.auth)
+  const currentUserId = user?.id ? Number(user.id) : undefined
+
+  // "Mine" shows only reports this user personally submitted (creator_id-filtered
+  // server-side); "All" shows everything assigned to the Access Control role,
+  // which is what this screen showed before and can include teammates' reports.
+  const [viewMode, setViewMode] = useState<'mine' | 'all'>('mine')
+
+  const { data: myIncidents, isLoading: isLoadingMine, refetch: refetchMine } =
+    useGetIncidentsByUserQuery(currentUserId as number, { skip: !currentUserId || viewMode !== 'mine' })
+  const { data: allIncidents, isLoading: isLoadingAll, refetch: refetchAll } =
+    useGetIncidentsQuery(undefined, { skip: viewMode !== 'all' })
+
+  const incidentsData = viewMode === 'mine' ? myIncidents : allIncidents
+  const isLoading = viewMode === 'mine' ? isLoadingMine : isLoadingAll
+  const refetch = viewMode === 'mine' ? refetchMine : refetchAll
 
   const [searchQuery, setSearchQuery] = useState('')
   const [filterSeverity, setFilterSeverity] = useState<string | null>(null)
@@ -62,6 +79,20 @@ const IncidentHistoryScreen = () => {
         </TouchableOpacity>
       </View>
 
+      <View style={styles.viewModeRow}>
+        {(['mine', 'all'] as const).map((mode) => (
+          <TouchableOpacity
+            key={mode}
+            style={[styles.viewModeChip, viewMode === mode && styles.viewModeChipSelected]}
+            onPress={() => setViewMode(mode)}
+          >
+            <Text style={[styles.viewModeChipText, viewMode === mode && styles.viewModeChipTextSelected]}>
+              {mode === 'mine' ? 'My Reports' : 'All (Access Control)'}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
       <View style={styles.searchContainer}>
         <View style={styles.searchBar}>
           <Ionicons name="search" size={20} color={theme.colors.textSecondary} />
@@ -98,7 +129,8 @@ const IncidentHistoryScreen = () => {
       </View>
 
       <Text style={styles.resultCount}>
-        Showing {filteredIncidents.length} of {incidentsData?.length || 0} incidents
+        Showing {filteredIncidents.length} of {incidentsData?.length || 0}{' '}
+        {viewMode === 'mine' ? 'of your incidents' : 'incidents'}
       </Text>
 
       {isLoading ? (
@@ -200,6 +232,33 @@ const createStyles = (theme: AppTheme) =>
       paddingHorizontal: 8,
       fontSize: 16,
       color: theme.colors.text,
+    },
+    viewModeRow: {
+      flexDirection: 'row',
+      paddingHorizontal: 16,
+      paddingTop: 12,
+      gap: 8,
+    },
+    viewModeChip: {
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: 10,
+      borderRadius: 10,
+      backgroundColor: theme.colors.card,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    viewModeChipSelected: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
+    },
+    viewModeChipText: {
+      color: theme.colors.textSecondary,
+      fontWeight: '700',
+      fontSize: 13,
+    },
+    viewModeChipTextSelected: {
+      color: theme.colors.white,
     },
     filterRow: {
       flexDirection: 'row',

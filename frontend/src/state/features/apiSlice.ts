@@ -1700,6 +1700,18 @@ export const apiSlice = createApi({
           ? [...result.map(({ id }) => ({ type: 'Incident' as const, id })), { type: 'Incident', id: 'LIST' }]
           : [{ type: 'Incident', id: 'LIST' }],
     }),
+
+    // Reports a specific user personally submitted (filtered by creator_id
+    // server-side) — distinct from getIncidents, which returns everything
+    // assigned to the caller's role.
+    getIncidentsByUser: builder.query<Incident[], number>({
+      query: (userId) => `incident/${userId}`,
+      transformResponse: (response: { data: Incident[] }) => response.data || [],
+      providesTags: (result, error, userId) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Incident' as const, id })), { type: 'Incident', id: `USER_${userId}` }]
+          : [{ type: 'Incident', id: `USER_${userId}` }],
+    }),
     
     getAssignedIncidents: builder.query<Incident[], number | string>({ // Accept string or number
         query: (userId) => `incident?assigned_to=${userId}`,
@@ -2940,6 +2952,7 @@ export const {
   // Incidents
   useReportIncidentMutation,
   useGetIncidentsQuery,
+  useGetIncidentsByUserQuery,
   useGetAssignedIncidentsQuery,
   useGetIncidentsByUnitQuery,
   useEscalateIncidentToAdminMutation,
