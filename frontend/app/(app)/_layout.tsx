@@ -430,7 +430,6 @@ export default function AppLayout() {
     gideon: {
       dashboard: { title: 'Command', icon: 'grid-outline' },
       map: { title: 'Map', icon: 'map-outline' },
-      shiftScheduler: { title: 'Shifts', icon: 'calendar-outline' },
       broadcast: { title: 'Broadcast', icon: 'megaphone-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
       settings: { title: 'Settings', icon: 'settings-outline' },

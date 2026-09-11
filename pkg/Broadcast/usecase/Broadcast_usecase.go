@@ -106,6 +106,17 @@ func resolveRecipientUserIds(item model.Broadcast) []uint {
 				userIdSet[id] = true
 			}
 		}
+		if t.RoleName != nil && *t.RoleName != "" {
+			var ids []uint
+			db.Model(&userModel.UserRoles{}).
+				Select("user_id").
+				Joins("JOIN roles ON roles.id = user_roles.role_id").
+				Where("roles.name = ?", *t.RoleName).
+				Pluck("user_id", &ids)
+			for _, id := range ids {
+				userIdSet[id] = true
+			}
+		}
 	}
 
 	result := make([]uint, 0, len(userIdSet))
@@ -201,10 +212,14 @@ func GetBroadcast(user userModel.Users) ([]model.Broadcast, error) {
 	log.Println("------ unit ids for the user ----------", unit_ids)
 
 	isUnitHead := false
+	var roleNames []string
 	for _, ur := range user.Roles {
-		if ur.Role != nil && ur.Role.Name == userModel.ROLE_UNIT_HEAD {
+		if ur.Role == nil {
+			continue
+		}
+		roleNames = append(roleNames, string(ur.Role.Name))
+		if ur.Role.Name == userModel.ROLE_UNIT_HEAD {
 			isUnitHead = true
-			break
 		}
 	}
 
@@ -214,10 +229,14 @@ func GetBroadcast(user userModel.Users) ([]model.Broadcast, error) {
 	if isUnitHead {
 		targetQuery = targetQuery.Or("unit_heads_only = ? AND unit_id IN ?", true, unit_ids)
 	}
+	if len(roleNames) > 0 {
+		targetQuery = targetQuery.Or("role_name IN ?", roleNames)
+	}
 
 	// Everyone (legacy UnitId=0), legacy single-unit target, or any explicit
-	// BroadcastTarget row matching this user directly, their units, or (if they
-	// are a unit head) a unit-heads-only target for one of their units.
+	// BroadcastTarget row matching this user directly, their units, a role
+	// they hold, or (if they are a unit head) a unit-heads-only target for
+	// one of their units.
 	err := db.Preload(clause.Associations).
 		Where("unit_id = 0 OR unit_id IN ? OR id IN (?)", unit_ids, targetQuery).
 		Find(&BroadCasts).Error

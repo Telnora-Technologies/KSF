@@ -22,13 +22,15 @@ type Broadcast struct {
 }
 
 // BroadcastTarget lets a single broadcast target multiple units, specific users,
-// and/or unit heads only — additive to the legacy UnitId field for backward compatibility.
+// unit heads only, and/or everyone holding a given role (e.g. "quick_response",
+// "gideon") — additive to the legacy UnitId field for backward compatibility.
 type BroadcastTarget struct {
-	ID            uint  `bson:"_id,omitempty" json:"id,omitempty"`
-	BroadcastId   uint  `gorm:"not null;index" json:"broadcast_id"`
-	UnitId        *uint `json:"unit_id,omitempty"`
-	UserId        *uint `json:"user_id,omitempty"`
-	UnitHeadsOnly bool  `gorm:"default:false" json:"unit_heads_only"`
+	ID            uint    `bson:"_id,omitempty" json:"id,omitempty"`
+	BroadcastId   uint    `gorm:"not null;index" json:"broadcast_id"`
+	UnitId        *uint   `json:"unit_id,omitempty"`
+	UserId        *uint   `json:"user_id,omitempty"`
+	UnitHeadsOnly bool    `gorm:"default:false" json:"unit_heads_only"`
+	RoleName      *string `json:"role_name,omitempty"`
 }
 
 func (u *Broadcast) Validate() error {

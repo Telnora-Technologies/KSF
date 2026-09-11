@@ -137,8 +137,8 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
   gideon: {
     allowedScreens: [
-      'dashboard', 'map', 'reports', 'broadcast', 'settings', 'shiftScheduler',
-      'tracking', 'incidentHistory', 'team', 'createShift', 'emergencyPush',
+      'dashboard', 'map', 'reports', 'broadcast', 'settings',
+      'tracking', 'incidentHistory', 'team', 'emergencyPush',
       'notifications', 'unitPerformance', 'dailySummary', 'alerts',
       'transportRoutesManagement', 'transportFleet', 'transportAlertsTasks', 'transportVehicleAssignment',
       'transportVehicleDetail', 'transportOperationsLog', 'transportShiftRoster',
@@ -156,7 +156,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       liveGPS: true, gpsTrackOthers: true, gpsTrackSelf: true,
       broadcastSend: true, broadcastReceive: true,
       communication: true, commandChannel: true, qrfChannel: true, unitChat: false,
-      shiftManagement: true, shiftCreate: true, shiftView: true,
+      shiftManagement: false, shiftCreate: false, shiftView: true,
       teamManagement: false, teamViewOwn: false, teamViewAll: true,
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,

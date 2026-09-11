@@ -452,6 +452,7 @@ export interface BroadcastTargetPayload {
   unit_id?: number;
   user_id?: number;
   unit_heads_only?: boolean;
+  role_name?: string;
 }
 
 export interface NewBroadcastPayload {
