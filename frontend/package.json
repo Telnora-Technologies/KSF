@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "npx cross-env EXPO_NO_TELEMETRY=1 expo start",
+    "dev": "npx cross-env EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1 expo start",
     "build:web": "expo export --platform web",
     "lint": "expo lint",
     "android": "expo run:android",

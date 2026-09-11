@@ -121,6 +121,12 @@ func GetAllUnits(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, unitUsecase.GetAllUnits(), "All units retrieved successfully", 200)
 }
 
+// GetUnitTypes returns the functional role names a unit's UnitType can be
+// set to, so clients can populate a dropdown without hardcoding role names.
+func GetUnitTypes(w http.ResponseWriter, r *http.Request) {
+	req.SendSuccessResponse(w, true, unitModel.UnitTypes, "Unit types retrieved successfully", 200)
+}
+
 func GetAllSubUnits(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, unitUsecase.GetAllSubUnits(), "All units retrieved successfully", 200)
 }

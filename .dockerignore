@@ -6,3 +6,8 @@ logs
 *.md
 test/
 scripts/
+frontend/
+web/
+ksf_mobile/
+node_modules/
+.claude/

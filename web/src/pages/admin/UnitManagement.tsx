@@ -702,8 +702,9 @@ const UnitManagement: React.FC = () => {
   const [currentSubUnit, setCurrentSubUnit] = useState<ApiSubUnit | null>(null);
 
   // Form State
-  const [unitFormData, setUnitFormData] = useState({ name: '', description: '' });
+  const [unitFormData, setUnitFormData] = useState({ name: '', description: '', unit_type: '' });
   const [subUnitFormData, setSubUnitFormData] = useState({ name: '', description: '', unit_id: '' });
+  const [unitTypes, setUnitTypes] = useState<string[]>([]);
   
   // --- Assignment Page State ---
   const [selectedUserId, setSelectedUserId] = useState<string>('');
@@ -743,6 +744,7 @@ const UnitManagement: React.FC = () => {
 
   useEffect(() => {
     fetchData();
+    unitsApi.getUnitTypes().then(res => { if (res.success) setUnitTypes(res.data); }).catch(() => {});
   }, []);
 
   // Update local assignment state when a user is selected
@@ -823,10 +825,10 @@ const UnitManagement: React.FC = () => {
     setError(null);
     setModalType(type);
     if (type === 'createUnit') {
-      setUnitFormData({ name: '', description: '' });
+      setUnitFormData({ name: '', description: '', unit_type: '' });
     } else if (type === 'editUnit' && data) {
       setCurrentUnit(data);
-      setUnitFormData({ name: data.name, description: data.description });
+      setUnitFormData({ name: data.name, description: data.description, unit_type: data.unit_type || '' });
     } else if (type === 'createSubUnit') {
       setSubUnitFormData({ name: '', description: '', unit_id: parentId ? String(parentId) : '' });
     } else if (type === 'editSubUnit' && data) {
@@ -1007,7 +1009,14 @@ const UnitManagement: React.FC = () => {
                          <Package className="w-5 h-5 text-blue-700" />
                       </div>
                       <div>
-                         <h3 className="font-semibold text-gray-900">{unit.name}</h3>
+                         <div className="flex items-center gap-2">
+                            <h3 className="font-semibold text-gray-900">{unit.name}</h3>
+                            {unit.unit_type && (
+                               <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                  {unit.unit_type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+                               </span>
+                            )}
+                         </div>
                          <p className="text-sm text-gray-500">{unit.description} • {unit.members.length} Members</p>
                       </div>
                    </div>
@@ -1290,6 +1299,24 @@ const UnitManagement: React.FC = () => {
             } className="space-y-4">
                <Input label="Name" value={modalType?.includes('Sub') ? subUnitFormData.name : unitFormData.name} onChange={e => modalType?.includes('Sub') ? setSubUnitFormData(prev => ({...prev, name: e.target.value})) : setUnitFormData(prev => ({...prev, name: e.target.value}))} required />
                <Input label="Description" value={modalType?.includes('Sub') ? subUnitFormData.description : unitFormData.description} onChange={e => modalType?.includes('Sub') ? setSubUnitFormData(prev => ({...prev, description: e.target.value})) : setUnitFormData(prev => ({...prev, description: e.target.value}))} required />
+               {modalType?.includes('Unit') && !modalType.includes('Sub') && (
+                  <div>
+                     <label className="block text-sm font-medium text-gray-700 mb-1">Unit Type</label>
+                     <select
+                        value={unitFormData.unit_type}
+                        onChange={e => setUnitFormData(prev => ({...prev, unit_type: e.target.value}))}
+                        className="w-full border border-gray-300 rounded-md px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500"
+                     >
+                        <option value="">General (no specific function)</option>
+                        {unitTypes.map(t => (
+                           <option key={t} value={t}>{t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</option>
+                        ))}
+                     </select>
+                     <p className="text-xs text-gray-500 mt-1">
+                        Only users holding this role can be added as a member or head of this unit.
+                     </p>
+                  </div>
+               )}
                {modalType?.includes('Sub') && (
                   <div>
                      <label className="block text-sm font-medium text-gray-700 mb-1">Parent Unit</label>

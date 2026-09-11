@@ -12,6 +12,7 @@ func Router(router *mux.Router) {
 	//add auth middleware
 	baseRoute.Use(req.AuthMiddleware)
 	baseRoute.HandleFunc("", GetAllUnits).Methods("GET")
+	baseRoute.HandleFunc("/types", GetUnitTypes).Methods("GET")
 	baseRoute.HandleFunc("/subunits", GetAllSubUnits).Methods("GET")
 	baseRoute.HandleFunc("", CreateUnit).Methods("POST")
 	baseRoute.HandleFunc("/subunits", CreateSubUnit).Methods("POST")

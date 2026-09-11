@@ -88,6 +88,7 @@ export interface ApiUnit {
   name: string;
   description: string;
   created_by: number;
+  unit_type?: string;
 }
 
 export interface ApiUserUnit {
@@ -993,6 +994,7 @@ class ApiClient {
   async createUnit(unitData: {
     name: string;
     description: string;
+    unit_type?: string;
   }): Promise<{ success: boolean; data: ApiUnit }> {
     return this.request('/units', {
       method: 'POST',
@@ -1002,6 +1004,10 @@ class ApiClient {
 
   async getAllUnits(): Promise<{ success: boolean; data: ApiUnit[] }> {
     return this.request('/units');
+  }
+
+  async getUnitTypes(): Promise<{ success: boolean; data: string[] }> {
+    return this.request('/units/types');
   }
 
   async attachUnitToUser(unitData: {
@@ -1018,6 +1024,7 @@ class ApiClient {
     id: number;
     name: string;
     description: string;
+    unit_type?: string;
   }): Promise<{ success: boolean; data: ApiUnit }> {
     return this.request('/units', {
       method: 'PUT',
@@ -1646,6 +1653,7 @@ export const adminApi = {
 export const unitsApi = {
   createUnit: (unitData: Parameters<ApiClient['createUnit']>[0]) => apiClient.createUnit(unitData),
   getAllUnits: () => apiClient.getAllUnits(),
+  getUnitTypes: () => apiClient.getUnitTypes(),
   attachUnitToUser: (unitData: Parameters<ApiClient['attachUnitToUser']>[0]) =>
     apiClient.attachUnitToUser(unitData),
   editUnit: (unitData: Parameters<ApiClient['editUnit']>[0]) =>
