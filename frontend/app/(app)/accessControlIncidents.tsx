@@ -61,6 +61,13 @@ const IncidentHistoryScreen = () => {
     minor: '#10B981',
   }
 
+  const statusColors: Record<string, string> = {
+    Open: '#3B82F6',
+    'In Progress': '#F59E0B',
+    Resolved: '#10B981',
+    Closed: '#6B7280',
+  }
+
   const StatusBadge = ({ label, color }: { label: string; color: string }) => (
     <View style={[styles.statusBadge, { backgroundColor: color + '20' }]}>
       <Text style={[styles.statusBadgeText, { color }]}>{label.toUpperCase()}</Text>
@@ -153,10 +160,16 @@ const IncidentHistoryScreen = () => {
           {filteredIncidents.map((incident: any) => (
             <View key={incident.id} style={styles.incidentCard}>
               <View style={styles.cardHeader}>
-                <StatusBadge
-                  label={incident.severity || 'unknown'}
-                  color={severityColors[incident.severity] || theme.colors.textSecondary}
-                />
+                <View style={styles.cardHeaderBadges}>
+                  <StatusBadge
+                    label={incident.severity || 'unknown'}
+                    color={severityColors[incident.severity] || theme.colors.textSecondary}
+                  />
+                  <StatusBadge
+                    label={incident.status || 'Open'}
+                    color={statusColors[incident.status] || theme.colors.textSecondary}
+                  />
+                </View>
                 <Text style={styles.incidentCode}>
                   #{incident.incident_code || incident.id?.slice(0, 8)}
                 </Text>
@@ -175,6 +188,15 @@ const IncidentHistoryScreen = () => {
                   <Ionicons name="location" size={14} color={theme.colors.primary} />
                   <Text style={styles.locationText} numberOfLines={1}>
                     {incident.incident_location.address}
+                  </Text>
+                </View>
+              )}
+
+              {incident.creator && (
+                <View style={styles.submitterRow}>
+                  <Ionicons name="person-circle-outline" size={14} color={theme.colors.textSecondary} />
+                  <Text style={styles.submitterText} numberOfLines={1}>
+                    Reported by {incident.creator.firstname} {incident.creator.lastname}
                   </Text>
                 </View>
               )}
@@ -314,6 +336,11 @@ const createStyles = (theme: AppTheme) =>
       justifyContent: 'space-between',
       marginBottom: 8,
     },
+    cardHeaderBadges: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
     statusBadge: {
       paddingVertical: 4,
       paddingHorizontal: 10,
@@ -347,6 +374,18 @@ const createStyles = (theme: AppTheme) =>
       flex: 1,
       fontSize: 13,
       color: theme.colors.primary,
+    },
+    submitterRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      marginBottom: 8,
+    },
+    submitterText: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
     },
     cardFooter: {
       flexDirection: 'row',
