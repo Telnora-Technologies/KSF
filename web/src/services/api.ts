@@ -21,6 +21,13 @@ export interface ApiRole {
   updated_at: string;
   name: string;
   description?: string;
+  head_user_id?: number;
+  head?: {
+    id: number;
+    firstname: string;
+    lastname: string;
+    photo?: string;
+  };
 }
 
 export interface ApiUserRole {
@@ -831,6 +838,22 @@ class ApiClient {
     return this.request('/auth/roles');
   }
 
+  async assignRoleHead(roleData: {
+    role_id: number;
+    user_id: number;
+  }): Promise<{ success: boolean; data: ApiRole }> {
+    return this.request('/admin/roles/assign-head', {
+      method: 'POST',
+      body: JSON.stringify(roleData),
+    });
+  }
+
+  async removeRoleHead(roleId: number): Promise<{ success: boolean; data: ApiRole }> {
+    return this.request(`/admin/roles/${roleId}/head`, {
+      method: 'DELETE',
+    });
+  }
+
   // --- Admin - User Management ---
   async createUserAndAssignRole(userData: {
     password: string;
@@ -1623,6 +1646,8 @@ export const apiClient = new ApiClient();
 export const authApi = {
   login: (credentials: Parameters<ApiClient['login']>[0]) => apiClient.login(credentials),
   getAllRoles: () => apiClient.getAllRoles(),
+  assignRoleHead: (roleData: Parameters<ApiClient['assignRoleHead']>[0]) => apiClient.assignRoleHead(roleData),
+  removeRoleHead: (roleId: number) => apiClient.removeRoleHead(roleId),
 };
 
 export const adminApi = {

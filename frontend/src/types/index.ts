@@ -1086,6 +1086,13 @@ export interface Role {
   id: number;
   name: string;
   description?: string;
+  head_user_id?: number;
+  head?: {
+    id: number;
+    firstname: string;
+    lastname: string;
+    photo?: string;
+  };
 }
 
 export interface NewUserPayload {
