@@ -1222,6 +1222,23 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: [{ type: 'Users', id: 'LIST' }],
     }),
+    assignRoleHead: builder.mutation<Role, { role_id: number; user_id: number }>({
+      query: (payload) => ({
+        url: 'admin/roles/assign-head',
+        method: 'POST',
+        body: payload,
+      }),
+      transformResponse: (response: { data: Role }) => response.data,
+      invalidatesTags: ['Role'],
+    }),
+    removeRoleHead: builder.mutation<Role, number>({
+      query: (roleId) => ({
+        url: `admin/roles/${roleId}/head`,
+        method: 'DELETE',
+      }),
+      transformResponse: (response: { data: Role }) => response.data,
+      invalidatesTags: ['Role'],
+    }),
 
     // units and sub units
     getUnits: builder.query<Unit[], void>({
@@ -2871,6 +2888,8 @@ export const {
   // Roles
   useGetRolesQuery,
   useUpdateUserRolesMutation,
+  useAssignRoleHeadMutation,
+  useRemoveRoleHeadMutation,
   useGetNotificationsQuery,
   useCreateBroadcastMutation,
   useGetBroadcastsQuery,
