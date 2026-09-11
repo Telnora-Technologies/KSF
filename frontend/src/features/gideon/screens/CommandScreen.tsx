@@ -29,6 +29,7 @@ import {
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
+import { ActionRow } from '../../shared/components/ActionRow';
 import { StatCard } from '../../shared/components/StatCard';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
@@ -114,6 +115,16 @@ const GideonCommandScreen = () => {
         <StatCard count={activeIncidents.length} label="Incidents" color="#EF4444" />
         <StatCard count={unitStatuses.length} label="Units Active" color="#10B981" />
       </View>
+
+      <DashboardSection title="Quick Actions">
+        <ActionRow
+          icon="document-attach"
+          iconColor="#3B82F6"
+          title="Send Operation Report"
+          subtitle="Compile incidents + summary, send to Admin"
+          href="/(app)/sendOperationReport"
+        />
+      </DashboardSection>
 
       <DashboardSection title="Live Operations Map">
         <View style={styles.mapCard}>

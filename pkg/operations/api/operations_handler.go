@@ -359,3 +359,35 @@ func AddOprationEventSummary(w http.ResponseWriter, r *http.Request) {
 	}
 	req.SendSuccessResponse(w, true, operation, "Operation event summary added successfully", http.StatusOK)
 }
+
+// SendOperationReport compiles the operation's incidents plus Gideon's narrative
+// into a report, saves it, and broadcasts it to Admin/Gideon.
+func SendOperationReport(w http.ResponseWriter, r *http.Request) {
+	item, err := req.GetRequestParams(r, "operation_id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid operation ID", http.StatusBadRequest)
+		return
+	}
+
+	type body struct {
+		Narrative string `json:"narrative"`
+	}
+	b := body{}
+	req.GetRequestBody(r, &b)
+	if b.Narrative == "" {
+		req.SendSuccessResponse(w, false, nil, "narrative is required", http.StatusBadRequest)
+		return
+	}
+
+	operation, err := usecase.SendOperationReport(uint(intID), b.Narrative, req.GetLoggedInUser())
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, operation, "Operation report sent successfully", http.StatusOK)
+}

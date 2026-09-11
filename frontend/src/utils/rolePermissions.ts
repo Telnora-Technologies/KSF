@@ -140,7 +140,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'dashboard', 'map', 'reports', 'broadcast', 'settings',
       'tracking', 'incidentHistory', 'team', 'emergencyPush',
       'notifications', 'unitPerformance', 'dailySummary', 'alerts',
-      'analytics', 'trainingCenter', 'centralMap',
+      'analytics', 'trainingCenter', 'centralMap', 'sendOperationReport',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: false,
