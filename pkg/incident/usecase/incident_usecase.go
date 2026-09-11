@@ -487,17 +487,23 @@ func EscalateIncidentToAdmin(incidentID uint, escalatedBy uint) (model.Incident,
 		return model.Incident{}, exception.HandleDBError(saveErr.Error)
 	}
 
-	// Notify Gideon/Admin via Broadcast
+	// Notify Gideon/Admin via Broadcast — scoped to just those two roles,
+	// not system-wide (UnitId=0 with no Targets would otherwise reach everyone).
 	go func() {
 		// Get the user who escalated
 		var user userModel.Users
 		db.First(&user, escalatedBy)
 
+		adminRole := string(userModel.ROLE_ADMIN)
+		gideonRole := string(userModel.ROLE_GIDEON)
 		broadcast := broadcastModel.Broadcast{
 			Title:   "URGENT: Incident Escalated",
 			Message: fmt.Sprintf("Incident %s has been escalated to Admin level by %s %s. Severity: CRITICAL.", incident.IncidentCode, user.Firstname, user.Lastname),
 			Type:    "text",
-			UnitId:  0, // System-wide
+			Targets: []broadcastModel.BroadcastTarget{
+				{RoleName: &adminRole},
+				{RoleName: &gideonRole},
+			},
 		}
 
 		broadcastUsecase.BroadCastMessage(broadcast, user)
