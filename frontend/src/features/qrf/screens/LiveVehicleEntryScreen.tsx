@@ -26,8 +26,8 @@ const LiveVehicleEntryScreen = () => {
     const { data: vehicles, isLoading } = useGetVehiclesQuery();
     const [searchPlate, setSearchPlate] = useState('');
 
-    const pending = vehicles?.filter((v: any) => v.status === 'pending').length || 0;
-    const approved = vehicles?.filter((v: any) => v.status === 'approved' || v.status === 'active').length || 0;
+    const pending = vehicles?.filter((v: any) => (v.status || 'pending') === 'pending').length || 0;
+    const approved = vehicles?.filter((v: any) => v.status === 'cleared').length || 0;
 
     const filteredVehicles = useMemo(() => {
         if (!vehicles) return [];
@@ -65,7 +65,10 @@ const LiveVehicleEntryScreen = () => {
                             <Text style={styles.owner}>{v.owner_name}</Text>
                             <Text style={styles.meta}>{v.make} • {new Date(v.created_at).toLocaleTimeString()}</Text>
                         </View>
-                        <StatusBadge label={(v.status || 'pending').toUpperCase()} type={v.status === 'approved' ? 'success' : 'warning'} />
+                        <StatusBadge
+                            label={(v.status || 'pending').toUpperCase()}
+                            type={v.status === 'cleared' ? 'success' : v.status === 'blocked' ? 'error' : 'warning'}
+                        />
                     </View>
                  ))
                 }

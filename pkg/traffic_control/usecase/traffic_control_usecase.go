@@ -129,6 +129,7 @@ func CreateVehicle(req tcModel.VehicleRequest) (tcModel.Vehicle, error) {
 		Make:        req.Make,
 		Model:       req.Model,
 		Color:       req.Color,
+		Status:      tcModel.VehicleStatusPending,
 	}
 	if req.OwnerId != nil && *req.OwnerId != 0 {
 		var owner userModel.OtherUsers
@@ -168,6 +169,23 @@ func UpdateVehicleOwner(vehicleId uint, ownerId uint) (tcModel.Vehicle, error) {
 	}
 	vehicle.OwnerId = &ownerId
 	vehicle.Owner = &owner
+	if err := db.Save(&vehicle).Error; err != nil {
+		return tcModel.Vehicle{}, exception.HandleDBError(err)
+	}
+	return vehicle, nil
+}
+
+// UpdateVehicleStatus sets a vehicle's clearance status (pending/cleared/blocked).
+func UpdateVehicleStatus(vehicleId uint, status string) (tcModel.Vehicle, error) {
+	if !tcModel.IsValidVehicleStatus(status) {
+		return tcModel.Vehicle{}, errors.New("invalid status: must be one of pending, cleared, blocked")
+	}
+	db := database.GetDB()
+	var vehicle tcModel.Vehicle
+	if err := db.First(&vehicle, vehicleId).Error; err != nil {
+		return tcModel.Vehicle{}, exception.HandleDBError(err)
+	}
+	vehicle.Status = status
 	if err := db.Save(&vehicle).Error; err != nil {
 		return tcModel.Vehicle{}, exception.HandleDBError(err)
 	}
