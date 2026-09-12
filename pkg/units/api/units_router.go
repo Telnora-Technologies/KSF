@@ -8,24 +8,32 @@ import (
 
 // AdminHandler handles routing
 func Router(router *mux.Router) {
-	baseRoute := router.PathPrefix("/api/v1/units").Subrouter()
-	//add auth middleware
-	baseRoute.Use(req.AuthMiddleware)
-	baseRoute.HandleFunc("", GetAllUnits).Methods("GET")
-	baseRoute.HandleFunc("/types", GetUnitTypes).Methods("GET")
-	baseRoute.HandleFunc("/subunits", GetAllSubUnits).Methods("GET")
-	baseRoute.HandleFunc("", CreateUnit).Methods("POST")
-	baseRoute.HandleFunc("/subunits", CreateSubUnit).Methods("POST")
-	baseRoute.HandleFunc("/assign-head", AssignUnitHead).Methods("POST")
-	baseRoute.HandleFunc("/remove-head/{unitId:[0-9]+}", RemoveUnitHead).Methods("DELETE")
-	baseRoute.HandleFunc("", AttachUnitsToUser).Methods("PATCH")
-	baseRoute.HandleFunc("/subunits", AttachSubUnitsToUser).Methods("PATCH")
-	baseRoute.HandleFunc("", EditUnit).Methods("PUT")
-	baseRoute.HandleFunc("/subunits", EditSubUnit).Methods("PUT")
-	baseRoute.HandleFunc("/{id:[0-9]+}", DeleteUniT).Methods("DELETE")
-	baseRoute.HandleFunc("/subunits/{id:[0-9]+}", DeleteSubUniT).Methods("DELETE")
-	baseRoute.HandleFunc("/user/{userId:[0-9]+}/{unitId:[0-9]+}", RemoveUserFromUnit).Methods("DELETE")
-	baseRoute.HandleFunc("/subunit-user/{userId:[0-9]+}/{subUnitId:[0-9]+}", RemoveUserFromSubUnit).Methods("DELETE")
-	baseRoute.HandleFunc("/user/{id:[0-9]+}", GetUserByUnit).Methods("GET")
-	baseRoute.HandleFunc("/user/sub/{id:[0-9]+}", GetUserBySubUnit).Methods("GET")
+	// Reads: any authenticated user (many screens across roles — Unit Head's
+	// own dashboard, Role Head management, functional-role screen lookups —
+	// need to read unit data regardless of role).
+	readRoute := router.PathPrefix("/api/v1/units").Subrouter()
+	readRoute.Use(req.AuthMiddleware)
+	readRoute.HandleFunc("", GetAllUnits).Methods("GET")
+	readRoute.HandleFunc("/types", GetUnitTypes).Methods("GET")
+	readRoute.HandleFunc("/subunits", GetAllSubUnits).Methods("GET")
+	readRoute.HandleFunc("/user/{id:[0-9]+}", GetUserByUnit).Methods("GET")
+	readRoute.HandleFunc("/user/sub/{id:[0-9]+}", GetUserBySubUnit).Methods("GET")
+
+	// Writes: Admin only. Previously gated by generic AuthMiddleware, meaning
+	// any authenticated user of any (or no) role could create/delete units,
+	// assign/remove a unit head, or attach/detach users from units.
+	writeRoute := router.PathPrefix("/api/v1/units").Subrouter()
+	writeRoute.Use(req.AuthMiddlewareAdmin)
+	writeRoute.HandleFunc("", CreateUnit).Methods("POST")
+	writeRoute.HandleFunc("/subunits", CreateSubUnit).Methods("POST")
+	writeRoute.HandleFunc("/assign-head", AssignUnitHead).Methods("POST")
+	writeRoute.HandleFunc("/remove-head/{unitId:[0-9]+}", RemoveUnitHead).Methods("DELETE")
+	writeRoute.HandleFunc("", AttachUnitsToUser).Methods("PATCH")
+	writeRoute.HandleFunc("/subunits", AttachSubUnitsToUser).Methods("PATCH")
+	writeRoute.HandleFunc("", EditUnit).Methods("PUT")
+	writeRoute.HandleFunc("/subunits", EditSubUnit).Methods("PUT")
+	writeRoute.HandleFunc("/{id:[0-9]+}", DeleteUniT).Methods("DELETE")
+	writeRoute.HandleFunc("/subunits/{id:[0-9]+}", DeleteSubUniT).Methods("DELETE")
+	writeRoute.HandleFunc("/user/{userId:[0-9]+}/{unitId:[0-9]+}", RemoveUserFromUnit).Methods("DELETE")
+	writeRoute.HandleFunc("/subunit-user/{userId:[0-9]+}/{subUnitId:[0-9]+}", RemoveUserFromSubUnit).Methods("DELETE")
 }
