@@ -50,6 +50,7 @@ const DashboardScreen = () => {
         title: 'Emergency: Access Control Assistance',
         type: 'text',
         message: 'Access officer requesting assistance.',
+        targets: [{ role_name: 'admin' }, { role_name: 'gideon' }],
       }).unwrap()
       Alert.alert('Sent', 'Command center notified.')
     } catch (error) {

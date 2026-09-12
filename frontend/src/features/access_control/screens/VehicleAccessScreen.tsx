@@ -81,6 +81,7 @@ const VehicleAccessScreen = () => {
         title: 'Security Alert: Entry Point',
         type: 'text',
         message: 'Assistance needed at VIP entry point.',
+        targets: [{ role_name: 'quick_response' }],
       }).unwrap()
       Alert.alert('Success', 'Security alerted.')
     } catch (error) {

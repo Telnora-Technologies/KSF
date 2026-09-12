@@ -1,4 +1,4 @@
-import React, { useState, useRef , useMemo} from 'react'
+import React, { useState } from 'react'
 import {
   View,
   Text,
@@ -14,7 +14,6 @@ import { Ionicons } from '@expo/vector-icons'
 import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
 import { router } from 'expo-router'
-import { CameraView, useCameraPermissions } from 'expo-camera'
 import {
   useGetBroadcastsQuery,
   useGetBadgesQuery,
@@ -34,26 +33,14 @@ const ScannerScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const { user } = useSelector((state: RootState) => state.auth)
-  const [isScanning, setIsScanning] = useState(false)
   const [scannedBadgeNumber, setScannedBadgeNumber] = useState('')
   const [isManualModalVisible, setIsManualModalVisible] = useState(false)
   const [manualCode, setManualCode] = useState('')
-
-  const cameraRef = useRef<CameraView>(null)
-  const [permission, requestPermission] = useCameraPermissions()
 
   const { data: broadcasts } = useGetBroadcastsQuery()
   const { data: badges } = useGetBadgesQuery()
   const { data: badgeData, isLoading: isCheckingBadge } = useGetBadgeByNumberQuery(scannedBadgeNumber, { skip: !scannedBadgeNumber })
   const [activateBadge, { isLoading: isActivating }] = useActivateBadgeMutation()
-
-  const handleStartScan = async () => {
-    if (!permission?.granted) {
-      const { granted } = await requestPermission()
-      if (!granted) return Alert.alert('Error', 'Camera permission needed');
-    }
-    setIsScanning(true); setScannedBadgeNumber('');
-  }
 
   const handleManualSubmit = () => {
     if (!manualCode.trim()) {
@@ -65,32 +52,9 @@ const ScannerScreen = () => {
     setManualCode('');
   }
 
-  const handleCapturePhoto = async () => {
-    setIsScanning(false);
-    Alert.alert(
-      'Face Scan Unavailable',
-      'Automatic face recognition is not available yet. Please use Manual entry to look up a badge number.'
-    );
-  }
-
-  if (isScanning) {
-    return (
-      <View style={styles.camFull}>
-        <CameraView style={styles.cam} ref={cameraRef}>
-          <View style={styles.camOverlay}>
-            <TouchableOpacity style={styles.camClose} onPress={() => setIsScanning(false)}><Ionicons name="close" size={28} color="#FFFFFF" /></TouchableOpacity>
-            <View style={styles.camFrame} />
-            <TouchableOpacity style={styles.camCapture} onPress={handleCapturePhoto}><View style={styles.camBtnInner}/></TouchableOpacity>
-            <Text style={styles.camText}>POSITION FACE IN FRAME</Text>
-          </View>
-        </CameraView>
-      </View>
-    )
-  }
-
   return (
     <ScreenContainer edges={['top']}>
-      <AppHeader title="Identity Scan" subtitle="Badge Verification" icon="scan" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
+      <AppHeader title="Badge Lookup" subtitle="Badge Verification" icon="scan" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
       <View style={styles.scanDisplay}>
         {isCheckingBadge ? <ActivityIndicator size="large" color="#4A5CFF" /> : 
@@ -109,9 +73,9 @@ const ScannerScreen = () => {
          ) : (
             <View style={styles.placeholderBox}>
                 <Ionicons name="person" size={60} color="#E5E7EB" />
-                <Text style={styles.placeholderText}>NO SCAN IN PROGRESS</Text>
-                <TouchableOpacity style={styles.startBtn} onPress={handleStartScan}>
-                    <Text style={styles.startBtnText}>START NEW SCAN</Text>
+                <Text style={styles.placeholderText}>NO BADGE LOOKED UP</Text>
+                <TouchableOpacity style={styles.startBtn} onPress={() => setIsManualModalVisible(true)}>
+                    <Text style={styles.startBtnText}>LOOK UP BADGE</Text>
                 </TouchableOpacity>
             </View>
          )
@@ -166,14 +130,6 @@ const createStyles = (theme: any) => StyleSheet.create({
   resultRole: { fontSize: 14, color: theme.colors.textSecondary, marginBottom: 12 },
   grantBtn: { backgroundColor: theme.colors.success, paddingHorizontal: 30, paddingVertical: 14, borderRadius: 12, marginTop: 20 },
   grantBtnText: { color: '#FFFFFF', fontWeight: '900', letterSpacing: 1 },
-  camFull: { flex: 1, backgroundColor: '#000' },
-  cam: { flex: 1 },
-  camOverlay: { flex: 1, justifyContent: 'space-between', padding: 30 },
-  camClose: { alignSelf: 'flex-end', padding: 10, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 20 },
-  camFrame: { width: 250, height: 250, alignSelf: 'center', borderWidth: 2, borderColor: theme.colors.primary, borderRadius: 30, borderStyle: 'dashed' },
-  camCapture: { alignSelf: 'center', width: 70, height: 70, borderRadius: 35, backgroundColor: '#FFFFFF', padding: 4 },
-  camBtnInner: { flex: 1, borderRadius: 35, borderWidth: 2, borderColor: theme.colors.primary },
-  camText: { textAlign: 'center', color: '#FFFFFF', fontWeight: '900', letterSpacing: 1, fontSize: 12 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 30 },
   modalContent: { backgroundColor: theme.colors.card, borderRadius: 24, padding: 24 },
   modalTitle: { fontSize: 18, fontWeight: '800', marginBottom: 20, textAlign: 'center', color: theme.colors.text },
