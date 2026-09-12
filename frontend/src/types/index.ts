@@ -416,6 +416,7 @@ export interface Vehicle {
   owner_id?: number;
   owner?: VehicleOwner;
   owner_name?: string;
+  status?: 'pending' | 'cleared' | 'blocked';
 }
 
 export interface CreateVehiclePayload {

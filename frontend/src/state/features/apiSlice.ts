@@ -1718,6 +1718,15 @@ export const apiSlice = createApi({
         invalidatesTags: (result, error, { vehicleId }) => [{ type: 'Vehicle', id: vehicleId }],
     }),
 
+    updateVehicleStatus: builder.mutation<Vehicle, { vehicleId: number; status: 'pending' | 'cleared' | 'blocked' }>({
+        query: ({ vehicleId, status }) => ({
+            url: `traffic_control/vehicles/${vehicleId}/status`,
+            method: 'PATCH',
+            body: { status },
+        }),
+        invalidatesTags: (result, error, { vehicleId }) => [{ type: 'Vehicle', id: vehicleId }, { type: 'Vehicle', id: 'LIST' }],
+    }),
+
     updateParkingZoneCapacity: builder.mutation<ParkingZone, { zoneId: number; payload: UpdateParkingZoneCapacityPayload }>({
         query: ({ zoneId, payload }) => ({
             url: `traffic_control/parking_zones/${zoneId}/capacity`,
@@ -3002,6 +3011,7 @@ export const {
   useRegisterVehicleMutation,
   useGetVehiclesQuery,
   useAttachOwnerToVehicleMutation,
+  useUpdateVehicleStatusMutation,
   useUpdateParkingZoneCapacityMutation,
   useSetParkingZoneOpenMutation,
   // Incidents
