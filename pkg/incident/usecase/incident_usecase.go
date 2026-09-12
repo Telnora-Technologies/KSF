@@ -13,6 +13,7 @@ import (
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	ruleEngine "github.com/ksf-service/pkg/rule_engine/usecase"
 	unitModel "github.com/ksf-service/pkg/units/model"
+	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
@@ -185,7 +186,34 @@ func GetIncidentsByUserID(userID uint) ([]model.Incident, error) {
 	return incidents, nil
 }
 
-func UpdateIncidentStatus(id uint, status string) error {
+// authorizeCloseAccessControlIncident enforces that an Access-Control-originated
+// incident can only be closed by the reporter's own Unit Head, or by whichever
+// role it would have been escalated to (Admin, Gideon, Quick Response) — never
+// by the Access Control member who filed it.
+func authorizeCloseAccessControlIncident(creatorId uint, actor userModel.Users) error {
+	if actor.ID == creatorId {
+		return fmt.Errorf("you cannot close your own report — your unit head or the team it was escalated to must close it")
+	}
+	for _, ur := range actor.Roles {
+		if ur.Role == nil {
+			continue
+		}
+		switch ur.Role.Name {
+		case userModel.ROLE_ADMIN, userModel.ROLE_GIDEON, userModel.ROLE_QUICK_RESPONSE:
+			return nil
+		}
+	}
+	isHead, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(actor.ID, creatorId)
+	if err != nil {
+		return err
+	}
+	if !isHead {
+		return fmt.Errorf("only the reporter's unit head, admin, gideon, or quick response can close this incident")
+	}
+	return nil
+}
+
+func UpdateIncidentStatus(id uint, status string, actor userModel.Users) error {
 	db := database.GetDB()
 	var incident model.Incident
 	err := db.First(&incident, id)
@@ -195,10 +223,18 @@ func UpdateIncidentStatus(id uint, status string) error {
 	if err.RowsAffected == 0 {
 		return fmt.Errorf("invalid incident id found")
 	}
+
+	closing := status == "Closed" || status == "Resolved"
+	if closing && incident.ReportType == model.ReportTypeAccessControl && incident.CreatorId != 0 {
+		if err := authorizeCloseAccessControlIncident(incident.CreatorId, actor); err != nil {
+			return err
+		}
+	}
+
 	incident.Status = status
 	err = db.Save(&incident)
 	if err.Error != nil {
-		exception.HandleDBError(err.Error)
+		return exception.HandleDBError(err.Error)
 	}
 	return nil
 }

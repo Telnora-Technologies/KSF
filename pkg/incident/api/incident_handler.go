@@ -102,7 +102,7 @@ func UpdateIncidentStatus(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
 		return
 	}
-	err = usecase.UpdateIncidentStatus(uint(intID), incident.Status)
+	err = usecase.UpdateIncidentStatus(uint(intID), incident.Status, req.GetLoggedInUser())
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
