@@ -201,12 +201,14 @@ func (u ChangePasswordRequest) Validate() error {
 	)
 }
 
+// GetRoles populates u.Roles from user_roles. Having zero roles (e.g. a
+// freshly created user Admin hasn't assigned a role to yet) is a valid state,
+// not an error — AuthMiddleware treats any error here as "invalid user" and
+// rejects the request entirely, which used to lock a roleless user out of
+// every authenticated endpoint, not just role-gated ones.
 func (u *Users) GetRoles() error {
 	if roles := database.GetDB().Preload(clause.Associations).Where(&UserRoles{UserId: u.ID}).Find(&u.Roles); roles.Error != nil {
 		return exception.HandleDBError(roles.Error)
-	}
-	if len(u.Roles) == 0 {
-		return errors.New("no roles found for user")
 	}
 	return nil
 }
