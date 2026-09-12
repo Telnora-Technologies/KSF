@@ -29,6 +29,13 @@ const LiveVehicleEntryScreen = () => {
     const pending = vehicles?.filter((v: any) => v.status === 'pending').length || 0;
     const approved = vehicles?.filter((v: any) => v.status === 'approved' || v.status === 'active').length || 0;
 
+    const filteredVehicles = useMemo(() => {
+        if (!vehicles) return [];
+        const query = searchPlate.trim().toLowerCase();
+        if (!query) return vehicles;
+        return vehicles.filter((v: any) => v.plate_number?.toLowerCase().includes(query));
+    }, [vehicles, searchPlate]);
+
     return (
         <ScreenContainer edges={['top']}>
             <AppHeader title="Vehicle Entry" subtitle="Force Access Log" icon="car" showBackButton notificationCount={broadcasts?.length} />
@@ -46,7 +53,10 @@ const LiveVehicleEntryScreen = () => {
                 </View>
 
                 {isLoading ? <ActivityIndicator color={theme.colors.primary} /> :
-                 vehicles?.slice(0, 10).map((v: any) => (
+                 filteredVehicles.length === 0 ? (
+                    <Text style={styles.emptyText}>No vehicles match "{searchPlate}"</Text>
+                 ) :
+                 filteredVehicles.slice(0, 10).map((v: any) => (
                     <View key={v.id} style={styles.vehicleCard}>
                         <View style={styles.plateBox}>
                             <Text style={styles.plateText}>{v.plate_number}</Text>
@@ -75,6 +85,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   info: { flex: 1 },
   owner: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
   meta: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 2 },
+  emptyText: { textAlign: 'center', color: theme.colors.textSecondary, padding: 20 },
 });
 
 export default LiveVehicleEntryScreen;
