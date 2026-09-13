@@ -554,13 +554,23 @@ func AttachMediaToIncident(incidentID uint, mediaBase64 string, mediaType string
 		fmt.Println("media uploaded successfully:", link)
 
 		var dbInc model.Incident
-		db.First(&dbInc, incidentID)
+		if err := db.First(&dbInc, incidentID).Error; err != nil {
+			// If the incident is gone (or the lookup fails for any other
+			// reason) dbInc stays zero-valued, and Save on a struct with no
+			// primary key is treated by GORM as a Create — silently
+			// inserting an orphan incident row instead of updating the
+			// intended one. Bail out instead.
+			fmt.Println("Error loading incident before attaching media:", err)
+			return
+		}
 		if dbInc.MediaURLs != "" {
 			dbInc.MediaURLs = dbInc.MediaURLs + "," + link
 		} else {
 			dbInc.MediaURLs = link
 		}
-		db.Save(&dbInc)
+		if err := db.Save(&dbInc).Error; err != nil {
+			fmt.Println("Error saving incident media URLs:", err)
+		}
 	}()
 
 	return incident, nil
