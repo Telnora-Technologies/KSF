@@ -17,6 +17,7 @@ import { useReportIncidentMutation, useCreateBroadcastMutation, type BroadcastTa
 import { router } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
+import * as ImagePicker from 'expo-image-picker';
 
 const IncidentTypeCard = ({ 
   type, 
@@ -78,6 +79,21 @@ const TagIncidentScreen = () => {
       (user && `${user.firstname || ''} ${user.lastname || ''}`.trim()) || user?.name || ''
   );
   const [officerContact, setOfficerContact] = useState('');
+  const [mediaFiles, setMediaFiles] = useState<string[]>([]);
+
+  const capturePhoto = async () => {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') return Alert.alert('Permission Required', 'Camera access is needed to take photos.');
+      const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 });
+      if (!result.canceled && result.assets[0]) setMediaFiles(prev => [...prev, result.assets[0].uri]);
+  };
+
+  const captureVideo = async () => {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') return Alert.alert('Permission Required', 'Camera access is needed to record video.');
+      const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['videos'], quality: 0.8 });
+      if (!result.canceled && result.assets[0]) setMediaFiles(prev => [...prev, result.assets[0].uri]);
+  };
 
   const [reportIncident, { isLoading: isSubmitting }] = useReportIncidentMutation();
   const [createBroadcast] = useCreateBroadcastMutation();
@@ -159,7 +175,7 @@ const TagIncidentScreen = () => {
                       address: location,
                       region: 'External Observation',
                   },
-                  media_urls: '',
+                  media_urls: mediaFiles.join(','),
                   notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`,
               },
           }).unwrap();
@@ -245,6 +261,26 @@ const TagIncidentScreen = () => {
               numberOfLines={4}
               textAlignVertical="top"
             />
+          </View>
+
+          {/* Evidence Capture */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>Attach Evidence</Text>
+            <View style={styles.evidenceButtons}>
+                <TouchableOpacity style={styles.evidenceButton} onPress={capturePhoto}>
+                    <Ionicons name="camera-outline" size={22} color={theme.colors.primary} />
+                    <Text style={styles.evidenceButtonText}>Photo</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.evidenceButton} onPress={captureVideo}>
+                    <Ionicons name="videocam-outline" size={22} color={theme.colors.primary} />
+                    <Text style={styles.evidenceButtonText}>Video</Text>
+                </TouchableOpacity>
+            </View>
+            {mediaFiles.length > 0 && (
+                <Text style={styles.mediaCountText}>
+                    {mediaFiles.length} file{mediaFiles.length > 1 ? 's' : ''} attached
+                </Text>
+            )}
           </View>
 
           {/* Reporting Officer */}
@@ -393,6 +429,32 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     fontWeight: '600',
     marginTop: 8,
     textAlign: 'center',
+  },
+  evidenceButtons: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  evidenceButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: theme.colors.card,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  evidenceButtonText: {
+    color: theme.colors.text,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  mediaCountText: {
+    color: theme.colors.textSecondary,
+    fontSize: 12,
+    marginTop: 8,
   },
   descriptionInput: {
     backgroundColor: theme.colors.card,

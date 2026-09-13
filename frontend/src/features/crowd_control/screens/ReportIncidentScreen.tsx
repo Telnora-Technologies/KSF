@@ -15,6 +15,7 @@ import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
 import { useGetBroadcastsQuery, useReportIncidentMutation, useCreateBroadcastMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
+import * as ImagePicker from 'expo-image-picker';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -41,6 +42,7 @@ const ReportIncidentScreen = () => {
         (user && `${user.firstname || ''} ${user.lastname || ''}`.trim()) || user?.name || ''
     );
     const [officerContact, setOfficerContact] = useState('');
+    const [mediaFiles, setMediaFiles] = useState<string[]>([]);
     // Notification options
     const [notifyQRF, setNotifyQRF] = useState(false);
     const [notifyGideon, setNotifyGideon] = useState(false);
@@ -49,6 +51,20 @@ const ReportIncidentScreen = () => {
     const { data: broadcasts } = useGetBroadcastsQuery();
     const [reportIncident, { isLoading: isReporting }] = useReportIncidentMutation();
     const [createBroadcast] = useCreateBroadcastMutation();
+
+    const capturePhoto = async () => {
+        const { status } = await ImagePicker.requestCameraPermissionsAsync();
+        if (status !== 'granted') return Alert.alert('Permission Required', 'Camera access is needed to take photos.');
+        const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 });
+        if (!result.canceled && result.assets[0]) setMediaFiles(prev => [...prev, result.assets[0].uri]);
+    };
+
+    const captureVideo = async () => {
+        const { status } = await ImagePicker.requestCameraPermissionsAsync();
+        if (status !== 'granted') return Alert.alert('Permission Required', 'Camera access is needed to record video.');
+        const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['videos'], quality: 0.8 });
+        if (!result.canceled && result.assets[0]) setMediaFiles(prev => [...prev, result.assets[0].uri]);
+    };
 
     const handleSubmit = async (asEmergency: boolean) => {
         if (!description.trim()) return Alert.alert('Error', 'Provide description');
@@ -76,7 +92,7 @@ const ReportIncidentScreen = () => {
                     address: location.trim(),
                     region: region.trim() || user?.unit?.name || 'Field'
                 },
-                media_urls: '',
+                media_urls: mediaFiles.join(','),
                 notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`
             }}).unwrap();
 
@@ -135,6 +151,24 @@ const ReportIncidentScreen = () => {
                 <TextInput style={[styles.input, styles.textArea]} value={description} onChangeText={setDescription} placeholder="Describe the crowd dynamics..." multiline placeholderTextColor={theme.colors.textSecondary} />
             </DashboardSection>
 
+            <DashboardSection title="Attach Evidence">
+                <View style={styles.evidenceButtons}>
+                    <TouchableOpacity style={styles.evidenceButton} onPress={capturePhoto}>
+                        <Ionicons name="camera-outline" size={22} color={theme.colors.primary} />
+                        <Text style={styles.evidenceButtonText}>Photo</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.evidenceButton} onPress={captureVideo}>
+                        <Ionicons name="videocam-outline" size={22} color={theme.colors.primary} />
+                        <Text style={styles.evidenceButtonText}>Video</Text>
+                    </TouchableOpacity>
+                </View>
+                {mediaFiles.length > 0 && (
+                    <Text style={styles.mediaCountText}>
+                        {mediaFiles.length} file{mediaFiles.length > 1 ? 's' : ''} attached
+                    </Text>
+                )}
+            </DashboardSection>
+
             <DashboardSection title="Reporting Officer">
                 <Text style={styles.label}>Name</Text>
                 <TextInput style={styles.input} value={officerName} onChangeText={setOfficerName} placeholder="Officer name" placeholderTextColor={theme.colors.textSecondary} />
@@ -177,6 +211,10 @@ const createStyles = (theme: any) => StyleSheet.create({
   prioText: { fontSize: 10, fontWeight: '800', color: theme.colors.textSecondary },
   input: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 16, fontSize: 15, color: theme.colors.text },
   textArea: { height: 100, textAlignVertical: 'top' },
+  evidenceButtons: { flexDirection: 'row', gap: 12 },
+  evidenceButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: theme.colors.card, paddingVertical: 14, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
+  evidenceButtonText: { color: theme.colors.text, fontSize: 14, fontWeight: '600' },
+  mediaCountText: { color: theme.colors.textSecondary, fontSize: 12, marginTop: 8 },
   notifyRow: { flexDirection: 'row', gap: 10 },
   notifyItem: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border },
   notifyLabel: { fontSize: 13, fontWeight: '700', color: theme.colors.text },

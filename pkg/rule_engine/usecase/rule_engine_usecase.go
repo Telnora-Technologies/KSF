@@ -3,6 +3,7 @@ package usecase
 import (
 	"fmt"
 	"log"
+	"math"
 	"strconv"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	blacklistUsecase "github.com/ksf-service/pkg/blacklist/usecase"
 	incidentModel "github.com/ksf-service/pkg/incident/model"
 	"github.com/ksf-service/pkg/rule_engine/model"
+	shiftsModel "github.com/ksf-service/pkg/shifts/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/exception"
 )
@@ -98,6 +100,10 @@ func ProcessRules(incident incidentModel.Incident) {
 			evaluateBlacklistMatch(trigger, incident)
 		case model.CONDITION_INCIDENT_FREQUENCY:
 			evaluateIncidentFrequency(trigger, incident)
+		case model.CONDITION_MISSED_CHECKIN:
+			evaluateMissedCheckIn(trigger)
+		case model.CONDITION_GPS_ANOMALY:
+			evaluateGPSAnomaly(trigger)
 		}
 	}
 }
@@ -168,6 +174,111 @@ func evaluateIncidentFrequency(trigger model.Trigger, incident incidentModel.Inc
 			fireTrigger(trigger, &incident.ID, nil, fmt.Sprintf("High frequency: %d incidents in this zone within 15 mins", count))
 		}
 	}
+}
+
+// evaluateMissedCheckIn fires for any shift whose start time has passed
+// (plus the grace window) with no check-in recorded. It also flips the
+// shift's own Status to MissedCheckIn — a value the schema already defines
+// but nothing previously set — so it stops being re-evaluated on every
+// later incident submission, and so attendance/compliance reporting
+// elsewhere can see it.
+func evaluateMissedCheckIn(trigger model.Trigger) {
+	db := database.GetDB()
+
+	graceMinutes, err := strconv.Atoi(trigger.ThresholdValue)
+	if err != nil || graceMinutes <= 0 {
+		graceMinutes = int(shiftsModel.CheckInGraceWindow.Minutes())
+	}
+	cutoff := time.Now().Add(-time.Duration(graceMinutes) * time.Minute)
+
+	var shifts []shiftsModel.Shift
+	if err := db.Where(
+		"check_in_time IS NULL AND start_time < ? AND status NOT IN ?",
+		cutoff,
+		[]string{shiftsModel.ShiftStatusCancelled, shiftsModel.ShiftStatusCompleted, shiftsModel.ShiftStatusMissedCheckIn},
+	).Find(&shifts).Error; err != nil {
+		log.Println("Error fetching shifts for missed_checkin rule:", err)
+		return
+	}
+
+	for _, shift := range shifts {
+		if err := db.Model(&shiftsModel.Shift{}).Where("id = ?", shift.ID).
+			Update("status", shiftsModel.ShiftStatusMissedCheckIn).Error; err != nil {
+			log.Println("Error marking shift as MissedCheckIn:", err)
+			continue
+		}
+		details := fmt.Sprintf("Missed check-in for shift %q, scheduled %s", shift.Name, shift.StartTime.Format("2006-01-02 15:04"))
+		fireTrigger(trigger, nil, shift.AssignedPersonnelId, details)
+	}
+}
+
+// evaluateGPSAnomaly flags an implausible jump between a user's two most
+// recent location pings (default: faster than 150 km/h) — a real signal
+// derived from LocationHistory, not a placeholder. Only checks personnel
+// currently on an Active shift. A cooldown against TriggerLog stops the
+// same stale pair of pings from re-firing every time an unrelated incident
+// elsewhere triggers rule evaluation.
+func evaluateGPSAnomaly(trigger model.Trigger) {
+	db := database.GetDB()
+
+	speedThresholdKmh := 150.0
+	if v, err := strconv.ParseFloat(trigger.ThresholdValue, 64); err == nil && v > 0 {
+		speedThresholdKmh = v
+	}
+
+	var activeShifts []shiftsModel.Shift
+	if err := db.Where("status = ? AND assigned_personnel_id IS NOT NULL", shiftsModel.ShiftStatusActive).
+		Find(&activeShifts).Error; err != nil {
+		log.Println("Error fetching active shifts for gps_anomaly rule:", err)
+		return
+	}
+
+	cooldown := time.Now().Add(-30 * time.Minute)
+
+	for _, shift := range activeShifts {
+		if shift.AssignedPersonnelId == nil {
+			continue
+		}
+		userId := *shift.AssignedPersonnelId
+
+		var pings []userModel.LocationHistory
+		if err := db.Where("user_id = ?", userId).Order("created_at DESC").Limit(2).Find(&pings).Error; err != nil || len(pings) < 2 {
+			continue
+		}
+		latest, prev := pings[0], pings[1]
+
+		seconds := latest.CreatedAt.Sub(prev.CreatedAt).Seconds()
+		if seconds <= 0 {
+			continue
+		}
+		distanceKm := haversineKm(prev.Latitude, prev.Longitude, latest.Latitude, latest.Longitude)
+		speedKmh := distanceKm / (seconds / 3600)
+		if speedKmh < speedThresholdKmh {
+			continue
+		}
+
+		var alreadyLogged model.TriggerLog
+		if db.Where("trigger_id = ? AND related_user_id = ? AND created_at > ?", trigger.ID, userId, cooldown).
+			First(&alreadyLogged).Error == nil {
+			continue // already alerted on this anomaly within the cooldown window
+		}
+
+		details := fmt.Sprintf("GPS anomaly: implied speed %.0f km/h (%.1f km in %.0fs) between consecutive pings", speedKmh, distanceKm, seconds)
+		fireTrigger(trigger, nil, &userId, details)
+	}
+}
+
+// haversineKm returns the great-circle distance in kilometers between two
+// lat/lon points.
+func haversineKm(lat1, lon1, lat2, lon2 float64) float64 {
+	const earthRadiusKm = 6371.0
+	toRad := func(deg float64) float64 { return deg * math.Pi / 180 }
+	dLat := toRad(lat2 - lat1)
+	dLon := toRad(lon2 - lon1)
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
+		math.Cos(toRad(lat1))*math.Cos(toRad(lat2))*math.Sin(dLon/2)*math.Sin(dLon/2)
+	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
+	return earthRadiusKm * c
 }
 
 func fireTrigger(trigger model.Trigger, incidentID *int, userID *uint, details string) {
