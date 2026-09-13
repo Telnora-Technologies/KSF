@@ -3,6 +3,7 @@ package usecase
 import (
 	"fmt"
 	"log"
+	"math"
 	"time"
 
 	"github.com/ksf-service/config/database"
@@ -11,6 +12,7 @@ import (
 	"github.com/ksf-service/pkg/incident/model"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
+	operationsModel "github.com/ksf-service/pkg/operations/model"
 	ruleEngine "github.com/ksf-service/pkg/rule_engine/usecase"
 	unitModel "github.com/ksf-service/pkg/units/model"
 	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
@@ -19,6 +21,88 @@ import (
 	"github.com/ksf-service/utils/misc"
 	"gorm.io/gorm/clause"
 )
+
+// nearestOperationRadiusKm bounds how far an incident's reported location can
+// be from an operation's zone and still be considered "at" that operation,
+// when more than one operation is active at once and geo-matching is needed
+// to disambiguate between them.
+const nearestOperationRadiusKm = 15.0
+
+// attachActiveOperation auto-detects which live Operation an incoming report
+// belongs to, so Gideon's per-operation report compilation (SendOperationReport)
+// actually has incidents to show instead of always coming back empty. Only
+// runs when the caller didn't already specify an operation. If there's
+// exactly one active operation, that's an unambiguous match. If there's more
+// than one, it narrows by distance between the incident's reported location
+// and each operation's zone — and if it still can't tell them apart
+// confidently, it leaves the report unlinked rather than guessing wrong.
+func attachActiveOperation(incident *model.Incident) {
+	if incident.OperationId != nil {
+		return
+	}
+
+	db := database.GetDB()
+	var activeOps []operationsModel.Operations
+	if err := db.Preload("OperationalZone").
+		Where("status = ?", operationsModel.OperationStatusActive).
+		Find(&activeOps).Error; err != nil || len(activeOps) == 0 {
+		return
+	}
+
+	if len(activeOps) == 1 {
+		id := activeOps[0].ID
+		incident.OperationId = &id
+		return
+	}
+
+	// Multiple operations are live at once — only geo-match if the report
+	// actually carries a location to match against.
+	if incident.IncidentLocation == nil ||
+		(incident.IncidentLocation.Latitude == 0 && incident.IncidentLocation.Longitude == 0) {
+		return
+	}
+
+	var nearestId uint
+	nearestDistance := math.MaxFloat64
+	matches := 0
+	for _, op := range activeOps {
+		if op.OperationalZone == nil {
+			continue
+		}
+		dist := haversineKm(
+			incident.IncidentLocation.Latitude, incident.IncidentLocation.Longitude,
+			op.OperationalZone.Latitude, op.OperationalZone.Longitude,
+		)
+		if dist <= nearestOperationRadiusKm {
+			matches++
+			if dist < nearestDistance {
+				nearestDistance = dist
+				nearestId = op.ID
+			}
+		}
+	}
+
+	// If exactly one operation's zone is within range, that's our match. If
+	// zero or several overlap within range, it's genuinely ambiguous —
+	// leaving it unset beats silently tagging the wrong operation.
+	if matches == 1 {
+		id := nearestId
+		incident.OperationId = &id
+	}
+}
+
+// haversineKm returns the great-circle distance in kilometers between two
+// lat/lng points.
+func haversineKm(lat1, lon1, lat2, lon2 float64) float64 {
+	const earthRadiusKm = 6371.0
+	dLat := (lat2 - lat1) * math.Pi / 180
+	dLon := (lon2 - lon1) * math.Pi / 180
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
+		math.Cos(lat1*math.Pi/180)*math.Cos(lat2*math.Pi/180)*
+			math.Sin(dLon/2)*math.Sin(dLon/2)
+	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
+	return earthRadiusKm * c
+}
 
 // notifyNewReport alerts the relevant unit head(s) of the submitting user's unit(s)
 // plus every Gideon, since Gideon receives reports from every unit.
@@ -105,6 +189,8 @@ func ReportIncident(incident model.Incident, user userModel.Users) (model.Incide
 	if incident.Title == "" {
 		incident.Title = incident.Type
 	}
+
+	attachActiveOperation(&incident)
 
 	if incident.AssignedTo != 0 {
 		role := userModel.UserRoles{ID: incident.AssignedTo}
