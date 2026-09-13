@@ -151,39 +151,50 @@ func notifyNewReport(incident model.Incident, creator userModel.Users) {
 	}
 }
 
-// reportTypeFromRole maps a submitting user's role to one of the report
-// categories named in the requirements doc, best-effort. Falls back to
-// model.ReportTypeGeneral for any role with no specific category (e.g. Admin,
-// or a role added to the system after this map was last updated) — a real
-// enum value rather than "", which the report_type column used to reject
-// outright, causing the save to fail silently for any unmapped role. Adding
-// a new role here is still worth doing (it categorizes their reports
-// properly), but forgetting to now degrades safely instead of losing the
-// report. Key set should match userModel.OperationalRoles (the canonical
-// operational-role list) — it's kept as its own map rather than derived from
-// that list because the values here are bespoke per-role category strings
-// (e.g. all 4 Transport roles collapse to one "transport" category), not a
-// mechanical transform of the role name.
-func reportTypeFromRole(user userModel.Users) string {
-	roleMap := map[userModel.Role]string{
-		userModel.ROLE_ACCESS_CONTROL:        model.ReportTypeAccessControl,
-		userModel.ROLE_SURVEILLANCE:          model.ReportTypeSurveillance,
-		userModel.ROLE_CROWD_CONTROL:         model.ReportTypeCrowdControl,
-		userModel.ROLE_QUICK_RESPONSE:        model.ReportTypeQRF,
-		userModel.ROLE_TRAFFIC_UNIT:          model.ReportTypeTraffic,
-		userModel.ROLE_MONITORING:            model.ReportTypeME,
-		userModel.ROLE_GIDEON:                model.ReportTypeGideon,
-		userModel.ROLE_UNIT_HEAD:             model.ReportTypeUnitHead,
-		userModel.ROLE_TRANSPORT_LEAD:        model.ReportTypeTransport,
-		userModel.ROLE_TRANSPORT_DISPATCHER:  model.ReportTypeTransport,
-		userModel.ROLE_TRANSPORT_COORDINATOR: model.ReportTypeTransport,
-		userModel.ROLE_TRANSPORT_CONDUCTOR:   model.ReportTypeTransport,
+// reportTypeRoleMap maps a submitting user's role to one of the report
+// categories named in the requirements doc. Key set should match
+// userModel.OperationalRoles (the canonical operational-role list) — it's
+// kept as its own map rather than derived from that list because the values
+// here are bespoke per-role category strings (e.g. all 4 Transport roles
+// collapse to one "transport" category), not a mechanical transform of the
+// role name. init() below checks the two lists stay in sync.
+var reportTypeRoleMap = map[userModel.Role]string{
+	userModel.ROLE_ACCESS_CONTROL:        model.ReportTypeAccessControl,
+	userModel.ROLE_SURVEILLANCE:          model.ReportTypeSurveillance,
+	userModel.ROLE_CROWD_CONTROL:         model.ReportTypeCrowdControl,
+	userModel.ROLE_QUICK_RESPONSE:        model.ReportTypeQRF,
+	userModel.ROLE_TRAFFIC_UNIT:          model.ReportTypeTraffic,
+	userModel.ROLE_MONITORING:            model.ReportTypeME,
+	userModel.ROLE_GIDEON:                model.ReportTypeGideon,
+	userModel.ROLE_UNIT_HEAD:             model.ReportTypeUnitHead,
+	userModel.ROLE_TRANSPORT_LEAD:        model.ReportTypeTransport,
+	userModel.ROLE_TRANSPORT_DISPATCHER:  model.ReportTypeTransport,
+	userModel.ROLE_TRANSPORT_COORDINATOR: model.ReportTypeTransport,
+	userModel.ROLE_TRANSPORT_CONDUCTOR:   model.ReportTypeTransport,
+}
+
+func init() {
+	for _, role := range userModel.OperationalRoles {
+		if _, ok := reportTypeRoleMap[role]; !ok {
+			log.Printf("WARNING: role %q is in userModel.OperationalRoles but has no reportTypeRoleMap entry; its reports will fall back to %q", role, model.ReportTypeGeneral)
+		}
 	}
+}
+
+// reportTypeFromRole maps a submitting user's role to its report category,
+// best-effort. Falls back to model.ReportTypeGeneral for any role with no
+// specific category (e.g. Admin, or a role added to the system after
+// reportTypeRoleMap was last updated) — a real enum value rather than "",
+// which the report_type column used to reject outright, causing the save to
+// fail silently for any unmapped role. Adding a new role to
+// reportTypeRoleMap is still worth doing (it categorizes their reports
+// properly), but forgetting to degrades safely instead of losing the report.
+func reportTypeFromRole(user userModel.Users) string {
 	for _, ur := range user.Roles {
 		if ur.Role == nil {
 			continue
 		}
-		if rt, ok := roleMap[ur.Role.Name]; ok {
+		if rt, ok := reportTypeRoleMap[ur.Role.Name]; ok {
 			return rt
 		}
 	}
@@ -231,13 +242,24 @@ func ReportIncident(incident model.Incident, user userModel.Users) (model.Incide
 		}
 	}
 
-	if incident.MediaURLs != "" {
-		media := incident.MediaURLs
-		incident.MediaURLs = ""
+	pendingMediaUpload := incident.MediaURLs
+	incident.MediaURLs = ""
+
+	if err := db.Save(&incident).Error; err != nil {
+		return model.Incident{}, exception.HandleDBError(err)
+	}
+
+	if pendingMediaUpload != "" {
+		// Runs after the row is saved and incident.ID is assigned, and only
+		// ever touches its own local dbInc copy — never the shared incident
+		// struct above — so it can't race the save that just happened. It
+		// re-fetches by ID and checks that lookup's error before saving
+		// (mirrors AttachMediaToIncident's fix): saving a zero-valued struct
+		// on a failed lookup would otherwise make GORM Create an orphan row.
+		incidentID := incident.ID
 		go func() {
 			log.Println("=============== uploading to s3 media in go routine ===========")
-			//upload media to s3
-			link, err := misc.UploadItemToS3([]byte(media), "image/jpeg", map[string]string{
+			link, err := misc.UploadItemToS3([]byte(pendingMediaUpload), "image/jpeg", map[string]string{
 				"path_prefix": "incident_media/",
 			})
 			if err != nil {
@@ -246,16 +268,16 @@ func ReportIncident(incident model.Incident, user userModel.Users) (model.Incide
 			}
 			fmt.Println("media uploaded successfully:", link)
 
-			incident.MediaURLs = link
-			save := db.Save(&incident)
-			if save.Error != nil {
-				fmt.Println("Error saving incident:", save.Error)
+			var dbInc model.Incident
+			if err := db.First(&dbInc, incidentID).Error; err != nil {
+				fmt.Println("Error loading incident before attaching media:", err)
 				return
 			}
+			dbInc.MediaURLs = link
+			if err := db.Save(&dbInc).Error; err != nil {
+				fmt.Println("Error saving incident media URL:", err)
+			}
 		}()
-	}
-	if err := db.Save(&incident).Error; err != nil {
-		return model.Incident{}, exception.HandleDBError(err)
 	}
 
 	// Trigger Rule Engine Processing asynchronously
