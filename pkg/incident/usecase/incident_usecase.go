@@ -14,6 +14,8 @@ import (
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	operationsModel "github.com/ksf-service/pkg/operations/model"
 	ruleEngine "github.com/ksf-service/pkg/rule_engine/usecase"
+	specialRolesModel "github.com/ksf-service/pkg/special_roles/model"
+	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	unitModel "github.com/ksf-service/pkg/units/model"
 	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
@@ -28,15 +30,49 @@ import (
 // to disambiguate between them.
 const nearestOperationRadiusKm = 15.0
 
+// standardOperationalRoles lists the roles worth recording on an operation's
+// roster automatically — deliberately excludes Admin/Team Member, which
+// aren't real "served on this operation, as this function" facts.
+var standardOperationalRoles = map[userModel.Role]specialRolesModel.SpecialRole{
+	userModel.ROLE_GIDEON:                specialRolesModel.SpecialRole(userModel.ROLE_GIDEON),
+	userModel.ROLE_UNIT_HEAD:             specialRolesModel.SpecialRole(userModel.ROLE_UNIT_HEAD),
+	userModel.ROLE_MONITORING:            specialRolesModel.SpecialRole(userModel.ROLE_MONITORING),
+	userModel.ROLE_SURVEILLANCE:          specialRolesModel.SpecialRole(userModel.ROLE_SURVEILLANCE),
+	userModel.ROLE_ACCESS_CONTROL:        specialRolesModel.SpecialRole(userModel.ROLE_ACCESS_CONTROL),
+	userModel.ROLE_TRAFFIC_UNIT:          specialRolesModel.SpecialRole(userModel.ROLE_TRAFFIC_UNIT),
+	userModel.ROLE_CROWD_CONTROL:         specialRolesModel.SpecialRole(userModel.ROLE_CROWD_CONTROL),
+	userModel.ROLE_QUICK_RESPONSE:        specialRolesModel.SpecialRole(userModel.ROLE_QUICK_RESPONSE),
+	userModel.ROLE_TRANSPORT_LEAD:        specialRolesModel.SpecialRole(userModel.ROLE_TRANSPORT_LEAD),
+	userModel.ROLE_TRANSPORT_DISPATCHER:  specialRolesModel.SpecialRole(userModel.ROLE_TRANSPORT_DISPATCHER),
+	userModel.ROLE_TRANSPORT_COORDINATOR: specialRolesModel.SpecialRole(userModel.ROLE_TRANSPORT_COORDINATOR),
+	userModel.ROLE_TRANSPORT_CONDUCTOR:   specialRolesModel.SpecialRole(userModel.ROLE_TRANSPORT_CONDUCTOR),
+}
+
+// rosterRoleFor returns the reporting user's actual operational role, for
+// recording them on an operation's roster — "" if they hold no role worth
+// recording (e.g. Admin, Team Member).
+func rosterRoleFor(user userModel.Users) specialRolesModel.SpecialRole {
+	for _, ur := range user.Roles {
+		if ur.Role == nil {
+			continue
+		}
+		if role, ok := standardOperationalRoles[ur.Role.Name]; ok {
+			return role
+		}
+	}
+	return ""
+}
+
 // attachActiveOperation auto-detects which live Operation an incoming report
 // belongs to, so Gideon's per-operation report compilation (SendOperationReport)
-// actually has incidents to show instead of always coming back empty. Only
+// actually has incidents to show instead of always coming back empty, and so
+// Admin/M&E can pull up a real roster of who served on an operation. Only
 // runs when the caller didn't already specify an operation. If there's
 // exactly one active operation, that's an unambiguous match. If there's more
 // than one, it narrows by distance between the incident's reported location
 // and each operation's zone — and if it still can't tell them apart
 // confidently, it leaves the report unlinked rather than guessing wrong.
-func attachActiveOperation(incident *model.Incident) {
+func attachActiveOperation(incident *model.Incident, user userModel.Users) {
 	if incident.OperationId != nil {
 		return
 	}
@@ -49,45 +85,51 @@ func attachActiveOperation(incident *model.Incident) {
 		return
 	}
 
+	var matchedId uint
+
 	if len(activeOps) == 1 {
-		id := activeOps[0].ID
-		incident.OperationId = &id
-		return
-	}
-
-	// Multiple operations are live at once — only geo-match if the report
-	// actually carries a location to match against.
-	if incident.IncidentLocation == nil ||
-		(incident.IncidentLocation.Latitude == 0 && incident.IncidentLocation.Longitude == 0) {
-		return
-	}
-
-	var nearestId uint
-	nearestDistance := math.MaxFloat64
-	matches := 0
-	for _, op := range activeOps {
-		if op.OperationalZone == nil {
-			continue
-		}
-		dist := haversineKm(
-			incident.IncidentLocation.Latitude, incident.IncidentLocation.Longitude,
-			op.OperationalZone.Latitude, op.OperationalZone.Longitude,
-		)
-		if dist <= nearestOperationRadiusKm {
-			matches++
-			if dist < nearestDistance {
-				nearestDistance = dist
-				nearestId = op.ID
+		matchedId = activeOps[0].ID
+	} else if incident.IncidentLocation != nil &&
+		(incident.IncidentLocation.Latitude != 0 || incident.IncidentLocation.Longitude != 0) {
+		// Multiple operations are live at once — geo-match against the
+		// report's location, since that's the only signal available to
+		// disambiguate between them.
+		var nearestId uint
+		nearestDistance := math.MaxFloat64
+		matches := 0
+		for _, op := range activeOps {
+			if op.OperationalZone == nil {
+				continue
+			}
+			dist := haversineKm(
+				incident.IncidentLocation.Latitude, incident.IncidentLocation.Longitude,
+				op.OperationalZone.Latitude, op.OperationalZone.Longitude,
+			)
+			if dist <= nearestOperationRadiusKm {
+				matches++
+				if dist < nearestDistance {
+					nearestDistance = dist
+					nearestId = op.ID
+				}
 			}
 		}
+		// If exactly one operation's zone is within range, that's our match.
+		// If zero or several overlap within range, it's genuinely ambiguous
+		// — leaving it unset beats silently tagging the wrong operation.
+		if matches == 1 {
+			matchedId = nearestId
+		}
 	}
 
-	// If exactly one operation's zone is within range, that's our match. If
-	// zero or several overlap within range, it's genuinely ambiguous —
-	// leaving it unset beats silently tagging the wrong operation.
-	if matches == 1 {
-		id := nearestId
-		incident.OperationId = &id
+	if matchedId == 0 {
+		return
+	}
+
+	id := matchedId
+	incident.OperationId = &id
+
+	if role := rosterRoleFor(user); role != "" {
+		specialRolesUsecase.EnsureOperationRosterEntry(user.ID, role, matchedId)
 	}
 }
 
@@ -197,7 +239,7 @@ func ReportIncident(incident model.Incident, user userModel.Users) (model.Incide
 		incident.Title = incident.Type
 	}
 
-	attachActiveOperation(&incident)
+	attachActiveOperation(&incident, user)
 
 	if incident.AssignedTo != 0 {
 		role := userModel.UserRoles{ID: incident.AssignedTo}
