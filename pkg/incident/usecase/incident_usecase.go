@@ -139,17 +139,24 @@ func notifyNewReport(incident model.Incident, creator userModel.Users) {
 
 // reportTypeFromRole maps a submitting user's role to one of the report
 // categories named in the requirements doc, best-effort. Falls back to "" for
-// roles with no clear unit report type (e.g. admin, transport_*).
+// roles with no clear unit report type (e.g. admin) — NOTE: "" is rejected by
+// the report_type enum column, so any role left unmapped here will silently
+// fail to save (see ReportIncident). Only Admin is left unmapped deliberately;
+// every operational role must have an entry here.
 func reportTypeFromRole(user userModel.Users) string {
 	roleMap := map[userModel.Role]string{
-		userModel.ROLE_ACCESS_CONTROL: model.ReportTypeAccessControl,
-		userModel.ROLE_SURVEILLANCE:   model.ReportTypeSurveillance,
-		userModel.ROLE_CROWD_CONTROL:  model.ReportTypeCrowdControl,
-		userModel.ROLE_QUICK_RESPONSE: model.ReportTypeQRF,
-		userModel.ROLE_TRAFFIC_UNIT:   model.ReportTypeTraffic,
-		userModel.ROLE_MONITORING:     model.ReportTypeME,
-		userModel.ROLE_GIDEON:         model.ReportTypeGideon,
-		userModel.ROLE_UNIT_HEAD:      model.ReportTypeUnitHead,
+		userModel.ROLE_ACCESS_CONTROL:        model.ReportTypeAccessControl,
+		userModel.ROLE_SURVEILLANCE:          model.ReportTypeSurveillance,
+		userModel.ROLE_CROWD_CONTROL:         model.ReportTypeCrowdControl,
+		userModel.ROLE_QUICK_RESPONSE:        model.ReportTypeQRF,
+		userModel.ROLE_TRAFFIC_UNIT:          model.ReportTypeTraffic,
+		userModel.ROLE_MONITORING:            model.ReportTypeME,
+		userModel.ROLE_GIDEON:                model.ReportTypeGideon,
+		userModel.ROLE_UNIT_HEAD:             model.ReportTypeUnitHead,
+		userModel.ROLE_TRANSPORT_LEAD:        model.ReportTypeTransport,
+		userModel.ROLE_TRANSPORT_DISPATCHER:  model.ReportTypeTransport,
+		userModel.ROLE_TRANSPORT_COORDINATOR: model.ReportTypeTransport,
+		userModel.ROLE_TRANSPORT_CONDUCTOR:   model.ReportTypeTransport,
 	}
 	for _, ur := range user.Roles {
 		if ur.Role == nil {

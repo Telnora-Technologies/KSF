@@ -42,13 +42,14 @@ const (
 	ReportTypeME            = "me"
 	ReportTypeGideon        = "gideon"
 	ReportTypeUnitHead      = "unit_head"
+	ReportTypeTransport     = "transport"
 )
 
 type Incident struct {
 	ID                 int               `json:"id" gorm:"primaryKey;autoIncrement"`
 	IncidentCode       string            `json:"incident_code" gorm:"size:191;uniqueIndex"`
 	Title              string            `json:"title"`
-	ReportType         string            `json:"report_type" gorm:"type:enum('access_control','surveillance','crowd_control','qrf','traffic','me','gideon','unit_head')"`
+	ReportType         string            `json:"report_type" gorm:"type:enum('access_control','surveillance','crowd_control','qrf','traffic','me','gideon','unit_head','transport')"`
 	Unit               string            `json:"unit"`
 	Type               string            `json:"type"`
 	Description        string            `json:"description"`
@@ -81,12 +82,12 @@ type Incident struct {
 	// EscalatedToQRF marks that a Unit Head deliberately pushed this incident
 	// into the shared QRF queue — QRFStatus alone can't signal that, since it
 	// defaults to "Pending" on every incident regardless of QRF involvement.
-	EscalatedToQRF bool `json:"escalated_to_qrf" gorm:"default:false"`
-	Operation          *operationsModel.Operations `gorm:"foreignKey:OperationId" json:"operation,omitempty"`
-	OperationId        *uint                       `json:"operation_id,omitempty"`
-	ReviewedBy         *userModel.Users            `gorm:"foreignKey:ReviewedById" json:"reviewed_by,omitempty"`
-	ReviewedById       *uint                       `json:"reviewed_by_id,omitempty"`
-	Remarks            string                      `json:"remarks"`
+	EscalatedToQRF bool                        `json:"escalated_to_qrf" gorm:"default:false"`
+	Operation      *operationsModel.Operations `gorm:"foreignKey:OperationId" json:"operation,omitempty"`
+	OperationId    *uint                       `json:"operation_id,omitempty"`
+	ReviewedBy     *userModel.Users            `gorm:"foreignKey:ReviewedById" json:"reviewed_by,omitempty"`
+	ReviewedById   *uint                       `json:"reviewed_by_id,omitempty"`
+	Remarks        string                      `json:"remarks"`
 }
 
 func (i *Incident) BeforeCreate(*gorm.DB) (err error) {
@@ -109,7 +110,8 @@ func (i Incident) Validate() error {
 			validation.In(
 				"", ReportTypeAccessControl, ReportTypeSurveillance, ReportTypeCrowdControl,
 				ReportTypeQRF, ReportTypeTraffic, ReportTypeME, ReportTypeGideon, ReportTypeUnitHead,
-			).Error("report_type must be one of: access_control, surveillance, crowd_control, qrf, traffic, me, gideon, unit_head"),
+				ReportTypeTransport,
+			).Error("report_type must be one of: access_control, surveillance, crowd_control, qrf, traffic, me, gideon, unit_head, transport"),
 		),
 		validation.Field(&i.Type, validation.Required.Error("incident type is required")),
 		validation.Field(&i.Description, validation.Required.Error("description is required")),
@@ -144,4 +146,10 @@ func (i Incident) Validate() error {
 func Init() {
 	var db = database.GetDB()
 	db.AutoMigrate(&Incident{})
+	// AutoMigrate doesn't widen an existing enum column's allowed values on
+	// its own, so newly-added ReportType categories (like "transport") need
+	// a forced ALTER on databases that already have this table.
+	if db.Migrator().HasColumn(&Incident{}, "ReportType") {
+		db.Migrator().AlterColumn(&Incident{}, "ReportType")
+	}
 }
