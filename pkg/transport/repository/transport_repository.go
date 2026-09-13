@@ -2,6 +2,7 @@ package repository
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/ksf-service/config/database"
@@ -1025,6 +1026,53 @@ func GetVehicleRequestsByRoute(routeID uint) ([]model.VehicleRequest, error) {
 		return nil, exception.HandleDBError(err)
 	}
 	return requests, nil
+}
+
+// FulfillVehicleRequestTx atomically validates every requested vehicle
+// exists, creates a VehicleAssignment for each, and marks the request
+// fulfilled — all in one transaction, so a bad vehicle ID partway through a
+// multi-vehicle request can't leave earlier vehicles assigned while the
+// request itself stays stuck at "pending" (which would let a dispatcher
+// re-fulfill it and double-assign those same vehicles).
+func FulfillVehicleRequestTx(requestId, routeId uint, vehicleIds []uint, dispatcherId uint) ([]model.TransportVehicle, error) {
+	db := database.GetDB()
+	var vehicles []model.TransportVehicle
+
+	err := db.Transaction(func(tx *gorm.DB) error {
+		for _, vehicleId := range vehicleIds {
+			var vehicle model.TransportVehicle
+			if err := tx.First(&vehicle, vehicleId).Error; err != nil {
+				return fmt.Errorf("vehicle %d not found", vehicleId)
+			}
+			vehicles = append(vehicles, vehicle)
+
+			assignment := &model.VehicleAssignment{
+				RouteID:    routeId,
+				VehicleID:  vehicleId,
+				AssignedBy: dispatcherId,
+				Status:     model.VEHICLE_STATUS_ASSIGNED,
+			}
+			if err := tx.Create(assignment).Error; err != nil {
+				return exception.HandleDBError(err)
+			}
+		}
+
+		now := time.Now()
+		updates := map[string]interface{}{
+			"status":          model.VEHICLE_REQUEST_FULFILLED,
+			"fulfilled_by":    dispatcherId,
+			"fulfilled_at":    &now,
+			"fulfilled_count": len(vehicleIds),
+		}
+		if err := tx.Model(&model.VehicleRequest{}).Where("id = ?", requestId).Updates(updates).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return vehicles, nil
 }
 
 // GetPendingVehicleRequests retrieves all pending vehicle requests (for dispatchers)

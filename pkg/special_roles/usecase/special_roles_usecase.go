@@ -1,9 +1,12 @@
 package usecase
 
 import (
+	"errors"
+
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/special_roles/model"
 	"github.com/ksf-service/utils/exception"
+	"gorm.io/gorm"
 )
 
 func CreateSpecialRoleAssignment(req model.CreateSpecialRoleAssignmentRequest, assignedById uint) (model.SpecialRoleAssignment, error) {
@@ -58,6 +61,12 @@ func EnsureOperationRosterEntry(userId uint, role model.SpecialRole, operationId
 	err := db.Where("user_id = ? AND operation_id = ? AND role = ?", userId, operationId, role).
 		First(&existing).Error
 	if err == nil {
+		// Already on record — nothing to do.
+		return
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		// A real DB error (not "no such row") — don't treat it as "not
+		// found" and risk creating a duplicate; just skip this attempt.
 		return
 	}
 	db.Create(&model.SpecialRoleAssignment{
