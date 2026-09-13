@@ -129,6 +129,7 @@ func resolveRecipientUserIds(item model.Broadcast) []uint {
 // "roadcastUseCase handles business logic
 func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadcast, error) {
 	item.Creator = &user
+	item.CreatorId = user.ID
 	db := database.GetDB()
 	//check that the unit id parsed exists
 	if item.UnitId != 0 {
@@ -177,7 +178,9 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 	// Preserve targets separately — GORM would otherwise try to save them before item.ID exists
 	targets := item.Targets
 	item.Targets = nil
-	db.Save(&item)
+	if err := db.Save(&item).Error; err != nil {
+		return model.Broadcast{}, exception.HandleDBError(err)
+	}
 
 	if len(targets) > 0 {
 		for i := range targets {
@@ -233,12 +236,20 @@ func GetBroadcast(user userModel.Users) ([]model.Broadcast, error) {
 		targetQuery = targetQuery.Or("role_name IN ?", roleNames)
 	}
 
-	// Everyone (legacy UnitId=0), legacy single-unit target, or any explicit
-	// BroadcastTarget row matching this user directly, their units, a role
-	// they hold, or (if they are a unit head) a unit-heads-only target for
-	// one of their units.
+	// A broadcast with no explicit Targets rows falls back to the legacy
+	// UnitId-based rule: UnitId=0 means everyone, UnitId=N means that unit.
+	// A broadcast WITH explicit Targets must match one of those targets —
+	// UnitId defaults to 0 whenever a broadcast is scoped purely by role/user
+	// Targets, so treating "unit_id = 0" as "everyone" regardless of Targets
+	// would leak every role-scoped broadcast to the entire system.
+	noTargetsQuery := db.Model(&model.Broadcast{}).
+		Select("broadcasts.id").
+		Joins("LEFT JOIN broadcast_targets ON broadcast_targets.broadcast_id = broadcasts.id").
+		Where("broadcast_targets.id IS NULL")
+
 	err := db.Preload(clause.Associations).
-		Where("unit_id = 0 OR unit_id IN ? OR id IN (?)", unit_ids, targetQuery).
+		Where(db.Where("unit_id = 0 OR unit_id IN ?", unit_ids).Where("id IN (?)", noTargetsQuery)).
+		Or("id IN (?)", targetQuery).
 		Find(&BroadCasts).Error
 	if err != nil {
 		return nil, exception.HandleDBError(err)
