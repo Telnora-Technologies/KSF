@@ -2951,7 +2951,11 @@ export const apiSlice = createApi({
           unit_name: report.unit_name,
           total_members: report.member_count,
           active_members: report.member_count,
-          total_shifts: report.members?.reduce((sum: number, m: any) => sum + (m.shifts_worked || 0), 0) || 0,
+          // shifts_worked is now real check-ins (backend fix); shifts_missed
+          // is assigned-but-never-checked-in — summing both gives the true
+          // total assigned, so completion is a real fraction instead of the
+          // same number divided by itself (which was always ~100%).
+          total_shifts: report.members?.reduce((sum: number, m: any) => sum + (m.shifts_worked || 0) + (m.shifts_missed || 0), 0) || 0,
           completed_shifts: report.members?.reduce((sum: number, m: any) => sum + (m.shifts_worked || 0), 0) || 0,
           attendance_rate: report.summary?.average_attendance_rate || 0,
           incidents_handled: report.summary?.total_incidents_reported || 0,

@@ -53,14 +53,26 @@ func GetUnitMemberPerformance(userID uint, startDate, endDate time.Time) (*perfo
 	if err != nil {
 		return nil, err
 	}
-	metrics.ShiftsWorked = len(shifts)
+	// ShiftsWorked/ShiftsMissed are based on whether the person actually
+	// checked in (Shift.CheckInTime), not just whether a shift was assigned
+	// to them — "worked" previously meant "assigned," so someone who never
+	// checked in for any shift still scored 100% here.
+	shiftsWorked := 0
+	for _, s := range shifts {
+		if s.CheckInTime != nil {
+			shiftsWorked++
+		}
+	}
+	metrics.ShiftsWorked = shiftsWorked
+	metrics.ShiftsMissed = len(shifts) - shiftsWorked
 
 	// Calculate average response time from incidents
 	avgResponseTime := calculateAverageResponseTime(incidentsReported)
 	metrics.AverageResponseTime = avgResponseTime
 
-	// Calculate attendance rate based on shifts
-	attendanceRate := calculateAttendanceRate(shifts, startDate, endDate)
+	// Calculate attendance rate based on actual check-ins, not just how many
+	// shifts were assigned (see calculateAttendanceRate).
+	attendanceRate := calculateAttendanceRate(shifts)
 	metrics.AttendanceRate = attendanceRate
 
 	// Set last activity
@@ -238,30 +250,25 @@ func calculateAverageResponseTime(incidents []incidentModel.Incident) float64 {
 	return totalMinutes / float64(resolvedCount)
 }
 
-func calculateAttendanceRate(shifts []shiftsModel.Shift, startDate, endDate time.Time) float64 {
+// calculateAttendanceRate measures real check-in compliance: what fraction
+// of assigned shifts the person actually checked into (Shift.CheckInTime
+// set), not merely how many shifts were assigned to them versus a guessed
+// "1 shift per day" expectation — that older calculation couldn't tell
+// "assigned but never checked in" from "assigned and attended," so someone
+// who skipped every shift still showed 100% attendance.
+func calculateAttendanceRate(shifts []shiftsModel.Shift) float64 {
 	if len(shifts) == 0 {
 		return 0
 	}
 
-	// Calculate expected shifts based on date range
-	if startDate.IsZero() || endDate.IsZero() {
-		return 0
+	checkedIn := 0
+	for _, s := range shifts {
+		if s.CheckInTime != nil {
+			checkedIn++
+		}
 	}
 
-	daysDiff := int(endDate.Sub(startDate).Hours() / 24)
-	if daysDiff == 0 {
-		daysDiff = 1
-	}
-
-	// Assume 1 shift per day as baseline
-	expectedShifts := daysDiff
-	actualShifts := len(shifts)
-
-	if actualShifts > expectedShifts {
-		actualShifts = expectedShifts
-	}
-
-	return (float64(actualShifts) / float64(expectedShifts)) * 100
+	return (float64(checkedIn) / float64(len(shifts))) * 100
 }
 
 func calculatePerformanceScore(metrics *performanceModel.PerformanceMetrics) float64 {
