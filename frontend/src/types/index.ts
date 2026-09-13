@@ -449,6 +449,25 @@ export type QRFStatus = 'Pending' | 'Accepted' | 'EnRoute' | 'OnScene' | 'Comple
 export type ResolutionType = 'Resolved' | 'Transferred' | 'False Alarm' | '';
 
 // --- Incident Reporting ---
+export interface ZoneTrend {
+  region: string;
+  current_week_count: number;
+  previous_week_count: number;
+  total_last_14_days: number;
+}
+
+export interface RepeatSubject {
+  subject_type: 'person' | 'vehicle';
+  subject: string;
+  count: number;
+  incident_ids: number[];
+}
+
+export interface RecurringRiskReport {
+  rising_zones: ZoneTrend[];
+  repeat_subjects: RepeatSubject[];
+}
+
 export interface Incident {
   id: number;
   incident_code: string;

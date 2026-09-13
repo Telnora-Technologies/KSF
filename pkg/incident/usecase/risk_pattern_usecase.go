@@ -1,0 +1,165 @@
+package usecase
+
+import (
+	"time"
+
+	"github.com/ksf-service/config/database"
+	"github.com/ksf-service/pkg/incident/model"
+	"github.com/ksf-service/utils/exception"
+)
+
+// risingZoneMinIncidents/risingZoneMultiplier define a "rising hotspot": a
+// zone needs at least this many incidents in the trailing week to be worth
+// flagging at all, AND at least double its prior week's count — a small
+// absolute bump (e.g. 1 -> 2) isn't a meaningful trend, just noise.
+const (
+	risingZoneMinIncidents = 3
+	risingZoneMultiplier   = 2.0
+	repeatSubjectWindow    = 30 * 24 * time.Hour
+	repeatSubjectMinCount  = 3
+)
+
+// ZoneTrend flags a location whose incident count is climbing week over
+// week, not just a snapshot total (which is all the existing Analytics
+// zone-frequency chart shows).
+type ZoneTrend struct {
+	Region        string `json:"region"`
+	CurrentWeek   int    `json:"current_week_count"`
+	PreviousWeek  int    `json:"previous_week_count"`
+	IncidentCount int    `json:"total_last_14_days"`
+}
+
+// RepeatSubject flags a person or vehicle that keeps showing up across
+// separate incidents within the trailing window — a pattern a human
+// reviewer would otherwise have to notice by memory alone.
+type RepeatSubject struct {
+	SubjectType string `json:"subject_type"` // "person" or "vehicle"
+	Subject     string `json:"subject"`      // suspect name or plate number
+	Count       int    `json:"count"`
+	IncidentIDs []int  `json:"incident_ids"`
+}
+
+// RecurringRiskReport is the combined view M&E/Admin use to see patterns
+// that a single incident, or a plain totals snapshot, can't reveal on its
+// own — deliberately a read-only report, not something that changes any
+// other record (see GetRecurringRiskPatterns doc comment for why).
+type RecurringRiskReport struct {
+	RisingZones    []ZoneTrend     `json:"rising_zones"`
+	RepeatSubjects []RepeatSubject `json:"repeat_subjects"`
+}
+
+// GetRecurringRiskPatterns computes recurring-risk signals from real
+// incident history — the capability that was completely missing before:
+// nothing else in this codebase looks backward across time to flag "this
+// keeps happening." Two independent signals:
+//
+//  1. Rising zones: a location whose incident count this week is at least
+//     risingZoneMultiplier times last week's, with a minimum floor so a
+//     1-incident zone doesn't get flagged for going to 2.
+//  2. Repeat subjects: the same named person or vehicle plate appearing
+//     across repeatSubjectMinCount+ separate incidents in the trailing
+//     repeatSubjectWindow.
+//
+// Deliberately read-only and human-facing only — it does NOT auto-create
+// Blacklist entries or fire alerts on its own. Auto-blacklisting a real
+// person from an algorithm with no review is a real harm risk (false
+// positives, no appeal), so a repeat subject is only ever a suggestion for
+// a human to review, never an automatic action.
+func GetRecurringRiskPatterns() (RecurringRiskReport, error) {
+	db := database.GetDB()
+	now := time.Now()
+
+	report := RecurringRiskReport{
+		RisingZones:    []ZoneTrend{},
+		RepeatSubjects: []RepeatSubject{},
+	}
+
+	// ---- Rising zones: trailing 14 days, split into two 7-day buckets ----
+	var recentIncidents []model.Incident
+	fourteenDaysAgo := now.Add(-14 * 24 * time.Hour)
+	if err := db.Preload("IncidentLocation").
+		Where("created_at >= ?", fourteenDaysAgo).
+		Find(&recentIncidents).Error; err != nil {
+		return report, exception.HandleDBError(err)
+	}
+
+	sevenDaysAgo := now.Add(-7 * 24 * time.Hour)
+	type zoneCounts struct {
+		current, previous, total int
+	}
+	byZone := map[string]*zoneCounts{}
+	for _, inc := range recentIncidents {
+		if inc.IncidentLocation == nil || inc.IncidentLocation.Region == "" {
+			continue
+		}
+		region := inc.IncidentLocation.Region
+		if _, ok := byZone[region]; !ok {
+			byZone[region] = &zoneCounts{}
+		}
+		byZone[region].total++
+		if inc.CreatedAt.After(sevenDaysAgo) {
+			byZone[region].current++
+		} else {
+			byZone[region].previous++
+		}
+	}
+
+	for region, counts := range byZone {
+		if counts.current < risingZoneMinIncidents {
+			continue
+		}
+		// Guard against dividing by zero: a brand-new hotspot with 0 prior
+		// incidents is exactly the kind of thing worth flagging too, not an
+		// edge case to skip.
+		isRising := counts.previous == 0 || float64(counts.current) >= float64(counts.previous)*risingZoneMultiplier
+		if !isRising {
+			continue
+		}
+		report.RisingZones = append(report.RisingZones, ZoneTrend{
+			Region:        region,
+			CurrentWeek:   counts.current,
+			PreviousWeek:  counts.previous,
+			IncidentCount: counts.total,
+		})
+	}
+
+	// ---- Repeat subjects: trailing 30 days, grouped by named suspect or plate ----
+	var windowIncidents []model.Incident
+	windowStart := now.Add(-repeatSubjectWindow)
+	if err := db.Where("created_at >= ?", windowStart).Find(&windowIncidents).Error; err != nil {
+		return report, exception.HandleDBError(err)
+	}
+
+	type subjectHits struct {
+		subjectType string
+		ids         []int
+	}
+	bySubject := map[string]*subjectHits{}
+	addHit := func(key, subjectType string, incidentID int) {
+		if key == "" {
+			return
+		}
+		if _, ok := bySubject[key]; !ok {
+			bySubject[key] = &subjectHits{subjectType: subjectType}
+		}
+		bySubject[key].ids = append(bySubject[key].ids, incidentID)
+	}
+	for _, inc := range windowIncidents {
+		addHit(inc.SuspectName, "person", inc.ID)
+		addHit(inc.VehiclePlate, "vehicle", inc.ID)
+	}
+
+	for subject, hits := range bySubject {
+		if len(hits.ids) < repeatSubjectMinCount {
+			continue
+		}
+		report.RepeatSubjects = append(report.RepeatSubjects, RepeatSubject{
+			SubjectType: hits.subjectType,
+			Subject:     subject,
+			Count:       len(hits.ids),
+			IncidentIDs: hits.ids,
+		})
+	}
+
+	return report, nil
+}

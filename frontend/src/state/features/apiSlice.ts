@@ -25,6 +25,7 @@ import {
   CreateTrainingMaterialRequest,
   AuditLog,
   Incident,
+  RecurringRiskReport,
   CreateIncidentPayload,
   CloseIncidentPayload,
   UpdateIncidentStatusPayload,
@@ -1882,6 +1883,15 @@ export const apiSlice = createApi({
           : [{ type: 'Incident', id: 'LIST' }],
     }),
 
+    // Recurring risk patterns — rising zones and repeat person/vehicle
+    // subjects computed from real incident history (Admin/Gideon/M&E only).
+    getRecurringRiskPatterns: builder.query<RecurringRiskReport, void>({
+      query: () => 'incident/risk-patterns',
+      transformResponse: (response: { data: RecurringRiskReport }) =>
+        response.data || { rising_zones: [], repeat_subjects: [] },
+      providesTags: ['Incident'],
+    }),
+
     // Reports a specific user personally submitted (filtered by creator_id
     // server-side) — distinct from getIncidents, which returns everything
     // assigned to the caller's role.
@@ -3226,6 +3236,7 @@ export const {
   // Incidents
   useReportIncidentMutation,
   useGetIncidentsQuery,
+  useGetRecurringRiskPatternsQuery,
   useGetIncidentsByUserQuery,
   useGetAssignedIncidentsQuery,
   useGetIncidentsByUnitQuery,

@@ -353,3 +353,15 @@ func ReassignIncident(w http.ResponseWriter, r *http.Request) {
 	}
 	req.SendSuccessResponse(w, true, inc, "Incident reassigned", 200)
 }
+
+// GetRecurringRiskPatterns returns rising-incident zones and repeat
+// person/vehicle subjects computed from real incident history — the
+// pattern-detection view M&E/Admin use for risk assessment.
+func GetRecurringRiskPatterns(w http.ResponseWriter, r *http.Request) {
+	report, err := usecase.GetRecurringRiskPatterns()
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, report, "Recurring risk patterns retrieved successfully", http.StatusOK)
+}
