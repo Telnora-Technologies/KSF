@@ -1,0 +1,165 @@
+import React from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../../state/store';
+import { useAppTheme } from '../../../theme/useAppTheme';
+import { Shift } from '../../../types';
+import {
+  useGetShiftsByUserQuery,
+  useStartShiftMutation,
+  useEndShiftMutation,
+} from '../../../state/features/apiSlice';
+
+// Every role that gets shifts assigned by a Unit Head shares this same
+// check-in mechanism (see TeamMemberDashboardScreen, the original
+// implementation this was extracted from): a Shift row always has a single
+// assigned_personnel_id, so multiple people holding the same specialized
+// role never share or contend over one shift — each gets their own row and
+// checks into it independently. This component just needs the logged-in
+// user's own ID to find their own current/next shift.
+export const ShiftCheckInCard: React.FC = () => {
+  const theme = useAppTheme();
+  const styles = createStyles(theme);
+  const { user } = useSelector((state: RootState) => state.auth);
+
+  const { data: userShifts, isLoading } = useGetShiftsByUserQuery(parseInt(user?.id || '0'));
+  const [startShift, { isLoading: isStartingShift }] = useStartShiftMutation();
+  const [endShift, { isLoading: isEndingShift }] = useEndShiftMutation();
+
+  const activeShift = userShifts?.find((shift: Shift) => shift.status === 'Active');
+  const scheduledNowShift = userShifts?.find((shift: Shift) => {
+    if (shift.status === 'Completed' || shift.status === 'Cancelled') return false;
+    const now = new Date();
+    return new Date(shift.start_time) <= now && new Date(shift.end_time) >= now;
+  });
+  const currentShift = activeShift || scheduledNowShift;
+
+  const nextShift = userShifts?.filter((shift: Shift) => new Date(shift.start_time) > new Date())
+    .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime())[0];
+
+  const handleStartShift = async () => {
+    if (!currentShift) return;
+    try {
+      await startShift(currentShift.id).unwrap();
+      Alert.alert('Shift Started', "You're now marked On Duty.");
+    } catch (error: any) {
+      Alert.alert('Error', error?.data?.message || 'Failed to start shift.');
+    }
+  };
+
+  const handleEndShift = async () => {
+    if (!currentShift) return;
+    Alert.alert('End Shift', 'Are you sure you want to end your shift?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'End Shift',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await endShift(currentShift.id).unwrap();
+            Alert.alert('Shift Ended', 'You are now marked Off Duty.');
+          } catch (error: any) {
+            Alert.alert('Error', error?.data?.message || 'Failed to end shift.');
+          }
+        },
+      },
+    ]);
+  };
+
+  if (isLoading) {
+    return (
+      <View style={[styles.card, styles.loadingCard]}>
+        <ActivityIndicator color={theme.colors.primary} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.header}>
+        <Text style={styles.title}>{currentShift ? 'Current Deployment' : 'Off Duty'}</Text>
+        <View style={[styles.badge, { backgroundColor: currentShift?.status === 'Active' ? '#DCFCE7' : '#F3F4F6' }]}>
+          <Text style={[styles.badgeText, { color: currentShift?.status === 'Active' ? '#166534' : '#6B7280' }]}>
+            {currentShift?.status === 'Active' ? 'On Duty' : currentShift ? 'Awaiting Check-In' : 'Standby'}
+          </Text>
+        </View>
+      </View>
+
+      {currentShift && (
+        <View style={styles.detailsBox}>
+          <View style={styles.detailRow}>
+            <Ionicons name="location-outline" size={18} color={theme.colors.textSecondary} />
+            <Text style={styles.detailText}>{currentShift.duty_location || currentShift.special_duty_tag || 'Duty Post'}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Ionicons name="time-outline" size={18} color={theme.colors.textSecondary} />
+            <Text style={styles.detailText}>
+              {new Date(currentShift.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} -
+              {new Date(currentShift.end_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </Text>
+          </View>
+          {currentShift.is_late_check_in && (
+            <View style={styles.detailRow}>
+              <Ionicons name="alert-circle-outline" size={18} color="#D97706" />
+              <Text style={[styles.detailText, { color: '#D97706' }]}>Checked in late</Text>
+            </View>
+          )}
+        </View>
+      )}
+
+      {!currentShift && nextShift && (
+        <View style={styles.upcomingBox}>
+          <Text style={styles.upcomingTitle}>UPCOMING NEXT</Text>
+          <View style={styles.upcomingContent}>
+            <Ionicons name="calendar-outline" size={16} color={theme.colors.primary} />
+            <Text style={styles.upcomingText}>
+              {new Date(nextShift.start_time).toLocaleDateString()} @ {new Date(nextShift.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </Text>
+          </View>
+        </View>
+      )}
+
+      {!currentShift && !nextShift && (
+        <Text style={styles.noShiftText}>No shift assigned right now.</Text>
+      )}
+
+      {currentShift?.status === 'Active' ? (
+        <TouchableOpacity
+          style={[styles.confirmButton, { backgroundColor: '#DC2626' }, isEndingShift && { opacity: 0.6 }]}
+          onPress={handleEndShift}
+          disabled={isEndingShift}
+        >
+          {isEndingShift ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.confirmButtonText}>End Shift</Text>}
+        </TouchableOpacity>
+      ) : currentShift ? (
+        <TouchableOpacity
+          style={[styles.confirmButton, { backgroundColor: '#16A34A' }, isStartingShift && { opacity: 0.6 }]}
+          onPress={handleStartShift}
+          disabled={isStartingShift}
+        >
+          {isStartingShift ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.confirmButtonText}>Start Shift</Text>}
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+};
+
+const createStyles = (theme: any) => StyleSheet.create({
+  card: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 20, marginHorizontal: 20, marginBottom: 24, borderWidth: 1, borderColor: theme.colors.border },
+  loadingCard: { alignItems: 'center', justifyContent: 'center', minHeight: 80 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  title: { fontSize: 18, fontWeight: '800', color: theme.colors.text },
+  badge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20 },
+  badgeText: { fontWeight: 'bold', fontSize: 10, textTransform: 'uppercase' },
+  detailsBox: { gap: 12, marginBottom: 20 },
+  detailRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  detailText: { fontSize: 14, color: theme.colors.text, fontWeight: '600' },
+  upcomingBox: { backgroundColor: theme.colors.background, padding: 12, borderRadius: 10, marginBottom: 20, borderLeftWidth: 4, borderLeftColor: theme.colors.primary },
+  upcomingTitle: { fontSize: 10, fontWeight: '900', color: theme.colors.textSecondary, marginBottom: 4 },
+  upcomingContent: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  upcomingText: { fontSize: 13, fontWeight: '700', color: theme.colors.text },
+  noShiftText: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 4 },
+  confirmButton: { backgroundColor: theme.colors.primary, height: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  confirmButtonText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 16 },
+});

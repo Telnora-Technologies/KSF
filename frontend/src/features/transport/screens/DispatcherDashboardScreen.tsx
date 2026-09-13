@@ -40,6 +40,7 @@ import { AppHeader } from '../../shared/components/AppHeader'
 import { DashboardSection } from '../../shared/components/DashboardSection'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { StatusBadge } from '../../shared/components/StatusBadge'
+import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard'
 
 type QueueItem =
   | {
@@ -480,6 +481,8 @@ const DispatcherDashboardScreen = () => {
         notificationCount={visibleBroadcasts.length}
         userAvatar={user?.avatar}
       />
+
+      <ShiftCheckInCard />
 
       <DashboardSection
         title={`Action Queue (${queueItems.length})`}

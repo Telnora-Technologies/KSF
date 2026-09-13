@@ -30,6 +30,7 @@ import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ActionRow } from '../../shared/components/ActionRow';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
 
 const CoordinatorDashboardScreen = () => {
   const theme = useAppTheme();
@@ -136,6 +137,8 @@ const CoordinatorDashboardScreen = () => {
         notificationCount={broadcastCount} 
         userAvatar={user?.avatar} 
       />
+
+      <ShiftCheckInCard />
 
       {assignedRoute && (
         <View style={styles.primaryActionContainer}>

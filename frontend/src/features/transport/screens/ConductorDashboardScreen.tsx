@@ -24,6 +24,7 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { DashboardSection } from '../../shared/components/DashboardSection'
 import { StatusBadge } from '../../shared/components/StatusBadge'
+import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard'
 
 const STATUS_FLOW: VehicleStatus[] = [
   'assigned',
@@ -107,6 +108,8 @@ const ConductorDashboardScreen = () => {
       scrollViewProps={{ refreshControl: <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> }}
     >
       <AppHeader title="My Vehicle" notificationCount={broadcastCount} userAvatar={user?.avatar} />
+
+      <ShiftCheckInCard />
 
       <DashboardSection title="Assigned Vehicles">
         {isLoading ? (
