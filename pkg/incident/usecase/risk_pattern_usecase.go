@@ -76,21 +76,29 @@ func GetRecurringRiskPatterns() (RecurringRiskReport, error) {
 		RepeatSubjects: []RepeatSubject{},
 	}
 
-	// ---- Rising zones: trailing 14 days, split into two 7-day buckets ----
-	var recentIncidents []model.Incident
-	fourteenDaysAgo := now.Add(-14 * 24 * time.Hour)
+	// Both signals below only need creator-independent fields going back at
+	// most repeatSubjectWindow (30 days), which comfortably covers the
+	// 14-day rising-zone window too. Fetching that range once and slicing it
+	// in memory avoids scanning the incidents table twice on every call.
+	var windowIncidents []model.Incident
+	windowStart := now.Add(-repeatSubjectWindow)
 	if err := db.Preload("IncidentLocation").
-		Where("created_at >= ?", fourteenDaysAgo).
-		Find(&recentIncidents).Error; err != nil {
+		Where("created_at >= ?", windowStart).
+		Find(&windowIncidents).Error; err != nil {
 		return report, exception.HandleDBError(err)
 	}
 
+	// ---- Rising zones: trailing 14 days, split into two 7-day buckets ----
+	fourteenDaysAgo := now.Add(-14 * 24 * time.Hour)
 	sevenDaysAgo := now.Add(-7 * 24 * time.Hour)
 	type zoneCounts struct {
 		current, previous, total int
 	}
 	byZone := map[string]*zoneCounts{}
-	for _, inc := range recentIncidents {
+	for _, inc := range windowIncidents {
+		if inc.CreatedAt.Before(fourteenDaysAgo) {
+			continue
+		}
 		if inc.IncidentLocation == nil || inc.IncidentLocation.Region == "" {
 			continue
 		}
@@ -125,13 +133,7 @@ func GetRecurringRiskPatterns() (RecurringRiskReport, error) {
 		})
 	}
 
-	// ---- Repeat subjects: trailing 30 days, grouped by named suspect or plate ----
-	var windowIncidents []model.Incident
-	windowStart := now.Add(-repeatSubjectWindow)
-	if err := db.Where("created_at >= ?", windowStart).Find(&windowIncidents).Error; err != nil {
-		return report, exception.HandleDBError(err)
-	}
-
+	// ---- Repeat subjects: same 30-day window, grouped by named suspect or plate ----
 	type subjectHits struct {
 		subjectType string
 		label       string
