@@ -11,7 +11,9 @@ import {
   ActivityIndicator
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useReportIncidentMutation } from '../../../state/features/apiSlice';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../../state/store';
+import { useReportIncidentMutation, useCreateBroadcastMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
 import { router } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
@@ -64,12 +66,21 @@ const EscalationLevelRow = ({ level, isSelected, onPress, styles }: { level: any
 const TagIncidentScreen = () => {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const { user } = useSelector((state: RootState) => state.auth);
   const [selectedIncidentType, setSelectedIncidentType] = useState('Suspicious Behavior');
   const [description, setDescription] = useState('');
   const [escalationLevel, setEscalationLevel] = useState(3);
   const [location, setLocation] = useState('');
+  // Reporting officer details — name defaults from the logged-in account
+  // (the authoritative source of who filed it), editable so they can
+  // correct it or add a rank/badge number.
+  const [officerName, setOfficerName] = useState(
+      (user && `${user.firstname || ''} ${user.lastname || ''}`.trim()) || user?.name || ''
+  );
+  const [officerContact, setOfficerContact] = useState('');
 
   const [reportIncident, { isLoading: isSubmitting }] = useReportIncidentMutation();
+  const [createBroadcast] = useCreateBroadcastMutation();
 
   const incidentTypes = [
     {
@@ -110,6 +121,14 @@ const TagIncidentScreen = () => {
       3: 'critical',
   };
 
+  // Who actually gets notified at each level — matches the labels shown
+  // above (Level 1: Gideon, Level 2: Admin, Level 3: QRF & Admin).
+  const targetsByEscalationLevel: Record<number, BroadcastTargetPayload[]> = {
+      1: [{ role_name: 'gideon' }],
+      2: [{ role_name: 'admin' }],
+      3: [{ role_name: 'quick_response' }, { role_name: 'admin' }],
+  };
+
   const handleSubmit = async () => {
       if (!description.trim()) {
           Alert.alert('Error', 'Please enter a description');
@@ -119,6 +138,14 @@ const TagIncidentScreen = () => {
           Alert.alert('Error', 'Please enter the location of the incident');
           return;
       }
+      if (!officerName.trim()) {
+          Alert.alert('Error', 'Please enter the reporting officer name');
+          return;
+      }
+
+      const severity = severityByEscalationLevel[escalationLevel] || 'critical';
+      const targets = targetsByEscalationLevel[escalationLevel] || [];
+      const levelInfo = escalationLevels.find(l => l.id === escalationLevel);
 
       try {
           await reportIncident({
@@ -127,15 +154,26 @@ const TagIncidentScreen = () => {
                   report_type: 'surveillance',
                   type: selectedIncidentType,
                   description: description,
-                  severity: severityByEscalationLevel[escalationLevel] || 'critical',
+                  severity,
                   incident_location: {
                       address: location,
                       region: 'External Observation',
                   },
                   media_urls: '',
+                  notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`,
               },
           }).unwrap();
-          Alert.alert('Success', 'Incident reported successfully', [
+
+          if (targets.length > 0) {
+              await createBroadcast({
+                  title: `Surveillance: ${selectedIncidentType}`,
+                  type: severity === 'critical' ? 'emergency' : 'text',
+                  message: `A surveillance report (${selectedIncidentType}, ${severity} severity) was logged at ${location}: ${description}`,
+                  targets,
+              }).unwrap();
+          }
+
+          Alert.alert('Success', `Incident reported successfully${levelInfo ? ` — ${levelInfo.subtitle}` : ''}`, [
               { text: 'OK', onPress: () => {
                   router.back();
               }}
@@ -206,6 +244,27 @@ const TagIncidentScreen = () => {
               multiline
               numberOfLines={4}
               textAlignVertical="top"
+            />
+          </View>
+
+          {/* Reporting Officer */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>Reporting Officer *</Text>
+            <TextInput
+              style={styles.locationInput}
+              value={officerName}
+              onChangeText={setOfficerName}
+              placeholder="Officer name"
+              placeholderTextColor="#7F8C8D"
+            />
+            <View style={{ height: 12 }} />
+            <TextInput
+              style={styles.locationInput}
+              value={officerContact}
+              onChangeText={setOfficerContact}
+              placeholder="Contact number (optional)"
+              placeholderTextColor="#7F8C8D"
+              keyboardType="phone-pad"
             />
           </View>
 

@@ -69,6 +69,7 @@ const IncidentHistoryScreen = () => {
     const { data: incidentsData, isLoading, refetch } = useGetIncidentsQuery();
     const selectedRole = useSelector((state: RootState) => state.auth.selectedRole);
     const isTrafficUnit = selectedRole === 'traffic_unit';
+    const isSurveillance = selectedRole === 'surveillance';
 
     const [searchQuery, setSearchQuery] = useState('');
     const [filterSeverity, setFilterSeverity] = useState<string | null>(null);
@@ -77,7 +78,8 @@ const IncidentHistoryScreen = () => {
         if (!incidentsData) return [];
         const lowerSearch = searchQuery.toLowerCase();
         return incidentsData.filter(inc => {
-            const unitMatch = !isTrafficUnit || inc.report_type === 'traffic';
+            const unitMatch = (!isTrafficUnit || inc.report_type === 'traffic')
+                && (!isSurveillance || inc.report_type === 'surveillance');
             const severityMatch = !filterSeverity || inc.severity === filterSeverity;
             const searchMatch = !lowerSearch ||
                 inc.incident_code.toLowerCase().includes(lowerSearch) ||
@@ -85,14 +87,16 @@ const IncidentHistoryScreen = () => {
                 inc.description.toLowerCase().includes(lowerSearch);
             return unitMatch && severityMatch && searchMatch;
         });
-    }, [incidentsData, searchQuery, filterSeverity, isTrafficUnit]);
+    }, [incidentsData, searchQuery, filterSeverity, isTrafficUnit, isSurveillance]);
+
+    const subtitle = isTrafficUnit ? "Traffic Reports" : isSurveillance ? "Surveillance Reports" : "Full Force Audit";
 
     return (
-        <ScreenContainer 
-            edges={['top']} 
+        <ScreenContainer
+            edges={['top']}
             scrollViewProps={{ refreshControl: <RefreshControl refreshing={isLoading} onRefresh={refetch} /> }}
         >
-            <AppHeader title="Incident History" subtitle={isTrafficUnit ? "Traffic Reports" : "Full Force Audit"} icon="warning" showBackButton />
+            <AppHeader title="Incident History" subtitle={subtitle} icon="warning" showBackButton />
 
             <View style={styles.searchSection}>
                 <View style={styles.searchBar}>
