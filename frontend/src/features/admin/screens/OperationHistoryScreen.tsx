@@ -6,8 +6,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useSelector } from 'react-redux';
 import type { Operation } from '../../../types';
 import { useGetOperationsQuery } from '../../../state/features/apiSlice';
+import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
@@ -29,8 +31,8 @@ const FilterPill = ({
 };
 
 const HistoryCard = ({
-  op, theme, onViewSummary,
-}: { op: Operation; theme: AppTheme; onViewSummary: (op: Operation) => void }) => {
+  op, theme, onViewSummary, canAssignGideon,
+}: { op: Operation; theme: AppTheme; onViewSummary: (op: Operation) => void; canAssignGideon: boolean }) => {
   const s = useMemo(() => createStyles(theme), [theme]);
   const isActive = op.status === 'Active';
   const statusColor = isActive ? theme.colors.success : theme.colors.warning;
@@ -97,7 +99,15 @@ const HistoryCard = ({
               {op.event_summary ? 'View Summary' : 'Add Summary'}
             </Text>
           </TouchableOpacity>
-          {op.gideon === 'Not Assigned' && (
+          <TouchableOpacity
+            style={s.viewSummaryBtn}
+            onPress={() => router.push({ pathname: '/(app)/operationRoster' as any, params: { opId: op.id, opTitle: op.title } })}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="people-outline" size={14} color={theme.colors.primary} />
+            <Text style={s.viewSummaryText}>Roster</Text>
+          </TouchableOpacity>
+          {canAssignGideon && op.gideon === 'Not Assigned' && (
             <TouchableOpacity
               style={s.assignBtn}
               onPress={() => router.push('/(app)/assignGideon')}
@@ -118,6 +128,8 @@ export default function OperationHistoryScreen() {
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const { data: operations = [], isLoading: loading, refetch: load } = useGetOperationsQuery();
+  const { selectedRole } = useSelector((state: RootState) => state.auth);
+  const canAssignGideon = selectedRole === 'admin';
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterValue>('all');
 
@@ -225,7 +237,7 @@ export default function OperationHistoryScreen() {
         >
           <Text style={styles.resultCount}>{filtered.length} result{filtered.length !== 1 ? 's' : ''}</Text>
           {filtered.map(op => (
-            <HistoryCard key={op.id} op={op} theme={theme} onViewSummary={handleViewSummary} />
+            <HistoryCard key={op.id} op={op} theme={theme} onViewSummary={handleViewSummary} canAssignGideon={canAssignGideon} />
           ))}
         </ScrollView>
       )}
