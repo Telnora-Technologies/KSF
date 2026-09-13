@@ -1,6 +1,8 @@
 package usecase
 
 import (
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/ksf-service/config/database"
@@ -132,30 +134,48 @@ func GetRecurringRiskPatterns() (RecurringRiskReport, error) {
 
 	type subjectHits struct {
 		subjectType string
+		label       string
 		ids         []int
 	}
 	bySubject := map[string]*subjectHits{}
-	addHit := func(key, subjectType string, incidentID int) {
+	// addHit keys by a synthetic, type-prefixed key rather than the raw
+	// subject string — this does two things a plain string key couldn't:
+	// (1) keeps a person and a vehicle from merging into one entry just
+	// because they happen to share the same literal value (e.g. both left
+	// as "N/A"), and (2) lets a suspect ID take priority over their name, so
+	// "John Smith"/"john smith"/a typo on the same real person (same
+	// SuspectID) still count as one repeat offender instead of three that
+	// each individually stay under the threshold.
+	addHit := func(key, label, subjectType string, incidentID int) {
 		if key == "" {
 			return
 		}
 		if _, ok := bySubject[key]; !ok {
-			bySubject[key] = &subjectHits{subjectType: subjectType}
+			bySubject[key] = &subjectHits{subjectType: subjectType, label: label}
 		}
 		bySubject[key].ids = append(bySubject[key].ids, incidentID)
 	}
 	for _, inc := range windowIncidents {
-		addHit(inc.SuspectName, "person", inc.ID)
-		addHit(inc.VehiclePlate, "vehicle", inc.ID)
+		switch {
+		case inc.SuspectID != nil:
+			addHit(fmt.Sprintf("person-id:%d", *inc.SuspectID), inc.SuspectName, "person", inc.ID)
+		case strings.TrimSpace(inc.SuspectName) != "":
+			normalized := strings.ToLower(strings.TrimSpace(inc.SuspectName))
+			addHit("person-name:"+normalized, inc.SuspectName, "person", inc.ID)
+		}
+		if plate := strings.TrimSpace(inc.VehiclePlate); plate != "" {
+			normalized := strings.ToUpper(plate)
+			addHit("vehicle:"+normalized, inc.VehiclePlate, "vehicle", inc.ID)
+		}
 	}
 
-	for subject, hits := range bySubject {
+	for _, hits := range bySubject {
 		if len(hits.ids) < repeatSubjectMinCount {
 			continue
 		}
 		report.RepeatSubjects = append(report.RepeatSubjects, RepeatSubject{
 			SubjectType: hits.subjectType,
-			Subject:     subject,
+			Subject:     hits.label,
 			Count:       len(hits.ids),
 			IncidentIDs: hits.ids,
 		})

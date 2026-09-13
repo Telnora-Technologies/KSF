@@ -53,26 +53,39 @@ func GetUnitMemberPerformance(userID uint, startDate, endDate time.Time) (*perfo
 	if err != nil {
 		return nil, err
 	}
+	// Only count shifts that have actually started — getShiftsByUser applies
+	// no date filter at all when the caller passes zero dates (which the
+	// Analytics/Compliance screens do), so without this a shift scheduled
+	// for next week would already show CheckInTime == nil and get counted
+	// as "missed" before it was ever due.
+	now := time.Now()
+	dueShifts := make([]shiftsModel.Shift, 0, len(shifts))
+	for _, s := range shifts {
+		if !s.StartTime.After(now) {
+			dueShifts = append(dueShifts, s)
+		}
+	}
 	// ShiftsWorked/ShiftsMissed are based on whether the person actually
 	// checked in (Shift.CheckInTime), not just whether a shift was assigned
 	// to them — "worked" previously meant "assigned," so someone who never
 	// checked in for any shift still scored 100% here.
 	shiftsWorked := 0
-	for _, s := range shifts {
+	for _, s := range dueShifts {
 		if s.CheckInTime != nil {
 			shiftsWorked++
 		}
 	}
 	metrics.ShiftsWorked = shiftsWorked
-	metrics.ShiftsMissed = len(shifts) - shiftsWorked
+	metrics.ShiftsMissed = len(dueShifts) - shiftsWorked
 
 	// Calculate average response time from incidents
 	avgResponseTime := calculateAverageResponseTime(incidentsReported)
 	metrics.AverageResponseTime = avgResponseTime
 
 	// Calculate attendance rate based on actual check-ins, not just how many
-	// shifts were assigned (see calculateAttendanceRate).
-	attendanceRate := calculateAttendanceRate(shifts)
+	// shifts were assigned (see calculateAttendanceRate). Uses dueShifts so
+	// upcoming shifts don't drag the rate down before they're due.
+	attendanceRate := calculateAttendanceRate(dueShifts)
 	metrics.AttendanceRate = attendanceRate
 
 	// Set last activity
