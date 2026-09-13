@@ -13,10 +13,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
-import { 
-    useGetBroadcastsQuery, 
-    useGetIncidentsQuery, 
+import {
+    useGetBroadcastsQuery,
+    useGetIncidentsQuery,
     useGetAllUnitsPerformanceQuery,
+    useGetRecurringRiskPatternsQuery,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
@@ -34,6 +35,7 @@ const MEAnalyticsScreen = () => {
     const { data: broadcasts } = useGetBroadcastsQuery();
     const { data: incidents } = useGetIncidentsQuery();
     const { data: perf } = useGetAllUnitsPerformanceQuery();
+    const { data: riskPatterns, isLoading: riskLoading } = useGetRecurringRiskPatternsQuery();
 
     const stats = React.useMemo(() => {
         if (!incidents) return { rate: '0%', avg: 'N/A', total: 0, escalationRate: '0%' };
@@ -131,6 +133,58 @@ const MEAnalyticsScreen = () => {
                 </View>
             </DashboardSection>
 
+            <DashboardSection title="Recurring Risk Patterns">
+                <View style={styles.chartCard}>
+                    <Text style={styles.chartTitle}>RISING INCIDENT ZONES (LAST 14 DAYS)</Text>
+                    {riskLoading ? (
+                        <ActivityIndicator color={theme.colors.primary} />
+                    ) : riskPatterns && riskPatterns.rising_zones.length > 0 ? (
+                        riskPatterns.rising_zones.map((z, i) => (
+                            <View key={i} style={styles.riskRow}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.riskSubject}>{z.region}</Text>
+                                    <Text style={styles.riskDetail}>
+                                        This week: {z.current_week_count} · Last week: {z.previous_week_count}
+                                    </Text>
+                                </View>
+                                <StatusBadge label="RISING" type="error" />
+                            </View>
+                        ))
+                    ) : (
+                        <Text style={[styles.chartTitle, { marginBottom: 0 }]}>No zone is trending upward right now.</Text>
+                    )}
+                </View>
+
+                <View style={[styles.chartCard, { marginTop: 12 }]}>
+                    <Text style={styles.chartTitle}>REPEAT SUBJECTS (LAST 30 DAYS)</Text>
+                    <Text style={styles.riskHint}>
+                        Same person or vehicle appearing across 3+ separate incidents. Review before acting — this is a suggestion, not an automatic blacklist.
+                    </Text>
+                    {riskLoading ? (
+                        <ActivityIndicator color={theme.colors.primary} />
+                    ) : riskPatterns && riskPatterns.repeat_subjects.length > 0 ? (
+                        riskPatterns.repeat_subjects.map((s, i) => (
+                            <View key={i} style={styles.riskRow}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.riskSubject}>{s.subject}</Text>
+                                    <Text style={styles.riskDetail}>
+                                        {s.subject_type === 'vehicle' ? 'Vehicle' : 'Person'} · {s.count} incidents
+                                    </Text>
+                                </View>
+                                <TouchableOpacity
+                                    style={styles.reviewBtn}
+                                    onPress={() => router.push('/(app)/blacklist/add')}
+                                >
+                                    <Text style={styles.reviewBtnText}>Suggest Review</Text>
+                                </TouchableOpacity>
+                            </View>
+                        ))
+                    ) : (
+                        <Text style={[styles.chartTitle, { marginBottom: 0 }]}>No repeat subjects found.</Text>
+                    )}
+                </View>
+            </DashboardSection>
+
             <DashboardSection title="Performance Distribution">
                 <View style={styles.chartCard}>
                     <Text style={styles.chartTitle}>UNIT READINESS SCORE</Text>
@@ -176,6 +230,12 @@ const createStyles = (theme: any) => StyleSheet.create({
   exportGrid: { flexDirection: 'row', gap: 12 },
   exportBtn: { flex: 1, backgroundColor: theme.colors.card, padding: 16, borderRadius: 12, alignItems: 'center', gap: 8, borderWidth: 1, borderColor: theme.colors.border },
   exportText: { fontSize: 10, fontWeight: '800', color: theme.colors.textSecondary },
+  riskHint: { fontSize: 11, color: theme.colors.textSecondary, marginBottom: 14, lineHeight: 16 },
+  riskRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: 1, borderTopColor: theme.colors.border, gap: 10 },
+  riskSubject: { fontSize: 13, fontWeight: '700', color: theme.colors.text },
+  riskDetail: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 2 },
+  reviewBtn: { backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.primary, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  reviewBtnText: { fontSize: 11, fontWeight: '700', color: theme.colors.primary },
 });
 
 export default MEAnalyticsScreen;

@@ -39,4 +39,12 @@ func Router(router *mux.Router) {
 	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/close", CloseIncident).Methods("POST")
 	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/note", AddIncidentNote).Methods("POST")
 	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/media", AttachIncidentMedia).Methods("POST")
+
+	// Recurring risk patterns (rising zones, repeat subjects) — aggregate
+	// analysis, not a single-incident lookup, so it's scoped to the same
+	// Admin/Gideon/M&E tier as other assessment-facing endpoints rather than
+	// the generic AuthMiddleware every field officer passes.
+	riskRoute := router.PathPrefix("/api/v1/incident").Subrouter()
+	riskRoute.Use(req.AuthMiddlewareAdminOrGideonOrMonitoring)
+	riskRoute.HandleFunc("/risk-patterns", GetRecurringRiskPatterns).Methods("GET")
 }
