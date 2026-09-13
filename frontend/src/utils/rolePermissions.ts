@@ -93,7 +93,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   admin: {
     allowedScreens: [
       'dashboard', 'users', 'operations', 'tracking', 'map', 'broadcast', 'reports',
-      'addUser', 'addOperation', 'incidentHistory', 'addVip', 'assignGideon',
+      'addUser', 'addOperation', 'incidentHistory', 'operationHistory', 'operationRoster', 'eventSummary', 'addVip', 'assignGideon',
       'shiftScheduler', 'team', 'status', 'badgePass',
       'vehicles', 'liveVehicleEntry', 'notifications', 'analytics', 'settings',
       'bulkOperations', 'auditLogs', 'idManagement', 'roleSelector', 'manageStructure',
@@ -403,6 +403,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'compliance/index', 'notifications', 'settings', 'reports',
       'incidentHistory',
       'transportReports',
+      'operationHistory', 'operationRoster', 'eventSummary',
     ],
     features: {
       incidentReporting: false, incidentManagement: false, incidentClose: false,

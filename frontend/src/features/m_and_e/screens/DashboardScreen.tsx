@@ -62,6 +62,7 @@ const MEDashboardScreen = () => {
                     { icon: "flash", iconColor: "#8B5CF6", title: "Rule Engine", subtitle: "Detections", href: "/(app)/rule_engine" },
                     { icon: "shield-checkmark", iconColor: "#10B981", title: "Compliance", subtitle: "Metrics", href: "/(app)/compliance" },
                     { icon: "bar-chart", iconColor: "#3B82F6", title: "Analytics", subtitle: "Efficiency", href: "/(app)/analytics" },
+                    { icon: "layers", iconColor: "#F59E0B", title: "Operations", subtitle: "For Assessment", href: "/(app)/operationHistory" },
                 ]} />
             </DashboardSection>
 
