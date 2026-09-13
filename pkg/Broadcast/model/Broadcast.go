@@ -46,6 +46,13 @@ func (u *Broadcast) Validate() error {
 }
 
 func Init() {
-	database.GetDB().AutoMigrate(&Broadcast{})
-	database.GetDB().AutoMigrate(&BroadcastTarget{})
+	db := database.GetDB()
+	db.AutoMigrate(&Broadcast{})
+	db.AutoMigrate(&BroadcastTarget{})
+	// AutoMigrate doesn't widen an existing enum column's allowed values
+	// (e.g. adding "emergency" after the column already existed as
+	// enum('text','audio')) — force it so old databases pick up the change.
+	if db.Migrator().HasColumn(&Broadcast{}, "Type") {
+		db.Migrator().AlterColumn(&Broadcast{}, "Type")
+	}
 }

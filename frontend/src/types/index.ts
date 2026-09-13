@@ -401,7 +401,7 @@ export interface ParkingAssignment {
 
 export interface AssignParkingZonePayload {
   zone_id: number;
-  other_user_id: number;
+  vehicle_id: number;
 }
 
 // New Types for Traffic Control
@@ -490,6 +490,7 @@ export interface CreateIncidentPayload {
   severity: 'critical' | 'moderate' | 'minor'; // Corrected
   type: string;
   media_urls: string; // base64 string
+  notes?: string;
 }
 
 export interface UpdateIncidentStatusPayload {

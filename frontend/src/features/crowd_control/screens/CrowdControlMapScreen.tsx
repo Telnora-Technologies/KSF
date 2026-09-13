@@ -37,10 +37,10 @@ const CrowdControlMapScreen = () => {
   const { data: unitUsers } = useGetUsersByUnitQuery(user?.unit?.id || 0);
   const { data: usersLocations } = useGetUsersLocationsQuery();
 
-  // Active incidents only (not closed)
+  // Crowd Control's own active incidents only (not closed)
   const activeIncidents = useMemo(() => {
     if (!incidentsData) return [];
-    return incidentsData.filter(inc => inc.status !== 'Closed');
+    return incidentsData.filter(inc => inc.status !== 'Closed' && inc.report_type === 'crowd_control');
   }, [incidentsData]);
 
   // Map zones with colors (zones don't have coordinates, use default spread pattern)

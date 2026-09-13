@@ -236,7 +236,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
   crowd_control: {
     allowedScreens: [
-      'dashboard', 'reports', 'map', 'incidentHistory',
+      'dashboard', 'reports', 'logging', 'map', 'incidentHistory',
       'notifications', 'settings', 'alerts', 'emergencyPush', 'gps_checkin', 'team', 'broadcast',
     ],
     features: {
