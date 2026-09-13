@@ -20,6 +20,7 @@ import (
 	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/exception"
+	"github.com/ksf-service/utils/geo"
 	"github.com/ksf-service/utils/misc"
 	"gorm.io/gorm/clause"
 )
@@ -30,34 +31,18 @@ import (
 // to disambiguate between them.
 const nearestOperationRadiusKm = 15.0
 
-// standardOperationalRoles lists the roles worth recording on an operation's
-// roster automatically — deliberately excludes Admin/Team Member, which
-// aren't real "served on this operation, as this function" facts.
-var standardOperationalRoles = map[userModel.Role]specialRolesModel.SpecialRole{
-	userModel.ROLE_GIDEON:                specialRolesModel.SpecialRole(userModel.ROLE_GIDEON),
-	userModel.ROLE_UNIT_HEAD:             specialRolesModel.SpecialRole(userModel.ROLE_UNIT_HEAD),
-	userModel.ROLE_MONITORING:            specialRolesModel.SpecialRole(userModel.ROLE_MONITORING),
-	userModel.ROLE_SURVEILLANCE:          specialRolesModel.SpecialRole(userModel.ROLE_SURVEILLANCE),
-	userModel.ROLE_ACCESS_CONTROL:        specialRolesModel.SpecialRole(userModel.ROLE_ACCESS_CONTROL),
-	userModel.ROLE_TRAFFIC_UNIT:          specialRolesModel.SpecialRole(userModel.ROLE_TRAFFIC_UNIT),
-	userModel.ROLE_CROWD_CONTROL:         specialRolesModel.SpecialRole(userModel.ROLE_CROWD_CONTROL),
-	userModel.ROLE_QUICK_RESPONSE:        specialRolesModel.SpecialRole(userModel.ROLE_QUICK_RESPONSE),
-	userModel.ROLE_TRANSPORT_LEAD:        specialRolesModel.SpecialRole(userModel.ROLE_TRANSPORT_LEAD),
-	userModel.ROLE_TRANSPORT_DISPATCHER:  specialRolesModel.SpecialRole(userModel.ROLE_TRANSPORT_DISPATCHER),
-	userModel.ROLE_TRANSPORT_COORDINATOR: specialRolesModel.SpecialRole(userModel.ROLE_TRANSPORT_COORDINATOR),
-	userModel.ROLE_TRANSPORT_CONDUCTOR:   specialRolesModel.SpecialRole(userModel.ROLE_TRANSPORT_CONDUCTOR),
-}
-
 // rosterRoleFor returns the reporting user's actual operational role, for
 // recording them on an operation's roster — "" if they hold no role worth
-// recording (e.g. Admin, Team Member).
+// recording (e.g. Admin, Team Member). Checks membership against
+// userModel.OperationalRoles, the single canonical list of real operational
+// roles, rather than a separately-typed copy of the same role set.
 func rosterRoleFor(user userModel.Users) specialRolesModel.SpecialRole {
 	for _, ur := range user.Roles {
 		if ur.Role == nil {
 			continue
 		}
-		if role, ok := standardOperationalRoles[ur.Role.Name]; ok {
-			return role
+		if userModel.IsOperationalRole(ur.Role.Name) {
+			return specialRolesModel.SpecialRole(ur.Role.Name)
 		}
 	}
 	return ""
@@ -101,7 +86,7 @@ func attachActiveOperation(incident *model.Incident, user userModel.Users) {
 			if op.OperationalZone == nil {
 				continue
 			}
-			dist := haversineKm(
+			dist := geo.HaversineKm(
 				incident.IncidentLocation.Latitude, incident.IncidentLocation.Longitude,
 				op.OperationalZone.Latitude, op.OperationalZone.Longitude,
 			)
@@ -131,19 +116,6 @@ func attachActiveOperation(incident *model.Incident, user userModel.Users) {
 	if role := rosterRoleFor(user); role != "" {
 		specialRolesUsecase.EnsureOperationRosterEntry(user.ID, role, matchedId)
 	}
-}
-
-// haversineKm returns the great-circle distance in kilometers between two
-// lat/lng points.
-func haversineKm(lat1, lon1, lat2, lon2 float64) float64 {
-	const earthRadiusKm = 6371.0
-	dLat := (lat2 - lat1) * math.Pi / 180
-	dLon := (lon2 - lon1) * math.Pi / 180
-	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
-		math.Cos(lat1*math.Pi/180)*math.Cos(lat2*math.Pi/180)*
-			math.Sin(dLon/2)*math.Sin(dLon/2)
-	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
-	return earthRadiusKm * c
 }
 
 // notifyNewReport alerts the relevant unit head(s) of the submitting user's unit(s)
@@ -180,11 +152,18 @@ func notifyNewReport(incident model.Incident, creator userModel.Users) {
 }
 
 // reportTypeFromRole maps a submitting user's role to one of the report
-// categories named in the requirements doc, best-effort. Falls back to "" for
-// roles with no clear unit report type (e.g. admin) — NOTE: "" is rejected by
-// the report_type enum column, so any role left unmapped here will silently
-// fail to save (see ReportIncident). Only Admin is left unmapped deliberately;
-// every operational role must have an entry here.
+// categories named in the requirements doc, best-effort. Falls back to
+// model.ReportTypeGeneral for any role with no specific category (e.g. Admin,
+// or a role added to the system after this map was last updated) — a real
+// enum value rather than "", which the report_type column used to reject
+// outright, causing the save to fail silently for any unmapped role. Adding
+// a new role here is still worth doing (it categorizes their reports
+// properly), but forgetting to now degrades safely instead of losing the
+// report. Key set should match userModel.OperationalRoles (the canonical
+// operational-role list) — it's kept as its own map rather than derived from
+// that list because the values here are bespoke per-role category strings
+// (e.g. all 4 Transport roles collapse to one "transport" category), not a
+// mechanical transform of the role name.
 func reportTypeFromRole(user userModel.Users) string {
 	roleMap := map[userModel.Role]string{
 		userModel.ROLE_ACCESS_CONTROL:        model.ReportTypeAccessControl,
@@ -208,7 +187,7 @@ func reportTypeFromRole(user userModel.Users) string {
 			return rt
 		}
 	}
-	return ""
+	return model.ReportTypeGeneral
 }
 
 // IncidentUseCase handles business logic
@@ -275,7 +254,9 @@ func ReportIncident(incident model.Incident, user userModel.Users) (model.Incide
 			}
 		}()
 	}
-	db.Save(&incident)
+	if err := db.Save(&incident).Error; err != nil {
+		return model.Incident{}, exception.HandleDBError(err)
+	}
 
 	// Trigger Rule Engine Processing asynchronously
 	go ruleEngine.ProcessRules(incident)

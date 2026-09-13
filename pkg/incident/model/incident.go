@@ -43,13 +43,20 @@ const (
 	ReportTypeGideon        = "gideon"
 	ReportTypeUnitHead      = "unit_head"
 	ReportTypeTransport     = "transport"
+	// ReportTypeGeneral is the safe fallback for any role reportTypeFromRole
+	// doesn't recognize (deliberately, like Admin, or simply because a new
+	// role hasn't been added to that lookup yet) — the report_type column
+	// only accepts these enum values, so this replaces what used to be an
+	// empty string, which the database rejected outright and caused the
+	// save to fail silently.
+	ReportTypeGeneral = "general"
 )
 
 type Incident struct {
 	ID                 int               `json:"id" gorm:"primaryKey;autoIncrement"`
 	IncidentCode       string            `json:"incident_code" gorm:"size:191;uniqueIndex"`
 	Title              string            `json:"title"`
-	ReportType         string            `json:"report_type" gorm:"type:enum('access_control','surveillance','crowd_control','qrf','traffic','me','gideon','unit_head','transport')"`
+	ReportType         string            `json:"report_type" gorm:"type:enum('access_control','surveillance','crowd_control','qrf','traffic','me','gideon','unit_head','transport','general')"`
 	Unit               string            `json:"unit"`
 	Type               string            `json:"type"`
 	Description        string            `json:"description"`
@@ -110,8 +117,8 @@ func (i Incident) Validate() error {
 			validation.In(
 				"", ReportTypeAccessControl, ReportTypeSurveillance, ReportTypeCrowdControl,
 				ReportTypeQRF, ReportTypeTraffic, ReportTypeME, ReportTypeGideon, ReportTypeUnitHead,
-				ReportTypeTransport,
-			).Error("report_type must be one of: access_control, surveillance, crowd_control, qrf, traffic, me, gideon, unit_head, transport"),
+				ReportTypeTransport, ReportTypeGeneral,
+			).Error("report_type must be one of: access_control, surveillance, crowd_control, qrf, traffic, me, gideon, unit_head, transport, general"),
 		),
 		validation.Field(&i.Type, validation.Required.Error("incident type is required")),
 		validation.Field(&i.Description, validation.Required.Error("description is required")),

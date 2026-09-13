@@ -45,20 +45,15 @@ type CreateSpecialRoleAssignmentRequest struct {
 // operational role (e.g. "crowd_control"), not just the ad-hoc specialist
 // tags above — this is what makes this table double as "who served in this
 // operation, and as what" rather than only tracking QRF/Medical/K9-style
-// one-off specialist assignments.
-var standardRoleOptions = []interface{}{
-	SpecialRole(userModel.ROLE_GIDEON),
-	SpecialRole(userModel.ROLE_UNIT_HEAD),
-	SpecialRole(userModel.ROLE_MONITORING),
-	SpecialRole(userModel.ROLE_SURVEILLANCE),
-	SpecialRole(userModel.ROLE_ACCESS_CONTROL),
-	SpecialRole(userModel.ROLE_TRAFFIC_UNIT),
-	SpecialRole(userModel.ROLE_CROWD_CONTROL),
-	SpecialRole(userModel.ROLE_QUICK_RESPONSE),
-	SpecialRole(userModel.ROLE_TRANSPORT_LEAD),
-	SpecialRole(userModel.ROLE_TRANSPORT_DISPATCHER),
-	SpecialRole(userModel.ROLE_TRANSPORT_COORDINATOR),
-	SpecialRole(userModel.ROLE_TRANSPORT_CONDUCTOR),
+// one-off specialist assignments. Built from userModel.OperationalRoles (the
+// single canonical list) rather than retyped here, so this can't drift out
+// of sync with the role set incident_usecase.go's roster-recording logic uses.
+func standardRoleOptions() []interface{} {
+	options := make([]interface{}, len(userModel.OperationalRoles))
+	for i, r := range userModel.OperationalRoles {
+		options[i] = SpecialRole(r)
+	}
+	return options
 }
 
 func validRoleOptions() []interface{} {
@@ -72,7 +67,7 @@ func validRoleOptions() []interface{} {
 		SPECIAL_ROLE_COMMS,
 		SPECIAL_ROLE_LOGISTICS,
 	}
-	return append(options, standardRoleOptions...)
+	return append(options, standardRoleOptions()...)
 }
 
 func (r CreateSpecialRoleAssignmentRequest) Validate() error {

@@ -3,7 +3,6 @@ package usecase
 import (
 	"fmt"
 	"log"
-	"math"
 	"strconv"
 	"time"
 
@@ -16,6 +15,7 @@ import (
 	shiftsModel "github.com/ksf-service/pkg/shifts/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/exception"
+	"github.com/ksf-service/utils/geo"
 )
 
 func CreateTrigger(req model.CreateTriggerRequest, creatorId uint) (model.Trigger, error) {
@@ -251,7 +251,7 @@ func evaluateGPSAnomaly(trigger model.Trigger) {
 		if seconds <= 0 {
 			continue
 		}
-		distanceKm := haversineKm(prev.Latitude, prev.Longitude, latest.Latitude, latest.Longitude)
+		distanceKm := geo.HaversineKm(prev.Latitude, prev.Longitude, latest.Latitude, latest.Longitude)
 		speedKmh := distanceKm / (seconds / 3600)
 		if speedKmh < speedThresholdKmh {
 			continue
@@ -266,19 +266,6 @@ func evaluateGPSAnomaly(trigger model.Trigger) {
 		details := fmt.Sprintf("GPS anomaly: implied speed %.0f km/h (%.1f km in %.0fs) between consecutive pings", speedKmh, distanceKm, seconds)
 		fireTrigger(trigger, nil, &userId, details)
 	}
-}
-
-// haversineKm returns the great-circle distance in kilometers between two
-// lat/lon points.
-func haversineKm(lat1, lon1, lat2, lon2 float64) float64 {
-	const earthRadiusKm = 6371.0
-	toRad := func(deg float64) float64 { return deg * math.Pi / 180 }
-	dLat := toRad(lat2 - lat1)
-	dLon := toRad(lon2 - lon1)
-	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
-		math.Cos(toRad(lat1))*math.Cos(toRad(lat2))*math.Sin(dLon/2)*math.Sin(dLon/2)
-	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
-	return earthRadiusKm * c
 }
 
 func fireTrigger(trigger model.Trigger, incidentID *int, userID *uint, details string) {
