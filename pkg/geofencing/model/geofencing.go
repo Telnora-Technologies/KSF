@@ -4,12 +4,12 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"fmt"
-	"math"
 	"time"
 
 	validation "github.com/go-ozzo/ozzo-validation"
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/geo"
 )
 
 // GeofenceType defines the type of geofence
@@ -183,7 +183,7 @@ func (g *GeofenceZone) IsPointInCircle(lat, lon float64) bool {
 		return false
 	}
 
-	distance := haversineDistance(*g.CenterLatitude, *g.CenterLongitude, lat, lon)
+	distance := geo.HaversineMeters(*g.CenterLatitude, *g.CenterLongitude, lat, lon)
 	return distance <= *g.Radius
 }
 
@@ -225,24 +225,6 @@ func (g *GeofenceZone) IsPointInside(lat, lon float64) bool {
 	default:
 		return false
 	}
-}
-
-// haversineDistance calculates the distance between two points on Earth in meters
-func haversineDistance(lat1, lon1, lat2, lon2 float64) float64 {
-	const earthRadiusMeters = 6371000.0
-
-	lat1Rad := lat1 * math.Pi / 180
-	lat2Rad := lat2 * math.Pi / 180
-	deltaLat := (lat2 - lat1) * math.Pi / 180
-	deltaLon := (lon2 - lon1) * math.Pi / 180
-
-	a := math.Sin(deltaLat/2)*math.Sin(deltaLat/2) +
-		math.Cos(lat1Rad)*math.Cos(lat2Rad)*
-			math.Sin(deltaLon/2)*math.Sin(deltaLon/2)
-
-	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
-
-	return earthRadiusMeters * c
 }
 
 // Init initializes the geofencing tables

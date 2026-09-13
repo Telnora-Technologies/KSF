@@ -130,10 +130,10 @@ type RoleHeadInfo struct {
 }
 
 type Roles struct {
-	ID         uint          `bson:"_id,omitempty" json:"id,omitempty"`
-	CreatedAt  time.Time     `bson:"created_at" json:"created_at"`
-	UpdatedAt  time.Time     `bson:"updated_at" json:"updated_at"`
-	Name       Role          `gorm:"not null" bson:"name" json:"name"`
+	ID        uint      `bson:"_id,omitempty" json:"id,omitempty"`
+	CreatedAt time.Time `bson:"created_at" json:"created_at"`
+	UpdatedAt time.Time `bson:"updated_at" json:"updated_at"`
+	Name      Role      `gorm:"not null" bson:"name" json:"name"`
 	// HeadUserId is the person designated as head of this functional role
 	// (e.g. the head of the "access_control" role). Assigning it requires
 	// the target user to already hold this role (enforced in AssignRoleHead)
@@ -164,6 +164,38 @@ var FunctionalRoles = []Role{
 
 func IsFunctionalRole(name Role) bool {
 	for _, r := range FunctionalRoles {
+		if r == name {
+			return true
+		}
+	}
+	return false
+}
+
+// OperationalRoles is the canonical list of "real" field/operational roles —
+// the ones worth recording on an operation's roster and categorizing a
+// report by. Deliberately excludes Admin and Team Member, which aren't
+// operational functions in that sense. This is the single source of truth:
+// other packages (incident categorization, the operation roster/special
+// roles system) build their own role lookups FROM this list rather than
+// retyping the role names, so the set can't silently drift out of sync
+// between packages.
+var OperationalRoles = []Role{
+	ROLE_GIDEON,
+	ROLE_UNIT_HEAD,
+	ROLE_MONITORING,
+	ROLE_SURVEILLANCE,
+	ROLE_ACCESS_CONTROL,
+	ROLE_TRAFFIC_UNIT,
+	ROLE_CROWD_CONTROL,
+	ROLE_QUICK_RESPONSE,
+	ROLE_TRANSPORT_LEAD,
+	ROLE_TRANSPORT_DISPATCHER,
+	ROLE_TRANSPORT_COORDINATOR,
+	ROLE_TRANSPORT_CONDUCTOR,
+}
+
+func IsOperationalRole(name Role) bool {
+	for _, r := range OperationalRoles {
 		if r == name {
 			return true
 		}

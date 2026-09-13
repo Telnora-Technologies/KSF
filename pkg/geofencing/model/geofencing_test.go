@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ksf-service/utils/geo"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -470,7 +471,7 @@ func TestHaversineDistance(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			distance := haversineDistance(tt.lat1, tt.lon1, tt.lat2, tt.lon2)
+			distance := geo.HaversineMeters(tt.lat1, tt.lon1, tt.lat2, tt.lon2)
 			assert.InDelta(t, tt.expected, distance, tt.delta)
 		})
 	}
