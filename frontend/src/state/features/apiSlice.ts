@@ -1911,6 +1911,24 @@ export const apiSlice = createApi({
         invalidatesTags: [{ type: 'Incident', id: 'LIST' }],
     }),
 
+    // Escalate incident to the shared QRF queue (Unit Head only)
+    escalateIncidentToQRF: builder.mutation<Incident, number>({
+        query: (incidentId) => ({
+            url: `incident/${incidentId}/escalate-qrf`,
+            method: 'POST',
+        }),
+        transformResponse: (response: { data: Incident }) => response.data,
+        invalidatesTags: [{ type: 'Incident', id: 'LIST' }, { type: 'Incident', id: 'QRF_QUEUE' }],
+    }),
+
+    // Unclaimed incidents escalated to QRF — visible to every QRF member
+    // until one of them accepts it via acceptIncident
+    getQRFEscalationQueue: builder.query<Incident[], void>({
+        query: () => 'qrf/incidents/queue',
+        transformResponse: (response: { data: Incident[] }) => response.data || [],
+        providesTags: [{ type: 'Incident', id: 'QRF_QUEUE' }],
+    }),
+
     // Reassign incident to another unit (for Gideon)
     reassignIncident: builder.mutation<Incident, { incidentId: number; unitId: number }>({
         query: ({ incidentId, unitId }) => ({
@@ -1963,7 +1981,7 @@ export const apiSlice = createApi({
         method: 'POST',
       }),
       transformResponse: (response: { data: Incident }) => response.data,
-      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }],
+      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }, { type: 'Incident', id: 'QRF_QUEUE' }],
     }),
 
     markEnRoute: builder.mutation<Incident, number>({
@@ -3132,11 +3150,13 @@ export const {
   useGetAssignedIncidentsQuery,
   useGetIncidentsByUnitQuery,
   useEscalateIncidentToAdminMutation,
+  useEscalateIncidentToQRFMutation,
   useReassignIncidentMutation,
   useUpdateIncidentStatusMutation,
   useUpdateIncidentDetailsMutation,
   // QRF
   useGetQRFAssignedIncidentsQuery,
+  useGetQRFEscalationQueueQuery,
   useGetClosedTodayIncidentsQuery,
   useAcceptIncidentMutation,
   useMarkEnRouteMutation,

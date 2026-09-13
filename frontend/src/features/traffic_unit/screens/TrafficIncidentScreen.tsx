@@ -17,6 +17,7 @@ import { useGetBroadcastsQuery, useReportIncidentMutation } from '../../../state
 import { useAppTheme } from '../../../theme/useAppTheme';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
+import { Audio } from 'expo-av';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -35,6 +36,8 @@ const TrafficIncidentScreen = () => {
     const [reportIncident, { isLoading: isCreating }] = useReportIncidentMutation();
     const [mediaFiles, setMediaFiles] = useState<string[]>([]);
     const [currentLocation, setCurrentLocation] = useState<{ address: string; region: string } | null>(null);
+    const [recording, setRecording] = useState<Audio.Recording | null>(null);
+    const [permissionResponse, requestAudioPermission] = Audio.usePermissions();
 
     const broadcastCount = broadcasts?.length || 0;
 
@@ -77,6 +80,32 @@ const TrafficIncidentScreen = () => {
         if (!result.canceled && result.assets[0]) setMediaFiles(prev => [...prev, result.assets[0].uri]);
     };
 
+    const startRecording = async () => {
+        try {
+            if (permissionResponse?.status !== 'granted') {
+                const permission = await requestAudioPermission();
+                if (!permission.granted) return Alert.alert('Permission Required', 'Microphone access is needed to record audio.');
+            }
+            await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
+            const { recording: newRecording } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
+            setRecording(newRecording);
+        } catch {
+            Alert.alert('Error', 'Failed to start audio recording.');
+        }
+    };
+
+    const stopRecording = async () => {
+        if (!recording) return;
+        try {
+            await recording.stopAndUnloadAsync();
+            await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
+            const uri = recording.getURI();
+            if (uri) setMediaFiles(prev => [...prev, uri]);
+        } finally {
+            setRecording(null);
+        }
+    };
+
     const handleSubmitReport = async () => {
         if (!description) return Alert.alert('Error', 'Provide description');
         try {
@@ -113,8 +142,10 @@ const TrafficIncidentScreen = () => {
         <View style={styles.captureGrid}>
             <TouchableOpacity style={styles.captureBtn} onPress={capturePhoto}><Ionicons name="camera" size={24} color="#3B82F6" /><Text style={styles.captureText}>Photo</Text></TouchableOpacity>
             <TouchableOpacity style={styles.captureBtn} onPress={captureVideo}><Ionicons name="videocam" size={24} color="#8B5CF6" /><Text style={styles.captureText}>Video</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.captureBtn} onPress={() => Alert.alert('Not Available Yet', 'Audio recording is not built yet.')}><Ionicons name="mic" size={24} color="#10B981" /><Text style={styles.captureText}>Audio</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.captureBtn} onPress={() => Alert.alert('Not Available Yet', 'ID scanning is not built yet.')}><Ionicons name="qr-code" size={24} color="#F59E0B" /><Text style={styles.captureText}>Scan ID</Text></TouchableOpacity>
+            <TouchableOpacity style={[styles.captureBtn, recording && { borderColor: '#EF4444' }]} onPress={recording ? stopRecording : startRecording}>
+                <Ionicons name={recording ? "stop-circle" : "mic"} size={24} color={recording ? "#EF4444" : "#10B981"} />
+                <Text style={styles.captureText}>{recording ? "Stop" : "Audio"}</Text>
+            </TouchableOpacity>
         </View>
         {mediaFiles.length > 0 && (
             <Text style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 8 }}>

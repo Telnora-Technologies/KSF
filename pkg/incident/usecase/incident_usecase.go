@@ -304,6 +304,9 @@ func AcceptIncident(incidentID uint, userID uint) (model.Incident, error) {
 	incident.QRFStatus = "Accepted"
 	incident.TimeAccepted = &now
 	incident.AssignedBy = userID
+	// Claim it: moves the incident out of the shared QRF queue (assigned_to = 0)
+	// and into this specific responder's own assigned-incidents list.
+	incident.AssignedTo = userID
 
 	saveErr := db.Save(&incident)
 	if saveErr.Error != nil {
@@ -546,6 +549,110 @@ func EscalateIncidentToAdmin(incidentID uint, escalatedBy uint) (model.Incident,
 	}()
 
 	return incident, nil
+}
+
+// qrfEscalatableReportTypes are the unit report types Quick Response can be
+// escalated into — deliberately excludes gideon/unit_head/me (not "units" in
+// the operational sense) and qrf itself (already QRF's own reports).
+var qrfEscalatableReportTypes = []string{
+	model.ReportTypeAccessControl, model.ReportTypeSurveillance,
+	model.ReportTypeCrowdControl, model.ReportTypeTraffic,
+}
+
+// EscalateIncidentToQRF puts an incident into the shared QRF queue — visible
+// to every Quick Response member until one of them accepts it, at which point
+// AcceptIncident claims it for that specific responder. Only the reporter's
+// own Unit Head (or Admin/Gideon) can escalate it — never the reporter.
+func EscalateIncidentToQRF(incidentID uint, escalatedBy userModel.Users) (model.Incident, error) {
+	db := database.GetDB()
+	var incident model.Incident
+	err := db.First(&incident, incidentID)
+	if err.Error != nil {
+		return model.Incident{}, exception.HandleDBError(err.Error)
+	}
+	if err.RowsAffected == 0 {
+		return model.Incident{}, fmt.Errorf("incident not found")
+	}
+
+	isValidReportType := false
+	for _, rt := range qrfEscalatableReportTypes {
+		if incident.ReportType == rt {
+			isValidReportType = true
+			break
+		}
+	}
+	if !isValidReportType {
+		return model.Incident{}, fmt.Errorf("only access control, surveillance, crowd control, and traffic reports can be escalated to QRF")
+	}
+
+	if escalatedBy.ID == incident.CreatorId {
+		return model.Incident{}, fmt.Errorf("you cannot escalate your own report — your unit head must escalate it")
+	}
+	isAuthorized := false
+	for _, ur := range escalatedBy.Roles {
+		if ur.Role == nil {
+			continue
+		}
+		if ur.Role.Name == userModel.ROLE_ADMIN || ur.Role.Name == userModel.ROLE_GIDEON {
+			isAuthorized = true
+			break
+		}
+	}
+	if !isAuthorized {
+		isHead, headErr := unitsUsecase.IsUserMemberOfUnitsHeadedBy(escalatedBy.ID, incident.CreatorId)
+		if headErr != nil {
+			return model.Incident{}, headErr
+		}
+		isAuthorized = isHead
+	}
+	if !isAuthorized {
+		return model.Incident{}, fmt.Errorf("only the reporter's unit head, admin, or gideon can escalate this incident to QRF")
+	}
+	if incident.EscalatedToQRF {
+		return model.Incident{}, fmt.Errorf("incident already escalated to QRF")
+	}
+
+	incident.EscalatedToQRF = true
+	incident.Notes = incident.Notes + "\n[ESCALATED TO QRF] " + time.Now().Format("2006-01-02 15:04:05")
+
+	saveErr := db.Save(&incident)
+	if saveErr.Error != nil {
+		return model.Incident{}, exception.HandleDBError(saveErr.Error)
+	}
+
+	// Notify every Quick Response member — scoped to that role only, not
+	// system-wide (same targeting mechanism used for Escalate-to-Admin).
+	go func() {
+		qrfRole := string(userModel.ROLE_QUICK_RESPONSE)
+		broadcast := broadcastModel.Broadcast{
+			Title:   "New QRF Escalation",
+			Message: fmt.Sprintf("Incident %s (%s) has been escalated to Quick Response by %s %s.", incident.IncidentCode, incident.ReportType, escalatedBy.Firstname, escalatedBy.Lastname),
+			Type:    "text",
+			Targets: []broadcastModel.BroadcastTarget{
+				{RoleName: &qrfRole},
+			},
+		}
+		broadcastUsecase.BroadCastMessage(broadcast, escalatedBy)
+	}()
+
+	return incident, nil
+}
+
+// GetQRFEscalationQueue returns incidents escalated to QRF that no specific
+// responder has claimed yet (assigned_to = 0) — the shared pool every Quick
+// Response member sees until one of them accepts it.
+func GetQRFEscalationQueue() ([]model.Incident, error) {
+	db := database.GetDB()
+	var incidents []model.Incident
+	err := db.Preload(clause.Associations).
+		Where("escalated_to_qrf = ? AND assigned_to = 0 AND status != ? AND report_type IN ?",
+			true, "Closed", qrfEscalatableReportTypes).
+		Order("created_at DESC").
+		Find(&incidents).Error
+	if err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return incidents, nil
 }
 
 // GetEscalatedIncidents returns incidents that have been escalated (severity = critical)
