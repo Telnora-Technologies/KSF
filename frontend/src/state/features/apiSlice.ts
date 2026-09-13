@@ -233,6 +233,42 @@ export interface VipPass {
   updated_at: string;
 }
 
+// VIP Member Types — the simple permanent directory + check-in/check-out
+// system, replacing the pass-number/expiry/lost-pass workflow above.
+export interface VipMember {
+  id: number;
+  first_name: string;
+  last_name: string;
+  title?: string;
+  contact?: string;
+  photo?: string;
+  flagged: boolean;
+  flag_reason?: string;
+  present: boolean;
+  current_visit_id?: number;
+  created_at: string;
+  updated_at: string;
+  created_by?: { id: number; firstname: string; lastname: string };
+}
+
+export interface CreateVipMemberPayload {
+  first_name: string;
+  last_name: string;
+  title?: string;
+  contact?: string;
+  photo?: string;
+}
+
+export interface VipVisit {
+  id: number;
+  vip_member_id: number;
+  vip_member?: VipMember;
+  check_in_time: string;
+  check_out_time?: string;
+  checked_in_by?: { id: number; firstname: string; lastname: string };
+  checked_out_by?: { id: number; firstname: string; lastname: string };
+}
+
 export interface CreateVipPassPayload {
   first_name: string;
   last_name: string;
@@ -940,6 +976,81 @@ export const apiSlice = createApi({
         method: 'POST',
       }),
       invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    // VIP MEMBERS (directory + check-in/check-out) ---
+    createVipMember: builder.mutation<VipMember, CreateVipMemberPayload>({
+      query: (payload) => ({
+        url: 'access_control/vip-members',
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    getVipMembers: builder.query<VipMember[], void>({
+      query: () => 'access_control/vip-members',
+      transformResponse: (response: { data: VipMember[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Badge' as const, id })), { type: 'Badge', id: 'LIST' }]
+          : [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    updateVipMember: builder.mutation<VipMember, { id: number; payload: Partial<CreateVipMemberPayload> }>({
+      query: ({ id, payload }) => ({
+        url: `access_control/vip-members/${id}`,
+        method: 'PUT',
+        body: payload,
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    deleteVipMember: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `access_control/vip-members/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    flagVipMember: builder.mutation<VipMember, { id: number; reason: string }>({
+      query: ({ id, reason }) => ({
+        url: `access_control/vip-members/${id}/flag`,
+        method: 'POST',
+        body: { reason },
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    unflagVipMember: builder.mutation<VipMember, number>({
+      query: (id) => ({
+        url: `access_control/vip-members/${id}/unflag`,
+        method: 'POST',
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    checkInVipMember: builder.mutation<VipVisit, number>({
+      query: (id) => ({
+        url: `access_control/vip-members/${id}/check-in`,
+        method: 'POST',
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    checkOutVipMember: builder.mutation<VipVisit, number>({
+      query: (id) => ({
+        url: `access_control/vip-members/${id}/check-out`,
+        method: 'POST',
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    getVipVisitHistory: builder.query<VipVisit[], number>({
+      query: (id) => `access_control/vip-members/${id}/visits`,
+      transformResponse: (response: { data: VipVisit[] }) => response.data || [],
+      providesTags: (result, error, id) => [{ type: 'Badge', id: `VISITS_${id}` }],
     }),
 
     getBadges: builder.query<Badge[], void>({
@@ -3134,6 +3245,15 @@ export const {
   useGetVipPassesQuery,
   useUpdateVipPassMutation,
   useDeleteVipPassMutation,
+  useCreateVipMemberMutation,
+  useGetVipMembersQuery,
+  useUpdateVipMemberMutation,
+  useDeleteVipMemberMutation,
+  useFlagVipMemberMutation,
+  useUnflagVipMemberMutation,
+  useCheckInVipMemberMutation,
+  useCheckOutVipMemberMutation,
+  useGetVipVisitHistoryQuery,
   // Geofencing
   useCreateGeofenceZoneMutation,
   useGetGeofenceZonesQuery,
