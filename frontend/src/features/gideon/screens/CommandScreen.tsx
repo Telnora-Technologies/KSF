@@ -117,12 +117,12 @@ const GideonCommandScreen = () => {
       </View>
 
       <DashboardSection title="Quick Actions">
-        <ActionRow 
-          icon="calendar" 
-          iconColor="#3B82F6" 
-          title="Operational Shifts" 
-          subtitle="Manage team schedules & rotations" 
-          href="/(app)/shiftScheduler" 
+        <ActionRow
+          icon="document-attach"
+          iconColor="#3B82F6"
+          title="Send Operation Report"
+          subtitle="Compile incidents + summary, send to Admin"
+          href="/(app)/sendOperationReport"
         />
       </DashboardSection>
 

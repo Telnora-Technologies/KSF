@@ -250,6 +250,34 @@ func UpdateVehicleOwner(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, v, "vehicle owner updated", http.StatusOK)
 }
 
+// UpdateVehicleStatus sets a vehicle's clearance status (pending/cleared/blocked)
+func UpdateVehicleStatus(w http.ResponseWriter, r *http.Request) {
+	idStr, err := req.GetRequestParams(r, "vehicle_id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	id64, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid vehicle id", http.StatusBadRequest)
+		return
+	}
+	type payload struct {
+		Status string `json:"status"`
+	}
+	p := payload{}
+	if err := req.GetRequestBody(r, &p); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	v, err := usecase.UpdateVehicleStatus(uint(id64), p.Status)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, v, "vehicle status updated", http.StatusOK)
+}
+
 // RecordVehicleActivity records a vehicle entry or exit
 func RecordVehicleActivity(w http.ResponseWriter, r *http.Request) {
 	var body tcModel.VehicleActivityRequest

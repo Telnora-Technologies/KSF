@@ -8,11 +8,40 @@ import (
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	"github.com/ksf-service/pkg/shifts/model"
+	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
+	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+// isAdminOrGideon reports whether u holds a role exempt from unit-scoping —
+// Admin and Gideon operate across all units, unlike a Unit Head.
+func isAdminOrGideon(u userModel.Users) bool {
+	for _, r := range u.Roles {
+		if r.Role != nil && (r.Role.Name == userModel.ROLE_ADMIN || r.Role.Name == userModel.ROLE_GIDEON) {
+			return true
+		}
+	}
+	return false
+}
+
+// validateAssigneeInScope enforces that a Unit Head can only schedule shifts
+// for members of a unit they actually head. Admin and Gideon are exempt.
+func validateAssigneeInScope(creator userModel.Users, assigneeId uint) error {
+	if creator.ID == 0 || isAdminOrGideon(creator) {
+		return nil
+	}
+	inScope, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(creator.ID, assigneeId)
+	if err != nil {
+		return err
+	}
+	if !inScope {
+		return fmt.Errorf("you can only schedule shifts for members of a unit you head")
+	}
+	return nil
+}
 
 // CreateShift creates a new shift
 func CreateShift(shift model.Shift) (model.Shift, error) {
@@ -29,6 +58,12 @@ func CreateShift(shift model.Shift) (model.Shift, error) {
 		}
 		if len(conflicts) > 0 {
 			return model.Shift{}, fmt.Errorf("personnel already has overlapping shifts")
+		}
+
+		if shift.Creator != nil {
+			if err := validateAssigneeInScope(*shift.Creator, *shift.AssignedPersonnelId); err != nil {
+				return model.Shift{}, err
+			}
 		}
 	}
 
@@ -73,7 +108,11 @@ func ModifyShiftTime(shiftId uint, start time.Time, end time.Time) (model.Shift,
 }
 
 // AssignShiftToPersonnel assigns a shift to a personnel by user ID
-func AssignShiftToPersonnel(shiftId uint, userId uint) (model.Shift, error) {
+func AssignShiftToPersonnel(shiftId uint, userId uint, actor userModel.Users) (model.Shift, error) {
+	if err := validateAssigneeInScope(actor, userId); err != nil {
+		return model.Shift{}, err
+	}
+
 	db := database.GetDB()
 	var shift model.Shift
 	if err := db.Preload(clause.Associations).First(&shift, shiftId).Error; err != nil {
@@ -165,11 +204,18 @@ func CheckConflicts(userId uint, start, end time.Time) ([]model.Shift, error) {
 }
 
 // BatchCreateShifts handles multiple assignments at once
-func BatchCreateShifts(creatorId uint, req model.BatchShiftRequest) ([]model.Shift, error) {
+func BatchCreateShifts(creator userModel.Users, req model.BatchShiftRequest) ([]model.Shift, error) {
 	if err := req.Validate(); err != nil {
 		return nil, err
 	}
 
+	for _, pid := range req.PersonnelIds {
+		if err := validateAssigneeInScope(creator, pid); err != nil {
+			return nil, err
+		}
+	}
+
+	creatorId := creator.ID
 	db := database.GetDB()
 	var createdShifts []model.Shift
 

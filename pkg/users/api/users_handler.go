@@ -19,6 +19,55 @@ func GetAllRoles(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, roles, "Roles retrieved successfully", http.StatusOK)
 }
 
+// AssignRoleHead designates a user as the head of a functional role (e.g.
+// "who heads Access Control"). The target user must already hold that role.
+func AssignRoleHead(w http.ResponseWriter, r *http.Request) {
+	request := struct {
+		RoleId uint `json:"role_id"`
+		UserId uint `json:"user_id"`
+	}{}
+	req.GetRequestBody(r, &request)
+
+	if request.RoleId == 0 {
+		req.SendSuccessResponse(w, false, nil, "role_id is required", http.StatusBadRequest)
+		return
+	}
+	if request.UserId == 0 {
+		req.SendSuccessResponse(w, false, nil, "user_id is required", http.StatusBadRequest)
+		return
+	}
+
+	admin := req.GetLoggedInUser()
+	role, err := usecase.AssignRoleHead(request.RoleId, request.UserId, admin)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, role, "Role head assigned successfully", http.StatusOK)
+}
+
+// RemoveRoleHead clears the head of a functional role.
+func RemoveRoleHead(w http.ResponseWriter, r *http.Request) {
+	roleId, err := req.GetRequestParams(r, "roleId")
+	if err != nil || roleId == "" {
+		req.SendSuccessResponse(w, false, nil, "role_id is required", http.StatusBadRequest)
+		return
+	}
+	roleIdInt, err := strconv.Atoi(roleId)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid role_id", http.StatusBadRequest)
+		return
+	}
+
+	admin := req.GetLoggedInUser()
+	role, err := usecase.RemoveRoleHead(uint(roleIdInt), admin)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, role, "Role head removed successfully", http.StatusOK)
+}
+
 // UsersHandler handles HTTP requests
 func CreatUsers(w http.ResponseWriter, r *http.Request) {
 	user := userModel.Users{}

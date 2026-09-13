@@ -26,8 +26,15 @@ const LiveVehicleEntryScreen = () => {
     const { data: vehicles, isLoading } = useGetVehiclesQuery();
     const [searchPlate, setSearchPlate] = useState('');
 
-    const pending = vehicles?.filter((v: any) => v.status === 'pending').length || 0;
-    const approved = vehicles?.filter((v: any) => v.status === 'approved' || v.status === 'active').length || 0;
+    const pending = vehicles?.filter((v: any) => (v.status || 'pending') === 'pending').length || 0;
+    const approved = vehicles?.filter((v: any) => v.status === 'cleared').length || 0;
+
+    const filteredVehicles = useMemo(() => {
+        if (!vehicles) return [];
+        const query = searchPlate.trim().toLowerCase();
+        if (!query) return vehicles;
+        return vehicles.filter((v: any) => v.plate_number?.toLowerCase().includes(query));
+    }, [vehicles, searchPlate]);
 
     return (
         <ScreenContainer edges={['top']}>
@@ -46,7 +53,10 @@ const LiveVehicleEntryScreen = () => {
                 </View>
 
                 {isLoading ? <ActivityIndicator color={theme.colors.primary} /> :
-                 vehicles?.slice(0, 10).map((v: any) => (
+                 filteredVehicles.length === 0 ? (
+                    <Text style={styles.emptyText}>No vehicles match "{searchPlate}"</Text>
+                 ) :
+                 filteredVehicles.slice(0, 10).map((v: any) => (
                     <View key={v.id} style={styles.vehicleCard}>
                         <View style={styles.plateBox}>
                             <Text style={styles.plateText}>{v.plate_number}</Text>
@@ -55,7 +65,10 @@ const LiveVehicleEntryScreen = () => {
                             <Text style={styles.owner}>{v.owner_name}</Text>
                             <Text style={styles.meta}>{v.make} • {new Date(v.created_at).toLocaleTimeString()}</Text>
                         </View>
-                        <StatusBadge label={(v.status || 'pending').toUpperCase()} type={v.status === 'approved' ? 'success' : 'warning'} />
+                        <StatusBadge
+                            label={(v.status || 'pending').toUpperCase()}
+                            type={v.status === 'cleared' ? 'success' : v.status === 'blocked' ? 'error' : 'warning'}
+                        />
                     </View>
                  ))
                 }
@@ -75,6 +88,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   info: { flex: 1 },
   owner: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
   meta: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 2 },
+  emptyText: { textAlign: 'center', color: theme.colors.textSecondary, padding: 20 },
 });
 
 export default LiveVehicleEntryScreen;

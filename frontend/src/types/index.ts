@@ -136,6 +136,7 @@ export interface Unit {
   created_by: number;
   user_count: number;
   unit_head_id?: number;
+  unit_type?: string;
   unit_head?: {
     id: number;
     firstname: string;
@@ -400,7 +401,7 @@ export interface ParkingAssignment {
 
 export interface AssignParkingZonePayload {
   zone_id: number;
-  other_user_id: number;
+  vehicle_id: number;
 }
 
 // New Types for Traffic Control
@@ -415,6 +416,7 @@ export interface Vehicle {
   owner_id?: number;
   owner?: VehicleOwner;
   owner_name?: string;
+  status?: 'pending' | 'cleared' | 'blocked';
 }
 
 export interface CreateVehiclePayload {
@@ -449,6 +451,7 @@ export type ResolutionType = 'Resolved' | 'Transferred' | 'False Alarm' | '';
 export interface Incident {
   id: number;
   incident_code: string;
+  report_type?: UnitReportType;
   type: string;
   description: string;
   incident_location: AppLocation;
@@ -465,6 +468,7 @@ export interface Incident {
   outcome: string;
   // QRF-specific fields (optional for regular incidents)
   qrf_status?: QRFStatus;
+  escalated_to_qrf?: boolean;
   time_accepted?: string;
   time_en_route?: string;
   time_on_scene?: string;
@@ -486,6 +490,7 @@ export interface CreateIncidentPayload {
   severity: 'critical' | 'moderate' | 'minor'; // Corrected
   type: string;
   media_urls: string; // base64 string
+  notes?: string;
 }
 
 export interface UpdateIncidentStatusPayload {
@@ -1086,6 +1091,13 @@ export interface Role {
   id: number;
   name: string;
   description?: string;
+  head_user_id?: number;
+  head?: {
+    id: number;
+    firstname: string;
+    lastname: string;
+    photo?: string;
+  };
 }
 
 export interface NewUserPayload {

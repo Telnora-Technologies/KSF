@@ -22,50 +22,26 @@ import type { AppTheme } from '../../../theme/theme';
 
 // --- Reusable Components ---
 
-const VehicleTracker = ({ 
-  plateNumber, 
-  status, 
-  position,
-  styles
-}: { 
-  plateNumber: string;
-  status: 'vip' | 'general' | 'alert';
-  position: { top?: number; bottom?: number; left?: number; right?: number };
-  styles: ReturnType<typeof createStyles>;
-}) => (
-  <View style={[styles.vehicleTracker, position]}>
-    <View style={[
-      styles.vehicleIcon,
-      { backgroundColor: 
-        status === 'vip' ? '#8E24AA' : 
-        status === 'general' ? '#2196F3' : '#DC3545'
-      }
-    ]}>
-      <Ionicons name="car" size={16} color="#FFFFFF" />
-    </View>
-    <Text style={styles.vehicleLabel}>{plateNumber}</Text>
-    {status === 'alert' && (
-      <View style={styles.alertIndicator}>
-        <Ionicons name="warning" size={12} color="#DC3545" />
-      </View>
-    )}
-  </View>
-);
+const STATUS_LABELS: Record<string, string> = {
+  pending: 'Pending',
+  cleared: 'Cleared',
+  blocked: 'Blocked',
+};
+const STATUS_COLORS: Record<string, string> = {
+  pending: '#F59E0B',
+  cleared: '#10B981',
+  blocked: '#DC3545',
+};
 
-const VehicleCard = ({ 
+const VehicleCard = ({
   vehicle,
   styles
-}: { 
+}: {
   vehicle: {
     plateNumber: string;
     make: string;
     driver: string;
-    destination: string;
-    eta: string;
-    speed: string;
-    distance: string;
-    status: 'En Route' | 'Parked' | 'Searching' | 'Alert/Issue';
-    statusColor: string;
+    status: string;
   };
   styles: ReturnType<typeof createStyles>;
 }) => (
@@ -77,32 +53,12 @@ const VehicleCard = ({
         </View>
         <View style={styles.vehicleCardInfo}>
           <Text style={styles.vehicleCardPlate}>{vehicle.plateNumber}</Text>
-          <Text style={styles.vehicleCardDetails}>{vehicle.make} � {vehicle.driver}</Text>
+          <Text style={styles.vehicleCardDetails}>{vehicle.make} • {vehicle.driver}</Text>
         </View>
       </View>
-      <View style={[styles.vehicleCardStatus, { backgroundColor: vehicle.statusColor }]}>
-        <Text style={styles.vehicleCardStatusText}>{vehicle.status}</Text>
+      <View style={[styles.vehicleCardStatus, { backgroundColor: STATUS_COLORS[vehicle.status] || STATUS_COLORS.pending }]}>
+        <Text style={styles.vehicleCardStatusText}>{STATUS_LABELS[vehicle.status] || 'Pending'}</Text>
       </View>
-    </View>
-    
-    <View style={styles.vehicleCardMeta}>
-      <View style={styles.vehicleCardMetaRow}>
-        <Text style={styles.vehicleCardMetaLabel}>Destination: {vehicle.destination}</Text>
-        <Text style={styles.vehicleCardMetaValue}>ETA: {vehicle.eta}</Text>
-      </View>
-      <View style={styles.vehicleCardMetaRow}>
-        <Text style={styles.vehicleCardMetaLabel}>Speed: {vehicle.speed}</Text>
-        <Text style={styles.vehicleCardMetaValue}>Distance: {vehicle.distance}</Text>
-      </View>
-    </View>
-
-    <View style={styles.vehicleCardActions}>
-      <TouchableOpacity style={styles.guideRouteButton}>
-        <Text style={styles.guideRouteButtonText}>Guide Route</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.contactDriverButton}>
-        <Text style={styles.contactDriverButtonText}>Contact Driver</Text>
-      </TouchableOpacity>
     </View>
   </View>
 );
@@ -132,14 +88,6 @@ const LiveTrackingScreen = () => {
   const activeIncidentsCount = incidentsData?.filter(inc => inc.status.toLowerCase() === 'open').length || 0;
   const blacklistedCount = blacklistData?.length || 0;
 
-  // Mocked status legend
-  const statusLegend = [
-    { status: 'En Route to Parking', color: '#2196F3' },
-    { status: 'Parked', color: '#4CAF50' },
-    { status: 'Searching', color: '#FF8C00' },
-    { status: 'Alert/Issue', color: '#DC3545' },
-  ];
-
   // --- NEW Quick Actions ---
   const quickActions = [
     { 
@@ -164,22 +112,17 @@ const LiveTrackingScreen = () => {
         return <Text style={styles.emptyText}>No active vehicles found.</Text>
     }
     
-    // Map API data to card props
+    // Map API data to card props — only real fields, no fabricated tracking data
     return vehiclesData.map((vehicle: Vehicle) => (
-      <VehicleCard 
+      <VehicleCard
         key={vehicle.id}
         styles={styles}
         vehicle={{
           plateNumber: vehicle.plate_number,
           make: `${vehicle.make} ${vehicle.model}`,
           driver: vehicle.owner?.name || 'Unknown Driver',
-          destination: 'N/A',
-          eta: 'N/A',
-          speed: 'N/A',
-          distance: 'N/A',
-          status: 'En Route', // Mock status
-          statusColor: '#2196F3', // Mock status
-        }} 
+          status: vehicle.status || 'pending',
+        }}
       />
     ));
   };
@@ -195,75 +138,7 @@ const LiveTrackingScreen = () => {
             </TouchableOpacity>
             <View>
               <Text style={styles.headerTitle}>Live Tracking</Text>
-              <Text style={styles.headerSubtitle}>Real-time vehicle movement</Text>
-            </View>
-          </View>
-          <View style={styles.headerIcons}>
-            <TouchableOpacity style={styles.headerIconButton}>
-              <Ionicons name="refresh" size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.headerIconButton}>
-              <Ionicons name="expand" size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Map Section */}
-        <View style={styles.mapSection}>
-          <View style={styles.mapContainer}>
-            <View style={styles.mapBackground}>
-              {/* Status Indicators */}
-              <View style={styles.statusIndicators}>
-                <View style={[styles.statusBox, { backgroundColor: '#DC3545' }]} />
-                <View style={[styles.statusBox, { backgroundColor: '#2196F3' }]} />
-              </View>
-
-              {/* Vehicle Trackers (Dynamic) */}
-              {isLoadingVehicles ? (
-                <ActivityIndicator size="small" color="#2196F3" style={{ position: 'absolute', top: '50%', left: '50%' }} />
-              ) : (
-                vehiclesData?.slice(0, 8).map((vehicle: Vehicle, index: number) => {
-                  // Generate positions in a circular pattern
-                  const angle = (index * Math.PI * 2) / Math.min(vehiclesData.length, 8);
-                  const radius = 80;
-                  const centerX = 50;
-                  const centerY = 50;
-                  
-                  const left = centerX + radius * Math.cos(angle);
-                  const top = centerY + radius * Math.sin(angle);
-                  
-                  // Determine status based on vehicle data
-                  const status = vehicle.owner?.name?.includes('VIP') ? 'vip' : 'general';
-                  
-                  return (
-                    <VehicleTracker 
-                      key={vehicle.id}
-                      plateNumber={vehicle.plate_number} 
-                      status={status} 
-                      position={{ 
-                        top: top, 
-                        left: left 
-                      }}
-                      styles={styles}
-                    />
-                  );
-                })
-              )}
-
-              {/* Route Lines (Static) */}
-              <View style={styles.routeLine} />
-              <View style={styles.routeLineDotted} />
-
-              <View style={styles.venueCenter}>
-                <Text style={styles.venueLabel}>Live Vehicle Tracking</Text>
-              </View>
-              <View style={styles.generalZoneLabel}>
-                <Text style={styles.zoneLabelText}>General</Text>
-              </View>
-              <View style={styles.mainEntry}>
-                <Ionicons name="log-in" size={16} color="#FFFFFF" />
-                <Text style={styles.mainEntryText}>Main Entry</Text>
-              </View>
+              <Text style={styles.headerSubtitle}>Vehicle registry & status</Text>
             </View>
           </View>
         </View>
@@ -354,144 +229,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     color: theme.colors.textSecondary,
     marginTop: 2,
   },
-  headerIcons: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  headerIconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#34495E',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  mapSection: {
-    backgroundColor: theme.colors.background,
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-  },
-  mapContainer: {
-    backgroundColor: theme.colors.card,
-    borderRadius: 12,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  mapBackground: {
-    height: 250,
-    backgroundColor: '#F5F5F5',
-    position: 'relative',
-  },
-  statusIndicators: {
-    position: 'absolute',
-    top: 20,
-    right: 20,
-    gap: 8,
-  },
-  statusBox: {
-    width: 20,
-    height: 20,
-    borderRadius: 4,
-  },
-  vehicleTracker: {
-    position: 'absolute',
-    alignItems: 'center',
-  },
-  vehicleIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  vehicleLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#2C3E50',
-    textAlign: 'center',
-  },
-  alertIndicator: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: theme.colors.card,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  routeLine: {
-    position: 'absolute',
-    top: 120,
-    left: 60,
-    width: 100,
-    height: 2,
-    backgroundColor: '#2196F3',
-  },
-  routeLineDotted: {
-    position: 'absolute',
-    top: 140,
-    right: 80,
-    width: 80,
-    height: 2,
-    backgroundColor: '#4CAF50',
-    opacity: 0.7,
-  },
-  venueCenter: {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    transform: [{ translateX: -50 }, { translateY: -50 }],
-    alignItems: 'center',
-  },
-  venueLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#7F8C8D',
-  },
-  generalZoneLabel: {
-    position: 'absolute',
-    bottom: 80,
-    left: 20,
-    backgroundColor: '#4CAF50',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  zoneLabelText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  mainEntry: {
-    position: 'absolute',
-    bottom: 20,
-    left: '50%',
-    transform: [{ translateX: -50 }],
-    backgroundColor: '#4CAF50',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    gap: 4,
-  },
-  mainEntryText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
   statusSection: {
     backgroundColor: theme.colors.card, // Changed
     padding: 20,
@@ -508,20 +245,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     color: '#2C3E50',
-  },
-  refreshButton: {
-    backgroundColor: '#2196F3',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    gap: 4,
-  },
-  refreshButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#FFFFFF',
   },
   statusGrid: {
     flexDirection: 'row',
@@ -618,51 +341,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#FFFFFF',
-  },
-  vehicleCardMeta: {
-    marginBottom: 16,
-  },
-  vehicleCardMetaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  vehicleCardMetaLabel: {
-    fontSize: 14,
-    color: '#7F8C8D',
-  },
-  vehicleCardMetaValue: {
-    fontSize: 14,
-    color: '#2C3E50',
-    fontWeight: '500',
-  },
-  vehicleCardActions: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  guideRouteButton: {
-    backgroundColor: '#2196F3',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  guideRouteButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  contactDriverButton: {
-    backgroundColor: theme.colors.card,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  contactDriverButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#7F8C8D',
   },
   emptyText: {
     textAlign: 'center',

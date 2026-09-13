@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
@@ -60,14 +60,18 @@ const CommandCenterScreen = () => {
     return { available, onScene };
   }, [teamMembers]);
 
-  const actionLogs = React.useMemo(() => {
+  const crowdControlIncidents = React.useMemo(() => {
     if (!incidentsData) return [];
-    return incidentsData.slice(0, 5).map(incident => ({
+    return incidentsData.filter(inc => inc.report_type === 'crowd_control');
+  }, [incidentsData]);
+
+  const actionLogs = React.useMemo(() => {
+    return crowdControlIncidents.slice(0, 5).map(incident => ({
         time: new Date(incident.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         title: incident.status === 'Closed' ? 'Incident Resolved' : 'Incident Logged',
         subtitle: incident.description || incident.type || 'Field report',
     }));
-  }, [incidentsData]);
+  }, [crowdControlIncidents]);
 
   return (
     <ScreenContainer edges={['top']}>
@@ -81,12 +85,13 @@ const CommandCenterScreen = () => {
       <View style={styles.statsContainer}>
         <StatCard count={teamStats.available} label="Ready" color="#10B981" />
         <StatCard count={teamStats.onScene} label="In Field" color="#EF4444" />
-        <StatCard count={incidentsData?.length || 0} label="Reports" color="#3B82F6" />
+        <StatCard count={crowdControlIncidents.length} label="Reports" color="#3B82F6" />
       </View>
 
       <DashboardSection title="Quick Actions">
         <ActionGrid items={[
           { icon: "document-text", iconColor: "#3B82F6", title: "Reports", subtitle: "Incident filing", href: "/(app)/reports" },
+          { icon: "list", iconColor: "#8B5CF6", title: "Incident Log", subtitle: "Manage & resolve", href: "/(app)/logging" },
           { icon: "map", iconColor: "#F59E0B", title: "Live Map", subtitle: "Unit locations", href: "/(app)/map" },
           { icon: "notifications", iconColor: "#EF4444", title: "Alerts", subtitle: "Unit wide", href: "/(app)/alerts" },
         ]} />
@@ -94,7 +99,7 @@ const CommandCenterScreen = () => {
 
       <DashboardSection title="Radio Transmission">
         <View style={styles.micCard}>
-            <TouchableOpacity style={styles.micButton}>
+            <TouchableOpacity style={styles.micButton} onPress={() => Alert.alert('Not Available Yet', 'Radio/voice transmission is not built yet.')}>
                 <Ionicons name="mic" size={40} color="#FFFFFF"/>
             </TouchableOpacity>
             <Text style={styles.micText}>Hold to Talk - Unit Channel</Text>

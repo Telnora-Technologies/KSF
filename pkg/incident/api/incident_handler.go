@@ -102,7 +102,7 @@ func UpdateIncidentStatus(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
 		return
 	}
-	err = usecase.UpdateIncidentStatus(uint(intID), incident.Status)
+	err = usecase.UpdateIncidentStatus(uint(intID), incident.Status, req.GetLoggedInUser())
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -302,6 +302,33 @@ func EscalateIncidentToAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.SendSuccessResponse(w, true, inc, "Incident escalated to admin", 200)
+}
+
+// EscalateIncidentToQRF escalates an incident into the shared QRF queue
+func EscalateIncidentToQRF(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser()
+	item, _ := req.GetRequestParams(r, "incident_id")
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
+		return
+	}
+	inc, err := usecase.EscalateIncidentToQRF(uint(intID), user)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, inc, "Incident escalated to QRF", 200)
+}
+
+// GetQRFEscalationQueue returns unclaimed incidents escalated to QRF
+func GetQRFEscalationQueue(w http.ResponseWriter, r *http.Request) {
+	incidents, err := usecase.GetQRFEscalationQueue()
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, incidents, "QRF escalation queue retrieved", 200)
 }
 
 // ReassignIncident reassigns an incident to a different unit

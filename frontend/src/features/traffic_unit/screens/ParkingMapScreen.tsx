@@ -42,7 +42,8 @@ const ParkingZoneMapScreen = () => {
     const { data: userInfo } = useGetUserInfoQuery();
 
     const broadcastCount = broadcasts?.length || 0;
-    const initialRegion = { 
+    const openSlots = (zones || []).reduce((sum, z: any) => sum + Math.max((z.capacity || 0) - (z.occupied || 0), 0), 0);
+    const initialRegion = {
         latitude: userInfo?.current_location?.latitude || 9.0596301, 
         longitude: userInfo?.current_location?.longitude || 7.4855197, 
         latitudeDelta: 0.005, 
@@ -56,7 +57,7 @@ const ParkingZoneMapScreen = () => {
             <View style={styles.statsRow}>
                 <StatCard count={zones?.length || 0} label="Force Zones" color="#3B82F6" />
                 <StatCard count={vehicles?.length || 0} label="Active Fleet" color="#10B981" />
-                <StatCard count="LIVE" label="Logistics" color="#F59E0B" />
+                <StatCard count={openSlots} label="Slots Open" color="#F59E0B" />
             </View>
 
             <DashboardSection title="Sector Map">

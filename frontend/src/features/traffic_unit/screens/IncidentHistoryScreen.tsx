@@ -10,8 +10,10 @@ import {
   ScrollView
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSelector } from 'react-redux';
 import { useGetIncidentsQuery } from '../../../state/features/apiSlice';
 import { Incident } from '../../../types';
+import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
 // Shared Components
@@ -42,6 +44,14 @@ const IncidentHistoryCard = ({ incident, theme, styles }: { incident: Incident, 
                         {new Date(incident.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </Text>
                 </View>
+                {(incident.creator?.firstname || incident.creator?.lastname) && (
+                    <View style={styles.footerItem}>
+                        <Ionicons name="create-outline" size={14} color={theme.colors.textSecondary} />
+                        <Text style={[styles.footerText, { color: theme.colors.textSecondary }]}>
+                            Reported by {[incident.creator?.firstname, incident.creator?.lastname].filter(Boolean).join(' ')}
+                        </Text>
+                    </View>
+                )}
                 {incident.name_of_responder && (
                     <View style={styles.footerItem}>
                         <Ionicons name="person-outline" size={14} color={theme.colors.textSecondary} />
@@ -57,6 +67,8 @@ const IncidentHistoryScreen = () => {
     const theme = useAppTheme();
     const styles = createStyles(theme);
     const { data: incidentsData, isLoading, refetch } = useGetIncidentsQuery();
+    const selectedRole = useSelector((state: RootState) => state.auth.selectedRole);
+    const isTrafficUnit = selectedRole === 'traffic_unit';
 
     const [searchQuery, setSearchQuery] = useState('');
     const [filterSeverity, setFilterSeverity] = useState<string | null>(null);
@@ -65,21 +77,22 @@ const IncidentHistoryScreen = () => {
         if (!incidentsData) return [];
         const lowerSearch = searchQuery.toLowerCase();
         return incidentsData.filter(inc => {
+            const unitMatch = !isTrafficUnit || inc.report_type === 'traffic';
             const severityMatch = !filterSeverity || inc.severity === filterSeverity;
             const searchMatch = !lowerSearch ||
                 inc.incident_code.toLowerCase().includes(lowerSearch) ||
                 inc.type.toLowerCase().includes(lowerSearch) ||
                 inc.description.toLowerCase().includes(lowerSearch);
-            return severityMatch && searchMatch;
+            return unitMatch && severityMatch && searchMatch;
         });
-    }, [incidentsData, searchQuery, filterSeverity]);
+    }, [incidentsData, searchQuery, filterSeverity, isTrafficUnit]);
 
     return (
         <ScreenContainer 
             edges={['top']} 
             scrollViewProps={{ refreshControl: <RefreshControl refreshing={isLoading} onRefresh={refetch} /> }}
         >
-            <AppHeader title="Incident History" subtitle="Full Force Audit" icon="warning" showBackButton />
+            <AppHeader title="Incident History" subtitle={isTrafficUnit ? "Traffic Reports" : "Full Force Audit"} icon="warning" showBackButton />
 
             <View style={styles.searchSection}>
                 <View style={styles.searchBar}>

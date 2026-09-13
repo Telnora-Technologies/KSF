@@ -146,7 +146,7 @@ const ParkingZoneMapScreen = () => {
             return;
         }
         try {
-            await assignParkingZone({ zone_id: zoneId, other_user_id: vehicleId }).unwrap();
+            await assignParkingZone({ zone_id: zoneId, vehicle_id: vehicleId }).unwrap();
             Alert.alert('Success', 'Vehicle assigned to parking zone');
             refetchZones();
         } catch (err: any) {

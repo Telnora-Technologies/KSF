@@ -7,13 +7,11 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
-  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import * as ImagePicker from 'expo-image-picker';
 import { Role } from '../../../types';
 import {
   useGetBroadcastsQuery,
@@ -61,20 +59,6 @@ const AddUserScreen = () => {
   const [rank, setRank] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive' | 'suspended'>('active');
   const [selectedRoles, setSelectedRoles] = useState<number[]>([]);
-  const [photo, setPhoto] = useState<string | null>(null);
-
-  const handleImagePick = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.5,
-      base64: true,
-    });
-    if (!result.canceled && result.assets?.[0]?.base64) {
-      setPhoto(`data:image/jpeg;base64,${result.assets[0].base64}`);
-    }
-  };
 
   const handleAddUser = async () => {
     if (!firstname || !lastname || !user_name || !password || selectedRoles.length === 0) {
@@ -91,7 +75,6 @@ const AddUserScreen = () => {
         rank: rank || undefined,
         status,
         roles: selectedRoles,
-        photo: photo || undefined,
       }).unwrap();
       Alert.alert('Success', 'User created successfully.');
       router.back();
@@ -103,14 +86,6 @@ const AddUserScreen = () => {
   return (
     <ScreenContainer edges={['top']}>
       <AppHeader title="Creator" subtitle="Add New Personnel" icon="person-add" showBackButton userAvatar={currentUser?.avatar} notificationCount={broadcasts?.length} />
-
-      <View style={styles.avatarSection}>
-        <TouchableOpacity style={[styles.avatarPicker, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]} onPress={handleImagePick}>
-            {photo ? <Image source={{ uri: photo }} style={styles.avatarImg} /> : <Ionicons name="camera" size={32} color={theme.colors.textSecondary} />}
-            <View style={[styles.editBadge, { backgroundColor: theme.colors.primary }]}><Ionicons name="pencil" size={12} color="#FFFFFF" /></View>
-        </TouchableOpacity>
-        <Text style={[styles.avatarHint, { color: theme.colors.textSecondary }]}>Tap to upload profile photo (optional)</Text>
-      </View>
 
       <DashboardSection title="Basic Information">
         <View style={styles.inputRow}>
@@ -174,11 +149,6 @@ const AddUserScreen = () => {
 };
 
 const createStyles = (theme: any) => StyleSheet.create({
-  avatarSection: { alignItems: 'center', marginTop: -40, marginBottom: 24 },
-  avatarPicker: { width: 100, height: 100, borderRadius: 50, justifyContent: 'center', alignItems: 'center', borderWidth: 1, elevation: 4 },
-  avatarImg: { width: 100, height: 100, borderRadius: 50 },
-  editBadge: { position: 'absolute', bottom: 0, right: 0, width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', borderWidth: 3, borderColor: '#FFFFFF' },
-  avatarHint: { fontSize: 12, fontWeight: '600', marginTop: 10 },
   inputRow: { flexDirection: 'row', gap: 12 },
   label: { fontSize: 12, fontWeight: '800', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
   input: { borderRadius: 12, padding: 14, borderWidth: 1, marginBottom: 16, fontSize: 15 },

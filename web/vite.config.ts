@@ -10,7 +10,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://34.243.163.67:1000', // Corrected: Point to your AWS server
+        target: 'http://localhost:8080', // Local backend (docker compose)
         changeOrigin: true,
         secure: false,
         ws: true,

@@ -13,5 +13,6 @@ func InitAccessControl(router *mux.Router) {
 	acModel.InitVIPPass()
 	acModel.InitVIPPassActivity()
 	acModel.InitVIPVehicle()
+	acModel.InitVipMember()
 	api.Router(router)
 }

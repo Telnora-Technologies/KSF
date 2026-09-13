@@ -12,14 +12,31 @@ import {
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
-import { useGetIncidentsQuery } from '../../src/state/features/apiSlice'
+import { useSelector } from 'react-redux'
+import { RootState } from '../../src/state/store'
+import { useGetIncidentsQuery, useGetIncidentsByUserQuery } from '../../src/state/features/apiSlice'
 import { useAppTheme } from '../../src/theme/useAppTheme'
 import type { AppTheme } from '../../src/theme/theme'
 
 const IncidentHistoryScreen = () => {
   const theme = useAppTheme()
   const styles = useMemo(() => createStyles(theme), [theme])
-  const { data: incidentsData, isLoading, refetch } = useGetIncidentsQuery()
+  const { user } = useSelector((state: RootState) => state.auth)
+  const currentUserId = user?.id ? Number(user.id) : undefined
+
+  // "Mine" shows only reports this user personally submitted (creator_id-filtered
+  // server-side); "All" shows everything assigned to the Access Control role,
+  // which is what this screen showed before and can include teammates' reports.
+  const [viewMode, setViewMode] = useState<'mine' | 'all'>('mine')
+
+  const { data: myIncidents, isLoading: isLoadingMine, refetch: refetchMine } =
+    useGetIncidentsByUserQuery(currentUserId as number, { skip: !currentUserId || viewMode !== 'mine' })
+  const { data: allIncidents, isLoading: isLoadingAll, refetch: refetchAll } =
+    useGetIncidentsQuery(undefined, { skip: viewMode !== 'all' })
+
+  const incidentsData = viewMode === 'mine' ? myIncidents : allIncidents
+  const isLoading = viewMode === 'mine' ? isLoadingMine : isLoadingAll
+  const refetch = viewMode === 'mine' ? refetchMine : refetchAll
 
   const [searchQuery, setSearchQuery] = useState('')
   const [filterSeverity, setFilterSeverity] = useState<string | null>(null)
@@ -44,6 +61,13 @@ const IncidentHistoryScreen = () => {
     minor: '#10B981',
   }
 
+  const statusColors: Record<string, string> = {
+    Open: '#3B82F6',
+    'In Progress': '#F59E0B',
+    Resolved: '#10B981',
+    Closed: '#6B7280',
+  }
+
   const StatusBadge = ({ label, color }: { label: string; color: string }) => (
     <View style={[styles.statusBadge, { backgroundColor: color + '20' }]}>
       <Text style={[styles.statusBadgeText, { color }]}>{label.toUpperCase()}</Text>
@@ -60,6 +84,20 @@ const IncidentHistoryScreen = () => {
         <TouchableOpacity onPress={refetch}>
           <Ionicons name="refresh" size={24} color={theme.colors.text} />
         </TouchableOpacity>
+      </View>
+
+      <View style={styles.viewModeRow}>
+        {(['mine', 'all'] as const).map((mode) => (
+          <TouchableOpacity
+            key={mode}
+            style={[styles.viewModeChip, viewMode === mode && styles.viewModeChipSelected]}
+            onPress={() => setViewMode(mode)}
+          >
+            <Text style={[styles.viewModeChipText, viewMode === mode && styles.viewModeChipTextSelected]}>
+              {mode === 'mine' ? 'My Reports' : 'All (Access Control)'}
+            </Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
       <View style={styles.searchContainer}>
@@ -98,7 +136,8 @@ const IncidentHistoryScreen = () => {
       </View>
 
       <Text style={styles.resultCount}>
-        Showing {filteredIncidents.length} of {incidentsData?.length || 0} incidents
+        Showing {filteredIncidents.length} of {incidentsData?.length || 0}{' '}
+        {viewMode === 'mine' ? 'of your incidents' : 'incidents'}
       </Text>
 
       {isLoading ? (
@@ -121,10 +160,16 @@ const IncidentHistoryScreen = () => {
           {filteredIncidents.map((incident: any) => (
             <View key={incident.id} style={styles.incidentCard}>
               <View style={styles.cardHeader}>
-                <StatusBadge
-                  label={incident.severity || 'unknown'}
-                  color={severityColors[incident.severity] || theme.colors.textSecondary}
-                />
+                <View style={styles.cardHeaderBadges}>
+                  <StatusBadge
+                    label={incident.severity || 'unknown'}
+                    color={severityColors[incident.severity] || theme.colors.textSecondary}
+                  />
+                  <StatusBadge
+                    label={incident.status || 'Open'}
+                    color={statusColors[incident.status] || theme.colors.textSecondary}
+                  />
+                </View>
                 <Text style={styles.incidentCode}>
                   #{incident.incident_code || incident.id?.slice(0, 8)}
                 </Text>
@@ -143,6 +188,15 @@ const IncidentHistoryScreen = () => {
                   <Ionicons name="location" size={14} color={theme.colors.primary} />
                   <Text style={styles.locationText} numberOfLines={1}>
                     {incident.incident_location.address}
+                  </Text>
+                </View>
+              )}
+
+              {incident.creator && (
+                <View style={styles.submitterRow}>
+                  <Ionicons name="person-circle-outline" size={14} color={theme.colors.textSecondary} />
+                  <Text style={styles.submitterText} numberOfLines={1}>
+                    Reported by {incident.creator.firstname} {incident.creator.lastname}
                   </Text>
                 </View>
               )}
@@ -201,6 +255,33 @@ const createStyles = (theme: AppTheme) =>
       fontSize: 16,
       color: theme.colors.text,
     },
+    viewModeRow: {
+      flexDirection: 'row',
+      paddingHorizontal: 16,
+      paddingTop: 12,
+      gap: 8,
+    },
+    viewModeChip: {
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: 10,
+      borderRadius: 10,
+      backgroundColor: theme.colors.card,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    viewModeChipSelected: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
+    },
+    viewModeChipText: {
+      color: theme.colors.textSecondary,
+      fontWeight: '700',
+      fontSize: 13,
+    },
+    viewModeChipTextSelected: {
+      color: theme.colors.white,
+    },
     filterRow: {
       flexDirection: 'row',
       paddingHorizontal: 16,
@@ -255,6 +336,11 @@ const createStyles = (theme: AppTheme) =>
       justifyContent: 'space-between',
       marginBottom: 8,
     },
+    cardHeaderBadges: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
     statusBadge: {
       paddingVertical: 4,
       paddingHorizontal: 10,
@@ -288,6 +374,18 @@ const createStyles = (theme: AppTheme) =>
       flex: 1,
       fontSize: 13,
       color: theme.colors.primary,
+    },
+    submitterRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      marginBottom: 8,
+    },
+    submitterText: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
     },
     cardFooter: {
       flexDirection: 'row',

@@ -99,7 +99,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'bulkOperations', 'auditLogs', 'idManagement', 'roleSelector', 'manageStructure',
       'addUnit', 'addRegion', 'addWorkforce', 'addDepartment', 'roleAssignment', 'manageZones',
       'regionDepartments', 'departmentMembers',
-      'createShift', 'emergencyPush', 'unitHeadAssignment', 'lockdown',
+      'createShift', 'emergencyPush', 'unitHeadAssignment', 'roleHeadAssignment', 'lockdown',
       'unitPerformance', 'dailySummary', 'alerts', 'sops', 'trainingCenter', 'addSubUnit',
       'blacklist/index', 'blacklist/add', 'blacklist/details', 'blacklist/edit', 'blacklist/items',
       'lost_and_found/index', 'lost_and_found/add', 'lost_and_found/[id]',
@@ -137,13 +137,10 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
   gideon: {
     allowedScreens: [
-      'dashboard', 'map', 'reports', 'broadcast', 'settings', 'shiftScheduler',
-      'tracking', 'incidentHistory', 'team', 'createShift', 'emergencyPush',
+      'dashboard', 'map', 'reports', 'broadcast', 'settings',
+      'tracking', 'incidentHistory', 'team', 'emergencyPush',
       'notifications', 'unitPerformance', 'dailySummary', 'alerts',
-      'transportRoutesManagement', 'transportFleet', 'transportAlertsTasks', 'transportVehicleAssignment',
-      'transportVehicleDetail', 'transportOperationsLog', 'transportShiftRoster',
-      'transportCoordinator', 'transportDispatcher', 'transportRouteDetail', 'transportUpdateReport',
-      'analytics', 'trainingCenter', 'centralMap', 'transportCreateProgram',
+      'analytics', 'trainingCenter', 'centralMap', 'sendOperationReport',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: false,
@@ -156,13 +153,13 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       liveGPS: true, gpsTrackOthers: true, gpsTrackSelf: true,
       broadcastSend: true, broadcastReceive: true,
       communication: true, commandChannel: true, qrfChannel: true, unitChat: false,
-      shiftManagement: true, shiftCreate: true, shiftView: true,
+      shiftManagement: false, shiftCreate: false, shiftView: true,
       teamManagement: false, teamViewOwn: false, teamViewAll: true,
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
       emergencyAlerts: true, sosButton: true, alertQRF: true, alertGideon: false, alertAdmin: true,
       lockdownControl: false, badgeManagement: false, qrGeneration: false,
-      parkingManagement: false, transportFeatures: true,
+      parkingManagement: false, transportFeatures: false,
       operationManagement: false,
       performanceMetrics: true, performanceOwnUnit: true, performanceGlobal: false,
     },
@@ -239,7 +236,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
   crowd_control: {
     allowedScreens: [
-      'dashboard', 'reports', 'map', 'incidentHistory',
+      'dashboard', 'reports', 'logging', 'map', 'incidentHistory',
       'notifications', 'settings', 'alerts', 'emergencyPush', 'gps_checkin', 'team', 'broadcast',
     ],
     features: {
@@ -370,9 +367,8 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   traffic_unit: {
     allowedScreens: [
       'dashboard', 'liveVehicleEntry', 'reports', 'settings', 'map',
-      'incidentHistory', 'vehicles', 'notifications', 'addVip', 'addVipVehicle',
-      'badgePass', 'vipVehicles',
-      
+      'incidentHistory', 'vehicles', 'notifications', 'addVipVehicle',
+      'vipVehicles',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,
@@ -526,24 +522,39 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
 };
 
 /**
+ * Screens available to whatever functional role(s) a Unit Head actually
+ * heads (looked up by their unit's `unit_type`, e.g. "access_control") — so
+ * heading a unit unlocks the same operational screens a regular member of
+ * that role sees. Callers merge this into the Unit Head's own screens.
+ */
+export const getFunctionalScreensForUnitTypes = (unitTypes: string[]): string[] => {
+  const screens = unitTypes.flatMap((type) => rolePermissions[type as UserRole]?.allowedScreens || []);
+  return Array.from(new Set(screens));
+};
+
+/**
  * Check if a role has access to a specific screen
  * Handles nested routes like 'blacklist/index', 'blacklist/add', etc.
+ * `extraScreens` (e.g. from getFunctionalScreensForUnitTypes) are merged in
+ * on top of the role's own allowedScreens.
  */
-export const canAccessScreen = (role: UserRole, screenName: string): boolean => {
+export const canAccessScreen = (role: UserRole, screenName: string, extraScreens: string[] = []): boolean => {
   const perms = rolePermissions[role];
   if (!perms) return false;
 
   if (screenName === 'chat') return true;
-  
+
+  const allowed = extraScreens.length ? [...perms.allowedScreens, ...extraScreens] : perms.allowedScreens;
+
   // Exact match
-  if (perms.allowedScreens.includes(screenName)) return true;
-  
+  if (allowed.includes(screenName)) return true;
+
   // Check if any allowed screen starts with screenName/ (for nested routes)
   // e.g., screenName='blacklist' should match 'blacklist/index', 'blacklist/add', etc.
-  const hasNestedAccess = perms.allowedScreens.some(
+  const hasNestedAccess = allowed.some(
     (allowed) => allowed.startsWith(screenName + '/')
   );
-  
+
   return hasNestedAccess;
 };
 

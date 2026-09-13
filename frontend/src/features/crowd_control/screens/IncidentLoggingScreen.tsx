@@ -24,6 +24,7 @@ import {
     useGetZonesQuery,
     useAddIncidentNoteMutation,
     useUpdateIncidentDetailsMutation,
+    useEscalateIncidentToQRFMutation,
 } from '../../../state/features/apiSlice';
 import { useAppTheme, AppTheme } from '../../../theme/useAppTheme';
 
@@ -69,13 +70,15 @@ interface ActiveIncidentCardProps {
     onResolve: (id: number, note: string) => void;
     onAddNote: (id: number, note: string) => void;
     onEscalate: (id: number) => void;
+    onEscalateToQRF: (id: number) => void;
     isResolving: boolean;
     isAddingNote: boolean;
     isEscalating: boolean;
+    isEscalatingToQRF: boolean;
     styles: Styles;
 }
 
-const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, isResolving, isAddingNote, isEscalating, styles }: ActiveIncidentCardProps) => {
+const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEscalateToQRF, isResolving, isAddingNote, isEscalating, isEscalatingToQRF, styles }: ActiveIncidentCardProps) => {
     const [showNoteInput, setShowNoteInput] = useState(false);
     const [noteText, setNoteText] = useState('');
     const [showResolveInput, setShowResolveInput] = useState(false);
@@ -105,6 +108,17 @@ const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, isReso
         onResolve(incident.id, resolveNote.trim());
         setResolveNote('');
         setShowResolveInput(false);
+    };
+
+    const handleEscalateToQRF = () => {
+        Alert.alert(
+            'Escalate to QRF',
+            `Send "${incident.type}" to the Quick Response queue?`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Escalate', style: 'destructive', onPress: () => onEscalateToQRF(incident.id) }
+            ]
+        );
     };
 
     const handleEscalate = () => {
@@ -198,7 +212,23 @@ const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, isReso
                             </>
                         )}
                     </TouchableOpacity>
-                    <TouchableOpacity 
+                    {!incident.escalated_to_qrf && (
+                        <TouchableOpacity
+                            style={[styles.actionButton, { backgroundColor: '#FEE2E2' }]}
+                            onPress={handleEscalateToQRF}
+                            disabled={isEscalatingToQRF}
+                        >
+                            {isEscalatingToQRF ? (
+                                <ActivityIndicator size="small" color="#DC2626" />
+                            ) : (
+                                <>
+                                    <Ionicons name="shield" size={16} color="#DC2626" />
+                                    <Text style={[styles.actionButtonText, { color: '#DC2626' }]}>To QRF</Text>
+                                </>
+                            )}
+                        </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
                         style={[styles.actionButton, { backgroundColor: '#D1FAE5' }]}
                         onPress={() => setShowResolveInput(true)}
                     >
@@ -283,21 +313,25 @@ const IncidentLoggingScreen = () => {
     const [updateIncidentStatus, { isLoading: isUpdating }] = useUpdateIncidentStatusMutation();
     const [addIncidentNote, { isLoading: isAddingNote }] = useAddIncidentNoteMutation();
     const [updateIncidentDetails, { isLoading: isEscalating }] = useUpdateIncidentDetailsMutation();
+    const [escalateIncidentToQRF, { isLoading: isEscalatingToQRF }] = useEscalateIncidentToQRFMutation();
+
+    // Crowd Control's own incidents only, not every unit's
+    const crowdControlIncidents = incidentsData?.filter(inc => inc.report_type === 'crowd_control') || [];
 
     // Calculate statistics from real data
-    const activeIncidents = incidentsData?.filter(inc => inc.status !== 'Closed') || [];
-    const pendingIncidents = incidentsData?.filter(inc => inc.status === 'Pending') || [];
-    const resolvedToday = incidentsData?.filter(inc => {
+    const activeIncidents = crowdControlIncidents.filter(inc => inc.status !== 'Closed');
+    const pendingIncidents = crowdControlIncidents.filter(inc => inc.status === 'Pending');
+    const resolvedToday = crowdControlIncidents.filter(inc => {
         if (inc.status !== 'Closed') return false;
         const today = new Date().toDateString();
         const incidentDate = new Date(inc.updated_at || inc.created_at).toDateString();
         return today === incidentDate;
-    }) || [];
-    
+    });
+
     // Recent resolved incidents for logs
-    const recentLogs: RecentLog[] = incidentsData
-        ?.filter(inc => inc.status === 'Closed')
-        ?.slice(0, 5)
+    const recentLogs: RecentLog[] = crowdControlIncidents
+        .filter(inc => inc.status === 'Closed')
+        .slice(0, 5)
         ?.map(inc => ({
             title: inc.description || inc.type || 'Incident',
             time: `Resolved • ${new Date(inc.updated_at || inc.created_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`,
@@ -323,6 +357,7 @@ const IncidentLoggingScreen = () => {
 
         const payload: CreateIncidentPayload = {
             type: selectedType,
+            report_type: 'crowd_control',
             description: description.trim(),
             severity: severityMap[priority],
             incident_location: {
@@ -397,6 +432,17 @@ const IncidentLoggingScreen = () => {
             refetch();
         } catch (err: any) {
             Alert.alert('Error', err?.data?.message || 'Failed to escalate incident');
+        }
+    };
+
+    // Handle escalate to the shared QRF queue
+    const handleEscalateToQRF = async (incidentId: number) => {
+        try {
+            await escalateIncidentToQRF(incidentId).unwrap();
+            Alert.alert('Success', 'Incident sent to the QRF queue');
+            refetch();
+        } catch (err: any) {
+            Alert.alert('Error', err?.data?.message || 'Failed to escalate to QRF');
         }
     };
 
@@ -552,9 +598,11 @@ const IncidentLoggingScreen = () => {
                                 onResolve={handleResolveIncident}
                                 onAddNote={handleAddNote}
                                 onEscalate={handleEscalate}
+                                onEscalateToQRF={handleEscalateToQRF}
                                 isResolving={isUpdating}
                                 isAddingNote={isAddingNote}
                                 isEscalating={isEscalating}
+                                isEscalatingToQRF={isEscalatingToQRF}
                                 styles={styles}
                             />
                         ))

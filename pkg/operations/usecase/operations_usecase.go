@@ -3,9 +3,13 @@ package usecase
 import (
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/ksf-service/config/database"
+	broadcastModel "github.com/ksf-service/pkg/Broadcast/model"
+	broadcastUsecase "github.com/ksf-service/pkg/Broadcast/usecase"
+	incidentUsecase "github.com/ksf-service/pkg/incident/usecase"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	"github.com/ksf-service/pkg/operations/model"
@@ -282,6 +286,91 @@ func SearchOperations(name, venue, status string, from, to *time.Time, zoneId *u
 		return nil, exception.HandleDBError(err)
 	}
 	return operations, nil
+}
+
+// SendOperationReport compiles everything on record for an operation — its
+// details, every incident logged against it (grouped by severity/status),
+// and Gideon's own narrative — into one report, saves it onto the operation's
+// EventSummary, and broadcasts it to Admin (and Gideon, so other Gideons see
+// it too), scoped via role_name so it doesn't go system-wide.
+func SendOperationReport(operationId uint, narrative string, gideon userModel.Users) (model.Operations, error) {
+	db := database.GetDB()
+	var operation model.Operations
+	if err := db.Preload(clause.Associations).First(&operation, operationId).Error; err != nil {
+		return model.Operations{}, fmt.Errorf("operation not found")
+	}
+
+	incidents, err := incidentUsecase.GetIncidentsByOperation(operationId, "", "", "desc")
+	if err != nil {
+		return model.Operations{}, err
+	}
+
+	severityCounts := map[string]int{}
+	statusCounts := map[string]int{}
+	for _, inc := range incidents {
+		severityCounts[inc.Severity]++
+		statusCounts[inc.Status]++
+	}
+
+	var lines []string
+	lines = append(lines, fmt.Sprintf("OPERATION REPORT: %s", operation.Name))
+	lines = append(lines, fmt.Sprintf("Venue: %s | Date: %s | Status: %s", operation.Venue, operation.EventDate, operation.Status))
+	if operation.OperationalZone != nil {
+		lines = append(lines, fmt.Sprintf("Zone: %s (%s)", operation.OperationalZone.Name, operation.OperationalZone.Address))
+	}
+	lines = append(lines, fmt.Sprintf("Submitted by: %s %s", gideon.Firstname, gideon.Lastname))
+	lines = append(lines, "")
+	lines = append(lines, fmt.Sprintf("INCIDENTS: %d total", len(incidents)))
+	for severity, count := range severityCounts {
+		lines = append(lines, fmt.Sprintf("  - %s: %d", severity, count))
+	}
+	for status, count := range statusCounts {
+		lines = append(lines, fmt.Sprintf("  - %s: %d", status, count))
+	}
+	if len(incidents) > 0 {
+		lines = append(lines, "")
+		lines = append(lines, "INCIDENT LOG:")
+		for _, inc := range incidents {
+			lines = append(lines, fmt.Sprintf("  [%s/%s] %s: %s", inc.Severity, inc.Status, inc.Type, inc.Description))
+		}
+	}
+	lines = append(lines, "")
+	lines = append(lines, "GIDEON'S SUMMARY:")
+	lines = append(lines, narrative)
+	reportText := strings.Join(lines, "\n")
+
+	// Persist it on the operation record so it's visible in the Operation
+	// Reports view (event-summary + incidents), same storage AddOperationSummary uses.
+	operation.EventSummary = model.JSONB{
+		"narrative":       narrative,
+		"incident_count":  len(incidents),
+		"severity_counts": severityCounts,
+		"status_counts":   statusCounts,
+		"submitted_by":    fmt.Sprintf("%s %s", gideon.Firstname, gideon.Lastname),
+		"submitted_at":    time.Now().Format(time.RFC3339),
+	}
+	if err := db.Save(&operation).Error; err != nil {
+		return model.Operations{}, exception.HandleDBError(err)
+	}
+
+	userrepo.UpdateAuditLog(gideon, "operation", "gideon sent operation report: "+operation.Name)
+
+	adminRole := string(userModel.ROLE_ADMIN)
+	gideonRole := string(userModel.ROLE_GIDEON)
+	broadcast := broadcastModel.Broadcast{
+		Title:   "Operation Report: " + operation.Name,
+		Message: reportText,
+		Type:    "text",
+		Targets: []broadcastModel.BroadcastTarget{
+			{RoleName: &adminRole},
+			{RoleName: &gideonRole},
+		},
+	}
+	if _, err := broadcastUsecase.BroadCastMessage(broadcast, gideon); err != nil {
+		return model.Operations{}, err
+	}
+
+	return operation, nil
 }
 
 func AddOperationSummary(operationId uint, summary map[string]interface{}, user userModel.Users) (model.Operations, error) {
