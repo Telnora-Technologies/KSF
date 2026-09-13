@@ -655,8 +655,7 @@ export interface AddToBlacklistPayload {
   other_user_id?: number;
   blacklist_type: 'person' | 'vehicle' | 'company';
   notes?: string;
-  priority?: 'HIGH' | 'MED' | 'LOW';
-  threat_level?: string;
+  threat_level?: 'Low' | 'Medium' | 'High' | 'Critical';
   incident_images?: string[];
   incident_video?: string;
   incident_date?: string;
@@ -671,8 +670,7 @@ export interface UpdateBlacklistPayload {
   photo?: string;
   blacklist_type?: 'person' | 'vehicle' | 'company';
   notes?: string;
-  priority?: 'HIGH' | 'MED' | 'LOW';
-  threat_level?: string;
+  threat_level?: 'Low' | 'Medium' | 'High' | 'Critical';
   incident_images?: string[];
   incident_video?: string;
   incident_date?: string;

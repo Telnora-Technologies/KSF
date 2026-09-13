@@ -187,8 +187,13 @@ func fireTrigger(trigger model.Trigger, incidentID *int, userID *uint, details s
 	db.Create(&logEntry)
 	log.Printf("TRIGGER FIRED: [%s] %s -> Escalating to %s", trigger.Name, details, trigger.EscalationTarget)
 
-	// Implementation for notifications (Broadcast to Gideon/Admin)
-	if trigger.EscalationTarget != "" {
+	// Escalate to exactly the role the trigger names — never system-wide.
+	// EscalationTarget is the display value picked in the Add Trigger form
+	// ("QRF"/"Gideon"/"Admin"), which doesn't match the actual role_name
+	// values (quick_response/gideon/admin) the Broadcast targeting system
+	// uses, so it has to be mapped rather than passed through directly.
+	roleName, ok := escalationTargetRoleNames[trigger.EscalationTarget]
+	if ok {
 		go func() {
 			var systemUser userModel.Users
 			db.Where("user_name = ?", "admin").First(&systemUser) // Use system admin as creator
@@ -197,9 +202,19 @@ func fireTrigger(trigger model.Trigger, incidentID *int, userID *uint, details s
 				Title:   fmt.Sprintf("RULE ENGINE: %s", trigger.Name),
 				Message: fmt.Sprintf("Trigger '%s' fired: %s. Escalated to: %s", trigger.Name, details, trigger.EscalationTarget),
 				Type:    "text",
-				UnitId:  0, // System-wide
+				Targets: []broadcastModel.BroadcastTarget{{RoleName: &roleName}},
 			}
 			broadcastUsecase.BroadCastMessage(broadcast, systemUser)
 		}()
+	} else if trigger.EscalationTarget != "" {
+		log.Printf("TRIGGER FIRED: [%s] unrecognized escalation target %q, no broadcast sent", trigger.Name, trigger.EscalationTarget)
 	}
+}
+
+// escalationTargetRoleNames maps the display values used in the Add Trigger
+// form to the actual role names the Broadcast targeting system understands.
+var escalationTargetRoleNames = map[string]string{
+	"QRF":    string(userModel.ROLE_QUICK_RESPONSE),
+	"Gideon": string(userModel.ROLE_GIDEON),
+	"Admin":  string(userModel.ROLE_ADMIN),
 }

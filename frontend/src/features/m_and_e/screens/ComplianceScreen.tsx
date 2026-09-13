@@ -13,9 +13,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
-import { 
+import {
     useGetAllUnitsPerformanceQuery,
     useGetIncidentsQuery,
+    useCreateBroadcastMutation,
 } from '../../../state/features/apiSlice';
 
 // Shared Components
@@ -41,6 +42,7 @@ const MEComplianceScreen = () => {
 
     const { data: performance, refetch: refetchPerformance } = useGetAllUnitsPerformanceQuery();
     const { data: incidents, refetch: refetchIncidents } = useGetIncidentsQuery();
+    const [createBroadcast, { isLoading: isSending }] = useCreateBroadcastMutation();
 
     const onRefresh = useCallback(async () => {
         setRefreshing(true);
@@ -48,39 +50,41 @@ const MEComplianceScreen = () => {
         setRefreshing(false);
     }, [refetchPerformance, refetchIncidents]);
 
-    // Calculate compliance metrics
+    // Calculate compliance metrics from real per-unit data — attendance_rate
+    // and completed/total shifts are genuine fields the backend computes
+    // from actual shift records, not derived guesses off performance_score.
     const metrics = useMemo((): ComplianceMetric[] => {
         const units = performance?.units || [];
         const totalUnits = units.length || 1;
-        
-        // Check-in compliance rate (based on performance scores)
+
         const avgPerformance = units.reduce((sum: number, u: any) => sum + (u.performance_score || 0), 0) / totalUnits;
-        const checkInRate = Math.round(avgPerformance);
-        
-        // Missed check-ins (units below 70% performance)
-        const missedCheckIns = units.filter((u: any) => (u.performance_score || 0) < 70).length;
-        
-        // Attendance rate (units above 50% performance considered present)
-        const presentUnits = units.filter((u: any) => (u.performance_score || 0) > 50).length;
-        const attendanceRate = Math.round((presentUnits / totalUnits) * 100);
-        
-        // Route completion (based on average of all unit scores)
-        const routeCompletion = Math.round(avgPerformance * 0.95); // Slightly adjusted
+        const avgAttendance = units.reduce((sum: number, u: any) => sum + (u.attendance_rate || 0), 0) / totalUnits;
+
+        // Missed check-ins: units with real attendance below threshold
+        const missedCheckIns = units.filter((u: any) => (u.attendance_rate || 0) < 70).length;
+
+        // Shift completion: real completed/total shift ratio, not a fabricated multiplier
+        const totalShifts = units.reduce((sum: number, u: any) => sum + (u.total_shifts || 0), 0);
+        const completedShifts = units.reduce((sum: number, u: any) => sum + (u.completed_shifts || 0), 0);
+        const shiftCompletionRate = totalShifts > 0 ? Math.round((completedShifts / totalShifts) * 100) : 0;
+
+        const overallPerformance = Math.round(avgPerformance);
+        const attendanceRate = Math.round(avgAttendance);
 
         return [
             {
-                id: 'checkin-rate',
-                title: 'Check-in Compliance',
-                value: `${checkInRate}%`,
-                subtitle: 'Overall force check-in rate',
-                status: checkInRate >= 85 ? 'good' : checkInRate >= 70 ? 'warning' : 'critical',
+                id: 'overall-performance',
+                title: 'Overall Performance',
+                value: `${overallPerformance}%`,
+                subtitle: 'Composite score across all units',
+                status: overallPerformance >= 85 ? 'good' : overallPerformance >= 70 ? 'warning' : 'critical',
                 icon: 'checkmark-circle'
             },
             {
                 id: 'missed-checkins',
                 title: 'Missed Check-ins',
                 value: missedCheckIns,
-                subtitle: 'Units below threshold today',
+                subtitle: 'Units with attendance below 70%',
                 status: missedCheckIns === 0 ? 'good' : missedCheckIns <= 2 ? 'warning' : 'critical',
                 icon: 'alert-circle'
             },
@@ -88,27 +92,43 @@ const MEComplianceScreen = () => {
                 id: 'attendance',
                 title: 'Attendance Rate',
                 value: `${attendanceRate}%`,
-                subtitle: 'Active units on duty',
+                subtitle: 'Average real attendance across units',
                 status: attendanceRate >= 90 ? 'good' : attendanceRate >= 75 ? 'warning' : 'critical',
                 icon: 'people'
             },
             {
-                id: 'route-completion',
-                title: 'Route Completion',
-                value: `${routeCompletion}%`,
-                subtitle: 'Patrol routes completed',
-                status: routeCompletion >= 85 ? 'good' : routeCompletion >= 70 ? 'warning' : 'critical',
+                id: 'shift-completion',
+                title: 'Shift Completion',
+                value: `${shiftCompletionRate}%`,
+                subtitle: 'Completed vs. scheduled shifts',
+                status: shiftCompletionRate >= 85 ? 'good' : shiftCompletionRate >= 70 ? 'warning' : 'critical',
                 icon: 'navigate'
             }
         ];
     }, [performance]);
 
+    const buildReportText = () =>
+        `M&E Compliance Report\n\n${metrics.map(m => `${m.title}: ${m.value} (${m.status.toUpperCase()})\n${m.subtitle}`).join('\n\n')}`;
+
     const handleExportReport = async () => {
-        const report = `M&E Compliance Report\n\n${metrics.map(m => `${m.title}: ${m.value} (${m.status.toUpperCase()})\n${m.subtitle}`).join('\n\n')}`;
         try {
-            await Share.share({ title: 'compliance-report.txt', message: report });
+            await Share.share({ title: 'compliance-report.txt', message: buildReportText() });
         } catch {
             Alert.alert('Error', 'Could not export the report.');
+        }
+    };
+
+    const handleSendToAdmin = async () => {
+        try {
+            await createBroadcast({
+                title: 'M&E Compliance Assessment',
+                type: 'text',
+                message: buildReportText(),
+                targets: [{ role_name: 'admin' }],
+            }).unwrap();
+            Alert.alert('Sent', 'Compliance assessment sent to Admin.');
+        } catch (err: any) {
+            Alert.alert('Error', err?.data?.message || 'Failed to send assessment to Admin.');
         }
     };
 
@@ -198,6 +218,14 @@ const MEComplianceScreen = () => {
                                     <Ionicons name="download" size={20} color="#FFFFFF" />
                                     <Text style={styles.exportBtnText}>EXPORT REPORT</Text>
                                 </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={[styles.exportBtn, styles.sendBtn, isSending && { opacity: 0.6 }]}
+                                    onPress={handleSendToAdmin}
+                                    disabled={isSending}
+                                >
+                                    <Ionicons name="send" size={20} color="#FFFFFF" />
+                                    <Text style={styles.exportBtnText}>{isSending ? 'SENDING...' : 'SEND TO ADMIN'}</Text>
+                                </TouchableOpacity>
                             </View>
                         </DashboardSection>
                     </>
@@ -275,18 +303,22 @@ const createStyles = (theme: any) => StyleSheet.create({
         color: theme.colors.textSecondary,
         textAlign: 'center'
     },
-    exportRow: { 
-        flexDirection: 'row' 
+    exportRow: {
+        flexDirection: 'row',
+        gap: 12,
     },
-    exportBtn: { 
-        flex: 1, 
-        flexDirection: 'row', 
-        alignItems: 'center', 
-        justifyContent: 'center', 
-        gap: 8, 
-        backgroundColor: theme.colors.primary, 
-        padding: 14, 
-        borderRadius: 12 
+    exportBtn: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: theme.colors.primary,
+        padding: 14,
+        borderRadius: 12
+    },
+    sendBtn: {
+        backgroundColor: '#10B981',
     },
     exportBtnText: { 
         color: '#FFFFFF', 
