@@ -6,10 +6,17 @@ import (
 )
 
 func Router(router *mux.Router) {
-	baseRoute := router.PathPrefix("/api/v1/special-roles").Subrouter()
-	baseRoute.Use(req.AuthMiddlewareAdminOrGideon)
+	// Writes (assigning/removing roster entries) stay Admin-or-Gideon —
+	// unchanged.
+	writeRoute := router.PathPrefix("/api/v1/special-roles").Subrouter()
+	writeRoute.Use(req.AuthMiddlewareAdminOrGideon)
+	writeRoute.HandleFunc("/assignments", CreateSpecialRoleAssignment).Methods("POST")
+	writeRoute.HandleFunc("/assignments/{id:[0-9]+}", DeleteSpecialRoleAssignment).Methods("DELETE")
 
-	baseRoute.HandleFunc("/assignments", CreateSpecialRoleAssignment).Methods("POST")
-	baseRoute.HandleFunc("/assignments", ListSpecialRoleAssignments).Methods("GET")
-	baseRoute.HandleFunc("/assignments/{id:[0-9]+}", DeleteSpecialRoleAssignment).Methods("DELETE")
+	// Reading the roster (who served on an operation, and as what) is also
+	// needed by M&E for assessment — they don't manage assignments, only
+	// need to see them.
+	readRoute := router.PathPrefix("/api/v1/special-roles").Subrouter()
+	readRoute.Use(req.AuthMiddlewareAdminOrGideonOrMonitoring)
+	readRoute.HandleFunc("/assignments", ListSpecialRoleAssignments).Methods("GET")
 }
