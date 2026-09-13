@@ -1228,3 +1228,205 @@ func getDriverName(driver *userModel.Users) string {
 	}
 	return driver.Firstname + " " + driver.Lastname
 }
+
+// ==================== VEHICLE REQUEST USE CASES ====================
+
+// CreateVehicleRequest allows a route's coordinator to request vehicles from the dispatcher
+func CreateVehicleRequest(req model.CreateVehicleRequestRequest, coordinator userModel.Users) (*model.VehicleRequest, error) {
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
+
+	coordinatorRoute, err := repository.GetCoordinatorByRoute(req.RouteID)
+	if err != nil || coordinatorRoute == nil || coordinatorRoute.CoordinatorID != coordinator.ID {
+		return nil, fmt.Errorf("you are not the assigned coordinator for this route")
+	}
+
+	request := &model.VehicleRequest{
+		RouteID:        req.RouteID,
+		CoordinatorID:  coordinator.ID,
+		RequestedCount: req.RequestedCount,
+		Notes:          req.Notes,
+		Status:         model.VEHICLE_REQUEST_PENDING,
+	}
+
+	if err := repository.CreateVehicleRequest(request); err != nil {
+		return nil, err
+	}
+
+	LogOperation(coordinator.ID, "request_vehicles", "vehicle_request", request.ID, "",
+		fmt.Sprintf("Coordinator %s requested %d vehicles for route %d", coordinator.UserName, req.RequestedCount, req.RouteID))
+
+	// Notify dispatchers via route message
+	dispatcherNote := &model.TransportMessage{
+		RouteID:  req.RouteID,
+		SenderID: coordinator.ID,
+		Type:     model.TransportMessageType("urgent"),
+		Content:  fmt.Sprintf("Requesting %d vehicles for this route.", req.RequestedCount),
+	}
+	repository.CreateMessage(dispatcherNote)
+
+	return request, nil
+}
+
+// GetPendingVehicleRequests retrieves all pending vehicle requests for dispatchers to fulfill
+func GetPendingVehicleRequests() ([]model.VehicleRequest, error) {
+	return repository.GetPendingVehicleRequests()
+}
+
+// GetVehicleRequestsByRoute retrieves vehicle requests for a route
+func GetVehicleRequestsByRoute(routeID uint) ([]model.VehicleRequest, error) {
+	return repository.GetVehicleRequestsByRoute(routeID)
+}
+
+// FulfillVehicleRequest allows a dispatcher to send specific vehicles to a coordinator's route
+func FulfillVehicleRequest(requestID uint, req model.FulfillVehicleRequestRequest, dispatcher userModel.Users) (*model.VehicleRequest, error) {
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
+
+	request, err := repository.GetVehicleRequestByID(requestID)
+	if err != nil {
+		return nil, err
+	}
+
+	if request.Status != model.VEHICLE_REQUEST_PENDING {
+		return nil, fmt.Errorf("this request has already been %s", request.Status)
+	}
+
+	for _, vehicleID := range req.VehicleIDs {
+		vehicle, err := repository.GetVehicleByID(vehicleID)
+		if err != nil {
+			return nil, fmt.Errorf("vehicle %d not found", vehicleID)
+		}
+
+		assignment := &model.VehicleAssignment{
+			RouteID:    request.RouteID,
+			VehicleID:  vehicleID,
+			AssignedBy: dispatcher.ID,
+			Status:     model.VEHICLE_STATUS_ASSIGNED,
+		}
+		if err := repository.AssignVehicle(assignment); err != nil {
+			return nil, err
+		}
+
+		LogOperation(dispatcher.ID, "assign_vehicle", "vehicle_assignment", assignment.ID, "",
+			fmt.Sprintf("Vehicle %s dispatched to route %d by %s", vehicle.PlateNumber, request.RouteID, dispatcher.UserName))
+	}
+
+	now := time.Now()
+	updates := map[string]interface{}{
+		"status":       model.VEHICLE_REQUEST_FULFILLED,
+		"fulfilled_by": dispatcher.ID,
+		"fulfilled_at": &now,
+		"fulfilled_count": len(req.VehicleIDs),
+	}
+	if err := repository.UpdateVehicleRequest(requestID, updates); err != nil {
+		return nil, err
+	}
+
+	LogOperation(dispatcher.ID, "fulfill_vehicle_request", "vehicle_request", requestID, "",
+		fmt.Sprintf("Dispatcher %s fulfilled request with %d vehicles", dispatcher.UserName, len(req.VehicleIDs)))
+
+	return repository.GetVehicleRequestByID(requestID)
+}
+
+// ==================== CONDUCTOR USE CASES ====================
+
+// AssignConductor allows a route's coordinator (or lead) to assign a conductor to a vehicle assignment
+func AssignConductor(assignmentID uint, req model.AssignConductorRequest, assignedBy userModel.Users) error {
+	if err := req.Validate(); err != nil {
+		return err
+	}
+
+	assignment, err := repository.GetVehicleAssignmentByID(assignmentID)
+	if err != nil {
+		return err
+	}
+
+	coordinatorRoute, err := repository.GetCoordinatorByRoute(assignment.RouteID)
+	if err != nil || coordinatorRoute == nil || coordinatorRoute.CoordinatorID != assignedBy.ID {
+		isLead := false
+		for _, role := range assignedBy.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_TRANSPORT_LEAD ||
+				role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON) {
+				isLead = true
+				break
+			}
+		}
+		if !isLead {
+			return fmt.Errorf("you are not the assigned coordinator for this route")
+		}
+	}
+
+	conductor, err := repository.GetUserByID(req.ConductorID)
+	if err != nil {
+		return fmt.Errorf("conductor not found")
+	}
+
+	hasConductorRole := false
+	for _, role := range conductor.Roles {
+		if role.Role != nil && role.Role.Name == userModel.ROLE_TRANSPORT_CONDUCTOR {
+			hasConductorRole = true
+			break
+		}
+	}
+	if !hasConductorRole {
+		return fmt.Errorf("selected user does not have the transport conductor role")
+	}
+
+	if err := repository.AssignConductorToAssignment(assignmentID, req.ConductorID); err != nil {
+		return err
+	}
+
+	LogOperation(assignedBy.ID, "assign_conductor", "vehicle_assignment", assignmentID, "",
+		fmt.Sprintf("Conductor %s assigned to vehicle assignment %d by %s", conductor.UserName, assignmentID, assignedBy.UserName))
+
+	return nil
+}
+
+// SubmitConductorReport allows the assigned conductor to report movement status and headcount
+func SubmitConductorReport(assignmentID uint, req model.ConductorReportRequest, conductor userModel.Users) error {
+	if err := req.Validate(); err != nil {
+		return err
+	}
+
+	assignment, err := repository.GetVehicleAssignmentByID(assignmentID)
+	if err != nil {
+		return err
+	}
+
+	if assignment.ConductorID == nil || *assignment.ConductorID != conductor.ID {
+		return fmt.Errorf("you are not the assigned conductor for this vehicle")
+	}
+
+	oldStatus := assignment.Status
+	newStatus := model.VehicleAssignmentStatus(req.Status)
+
+	if err := repository.UpdateConductorReport(assignmentID, newStatus, req.Headcount, req.Notes); err != nil {
+		return err
+	}
+
+	statusLog := &model.VehicleStatusLog{
+		AssignmentID: assignmentID,
+		OldStatus:    oldStatus,
+		NewStatus:    newStatus,
+		ChangedBy:    conductor.ID,
+		Notes:        req.Notes,
+	}
+	repository.LogVehicleStatusChange(statusLog)
+
+	headcountStr := ""
+	if req.Headcount != nil {
+		headcountStr = fmt.Sprintf(", headcount %d", *req.Headcount)
+	}
+	LogOperation(conductor.ID, "conductor_report", "vehicle_assignment", assignmentID, "",
+		fmt.Sprintf("Conductor %s reported status %s%s", conductor.UserName, newStatus, headcountStr))
+
+	return nil
+}
+
+// GetMyConductorAssignments retrieves the vehicle assignments for the logged-in conductor
+func GetMyConductorAssignments(conductorID uint) ([]model.VehicleAssignment, error) {
+	return repository.GetVehicleAssignmentsByConductor(conductorID)
+}

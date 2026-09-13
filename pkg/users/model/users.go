@@ -35,6 +35,7 @@ const (
 	ROLE_TRANSPORT_LEAD        Role = "transport_lead"
 	ROLE_TRANSPORT_DISPATCHER  Role = "transport_dispatcher"
 	ROLE_TRANSPORT_COORDINATOR Role = "transport_coordinator"
+	ROLE_TRANSPORT_CONDUCTOR   Role = "transport_conductor"
 )
 
 type CurrentLocation struct {
@@ -145,6 +146,12 @@ type Roles struct {
 // can therefore have a designated head. Excludes org-wide roles (gideon,
 // admin, unit_head, team_member) since "head of Admin" isn't a meaningful
 // per-role headship the same way "head of Traffic Unit" is.
+//
+// Transport is a single unit with Transport Lead at its head — dispatcher,
+// coordinator, and conductor are positions within that one unit, not
+// separate headable functions of their own, so only ROLE_TRANSPORT_LEAD
+// appears here (mirrors how Access Control or Quick Response have exactly
+// one head, not one per role that touches that unit).
 var FunctionalRoles = []Role{
 	ROLE_MONITORING,
 	ROLE_SURVEILLANCE,
@@ -153,8 +160,6 @@ var FunctionalRoles = []Role{
 	ROLE_CROWD_CONTROL,
 	ROLE_QUICK_RESPONSE,
 	ROLE_TRANSPORT_LEAD,
-	ROLE_TRANSPORT_DISPATCHER,
-	ROLE_TRANSPORT_COORDINATOR,
 }
 
 func IsFunctionalRole(name Role) bool {
@@ -306,28 +311,24 @@ func Init() {
 	db.AutoMigrate(&OtherUsers{})
 	db.AutoMigrate(&Audit{})
 	db.AutoMigrate(&LocationHistory{})
-	//seed the roles
-	if (db.Migrator().HasTable(&Roles{})) {
-		if err := db.First(&Roles{}).Error; errors.Is(err, gorm.ErrRecordNotFound) {
-			//Insert seed data
-			roles := []Roles{
-				{Name: ROLE_GIDEON},
-				{Name: ROLE_ADMIN},
-				{Name: ROLE_UNIT_HEAD},
-				{Name: ROLE_TEAM_MEMBER},
-				{Name: ROLE_MONITORING},
-				{Name: ROLE_SURVEILLANCE},
-				{Name: ROLE_ACCESS_CONTROL},
-				{Name: ROLE_TRAFFIC_UNIT},
-				{Name: ROLE_CROWD_CONTROL},
-				{Name: ROLE_QUICK_RESPONSE},
-				{Name: ROLE_TRANSPORT_LEAD},
-				{Name: ROLE_TRANSPORT_DISPATCHER},
-				{Name: ROLE_TRANSPORT_COORDINATOR},
-			}
-			save := db.Save(&roles)
-			if save.Error != nil {
-				log.Println("Seeding error for roles", save)
+	// Seed roles idempotently, per-role — not just "if the table is
+	// completely empty". A one-time empty-table check meant a role added
+	// after go-live (like transport_conductor) would never get seeded into
+	// an already-running database, only a brand-new one.
+	if db.Migrator().HasTable(&Roles{}) {
+		allRoleNames := []Role{
+			ROLE_GIDEON, ROLE_ADMIN, ROLE_UNIT_HEAD, ROLE_TEAM_MEMBER,
+			ROLE_MONITORING, ROLE_SURVEILLANCE, ROLE_ACCESS_CONTROL,
+			ROLE_TRAFFIC_UNIT, ROLE_CROWD_CONTROL, ROLE_QUICK_RESPONSE,
+			ROLE_TRANSPORT_LEAD, ROLE_TRANSPORT_DISPATCHER, ROLE_TRANSPORT_COORDINATOR,
+			ROLE_TRANSPORT_CONDUCTOR,
+		}
+		for _, name := range allRoleNames {
+			var existing Roles
+			if err := db.Where("name = ?", name).First(&existing).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+				if err := db.Create(&Roles{Name: name}).Error; err != nil {
+					log.Println("Seeding error for role", name, err)
+				}
 			}
 		}
 	}

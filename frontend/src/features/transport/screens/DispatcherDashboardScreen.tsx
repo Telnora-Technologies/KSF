@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
+  Alert,
   RefreshControl,
   StyleSheet,
   Text,
@@ -20,6 +21,9 @@ import {
   useGetTransportMessagesQuery,
   useGetTransportProgramsQuery,
   useGetTransportRoutesByProgramQuery,
+  useGetPendingVehicleRequestsQuery,
+  useGetTransportVehiclesQuery,
+  useFulfillVehicleRequestMutation,
 } from '../../../state/features/apiSlice'
 import { RootState } from '../../../state/store'
 import type {
@@ -212,7 +216,32 @@ const DispatcherDashboardScreen = () => {
 
   const [escalateAlert, { isLoading: isEscalating }] = useEscalateTransportAlertMutation()
 
+  const {
+    data: pendingVehicleRequests = [],
+    refetch: refetchVehicleRequests,
+  } = useGetPendingVehicleRequestsQuery()
+  const { data: activeVehicles = [] } = useGetTransportVehiclesQuery({ is_active: true })
+  const [fulfillVehicleRequest, { isLoading: isFulfilling }] = useFulfillVehicleRequestMutation()
+
   const canEscalate = canPerformTransportAction(user?.role || 'team_member', 'canEscalateToLead')
+
+  const handleFulfillRequest = useCallback(
+    async (requestId: number, requestedCount: number) => {
+      const vehicleIds = activeVehicles.slice(0, requestedCount).map((v) => v.id)
+      if (!vehicleIds.length) {
+        Alert.alert('No Vehicles Available', 'There are no active vehicles in the fleet to dispatch.')
+        return
+      }
+      try {
+        await fulfillVehicleRequest({ id: requestId, payload: { vehicle_ids: vehicleIds } }).unwrap()
+        Alert.alert('Request Fulfilled', `${vehicleIds.length} vehicle(s) dispatched to the route.`)
+      } catch (error) {
+        console.error('Failed to fulfill vehicle request:', error)
+        Alert.alert('Error', 'Failed to fulfill this request. Please try again.')
+      }
+    },
+    [activeVehicles, fulfillVehicleRequest]
+  )
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
@@ -220,6 +249,7 @@ const DispatcherDashboardScreen = () => {
       refetchDashboard(),
       refetchRoutes(),
       refetchAlerts(),
+      refetchVehicleRequests(),
       ...(primaryRouteId ? [refetchPrimaryMessages()] : []),
       ...(secondaryRouteId ? [refetchSecondaryMessages()] : []),
       ...(tertiaryRouteId ? [refetchTertiaryMessages()] : []),
@@ -229,6 +259,7 @@ const DispatcherDashboardScreen = () => {
     primaryRouteId,
     refetchAlerts,
     refetchDashboard,
+    refetchVehicleRequests,
     refetchPrimaryMessages,
     refetchRoutes,
     refetchSecondaryMessages,
@@ -482,6 +513,43 @@ const DispatcherDashboardScreen = () => {
           <View style={styles.emptyStateCard}>
             <Ionicons name="checkmark-circle-outline" size={20} color="#16A34A" />
             <Text style={styles.emptyStateText}>No pending tasks or unread route messages.</Text>
+          </View>
+        )}
+      </DashboardSection>
+
+      <DashboardSection
+        title={`Vehicle Requests (${pendingVehicleRequests.length})`}
+        actionText="Fleet"
+        onActionPress={() => router.push('/(app)/transportFleet')}
+      >
+        {pendingVehicleRequests.length ? (
+          pendingVehicleRequests.map((request) => (
+            <View key={request.id} style={styles.broadcastCard}>
+              <View style={styles.broadcastHeader}>
+                <Ionicons name="car-sport" size={16} color="#2563EB" />
+                <Text style={styles.broadcastTitle} numberOfLines={1}>
+                  {request.route?.name || `Route #${request.route_id}`} needs {request.requested_count} vehicle(s)
+                </Text>
+              </View>
+              <Text style={styles.broadcastMessage} numberOfLines={2}>
+                {request.notes || `Requested by ${request.coordinator?.name || 'coordinator'}`}
+              </Text>
+              <View style={styles.broadcastFooter}>
+                <Text style={styles.broadcastMeta}>{formatRelativeTime(request.created_at)}</Text>
+                <TouchableOpacity
+                  style={styles.acknowledgeButton}
+                  disabled={isFulfilling}
+                  onPress={() => handleFulfillRequest(request.id, request.requested_count)}
+                >
+                  <Text style={styles.acknowledgeButtonText}>Fulfill</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))
+        ) : (
+          <View style={styles.emptyStateCard}>
+            <Ionicons name="checkmark-circle-outline" size={20} color="#16A34A" />
+            <Text style={styles.emptyStateText}>No pending vehicle requests.</Text>
           </View>
         )}
       </DashboardSection>

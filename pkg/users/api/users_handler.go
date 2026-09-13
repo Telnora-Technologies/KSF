@@ -98,6 +98,37 @@ func CreatUsers(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, user, "User created successfully", http.StatusCreated)
 }
 
+// AdminCreateUser creates a user account on behalf of an Admin/Gideon/Unit
+// Head — unlike self-registration (CreatUsers), a photo isn't required here;
+// the user uploads their own after first login (PATCH /api/v1/user/photo).
+func AdminCreateUser(w http.ResponseWriter, r *http.Request) {
+	user := userModel.Users{}
+	request := userModel.UserRequest{}
+	req.GetRequestBody(r, &request)
+	err := request.ValidateAdminCreateUser()
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	user.Firstname = request.Firstname
+	user.Lastname = request.Lastname
+	user.Othername = request.Othername
+	user.UserName = request.UserName
+	user.Password = request.Password
+	user.Contact = request.Contact
+	user.Photo = request.Photo
+	if request.Email != "" {
+		user.Email = &request.Email
+	}
+	user.Rank = request.Rank
+	user, err = usecase.RegisterUser(user, request.Roles)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, user, "User created successfully", http.StatusCreated)
+}
+
 func Login(w http.ResponseWriter, r *http.Request) {
 	request := userModel.UserRequest{}
 	req.GetRequestBody(r, &request)

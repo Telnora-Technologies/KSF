@@ -1181,6 +1181,143 @@ func UpdateReturnVehicleStatusHandler(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, nil, "Return vehicle status updated successfully", http.StatusOK)
 }
 
+// ==================== VEHICLE REQUEST HANDLERS ====================
+
+// CreateVehicleRequestHandler allows a coordinator to request vehicles for their route
+func CreateVehicleRequestHandler(w http.ResponseWriter, r *http.Request) {
+	var request model.CreateVehicleRequestRequest
+	if err := req.GetRequestBody(r, &request); err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	user := req.GetLoggedInUser()
+	vehicleRequest, err := usecase.CreateVehicleRequest(request, user)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, vehicleRequest, "Vehicle request submitted successfully", http.StatusCreated)
+}
+
+// GetPendingVehicleRequestsHandler retrieves all pending vehicle requests for dispatchers
+func GetPendingVehicleRequestsHandler(w http.ResponseWriter, r *http.Request) {
+	requests, err := usecase.GetPendingVehicleRequests()
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, requests, "Pending vehicle requests retrieved successfully", http.StatusOK)
+}
+
+// GetVehicleRequestsByRouteHandler retrieves vehicle requests for a route
+func GetVehicleRequestsByRouteHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	routeID, err := strconv.ParseUint(vars["route_id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid route ID", http.StatusBadRequest)
+		return
+	}
+
+	requests, err := usecase.GetVehicleRequestsByRoute(uint(routeID))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, requests, "Vehicle requests retrieved successfully", http.StatusOK)
+}
+
+// FulfillVehicleRequestHandler allows a dispatcher to fulfill a coordinator's vehicle request
+func FulfillVehicleRequestHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.ParseUint(vars["id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid request ID", http.StatusBadRequest)
+		return
+	}
+
+	var request model.FulfillVehicleRequestRequest
+	if err := req.GetRequestBody(r, &request); err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	user := req.GetLoggedInUser()
+	fulfilled, err := usecase.FulfillVehicleRequest(uint(id), request, user)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, fulfilled, "Vehicle request fulfilled successfully", http.StatusOK)
+}
+
+// ==================== CONDUCTOR HANDLERS ====================
+
+// AssignConductorHandler assigns a conductor to a vehicle assignment
+func AssignConductorHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.ParseUint(vars["id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid assignment ID", http.StatusBadRequest)
+		return
+	}
+
+	var request model.AssignConductorRequest
+	if err := req.GetRequestBody(r, &request); err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	user := req.GetLoggedInUser()
+	if err := usecase.AssignConductor(uint(id), request, user); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, nil, "Conductor assigned successfully", http.StatusOK)
+}
+
+// SubmitConductorReportHandler allows a conductor to report movement status and headcount
+func SubmitConductorReportHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.ParseUint(vars["id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid assignment ID", http.StatusBadRequest)
+		return
+	}
+
+	var request model.ConductorReportRequest
+	if err := req.GetRequestBody(r, &request); err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	user := req.GetLoggedInUser()
+	if err := usecase.SubmitConductorReport(uint(id), request, user); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, nil, "Report submitted successfully", http.StatusOK)
+}
+
+// GetMyConductorAssignmentsHandler retrieves the logged-in conductor's vehicle assignments
+func GetMyConductorAssignmentsHandler(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser()
+
+	assignments, err := usecase.GetMyConductorAssignments(user.ID)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, assignments, "Conductor assignments retrieved successfully", http.StatusOK)
+}
+
 // GetDashboardOverviewHandler gets the dashboard overview
 func GetDashboardOverviewHandler(w http.ResponseWriter, r *http.Request) {
 	programIDStr := req.GetRequestQueryItem(r, "program_id")

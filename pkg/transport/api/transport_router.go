@@ -94,6 +94,24 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/vehicle-assignments/{id:[0-9]+}/status", AuthMiddlewareTransportLeadOrOps(UpdateVehicleStatusHandler)).Methods("PUT")
 	// Remove vehicle assignment - requires transport lead role
 	baseRoute.HandleFunc("/vehicle-assignments/{id:[0-9]+}", AuthMiddlewareTransportLead(RemoveVehicleAssignmentHandler)).Methods("DELETE")
+	// Assign a conductor to a vehicle assignment - the route's coordinator or lead
+	baseRoute.HandleFunc("/vehicle-assignments/{id:[0-9]+}/conductor", AuthMiddlewareCoordinator(AssignConductorHandler)).Methods("POST")
+
+	// ==================== VEHICLE REQUEST ROUTES (Coordinator <-> Dispatcher) ====================
+	// Coordinator requests vehicles for their route
+	baseRoute.HandleFunc("/vehicle-requests", AuthMiddlewareCoordinator(CreateVehicleRequestHandler)).Methods("POST")
+	// Dispatcher views all pending requests across routes
+	baseRoute.HandleFunc("/vehicle-requests/pending", AuthMiddlewareDispatcher(GetPendingVehicleRequestsHandler)).Methods("GET")
+	// View requests for a specific route
+	baseRoute.HandleFunc("/routes/{route_id:[0-9]+}/vehicle-requests", AuthMiddlewareRouteAccess(GetVehicleRequestsByRouteHandler)).Methods("GET")
+	// Dispatcher fulfills a request by sending specific vehicles
+	baseRoute.HandleFunc("/vehicle-requests/{id:[0-9]+}/fulfill", AuthMiddlewareDispatcher(FulfillVehicleRequestHandler)).Methods("POST")
+
+	// ==================== CONDUCTOR ROUTES ====================
+	// Conductor submits a movement status + headcount report for their vehicle
+	baseRoute.HandleFunc("/vehicle-assignments/{id:[0-9]+}/conductor-report", AuthMiddlewareConductor(SubmitConductorReportHandler)).Methods("POST")
+	// Conductor views their own active vehicle assignments
+	baseRoute.HandleFunc("/conductor/my-assignments", AuthMiddlewareConductor(GetMyConductorAssignmentsHandler)).Methods("GET")
 
 	// ==================== ALERT ROUTES ====================
 	alertsRoute := baseRoute.PathPrefix("/alerts").Subrouter()
@@ -216,7 +234,8 @@ func AuthMiddlewareCoordinator(handler http.HandlerFunc) http.HandlerFunc {
 }
 
 // AuthMiddlewareRouteAccess wraps a handler with route-specific access control
-// Coordinators can only access their assigned route, leads/admin/gideon can access all routes
+// Coordinators and conductors can only access their assigned route, dispatchers can
+// access any route (they move vehicles between routes), leads/admin/gideon can access all routes
 func AuthMiddlewareRouteAccess(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user := req.GetLoggedInUser()
@@ -225,6 +244,35 @@ func AuthMiddlewareRouteAccess(handler http.HandlerFunc) http.HandlerFunc {
 		if isTransportLead(user) {
 			handler(w, r)
 			return
+		}
+
+		// Allow transport_dispatcher to access any route (read/write across routes)
+		hasDispatcherRole := false
+		for _, role := range user.Roles {
+			if role.Role != nil && role.Role.Name == userModel.ROLE_TRANSPORT_DISPATCHER {
+				hasDispatcherRole = true
+				break
+			}
+		}
+		if hasDispatcherRole {
+			handler(w, r)
+			return
+		}
+
+		vars := mux.Vars(r)
+		routeIDStr := vars["id"]
+		if routeIDStr == "" {
+			routeIDStr = vars["route_id"]
+		}
+
+		var routeID uint
+		if routeIDStr != "" {
+			parsed, err := strconv.ParseUint(routeIDStr, 10, 32)
+			if err != nil {
+				req.SendSuccessResponse(w, false, nil, "Invalid route ID", http.StatusBadRequest)
+				return
+			}
+			routeID = uint(parsed)
 		}
 
 		// Check if user has transport_coordinator role
@@ -236,47 +284,77 @@ func AuthMiddlewareRouteAccess(handler http.HandlerFunc) http.HandlerFunc {
 			}
 		}
 
-		// If coordinator, verify they can access this specific route
-		if hasCoordinatorRole {
-			// Extract route ID from URL path
-			vars := mux.Vars(r)
-			routeIDStr := vars["id"]
-			if routeIDStr == "" {
-				routeIDStr = vars["route_id"]
-			}
-
-			if routeIDStr != "" {
-				// Import strconv at the top of the file
-				routeID, err := strconv.ParseUint(routeIDStr, 10, 32)
-				if err != nil {
-					req.SendSuccessResponse(w, false, nil, "Invalid route ID", http.StatusBadRequest)
-					return
-				}
-
-				// Check if this coordinator is assigned to this route
-				coordinatorRoute, err := repository.GetCoordinatorByRoute(uint(routeID))
-				if err != nil || coordinatorRoute == nil || coordinatorRoute.CoordinatorID != user.ID {
-					req.SendSuccessResponse(w, false, nil, "Unauthorized - You can only access your assigned route", http.StatusForbidden)
-					return
-				}
+		if hasCoordinatorRole && routeID != 0 {
+			coordinatorRoute, err := repository.GetCoordinatorByRoute(routeID)
+			if err == nil && coordinatorRoute != nil && coordinatorRoute.CoordinatorID == user.ID {
+				handler(w, r)
+				return
 			}
 		}
 
-		// Allow transport_dispatcher to view routes (read-only)
-		hasDispatcherRole := false
+		// Check if user has transport_conductor role and is assigned to this route
+		hasConductorRole := false
 		for _, role := range user.Roles {
-			if role.Role != nil && role.Role.Name == userModel.ROLE_TRANSPORT_DISPATCHER {
-				hasDispatcherRole = true
+			if role.Role != nil && role.Role.Name == userModel.ROLE_TRANSPORT_CONDUCTOR {
+				hasConductorRole = true
 				break
 			}
 		}
 
-		if hasCoordinatorRole || hasDispatcherRole {
+		if hasConductorRole && routeID != 0 {
+			assigned, err := repository.IsConductorAssignedToRoute(user.ID, routeID)
+			if err == nil && assigned {
+				handler(w, r)
+				return
+			}
+		}
+
+		req.SendSuccessResponse(w, false, nil, "Unauthorized - You can only access your assigned route", http.StatusForbidden)
+	}
+}
+
+// AuthMiddlewareDispatcher wraps a handler with dispatcher authorization check
+// Dispatcher = has transport_dispatcher role OR is transport lead/admin/gideon
+func AuthMiddlewareDispatcher(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user := req.GetLoggedInUser()
+
+		if isTransportLead(user) {
 			handler(w, r)
 			return
 		}
 
-		req.SendSuccessResponse(w, false, nil, "Unauthorized - Transport access required", http.StatusForbidden)
+		for _, role := range user.Roles {
+			if role.Role != nil && role.Role.Name == userModel.ROLE_TRANSPORT_DISPATCHER {
+				handler(w, r)
+				return
+			}
+		}
+
+		req.SendSuccessResponse(w, false, nil, "Unauthorized - Dispatcher access required", http.StatusForbidden)
+	}
+}
+
+// AuthMiddlewareConductor wraps a handler with conductor authorization check
+// Conductor = has transport_conductor role OR is transport lead/admin/gideon
+// Ownership of the specific vehicle assignment is verified in the usecase layer
+func AuthMiddlewareConductor(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user := req.GetLoggedInUser()
+
+		if isTransportLead(user) {
+			handler(w, r)
+			return
+		}
+
+		for _, role := range user.Roles {
+			if role.Role != nil && role.Role.Name == userModel.ROLE_TRANSPORT_CONDUCTOR {
+				handler(w, r)
+				return
+			}
+		}
+
+		req.SendSuccessResponse(w, false, nil, "Unauthorized - Conductor access required", http.StatusForbidden)
 	}
 }
 

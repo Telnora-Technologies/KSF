@@ -37,6 +37,15 @@ type VehicleAssignment struct {
 	AssignedAt     time.Time               `json:"assigned_at" gorm:"autoCreateTime"`
 	IsReturnTrip   bool                    `json:"is_return_trip" gorm:"default:false"`
 	Notes          string                  `json:"notes"`
+	// ConductorID is the Transport Conductor assigned to ride this specific
+	// vehicle for this route — distinct from the vehicle's permanent
+	// DriverID. They report headcount and movement status back to the
+	// route's Coordinator.
+	ConductorID *uint            `json:"conductor_id,omitempty"`
+	Conductor   *userModel.Users `gorm:"foreignKey:ConductorID" json:"conductor,omitempty"`
+	// Headcount is a single reported number, updated each time the
+	// conductor reports — not tracked separately per pickup/arrival.
+	Headcount *int `json:"headcount,omitempty"`
 }
 
 // VehicleAssignmentRequest for assigning vehicles
@@ -51,6 +60,20 @@ type VehicleAssignmentRequest struct {
 type UpdateVehicleStatusRequest struct {
 	Status string `json:"status"`
 	Notes  string `json:"notes,omitempty"`
+}
+
+// ConductorReportRequest is what a Conductor submits against their vehicle
+// assignment — a movement status plus a single current headcount number.
+type ConductorReportRequest struct {
+	Status    string `json:"status"`
+	Headcount *int   `json:"headcount,omitempty"`
+	Notes     string `json:"notes,omitempty"`
+}
+
+// AssignConductorRequest assigns a Conductor to a specific vehicle
+// assignment within a route — done by the route's Coordinator.
+type AssignConductorRequest struct {
+	ConductorID uint `json:"conductor_id"`
 }
 
 // VehicleStatusLog tracks all status changes
@@ -89,5 +112,29 @@ func (u UpdateVehicleStatusRequest) Validate() error {
 				string(VEHICLE_STATUS_RETURN_COMPLETED),
 			).Error("invalid vehicle status"),
 		),
+	)
+}
+
+func (c ConductorReportRequest) Validate() error {
+	return validation.ValidateStruct(&c,
+		validation.Field(&c.Status,
+			validation.Required.Error("status is required"),
+			validation.In(
+				string(VEHICLE_STATUS_DISPATCHED),
+				string(VEHICLE_STATUS_ARRIVED_PICKUP),
+				string(VEHICLE_STATUS_LOADING),
+				string(VEHICLE_STATUS_DEPARTED_PICKUP),
+				string(VEHICLE_STATUS_ARRIVED_VENUE),
+				string(VEHICLE_STATUS_RETURN_LOADING),
+				string(VEHICLE_STATUS_RETURN_DEPARTED),
+				string(VEHICLE_STATUS_RETURN_COMPLETED),
+			).Error("invalid vehicle status"),
+		),
+	)
+}
+
+func (a AssignConductorRequest) Validate() error {
+	return validation.ValidateStruct(&a,
+		validation.Field(&a.ConductorID, validation.Required.Error("conductor ID is required")),
 	)
 }

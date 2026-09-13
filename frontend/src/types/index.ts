@@ -11,7 +11,8 @@ export type UserRole =
   | 'quick_response'
   | 'transport_coordinator'
   | 'transport_dispatcher'
-  | 'transport_lead';
+  | 'transport_lead'
+  | 'transport_conductor';
 
 export interface User {
   id: string;
@@ -745,13 +746,55 @@ export interface TransportVehicle {
 export interface VehicleAssignment {
   id: number;
   route_id: number;
+  route?: TransportRoute;
   vehicle_id: number;
   vehicle?: TransportVehicle;
   is_return_trip: boolean;
   status: VehicleStatus;
   notes?: string;
+  conductor_id?: number;
+  conductor?: Partial<User>;
+  headcount?: number;
   created_at: string;
   updated_at: string;
+}
+
+export type VehicleRequestStatus = 'pending' | 'fulfilled' | 'cancelled';
+
+export interface VehicleRequest {
+  id: number;
+  route_id: number;
+  route?: TransportRoute;
+  coordinator_id: number;
+  coordinator?: Partial<User>;
+  requested_count: number;
+  fulfilled_count: number;
+  status: VehicleRequestStatus;
+  notes?: string;
+  fulfilled_by?: number;
+  fulfilled_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateVehicleRequestPayload {
+  route_id: number;
+  requested_count: number;
+  notes?: string;
+}
+
+export interface FulfillVehicleRequestPayload {
+  vehicle_ids: number[];
+}
+
+export interface AssignConductorPayload {
+  conductor_id: number;
+}
+
+export interface ConductorReportPayload {
+  status: VehicleStatus;
+  headcount?: number;
+  notes?: string;
 }
 
 export interface RouteCoordinator {

@@ -13,6 +13,7 @@ export interface TransportPermissions {
   canAccessLeadDashboard: boolean
   canAccessDispatcherDashboard: boolean
   canAccessCoordinatorDashboard: boolean
+  canAccessConductorDashboard: boolean
   canAccessAICommand: boolean
   
   // Route Management
@@ -53,6 +54,12 @@ export interface TransportPermissions {
   // Shift Management
   canManageShifts: boolean
   canViewShifts: boolean
+
+  // Conductor & Vehicle Request Workflow
+  canSubmitConductorReport: boolean
+  canRequestVehicles: boolean
+  canFulfillVehicleRequests: boolean
+  canAssignConductor: boolean
 }
 
 /**
@@ -62,6 +69,7 @@ export const getTransportPermissions = (role: UserRole): TransportPermissions =>
   const isTransportLead = ['transport_lead', 'admin', 'gideon'].includes(role)
   const isDispatcher = role === 'transport_dispatcher'
   const isCoordinator = role === 'transport_coordinator'
+  const isConductor = role === 'transport_conductor'
   const isAdmin = role === 'admin'
   const isGideon = role === 'gideon'
   const isME = role === 'monitoring_evaluation'
@@ -71,6 +79,7 @@ export const getTransportPermissions = (role: UserRole): TransportPermissions =>
     canAccessLeadDashboard: isTransportLead,
     canAccessDispatcherDashboard: isDispatcher || isTransportLead,
     canAccessCoordinatorDashboard: isCoordinator || isTransportLead,
+    canAccessConductorDashboard: isConductor || isTransportLead,
     canAccessAICommand: isTransportLead || isDispatcher,
     
     // Route Management
@@ -111,6 +120,12 @@ export const getTransportPermissions = (role: UserRole): TransportPermissions =>
     // Shift Management
     canManageShifts: isTransportLead,
     canViewShifts: isTransportLead || isDispatcher || isCoordinator,
+
+    // Conductor & Vehicle Request Workflow
+    canSubmitConductorReport: isConductor || isTransportLead,
+    canRequestVehicles: isCoordinator || isTransportLead,
+    canFulfillVehicleRequests: isDispatcher || isTransportLead,
+    canAssignConductor: isCoordinator || isTransportLead,
   }
 }
 
@@ -164,7 +179,14 @@ export const getTransportNavigationItems = (role: UserRole) => {
       { icon: "repeat", iconColor: "#8B5CF6", title: "Return Update", subtitle: "Return Data", href: "/(app)/transportUpdateReport" }
     )
   }
-  
+
+  // Conductor Dashboard Items
+  if (permissions.canAccessConductorDashboard && !permissions.canAccessCoordinatorDashboard && !permissions.canAccessDispatcherDashboard) {
+    items.push(
+      { icon: "people", iconColor: "#10B981", title: "My Vehicle", subtitle: "Status & Headcount", href: "/(app)/transportConductor" }
+    )
+  }
+
   return items
 }
 
