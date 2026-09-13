@@ -57,11 +57,14 @@ func GetUnitMemberPerformance(userID uint, startDate, endDate time.Time) (*perfo
 	// no date filter at all when the caller passes zero dates (which the
 	// Analytics/Compliance screens do), so without this a shift scheduled
 	// for next week would already show CheckInTime == nil and get counted
-	// as "missed" before it was ever due.
+	// as "missed" before it was ever due. Cancelled shifts are dropped too:
+	// the same shiftsModel.ShiftStatusCancelled/MissedCheckIn vocabulary the
+	// Rule Engine (evaluateMissedCheckIn) uses to flag no-shows, so a shift
+	// called off before it happened doesn't count against the person.
 	now := time.Now()
 	dueShifts := make([]shiftsModel.Shift, 0, len(shifts))
 	for _, s := range shifts {
-		if !s.StartTime.After(now) {
+		if !s.StartTime.After(now) && s.Status != shiftsModel.ShiftStatusCancelled {
 			dueShifts = append(dueShifts, s)
 		}
 	}

@@ -1871,7 +1871,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: payload,
       }),
-      invalidatesTags: [{ type: 'Incident', id: 'LIST' }],
+      invalidatesTags: [{ type: 'Incident', id: 'LIST' }, { type: 'Incident', id: 'RISK_PATTERNS' }],
     }),
 
     getIncidents: builder.query<Incident[], void>({
@@ -1885,11 +1885,16 @@ export const apiSlice = createApi({
 
     // Recurring risk patterns — rising zones and repeat person/vehicle
     // subjects computed from real incident history (Admin/Gideon/M&E only).
+    // Scoped to its own RISK_PATTERNS tag rather than the bare 'Incident'
+    // type: the underlying computation only depends on an incident's
+    // created_at/region/suspect/vehicle fields, so status/note/QRF-flow
+    // mutations (which don't touch those fields) shouldn't force a refetch
+    // of this expensive aggregate query.
     getRecurringRiskPatterns: builder.query<RecurringRiskReport, void>({
       query: () => 'incident/risk-patterns',
       transformResponse: (response: { data: RecurringRiskReport }) =>
         response.data || { rising_zones: [], repeat_subjects: [] },
-      providesTags: ['Incident'],
+      providesTags: [{ type: 'Incident', id: 'RISK_PATTERNS' }],
     }),
 
     // Reports a specific user personally submitted (filtered by creator_id
@@ -1972,7 +1977,10 @@ export const apiSlice = createApi({
         body: payload,
       }),
       transformResponse: (response: { data: Incident }) => response.data,
-      invalidatesTags: (result, error, { id }) => [{ type: 'Incident', id: id }, { type: 'Incident', id: 'LIST' }],
+      // Details can include suspect/vehicle/location fields that feed the
+      // risk-patterns computation, so this one (unlike status updates) needs
+      // to invalidate that aggregate too.
+      invalidatesTags: (result, error, { id }) => [{ type: 'Incident', id: id }, { type: 'Incident', id: 'LIST' }, { type: 'Incident', id: 'RISK_PATTERNS' }],
     }),
 
     // --- QRF Endpoints ---
