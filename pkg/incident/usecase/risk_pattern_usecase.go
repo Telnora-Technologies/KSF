@@ -8,6 +8,7 @@ import (
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/incident/model"
 	"github.com/ksf-service/utils/exception"
+	"gorm.io/gorm"
 )
 
 // risingZoneMinIncidents/risingZoneMultiplier define a "rising hotspot": a
@@ -82,7 +83,14 @@ func GetRecurringRiskPatterns() (RecurringRiskReport, error) {
 	// in memory avoids scanning the incidents table twice on every call.
 	var windowIncidents []model.Incident
 	windowStart := now.Add(-repeatSubjectWindow)
-	if err := db.Preload("IncidentLocation").
+	// Select only the columns this computation actually reads — Description,
+	// MediaURLs, and the rest of Incident's free-text fields would otherwise
+	// be pulled across the wire for every incident in the window on every
+	// call, which the doc comment above already calls out as expensive.
+	if err := db.Select("id", "created_at", "incident_location_id", "suspect_id", "suspect_name", "other_suspect_id", "vehicle_plate").
+		Preload("IncidentLocation", func(db *gorm.DB) *gorm.DB {
+			return db.Select("id", "region")
+		}).
 		Where("created_at >= ?", windowStart).
 		Find(&windowIncidents).Error; err != nil {
 		return report, exception.HandleDBError(err)
@@ -164,6 +172,13 @@ func GetRecurringRiskPatterns() (RecurringRiskReport, error) {
 		case strings.TrimSpace(inc.SuspectName) != "":
 			normalized := strings.ToLower(strings.TrimSpace(inc.SuspectName))
 			addHit("person-name:"+normalized, inc.SuspectName, "person", inc.ID)
+		}
+		// OtherSuspectID identifies a second, independent suspect on the same
+		// incident — the Rule Engine's blacklist matcher (evaluateBlacklistMatch)
+		// checks it alongside SuspectID rather than as a fallback for it, so it
+		// needs its own hit here too instead of being ignored.
+		if inc.OtherSuspectID != nil {
+			addHit(fmt.Sprintf("person-id:%d", *inc.OtherSuspectID), fmt.Sprintf("Suspect #%d", *inc.OtherSuspectID), "person", inc.ID)
 		}
 		if plate := strings.TrimSpace(inc.VehiclePlate); plate != "" {
 			normalized := strings.ToUpper(plate)

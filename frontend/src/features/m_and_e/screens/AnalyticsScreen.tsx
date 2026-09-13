@@ -60,13 +60,13 @@ const MEAnalyticsScreen = () => {
         if (!incidents) return [];
         const zoneMap: Record<string, number> = {};
         incidents.forEach((i) => {
-            // Matches the backend's rising-zone grouping (risk_pattern_usecase.go),
-            // which only groups by incident_location.region — an incident with no
-            // region set is skipped there rather than falling back to an address
-            // or a placeholder, so this chart and that alert never disagree about
-            // which zone (or whether any zone) an incident belongs to.
-            const zone = i.incident_location?.region;
-            if (!zone) return;
+            // Unlike the backend's rising-zone grouping (risk_pattern_usecase.go),
+            // which deliberately drops incidents with no region — an "Unknown is
+            // rising" alert isn't actionable — this chart is meant to be a
+            // complete breakdown of every incident, so it buckets the same
+            // incidents under 'Unknown' instead of dropping them. That keeps this
+            // chart's total reconciled with the "Total Incidents" stat above it.
+            const zone = i.incident_location?.region || i.incident_location?.address || 'Unknown';
             zoneMap[zone] = (zoneMap[zone] || 0) + 1;
         });
         return Object.entries(zoneMap)

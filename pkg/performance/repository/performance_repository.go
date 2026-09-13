@@ -53,27 +53,29 @@ func GetUnitMemberPerformance(userID uint, startDate, endDate time.Time) (*perfo
 	if err != nil {
 		return nil, err
 	}
-	// Only count shifts that have actually started — getShiftsByUser applies
-	// no date filter at all when the caller passes zero dates (which the
+	// Only count shifts that are actually due — getShiftsByUser applies no
+	// date filter at all when the caller passes zero dates (which the
 	// Analytics/Compliance screens do), so without this a shift scheduled
 	// for next week would already show CheckInTime == nil and get counted
-	// as "missed" before it was ever due. Cancelled shifts are dropped too:
-	// the same shiftsModel.ShiftStatusCancelled/MissedCheckIn vocabulary the
-	// Rule Engine (evaluateMissedCheckIn) uses to flag no-shows, so a shift
-	// called off before it happened doesn't count against the person.
+	// as "missed" before it was ever due. "Due" uses the same
+	// shiftsModel.CheckInGraceWindow the Rule Engine's evaluateMissedCheckIn
+	// waits out before flagging a no-show, so the two don't disagree about
+	// whether a shift is missed yet in the few minutes right after it starts.
+	// Cancelled shifts are dropped too, for the same reason evaluateMissedCheckIn
+	// excludes them: a shift called off before it happened doesn't count
+	// against the person.
 	now := time.Now()
 	dueShifts := make([]shiftsModel.Shift, 0, len(shifts))
-	for _, s := range shifts {
-		if !s.StartTime.After(now) && s.Status != shiftsModel.ShiftStatusCancelled {
-			dueShifts = append(dueShifts, s)
-		}
-	}
-	// ShiftsWorked/ShiftsMissed are based on whether the person actually
-	// checked in (Shift.CheckInTime), not just whether a shift was assigned
-	// to them — "worked" previously meant "assigned," so someone who never
-	// checked in for any shift still scored 100% here.
 	shiftsWorked := 0
-	for _, s := range dueShifts {
+	for _, s := range shifts {
+		if s.StartTime.Add(shiftsModel.CheckInGraceWindow).After(now) || s.Status == shiftsModel.ShiftStatusCancelled {
+			continue
+		}
+		dueShifts = append(dueShifts, s)
+		// ShiftsWorked/ShiftsMissed are based on whether the person actually
+		// checked in (Shift.CheckInTime), not just whether a shift was assigned
+		// to them — "worked" previously meant "assigned," so someone who never
+		// checked in for any shift still scored 100% here.
 		if s.CheckInTime != nil {
 			shiftsWorked++
 		}
@@ -86,9 +88,8 @@ func GetUnitMemberPerformance(userID uint, startDate, endDate time.Time) (*perfo
 	metrics.AverageResponseTime = avgResponseTime
 
 	// Calculate attendance rate based on actual check-ins, not just how many
-	// shifts were assigned (see calculateAttendanceRate). Uses dueShifts so
-	// upcoming shifts don't drag the rate down before they're due.
-	attendanceRate := calculateAttendanceRate(dueShifts)
+	// shifts were assigned (see calculateAttendanceRate).
+	attendanceRate := calculateAttendanceRate(shiftsWorked, len(dueShifts))
 	metrics.AttendanceRate = attendanceRate
 
 	// Set last activity
@@ -272,19 +273,11 @@ func calculateAverageResponseTime(incidents []incidentModel.Incident) float64 {
 // "1 shift per day" expectation — that older calculation couldn't tell
 // "assigned but never checked in" from "assigned and attended," so someone
 // who skipped every shift still showed 100% attendance.
-func calculateAttendanceRate(shifts []shiftsModel.Shift) float64 {
-	if len(shifts) == 0 {
+func calculateAttendanceRate(checkedIn, totalDue int) float64 {
+	if totalDue == 0 {
 		return 0
 	}
-
-	checkedIn := 0
-	for _, s := range shifts {
-		if s.CheckInTime != nil {
-			checkedIn++
-		}
-	}
-
-	return (float64(checkedIn) / float64(len(shifts))) * 100
+	return (float64(checkedIn) / float64(totalDue)) * 100
 }
 
 func calculatePerformanceScore(metrics *performanceModel.PerformanceMetrics) float64 {
