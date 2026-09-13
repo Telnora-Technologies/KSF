@@ -14,9 +14,9 @@ import { router } from 'expo-router';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import * as ImagePicker from 'expo-image-picker';
-import { 
+import {
   useGetBroadcastsQuery,
-  useCreateVipPassMutation as useCreateVipMutation
+  useCreateVipMemberMutation
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
@@ -28,14 +28,14 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 const AddVipScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const [name, setName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [identity, setIdentity] = useState('');
   const [contact, setContact] = useState('');
-  const [tag, setTag] = useState<'VIP' | 'Regular'>('VIP');
   const [photo, setPhoto] = useState<string | null>(null);
   const { user } = useSelector((state: RootState) => state.auth);
   const { data: broadcasts } = useGetBroadcastsQuery();
-  const [createVip, { isLoading: loading }] = useCreateVipMutation();
+  const [createVip, { isLoading: loading }] = useCreateVipMemberMutation();
 
   const handleImagePick = async () => {
     let result = await ImagePicker.launchImageLibraryAsync({
@@ -51,20 +51,20 @@ const AddVipScreen = () => {
   };
 
   const handleAddVip = async () => {
-    if (!name || !identity || !contact) return Alert.alert('Error', 'Please fill all required fields.');
+    if (!firstName.trim() || !lastName.trim()) return Alert.alert('Error', 'Please fill in first name and last name.');
     try {
       await createVip({
-        name,
-        identity_number: identity,
-        phone: contact,
-        tag,
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        title: identity.trim() || undefined,
+        contact: contact.trim() || undefined,
         photo: photo || undefined,
-      } as any).unwrap();
-      Alert.alert('Success', 'VIP profile created successfully.');
+      }).unwrap();
+      Alert.alert('Success', 'VIP registered successfully.');
       router.back();
     } catch (error) {
 
-      Alert.alert('Error', (error as any)?.data?.message || (error as Error).message || 'Could not create VIP profile'); 
+      Alert.alert('Error', (error as any)?.data?.message || (error as Error).message || 'Could not register VIP');
     }
   };
 
@@ -80,31 +80,23 @@ const AddVipScreen = () => {
         <Text style={styles.avatarHint}>Tap to upload VIP photo</Text>
       </View>
 
-      <DashboardSection title="Account Tier">
-        <View style={styles.tierToggle}>
-            <TouchableOpacity style={[styles.tierBtn, tag === 'VIP' && styles.tierActive]} onPress={() => setTag('VIP')}>
-                <Text style={[styles.tierText, tag === 'VIP' && styles.tierTextActive]}>VIP TIER</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.tierBtn, tag === 'Regular' && styles.tierActive]} onPress={() => setTag('Regular')}>
-                <Text style={[styles.tierText, tag === 'Regular' && styles.tierTextActive]}>REGULAR</Text>
-            </TouchableOpacity>
-        </View>
-      </DashboardSection>
-
       <DashboardSection title="Profile Details">
-        <Text style={styles.label}>Full Name</Text>
-        <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Hon. John Doe" placeholderTextColor={theme.colors.textSecondary} />
+        <Text style={styles.label}>First Name</Text>
+        <TextInput style={styles.input} value={firstName} onChangeText={setFirstName} placeholder="John" placeholderTextColor={theme.colors.textSecondary} />
 
-        <Text style={styles.label}>Identity / Title</Text>
+        <Text style={styles.label}>Last Name</Text>
+        <TextInput style={styles.input} value={lastName} onChangeText={setLastName} placeholder="Doe" placeholderTextColor={theme.colors.textSecondary} />
+
+        <Text style={styles.label}>Title (optional)</Text>
         <TextInput style={styles.input} value={identity} onChangeText={setIdentity} placeholder="e.g. Foreign Dignitary" placeholderTextColor={theme.colors.textSecondary} />
-        
-        <Text style={styles.label}>Contact Reference</Text>
+
+        <Text style={styles.label}>Contact (optional)</Text>
         <TextInput style={styles.input} value={contact} onChangeText={setContact} placeholder="Email or Phone Number" placeholderTextColor={theme.colors.textSecondary} />
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
           <TouchableOpacity style={[styles.submitBtn, loading && { opacity: 0.6 }]} onPress={handleAddVip} disabled={loading}>
-              {loading ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="shield-checkmark" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>ACTIVATE VIP PROFILE</Text></>}
+              {loading ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="shield-checkmark" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>REGISTER VIP</Text></>}
           </TouchableOpacity>
       </View>
 

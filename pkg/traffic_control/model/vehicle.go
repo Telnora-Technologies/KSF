@@ -8,6 +8,26 @@ import (
 	userModel "github.com/ksf-service/pkg/users/model"
 )
 
+// VehicleStatus is the clearance state of a registered vehicle at entry
+// checkpoints — set by whoever logs/reviews the vehicle (Access Control,
+// Traffic Unit, QRF), not a fixed/derived value.
+const (
+	VehicleStatusPending = "pending"
+	VehicleStatusCleared = "cleared"
+	VehicleStatusBlocked = "blocked"
+)
+
+var ValidVehicleStatuses = []string{VehicleStatusPending, VehicleStatusCleared, VehicleStatusBlocked}
+
+func IsValidVehicleStatus(status string) bool {
+	for _, s := range ValidVehicleStatuses {
+		if s == status {
+			return true
+		}
+	}
+	return false
+}
+
 // Vehicle represents a vehicle registered in the system
 type Vehicle struct {
 	ID          uint                  `json:"id,omitempty"`
@@ -19,6 +39,7 @@ type Vehicle struct {
 	Color       string                `json:"color"`
 	Owner       *userModel.OtherUsers `gorm:"foreignKey:OwnerId" json:"owner,omitempty"`
 	OwnerId     *uint                 `json:"owner_id,omitempty"`
+	Status      string                `gorm:"type:enum('pending','cleared','blocked');default:'pending'" json:"status"`
 }
 
 type VehicleRequest struct {

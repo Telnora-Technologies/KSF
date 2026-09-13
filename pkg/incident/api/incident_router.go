@@ -22,6 +22,8 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/escalations", GetEscalations).Methods("GET")
 	// escalate incident to admin
 	baseRoute.HandleFunc("/{incident_id:[0-9]+}/escalate-admin", EscalateIncidentToAdmin).Methods("POST")
+	// escalate incident to QRF
+	baseRoute.HandleFunc("/{incident_id:[0-9]+}/escalate-qrf", EscalateIncidentToQRF).Methods("POST")
 	// reassign incident to another unit
 	baseRoute.HandleFunc("/{incident_id:[0-9]+}/reassign", ReassignIncident).Methods("POST")
 
@@ -29,6 +31,7 @@ func Router(router *mux.Router) {
 	qrfRoute := router.PathPrefix("/api/v1/qrf").Subrouter()
 	qrfRoute.Use(req.AuthMiddleware)
 	qrfRoute.HandleFunc("/incidents/assigned", GetQRFAssignedIncidents).Methods("GET")
+	qrfRoute.HandleFunc("/incidents/queue", GetQRFEscalationQueue).Methods("GET")
 	qrfRoute.HandleFunc("/incidents/closed-today", GetClosedTodayIncidents).Methods("GET")
 	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/accept", AcceptIncident).Methods("POST")
 	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/enroute", MarkEnRoute).Methods("POST")

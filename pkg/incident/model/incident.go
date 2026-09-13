@@ -78,6 +78,10 @@ type Incident struct {
 	Outcome            string            `json:"outcome"`
 	Notes              string            `json:"notes"`
 	QRFStatus          string            `json:"qrf_status" gorm:"type:enum('Pending','Accepted','EnRoute','OnScene','Completed');default:'Pending'"`
+	// EscalatedToQRF marks that a Unit Head deliberately pushed this incident
+	// into the shared QRF queue — QRFStatus alone can't signal that, since it
+	// defaults to "Pending" on every incident regardless of QRF involvement.
+	EscalatedToQRF bool `json:"escalated_to_qrf" gorm:"default:false"`
 	Operation          *operationsModel.Operations `gorm:"foreignKey:OperationId" json:"operation,omitempty"`
 	OperationId        *uint                       `json:"operation_id,omitempty"`
 	ReviewedBy         *userModel.Users            `gorm:"foreignKey:ReviewedById" json:"reviewed_by,omitempty"`

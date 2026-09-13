@@ -16,6 +16,7 @@ import {
   useRegisterVehicleMutation,
   useCreateBroadcastMutation,
   useGetVehiclesQuery,
+  useUpdateVehicleStatusMutation,
 } from '../../../state/features/apiSlice'
 
 // Shared Components
@@ -39,6 +40,7 @@ const VehicleAccessScreen = () => {
   const [registerVehicle, { isLoading: isRegistering }] = useRegisterVehicleMutation()
   const [createBroadcast] = useCreateBroadcastMutation()
   const { data: vehicles, isLoading: isLoadingVehicles } = useGetVehiclesQuery()
+  const [updateVehicleStatus] = useUpdateVehicleStatusMutation()
 
   const recentScans = (Array.isArray(vehicles) ? vehicles : [])
     .slice(0, 10)
@@ -48,7 +50,12 @@ const VehicleAccessScreen = () => {
       title: v.owner_name || 'VIP Arrival',
       subtitle: `${v.make || ''} ${v.model || ''}`,
       time: new Date(v.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      status: v.status || 'pending',
     }))
+
+  const handleSetStatus = (vehicleId: number, status: 'cleared' | 'blocked') => {
+    updateVehicleStatus({ vehicleId, status }).catch(() => Alert.alert('Error', 'Failed to update vehicle status.'))
+  }
 
   const handleRegisterVehicle = async () => {
     if (!vehiclePlate.trim() || !vehicleOwner.trim()) {
@@ -81,6 +88,7 @@ const VehicleAccessScreen = () => {
         title: 'Security Alert: Entry Point',
         type: 'text',
         message: 'Assistance needed at VIP entry point.',
+        targets: [{ role_name: 'quick_response' }],
       }).unwrap()
       Alert.alert('Success', 'Security alerted.')
     } catch (error) {
@@ -163,10 +171,25 @@ const VehicleAccessScreen = () => {
               <View style={styles.scanInfo}>
                 <Text style={styles.scanTitle}>{item.title}</Text>
                 <Text style={styles.scanSubtitle}>{item.subtitle}</Text>
+                <View style={styles.statusActions}>
+                  {item.status !== 'cleared' && (
+                    <TouchableOpacity style={styles.statusActionBtn} onPress={() => handleSetStatus(item.id, 'cleared')}>
+                      <Text style={styles.statusActionText}>Clear</Text>
+                    </TouchableOpacity>
+                  )}
+                  {item.status !== 'blocked' && (
+                    <TouchableOpacity style={[styles.statusActionBtn, styles.statusActionBtnDanger]} onPress={() => handleSetStatus(item.id, 'blocked')}>
+                      <Text style={[styles.statusActionText, styles.statusActionTextDanger]}>Block</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
               <View style={styles.scanEnd}>
                 <Text style={styles.scanTime}>{item.time}</Text>
-                <StatusBadge label="Cleared" type="success" />
+                <StatusBadge
+                  label={item.status === 'blocked' ? 'Blocked' : item.status === 'cleared' ? 'Cleared' : 'Pending'}
+                  type={item.status === 'blocked' ? 'error' : item.status === 'cleared' ? 'success' : 'warning'}
+                />
               </View>
             </View>
           ))
@@ -246,6 +269,11 @@ const createStyles = (theme: any) => StyleSheet.create({
   scanInfo: { flex: 1 },
   scanTitle: { fontWeight: '700', color: theme.colors.text, fontSize: 15 },
   scanSubtitle: { color: theme.colors.textSecondary, fontSize: 12, marginTop: 2 },
+  statusActions: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  statusActionBtn: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, backgroundColor: theme.isDark ? 'rgba(16,185,129,0.15)' : '#ECFDF5' },
+  statusActionBtnDanger: { backgroundColor: theme.isDark ? 'rgba(239,68,68,0.15)' : '#FEF2F2' },
+  statusActionText: { fontSize: 11, fontWeight: '800', color: '#059669' },
+  statusActionTextDanger: { color: '#DC2626' },
   scanEnd: { alignItems: 'flex-end', gap: 4 },
   scanTime: { color: theme.colors.textSecondary, fontSize: 11, fontWeight: '600' },
   

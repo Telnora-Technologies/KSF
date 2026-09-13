@@ -1,6 +1,7 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/api/endpoints.dart';
 import '../../../core/models/envelope.dart';
+import '../../../core/models/incident.dart';
 import '../../../core/models/operation.dart';
 
 class OperationsApi {
@@ -25,11 +26,15 @@ class OperationsApi {
     String? name,
     String? venue,
     String? status,
+    String? from,
+    String? to,
   }) async {
     final response = await _dio.get(Endpoints.operationsSearch, queryParameters: {
       if (name != null && name.isNotEmpty) 'name': name,
       if (venue != null && venue.isNotEmpty) 'venue': venue,
       if (status != null && status.isNotEmpty) 'status': status,
+      if (from != null && from.isNotEmpty) 'from': from,
+      if (to != null && to.isNotEmpty) 'to': to,
     });
     final envelope = Envelope<List<dynamic>>.fromJson(
       response.data as Map<String, dynamic>,
@@ -37,6 +42,16 @@ class OperationsApi {
     );
     if (!envelope.success) throw Exception(envelope.errorMessage);
     return (envelope.data ?? []).map((o) => Operation.fromJson(o as Map<String, dynamic>)).toList();
+  }
+
+  Future<List<Incident>> getOperationIncidents(int operationId) async {
+    final response = await _dio.get(Endpoints.operationIncidents(operationId));
+    final envelope = Envelope<List<dynamic>>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json as List<dynamic>,
+    );
+    if (!envelope.success) throw Exception(envelope.errorMessage);
+    return (envelope.data ?? []).map((i) => Incident.fromJson(i as Map<String, dynamic>)).toList();
   }
 
   Future<Operation> createOperation(Operation operation) async {

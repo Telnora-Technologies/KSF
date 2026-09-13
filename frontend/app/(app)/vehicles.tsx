@@ -8,6 +8,7 @@ export default function VehiclesRoute() {
   const selectedRole = useSelector((state: RootState) => state.auth.selectedRole);
   switch (selectedRole) {
     case 'access_control':
+    case 'traffic_unit':
       return <VehicleAccessScreen />;
     default:
       return <PlaceholderScreen />;

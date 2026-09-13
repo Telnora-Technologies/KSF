@@ -30,4 +30,5 @@ func Router(router *mux.Router) {
 	baseRouteGideon.HandleFunc("/{operation_id:[0-9]+}", GetAllOperationsByGideonIdAndperationsId).Methods("GET")
 	baseRouteGideon.HandleFunc("/{operation_id:[0-9]+}", AddOprationEventSummary).Methods("PATCH")
 	baseRouteGideon.HandleFunc("/{operation_id:[0-9]+}/incidents", GetOperationIncidents).Methods("GET")
+	baseRouteGideon.HandleFunc("/{operation_id:[0-9]+}/report", SendOperationReport).Methods("POST")
 }

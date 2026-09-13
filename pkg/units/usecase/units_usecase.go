@@ -13,8 +13,27 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// userHasRole checks whether a user holds a given functional role by name
+// (e.g. "traffic_unit"). Used to enforce that a unit's UnitType actually
+// matches the roles of whoever is attached to it as member/head.
+func userHasRole(userId uint, roleName string) bool {
+	if roleName == "" {
+		return true
+	}
+	var count int64
+	database.GetDB().
+		Model(&userModel.UserRoles{}).
+		Joins("JOIN roles ON roles.id = user_roles.role_id").
+		Where("user_roles.user_id = ? AND roles.name = ?", userId, roleName).
+		Count(&count)
+	return count > 0
+}
+
 // UnitsUseCase handles business logic
 func CreateUnit(unit unitModel.Units, user userModel.Users) (units unitModel.Units, err error) {
+	if !unitModel.IsValidUnitType(unit.UnitType) {
+		return unitModel.Units{}, fmt.Errorf("invalid unit_type: %s", unit.UnitType)
+	}
 	_, err = unitRepo.CreateOrUpdateUnit(&unit)
 	userrepo.UpdateAuditLog(user, "create_unit", fmt.Sprintf("Admin user created unit: %s", unit.Name))
 	if err != nil {
@@ -27,6 +46,9 @@ func EditUnit(unit unitModel.Units, user userModel.Users) (units unitModel.Units
 	db := database.GetDB()
 	if unit.ID == 0 {
 		return unitModel.Units{}, fmt.Errorf("invalid unit id")
+	}
+	if !unitModel.IsValidUnitType(unit.UnitType) {
+		return unitModel.Units{}, fmt.Errorf("invalid unit_type: %s", unit.UnitType)
 	}
 	var unts = unitModel.Units{ID: unit.ID}
 	result := db.Find(&unts)
@@ -166,6 +188,18 @@ func GetAllSubUnits() []unitModel.SubUnits {
 func AttachUnitsToUser(user uint, units []uint, admin userModel.Users) (person userModel.Users, err error) {
 	db := database.GetDB()
 
+	// Enforce that the user holds the functional role each typed unit
+	// requires before they can be attached as a member.
+	for _, unitID := range units {
+		var unitObj unitModel.Units
+		if err := db.First(&unitObj, unitID).Error; err != nil {
+			return userModel.Users{}, fmt.Errorf("unit %d not found", unitID)
+		}
+		if unitObj.UnitType != "" && !userHasRole(user, unitObj.UnitType) {
+			return userModel.Users{}, fmt.Errorf("user must hold the '%s' role to join unit '%s'", unitObj.UnitType, unitObj.Name)
+		}
+	}
+
 	// Check if user already has a unit membership (one unit per user rule)
 	var existingMembership unitModel.UserUnits
 	if err := db.Where("user_id = ?", user).First(&existingMembership).Error; err == nil {
@@ -294,6 +328,14 @@ func AssignUnitHead(unitId uint, userId uint, admin userModel.Users) (unit unitM
 	if err != nil {
 		tx.Rollback()
 		return unitModel.Units{}, fmt.Errorf("user not found")
+	}
+
+	// A typed unit (e.g. "traffic_unit") can only be headed by someone who
+	// already holds that functional role — otherwise "head of Traffic Unit"
+	// would just be a name match with no real connection to the role.
+	if unitObj.UnitType != "" && !userHasRole(userId, unitObj.UnitType) {
+		tx.Rollback()
+		return unitModel.Units{}, fmt.Errorf("user must hold the '%s' role to be head of unit '%s'", unitObj.UnitType, unitObj.Name)
 	}
 
 	// Check 1: Handle user already being head of another unit (auto-transfer)
@@ -496,6 +538,51 @@ func RemoveUserFromSubUnit(userId uint, subUnitId uint, admin userModel.Users) e
 			user.Firstname, user.Lastname, userId, subUnitObj.Name, subUnitId))
 
 	return nil
+}
+
+// GetUnitsHeadedByUser returns every unit where the given user is the head —
+// used to scope a Unit Head's shift-scheduling and broadcast permissions to
+// only the unit(s) they actually lead.
+func GetUnitsHeadedByUser(userId uint) ([]unitModel.Units, error) {
+	var units []unitModel.Units
+	if err := database.GetDB().Where("unit_head_id = ?", userId).Find(&units).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return units, nil
+}
+
+// IsUnitHeadOf reports whether headUserId is the head of the given unit.
+func IsUnitHeadOf(headUserId uint, unitId uint) (bool, error) {
+	var count int64
+	if err := database.GetDB().Model(&unitModel.Units{}).
+		Where("id = ? AND unit_head_id = ?", unitId, headUserId).
+		Count(&count).Error; err != nil {
+		return false, exception.HandleDBError(err)
+	}
+	return count > 0, nil
+}
+
+// IsUserMemberOfUnitsHeadedBy reports whether targetUserId belongs to any
+// unit headed by headUserId.
+func IsUserMemberOfUnitsHeadedBy(headUserId uint, targetUserId uint) (bool, error) {
+	units, err := GetUnitsHeadedByUser(headUserId)
+	if err != nil {
+		return false, err
+	}
+	if len(units) == 0 {
+		return false, nil
+	}
+	unitIds := make([]uint, len(units))
+	for i, u := range units {
+		unitIds[i] = u.ID
+	}
+	var count int64
+	if err := database.GetDB().Model(&unitModel.UserUnits{}).
+		Where("unit_id IN ? AND user_id = ?", unitIds, targetUserId).
+		Count(&count).Error; err != nil {
+		return false, exception.HandleDBError(err)
+	}
+	return count > 0, nil
 }
 
 // RemoveUnitHead removes the unit head from a unit

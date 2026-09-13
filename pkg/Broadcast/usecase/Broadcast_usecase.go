@@ -9,12 +9,63 @@ import (
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	unitModel "github.com/ksf-service/pkg/units/model"
+	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
 	"gorm.io/gorm/clause"
 )
+
+// isUnitHeadOnly reports whether user holds the Unit Head role and neither
+// Admin nor Gideon — those two broadcast across all units, so only a "plain"
+// Unit Head needs their broadcast targets scoped to units they actually head.
+func isUnitHeadOnly(user userModel.Users) bool {
+	isUnitHead := false
+	for _, r := range user.Roles {
+		if r.Role == nil {
+			continue
+		}
+		if r.Role.Name == userModel.ROLE_ADMIN || r.Role.Name == userModel.ROLE_GIDEON {
+			return false
+		}
+		if r.Role.Name == userModel.ROLE_UNIT_HEAD {
+			isUnitHead = true
+		}
+	}
+	return isUnitHead
+}
+
+// validateUnitHeadBroadcastScope ensures a plain Unit Head can only target
+// units they actually head with a broadcast.
+func validateUnitHeadBroadcastScope(item model.Broadcast, user userModel.Users) error {
+	if !isUnitHeadOnly(user) {
+		return nil
+	}
+	checkUnit := func(unitId uint) error {
+		headed, err := unitsUsecase.IsUnitHeadOf(user.ID, unitId)
+		if err != nil {
+			return err
+		}
+		if !headed {
+			return fmt.Errorf("you can only broadcast to a unit you head")
+		}
+		return nil
+	}
+	if item.UnitId != 0 {
+		if err := checkUnit(item.UnitId); err != nil {
+			return err
+		}
+	}
+	for _, t := range item.Targets {
+		if t.UnitId != nil {
+			if err := checkUnit(*t.UnitId); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
 
 // resolveRecipientUserIds figures out which users should be notified of a broadcast:
 // everyone (legacy UnitId=0 with no targets), a legacy single unit, or any combination
@@ -55,6 +106,17 @@ func resolveRecipientUserIds(item model.Broadcast) []uint {
 				userIdSet[id] = true
 			}
 		}
+		if t.RoleName != nil && *t.RoleName != "" {
+			var ids []uint
+			db.Model(&userModel.UserRoles{}).
+				Select("user_id").
+				Joins("JOIN roles ON roles.id = user_roles.role_id").
+				Where("roles.name = ?", *t.RoleName).
+				Pluck("user_id", &ids)
+			for _, id := range ids {
+				userIdSet[id] = true
+			}
+		}
 	}
 
 	result := make([]uint, 0, len(userIdSet))
@@ -67,6 +129,7 @@ func resolveRecipientUserIds(item model.Broadcast) []uint {
 // "roadcastUseCase handles business logic
 func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadcast, error) {
 	item.Creator = &user
+	item.CreatorId = user.ID
 	db := database.GetDB()
 	//check that the unit id parsed exists
 	if item.UnitId != 0 {
@@ -78,6 +141,10 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 		if err.RowsAffected == 0 {
 			return model.Broadcast{}, fmt.Errorf("invalid unit found")
 		}
+	}
+
+	if err := validateUnitHeadBroadcastScope(item, user); err != nil {
+		return model.Broadcast{}, err
 	}
 	if item.Type == "audio" {
 		audio := item.Message
@@ -111,7 +178,9 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 	// Preserve targets separately — GORM would otherwise try to save them before item.ID exists
 	targets := item.Targets
 	item.Targets = nil
-	db.Save(&item)
+	if err := db.Save(&item).Error; err != nil {
+		return model.Broadcast{}, exception.HandleDBError(err)
+	}
 
 	if len(targets) > 0 {
 		for i := range targets {
@@ -146,10 +215,14 @@ func GetBroadcast(user userModel.Users) ([]model.Broadcast, error) {
 	log.Println("------ unit ids for the user ----------", unit_ids)
 
 	isUnitHead := false
+	var roleNames []string
 	for _, ur := range user.Roles {
-		if ur.Role != nil && ur.Role.Name == userModel.ROLE_UNIT_HEAD {
+		if ur.Role == nil {
+			continue
+		}
+		roleNames = append(roleNames, string(ur.Role.Name))
+		if ur.Role.Name == userModel.ROLE_UNIT_HEAD {
 			isUnitHead = true
-			break
 		}
 	}
 
@@ -159,12 +232,24 @@ func GetBroadcast(user userModel.Users) ([]model.Broadcast, error) {
 	if isUnitHead {
 		targetQuery = targetQuery.Or("unit_heads_only = ? AND unit_id IN ?", true, unit_ids)
 	}
+	if len(roleNames) > 0 {
+		targetQuery = targetQuery.Or("role_name IN ?", roleNames)
+	}
 
-	// Everyone (legacy UnitId=0), legacy single-unit target, or any explicit
-	// BroadcastTarget row matching this user directly, their units, or (if they
-	// are a unit head) a unit-heads-only target for one of their units.
+	// A broadcast with no explicit Targets rows falls back to the legacy
+	// UnitId-based rule: UnitId=0 means everyone, UnitId=N means that unit.
+	// A broadcast WITH explicit Targets must match one of those targets —
+	// UnitId defaults to 0 whenever a broadcast is scoped purely by role/user
+	// Targets, so treating "unit_id = 0" as "everyone" regardless of Targets
+	// would leak every role-scoped broadcast to the entire system.
+	noTargetsQuery := db.Model(&model.Broadcast{}).
+		Select("broadcasts.id").
+		Joins("LEFT JOIN broadcast_targets ON broadcast_targets.broadcast_id = broadcasts.id").
+		Where("broadcast_targets.id IS NULL")
+
 	err := db.Preload(clause.Associations).
-		Where("unit_id = 0 OR unit_id IN ? OR id IN (?)", unit_ids, targetQuery).
+		Where(db.Where("unit_id = 0 OR unit_id IN ?", unit_ids).Where("id IN (?)", noTargetsQuery)).
+		Or("id IN (?)", targetQuery).
 		Find(&BroadCasts).Error
 	if err != nil {
 		return nil, exception.HandleDBError(err)

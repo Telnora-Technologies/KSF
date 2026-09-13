@@ -233,6 +233,42 @@ export interface VipPass {
   updated_at: string;
 }
 
+// VIP Member Types — the simple permanent directory + check-in/check-out
+// system, replacing the pass-number/expiry/lost-pass workflow above.
+export interface VipMember {
+  id: number;
+  first_name: string;
+  last_name: string;
+  title?: string;
+  contact?: string;
+  photo?: string;
+  flagged: boolean;
+  flag_reason?: string;
+  present: boolean;
+  current_visit_id?: number;
+  created_at: string;
+  updated_at: string;
+  created_by?: { id: number; firstname: string; lastname: string };
+}
+
+export interface CreateVipMemberPayload {
+  first_name: string;
+  last_name: string;
+  title?: string;
+  contact?: string;
+  photo?: string;
+}
+
+export interface VipVisit {
+  id: number;
+  vip_member_id: number;
+  vip_member?: VipMember;
+  check_in_time: string;
+  check_out_time?: string;
+  checked_in_by?: { id: number; firstname: string; lastname: string };
+  checked_out_by?: { id: number; firstname: string; lastname: string };
+}
+
 export interface CreateVipPassPayload {
   first_name: string;
   last_name: string;
@@ -452,6 +488,7 @@ export interface BroadcastTargetPayload {
   unit_id?: number;
   user_id?: number;
   unit_heads_only?: boolean;
+  role_name?: string;
 }
 
 export interface NewBroadcastPayload {
@@ -941,6 +978,81 @@ export const apiSlice = createApi({
       invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
     }),
 
+    // VIP MEMBERS (directory + check-in/check-out) ---
+    createVipMember: builder.mutation<VipMember, CreateVipMemberPayload>({
+      query: (payload) => ({
+        url: 'access_control/vip-members',
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    getVipMembers: builder.query<VipMember[], void>({
+      query: () => 'access_control/vip-members',
+      transformResponse: (response: { data: VipMember[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Badge' as const, id })), { type: 'Badge', id: 'LIST' }]
+          : [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    updateVipMember: builder.mutation<VipMember, { id: number; payload: Partial<CreateVipMemberPayload> }>({
+      query: ({ id, payload }) => ({
+        url: `access_control/vip-members/${id}`,
+        method: 'PUT',
+        body: payload,
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    deleteVipMember: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `access_control/vip-members/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    flagVipMember: builder.mutation<VipMember, { id: number; reason: string }>({
+      query: ({ id, reason }) => ({
+        url: `access_control/vip-members/${id}/flag`,
+        method: 'POST',
+        body: { reason },
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    unflagVipMember: builder.mutation<VipMember, number>({
+      query: (id) => ({
+        url: `access_control/vip-members/${id}/unflag`,
+        method: 'POST',
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    checkInVipMember: builder.mutation<VipVisit, number>({
+      query: (id) => ({
+        url: `access_control/vip-members/${id}/check-in`,
+        method: 'POST',
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    checkOutVipMember: builder.mutation<VipVisit, number>({
+      query: (id) => ({
+        url: `access_control/vip-members/${id}/check-out`,
+        method: 'POST',
+      }),
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    getVipVisitHistory: builder.query<VipVisit[], number>({
+      query: (id) => `access_control/vip-members/${id}/visits`,
+      transformResponse: (response: { data: VipVisit[] }) => response.data || [],
+      providesTags: (result, error, id) => [{ type: 'Badge', id: `VISITS_${id}` }],
+    }),
+
     getBadges: builder.query<Badge[], void>({
       query: () => 'access_control/badges',
       transformResponse: (response: { data: Badge[] }) => response.data || [],
@@ -1071,6 +1183,61 @@ export const apiSlice = createApi({
           ? [...result.map(({ id }) => ({ type: 'Operation' as const, id })), { type: 'Operation', id: 'LIST' }]
           : [{ type: 'Operation', id: 'LIST' }],
     }),
+    // Gideon-scoped operations list — /operations is Admin-only, Gideon must
+    // use the /gideon/operations endpoint instead.
+    getGideonOperations: builder.query<Operation[], void>({
+      query: () => 'gideon/operations',
+      transformResponse: (response: { data: any[] }) => {
+        const apiOperations = response.data || [];
+        return apiOperations.map(
+          (op: any): Operation => ({
+            id: op.id.toString(),
+            title: op.title || op.name,
+            date: op.date || new Date(op.event_date).toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+            }),
+            time: op.time || new Date(op.event_date).toLocaleTimeString('en-US', {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+            location: op.location || op.venue,
+            gideon: op.gideon_id
+              ? (op.gideon ? `${op.gideon.firstname} ${op.gideon.lastname}` : `Gideon #${op.gideon_id}`)
+              : 'Not Assigned',
+            gideon_id: op.gideon_id || null,
+            status:
+              op.status === 'pending' ? 'Standby' :
+              op.status === 'completed' ? 'Completed' :
+              op.status === 'archived' ? 'Archived' :
+              op.status === 'cancelled' ? 'Cancelled' : 'Active',
+            status_raw: op.status,
+            personnel: op.gideon_id ? 1 : 0,
+            incidents: op.incidentCount || 0,
+            checkins: op.checkinCount || 0,
+            event_summary: op.event_summary || null,
+          })
+        );
+      },
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Operation' as const, id })), { type: 'Operation', id: 'GIDEON_LIST' }]
+          : [{ type: 'Operation', id: 'GIDEON_LIST' }],
+    }),
+
+    sendOperationReport: builder.mutation<any, { operationId: number; narrative: string }>({
+      query: ({ operationId, narrative }) => ({
+        url: `gideon/operations/${operationId}/report`,
+        method: 'POST',
+        body: { narrative },
+      }),
+      invalidatesTags: (result, error, { operationId }) => [
+        { type: 'Operation', id: operationId },
+        { type: 'Operation', id: 'GIDEON_LIST' },
+      ],
+    }),
+
     searchOperations: builder.query<Operation[], { name?: string; venue?: string; status?: string }>({
       query: (params) => {
         const q = new URLSearchParams();
@@ -1221,6 +1388,23 @@ export const apiSlice = createApi({
         body: { roles },
       }),
       invalidatesTags: [{ type: 'Users', id: 'LIST' }],
+    }),
+    assignRoleHead: builder.mutation<Role, { role_id: number; user_id: number }>({
+      query: (payload) => ({
+        url: 'admin/roles/assign-head',
+        method: 'POST',
+        body: payload,
+      }),
+      transformResponse: (response: { data: Role }) => response.data,
+      invalidatesTags: ['Role'],
+    }),
+    removeRoleHead: builder.mutation<Role, number>({
+      query: (roleId) => ({
+        url: `admin/roles/${roleId}/head`,
+        method: 'DELETE',
+      }),
+      transformResponse: (response: { data: Role }) => response.data,
+      invalidatesTags: ['Role'],
     }),
 
     // units and sub units
@@ -1645,6 +1829,15 @@ export const apiSlice = createApi({
         invalidatesTags: (result, error, { vehicleId }) => [{ type: 'Vehicle', id: vehicleId }],
     }),
 
+    updateVehicleStatus: builder.mutation<Vehicle, { vehicleId: number; status: 'pending' | 'cleared' | 'blocked' }>({
+        query: ({ vehicleId, status }) => ({
+            url: `traffic_control/vehicles/${vehicleId}/status`,
+            method: 'PATCH',
+            body: { status },
+        }),
+        invalidatesTags: (result, error, { vehicleId }) => [{ type: 'Vehicle', id: vehicleId }, { type: 'Vehicle', id: 'LIST' }],
+    }),
+
     updateParkingZoneCapacity: builder.mutation<ParkingZone, { zoneId: number; payload: UpdateParkingZoneCapacityPayload }>({
         query: ({ zoneId, payload }) => ({
             url: `traffic_control/parking_zones/${zoneId}/capacity`,
@@ -1682,6 +1875,18 @@ export const apiSlice = createApi({
           ? [...result.map(({ id }) => ({ type: 'Incident' as const, id })), { type: 'Incident', id: 'LIST' }]
           : [{ type: 'Incident', id: 'LIST' }],
     }),
+
+    // Reports a specific user personally submitted (filtered by creator_id
+    // server-side) — distinct from getIncidents, which returns everything
+    // assigned to the caller's role.
+    getIncidentsByUser: builder.query<Incident[], number>({
+      query: (userId) => `incident/${userId}`,
+      transformResponse: (response: { data: Incident[] }) => response.data || [],
+      providesTags: (result, error, userId) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Incident' as const, id })), { type: 'Incident', id: `USER_${userId}` }]
+          : [{ type: 'Incident', id: `USER_${userId}` }],
+    }),
     
     getAssignedIncidents: builder.query<Incident[], number | string>({ // Accept string or number
         query: (userId) => `incident?assigned_to=${userId}`,
@@ -1704,6 +1909,24 @@ export const apiSlice = createApi({
         }),
         transformResponse: (response: { data: Incident }) => response.data,
         invalidatesTags: [{ type: 'Incident', id: 'LIST' }],
+    }),
+
+    // Escalate incident to the shared QRF queue (Unit Head only)
+    escalateIncidentToQRF: builder.mutation<Incident, number>({
+        query: (incidentId) => ({
+            url: `incident/${incidentId}/escalate-qrf`,
+            method: 'POST',
+        }),
+        transformResponse: (response: { data: Incident }) => response.data,
+        invalidatesTags: [{ type: 'Incident', id: 'LIST' }, { type: 'Incident', id: 'QRF_QUEUE' }],
+    }),
+
+    // Unclaimed incidents escalated to QRF — visible to every QRF member
+    // until one of them accepts it via acceptIncident
+    getQRFEscalationQueue: builder.query<Incident[], void>({
+        query: () => 'qrf/incidents/queue',
+        transformResponse: (response: { data: Incident[] }) => response.data || [],
+        providesTags: [{ type: 'Incident', id: 'QRF_QUEUE' }],
     }),
 
     // Reassign incident to another unit (for Gideon)
@@ -1758,7 +1981,7 @@ export const apiSlice = createApi({
         method: 'POST',
       }),
       transformResponse: (response: { data: Incident }) => response.data,
-      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }],
+      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }, { type: 'Incident', id: 'QRF_QUEUE' }],
     }),
 
     markEnRoute: builder.mutation<Incident, number>({
@@ -2871,6 +3094,8 @@ export const {
   // Roles
   useGetRolesQuery,
   useUpdateUserRolesMutation,
+  useAssignRoleHeadMutation,
+  useRemoveRoleHeadMutation,
   useGetNotificationsQuery,
   useCreateBroadcastMutation,
   useGetBroadcastsQuery,
@@ -2915,19 +3140,23 @@ export const {
   useRegisterVehicleMutation,
   useGetVehiclesQuery,
   useAttachOwnerToVehicleMutation,
+  useUpdateVehicleStatusMutation,
   useUpdateParkingZoneCapacityMutation,
   useSetParkingZoneOpenMutation,
   // Incidents
   useReportIncidentMutation,
   useGetIncidentsQuery,
+  useGetIncidentsByUserQuery,
   useGetAssignedIncidentsQuery,
   useGetIncidentsByUnitQuery,
   useEscalateIncidentToAdminMutation,
+  useEscalateIncidentToQRFMutation,
   useReassignIncidentMutation,
   useUpdateIncidentStatusMutation,
   useUpdateIncidentDetailsMutation,
   // QRF
   useGetQRFAssignedIncidentsQuery,
+  useGetQRFEscalationQueueQuery,
   useGetClosedTodayIncidentsQuery,
   useAcceptIncidentMutation,
   useMarkEnRouteMutation,
@@ -3036,6 +3265,15 @@ export const {
   useGetVipPassesQuery,
   useUpdateVipPassMutation,
   useDeleteVipPassMutation,
+  useCreateVipMemberMutation,
+  useGetVipMembersQuery,
+  useUpdateVipMemberMutation,
+  useDeleteVipMemberMutation,
+  useFlagVipMemberMutation,
+  useUnflagVipMemberMutation,
+  useCheckInVipMemberMutation,
+  useCheckOutVipMemberMutation,
+  useGetVipVisitHistoryQuery,
   // Geofencing
   useCreateGeofenceZoneMutation,
   useGetGeofenceZonesQuery,
@@ -3090,6 +3328,8 @@ export const {
   useSearchOperationsQuery,
   useArchiveOperationMutation,
   useGetOperationReportsQuery,
+  useGetGideonOperationsQuery,
+  useSendOperationReportMutation,
   // Real server-side notifications
   useGetAppNotificationsQuery,
   useMarkAppNotificationReadMutation,

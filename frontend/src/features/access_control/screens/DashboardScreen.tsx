@@ -11,7 +11,7 @@ import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
 import { router } from 'expo-router'
 import {
-  useGetVipPassesQuery,
+  useGetVipMembersQuery,
   useGetVehiclesQuery,
   useGetIncidentsQuery,
   useCreateBroadcastMutation,
@@ -34,13 +34,13 @@ const DashboardScreen = () => {
 
   // API hooks
   const { data: broadcasts } = useGetBroadcastsQuery()
-  const { data: vipPasses } = useGetVipPassesQuery()
+  const { data: vipMembers } = useGetVipMembersQuery()
   const { data: vehicles } = useGetVehiclesQuery()
   const { data: incidents } = useGetIncidentsQuery()
   const [createBroadcast] = useCreateBroadcastMutation()
 
   const broadcastCount = broadcasts?.length || 0;
-  const activeVip = (vipPasses || []).filter((v: any) => v.status === 'active').length
+  const vipsPresent = (vipMembers || []).filter((v) => v.present).length
   const totalVehicles = vehicles?.length || 0
   const totalIncidents = incidents?.length || 0
 
@@ -50,6 +50,7 @@ const DashboardScreen = () => {
         title: 'Emergency: Access Control Assistance',
         type: 'text',
         message: 'Access officer requesting assistance.',
+        targets: [{ role_name: 'admin' }, { role_name: 'gideon' }],
       }).unwrap()
       Alert.alert('Sent', 'Command center notified.')
     } catch (error) {
@@ -62,7 +63,7 @@ const DashboardScreen = () => {
       <AppHeader title="VIP & Access" subtitle="Security Perimeter" icon="star" notificationCount={broadcastCount} userAvatar={user?.avatar} />
 
       <View style={styles.statsContainer}>
-        <StatCard count={activeVip} label="Active VIPs" color="#F59E0B" />
+        <StatCard count={vipsPresent} label="VIPs On Site" color="#F59E0B" />
         <StatCard count={totalVehicles} label="Vehicles" color="#10B981" />
         <StatCard count={totalIncidents} label="Incidents" color="#EF4444" />
       </View>

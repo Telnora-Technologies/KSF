@@ -14,6 +14,7 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/vehicles", CreateVehicle).Methods("POST")
 	baseRoute.HandleFunc("/vehicles", GetAllVehicles).Methods("GET")
 	baseRoute.HandleFunc("/vehicles/{vehicle_id:[0-9]+}/owner", UpdateVehicleOwner).Methods("PATCH")
+	baseRoute.HandleFunc("/vehicles/{vehicle_id:[0-9]+}/status", UpdateVehicleStatus).Methods("PATCH")
 	// vehicle activity
 	baseRoute.HandleFunc("/vehicles/{vehicle_id:[0-9]+}/activity", RecordVehicleActivity).Methods("POST")
 	baseRoute.HandleFunc("/vehicles/{vehicle_id:[0-9]+}/activity/statistics", GetVehicleActivityStatistics).Methods("GET")

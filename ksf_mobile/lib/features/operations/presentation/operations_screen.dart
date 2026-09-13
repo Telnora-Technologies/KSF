@@ -12,6 +12,7 @@ import '../../../core/widgets/logout_action.dart';
 import '../../../core/widgets/notification_bell_action.dart';
 import '../../../core/widgets/status_badge.dart';
 import 'create_operation_screen.dart';
+import 'operation_reports_screen.dart';
 import 'operations_providers.dart';
 
 class OperationsScreen extends ConsumerStatefulWidget {
@@ -48,7 +49,21 @@ class _OperationsScreenState extends ConsumerState<OperationsScreen> {
     final isAdmin = _isAdmin;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Operations'), actions: const [NotificationBellAction(), LogoutAction()]),
+      appBar: AppBar(
+        title: const Text('Operations'),
+        actions: [
+          if (isAdmin)
+            IconButton(
+              icon: const Icon(Icons.bar_chart_outlined),
+              tooltip: 'Operation Reports',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const OperationReportsScreen()),
+              ),
+            ),
+          const NotificationBellAction(),
+          const LogoutAction(),
+        ],
+      ),
       floatingActionButton: isAdmin
           ? FloatingActionButton.extended(
               icon: const Icon(Icons.add),

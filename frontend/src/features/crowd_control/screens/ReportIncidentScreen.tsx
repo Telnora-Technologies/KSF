@@ -13,7 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
-import { useGetBroadcastsQuery, useReportIncidentMutation } from '../../../state/features/apiSlice';
+import { useGetBroadcastsQuery, useReportIncidentMutation, useCreateBroadcastMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
 // Shared Components
@@ -34,6 +34,13 @@ const ReportIncidentScreen = () => {
     const [description, setDescription] = useState('');
     const [location, setLocation] = useState('');
     const [region, setRegion] = useState('');
+    // Reporting officer details — name defaults from the logged-in account
+    // (which is what actually ties the report to them server-side), but is
+    // editable so they can correct it or add a rank/badge number.
+    const [officerName, setOfficerName] = useState(
+        (user && `${user.firstname || ''} ${user.lastname || ''}`.trim()) || user?.name || ''
+    );
+    const [officerContact, setOfficerContact] = useState('');
     // Notification options
     const [notifyQRF, setNotifyQRF] = useState(false);
     const [notifyGideon, setNotifyGideon] = useState(false);
@@ -41,30 +48,47 @@ const ReportIncidentScreen = () => {
     
     const { data: broadcasts } = useGetBroadcastsQuery();
     const [reportIncident, { isLoading: isReporting }] = useReportIncidentMutation();
+    const [createBroadcast] = useCreateBroadcastMutation();
 
     const handleSubmit = async (asEmergency: boolean) => {
         if (!description.trim()) return Alert.alert('Error', 'Provide description');
         if (!location.trim()) return Alert.alert('Error', 'Provide location');
-        
-        // Build notification list for description
+        if (!officerName.trim()) return Alert.alert('Error', 'Provide reporting officer name');
+
+        // Build the actual notification targets — checking a box here sends
+        // a real broadcast to that role, not just a note in the description.
+        const targets: BroadcastTargetPayload[] = [];
         const notifications: string[] = [];
-        if (notifyQRF) notifications.push('QRF');
-        if (notifyGideon) notifications.push('Gideon');
-        if (notifyAdmin) notifications.push('Admin');
-        const notifyStr = notifications.length > 0 ? ` [NOTIFY: ${notifications.join(', ')}]` : '';
-        
+        if (notifyQRF) { targets.push({ role_name: 'quick_response' }); notifications.push('QRF'); }
+        if (notifyGideon) { targets.push({ role_name: 'gideon' }); notifications.push('Gideon'); }
+        if (notifyAdmin) { targets.push({ role_name: 'admin' }); notifications.push('Admin'); }
+
+        const finalSeverity = asEmergency ? 'critical' : severity;
+
         try {
             await reportIncident({ payload: {
                 title: selectedType,
+                report_type: 'crowd_control',
                 type: selectedType,
-                description: description.trim() + notifyStr,
-                severity: asEmergency ? 'critical' : severity as any,
-                incident_location: { 
-                    address: location.trim(), 
-                    region: region.trim() || user?.unit?.name || 'Field' 
+                description: description.trim(),
+                severity: finalSeverity as any,
+                incident_location: {
+                    address: location.trim(),
+                    region: region.trim() || user?.unit?.name || 'Field'
                 },
-                media_urls: ''
+                media_urls: '',
+                notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`
             }}).unwrap();
+
+            if (targets.length > 0) {
+                await createBroadcast({
+                    title: `Crowd Control: ${selectedType}`,
+                    type: asEmergency ? 'emergency' : 'text',
+                    message: `A crowd control report (${selectedType}, ${finalSeverity} severity) was filed at ${location.trim()}: ${description.trim()}`,
+                    targets,
+                }).unwrap();
+            }
+
             Alert.alert('Success', 'Report filed' + (notifications.length > 0 ? `. Notified: ${notifications.join(', ')}` : ''));
             router.back();
         } catch (err) { Alert.alert('Error', 'Submission failed'); }
@@ -109,6 +133,14 @@ const ReportIncidentScreen = () => {
 
                 <Text style={styles.label}>Incident Narrative</Text>
                 <TextInput style={[styles.input, styles.textArea]} value={description} onChangeText={setDescription} placeholder="Describe the crowd dynamics..." multiline placeholderTextColor={theme.colors.textSecondary} />
+            </DashboardSection>
+
+            <DashboardSection title="Reporting Officer">
+                <Text style={styles.label}>Name</Text>
+                <TextInput style={styles.input} value={officerName} onChangeText={setOfficerName} placeholder="Officer name" placeholderTextColor={theme.colors.textSecondary} />
+
+                <Text style={styles.label}>Contact Number (Optional)</Text>
+                <TextInput style={styles.input} value={officerContact} onChangeText={setOfficerContact} placeholder="Phone number" keyboardType="phone-pad" placeholderTextColor={theme.colors.textSecondary} />
             </DashboardSection>
 
             <DashboardSection title="Notify Teams">

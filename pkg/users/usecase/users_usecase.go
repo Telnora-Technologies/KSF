@@ -67,12 +67,94 @@ func GetUserActivityLogs(userID *uint, action, from, to string) ([]userModel.Aud
 // Other existing functions remain unchanged
 
 func GetAllRoles() ([]userModel.Roles, error) {
+	db := database.GetDB()
 	var roles []userModel.Roles
-	res := database.GetDB().Find(&roles)
+	res := db.Find(&roles)
 	if res.Error != nil {
 		return nil, exception.HandleDBError(res.Error)
 	}
+
+	for i := range roles {
+		if roles[i].HeadUserId != nil {
+			var head userModel.Users
+			if err := db.First(&head, *roles[i].HeadUserId).Error; err == nil {
+				roles[i].Head = &userModel.RoleHeadInfo{
+					ID:        head.ID,
+					Firstname: head.Firstname,
+					Lastname:  head.Lastname,
+					Photo:     head.Photo,
+				}
+			}
+		}
+	}
+
 	return roles, nil
+}
+
+// AssignRoleHead designates userId as the head of a functional role. The
+// user must already hold the role themselves — this is what makes "head of
+// Access Control" mean something real rather than just a label.
+func AssignRoleHead(roleId uint, userId uint, admin userModel.Users) (userModel.Roles, error) {
+	db := database.GetDB()
+
+	var role userModel.Roles
+	if err := db.First(&role, roleId).Error; err != nil {
+		return userModel.Roles{}, fmt.Errorf("role not found")
+	}
+
+	if !userModel.IsFunctionalRole(role.Name) {
+		return userModel.Roles{}, fmt.Errorf("'%s' is not a functional role and cannot have a head", role.Name)
+	}
+
+	user, err := userrepo.GetUserById(userId)
+	if err != nil {
+		return userModel.Roles{}, fmt.Errorf("user not found")
+	}
+
+	var count int64
+	db.Model(&userModel.UserRoles{}).
+		Joins("JOIN roles ON roles.id = user_roles.role_id").
+		Where("user_roles.user_id = ? AND roles.id = ?", userId, roleId).
+		Count(&count)
+	if count == 0 {
+		return userModel.Roles{}, fmt.Errorf("user must hold the '%s' role to be its head", role.Name)
+	}
+
+	role.HeadUserId = &userId
+	if err := db.Save(&role).Error; err != nil {
+		return userModel.Roles{}, exception.HandleDBError(err)
+	}
+
+	userrepo.UpdateAuditLog(admin, "assign_role_head",
+		fmt.Sprintf("Admin user assigned %s %s (ID: %d) as head of role: %s (ID: %d)",
+			user.Firstname, user.Lastname, userId, role.Name, roleId))
+
+	return role, nil
+}
+
+// RemoveRoleHead clears the head of a functional role.
+func RemoveRoleHead(roleId uint, admin userModel.Users) (userModel.Roles, error) {
+	db := database.GetDB()
+
+	var role userModel.Roles
+	if err := db.First(&role, roleId).Error; err != nil {
+		return userModel.Roles{}, fmt.Errorf("role not found")
+	}
+
+	if role.HeadUserId == nil {
+		return userModel.Roles{}, fmt.Errorf("role does not have a head")
+	}
+
+	oldHeadId := *role.HeadUserId
+	role.HeadUserId = nil
+	if err := db.Save(&role).Error; err != nil {
+		return userModel.Roles{}, exception.HandleDBError(err)
+	}
+
+	userrepo.UpdateAuditLog(admin, "remove_role_head",
+		fmt.Sprintf("Admin user removed user ID %d as head of role: %s (ID: %d)", oldHeadId, role.Name, roleId))
+
+	return role, nil
 }
 
 // UsersUseCase handles business logic

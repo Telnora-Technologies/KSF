@@ -21,6 +21,13 @@ export interface ApiRole {
   updated_at: string;
   name: string;
   description?: string;
+  head_user_id?: number;
+  head?: {
+    id: number;
+    firstname: string;
+    lastname: string;
+    photo?: string;
+  };
 }
 
 export interface ApiUserRole {
@@ -88,6 +95,7 @@ export interface ApiUnit {
   name: string;
   description: string;
   created_by: number;
+  unit_type?: string;
 }
 
 export interface ApiUserUnit {
@@ -830,6 +838,22 @@ class ApiClient {
     return this.request('/auth/roles');
   }
 
+  async assignRoleHead(roleData: {
+    role_id: number;
+    user_id: number;
+  }): Promise<{ success: boolean; data: ApiRole }> {
+    return this.request('/admin/roles/assign-head', {
+      method: 'POST',
+      body: JSON.stringify(roleData),
+    });
+  }
+
+  async removeRoleHead(roleId: number): Promise<{ success: boolean; data: ApiRole }> {
+    return this.request(`/admin/roles/${roleId}/head`, {
+      method: 'DELETE',
+    });
+  }
+
   // --- Admin - User Management ---
   async createUserAndAssignRole(userData: {
     password: string;
@@ -993,6 +1017,7 @@ class ApiClient {
   async createUnit(unitData: {
     name: string;
     description: string;
+    unit_type?: string;
   }): Promise<{ success: boolean; data: ApiUnit }> {
     return this.request('/units', {
       method: 'POST',
@@ -1002,6 +1027,10 @@ class ApiClient {
 
   async getAllUnits(): Promise<{ success: boolean; data: ApiUnit[] }> {
     return this.request('/units');
+  }
+
+  async getUnitTypes(): Promise<{ success: boolean; data: string[] }> {
+    return this.request('/units/types');
   }
 
   async attachUnitToUser(unitData: {
@@ -1018,6 +1047,7 @@ class ApiClient {
     id: number;
     name: string;
     description: string;
+    unit_type?: string;
   }): Promise<{ success: boolean; data: ApiUnit }> {
     return this.request('/units', {
       method: 'PUT',
@@ -1616,6 +1646,8 @@ export const apiClient = new ApiClient();
 export const authApi = {
   login: (credentials: Parameters<ApiClient['login']>[0]) => apiClient.login(credentials),
   getAllRoles: () => apiClient.getAllRoles(),
+  assignRoleHead: (roleData: Parameters<ApiClient['assignRoleHead']>[0]) => apiClient.assignRoleHead(roleData),
+  removeRoleHead: (roleId: number) => apiClient.removeRoleHead(roleId),
 };
 
 export const adminApi = {
@@ -1646,6 +1678,7 @@ export const adminApi = {
 export const unitsApi = {
   createUnit: (unitData: Parameters<ApiClient['createUnit']>[0]) => apiClient.createUnit(unitData),
   getAllUnits: () => apiClient.getAllUnits(),
+  getUnitTypes: () => apiClient.getUnitTypes(),
   attachUnitToUser: (unitData: Parameters<ApiClient['attachUnitToUser']>[0]) =>
     apiClient.attachUnitToUser(unitData),
   editUnit: (unitData: Parameters<ApiClient['editUnit']>[0]) =>

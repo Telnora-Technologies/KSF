@@ -476,7 +476,9 @@ const IncidentTaggingScreen = () => {
         },
       }).unwrap()
 
-      // Send alerts to selected targets with location info
+      // Send alerts to selected targets with location info — each scoped via
+      // a role_name Target so only that target's role actually receives it,
+      // instead of falling back to an unscoped everyone-broadcast.
       const locationInfo = `Location: ${locationAddress} (${locationRegion})`
       const alertPromises = []
       if (targets.qrf) {
@@ -485,6 +487,7 @@ const IncidentTaggingScreen = () => {
             title: `L${selectedPriority} Alert: ${selectedType}`,
             type: 'text',
             message: `PRIORITY ${selectedPriority}: ${selectedType} incident reported. ${locationInfo}. ${notes.trim()}`,
+            targets: [{ role_name: 'quick_response' }],
           }).unwrap()
         )
       }
@@ -495,6 +498,7 @@ const IncidentTaggingScreen = () => {
             title: `Admin Alert: ${selectedType}`,
             type: 'text',
             message: `Admin notification - ${selectedType} at ${locationRegion}: ${notes.trim()}`,
+            targets: [{ role_name: 'admin' }],
           }).unwrap()
         )
       }
@@ -505,6 +509,7 @@ const IncidentTaggingScreen = () => {
             title: `M&E Alert: ${selectedType}`,
             type: 'text',
             message: `M&E Team - Monitor: ${selectedType} at ${locationRegion}: ${notes.trim()}`,
+            targets: [{ role_name: 'monitoring_evaluation' }],
           }).unwrap()
         )
       }
@@ -515,6 +520,7 @@ const IncidentTaggingScreen = () => {
             title: `Gideon Alert: ${selectedType}`,
             type: 'text',
             message: `Supervisor notification - ${selectedType} at ${locationRegion}: ${notes.trim()}`,
+            targets: [{ role_name: 'gideon' }],
           }).unwrap()
         )
       }
