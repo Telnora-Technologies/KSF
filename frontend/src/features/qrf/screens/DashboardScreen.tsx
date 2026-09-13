@@ -5,6 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
@@ -14,8 +15,10 @@ import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import {
   useGetBroadcastsQuery,
   useGetQRFAssignedIncidentsQuery,
+  useGetQRFEscalationQueueQuery,
   useGetClosedTodayIncidentsQuery,
   useGetUserInfoQuery,
+  useAcceptIncidentMutation,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import { Incident } from '../../../types';
@@ -33,11 +36,30 @@ const QRFDashboardScreen = () => {
   const { user } = useSelector((state: RootState) => state.auth);
   const { data: broadcasts } = useGetBroadcastsQuery();
   const { data: incidents, isLoading: incidentsLoading } = useGetQRFAssignedIncidentsQuery();
+  const { data: queue, isLoading: queueLoading } = useGetQRFEscalationQueueQuery();
   const { data: closedToday } = useGetClosedTodayIncidentsQuery();
   const { data: userInfo } = useGetUserInfoQuery();
+  const [acceptIncident, { isLoading: isAccepting }] = useAcceptIncidentMutation();
 
   const broadcastCount = broadcasts?.length || 0;
   const closedTodayCount = closedToday?.length || 0;
+  const queueItems = queue || [];
+
+  const REPORT_TYPE_LABELS: Record<string, string> = {
+    access_control: 'Access Control',
+    surveillance: 'Surveillance',
+    crowd_control: 'Crowd Control',
+    traffic: 'Traffic',
+  };
+
+  const handleAccept = async (incidentId: number) => {
+    try {
+      await acceptIncident(incidentId).unwrap();
+      Alert.alert('Accepted', 'Incident claimed and added to your assignments.');
+    } catch (error: any) {
+      Alert.alert('Error', error?.data?.message || 'Failed to accept incident.');
+    }
+  };
 
     const initialRegion = {
         latitude: userInfo?.current_location?.latitude || 9.0596301,
@@ -106,6 +128,43 @@ const QRFDashboardScreen = () => {
           <Text style={styles.buttonText}>BACKUP</Text>
         </TouchableOpacity>
       </View>
+
+      <DashboardSection title="QRF Escalation Queue">
+        {queueLoading ? (
+          <ActivityIndicator color={theme.colors.primary} style={styles.loader} />
+        ) : queueItems.length > 0 ? (
+          queueItems.map((inc) => (
+            <View key={inc.id} style={styles.incidentCard}>
+              <View style={[styles.severityIndicator, { backgroundColor: getSeverityColor(inc.severity) }]} />
+              <View style={styles.incidentInfo}>
+                <View style={styles.incidentHeader}>
+                  <Text style={styles.incidentTitle} numberOfLines={1}>{inc.type}</Text>
+                  <StatusBadge
+                    label={REPORT_TYPE_LABELS[inc.report_type || ''] || 'Unknown Unit'}
+                    type="warning"
+                  />
+                </View>
+                <Text style={styles.incidentSubtitle} numberOfLines={1}>{inc.description}</Text>
+                <View style={styles.incidentMeta}>
+                  <View style={styles.metaItem}>
+                    <Ionicons name="time-outline" size={12} color={theme.colors.textSecondary} />
+                    <Text style={styles.metaText}>{formatDate(inc.created_at)}</Text>
+                  </View>
+                </View>
+              </View>
+              <TouchableOpacity
+                style={styles.acceptBtn}
+                onPress={() => handleAccept(inc.id)}
+                disabled={isAccepting}
+              >
+                <Text style={styles.acceptBtnText}>ACCEPT</Text>
+              </TouchableOpacity>
+            </View>
+          ))
+        ) : (
+          <Text style={styles.emptyText}>No escalated incidents waiting</Text>
+        )}
+      </DashboardSection>
 
       <DashboardSection
         title="Critical Assignments"
@@ -206,6 +265,8 @@ const createStyles = (theme: any) => StyleSheet.create({
   map: { ...StyleSheet.absoluteFillObject },
   emptyText: { textAlign: 'center', color: theme.colors.textSecondary, padding: 20 },
   loader: { padding: 20 },
+  acceptBtn: { backgroundColor: theme.colors.success, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
+  acceptBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 12 },
 });
 
 export default QRFDashboardScreen;

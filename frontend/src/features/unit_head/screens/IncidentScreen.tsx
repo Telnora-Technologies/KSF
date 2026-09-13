@@ -24,6 +24,7 @@ import {
     useGetAssignedIncidentsQuery,
     useReportIncidentMutation,
     useUpdateIncidentStatusMutation,
+    useEscalateIncidentToQRFMutation,
 } from '../../../state/features/apiSlice';
 
 
@@ -48,6 +49,18 @@ const UnitHeadIncidentScreen = () => {
   });
   const { data: assignedIncidents, isLoading: isLoadingAssigned } = useGetAssignedIncidentsQuery(user?.id || '');
   const [updateIncidentStatus] = useUpdateIncidentStatusMutation();
+  const [escalateToQRF, { isLoading: isEscalating }] = useEscalateIncidentToQRFMutation();
+
+  const QRF_ESCALATABLE_TYPES = ['access_control', 'surveillance', 'crowd_control', 'traffic'];
+
+  const handleEscalateToQRF = async (incidentId: number) => {
+    try {
+      await escalateToQRF(incidentId).unwrap();
+      Alert.alert('Escalated', 'Incident sent to the QRF queue.');
+    } catch (error: any) {
+      Alert.alert('Error', error?.data?.message || 'Failed to escalate to QRF.');
+    }
+  };
 
   const allIncidents = useMemo(() => {
     const combined = [...(unitIncidents || []), ...(assignedIncidents || [])];
@@ -85,6 +98,15 @@ const UnitHeadIncidentScreen = () => {
                     <TouchableOpacity style={styles.detailsBtn} onPress={() => router.push('/(app)/incidentHistory')}>
                       <Text style={styles.detailsBtnText}>DETAILS</Text>
                     </TouchableOpacity>
+                    {QRF_ESCALATABLE_TYPES.includes(inc.report_type || '') && !inc.escalated_to_qrf && (
+                      <TouchableOpacity
+                        style={styles.escalateBtn}
+                        onPress={() => handleEscalateToQRF(inc.id)}
+                        disabled={isEscalating}
+                      >
+                        <Text style={styles.escalateBtnText}>ESCALATE TO QRF</Text>
+                      </TouchableOpacity>
+                    )}
                     <TouchableOpacity
                       style={styles.resolveBtn}
                       onPress={() => updateIncidentStatus({ id: inc.id, payload: { status: 'Closed' } })}
@@ -136,6 +158,8 @@ const createStyles = (theme: any) => StyleSheet.create({
   detailsBtnText: { color: theme.colors.textSecondary, fontSize: 11, fontWeight: '800' },
   resolveBtn: { backgroundColor: theme.isDark ? 'rgba(16, 185, 129, 0.1)' : '#ECFDF5', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
   resolveBtnText: { color: '#059669', fontSize: 11, fontWeight: '800' },
+  escalateBtn: { backgroundColor: theme.isDark ? 'rgba(239, 68, 68, 0.1)' : '#FEF2F2', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+  escalateBtnText: { color: '#DC2626', fontSize: 11, fontWeight: '800' },
 });
 
 export default UnitHeadIncidentScreen;

@@ -367,9 +367,8 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   traffic_unit: {
     allowedScreens: [
       'dashboard', 'liveVehicleEntry', 'reports', 'settings', 'map',
-      'incidentHistory', 'vehicles', 'notifications', 'addVip', 'addVipVehicle',
-      'badgePass', 'vipVehicles',
-      
+      'incidentHistory', 'vehicles', 'notifications', 'addVipVehicle',
+      'vipVehicles',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,

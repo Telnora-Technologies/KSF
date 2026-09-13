@@ -451,6 +451,7 @@ export type ResolutionType = 'Resolved' | 'Transferred' | 'False Alarm' | '';
 export interface Incident {
   id: number;
   incident_code: string;
+  report_type?: UnitReportType;
   type: string;
   description: string;
   incident_location: AppLocation;
@@ -467,6 +468,7 @@ export interface Incident {
   outcome: string;
   // QRF-specific fields (optional for regular incidents)
   qrf_status?: QRFStatus;
+  escalated_to_qrf?: boolean;
   time_accepted?: string;
   time_en_route?: string;
   time_on_scene?: string;
