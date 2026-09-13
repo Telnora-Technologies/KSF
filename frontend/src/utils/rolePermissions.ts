@@ -489,6 +489,33 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
     },
   },
 
+  transport_conductor: {
+    allowedScreens: [
+      'dashboard', 'transportConductor', 'notifications', 'settings', 'chat',
+    ],
+    features: {
+      incidentReporting: true, incidentManagement: false, incidentClose: false,
+      incidentEscalate: true, incidentReassign: false, incidentDelete: false,
+      incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: false,
+      viewAssignedIncidents: false,
+      vipManagement: false, vehicleControl: false, vehicleTracking: false,
+      cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
+      geofencing: false, zoneControl: false,
+      liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
+      broadcastSend: false, broadcastReceive: true,
+      communication: true, commandChannel: false, qrfChannel: false, unitChat: false,
+      shiftManagement: false, shiftCreate: false, shiftView: true,
+      teamManagement: false, teamViewOwn: false, teamViewAll: false,
+      userManagement: false, roleManagement: false, systemConfig: false,
+      analytics: false, auditLogs: false, trainingSOPs: false,
+      emergencyAlerts: false, sosButton: false, alertQRF: false, alertGideon: false, alertAdmin: false,
+      lockdownControl: false, badgeManagement: false, qrGeneration: false,
+      parkingManagement: false, transportFeatures: true,
+      operationManagement: false,
+      performanceMetrics: false, performanceOwnUnit: false, performanceGlobal: false,
+    },
+  },
+
   transport_lead: {
     allowedScreens: [
       'dashboard', 'transportRoutesManagement', 'transportFleet', 'transportAlertsTasks',

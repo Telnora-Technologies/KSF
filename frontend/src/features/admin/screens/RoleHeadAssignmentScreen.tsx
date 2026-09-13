@@ -31,7 +31,17 @@ import { AppHeader } from '../../shared/components/AppHeader';
 // Org-wide roles aren't tied to a single operational function the way
 // Access Control / Traffic Unit / etc. are, so "head of Admin" isn't a
 // meaningful per-role headship — mirrors backend's FunctionalRoles list.
-const NON_FUNCTIONAL_ROLES = ['gideon', 'admin', 'unit_head', 'team_member'];
+// Transport's dispatcher/coordinator/conductor roles are excluded too:
+// Transport is one unit headed by Transport Lead, not one head per role.
+const NON_FUNCTIONAL_ROLES = [
+  'gideon',
+  'admin',
+  'unit_head',
+  'team_member',
+  'transport_dispatcher',
+  'transport_coordinator',
+  'transport_conductor',
+];
 
 const RoleHeadAssignmentScreen: React.FC = () => {
   const theme = useAppTheme();

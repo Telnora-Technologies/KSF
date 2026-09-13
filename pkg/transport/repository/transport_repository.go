@@ -933,6 +933,9 @@ func GetUserByID(userID uint) (*userModel.Users, error) {
 		}
 		return nil, exception.HandleDBError(err)
 	}
+	if err := user.GetRoles(); err != nil {
+		return nil, exception.HandleDBError(err)
+	}
 	return &user, nil
 }
 
@@ -985,4 +988,119 @@ func MarkMessagesAsRead(routeID uint) error {
 		return exception.HandleDBError(err)
 	}
 	return nil
+}
+
+// ==================== VEHICLE REQUEST REPOSITORY ====================
+
+// CreateVehicleRequest creates a new coordinator vehicle request
+func CreateVehicleRequest(request *model.VehicleRequest) error {
+	db := database.GetDB()
+	if err := db.Create(request).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// GetVehicleRequestByID retrieves a vehicle request by ID
+func GetVehicleRequestByID(id uint) (*model.VehicleRequest, error) {
+	db := database.GetDB()
+	var request model.VehicleRequest
+	if err := db.Preload(clause.Associations).First(&request, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errors.New("vehicle request not found")
+		}
+		return nil, exception.HandleDBError(err)
+	}
+	return &request, nil
+}
+
+// GetVehicleRequestsByRoute retrieves vehicle requests for a route
+func GetVehicleRequestsByRoute(routeID uint) ([]model.VehicleRequest, error) {
+	db := database.GetDB()
+	var requests []model.VehicleRequest
+	if err := db.Preload(clause.Associations).
+		Where("route_id = ?", routeID).
+		Order("created_at DESC").
+		Find(&requests).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return requests, nil
+}
+
+// GetPendingVehicleRequests retrieves all pending vehicle requests (for dispatchers)
+func GetPendingVehicleRequests() ([]model.VehicleRequest, error) {
+	db := database.GetDB()
+	var requests []model.VehicleRequest
+	if err := db.Preload(clause.Associations).
+		Where("status = ?", model.VEHICLE_REQUEST_PENDING).
+		Order("created_at ASC").
+		Find(&requests).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return requests, nil
+}
+
+// UpdateVehicleRequest updates a vehicle request
+func UpdateVehicleRequest(id uint, updates map[string]interface{}) error {
+	db := database.GetDB()
+	if err := db.Model(&model.VehicleRequest{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// ==================== CONDUCTOR REPOSITORY ====================
+
+// AssignConductorToAssignment assigns a conductor to a vehicle assignment
+func AssignConductorToAssignment(assignmentID, conductorID uint) error {
+	db := database.GetDB()
+	if err := db.Model(&model.VehicleAssignment{}).
+		Where("id = ?", assignmentID).
+		Update("conductor_id", conductorID).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// UpdateConductorReport updates a vehicle assignment's status and headcount from a conductor report
+func UpdateConductorReport(assignmentID uint, status model.VehicleAssignmentStatus, headcount *int, notes string) error {
+	db := database.GetDB()
+	updates := map[string]interface{}{
+		"status": status,
+	}
+	if headcount != nil {
+		updates["headcount"] = *headcount
+	}
+	if notes != "" {
+		updates["notes"] = notes
+	}
+	if err := db.Model(&model.VehicleAssignment{}).Where("id = ?", assignmentID).Updates(updates).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// GetVehicleAssignmentsByConductor retrieves assignments where the given user is the conductor
+func GetVehicleAssignmentsByConductor(conductorID uint) ([]model.VehicleAssignment, error) {
+	db := database.GetDB()
+	var assignments []model.VehicleAssignment
+	if err := db.Preload(clause.Associations).
+		Where("conductor_id = ?", conductorID).
+		Order("created_at DESC").
+		Find(&assignments).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return assignments, nil
+}
+
+// IsConductorAssignedToRoute checks if a conductor has any vehicle assignment on a route
+func IsConductorAssignedToRoute(conductorID, routeID uint) (bool, error) {
+	db := database.GetDB()
+	var count int64
+	if err := db.Model(&model.VehicleAssignment{}).
+		Where("conductor_id = ? AND route_id = ?", conductorID, routeID).
+		Count(&count).Error; err != nil {
+		return false, exception.HandleDBError(err)
+	}
+	return count > 0, nil
 }

@@ -15,6 +15,7 @@ func Init() {
 	db.AutoMigrate(&TransportVehicle{})
 	db.AutoMigrate(&VehicleAssignment{})
 	db.AutoMigrate(&VehicleStatusLog{})
+	db.AutoMigrate(&VehicleRequest{})
 	db.AutoMigrate(&RouteDataLog{})
 	db.AutoMigrate(&TransportAlert{})
 	db.AutoMigrate(&TransportOperationsLog{})

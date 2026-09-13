@@ -78,6 +78,11 @@ import {
   TransportProgramStatus,
   TransportRouteStatus,
   TransportMessage,
+  VehicleRequest,
+  CreateVehicleRequestPayload,
+  FulfillVehicleRequestPayload,
+  AssignConductorPayload,
+  ConductorReportPayload,
   GeofenceZone,
   CreateGeofencePayload,
   UpdateGeofencePayload,
@@ -552,6 +557,7 @@ export const apiSlice = createApi({
     'TransportVehicle',
     'TransportAlert',
     'VehicleAssignment',
+    'VehicleRequest',
     'TransportShift',
     'ReturnTransport',
     'TransportDashboard',
@@ -2736,6 +2742,76 @@ export const apiSlice = createApi({
       transformResponse: (response: { data: TransportOperationsLog[] }) => response.data || [],
     }),
 
+    // Vehicle Requests (Coordinator <-> Dispatcher)
+    createVehicleRequest: builder.mutation<VehicleRequest, CreateVehicleRequestPayload>({
+      query: (body) => ({
+        url: 'transport/vehicle-requests',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (result, error, body) => [
+        { type: 'VehicleRequest', id: 'LIST' },
+        { type: 'VehicleRequest', id: `ROUTE_${body.route_id}` },
+      ],
+    }),
+
+    getPendingVehicleRequests: builder.query<VehicleRequest[], void>({
+      query: () => 'transport/vehicle-requests/pending',
+      transformResponse: (response: { data: VehicleRequest[] }) => response.data || [],
+      providesTags: [{ type: 'VehicleRequest', id: 'LIST' }],
+    }),
+
+    getVehicleRequestsByRoute: builder.query<VehicleRequest[], number>({
+      query: (routeId) => `transport/routes/${routeId}/vehicle-requests`,
+      transformResponse: (response: { data: VehicleRequest[] }) => response.data || [],
+      providesTags: (result, error, routeId) => [{ type: 'VehicleRequest', id: `ROUTE_${routeId}` }],
+    }),
+
+    fulfillVehicleRequest: builder.mutation<VehicleRequest, { id: number; payload: FulfillVehicleRequestPayload }>({
+      query: ({ id, payload }) => ({
+        url: `transport/vehicle-requests/${id}/fulfill`,
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: [
+        { type: 'VehicleRequest', id: 'LIST' },
+        { type: 'VehicleAssignment', id: 'LIST' },
+        'TransportDashboard',
+      ],
+    }),
+
+    // Conductor Workflow
+    assignConductor: builder.mutation<void, { assignmentId: number; payload: AssignConductorPayload }>({
+      query: ({ assignmentId, payload }) => ({
+        url: `transport/vehicle-assignments/${assignmentId}/conductor`,
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { assignmentId }) => [
+        { type: 'VehicleAssignment', id: assignmentId },
+        { type: 'VehicleAssignment', id: 'LIST' },
+      ],
+    }),
+
+    submitConductorReport: builder.mutation<void, { assignmentId: number; payload: ConductorReportPayload }>({
+      query: ({ assignmentId, payload }) => ({
+        url: `transport/vehicle-assignments/${assignmentId}/conductor-report`,
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: (result, error, { assignmentId }) => [
+        { type: 'VehicleAssignment', id: assignmentId },
+        { type: 'VehicleAssignment', id: 'LIST' },
+        'TransportDashboard',
+      ],
+    }),
+
+    getMyConductorAssignments: builder.query<VehicleAssignment[], void>({
+      query: () => 'transport/conductor/my-assignments',
+      transformResponse: (response: { data: VehicleAssignment[] }) => response.data || [],
+      providesTags: [{ type: 'VehicleAssignment', id: 'MY_CONDUCTOR' }],
+    }),
+
     // GEOFENCING ---
     createGeofenceZone: builder.mutation<GeofenceZone, CreateGeofencePayload>({
       query: (payload) => ({
@@ -3224,6 +3300,13 @@ export const {
   useGetVehicleAssignmentsByRouteQuery,
   useUpdateVehicleAssignmentStatusMutation,
   useRemoveVehicleAssignmentMutation,
+  useCreateVehicleRequestMutation,
+  useGetPendingVehicleRequestsQuery,
+  useGetVehicleRequestsByRouteQuery,
+  useFulfillVehicleRequestMutation,
+  useAssignConductorMutation,
+  useSubmitConductorReportMutation,
+  useGetMyConductorAssignmentsQuery,
   useGetTransportAlertsQuery,
   useGetTransportAlertByIdQuery,
   useCreateTransportAlertMutation,

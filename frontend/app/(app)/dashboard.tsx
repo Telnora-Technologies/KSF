@@ -17,6 +17,7 @@ import AccessControlDashboard from '../../src/features/access_control/screens/Da
 import QRFDashboard from '../../src/features/qrf/screens/DashboardScreen';
 import CoordinatorDashboardScreen from '../../src/features/transport/screens/CoordinatorDashboardScreen'
 import DispatcherDashboardScreen from '../../src/features/transport/screens/DispatcherDashboardScreen'
+import ConductorDashboardScreen from '../../src/features/transport/screens/ConductorDashboardScreen'
 import TransportLeadDashboardScreen from '../../src/features/transport/screens/TransportLeadDashboardScreen';
 
 const AppDashboard = () => {
@@ -49,6 +50,8 @@ const AppDashboard = () => {
       return <CoordinatorDashboardScreen />;
     case 'transport_dispatcher':
       return <DispatcherDashboardScreen />;
+    case 'transport_conductor':
+      return <ConductorDashboardScreen />;
     case 'transport_lead':
       return <TransportLeadDashboardScreen />;
     default:

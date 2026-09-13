@@ -515,6 +515,11 @@ export default function AppLayout() {
       transportFleet: { title: 'Fleet', icon: 'car-sport-outline' },
       transportAlertsTasks: { title: 'Alerts', icon: 'stats-chart-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
+    },
+    transport_conductor: {
+      dashboard: { title: 'My Vehicle', icon: 'home-outline' },
+      chat: { title: 'Chats', icon: 'chatbubbles-outline' },
+      settings: { title: 'Settings', icon: 'settings-outline' },
     }
   };
 

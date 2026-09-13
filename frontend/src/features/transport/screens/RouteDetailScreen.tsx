@@ -27,6 +27,8 @@ import {
   useGetUsersQuery,
   useAssignCoordinatorMutation,
   useUpdateTransportRouteStatusMutation,
+  useCreateVehicleRequestMutation,
+  useAssignConductorMutation,
 } from '../../../state/features/apiSlice'
 import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme'
@@ -41,7 +43,7 @@ const formatTimeAgo = (iso?: string) => {
   return `${Math.floor(diffMins / 1440)} day ago`
 }
 
-type ComposerMode = 'reply' | 'request_update' | 'request_ahead' | 'assign_coordinator' | null
+type ComposerMode = 'reply' | 'request_update' | 'request_ahead' | 'assign_coordinator' | 'request_vehicles' | 'assign_conductor' | null
 
 const RouteDetailScreen = () => {
   const theme = useAppTheme()
@@ -54,6 +56,9 @@ const RouteDetailScreen = () => {
   const [composerMode, setComposerMode] = useState<ComposerMode>(null)
   const [messageText, setMessageText] = useState('')
   const [selectedCoordinatorId, setSelectedCoordinatorId] = useState<number | null>(null)
+  const [requestedVehicleCount, setRequestedVehicleCount] = useState('1')
+  const [selectedConductorId, setSelectedConductorId] = useState<number | null>(null)
+  const [conductorAssignmentId, setConductorAssignmentId] = useState<number | null>(null)
 
   const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
   const activeProgram = programs[0]
@@ -84,12 +89,15 @@ const RouteDetailScreen = () => {
 
   const { data: users = [] } = useGetUsersQuery()
   const transportStaff = useMemo(() => {
-    return users.filter(u => 
-      u.roles?.includes('transport_coordinator') || 
+    return users.filter(u =>
+      u.roles?.includes('transport_coordinator') ||
       u.role === 'transport_coordinator' ||
       u.roles?.includes('team_member') ||
       u.role === 'team_member'
     )
+  }, [users])
+  const transportConductors = useMemo(() => {
+    return users.filter(u => u.roles?.includes('transport_conductor') || u.role === 'transport_conductor')
   }, [users])
 
   const [submitTransportMessage, { isLoading: isSubmittingMessage }] = useSubmitTransportMessageMutation()
@@ -97,6 +105,8 @@ const RouteDetailScreen = () => {
   const [updateRouteStatus, { isLoading: isConfirmingPlan }] = useUpdateTransportRouteStatusMutation()
   const [escalateAlert, { isLoading: isEscalating }] = useEscalateTransportAlertMutation()
   const [assignCoordinator, { isLoading: isAssigning }] = useAssignCoordinatorMutation()
+  const [createVehicleRequest, { isLoading: isRequestingVehicles }] = useCreateVehicleRequestMutation()
+  const [assignConductor, { isLoading: isAssigningConductor }] = useAssignConductorMutation()
 
   const route = routeData?.route
   const coordinator = routeData?.coordinator
@@ -128,6 +138,14 @@ const RouteDetailScreen = () => {
   const closeComposer = useCallback(() => {
     setComposerMode(null)
     setMessageText('')
+    setConductorAssignmentId(null)
+    setSelectedConductorId(null)
+  }, [])
+
+  const openAssignConductor = useCallback((assignmentId: number) => {
+    setConductorAssignmentId(assignmentId)
+    setSelectedConductorId(null)
+    setComposerMode('assign_conductor')
   }, [])
 
   const handleSendMessage = useCallback(async () => {
@@ -142,6 +160,39 @@ const RouteDetailScreen = () => {
         refetchRoute()
       } catch (error) {
         console.error('Failed to assign coordinator:', error)
+      }
+      return
+    }
+
+    if (composerMode === 'request_vehicles') {
+      const count = parseInt(requestedVehicleCount, 10)
+      if (!count || count < 1) return
+      try {
+        await createVehicleRequest({
+          route_id: parsedRouteId,
+          requested_count: count,
+        }).unwrap()
+        closeComposer()
+        Alert.alert('Request Sent', 'Your vehicle request has been sent to the dispatcher.')
+      } catch (error) {
+        console.error('Failed to request vehicles:', error)
+        Alert.alert('Error', 'Failed to send vehicle request. Please try again.')
+      }
+      return
+    }
+
+    if (composerMode === 'assign_conductor') {
+      if (!selectedConductorId || !conductorAssignmentId) return
+      try {
+        await assignConductor({
+          assignmentId: conductorAssignmentId,
+          payload: { conductor_id: selectedConductorId },
+        }).unwrap()
+        closeComposer()
+        refetchAssignments()
+      } catch (error) {
+        console.error('Failed to assign conductor:', error)
+        Alert.alert('Error', 'Failed to assign conductor. Please try again.')
       }
       return
     }
@@ -161,7 +212,7 @@ const RouteDetailScreen = () => {
     } catch (error) {
       console.error('Failed to send transport message:', error)
     }
-  }, [assignCoordinator, closeComposer, composerMode, messageText, parsedRouteId, refetchMessages, refetchRoute, selectedCoordinatorId, submitTransportMessage])
+  }, [assignCoordinator, assignConductor, closeComposer, composerMode, conductorAssignmentId, createVehicleRequest, messageText, parsedRouteId, refetchAssignments, refetchMessages, refetchRoute, requestedVehicleCount, selectedConductorId, selectedCoordinatorId, submitTransportMessage])
 
   const handleSplitRoute = useCallback(async () => {
     try {
@@ -527,17 +578,40 @@ const RouteDetailScreen = () => {
 
             <TouchableOpacity
               style={[styles.tile, styles.amberTile]}
-              onPress={() =>
-                router.push({
-                  pathname: '/(app)/transportVehicleAssignment',
-                  params: { routeId: String(parsedRouteId) },
-                })
-              }
+              onPress={() => openComposer('request_vehicles')}
             >
               <Text style={[styles.tileTitle, styles.amberTileText]}>Request Additional</Text>
               <Text style={[styles.tileSubtitle, styles.amberTileText]}>Vehicle</Text>
             </TouchableOpacity>
           </View>
+        </View>
+
+        <View style={styles.sectionBlock}>
+          <Text style={styles.blockTitle}>Assigned Vehicles</Text>
+          {assignments.length ? (
+            assignments.map((assignment) => (
+              <View key={assignment.id} style={styles.conductorRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.conductorVehicleName}>
+                    {assignment.vehicle?.plate_number} · {assignment.vehicle?.make} {assignment.vehicle?.model}
+                  </Text>
+                  <Text style={styles.metaText}>
+                    Conductor: {assignment.conductor ? `${(assignment.conductor as any).firstname || ''} ${(assignment.conductor as any).lastname || ''}`.trim() : 'Not assigned'}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.assignConductorBtn}
+                  onPress={() => openAssignConductor(assignment.id)}
+                >
+                  <Text style={styles.assignConductorBtnText}>
+                    {assignment.conductor_id ? 'Reassign' : 'Assign Conductor'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ))
+          ) : (
+            <Text style={styles.emptyText}>No vehicles assigned yet.</Text>
+          )}
         </View>
 
         <View style={styles.footerFlag}>
@@ -563,16 +637,54 @@ const RouteDetailScreen = () => {
                 ? 'Reply to Coordinator'
                 : composerMode === 'request_update'
                   ? 'Request Route Update'
-                  : 'Request Ahead'}
+                  : composerMode === 'request_vehicles'
+                    ? 'Request Vehicles'
+                    : composerMode === 'assign_conductor'
+                      ? 'Assign Conductor'
+                      : 'Request Ahead'}
             </Text>
-            <TextInput
-              value={messageText}
-              onChangeText={setMessageText}
-              multiline
-              placeholder="Type your message..."
-              placeholderTextColor={theme.colors.textSecondary}
-              style={styles.modalInput}
-            />
+
+            {composerMode === 'request_vehicles' ? (
+              <TextInput
+                value={requestedVehicleCount}
+                onChangeText={(text) => setRequestedVehicleCount(text.replace(/[^0-9]/g, ''))}
+                keyboardType="number-pad"
+                placeholder="Number of vehicles"
+                placeholderTextColor={theme.colors.textSecondary}
+                style={styles.modalInput}
+              />
+            ) : composerMode === 'assign_conductor' ? (
+              <ScrollView style={{ maxHeight: 300 }}>
+                {transportConductors.length ? (
+                  transportConductors.map((staff) => (
+                    <TouchableOpacity
+                      key={staff.id}
+                      style={{
+                        padding: 12,
+                        borderBottomWidth: 1,
+                        borderBottomColor: theme.colors.border,
+                        backgroundColor: selectedConductorId === Number(staff.id) ? theme.colors.primary + '20' : 'transparent',
+                      }}
+                      onPress={() => setSelectedConductorId(Number(staff.id))}
+                    >
+                      <Text style={{ color: theme.colors.text }}>{staff.firstname} {staff.lastname}</Text>
+                    </TouchableOpacity>
+                  ))
+                ) : (
+                  <Text style={styles.emptyText}>No users with the Transport Conductor role yet.</Text>
+                )}
+              </ScrollView>
+            ) : (
+              <TextInput
+                value={messageText}
+                onChangeText={setMessageText}
+                multiline
+                placeholder="Type your message..."
+                placeholderTextColor={theme.colors.textSecondary}
+                style={styles.modalInput}
+              />
+            )}
+
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalCancel} onPress={closeComposer}>
                 <Text style={styles.modalCancelText}>Cancel</Text>
@@ -580,9 +692,17 @@ const RouteDetailScreen = () => {
               <TouchableOpacity
                 style={styles.modalSend}
                 onPress={handleSendMessage}
-                disabled={isSubmittingMessage || !messageText.trim()}
+                disabled={
+                  composerMode === 'request_vehicles'
+                    ? isRequestingVehicles || !requestedVehicleCount
+                    : composerMode === 'assign_conductor'
+                      ? isAssigningConductor || !selectedConductorId
+                      : isSubmittingMessage || !messageText.trim()
+                }
               >
-                <Text style={styles.modalSendText}>Send</Text>
+                <Text style={styles.modalSendText}>
+                  {composerMode === 'request_vehicles' ? 'Send Request' : composerMode === 'assign_conductor' ? 'Assign' : 'Send'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1042,6 +1162,34 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     tabChipTextActive: {
       fontSize: 12,
       color: '#1D4ED8',
+      fontWeight: '700',
+    },
+    conductorRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.colors.card,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      borderRadius: 12,
+      padding: 12,
+      gap: 10,
+      marginBottom: 8,
+    },
+    conductorVehicleName: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.colors.text,
+      marginBottom: 2,
+    },
+    assignConductorBtn: {
+      backgroundColor: '#4338CA',
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 8,
+    },
+    assignConductorBtnText: {
+      color: '#FFFFFF',
+      fontSize: 11,
       fontWeight: '700',
     },
   })

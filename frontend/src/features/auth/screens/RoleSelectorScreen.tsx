@@ -25,6 +25,7 @@ export const roleDetails: { [key in UserRole]?: { title: string; icon: keyof typ
   quick_response: { title: 'Quick Response Force', icon: 'flash' },
   transport_coordinator: { title: 'Transport Coordinator', icon: 'car-sport' },
   transport_dispatcher: { title: 'Transport Dispatcher', icon: 'bus' },
+  transport_conductor: { title: 'Transport Conductor', icon: 'people' },
   transport_lead: { title: 'Transport Lead', icon: 'git-merge' },
 };
 
