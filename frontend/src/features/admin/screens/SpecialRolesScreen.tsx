@@ -41,12 +41,25 @@ interface RoleAssignment {
 }
 
 // ─── Assignment Card ──────────────────────────────────────────────────────────
+// Fallback for roles this screen doesn't have a specialist definition for —
+// standard operational roles (crowd_control, transport_lead, etc.) get
+// auto-recorded onto an operation's roster from their reports (see
+// EnsureOperationRosterEntry on the backend), not manually assigned here, so
+// they won't match SPECIAL_ROLES. Render them generically instead of
+// silently dropping the row.
+const formatRoleLabel = (roleId: string) =>
+  roleId.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
 const AssignmentCard = ({
   assignment, onRemove, theme,
 }: { assignment: RoleAssignment; onRemove: (a: RoleAssignment) => void; theme: AppTheme }) => {
   const s = useMemo(() => createStyles(theme), [theme]);
-  const role = SPECIAL_ROLES.find(r => r.id === assignment.role);
-  if (!role) return null;
+  const knownRole = SPECIAL_ROLES.find(r => r.id === assignment.role);
+  const role = knownRole || {
+    fullName: formatRoleLabel(assignment.role),
+    icon: 'briefcase-outline' as const,
+    color: '#6B7280',
+  };
   const userName = assignment.user ? `${assignment.user.firstname ?? ''} ${assignment.user.lastname ?? ''}`.trim() || assignment.user.user_name : 'Unknown';
   return (
     <View style={[s.assignCard, { borderLeftColor: role.color }]}>

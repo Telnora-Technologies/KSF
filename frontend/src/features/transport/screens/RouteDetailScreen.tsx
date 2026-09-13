@@ -694,7 +694,7 @@ const RouteDetailScreen = () => {
                 onPress={handleSendMessage}
                 disabled={
                   composerMode === 'request_vehicles'
-                    ? isRequestingVehicles || !requestedVehicleCount
+                    ? isRequestingVehicles || !requestedVehicleCount || parseInt(requestedVehicleCount, 10) < 1
                     : composerMode === 'assign_conductor'
                       ? isAssigningConductor || !selectedConductorId
                       : isSubmittingMessage || !messageText.trim()

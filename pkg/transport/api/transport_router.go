@@ -1,6 +1,9 @@
 package api
 
 import (
+	"bytes"
+	"encoding/json"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -273,6 +276,20 @@ func AuthMiddlewareRouteAccess(handler http.HandlerFunc) http.HandlerFunc {
 				return
 			}
 			routeID = uint(parsed)
+		} else if r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodPatch {
+			// Some routes under this middleware (e.g. POST /messages) carry the
+			// route ID in the JSON body instead of the URL — peek it here so
+			// coordinators/conductors still get scoped to their own route, then
+			// restore the body so the handler can still decode it normally.
+			if bodyBytes, err := io.ReadAll(r.Body); err == nil {
+				r.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
+				var payload struct {
+					RouteID uint `json:"route_id"`
+				}
+				if json.Unmarshal(bodyBytes, &payload) == nil {
+					routeID = payload.RouteID
+				}
+			}
 		}
 
 		// Check if user has transport_coordinator role

@@ -1294,35 +1294,19 @@ func FulfillVehicleRequest(requestID uint, req model.FulfillVehicleRequestReques
 		return nil, fmt.Errorf("this request has already been %s", request.Status)
 	}
 
-	for _, vehicleID := range req.VehicleIDs {
-		vehicle, err := repository.GetVehicleByID(vehicleID)
-		if err != nil {
-			return nil, fmt.Errorf("vehicle %d not found", vehicleID)
-		}
-
-		assignment := &model.VehicleAssignment{
-			RouteID:    request.RouteID,
-			VehicleID:  vehicleID,
-			AssignedBy: dispatcher.ID,
-			Status:     model.VEHICLE_STATUS_ASSIGNED,
-		}
-		if err := repository.AssignVehicle(assignment); err != nil {
-			return nil, err
-		}
-
-		LogOperation(dispatcher.ID, "assign_vehicle", "vehicle_assignment", assignment.ID, "",
-			fmt.Sprintf("Vehicle %s dispatched to route %d by %s", vehicle.PlateNumber, request.RouteID, dispatcher.UserName))
-	}
-
-	now := time.Now()
-	updates := map[string]interface{}{
-		"status":       model.VEHICLE_REQUEST_FULFILLED,
-		"fulfilled_by": dispatcher.ID,
-		"fulfilled_at": &now,
-		"fulfilled_count": len(req.VehicleIDs),
-	}
-	if err := repository.UpdateVehicleRequest(requestID, updates); err != nil {
+	// Validating each vehicle, creating its assignment, and marking the
+	// request fulfilled all happen in one transaction — otherwise a bad
+	// vehicle ID partway through would leave earlier vehicles assigned while
+	// the request stays "pending", letting a dispatcher re-fulfill it and
+	// double-assign those same vehicles.
+	vehicles, err := repository.FulfillVehicleRequestTx(requestID, request.RouteID, req.VehicleIDs, dispatcher.ID)
+	if err != nil {
 		return nil, err
+	}
+
+	for _, vehicle := range vehicles {
+		LogOperation(dispatcher.ID, "assign_vehicle", "vehicle_assignment", vehicle.ID, "",
+			fmt.Sprintf("Vehicle %s dispatched to route %d by %s", vehicle.PlateNumber, request.RouteID, dispatcher.UserName))
 	}
 
 	LogOperation(dispatcher.ID, "fulfill_vehicle_request", "vehicle_request", requestID, "",
