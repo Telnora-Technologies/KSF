@@ -51,7 +51,7 @@ const BlacklistEditScreen = () => {
         other_user_id: '',
         blacklist_type: 'person',
         notes: '',
-        priority: 'LOW',
+        threat_level: 'Low',
         incident_date: '',
         incident_location: '',
     });
@@ -67,7 +67,7 @@ const BlacklistEditScreen = () => {
                 other_user_id: entry.other_user_id ? String(entry.other_user_id) : '',
                 blacklist_type: entry.blacklist_type || 'person',
                 notes: entry.notes || '',
-                priority: (entry.threat_level?.toUpperCase() as any) || 'LOW',
+                threat_level: (entry.threat_level as any) || 'Low',
                 incident_date: entry.incident_date || '',
                 incident_location: entry.incident_location || '',
             });
@@ -115,7 +115,7 @@ const BlacklistEditScreen = () => {
                 contact: formData.contact || undefined,
                 blacklist_type: formData.blacklist_type,
                 notes: formData.notes || undefined,
-                threat_level: formData.priority,
+                threat_level: formData.threat_level,
                 incident_date: formData.incident_date || undefined,
                 incident_location: formData.incident_location || undefined,
             };
@@ -213,22 +213,22 @@ const BlacklistEditScreen = () => {
                 </View>
 
                 <View style={styles.formSection}>
-                    <Text style={styles.label}>Priority</Text>
+                    <Text style={styles.label}>Threat Level</Text>
                     <View style={styles.typeSelector}>
-                        {(['LOW', 'MED', 'HIGH'] as const).map((p) => (
+                        {(['Low', 'Medium', 'High', 'Critical'] as const).map((level) => (
                             <TouchableOpacity
-                                key={p}
+                                key={level}
                                 style={[
                                     styles.typeButton,
-                                    formData.priority === p && styles.typeButtonActive
+                                    formData.threat_level === level && styles.typeButtonActive
                                 ]}
-                                onPress={() => setFormData({ ...formData, priority: p })}
+                                onPress={() => setFormData({ ...formData, threat_level: level })}
                             >
                                 <Text style={[
                                     styles.typeButtonText,
-                                    formData.priority === p && styles.typeButtonTextActive
+                                    formData.threat_level === level && styles.typeButtonTextActive
                                 ]}>
-                                    {p}
+                                    {level}
                                 </Text>
                             </TouchableOpacity>
                         ))}

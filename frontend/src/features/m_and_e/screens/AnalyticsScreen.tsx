@@ -57,8 +57,8 @@ const MEAnalyticsScreen = () => {
     const zoneFrequency = React.useMemo(() => {
         if (!incidents) return [];
         const zoneMap: Record<string, number> = {};
-        incidents.forEach((i: any) => {
-            const zone = i.zone || i.location || 'Unknown';
+        incidents.forEach((i) => {
+            const zone = i.incident_location?.region || i.incident_location?.address || 'Unknown';
             zoneMap[zone] = (zoneMap[zone] || 0) + 1;
         });
         return Object.entries(zoneMap)
@@ -78,7 +78,7 @@ const MEAnalyticsScreen = () => {
             return;
         }
         const headers = ['ID', 'Type', 'Severity', 'Status', 'Created At', 'Zone'];
-        const rows = incidents.map(i => [i.id, i.type, i.severity, i.status, i.created_at, (i as any).zone || (i as any).location || 'Unknown']);
+        const rows = incidents.map(i => [i.id, i.type, i.severity, i.status, i.created_at, i.incident_location?.region || i.incident_location?.address || 'Unknown']);
         const csv = [headers, ...rows].map(r => r.map(escapeCsv).join(',')).join('\n');
         try {
             await Share.share({ title: 'analytics-incidents.csv', message: csv });

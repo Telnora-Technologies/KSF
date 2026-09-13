@@ -53,6 +53,7 @@ const BlacklistAddScreen = () => {
         user_id: '',
         other_user_id: '',
         blacklist_type: 'person',
+        threat_level: 'Low',
         notes: '',
         incident_images: [],
         incident_video: '',
@@ -290,6 +291,29 @@ const BlacklistAddScreen = () => {
                                     formData.blacklist_type === type && styles.typeButtonTextActive
                                 ]}>
                                     {type.charAt(0).toUpperCase() + type.slice(1)}
+                                </Text>
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+                </View>
+
+                <View style={styles.formSection}>
+                    <Text style={styles.label}>Threat Level *</Text>
+                    <View style={styles.typeSelector}>
+                        {(['Low', 'Medium', 'High', 'Critical'] as const).map((level) => (
+                            <TouchableOpacity
+                                key={level}
+                                style={[
+                                    styles.typeButton,
+                                    formData.threat_level === level && styles.typeButtonActive
+                                ]}
+                                onPress={() => setFormData({ ...formData, threat_level: level })}
+                            >
+                                <Text style={[
+                                    styles.typeButtonText,
+                                    formData.threat_level === level && styles.typeButtonTextActive
+                                ]}>
+                                    {level}
                                 </Text>
                             </TouchableOpacity>
                         ))}

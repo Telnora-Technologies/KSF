@@ -82,7 +82,7 @@ const MEDashboardScreen = () => {
 
             <DashboardSection title="Quick Actions">
                 <ActionRow icon="list" iconColor="#F97316" title="View Trigger Logs" subtitle="Full history of fired rules" href="/(app)/rule_engine/logs" />
-                <ActionRow icon="download" iconColor="#10B981" title="Export Compliance" subtitle="Download audit reports" href="/(app)/reports" />
+                <ActionRow icon="download" iconColor="#10B981" title="Export Compliance" subtitle="Download audit reports" href="/(app)/compliance" />
             </DashboardSection>
 
         </ScreenContainer>
