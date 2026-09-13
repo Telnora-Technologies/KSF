@@ -26,7 +26,6 @@ import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
-import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard'
 
 const formatRouteCode = (id?: number) => `KSF-${String(id || 0).padStart(4, '0')}`
 
@@ -126,8 +125,6 @@ const TransportLeadDashboardScreen = () => {
         notificationCount={unreadBroadcasts}
         userAvatar={user?.avatar}
       />
-
-      <ShiftCheckInCard />
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Quick Actions</Text>
