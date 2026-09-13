@@ -29,6 +29,7 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
 
 const QRFDashboardScreen = () => {
   const theme = useAppTheme();
@@ -128,6 +129,8 @@ const QRFDashboardScreen = () => {
           <Text style={styles.buttonText}>BACKUP</Text>
         </TouchableOpacity>
       </View>
+
+      <ShiftCheckInCard />
 
       <DashboardSection title="QRF Escalation Queue">
         {queueLoading ? (

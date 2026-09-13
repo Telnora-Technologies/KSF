@@ -19,6 +19,7 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatCard } from '../../shared/components/StatCard';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
 
 const CommandCenterScreen = () => {
   const theme = useAppTheme();
@@ -87,6 +88,8 @@ const CommandCenterScreen = () => {
         <StatCard count={teamStats.onScene} label="In Field" color="#EF4444" />
         <StatCard count={crowdControlIncidents.length} label="Reports" color="#3B82F6" />
       </View>
+
+      <ShiftCheckInCard />
 
       <DashboardSection title="Quick Actions">
         <ActionGrid items={[

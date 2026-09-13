@@ -20,6 +20,7 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ActionRow } from '../../shared/components/ActionRow';
+import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
 
 const SurveillanceLogScreen = () => {
     const theme = useAppTheme();
@@ -46,6 +47,8 @@ const SurveillanceLogScreen = () => {
                 <StatCard count={criticalIncidents} label="Critical" color="#EF4444" />
                 <StatCard count="ACTIVE" label="On Duty" color="#10B981" />
             </View>
+
+            <ShiftCheckInCard />
 
             <DashboardSection title="Report & Escalate">
                 <ActionGrid items={[

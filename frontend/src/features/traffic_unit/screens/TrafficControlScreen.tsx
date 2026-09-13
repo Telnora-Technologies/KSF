@@ -33,6 +33,7 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
 
 const TrafficControlScreen = () => {
     const theme = useAppTheme();
@@ -57,6 +58,8 @@ const TrafficControlScreen = () => {
                 <StatCard count={Math.max(0, totalCapacity - totalOccupied)} label="Slots Left" color="#10B981" />
                 <StatCard count={activeAlerts} label="Alerts" color="#EF4444" />
             </View>
+
+            <ShiftCheckInCard />
 
             <DashboardSection title="Operations">
                 <ActionGrid items={[

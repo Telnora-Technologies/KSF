@@ -26,6 +26,7 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ActionRow } from '../../shared/components/ActionRow';
+import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
 
 const DashboardScreen = () => {
   const theme = useAppTheme();
@@ -67,6 +68,8 @@ const DashboardScreen = () => {
         <StatCard count={totalVehicles} label="Vehicles" color="#10B981" />
         <StatCard count={totalIncidents} label="Incidents" color="#EF4444" />
       </View>
+
+      <ShiftCheckInCard />
 
       <DashboardSection title="Core Functions">
         <ActionGrid items={[
