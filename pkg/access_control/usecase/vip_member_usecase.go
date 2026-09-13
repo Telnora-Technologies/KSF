@@ -1,0 +1,234 @@
+package usecase
+
+import (
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/ksf-service/config/database"
+	acModel "github.com/ksf-service/pkg/access_control/model"
+	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
+	"github.com/ksf-service/utils/exception"
+	"github.com/ksf-service/utils/misc"
+)
+
+// CreateVipMember registers a new VIP in the permanent directory.
+func CreateVipMember(req acModel.VipMemberRequest, creator userModel.Users) (acModel.VipMember, error) {
+	if err := req.Validate(); err != nil {
+		return acModel.VipMember{}, err
+	}
+	db := database.GetDB()
+
+	member := acModel.VipMember{
+		FirstName:   req.FirstName,
+		LastName:    req.LastName,
+		Title:       req.Title,
+		Contact:     req.Contact,
+		Photo:       req.Photo,
+		CreatedById: creator.ID,
+	}
+	if err := db.Save(&member).Error; err != nil {
+		return acModel.VipMember{}, exception.HandleDBError(err)
+	}
+
+	if req.Photo != "" {
+		photo := req.Photo
+		memberId := member.ID
+		go func() {
+			data, contentType, err := misc.ParseBase64Image(photo)
+			if err != nil {
+				log.Println("Error parsing base64 image for VIP member:", err)
+				return
+			}
+			link, err := misc.UploadItemToS3(data, contentType, map[string]string{"path_prefix": "vip_members/"})
+			if err != nil {
+				log.Println("Error uploading VIP member photo to S3:", err)
+				return
+			}
+			database.GetDB().Model(&acModel.VipMember{}).Where("id = ?", memberId).Update("photo", link)
+		}()
+	}
+
+	userrepo.UpdateAuditLog(creator, "create_vip_member", fmt.Sprintf("Registered VIP member: %s %s", member.FirstName, member.LastName))
+	return member, nil
+}
+
+// attachPresence populates Present/CurrentVisitId on each member based on
+// whether they have a currently-open visit (checked in, not yet checked out).
+func attachPresence(members []acModel.VipMember) []acModel.VipMember {
+	if len(members) == 0 {
+		return members
+	}
+	db := database.GetDB()
+	var openVisits []acModel.VipVisit
+	db.Where("check_out_time IS NULL").Find(&openVisits)
+	presentByMember := map[uint]uint{}
+	for _, v := range openVisits {
+		presentByMember[v.VipMemberId] = v.ID
+	}
+	for i := range members {
+		if visitId, ok := presentByMember[members[i].ID]; ok {
+			members[i].Present = true
+			vId := visitId
+			members[i].CurrentVisitId = &vId
+		}
+	}
+	return members
+}
+
+// GetAllVipMembers lists every VIP in the directory with their current
+// presence status attached.
+func GetAllVipMembers() ([]acModel.VipMember, error) {
+	db := database.GetDB()
+	var members []acModel.VipMember
+	if err := db.Preload("CreatedBy").Order("first_name ASC").Find(&members).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return attachPresence(members), nil
+}
+
+func GetVipMemberByID(id uint) (acModel.VipMember, error) {
+	db := database.GetDB()
+	var member acModel.VipMember
+	if err := db.Preload("CreatedBy").First(&member, id).Error; err != nil {
+		return acModel.VipMember{}, exception.HandleDBError(err)
+	}
+	result := attachPresence([]acModel.VipMember{member})
+	return result[0], nil
+}
+
+// UpdateVipMember edits a VIP's directory details.
+func UpdateVipMember(id uint, req acModel.VipMemberRequest, updater userModel.Users) (acModel.VipMember, error) {
+	if err := req.Validate(); err != nil {
+		return acModel.VipMember{}, err
+	}
+	db := database.GetDB()
+	var member acModel.VipMember
+	if err := db.First(&member, id).Error; err != nil {
+		return acModel.VipMember{}, exception.HandleDBError(err)
+	}
+	member.FirstName = req.FirstName
+	member.LastName = req.LastName
+	member.Title = req.Title
+	member.Contact = req.Contact
+	if req.Photo != "" {
+		member.Photo = req.Photo
+	}
+	if err := db.Save(&member).Error; err != nil {
+		return acModel.VipMember{}, exception.HandleDBError(err)
+	}
+	userrepo.UpdateAuditLog(updater, "update_vip_member", fmt.Sprintf("Updated VIP member: %s %s", member.FirstName, member.LastName))
+	return attachPresence([]acModel.VipMember{member})[0], nil
+}
+
+// DeleteVipMember removes a VIP from the directory entirely.
+func DeleteVipMember(id uint, deleter userModel.Users) error {
+	db := database.GetDB()
+	var member acModel.VipMember
+	if err := db.First(&member, id).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	if err := db.Delete(&acModel.VipMember{}, id).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	userrepo.UpdateAuditLog(deleter, "delete_vip_member", fmt.Sprintf("Removed VIP member: %s %s", member.FirstName, member.LastName))
+	return nil
+}
+
+// FlagVipMember marks a VIP with a visible warning — this does not block
+// check-in, it's just a heads-up marker for staff.
+func FlagVipMember(id uint, reason string, flagger userModel.Users) (acModel.VipMember, error) {
+	db := database.GetDB()
+	var member acModel.VipMember
+	if err := db.First(&member, id).Error; err != nil {
+		return acModel.VipMember{}, exception.HandleDBError(err)
+	}
+	member.Flagged = true
+	member.FlagReason = reason
+	if err := db.Save(&member).Error; err != nil {
+		return acModel.VipMember{}, exception.HandleDBError(err)
+	}
+	userrepo.UpdateAuditLog(flagger, "flag_vip_member", fmt.Sprintf("Flagged VIP member %s %s: %s", member.FirstName, member.LastName, reason))
+	return attachPresence([]acModel.VipMember{member})[0], nil
+}
+
+func UnflagVipMember(id uint, unflagger userModel.Users) (acModel.VipMember, error) {
+	db := database.GetDB()
+	var member acModel.VipMember
+	if err := db.First(&member, id).Error; err != nil {
+		return acModel.VipMember{}, exception.HandleDBError(err)
+	}
+	member.Flagged = false
+	member.FlagReason = ""
+	if err := db.Save(&member).Error; err != nil {
+		return acModel.VipMember{}, exception.HandleDBError(err)
+	}
+	userrepo.UpdateAuditLog(unflagger, "unflag_vip_member", fmt.Sprintf("Unflagged VIP member %s %s", member.FirstName, member.LastName))
+	return attachPresence([]acModel.VipMember{member})[0], nil
+}
+
+// CheckInVip records a VIP's arrival. Fails if they already have an open visit.
+func CheckInVip(memberId uint, actor userModel.Users) (acModel.VipVisit, error) {
+	db := database.GetDB()
+	var member acModel.VipMember
+	if err := db.First(&member, memberId).Error; err != nil {
+		return acModel.VipVisit{}, fmt.Errorf("VIP member not found")
+	}
+	var openVisit acModel.VipVisit
+	if err := db.Where("vip_member_id = ? AND check_out_time IS NULL", memberId).First(&openVisit).Error; err == nil {
+		return acModel.VipVisit{}, fmt.Errorf("%s %s is already checked in", member.FirstName, member.LastName)
+	}
+	visit := acModel.VipVisit{
+		VipMemberId:   memberId,
+		CheckInTime:   time.Now(),
+		CheckedInById: actor.ID,
+	}
+	if err := db.Save(&visit).Error; err != nil {
+		return acModel.VipVisit{}, exception.HandleDBError(err)
+	}
+	userrepo.UpdateAuditLog(actor, "vip_check_in", fmt.Sprintf("Checked in VIP member: %s %s", member.FirstName, member.LastName))
+	if err := db.Preload("VipMember").Preload("CheckedInBy").First(&visit, visit.ID).Error; err != nil {
+		return acModel.VipVisit{}, exception.HandleDBError(err)
+	}
+	return visit, nil
+}
+
+// CheckOutVip records a VIP's departure. Fails if they have no open visit.
+func CheckOutVip(memberId uint, actor userModel.Users) (acModel.VipVisit, error) {
+	db := database.GetDB()
+	var member acModel.VipMember
+	if err := db.First(&member, memberId).Error; err != nil {
+		return acModel.VipVisit{}, fmt.Errorf("VIP member not found")
+	}
+	var visit acModel.VipVisit
+	if err := db.Where("vip_member_id = ? AND check_out_time IS NULL", memberId).First(&visit).Error; err != nil {
+		return acModel.VipVisit{}, fmt.Errorf("%s %s is not currently checked in", member.FirstName, member.LastName)
+	}
+	now := time.Now()
+	visit.CheckOutTime = &now
+	actorId := actor.ID
+	visit.CheckedOutById = &actorId
+	if err := db.Save(&visit).Error; err != nil {
+		return acModel.VipVisit{}, exception.HandleDBError(err)
+	}
+	userrepo.UpdateAuditLog(actor, "vip_check_out", fmt.Sprintf("Checked out VIP member: %s %s", member.FirstName, member.LastName))
+	if err := db.Preload("VipMember").Preload("CheckedInBy").Preload("CheckedOutBy").First(&visit, visit.ID).Error; err != nil {
+		return acModel.VipVisit{}, exception.HandleDBError(err)
+	}
+	return visit, nil
+}
+
+// GetVipVisitHistory returns every visit (check-in/out) on record for a VIP,
+// most recent first — the accountability log.
+func GetVipVisitHistory(memberId uint) ([]acModel.VipVisit, error) {
+	db := database.GetDB()
+	var visits []acModel.VipVisit
+	if err := db.Preload("CheckedInBy").Preload("CheckedOutBy").
+		Where("vip_member_id = ?", memberId).
+		Order("check_in_time DESC").
+		Find(&visits).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return visits, nil
+}

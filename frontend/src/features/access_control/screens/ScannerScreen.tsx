@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import {
   View,
   Text,
@@ -7,18 +7,17 @@ import {
   Image,
   ActivityIndicator,
   Alert,
-  Modal,
   TextInput,
+  ScrollView,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
-import { router } from 'expo-router'
 import {
   useGetBroadcastsQuery,
-  useGetBadgesQuery,
-  useGetBadgeByNumberQuery,
-  useActivateBadgeMutation,
+  useGetVipMembersQuery,
+  useCheckInVipMemberMutation,
+  useCheckOutVipMemberMutation,
 } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
 
@@ -27,115 +26,156 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { ActionGrid } from '../../shared/components/ActionGrid';
-import { StatusBadge } from '../../shared/components/StatusBadge';
 
+// Simple VIP lookup — search the VIP directory by name and see their
+// details + presence, with a one-tap check-in/check-out right here.
 const ScannerScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const { user } = useSelector((state: RootState) => state.auth)
-  const [scannedBadgeNumber, setScannedBadgeNumber] = useState('')
-  const [isManualModalVisible, setIsManualModalVisible] = useState(false)
-  const [manualCode, setManualCode] = useState('')
+  const [search, setSearch] = useState('')
 
   const { data: broadcasts } = useGetBroadcastsQuery()
-  const { data: badges } = useGetBadgesQuery()
-  const { data: badgeData, isLoading: isCheckingBadge } = useGetBadgeByNumberQuery(scannedBadgeNumber, { skip: !scannedBadgeNumber })
-  const [activateBadge, { isLoading: isActivating }] = useActivateBadgeMutation()
+  const { data: vipMembers, isLoading } = useGetVipMembersQuery()
+  const [checkInVipMember, { isLoading: isCheckingIn }] = useCheckInVipMemberMutation()
+  const [checkOutVipMember, { isLoading: isCheckingOut }] = useCheckOutVipMemberMutation()
 
-  const handleManualSubmit = () => {
-    if (!manualCode.trim()) {
-      Alert.alert('Missing Code', 'Please enter a badge number.');
-      return;
+  const results = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    if (!query || !vipMembers) return []
+    return vipMembers.filter((m) =>
+      `${m.first_name} ${m.last_name} ${m.title || ''}`.toLowerCase().includes(query)
+    )
+  }, [vipMembers, search])
+
+  const handleCheckIn = async (id: number) => {
+    try {
+      await checkInVipMember(id).unwrap()
+    } catch (error: any) {
+      Alert.alert('Error', error.data?.message || 'Failed to check in.')
     }
-    setScannedBadgeNumber(manualCode.trim());
-    setIsManualModalVisible(false);
-    setManualCode('');
+  }
+
+  const handleCheckOut = async (id: number) => {
+    try {
+      await checkOutVipMember(id).unwrap()
+    } catch (error: any) {
+      Alert.alert('Error', error.data?.message || 'Failed to check out.')
+    }
   }
 
   return (
     <ScreenContainer edges={['top']}>
-      <AppHeader title="Badge Lookup" subtitle="Badge Verification" icon="scan" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
+      <AppHeader title="VIP Lookup" subtitle="Search the VIP directory" icon="search" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
-      <View style={styles.scanDisplay}>
-        {isCheckingBadge ? <ActivityIndicator size="large" color="#4A5CFF" /> : 
-         badgeData ? (
-            <View style={styles.resultBox}>
-                <Image source={{ uri: badgeData.photo }} style={styles.resultAvatar} />
-                <Text style={styles.resultName}>{badgeData.first_name} {badgeData.last_name}</Text>
-                <Text style={styles.resultRole}>{badgeData.role}</Text>
-                <StatusBadge label={badgeData.status.toUpperCase()} type={badgeData.status === 'active' ? 'success' : 'error'} />
-                {badgeData.status === 'active' && (
-                    <TouchableOpacity style={styles.grantBtn} onPress={() => activateBadge(badgeData.id)}>
-                        <Text style={styles.grantBtnText}>GRANT ACCESS</Text>
-                    </TouchableOpacity>
+      <View style={styles.searchSection}>
+        <View style={styles.searchBar}>
+          <Ionicons name="search" size={20} color={theme.colors.textSecondary} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search VIP by name..."
+            placeholderTextColor={theme.colors.textSecondary}
+            value={search}
+            onChangeText={setSearch}
+            autoFocus
+          />
+          {search.length > 0 && (
+            <TouchableOpacity onPress={() => setSearch('')}>
+              <Ionicons name="close-circle" size={20} color={theme.colors.textSecondary} />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+
+      <View style={styles.resultsSection}>
+        {isLoading ? (
+          <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: 20 }} />
+        ) : search.trim().length === 0 ? (
+          <View style={styles.placeholderBox}>
+            <Ionicons name="person-outline" size={60} color={theme.colors.textSecondary} />
+            <Text style={styles.placeholderText}>TYPE A NAME TO SEARCH THE VIP DIRECTORY</Text>
+          </View>
+        ) : results.length === 0 ? (
+          <View style={styles.placeholderBox}>
+            <Ionicons name="alert-circle-outline" size={60} color={theme.colors.textSecondary} />
+            <Text style={styles.placeholderText}>NO VIP MATCHES "{search.toUpperCase()}"</Text>
+          </View>
+        ) : (
+          <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>
+            {results.map((member) => (
+              <View key={member.id} style={styles.resultCard}>
+                <View style={styles.resultTop}>
+                  {member.photo ? (
+                    <Image source={{ uri: member.photo }} style={styles.resultAvatar} />
+                  ) : (
+                    <View style={styles.resultAvatarPlaceholder}>
+                      <Ionicons name="person" size={28} color={theme.colors.textSecondary} />
+                    </View>
+                  )}
+                  <View style={styles.resultInfo}>
+                    <Text style={styles.resultName}>{member.first_name} {member.last_name}</Text>
+                    {!!member.title && <Text style={styles.resultTitle}>{member.title}</Text>}
+                    <View style={[styles.presencePill, member.present ? styles.presencePillPresent : styles.presencePillAway]}>
+                      <Text style={styles.presenceText}>{member.present ? 'PRESENT' : 'AWAY'}</Text>
+                    </View>
+                  </View>
+                </View>
+                {member.flagged && (
+                  <View style={styles.flagBanner}>
+                    <Ionicons name="warning" size={14} color="#B45309" />
+                    <Text style={styles.flagBannerText}>{member.flag_reason || 'Flagged for attention'}</Text>
+                  </View>
                 )}
-            </View>
-         ) : (
-            <View style={styles.placeholderBox}>
-                <Ionicons name="person" size={60} color="#E5E7EB" />
-                <Text style={styles.placeholderText}>NO BADGE LOOKED UP</Text>
-                <TouchableOpacity style={styles.startBtn} onPress={() => setIsManualModalVisible(true)}>
-                    <Text style={styles.startBtnText}>LOOK UP BADGE</Text>
-                </TouchableOpacity>
-            </View>
-         )
-        }
+                {member.present ? (
+                  <TouchableOpacity style={styles.checkOutBtn} onPress={() => handleCheckOut(member.id)} disabled={isCheckingOut}>
+                    <Text style={styles.checkOutBtnText}>Check Out</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity style={styles.grantBtn} onPress={() => handleCheckIn(member.id)} disabled={isCheckingIn}>
+                    <Text style={styles.grantBtnText}>CHECK IN</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ))}
+          </ScrollView>
+        )}
       </View>
 
       <DashboardSection title="Entry Commands">
         <ActionGrid items={[
-            { icon: "keypad", iconColor: "#3B82F6", title: "Manual", subtitle: "Enter code", href: "#", onPress: () => setIsManualModalVisible(true) },
-            { icon: "time", iconColor: "#8B5CF6", title: "History", subtitle: "Scan logs", href: "/(app)/incidentHistory" },
+            { icon: "time", iconColor: "#8B5CF6", title: "History", subtitle: "Incident logs", href: "/(app)/incidentHistory" },
             { icon: "warning", iconColor: "#EF4444", title: "Alert", subtitle: "QRF Trigger", href: "/(app)/emergencyPush" },
-            { icon: "people", iconColor: "#10B981", title: "VIP List", subtitle: "Registry", href: "/(app)/badgePass" },
+            { icon: "people", iconColor: "#10B981", title: "VIP Directory", subtitle: "Full list", href: "/(app)/badgePass" },
         ]} />
       </DashboardSection>
-
-      <Modal visible={isManualModalVisible} transparent animationType="slide" onRequestClose={() => setIsManualModalVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Enter Badge Number</Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="e.g. BADGE-1234"
-              placeholderTextColor={theme.colors.textSecondary}
-              value={manualCode}
-              onChangeText={setManualCode}
-              autoCapitalize="characters"
-              autoFocus
-            />
-            <TouchableOpacity style={styles.grantBtn} onPress={handleManualSubmit}>
-              <Text style={styles.grantBtnText}>LOOK UP</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.modalCancel} onPress={() => { setIsManualModalVisible(false); setManualCode(''); }}>
-              <Text style={styles.modalCancelText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
     </ScreenContainer>
   )
 }
 
 const createStyles = (theme: any) => StyleSheet.create({
-  scanDisplay: { margin: 20, marginTop: -30, backgroundColor: theme.colors.card, borderRadius: 24, minHeight: 300, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border, elevation: 4 },
-  placeholderBox: { alignItems: 'center', gap: 16 },
-  placeholderText: { fontSize: 12, fontWeight: '800', color: theme.colors.textSecondary, letterSpacing: 1 },
-  startBtn: { backgroundColor: theme.colors.primary, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 },
-  startBtnText: { color: '#FFFFFF', fontWeight: '800' },
-  resultBox: { alignItems: 'center', padding: 20, width: '100%' },
-  resultAvatar: { width: 100, height: 100, borderRadius: 50, marginBottom: 16 },
-  resultName: { fontSize: 20, fontWeight: '800', color: theme.colors.text },
-  resultRole: { fontSize: 14, color: theme.colors.textSecondary, marginBottom: 12 },
-  grantBtn: { backgroundColor: theme.colors.success, paddingHorizontal: 30, paddingVertical: 14, borderRadius: 12, marginTop: 20 },
+  searchSection: { paddingHorizontal: 20, marginTop: -20, marginBottom: 8 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.card, paddingHorizontal: 16, height: 52, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border },
+  searchInput: { flex: 1, marginLeft: 10, fontSize: 16, color: theme.colors.text },
+  resultsSection: { paddingHorizontal: 20, minHeight: 200 },
+  placeholderBox: { alignItems: 'center', gap: 12, paddingVertical: 40 },
+  placeholderText: { fontSize: 12, fontWeight: '800', color: theme.colors.textSecondary, letterSpacing: 1, textAlign: 'center' },
+  resultCard: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: theme.colors.border },
+  resultTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  resultAvatar: { width: 60, height: 60, borderRadius: 30 },
+  resultAvatarPlaceholder: { width: 60, height: 60, borderRadius: 30, backgroundColor: theme.colors.foreground, alignItems: 'center', justifyContent: 'center' },
+  resultInfo: { flex: 1, gap: 4 },
+  resultName: { fontSize: 17, fontWeight: '800', color: theme.colors.text },
+  resultTitle: { fontSize: 13, color: theme.colors.textSecondary },
+  presencePill: { alignSelf: 'flex-start', paddingVertical: 3, paddingHorizontal: 10, borderRadius: 8, marginTop: 4 },
+  presencePillPresent: { backgroundColor: theme.colors.success },
+  presencePillAway: { backgroundColor: '#6B7280' },
+  presenceText: { fontSize: 10, fontWeight: '900', color: '#FFFFFF' },
+  flagBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FEF3C7', borderRadius: 8, padding: 8, marginTop: 12 },
+  flagBannerText: { flex: 1, fontSize: 12, color: '#92400E', fontWeight: '600' },
+  grantBtn: { backgroundColor: theme.colors.success, paddingVertical: 12, borderRadius: 12, marginTop: 14, alignItems: 'center' },
   grantBtnText: { color: '#FFFFFF', fontWeight: '900', letterSpacing: 1 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 30 },
-  modalContent: { backgroundColor: theme.colors.card, borderRadius: 24, padding: 24 },
-  modalTitle: { fontSize: 18, fontWeight: '800', marginBottom: 20, textAlign: 'center', color: theme.colors.text },
-  modalInput: { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6', borderRadius: 12, padding: 14, fontSize: 16, color: theme.colors.text, marginBottom: 16 },
-  modalCancel: { marginTop: 12, alignItems: 'center', padding: 8 },
-  modalCancelText: { color: theme.colors.textSecondary, fontWeight: '600' },
+  checkOutBtn: { backgroundColor: theme.colors.foreground, borderWidth: 1, borderColor: theme.colors.border, paddingVertical: 12, borderRadius: 12, marginTop: 14, alignItems: 'center' },
+  checkOutBtnText: { color: theme.colors.text, fontWeight: '800' },
 });
 
 export default ScannerScreen;

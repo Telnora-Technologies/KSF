@@ -44,6 +44,20 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/vip-passes/{id:[0-9]+}/reprint", ReprintVIPPass).Methods("POST")
 	baseRoute.HandleFunc("/vip-passes/{id:[0-9]+}/mark-printed", MarkVIPPassPrinted).Methods("POST")
 
+	// VIP member routes — permanent directory + check-in/check-out log,
+	// replacing the pass-number/expiry/lost-pass workflow above for the
+	// simple "who's a VIP, are they on premises right now" use case.
+	baseRoute.HandleFunc("/vip-members", CreateVipMember).Methods("POST")
+	baseRoute.HandleFunc("/vip-members", GetAllVipMembers).Methods("GET")
+	baseRoute.HandleFunc("/vip-members/{id:[0-9]+}", GetVipMemberByID).Methods("GET")
+	baseRoute.HandleFunc("/vip-members/{id:[0-9]+}", UpdateVipMember).Methods("PUT")
+	baseRoute.HandleFunc("/vip-members/{id:[0-9]+}", DeleteVipMember).Methods("DELETE")
+	baseRoute.HandleFunc("/vip-members/{id:[0-9]+}/flag", FlagVipMember).Methods("POST")
+	baseRoute.HandleFunc("/vip-members/{id:[0-9]+}/unflag", UnflagVipMember).Methods("POST")
+	baseRoute.HandleFunc("/vip-members/{id:[0-9]+}/check-in", CheckInVipMember).Methods("POST")
+	baseRoute.HandleFunc("/vip-members/{id:[0-9]+}/check-out", CheckOutVipMember).Methods("POST")
+	baseRoute.HandleFunc("/vip-members/{id:[0-9]+}/visits", GetVipVisitHistory).Methods("GET")
+
 	// VIP vehicle routes
 	baseRoute.HandleFunc("/vip-vehicles", CreateVIPVehicle).Methods("POST")
 	baseRoute.HandleFunc("/vip-vehicles", GetAllVIPVehicles).Methods("GET")
