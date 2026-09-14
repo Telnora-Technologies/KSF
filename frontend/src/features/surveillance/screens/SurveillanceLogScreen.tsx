@@ -45,9 +45,11 @@ const SurveillanceLogScreen = () => {
             <View style={styles.statsContainer}>
                 <StatCard count={incidents.length} label="My Reports" color="#3B82F6" />
                 <StatCard count={criticalIncidents} label="Critical" color="#EF4444" />
-                <StatCard count="ACTIVE" label="On Duty" color="#10B981" />
             </View>
 
+            {/* ShiftCheckInCard is the real source of duty status now — a
+                hardcoded "ACTIVE / On Duty" stat here would contradict it
+                whenever the guard hasn't actually checked in. */}
             <ShiftCheckInCard />
 
             <DashboardSection title="Report & Escalate">
