@@ -510,7 +510,22 @@ func AcceptIncident(incidentID uint, userID uint) (model.Incident, error) {
 	return incident, nil
 }
 
-func MarkEnRoute(incidentID uint) (model.Incident, error) {
+// authorizeQRFAssignee enforces that only the QRF officer an incident is
+// actually assigned to (via AcceptIncident) — or Admin/Gideon — may act on
+// it. Had no check at all: any QRF member, not just the one who accepted
+// it, could mark a different officer's active incident en route/on scene,
+// append notes, or attach media to it.
+func authorizeQRFAssignee(incident model.Incident, actor userModel.Users) error {
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		return nil
+	}
+	if incident.AssignedTo == 0 || incident.AssignedTo != actor.ID {
+		return fmt.Errorf("you can only act on an incident assigned to you")
+	}
+	return nil
+}
+
+func MarkEnRoute(incidentID uint, actor userModel.Users) (model.Incident, error) {
 	db := database.GetDB()
 	var incident model.Incident
 	err := db.First(&incident, incidentID)
@@ -519,6 +534,9 @@ func MarkEnRoute(incidentID uint) (model.Incident, error) {
 	}
 	if err.RowsAffected == 0 {
 		return model.Incident{}, fmt.Errorf("incident not found")
+	}
+	if err := authorizeQRFAssignee(incident, actor); err != nil {
+		return model.Incident{}, err
 	}
 
 	now := time.Now()
@@ -532,7 +550,7 @@ func MarkEnRoute(incidentID uint) (model.Incident, error) {
 	return incident, nil
 }
 
-func MarkOnScene(incidentID uint) (model.Incident, error) {
+func MarkOnScene(incidentID uint, actor userModel.Users) (model.Incident, error) {
 	db := database.GetDB()
 	var incident model.Incident
 	err := db.First(&incident, incidentID)
@@ -541,6 +559,9 @@ func MarkOnScene(incidentID uint) (model.Incident, error) {
 	}
 	if err.RowsAffected == 0 {
 		return model.Incident{}, fmt.Errorf("incident not found")
+	}
+	if err := authorizeQRFAssignee(incident, actor); err != nil {
+		return model.Incident{}, err
 	}
 
 	now := time.Now()
@@ -593,7 +614,7 @@ func CloseIncident(incidentID uint, resolutionType string, notes string, actionT
 	return incident, nil
 }
 
-func AddIncidentNote(incidentID uint, note string) (model.Incident, error) {
+func AddIncidentNote(incidentID uint, note string, actor userModel.Users) (model.Incident, error) {
 	db := database.GetDB()
 	var incident model.Incident
 	err := db.First(&incident, incidentID)
@@ -602,6 +623,9 @@ func AddIncidentNote(incidentID uint, note string) (model.Incident, error) {
 	}
 	if err.RowsAffected == 0 {
 		return model.Incident{}, fmt.Errorf("incident not found")
+	}
+	if err := authorizeQRFAssignee(incident, actor); err != nil {
+		return model.Incident{}, err
 	}
 
 	if incident.Notes != "" {
@@ -617,7 +641,7 @@ func AddIncidentNote(incidentID uint, note string) (model.Incident, error) {
 	return incident, nil
 }
 
-func AttachMediaToIncident(incidentID uint, mediaBase64 string, mediaType string) (model.Incident, error) {
+func AttachMediaToIncident(incidentID uint, mediaBase64 string, mediaType string, actor userModel.Users) (model.Incident, error) {
 	db := database.GetDB()
 	var incident model.Incident
 	err := db.First(&incident, incidentID)
@@ -626,6 +650,9 @@ func AttachMediaToIncident(incidentID uint, mediaBase64 string, mediaType string
 	}
 	if err.RowsAffected == 0 {
 		return model.Incident{}, fmt.Errorf("incident not found")
+	}
+	if err := authorizeQRFAssignee(incident, actor); err != nil {
+		return model.Incident{}, err
 	}
 
 	go func() {
