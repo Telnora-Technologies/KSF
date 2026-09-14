@@ -43,20 +43,22 @@ const CrowdControlMapScreen = () => {
     return incidentsData.filter(inc => inc.status !== 'Closed' && inc.report_type === 'crowd_control');
   }, [incidentsData]);
 
-  // Map zones with colors (zones don't have coordinates, use default spread pattern)
+  // Map zones with colors, using each zone's real coordinates — previously
+  // synthesized by offsetting the officer's own location, so the "zone"
+  // layer never reflected actual zone positions.
   const mapZones = useMemo(() => {
     if (!zonesData) return [];
     const colors = ['#8B5CF6', '#3B82F6', '#10B981', '#F97316', '#EF4444'];
-    const baseLatitude = user?.current_location?.latitude || -8.9394354;
-    const baseLongitude = user?.current_location?.longitude || 33.424936;
-    return zonesData.map((zone, index) => ({
-      id: zone.id,
-      lat: baseLatitude + (index * 0.002),
-      lon: baseLongitude + (index * 0.002),
-      title: zone.name,
-      color: colors[index % colors.length],
-    }));
-  }, [zonesData, user?.current_location]);
+    return zonesData
+      .filter(zone => zone.latitude && zone.longitude)
+      .map((zone, index) => ({
+        id: zone.id,
+        lat: zone.latitude,
+        lon: zone.longitude,
+        title: zone.name,
+        color: colors[index % colors.length],
+      }));
+  }, [zonesData]);
 
   // Team members with locations
   const teamOnMap = useMemo(() => {

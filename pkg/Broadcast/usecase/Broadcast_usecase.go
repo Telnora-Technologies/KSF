@@ -28,6 +28,68 @@ func CanCreateBroadcast(user userModel.Users) bool {
 		userUsecase.CallerHasRole(user, userModel.ROLE_UNIT_HEAD)
 }
 
+// fieldResponseRoles are the "boots on the ground" roles that need to be
+// able to sound an emergency alert or flag a report to command directly —
+// they don't get the general CanCreateBroadcast privilege (arbitrary
+// title/message/targets), only the narrow shape ValidateFieldAlert allows.
+var fieldResponseRoles = map[userModel.Role]bool{
+	userModel.ROLE_CROWD_CONTROL:  true,
+	userModel.ROLE_ACCESS_CONTROL: true,
+	userModel.ROLE_TRAFFIC_UNIT:   true,
+	userModel.ROLE_SURVEILLANCE:   true,
+	userModel.ROLE_QUICK_RESPONSE: true,
+}
+
+// fieldAlertNotifyRoles are the only roles a field-response officer may
+// target by name — the command tier that a "notify QRF/Gideon/Admin"
+// checkbox is meant to reach, not an arbitrary role.
+var fieldAlertNotifyRoles = map[string]bool{
+	string(userModel.ROLE_QUICK_RESPONSE): true,
+	string(userModel.ROLE_GIDEON):         true,
+	string(userModel.ROLE_ADMIN):          true,
+	string(userModel.ROLE_MONITORING):     true,
+}
+
+// IsFieldResponseRole reports whether user holds one of the field-response
+// roles that ValidateFieldAlert (not the general CanCreateBroadcast) governs.
+func IsFieldResponseRole(user userModel.Users) bool {
+	for _, r := range user.Roles {
+		if r.Role != nil && fieldResponseRoles[r.Role.Name] {
+			return true
+		}
+	}
+	return false
+}
+
+// ValidateFieldAlert enforces the one shape a field-response officer's
+// broadcast may take: either an emergency-type alert to everyone (the
+// "Force Alert" panic button), or a role-only "notify command" targeting a
+// small allowlist of command roles — never a specific unit or user, and
+// never an arbitrary role. Field roles previously couldn't send a broadcast
+// at all (CanCreateBroadcast didn't include them), so this exists instead of
+// just adding them to CanCreateBroadcast, which would hand them the same
+// unrestricted arbitrary-targeting privilege Admin/Gideon/Unit Head have.
+func ValidateFieldAlert(item model.Broadcast) error {
+	if item.UnitId != 0 {
+		return fmt.Errorf("field roles cannot target a specific unit")
+	}
+	if len(item.Targets) == 0 {
+		if item.Type != "emergency" {
+			return fmt.Errorf("field roles can only broadcast an emergency-type alert to everyone")
+		}
+		return nil
+	}
+	for _, t := range item.Targets {
+		if t.UserId != nil || t.UnitId != nil {
+			return fmt.Errorf("field roles can only notify by role, not a specific user or unit")
+		}
+		if t.RoleName == nil || !fieldAlertNotifyRoles[*t.RoleName] {
+			return fmt.Errorf("field roles can only notify quick_response, gideon, admin, or monitoring_evaluation")
+		}
+	}
+	return nil
+}
+
 // isUnitHeadOnly reports whether user holds the Unit Head role and neither
 // Admin nor Gideon — those two broadcast across all units, so only a "plain"
 // Unit Head needs their broadcast targets scoped to units they actually head.
@@ -179,6 +241,17 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 
 	if err := validateUnitHeadBroadcastScope(item, user); err != nil {
 		return model.Broadcast{}, err
+	}
+	if !CanCreateBroadcast(user) {
+		// The handler already gates on CanCreateBroadcast || (IsFieldResponseRole
+		// && ValidateFieldAlert) before calling this — re-checked here so this
+		// function is safe to call from anywhere, not just that one handler.
+		if !IsFieldResponseRole(user) {
+			return model.Broadcast{}, fmt.Errorf("only admin, gideon, unit head, or a field-response role can send broadcasts")
+		}
+		if err := ValidateFieldAlert(item); err != nil {
+			return model.Broadcast{}, err
+		}
 	}
 	if item.Type == "audio" {
 		audio := item.Message

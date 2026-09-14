@@ -16,8 +16,19 @@ func CreateBroadCast(w http.ResponseWriter, r *http.Request) {
 	req.GetRequestBody(r, &Broadcast)
 	user := req.GetLoggedInUser(r)
 	if !usecase.CanCreateBroadcast(user) {
-		req.SendSuccessResponse(w, false, nil, "only admin, gideon, or unit head can send broadcasts", http.StatusForbidden)
-		return
+		// Field-response roles (crowd control, access control, etc.) can't
+		// send an arbitrary broadcast, but do need a narrow "sound the
+		// alarm" / "notify command" path — Force Alert and incident-report
+		// escalation checkboxes were both getting a blanket 403 here before,
+		// since CanCreateBroadcast only recognizes Admin/Gideon/Unit Head.
+		if !usecase.IsFieldResponseRole(user) {
+			req.SendSuccessResponse(w, false, nil, "only admin, gideon, unit head, or a field-response role can send broadcasts", http.StatusForbidden)
+			return
+		}
+		if err := usecase.ValidateFieldAlert(Broadcast); err != nil {
+			req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
+			return
+		}
 	}
 	err := Broadcast.Validate()
 	if err != nil {
