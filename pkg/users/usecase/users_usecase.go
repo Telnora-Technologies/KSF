@@ -489,11 +489,21 @@ func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err
 	}
 	user.GetRoles()
 	log.Println("User saved successfully:", user.UserName)
-	//perform upload to s3 in a goroutine
+	// Upload to S3 in a goroutine. Two fixes: (1) the parse-error branch
+	// logged and fell through instead of returning, so a malformed photo
+	// still reached UploadItemToS3 with zero-value data/contentType,
+	// uploading garbage instead of failing cleanly; (2) the goroutine
+	// mutated the shared user struct (user.Photo = link; db.Save(&user))
+	// while this function returned that same user immediately after
+	// spawning it — a data race, and the returned response never actually
+	// carried the photo either way. Now closes over just the ID and
+	// operates on its own freshly-fetched copy.
+	userID := user.ID
 	go func() {
 		data, contentType, err := misc.ParseBase64Image(photo)
 		if err != nil {
 			log.Println("Error parsing base64 image:", err)
+			return
 		}
 		link, err := misc.UploadItemToS3(data, contentType)
 		if err != nil {
@@ -502,14 +512,16 @@ func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err
 		}
 		log.Println("Image uploaded successfully:", link)
 
-		user.Photo = link
-		save := db.Save(&user)
-		if save.Error != nil {
-			log.Println("Error saving user:", save.Error)
+		var dbUser userModel.Users
+		if err := db.First(&dbUser, userID).Error; err != nil {
+			log.Println("Error loading user before saving photo:", err)
 			return
 		}
+		dbUser.Photo = link
+		if err := db.Save(&dbUser).Error; err != nil {
+			log.Println("Error saving user:", err)
+		}
 	}()
-	// you can use savedUser if needed
 	return user, nil
 }
 

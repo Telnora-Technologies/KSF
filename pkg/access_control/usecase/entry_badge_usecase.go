@@ -83,8 +83,12 @@ func CreateEntryBadge(req acModel.EntryBadgeRequest, issuer userModel.Users) (ac
 		return acModel.EntryBadge{}, exception.HandleDBError(err)
 	}
 
-	// Upload photo to S3 in goroutine
+	// Upload photo to S3 in goroutine. Closes over just the ID, not the
+	// shared badge struct — the caller re-reads badge via a fresh query a
+	// few lines below, concurrently with whatever this goroutine does to
+	// the same variable, which is a real data race under -race.
 	photo := req.Photo
+	badgeID := badge.ID
 	go func() {
 		data, contentType, err := misc.ParseBase64Image(photo)
 		if err != nil {
@@ -100,8 +104,13 @@ func CreateEntryBadge(req acModel.EntryBadgeRequest, issuer userModel.Users) (ac
 		}
 		log.Println("Entry badge image uploaded successfully:", link)
 
-		badge.Photo = link
-		if err := db.Save(&badge).Error; err != nil {
+		var dbBadge acModel.EntryBadge
+		if err := db.First(&dbBadge, badgeID).Error; err != nil {
+			log.Println("Error loading entry badge before saving photo:", err)
+			return
+		}
+		dbBadge.Photo = link
+		if err := db.Save(&dbBadge).Error; err != nil {
 			log.Println("Error saving entry badge photo URL:", err)
 		}
 	}()
@@ -216,11 +225,12 @@ func UpdateEntryBadge(id uint, req acModel.EntryBadgeRequest, updater userModel.
 	badge.ExpiresAt = req.ExpiresAt
 	badge.Notes = req.Notes
 
-	// Update photo if provided
+	// Update photo if provided. Closes over just the ID, not the shared
+	// badge struct — same race shape as CreateEntryBadge's upload.
 	if req.Photo != "" && req.Photo != badge.Photo {
 		badge.Photo = req.Photo
-		// Upload new photo to S3 in goroutine
 		photo := req.Photo
+		badgeID := badge.ID
 		go func() {
 			data, contentType, err := misc.ParseBase64Image(photo)
 			if err != nil {
@@ -235,8 +245,13 @@ func UpdateEntryBadge(id uint, req acModel.EntryBadgeRequest, updater userModel.
 				return
 			}
 
-			badge.Photo = link
-			if err := db.Save(&badge).Error; err != nil {
+			var dbBadge acModel.EntryBadge
+			if err := db.First(&dbBadge, badgeID).Error; err != nil {
+				log.Println("Error loading entry badge before saving photo:", err)
+				return
+			}
+			dbBadge.Photo = link
+			if err := db.Save(&dbBadge).Error; err != nil {
 				log.Println("Error saving entry badge photo URL:", err)
 			}
 		}()

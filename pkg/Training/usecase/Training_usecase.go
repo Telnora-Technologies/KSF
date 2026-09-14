@@ -29,13 +29,24 @@ func CreateTraining(item model.Training, user userModel.Users) (model.Training, 
 			return model.Training{}, fmt.Errorf("invalid unit found")
 		}
 	}
+	// Upload deferred until after item.ID exists (below), and now closes
+	// over just the ID — not the shared item struct. Previously the
+	// goroutine was spawned before db.Save(&item) ever ran, so item.ID was
+	// still 0 when the goroutine's own db.Save(&item) fired: GORM treats a
+	// zero-PK Save as a Create, producing a duplicate orphan row instead of
+	// updating the real one, on top of the plain data race of two
+	// goroutines mutating the same struct.
+	var pendingMedia string
 	if item.Type != "text" {
-		media := item.Message
+		pendingMedia = item.Message
 		item.Message = ""
+	}
+	db.Save(&item)
+	if pendingMedia != "" {
+		trainingID := item.ID
 		go func() {
-			//upload audio to s3
 			log.Println("=============== uploading to s3 audio in go routine ===========")
-			data, contentType, err := misc.ParseBase64Image(media)
+			data, contentType, err := misc.ParseBase64Image(pendingMedia)
 			if err != nil {
 				log.Println("Error parsing base64:", err)
 				return
@@ -49,15 +60,17 @@ func CreateTraining(item model.Training, user userModel.Users) (model.Training, 
 			}
 			log.Println("media uploaded successfully:", link)
 
-			item.Message = link
-			save := db.Save(&item)
-			if save.Error != nil {
-				log.Println("Error saving user:", save.Error)
+			var dbItem model.Training
+			if err := db.First(&dbItem, trainingID).Error; err != nil {
+				log.Println("Error loading training before saving media:", err)
 				return
+			}
+			dbItem.Message = link
+			if err := db.Save(&dbItem).Error; err != nil {
+				log.Println("Error saving training media:", err)
 			}
 		}()
 	}
-	db.Save(&item)
 	userrepo.UpdateAuditLog(user, "training", "admin created a training material: "+item.Title)
 	return item, nil
 }

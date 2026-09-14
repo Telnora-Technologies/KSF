@@ -84,8 +84,12 @@ func CreateVIPPass(req acModel.VIPPassRequest, issuer userModel.Users) (acModel.
 		return acModel.VIPPass{}, exception.HandleDBError(err)
 	}
 
-	// Upload photo to S3 in goroutine
+	// Upload photo to S3 in goroutine. Closes over just the ID, not the
+	// shared vipPass struct — the caller re-reads vipPass via First() a few
+	// lines below, concurrently with whatever this goroutine does to the
+	// same variable, which is a real data race under -race.
 	photo := req.Photo
+	vipPassID := vipPass.ID
 	go func() {
 		data, contentType, err := misc.ParseBase64Image(photo)
 		if err != nil {
@@ -101,8 +105,13 @@ func CreateVIPPass(req acModel.VIPPassRequest, issuer userModel.Users) (acModel.
 		}
 		log.Println("VIP pass image uploaded successfully:", link)
 
-		vipPass.Photo = link
-		if err := db.Save(&vipPass).Error; err != nil {
+		var dbPass acModel.VIPPass
+		if err := db.First(&dbPass, vipPassID).Error; err != nil {
+			log.Println("Error loading VIP pass before saving photo:", err)
+			return
+		}
+		dbPass.Photo = link
+		if err := db.Save(&dbPass).Error; err != nil {
 			log.Println("Error saving VIP pass photo URL:", err)
 		}
 	}()
@@ -219,11 +228,14 @@ func UpdateVIPPass(id uint, req acModel.VIPPassRequest, updater userModel.Users)
 	vipPass.Notes = req.Notes
 	vipPass.AllowedAreas = req.AllowedAreas
 
-	// Update photo if provided
+	// Update photo if provided. Closes over just the ID, not the shared
+	// vipPass struct — the caller does its own db.Save(&vipPass) a few
+	// lines below, concurrently with whatever this goroutine does to the
+	// same variable, which is a real data race under -race.
 	if req.Photo != "" && req.Photo != vipPass.Photo {
 		vipPass.Photo = req.Photo
-		// Upload new photo to S3 in goroutine
 		photo := req.Photo
+		vipPassID := vipPass.ID
 		go func() {
 			data, contentType, err := misc.ParseBase64Image(photo)
 			if err != nil {
@@ -238,8 +250,13 @@ func UpdateVIPPass(id uint, req acModel.VIPPassRequest, updater userModel.Users)
 				return
 			}
 
-			vipPass.Photo = link
-			if err := db.Save(&vipPass).Error; err != nil {
+			var dbPass acModel.VIPPass
+			if err := db.First(&dbPass, vipPassID).Error; err != nil {
+				log.Println("Error loading VIP pass before saving photo:", err)
+				return
+			}
+			dbPass.Photo = link
+			if err := db.Save(&dbPass).Error; err != nil {
 				log.Println("Error saving VIP pass photo URL:", err)
 			}
 		}()
