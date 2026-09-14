@@ -125,14 +125,29 @@ func RemoveFromBlacklist(id uint) error {
 	return nil
 }
 
+// IsBlacklisted reports whether either identity is blacklisted. A real
+// blacklist row only ever populates one of user_id/other_user_id (see
+// AddToBlacklist), so the two must be checked as alternatives (OR), not both
+// required at once (AND) — a blacklisted person recorded under user_id would
+// otherwise never match when the caller also supplies an otherUserId.
 func IsBlacklisted(userId *uint, otherUserId *uint) (bool, error) {
+	hasUserId := userId != nil && *userId != 0
+	hasOtherUserId := otherUserId != nil && *otherUserId != 0
+	// No identity supplied — there's nothing to check, so nobody is
+	// blacklisted, rather than counting every row in the table.
+	if !hasUserId && !hasOtherUserId {
+		return false, nil
+	}
+
 	db := database.GetDB()
 	var count int64
 	q := db.Model(&model.BlacklistEntry{})
-	if userId != nil && *userId != 0 {
+	switch {
+	case hasUserId && hasOtherUserId:
+		q = q.Where("user_id = ? OR other_user_id = ?", *userId, *otherUserId)
+	case hasUserId:
 		q = q.Where("user_id = ?", *userId)
-	}
-	if otherUserId != nil && *otherUserId != 0 {
+	default:
 		q = q.Where("other_user_id = ?", *otherUserId)
 	}
 	if err := q.Count(&count).Error; err != nil {

@@ -1080,8 +1080,11 @@ func checkAndCreateReturnCapacityAlert(routeID uint, totalDemand int, programID 
 
 // AssignReturnVehicle assigns a vehicle for return transport
 func AssignReturnVehicle(req model.AssignReturnVehicleRequest, assignedBy userModel.Users) (*model.ReturnVehicleAssignment, error) {
-	// Verify return transport data exists
-	returnData, err := repository.GetReturnTransportByRoute(req.ReturnTransportID)
+	// Verify return transport data exists — req.ReturnTransportID is the
+	// ReturnTransport row's own primary key, not a route ID, so this must
+	// look it up by ID (GetReturnTransportByRoute takes a route_id and
+	// matched the wrong records, or wrongly rejected valid requests).
+	returnData, err := repository.GetReturnTransportByID(req.ReturnTransportID)
 	if err != nil || returnData == nil {
 		return nil, fmt.Errorf("return transport data not found")
 	}

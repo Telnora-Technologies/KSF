@@ -427,28 +427,37 @@ func GetClosedTodayIncidents(userID uint) ([]model.Incident, error) {
 	return incidents, nil
 }
 
+// AcceptIncident claims a shared QRF-queue incident for userID. Uses a
+// conditional UPDATE (WHERE assigned_to = 0) instead of read-then-write, so
+// two QRF members accepting the same incident at nearly the same time can't
+// both succeed — whichever UPDATE actually flips assigned_to away from 0
+// wins, and the loser gets a clear "already claimed" error instead of
+// silently overwriting the winner's claim.
 func AcceptIncident(incidentID uint, userID uint) (model.Incident, error) {
 	db := database.GetDB()
-	var incident model.Incident
-	err := db.First(&incident, incidentID)
-	if err.Error != nil {
-		return model.Incident{}, exception.HandleDBError(err.Error)
-	}
-	if err.RowsAffected == 0 {
-		return model.Incident{}, fmt.Errorf("incident not found")
-	}
-
 	now := time.Now()
-	incident.QRFStatus = "Accepted"
-	incident.TimeAccepted = &now
-	incident.AssignedBy = userID
-	// Claim it: moves the incident out of the shared QRF queue (assigned_to = 0)
-	// and into this specific responder's own assigned-incidents list.
-	incident.AssignedTo = userID
+	result := db.Model(&model.Incident{}).
+		Where("id = ? AND assigned_to = 0", incidentID).
+		Updates(map[string]interface{}{
+			"qrf_status":    "Accepted",
+			"time_accepted": now,
+			"assigned_by":   userID,
+			"assigned_to":   userID,
+		})
+	if result.Error != nil {
+		return model.Incident{}, exception.HandleDBError(result.Error)
+	}
+	if result.RowsAffected == 0 {
+		var incident model.Incident
+		if err := db.First(&incident, incidentID).Error; err != nil {
+			return model.Incident{}, fmt.Errorf("incident not found")
+		}
+		return model.Incident{}, fmt.Errorf("incident already claimed by another responder")
+	}
 
-	saveErr := db.Save(&incident)
-	if saveErr.Error != nil {
-		return model.Incident{}, exception.HandleDBError(saveErr.Error)
+	var incident model.Incident
+	if err := db.First(&incident, incidentID).Error; err != nil {
+		return model.Incident{}, exception.HandleDBError(err)
 	}
 	return incident, nil
 }
@@ -654,7 +663,12 @@ func GetIncidentsByUnitID(unitID uint) ([]model.Incident, error) {
 }
 
 // EscalateIncidentToAdmin escalates an incident to admin level
-func EscalateIncidentToAdmin(incidentID uint, escalatedBy uint) (model.Incident, error) {
+// EscalateIncidentToAdmin forces an incident to critical severity and alerts
+// Admin/Gideon. Mirrors EscalateIncidentToQRF's authorization: the reporter
+// can't escalate their own report, and only Admin/Gideon or the reporter's
+// own Unit Head may do it — this endpoint previously had no check at all,
+// letting any authenticated user (including the reporter) escalate anything.
+func EscalateIncidentToAdmin(incidentID uint, escalatedBy userModel.Users) (model.Incident, error) {
 	db := database.GetDB()
 	var incident model.Incident
 	err := db.First(&incident, incidentID)
@@ -665,9 +679,33 @@ func EscalateIncidentToAdmin(incidentID uint, escalatedBy uint) (model.Incident,
 		return model.Incident{}, fmt.Errorf("incident not found")
 	}
 
+	if escalatedBy.ID == incident.CreatorId {
+		return model.Incident{}, fmt.Errorf("you cannot escalate your own report — your unit head must escalate it")
+	}
+	isAuthorized := false
+	for _, ur := range escalatedBy.Roles {
+		if ur.Role == nil {
+			continue
+		}
+		if ur.Role.Name == userModel.ROLE_ADMIN || ur.Role.Name == userModel.ROLE_GIDEON {
+			isAuthorized = true
+			break
+		}
+	}
+	if !isAuthorized {
+		isHead, headErr := unitsUsecase.IsUserMemberOfUnitsHeadedBy(escalatedBy.ID, incident.CreatorId)
+		if headErr != nil {
+			return model.Incident{}, headErr
+		}
+		isAuthorized = isHead
+	}
+	if !isAuthorized {
+		return model.Incident{}, fmt.Errorf("only admin, gideon, or the reporter's unit head can escalate this incident")
+	}
+
 	incident.Severity = "critical"
 	incident.Notes = incident.Notes + "\n[ESCALATED TO ADMIN] " + time.Now().Format("2006-01-02 15:04:05")
-	incident.AssignedBy = escalatedBy
+	incident.AssignedBy = escalatedBy.ID
 
 	saveErr := db.Save(&incident)
 	if saveErr.Error != nil {
@@ -677,15 +715,11 @@ func EscalateIncidentToAdmin(incidentID uint, escalatedBy uint) (model.Incident,
 	// Notify Gideon/Admin via Broadcast — scoped to just those two roles,
 	// not system-wide (UnitId=0 with no Targets would otherwise reach everyone).
 	go func() {
-		// Get the user who escalated
-		var user userModel.Users
-		db.First(&user, escalatedBy)
-
 		adminRole := string(userModel.ROLE_ADMIN)
 		gideonRole := string(userModel.ROLE_GIDEON)
 		broadcast := broadcastModel.Broadcast{
 			Title:   "URGENT: Incident Escalated",
-			Message: fmt.Sprintf("Incident %s has been escalated to Admin level by %s %s. Severity: CRITICAL.", incident.IncidentCode, user.Firstname, user.Lastname),
+			Message: fmt.Sprintf("Incident %s has been escalated to Admin level by %s %s. Severity: CRITICAL.", incident.IncidentCode, escalatedBy.Firstname, escalatedBy.Lastname),
 			Type:    "text",
 			Targets: []broadcastModel.BroadcastTarget{
 				{RoleName: &adminRole},
@@ -693,7 +727,7 @@ func EscalateIncidentToAdmin(incidentID uint, escalatedBy uint) (model.Incident,
 			},
 		}
 
-		broadcastUsecase.BroadCastMessage(broadcast, user)
+		broadcastUsecase.BroadCastMessage(broadcast, escalatedBy)
 	}()
 
 	return incident, nil

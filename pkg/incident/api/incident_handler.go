@@ -296,7 +296,7 @@ func EscalateIncidentToAdmin(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
 		return
 	}
-	inc, err := usecase.EscalateIncidentToAdmin(uint(intID), user.ID)
+	inc, err := usecase.EscalateIncidentToAdmin(uint(intID), user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

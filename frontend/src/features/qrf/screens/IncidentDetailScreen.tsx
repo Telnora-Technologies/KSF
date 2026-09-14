@@ -15,6 +15,7 @@ import { useLocalSearchParams, router } from 'expo-router';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import {
   useGetQRFAssignedIncidentsQuery,
+  useGetClosedTodayIncidentsQuery,
   useAcceptIncidentMutation,
   useMarkEnRouteMutation,
   useMarkOnSceneMutation,
@@ -33,14 +34,21 @@ const QRFIncidentDetailScreen = () => {
   const { id } = useLocalSearchParams<{ id: string }>();
   const incidentId = parseInt(id || '0', 10);
 
-  const { data: incidents } = useGetQRFAssignedIncidentsQuery();
+  const { data: incidents, isLoading: isLoadingAssigned } = useGetQRFAssignedIncidentsQuery();
+  // ClosedTodayScreen links here for closed incidents too, which never show
+  // up in the "assigned" list above — without this fallback, opening one
+  // from there left the screen spinning forever since `incident` could
+  // never become truthy.
+  const { data: closedToday, isLoading: isLoadingClosed } = useGetClosedTodayIncidentsQuery();
   const [acceptIncident, { isLoading: accepting }] = useAcceptIncidentMutation();
   const [markEnRoute, { isLoading: enRouting }] = useMarkEnRouteMutation();
   const [markOnScene, { isLoading: onScening }] = useMarkOnSceneMutation();
   const [closeIncident, { isLoading: closing }] = useCloseIncidentMutation();
   const [addNote, { isLoading: addingNote }] = useAddIncidentNoteMutation();
 
-  const incident = incidents?.find(i => i.id === incidentId);
+  const incident = incidents?.find(i => i.id === incidentId)
+    ?? closedToday?.find(c => c.incident.id === incidentId)?.incident;
+  const isLoadingIncident = isLoadingAssigned || isLoadingClosed;
 
   const [noteText, setNoteText] = useState('');
   const [showCloseModal, setShowCloseModal] = useState(false);
@@ -147,12 +155,26 @@ const QRFIncidentDetailScreen = () => {
   const canClose = incident?.qrf_status === 'OnScene' || incident?.qrf_status === 'Accepted' || incident?.qrf_status === 'EnRoute';
   const isClosed = incident?.status === 'Closed';
 
-  if (!incident) {
+  if (isLoadingIncident) {
     return (
       <ScreenContainer edges={['top']}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
           <Text style={styles.loadingText}>Loading incident...</Text>
+        </View>
+      </ScreenContainer>
+    );
+  }
+
+  if (!incident) {
+    return (
+      <ScreenContainer edges={['top']}>
+        <View style={styles.loadingContainer}>
+          <Ionicons name="alert-circle-outline" size={32} color={theme.colors.textSecondary} />
+          <Text style={styles.loadingText}>Incident not found.</Text>
+          <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 12 }}>
+            <Text style={{ color: theme.colors.primary, fontWeight: '700' }}>Go Back</Text>
+          </TouchableOpacity>
         </View>
       </ScreenContainer>
     );

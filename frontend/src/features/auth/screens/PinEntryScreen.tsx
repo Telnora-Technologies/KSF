@@ -3,11 +3,12 @@ import { View, Text, StyleSheet, TouchableOpacity, Alert, AppState, ActivityIndi
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
-import * as SecureStore from 'expo-secure-store'
-import { useDispatch } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { logout } from '../../../state/features/authSlice'
+import { RootState } from '../../../state/store'
 import { usePinLock } from '../../../../hooks/usePinLock'
+import { getUserPin, deleteUserPin, deletePinEnabled } from '../../../utils/pinStorage'
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isSmallScreen = SCREEN_HEIGHT < 700;
@@ -20,6 +21,7 @@ export default function PinEntryScreen() {
   const theme = useAppTheme()
   const styles = createStyles(theme)
   const dispatch = useDispatch()
+  const { user } = useSelector((state: RootState) => state.auth)
   const { unlockApp } = usePinLock()
   const [pin, setPin] = useState('')
   const [attempts, setAttempts] = useState(0)
@@ -48,7 +50,7 @@ export default function PinEntryScreen() {
   const verifyPin = async (enteredPin: string) => {
     setIsVerifying(true)
     try {
-      const storedPin = await SecureStore.getItemAsync('user_pin')
+      const storedPin = user?.id ? await getUserPin(user.id) : null
       
       // Simulate small delay for better UX feel
       await new Promise(resolve => setTimeout(resolve, 300))
@@ -80,8 +82,10 @@ export default function PinEntryScreen() {
   }
 
   const handleLogout = async () => {
-    await SecureStore.deleteItemAsync('user_pin')
-    await SecureStore.deleteItemAsync('pin_enabled')
+    if (user?.id) {
+      await deleteUserPin(user.id)
+      await deletePinEnabled(user.id)
+    }
     dispatch(logout())
     router.replace('/(auth)/login')
   }

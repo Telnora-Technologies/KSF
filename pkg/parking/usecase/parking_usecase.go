@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/ksf-service/pkg/parking/model"
@@ -76,6 +77,17 @@ func (u *ParkingUseCase) RecordAccessParking(req *model.ParkingRequest, officerN
 
 // UpdateParkingStatus updates the status of a parking record
 func (u *ParkingUseCase) UpdateParkingStatus(id uint, statusReq *model.StatusUpdateRequest) (*model.ParkingResponse, error) {
+	// The model tag declares oneof=ARRIVED PARKED EXITED, but nothing was
+	// ever calling a validator on this request — an invalid or empty status
+	// was written straight to the DB, and since "currently parked" views
+	// filter by status IN (ARRIVED, PARKED), the record would silently
+	// disappear from tracking without ever reaching EXITED.
+	switch statusReq.Status {
+	case model.STATUS_ARRIVED, model.STATUS_PARKED, model.STATUS_EXITED:
+	default:
+		return nil, fmt.Errorf("invalid status %q: must be one of ARRIVED, PARKED, EXITED", statusReq.Status)
+	}
+
 	parking, err := u.repo.GetParkingByID(id)
 	if err != nil {
 		return nil, errors.New("parking record not found")

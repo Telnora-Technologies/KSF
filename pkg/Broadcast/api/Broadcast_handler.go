@@ -15,6 +15,10 @@ func CreateBroadCast(w http.ResponseWriter, r *http.Request) {
 	Broadcast := model.Broadcast{}
 	req.GetRequestBody(r, &Broadcast)
 	user := req.GetLoggedInUser(r)
+	if !usecase.CanCreateBroadcast(user) {
+		req.SendSuccessResponse(w, false, nil, "only admin, gideon, or unit head can send broadcasts", http.StatusForbidden)
+		return
+	}
 	err := Broadcast.Validate()
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)

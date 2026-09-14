@@ -81,7 +81,11 @@ func UpdateOperationZone(zoneId uint, updates model.OperationalZones) (model.Ope
 func DeleteOperationZone(zoneId uint) error {
 	db := database.GetDB()
 	var zone model.OperationalZones
-	if err := db.First(&zone, zoneId).Error; err != nil {
+	// Preload needed so zone.Creator is populated for the audit log call
+	// below — First alone leaves belongs-to associations nil, which
+	// previously caused a nil-pointer panic on *zone.Creator right after
+	// the row was already deleted.
+	if err := db.Preload(clause.Associations).First(&zone, zoneId).Error; err != nil {
 		return exception.HandleDBError(err)
 	}
 
@@ -185,7 +189,9 @@ func UpdateOperation(operationId uint, updates model.Operations) (model.Operatio
 func DeleteOperation(operationId uint) error {
 	db := database.GetDB()
 	var operation model.Operations
-	if err := db.First(&operation, operationId).Error; err != nil {
+	// Preload needed so operation.Creator is populated for the audit log
+	// call below — see the identical fix in DeleteOperationZone.
+	if err := db.Preload(clause.Associations).First(&operation, operationId).Error; err != nil {
 		return exception.HandleDBError(err)
 	}
 

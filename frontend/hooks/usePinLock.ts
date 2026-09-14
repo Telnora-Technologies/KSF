@@ -1,13 +1,21 @@
 import { useEffect, useRef } from 'react'
 import { AppState, AppStateStatus } from 'react-native'
 import { router } from 'expo-router'
-import * as SecureStore from 'expo-secure-store'
+import { useSelector } from 'react-redux'
+import { RootState } from '../src/state/store'
+import { isPinEnabled, getUserPin } from '../src/utils/pinStorage'
 
 export function usePinLock() {
+  const { user } = useSelector((state: RootState) => state.auth)
   const appState = useRef(AppState.currentState)
   const lockTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const backgroundTimeRef = useRef<number | null>(null)
   const isLockedRef = useRef(false)
+  // Kept current via a ref (rather than an effect dependency) so the
+  // AppState subscription below doesn't need to re-subscribe every time the
+  // logged-in user changes.
+  const userIdRef = useRef(user?.id)
+  userIdRef.current = user?.id
 
   useEffect(() => {
     const handleAppStateChange = async (nextAppState: AppStateStatus) => {
@@ -38,9 +46,10 @@ export function usePinLock() {
           
           // Lock if app was in background for more than 1 second
           if (timeInBackground > 1000) {
-            const pinEnabled = await SecureStore.getItemAsync('pin_enabled')
-            const hasPin = await SecureStore.getItemAsync('user_pin')
-            
+            const userId = userIdRef.current
+            const pinEnabled = userId ? await isPinEnabled(userId) : null
+            const hasPin = userId ? await getUserPin(userId) : null
+
             if (pinEnabled === 'true' && hasPin) {
               await lockApp()
             }
@@ -70,8 +79,9 @@ export function usePinLock() {
         return
       }
 
-      const pinEnabled = await SecureStore.getItemAsync('pin_enabled')
-      const hasPin = await SecureStore.getItemAsync('user_pin')
+      const userId = userIdRef.current
+      const pinEnabled = userId ? await isPinEnabled(userId) : null
+      const hasPin = userId ? await getUserPin(userId) : null
 
       if (pinEnabled === 'true' && hasPin) {
         console.log('Locking app - navigating to PIN entry')

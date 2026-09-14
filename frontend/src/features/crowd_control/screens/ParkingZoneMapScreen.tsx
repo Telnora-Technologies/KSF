@@ -8,7 +8,9 @@ import {
   ScrollView,
   Image,
   ActivityIndicator,
-  Alert
+  Alert,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
@@ -80,6 +82,10 @@ const ParkingZoneMapScreen = () => {
     const { user } = useSelector((state: RootState) => state.auth);
     const [selectedZoneId, setSelectedZoneId] = useState<number | null>(null);
     const [actionLoading, setActionLoading] = useState<string | null>(null);
+    // Alert.prompt is iOS-only and throws on Android — a custom modal works
+    // on both platforms.
+    const [capacityModalVisible, setCapacityModalVisible] = useState(false);
+    const [capacityInput, setCapacityInput] = useState('');
     
     const { data: parkingZonesData, isLoading: isLoadingZones, refetch: refetchZones } = useGetParkingZonesQuery();
     const { data: vehiclesData, isLoading: isLoadingVehicles } = useGetVehiclesQuery();
@@ -175,22 +181,34 @@ const ParkingZoneMapScreen = () => {
                     Alert.alert('Generate QR', 'QR code generation feature coming soon');
                     break;
                 case 'capacity':
-                    Alert.prompt('Update Capacity', 'Enter new capacity:', [
-                        { text: 'Cancel', style: 'cancel' },
-                        { text: 'Update', onPress: async (value) => {
-                            const newCapacity = parseInt(value || '0', 10);
-                            if (newCapacity > 0) {
-                                await updateParkingZoneCapacity({ zoneId, payload: { capacity: newCapacity } }).unwrap();
-                                Alert.alert('Success', 'Capacity updated');
-                                refetchZones();
-                            }
-                        }}
-                    ], 'plain-text', '', 'number-pad');
-                    break;
+                    setCapacityInput('');
+                    setCapacityModalVisible(true);
+                    setActionLoading(null);
+                    return;
             }
             refetchZones();
         } catch (err: any) {
             Alert.alert('Error', err?.data?.message || 'Action failed');
+        } finally {
+            setActionLoading(null);
+        }
+    };
+
+    const handleCapacitySubmit = async () => {
+        const zoneId = selectedZoneId || parkingZones[0]?.id;
+        const newCapacity = parseInt(capacityInput || '0', 10);
+        if (!zoneId || newCapacity <= 0) {
+            setCapacityModalVisible(false);
+            return;
+        }
+        setCapacityModalVisible(false);
+        setActionLoading('capacity');
+        try {
+            await updateParkingZoneCapacity({ zoneId, payload: { capacity: newCapacity } }).unwrap();
+            Alert.alert('Success', 'Capacity updated');
+            refetchZones();
+        } catch (err: any) {
+            Alert.alert('Error', err?.data?.message || 'Failed to update capacity');
         } finally {
             setActionLoading(null);
         }
@@ -255,6 +273,32 @@ const ParkingZoneMapScreen = () => {
                     </View>
                 </View>
             </ScrollView>
+
+            <Modal visible={capacityModalVisible} transparent animationType="fade" onRequestClose={() => setCapacityModalVisible(false)}>
+                <View style={styles.capacityModalOverlay}>
+                    <View style={styles.capacityModalCard}>
+                        <Text style={styles.capacityModalTitle}>Update Capacity</Text>
+                        <Text style={styles.capacityModalSubtitle}>Enter new capacity:</Text>
+                        <TextInput
+                            style={styles.capacityModalInput}
+                            value={capacityInput}
+                            onChangeText={setCapacityInput}
+                            keyboardType="number-pad"
+                            autoFocus
+                            placeholder="0"
+                            placeholderTextColor={theme.colors.textSecondary}
+                        />
+                        <View style={styles.capacityModalActions}>
+                            <TouchableOpacity style={styles.capacityModalCancelBtn} onPress={() => setCapacityModalVisible(false)}>
+                                <Text style={styles.capacityModalCancelText}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.capacityModalUpdateBtn} onPress={handleCapacitySubmit}>
+                                <Text style={styles.capacityModalUpdateText}>Update</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 };
@@ -292,6 +336,16 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   zoneActionsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   zoneActionCard: { width: '48%', borderRadius: 12, padding: 20, alignItems: 'center', marginBottom: 12, gap: 8 },
   zoneActionText: { fontSize: 14, fontWeight: 'bold' },
+  capacityModalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  capacityModalCard: { width: '100%', backgroundColor: theme.colors.card, borderRadius: 16, padding: 20 },
+  capacityModalTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.text, marginBottom: 4 },
+  capacityModalSubtitle: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 12 },
+  capacityModalInput: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, padding: 12, fontSize: 16, color: theme.colors.text, marginBottom: 16 },
+  capacityModalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12 },
+  capacityModalCancelBtn: { paddingVertical: 10, paddingHorizontal: 16 },
+  capacityModalCancelText: { color: theme.colors.textSecondary, fontWeight: '600' },
+  capacityModalUpdateBtn: { backgroundColor: '#3B82F6', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
+  capacityModalUpdateText: { color: '#FFFFFF', fontWeight: '700' },
 });
 
 export default ParkingZoneMapScreen;
