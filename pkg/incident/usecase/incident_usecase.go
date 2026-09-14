@@ -338,18 +338,18 @@ func GetIncidentsByUserID(userID uint, actor userModel.Users) ([]model.Incident,
 }
 
 // authorizeCloseIncident enforces that an incident can only be closed by the
-// reporter's own Unit Head, or by Admin/Gideon/Quick Response — never by the
-// person who filed it. Originally only applied to access-control-originated
-// incidents; generalized to every report type, since "don't let someone
-// self-certify closure of their own report without another set of eyes" is
-// not an access-control-specific concern — it applies equally to a
-// surveillance, crowd-control, or traffic report, and there's no reason the
-// other eight report types should be closeable with zero oversight while
-// this one alone had a check.
+// reporter's own Unit Head, or by Admin/Gideon/Quick Response — never by
+// anyone else who filed it. Admin/Gideon/QRF bypass unconditionally,
+// including on a report they filed themselves: QRF is the org's dedicated
+// incident-response role (and Admin/Gideon are already the top of the
+// escalation chain), so the "needs a second set of eyes" rule that protects
+// everyone else's self-filed reports doesn't apply to them — requiring a
+// QRF member to find another QRF member/Gideon/Admin/their own unit head
+// just to close a report they personally filed and resolved themselves
+// (e.g. something spotted on patrol, never escalated from another unit)
+// added friction with no real oversight benefit, since QRF already has
+// full closing authority over every other unit's escalated reports.
 func authorizeCloseIncident(creatorId uint, actor userModel.Users) error {
-	if actor.ID == creatorId {
-		return fmt.Errorf("you cannot close your own report — your unit head or the team it was escalated to must close it")
-	}
 	for _, ur := range actor.Roles {
 		if ur.Role == nil {
 			continue
@@ -358,6 +358,9 @@ func authorizeCloseIncident(creatorId uint, actor userModel.Users) error {
 		case userModel.ROLE_ADMIN, userModel.ROLE_GIDEON, userModel.ROLE_QUICK_RESPONSE:
 			return nil
 		}
+	}
+	if actor.ID == creatorId {
+		return fmt.Errorf("you cannot close your own report — your unit head or the team it was escalated to must close it")
 	}
 	isHead, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(actor.ID, creatorId)
 	if err != nil {
