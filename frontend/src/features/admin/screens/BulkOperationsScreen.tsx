@@ -15,12 +15,12 @@ import { router } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { useUploadUsersCsvMutation , useGetBroadcastsQuery } from '../../../state/features/apiSlice';
+import { useUploadUsersCsvMutation, useGetBroadcastsQuery, BulkImportRowResult } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
 type AppTheme = ReturnType<typeof useAppTheme>;
 
-const TEMPLATE_COLUMNS = ['firstname', 'lastname', 'email', 'phone', 'role', 'unit', 'department', 'badge_number'];
+const TEMPLATE_COLUMNS = ['firstname', 'lastname', 'email', 'phone', 'role', 'unit'];
 
 const Header = ({ user }: { user: any }) => {
   const theme = useAppTheme();
@@ -77,6 +77,7 @@ const BulkOperationsScreen = () => {
   const [activeTab, setActiveTab] = useState('Upload');
   const [uploadUsersCsv, { isLoading: isUploadingCsv }] = useUploadUsersCsvMutation();
   const [lastUpload, setLastUpload] = useState<{ name: string; time: string } | null>(null);
+  const [lastResults, setLastResults] = useState<BulkImportRowResult[] | null>(null);
   const { token, user } = useSelector((state: RootState) => state.auth);
 
   const handleFilePick = async () => {
@@ -97,9 +98,14 @@ const BulkOperationsScreen = () => {
             type: result.assets[0].mimeType || 'text/csv',
           } as any);
           
-          await uploadUsersCsv(formData).unwrap();
+          const rows = await uploadUsersCsv(formData).unwrap();
           setLastUpload({ name: result.assets[0].name || 'file', time: new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) });
-          Alert.alert('Success', `${result.assets[0].name} has been uploaded successfully.`);
+          setLastResults(rows);
+          const successCount = rows.filter(r => r.success).length;
+          Alert.alert(
+            successCount === rows.length ? 'Success' : 'Partially Completed',
+            `${successCount} of ${rows.length} row(s) imported. See the results below for details and temporary passwords.`
+          );
         } catch (e: any) {
           Alert.alert('Upload Failed', e?.data?.message || 'Could not upload the file. Please try again.');
         }
@@ -169,20 +175,25 @@ const BulkOperationsScreen = () => {
           <Ionicons name="information-circle-outline" size={18} color={theme.colors.primary} />
           <Text style={styles.guideTitle}>Required Columns</Text>
         </View>
-        {['firstname', 'lastname', 'email', 'phone', 'role'].map(col => (
+        {['firstname', 'lastname', 'phone', 'role'].map(col => (
           <View key={col} style={styles.guideRow}>
             <View style={styles.guideDot} />
             <Text style={styles.guideCol}>{col}</Text>
             <Text style={styles.guideRequired}>required</Text>
           </View>
         ))}
-        {['unit', 'department', 'badge_number'].map(col => (
+        {['email', 'unit'].map(col => (
           <View key={col} style={styles.guideRow}>
             <View style={[styles.guideDot, { backgroundColor: theme.colors.textSecondary }]} />
             <Text style={styles.guideCol}>{col}</Text>
             <Text style={styles.guideOptional}>optional</Text>
           </View>
         ))}
+        <Text style={styles.guideNote}>
+          Each row creates a new account. Role and unit are matched by name.
+          A temporary password is generated per account and shown after upload —
+          share it with the new user securely; they should change it on first login.
+        </Text>
       </View>
 
       {/* Last Upload */}
@@ -205,6 +216,39 @@ const BulkOperationsScreen = () => {
           <Text style={styles.emptyUploadsText}>No files uploaded this session yet.</Text>
         </View>
       )}
+
+      {lastResults && lastResults.length > 0 && (
+        <>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Import Results</Text>
+          </View>
+          {lastResults.map(row => (
+            <View key={row.row} style={styles.resultRow}>
+              <View style={[styles.uploadRowIcon, { backgroundColor: row.success ? '#ECFDF5' : '#FEF2F2' }]}>
+                <Ionicons
+                  name={row.success ? 'checkmark-circle-outline' : 'close-circle-outline'}
+                  size={22}
+                  color={row.success ? '#16A34A' : '#DC2626'}
+                />
+              </View>
+              <View style={styles.uploadRowBody}>
+                <Text style={styles.uploadRowTitle} numberOfLines={1}>
+                  Row {row.row}: {row.firstname} {row.lastname}
+                </Text>
+                {row.success ? (
+                  <>
+                    <Text style={styles.uploadRowSub}>Username: {row.user_name}</Text>
+                    <Text style={styles.uploadRowSub}>Temp password: {row.temp_password}</Text>
+                    {row.warning && <Text style={styles.resultWarning}>{row.warning}</Text>}
+                  </>
+                ) : (
+                  <Text style={styles.resultError}>{row.error}</Text>
+                )}
+              </View>
+            </View>
+          ))}
+        </>
+      )}
     </>
   );
 
@@ -212,7 +256,7 @@ const BulkOperationsScreen = () => {
     <>
       <TouchableOpacity style={styles.exportLinkCard} onPress={() => router.push('/(app)/exportData' as any)} activeOpacity={0.85}>
         <View style={[styles.templateIconBg, { backgroundColor: '#3B82F620' }]}>
-          <Ionicons name="download-outline" size={20} color="#3B82F6" />
+          <Ionicons name="briefcase-outline" size={20} color="#3B82F6" />
         </View>
         <View style={styles.templateInfo}>
           <Text style={styles.templateTitle}>Export Operations Data</Text>
@@ -220,13 +264,26 @@ const BulkOperationsScreen = () => {
         </View>
         <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
       </TouchableOpacity>
-      <View style={styles.comingSoonCard}>
-        <View style={styles.comingSoonIconWrap}>
-          <Ionicons name="people-outline" size={40} color={theme.colors.primary} />
+      <TouchableOpacity style={styles.exportLinkCard} onPress={() => router.push('/(app)/exportPersonnel' as any)} activeOpacity={0.85}>
+        <View style={[styles.templateIconBg, { backgroundColor: '#10B98120' }]}>
+          <Ionicons name="people-outline" size={20} color="#10B981" />
         </View>
-        <Text style={styles.comingSoonTitle}>Personnel & Incident Export</Text>
-        <Text style={styles.comingSoonSub}>Not available yet — only operations data can be exported from this app right now.</Text>
-      </View>
+        <View style={styles.templateInfo}>
+          <Text style={styles.templateTitle}>Export Personnel Data</Text>
+          <Text style={styles.templateSub}>Filter and share a CSV of user/personnel records</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.exportLinkCard} onPress={() => router.push('/(app)/exportIncidents' as any)} activeOpacity={0.85}>
+        <View style={[styles.templateIconBg, { backgroundColor: '#EF444420' }]}>
+          <Ionicons name="warning-outline" size={20} color="#EF4444" />
+        </View>
+        <View style={styles.templateInfo}>
+          <Text style={styles.templateTitle}>Export Incident Data</Text>
+          <Text style={styles.templateSub}>Filter and share a CSV of incident records</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+      </TouchableOpacity>
     </>
   );
 
@@ -368,6 +425,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   guideCol: { flex: 1, fontSize: 13, color: theme.colors.text, fontFamily: 'monospace' },
   guideRequired: { fontSize: 11, color: '#10B981', fontWeight: '600', backgroundColor: '#10B98118', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
   guideOptional: { fontSize: 11, color: theme.colors.textSecondary, fontWeight: '600', backgroundColor: `${theme.colors.textSecondary}18`, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
+  guideNote: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 10, lineHeight: 17 },
   // Section Header
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   sectionTitle: { fontSize: 17, fontWeight: 'bold', color: theme.colors.text },
@@ -387,6 +445,15 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   statusPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
   statusPillText: { fontSize: 11, fontWeight: '700' },
   uploadRowSub: { fontSize: 12, color: theme.colors.textSecondary, marginBottom: 6 },
+  resultRow: {
+    flexDirection: 'row', alignItems: 'flex-start',
+    backgroundColor: theme.colors.card,
+    borderRadius: 12, padding: 14, marginBottom: 10,
+    borderWidth: 1, borderColor: theme.colors.border,
+    gap: 12,
+  },
+  resultWarning: { fontSize: 12, color: '#D97706', marginTop: 2 },
+  resultError: { fontSize: 12, color: '#DC2626', marginTop: 2 },
   progressTrack: { height: 5, backgroundColor: theme.colors.border, borderRadius: 3 },
   progressFill: { height: '100%', borderRadius: 3 },
   uploadRowFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 5 },

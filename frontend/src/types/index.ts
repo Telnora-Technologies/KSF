@@ -317,6 +317,7 @@ export interface AuditLog {
   action: string;
   user_id: number;
   details: string;
+  user?: Partial<User>;
 }
 
 

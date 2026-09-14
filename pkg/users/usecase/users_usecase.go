@@ -1,9 +1,15 @@
 package usecase
 
 import (
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/csv"
 	"errors"
 	"fmt"
+	"io"
 	"log"
+	"mime/multipart"
+	"strings"
 	"time"
 
 	"github.com/ksf-service/config/database"
@@ -14,6 +20,7 @@ import (
 	crypt "github.com/ksf-service/utils/encryption"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
+	"gorm.io/gorm"
 )
 
 // ErrForbidden marks an authorization failure specifically (as opposed to a
@@ -283,6 +290,173 @@ func ValidateSelfRegistrationRoles(roleIDs []uint) error {
 		}
 	}
 	return nil
+}
+
+// BulkImportRowResult reports the outcome of one CSV row during a bulk user
+// import — a bad row (unknown role, duplicate data, etc.) doesn't abort the
+// whole batch, so the caller needs a per-row result to show what succeeded.
+type BulkImportRowResult struct {
+	Row          int    `json:"row"`
+	Firstname    string `json:"firstname"`
+	Lastname     string `json:"lastname"`
+	Success      bool   `json:"success"`
+	Error        string `json:"error,omitempty"`
+	Warning      string `json:"warning,omitempty"`
+	UserId       uint   `json:"user_id,omitempty"`
+	UserName     string `json:"user_name,omitempty"`
+	TempPassword string `json:"temp_password,omitempty"`
+}
+
+// bulkImportRequiredColumns are the CSV columns BulkCreateUsersFromCSV needs
+// to create an account; "email" and "unit" are read if present but optional.
+var bulkImportRequiredColumns = []string{"firstname", "lastname", "phone", "role"}
+
+// BulkCreateUsersFromCSV creates a real login-capable account for each CSV
+// row (columns: firstname, lastname, email, phone, role, unit — role/unit
+// are matched by name, case-insensitively). There's no invite-email flow in
+// this codebase yet, so each created account's one-time temp password is
+// returned in the result for the admin to hand off; the user should change
+// it on first login.
+func BulkCreateUsersFromCSV(file multipart.File, admin userModel.Users) ([]BulkImportRowResult, error) {
+	defer file.Close()
+	reader := csv.NewReader(file)
+	headers, err := reader.Read()
+	if err != nil {
+		return nil, fmt.Errorf("failed to read CSV headers: %w", err)
+	}
+	colIndex := map[string]int{}
+	for i, h := range headers {
+		colIndex[strings.ToLower(strings.TrimSpace(h))] = i
+	}
+	for _, col := range bulkImportRequiredColumns {
+		if _, ok := colIndex[col]; !ok {
+			return nil, fmt.Errorf("missing required CSV column: %s", col)
+		}
+	}
+
+	db := database.GetDB()
+	var results []BulkImportRowResult
+	rowNum := 1 // header is row 1
+	for {
+		record, err := reader.Read()
+		if err == io.EOF {
+			break
+		}
+		rowNum++
+		if err != nil {
+			results = append(results, BulkImportRowResult{Row: rowNum, Error: fmt.Sprintf("failed to read row: %v", err)})
+			continue
+		}
+		get := func(col string) string {
+			if i, ok := colIndex[col]; ok && i < len(record) {
+				return strings.TrimSpace(record[i])
+			}
+			return ""
+		}
+		firstname, lastname := get("firstname"), get("lastname")
+		email, phone := get("email"), get("phone")
+		roleName, unitName := get("role"), get("unit")
+
+		result := BulkImportRowResult{Row: rowNum, Firstname: firstname, Lastname: lastname}
+		if firstname == "" || lastname == "" || phone == "" || roleName == "" {
+			result.Error = "firstname, lastname, phone, and role are required"
+			results = append(results, result)
+			continue
+		}
+
+		var role userModel.Roles
+		if err := db.Where("LOWER(name) = LOWER(?)", roleName).First(&role).Error; err != nil {
+			result.Error = fmt.Sprintf("unknown role: %q", roleName)
+			results = append(results, result)
+			continue
+		}
+		// Same rule AdminCreateUser enforces — a bulk import shouldn't be a
+		// side door for handing out admin/gideon to whoever runs the CSV.
+		if err := ValidatePrivilegedRoleGrant(admin, []uint{role.ID}); err != nil {
+			result.Error = err.Error()
+			results = append(results, result)
+			continue
+		}
+
+		tempPassword, err := generateTempPassword()
+		if err != nil {
+			result.Error = "failed to generate a temporary password"
+			results = append(results, result)
+			continue
+		}
+
+		newUser := userModel.Users{
+			Firstname: firstname,
+			Lastname:  lastname,
+			UserName:  generateUniqueUsername(db, firstname, lastname),
+			Password:  tempPassword,
+			Contact:   phone,
+		}
+		if email != "" {
+			newUser.Email = &email
+		}
+
+		created, err := RegisterUser(newUser, []uint{role.ID})
+		if err != nil {
+			result.Error = fmt.Sprintf("failed to create user: %v", err)
+			results = append(results, result)
+			continue
+		}
+
+		result.Success = true
+		result.UserId = created.ID
+		result.UserName = created.UserName
+		result.TempPassword = tempPassword
+
+		if unitName != "" {
+			var unit unitModel.Units
+			if err := db.Where("LOWER(name) = LOWER(?)", unitName).First(&unit).Error; err != nil {
+				result.Warning = fmt.Sprintf("user created, but unit %q was not found", unitName)
+			} else if _, err := unitsUsecase.AttachUnitsToUser(created.ID, []uint{unit.ID}, admin); err != nil {
+				result.Warning = fmt.Sprintf("user created, but could not attach to unit %q: %v", unitName, err)
+			}
+		}
+
+		results = append(results, result)
+	}
+
+	userrepo.UpdateAuditLog(admin, "bulk_import", fmt.Sprintf("Admin bulk-imported %d user row(s) from CSV", len(results)))
+	return results, nil
+}
+
+// generateUniqueUsername derives a login username from a name (firstname.lastname,
+// lowercased, non-alphanumeric characters stripped), appending a numeric
+// suffix if that name is already taken.
+func generateUniqueUsername(db *gorm.DB, firstname, lastname string) string {
+	base := strings.ToLower(firstname + "." + lastname)
+	base = strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '.' {
+			return r
+		}
+		return -1
+	}, base)
+	if base == "" {
+		base = "user"
+	}
+	candidate := base
+	for suffix := 2; ; suffix++ {
+		var count int64
+		db.Model(&userModel.Users{}).Where("user_name = ?", candidate).Count(&count)
+		if count == 0 {
+			return candidate
+		}
+		candidate = fmt.Sprintf("%s%d", base, suffix)
+	}
+}
+
+// generateTempPassword returns a random URL-safe string suitable as a
+// one-time password for a bulk-imported account.
+func generateTempPassword() (string, error) {
+	b := make([]byte, 9)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
 func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err error) {

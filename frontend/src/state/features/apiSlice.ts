@@ -110,6 +110,19 @@ import {
 
 import { logout } from './authSlice';
 
+// Bulk user import (CSV) result — one entry per row
+export interface BulkImportRowResult {
+  row: number;
+  firstname: string;
+  lastname: string;
+  success: boolean;
+  error?: string;
+  warning?: string;
+  user_id?: number;
+  user_name?: string;
+  temp_password?: string;
+}
+
 // Badge Types
 export interface Badge {
   id: number;
@@ -927,18 +940,16 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: [{ type: 'Users', id: 'LIST' }],
     }),
-    // Note: Using createVipPass from BADGES section above for VIP pass creation
-
-    uploadUsersCsv: builder.mutation<any, FormData>({
+    uploadUsersCsv: builder.mutation<BulkImportRowResult[], FormData>({
         query: (formData) => ({
-            url: 'access_control/vip-passes',
+            url: 'admin/register/bulk',
             method: 'POST',
             body: formData,
             headers: {
                 'Content-Type': 'multipart/form-data',
             },
         }),
-        invalidatesTags: ['Users'],
+        invalidatesTags: [{ type: 'Users', id: 'LIST' }],
     }),
 
     // BADGES ---
@@ -1767,6 +1778,22 @@ export const apiSlice = createApi({
       query: (userId) => `admin/audit-logs/${userId}`,
       providesTags: (result, error, userId) => [{ type: 'AuditLogs', id: userId }],
       transformResponse: (response: { success: boolean; data: AuditLog[] }) => response.data,
+    }),
+
+    // System-wide activity feed — AdminGetAuditLogsForUser above only
+    // supports looking up one user's history at a time.
+    getAllAuditLogs: builder.query<{ audits: AuditLog[]; total: number }, { page?: number; limit?: number; action?: string } | void>({
+      query: (params) => {
+        const p = params || {};
+        const qs = new URLSearchParams();
+        if (p.page) qs.set('page', String(p.page));
+        if (p.limit) qs.set('limit', String(p.limit));
+        if (p.action) qs.set('action', p.action);
+        const query = qs.toString();
+        return `admin/audit-logs${query ? `?${query}` : ''}`;
+      },
+      providesTags: [{ type: 'AuditLogs', id: 'ALL' }],
+      transformResponse: (response: { success: boolean; data: { audits: AuditLog[]; total: number } }) => response.data,
     }),
 
     // --- Traffic Control Endpoints (Updated) ---
@@ -3233,6 +3260,7 @@ export const {
   useGetAdminTrainingsQuery,
   useGetUnitTrainingsQuery,
   useGetAuditLogsQuery,
+  useGetAllAuditLogsQuery,
   // Traffic Control
  useCreateParkingZoneMutation,
   useCheckPlateQuery,
