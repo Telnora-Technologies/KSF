@@ -2759,6 +2759,17 @@ export const apiSlice = createApi({
       ],
     }),
 
+    markTransportAlertInProgress: builder.mutation<void, number>({
+      query: (alertId) => ({
+        url: `transport/alerts/${alertId}/in-progress`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, id) => [
+        { type: 'TransportAlert', id },
+        { type: 'TransportAlert', id: 'LIST' },
+      ],
+    }),
+
     escalateTransportAlert: builder.mutation<void, number>({
       query: (alertId) => ({
         url: `transport/alerts/${alertId}/escalate`,
@@ -3458,6 +3469,7 @@ export const {
   useGetTransportAlertByIdQuery,
   useCreateTransportAlertMutation,
   useResolveTransportAlertMutation,
+  useMarkTransportAlertInProgressMutation,
   useGetActiveAlertCountQuery,
   useGetTransportShiftsQuery,
   useGetTransportShiftsByProgramQuery,

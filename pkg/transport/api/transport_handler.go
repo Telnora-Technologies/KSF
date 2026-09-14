@@ -821,6 +821,24 @@ func ResolveAlertHandler(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, nil, "Alert resolved successfully", http.StatusOK)
 }
 
+// MarkAlertInProgressHandler marks an alert as in progress
+func MarkAlertInProgressHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.ParseUint(vars["id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid alert ID", http.StatusBadRequest)
+		return
+	}
+
+	user := req.GetLoggedInUser(r)
+	if err := usecase.MarkAlertInProgress(uint(id), user); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, nil, "Alert marked in progress", http.StatusOK)
+}
+
 // EscalateAlertHandler handles alert escalation
 func EscalateAlertHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)

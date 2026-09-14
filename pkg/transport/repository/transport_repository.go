@@ -683,10 +683,44 @@ func ResolveAlert(id uint, resolvedBy uint, notes string) error {
 	db := database.GetDB()
 	now := time.Now()
 	updates := map[string]interface{}{
+		"status":           model.ALERT_STATUS_RESOLVED,
 		"is_resolved":      true,
 		"resolved_at":      &now,
 		"resolved_by":      resolvedBy,
 		"resolution_notes": notes,
+	}
+	if err := db.Model(&model.TransportAlert{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// MarkAlertInProgress records that someone has started working an alert —
+// previously there was nowhere to persist this, so the "In Progress" button
+// silently called ResolveAlert instead.
+func MarkAlertInProgress(id uint, actorId uint) error {
+	db := database.GetDB()
+	now := time.Now()
+	updates := map[string]interface{}{
+		"status":         model.ALERT_STATUS_IN_PROGRESS,
+		"in_progress_at": &now,
+		"in_progress_by": actorId,
+	}
+	if err := db.Model(&model.TransportAlert{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// EscalateAlert records that an alert was escalated to the transport lead —
+// previously this state was never persisted, only logged.
+func EscalateAlert(id uint, actorId uint) error {
+	db := database.GetDB()
+	now := time.Now()
+	updates := map[string]interface{}{
+		"status":       model.ALERT_STATUS_ESCALATED,
+		"escalated_at": &now,
+		"escalated_by": actorId,
 	}
 	if err := db.Model(&model.TransportAlert{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 		return exception.HandleDBError(err)
