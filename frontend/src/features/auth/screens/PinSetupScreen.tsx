@@ -3,9 +3,11 @@ import { View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView, Dimensions
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
-import * as SecureStore from 'expo-secure-store'
+import { useSelector } from 'react-redux'
+import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { theme } from '../../../theme/theme'
+import { setUserPin, setPinEnabled } from '../../../utils/pinStorage'
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isSmallScreen = SCREEN_HEIGHT < 700;
@@ -16,6 +18,7 @@ const PIN_LENGTH = 4
 export default function PinSetupScreen() {
   const theme = useAppTheme()
   const styles = createStyles(theme)
+  const { user } = useSelector((state: RootState) => state.auth)
   const [pin, setPin] = useState('')
   const [confirmPin, setConfirmPin] = useState('')
   const [step, setStep] = useState<'create' | 'confirm'>('create')
@@ -46,8 +49,9 @@ export default function PinSetupScreen() {
     } else if (step === 'confirm' && confirmPin.length === PIN_LENGTH) {
       if (pin === confirmPin) {
         try {
-          await SecureStore.setItemAsync('user_pin', pin)
-          await SecureStore.setItemAsync('pin_enabled', 'true')
+          if (!user?.id) throw new Error('no logged-in user')
+          await setUserPin(user.id, pin)
+          await setPinEnabled(user.id, true)
           Alert.alert('Success', 'PIN has been set successfully', [
             {
               text: 'OK',
@@ -75,7 +79,7 @@ export default function PinSetupScreen() {
         {
           text: 'Skip',
           onPress: async () => {
-            await SecureStore.setItemAsync('pin_enabled', 'false')
+            if (user?.id) await setPinEnabled(user.id, false)
             router.replace('/(app)/dashboard')
           },
         },

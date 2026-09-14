@@ -2,10 +2,12 @@ package usecase
 
 import (
 	"fmt"
+	"log"
 	"time"
 
 	performanceModel "github.com/ksf-service/pkg/performance/model"
 	performanceRepo "github.com/ksf-service/pkg/performance/repository"
+	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 )
 
@@ -95,12 +97,17 @@ func AuthorizePerformanceAccess(viewer userModel.Users, targetUnitID uint) bool 
 		}
 	}
 
-	// Unit heads can view their own unit's performance
+	// Unit heads can view their own unit's performance only — previously
+	// this granted access to any unit's data regardless of who actually
+	// headed it.
 	for _, userRole := range viewer.Roles {
 		if userRole.Role != nil && userRole.Role.Name == userModel.ROLE_UNIT_HEAD {
-			// Check if they are head of the target unit
-			// This would require checking the unit_head_id in the Units table
-			return true
+			isHead, err := unitsUsecase.IsUnitHeadOf(viewer.ID, targetUnitID)
+			if err != nil {
+				log.Println("error checking unit headship for performance access:", err)
+				return false
+			}
+			return isHead
 		}
 	}
 

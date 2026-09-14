@@ -123,6 +123,20 @@ func AssignShiftToPersonnel(shiftId uint, userId uint, actor userModel.Users) (m
 	if err != nil {
 		return model.Shift{}, err
 	}
+
+	// Same overlap check CreateShift performs — without it, reassigning a
+	// shift could silently double-book someone who already has a shift in
+	// the same window.
+	conflicts, err := CheckConflicts(userId, shift.StartTime, shift.EndTime)
+	if err != nil {
+		return model.Shift{}, err
+	}
+	for _, c := range conflicts {
+		if c.ID != shift.ID {
+			return model.Shift{}, fmt.Errorf("personnel already has an overlapping shift")
+		}
+	}
+
 	// Attach assigned personnel
 	shift.AssignedPersonnelId = &us.ID
 	shift.AssignedPersonnel = &us

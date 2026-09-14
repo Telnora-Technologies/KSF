@@ -17,7 +17,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
-import * as SecureStore from 'expo-secure-store'
 import * as ImagePicker from 'expo-image-picker'
 
 import { useSelector, useDispatch } from 'react-redux'
@@ -26,6 +25,7 @@ import { logout } from '../../../state/features/authSlice'
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 import { useUpdateUserPhotoMutation, useChangePasswordMutation } from '../../../state/features/apiSlice';
+import { isPinEnabled as getIsPinEnabled, deleteUserPin, deletePinEnabled } from '../../../utils/pinStorage';
 
 export default function SettingsScreen() {
   const theme = useAppTheme();
@@ -47,7 +47,8 @@ export default function SettingsScreen() {
 
   const loadPinStatus = async () => {
     try {
-      const enabled = await SecureStore.getItemAsync('pin_enabled')
+      if (!user?.id) return
+      const enabled = await getIsPinEnabled(user.id)
       setPinEnabled(enabled === 'true')
     } catch (error) {
       console.error('Failed to load PIN status:', error)
@@ -72,8 +73,10 @@ export default function SettingsScreen() {
             style: 'destructive',
             onPress: async () => {
               try {
-                await SecureStore.deleteItemAsync('user_pin')
-                await SecureStore.deleteItemAsync('pin_enabled')
+                if (user?.id) {
+                  await deleteUserPin(user.id)
+                  await deletePinEnabled(user.id)
+                }
                 setPinEnabled(false)
                 Alert.alert('Success', 'PIN lock has been disabled.')
               } catch (error) {

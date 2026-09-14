@@ -828,6 +828,20 @@ func GetReturnTransportByRoute(routeID uint) (*model.ReturnTransport, error) {
 	return &data, nil
 }
 
+// GetReturnTransportByID retrieves return transport data by its own primary
+// key — distinct from GetReturnTransportByRoute, which looks up by route_id.
+func GetReturnTransportByID(id uint) (*model.ReturnTransport, error) {
+	db := database.GetDB()
+	var data model.ReturnTransport
+	if err := db.Preload(clause.Associations).First(&data, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, exception.HandleDBError(err)
+	}
+	return &data, nil
+}
+
 // AssignReturnVehicle assigns a vehicle for return transport
 func AssignReturnVehicle(assignment *model.ReturnVehicleAssignment) error {
 	db := database.GetDB()

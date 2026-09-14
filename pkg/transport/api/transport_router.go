@@ -127,7 +127,7 @@ func Router(router *mux.Router) {
 	// Resolve alert - requires transport lead role
 	alertsRoute.HandleFunc("/{id:[0-9]+}/resolve", AuthMiddlewareTransportLead(ResolveAlertHandler)).Methods("PUT")
 	// Escalate alert - requires coordinator or dispatcher
-	alertsRoute.HandleFunc("/{id:[0-9]+}/escalate", AuthMiddlewareTransportLeadOrOps(EscalateAlertHandler)).Methods("POST")
+	alertsRoute.HandleFunc("/{id:[0-9]+}/escalate", AuthMiddlewareCoordinatorOrDispatcher(EscalateAlertHandler)).Methods("POST")
 	// Get active alert count
 	alertsRoute.HandleFunc("/program/{program_id:[0-9]+}/active-count", GetActiveAlertCountHandler).Methods("GET")
 
@@ -349,6 +349,31 @@ func AuthMiddlewareDispatcher(handler http.HandlerFunc) http.HandlerFunc {
 		}
 
 		req.SendSuccessResponse(w, false, nil, "Unauthorized - Dispatcher access required", http.StatusForbidden)
+	}
+}
+
+// AuthMiddlewareCoordinatorOrDispatcher wraps a handler for actions any
+// coordinator or dispatcher should be able to perform (e.g. escalating an
+// alert) — unlike AuthMiddlewareTransportLeadOrOps, this doesn't restrict
+// dispatcher access to /status paths, and it actually checks the
+// coordinator role instead of never checking it at all.
+func AuthMiddlewareCoordinatorOrDispatcher(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user := req.GetLoggedInUser(r)
+
+		if isTransportLead(user) {
+			handler(w, r)
+			return
+		}
+
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_TRANSPORT_COORDINATOR || role.Role.Name == userModel.ROLE_TRANSPORT_DISPATCHER) {
+				handler(w, r)
+				return
+			}
+		}
+
+		req.SendSuccessResponse(w, false, nil, "Unauthorized - Coordinator or Dispatcher access required", http.StatusForbidden)
 	}
 }
 

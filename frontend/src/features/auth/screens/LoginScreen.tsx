@@ -15,7 +15,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import { apiLogin } from '../../../api';
 import { useGetLockdownStatusQuery } from '../../../state/features/apiSlice';
 import { loginSuccess } from '../../../state/features/authSlice';
-import * as SecureStore from 'expo-secure-store';
+import { isPinEnabled, getUserPin } from '../../../utils/pinStorage';
 
 type AppTheme = ReturnType<typeof useAppTheme>;
 
@@ -103,10 +103,12 @@ const LoginScreen = () => {
     setLoading(true);
     try {
       const response = await apiLogin(username, password);
-      
-      // Check if PIN is already set up
-      const pinEnabled = await SecureStore.getItemAsync('pin_enabled');
-      const hasPin = await SecureStore.getItemAsync('user_pin');
+      const userId = response.user?.id;
+
+      // Check if PIN is already set up — scoped to this specific account so
+      // a shared device doesn't carry one user's PIN into another's session.
+      const pinEnabled = userId ? await isPinEnabled(userId) : null;
+      const hasPin = userId ? await getUserPin(userId) : null;
       
       // Check lockdown status
       const isLockdown = lockdownData?.lockdown || false;

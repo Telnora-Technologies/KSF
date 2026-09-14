@@ -17,6 +17,22 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// CanCreateBroadcast reports whether user is allowed to send a broadcast at
+// all — the route itself only required generic authentication, so any
+// authenticated user (regardless of role) could previously reach
+// resolveRecipientUserIds' "everyone" or "every admin/gideon" paths.
+func CanCreateBroadcast(user userModel.Users) bool {
+	for _, r := range user.Roles {
+		if r.Role == nil {
+			continue
+		}
+		if r.Role.Name == userModel.ROLE_ADMIN || r.Role.Name == userModel.ROLE_GIDEON || r.Role.Name == userModel.ROLE_UNIT_HEAD {
+			return true
+		}
+	}
+	return false
+}
+
 // isUnitHeadOnly reports whether user holds the Unit Head role and neither
 // Admin nor Gideon — those two broadcast across all units, so only a "plain"
 // Unit Head needs their broadcast targets scoped to units they actually head.
