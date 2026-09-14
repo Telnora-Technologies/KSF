@@ -261,6 +261,93 @@ func AuthMiddlewareAdminOrAccessControl(next http.Handler) http.Handler {
 	})
 }
 
+// AuthMiddlewareAdminOrGideonOrAccessControl gates Access Control's
+// sensitive reads (VIP visit history, badge/vehicle activity logs,
+// expired-list/by-number lookups) — these were reachable by any of the 10
+// roles under plain AuthMiddleware, letting e.g. a Crowd Control officer
+// pull a VIP member's full visit history or org-wide badge scan logs, data
+// with no connection to their own role's domain.
+func AuthMiddlewareAdminOrGideonOrAccessControl(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _, err := fetchUserFromToken(r)
+		if err != nil {
+			log.Println("error fetching user from token:", err)
+			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		err = user.GetRoles()
+		if err != nil {
+			log.Println("error getting user roles", err)
+			SendSuccessResponse(w, false, nil, "Invalid user", 405)
+			return
+		}
+		if len(user.Roles) == 0 {
+			log.Println("user does not have required role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+		isAuthorized := false
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON || role.Role.Name == userModel.ROLE_ACCESS_CONTROL) {
+				isAuthorized = true
+				break
+			}
+		}
+		if !isAuthorized {
+			log.Println("user does not have admin, gideon, or access_control role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, withLoggedInUser(r, user))
+	})
+}
+
+// AuthMiddlewareAdminOrGideonOrAccessControlOrMonitoring gates Access
+// Control's overview reads (the plain badge/pass/member/vehicle lists) —
+// broader than the sensitive-detail gate above, because Monitoring &
+// Evaluation's and Surveillance's entire operational purpose is org-wide
+// oversight (the same reasoning already applied to geofencing reads in this
+// codebase), and Surveillance's dashboard already has a real, working
+// dependency on the badge list. Every other field role (Crowd Control,
+// Traffic Unit, Quick Response) has no demonstrated need for this data and
+// is not included.
+func AuthMiddlewareAdminOrGideonOrAccessControlOrMonitoring(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _, err := fetchUserFromToken(r)
+		if err != nil {
+			log.Println("error fetching user from token:", err)
+			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		err = user.GetRoles()
+		if err != nil {
+			log.Println("error getting user roles", err)
+			SendSuccessResponse(w, false, nil, "Invalid user", 405)
+			return
+		}
+		if len(user.Roles) == 0 {
+			log.Println("user does not have required role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+		isAuthorized := false
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON || role.Role.Name == userModel.ROLE_ACCESS_CONTROL || role.Role.Name == userModel.ROLE_SURVEILLANCE || role.Role.Name == userModel.ROLE_MONITORING) {
+				isAuthorized = true
+				break
+			}
+		}
+		if !isAuthorized {
+			log.Println("user does not have admin, gideon, access_control, surveillance, or monitoring role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, withLoggedInUser(r, user))
+	})
+}
+
 // AuthMiddlewareAdminOrTrafficUnitOrAccessControl gates the parking
 // package's mutation routes — that package previously used plain
 // AuthMiddleware for everything, letting any authenticated user of any role
