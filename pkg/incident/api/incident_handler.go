@@ -186,7 +186,7 @@ func MarkEnRoute(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
 		return
 	}
-	inc, err := usecase.MarkEnRoute(uint(intID))
+	inc, err := usecase.MarkEnRoute(uint(intID), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -201,7 +201,7 @@ func MarkOnScene(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
 		return
 	}
-	inc, err := usecase.MarkOnScene(uint(intID))
+	inc, err := usecase.MarkOnScene(uint(intID), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -242,7 +242,7 @@ func AddIncidentNote(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
 		return
 	}
-	inc, err := usecase.AddIncidentNote(uint(intID), reqBody.Note)
+	inc, err := usecase.AddIncidentNote(uint(intID), reqBody.Note, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -262,7 +262,7 @@ func AttachIncidentMedia(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
 		return
 	}
-	inc, err := usecase.AttachMediaToIncident(uint(intID), reqBody.MediaBase64, reqBody.MediaType)
+	inc, err := usecase.AttachMediaToIncident(uint(intID), reqBody.MediaBase64, reqBody.MediaType, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
