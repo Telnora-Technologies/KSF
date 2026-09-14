@@ -16,7 +16,7 @@ import {
   useEscalateTransportAlertMutation,
   useGetTransportAlertsQuery,
   useGetTransportProgramsQuery,
-  useResolveTransportAlertMutation,
+  useMarkTransportAlertInProgressMutation,
 } from '../../../state/features/apiSlice'
 import { RootState } from '../../../state/store'
 import type { TransportAlert } from '../../../types'
@@ -62,7 +62,7 @@ const AlertsTasksScreen = () => {
     { skip: !activeProgram }
   )
 
-  const [resolveAlert] = useResolveTransportAlertMutation()
+  const [markInProgress] = useMarkTransportAlertInProgressMutation()
   const [escalateAlert] = useEscalateTransportAlertMutation()
 
   const onRefresh = useCallback(async () => {
@@ -81,15 +81,15 @@ const AlertsTasksScreen = () => {
     [alerts]
   )
 
-  const handleResolve = useCallback(
-    async (alertId: number, note: string) => {
+  const handleMarkInProgress = useCallback(
+    async (alertId: number) => {
       try {
-        await resolveAlert({ alertId, payload: { resolution_notes: note } }).unwrap()
+        await markInProgress(alertId).unwrap()
       } catch (error) {
-        console.error('Failed to resolve alert:', error)
+        console.error('Failed to mark alert in progress:', error)
       }
     },
-    [resolveAlert]
+    [markInProgress]
   )
 
   const handleEscalate = useCallback(
@@ -140,7 +140,7 @@ const AlertsTasksScreen = () => {
 
         <View style={styles.commandSummary}>
           <Text style={styles.commandSummaryTitle}>
-            {visibleAlerts.length} Alerts ({visibleAlerts.filter((alert) => alert.is_resolved).length} Escalated)
+            {visibleAlerts.length} Alerts ({visibleAlerts.filter((alert) => alert.status === 'escalated').length} Escalated)
           </Text>
           <Text style={styles.commandSummaryMeta}>Updated {formatTimeAgo(visibleAlerts[0]?.updated_at || visibleAlerts[0]?.created_at)}</Text>
         </View>
@@ -148,10 +148,12 @@ const AlertsTasksScreen = () => {
         <View style={styles.commandList}>
           {visibleAlerts.map((alert) => {
             const statusLabel =
-              severityRank(alert) === 0 ? 'ESCALATED' : alert.is_resolved ? 'IN PROGRESS' : 'NEW'
+              alert.status === 'escalated' ? 'ESCALATED' :
+              alert.status === 'in_progress' ? 'IN PROGRESS' :
+              alert.status === 'resolved' ? 'RESOLVED' : 'NEW'
             const statusStyle =
-              severityRank(alert) === 0 ? styles.escalatedStatus :
-              alert.is_resolved ? styles.progressStatus :
+              alert.status === 'escalated' ? styles.escalatedStatus :
+              alert.status === 'in_progress' ? styles.progressStatus :
               styles.newStatus
 
             return (
@@ -255,7 +257,7 @@ const AlertsTasksScreen = () => {
                   <View style={styles.actionRow}>
                     <TouchableOpacity
                       style={[styles.actionButton, styles.progressButton]}
-                      onPress={() => handleResolve(alert.id, 'Moved to in progress from dispatcher alerts screen')}
+                      onPress={() => handleMarkInProgress(alert.id)}
                     >
                       <Text style={styles.actionButtonText}>In Progress</Text>
                     </TouchableOpacity>

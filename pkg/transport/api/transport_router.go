@@ -130,6 +130,9 @@ func Router(router *mux.Router) {
 	alertsRoute.HandleFunc("/{id:[0-9]+}", GetAlertHandler).Methods("GET")
 	// Resolve alert - requires transport lead role
 	alertsRoute.HandleFunc("/{id:[0-9]+}/resolve", AuthMiddlewareTransportLead(ResolveAlertHandler)).Methods("PUT")
+	// Mark alert in progress - the dispatcher dashboard's own action, distinct
+	// from resolving it
+	alertsRoute.HandleFunc("/{id:[0-9]+}/in-progress", AuthMiddlewareDispatcher(MarkAlertInProgressHandler)).Methods("POST")
 	// Escalate alert - requires coordinator or dispatcher
 	alertsRoute.HandleFunc("/{id:[0-9]+}/escalate", AuthMiddlewareCoordinatorOrDispatcher(EscalateAlertHandler)).Methods("POST")
 	// Get active alert count

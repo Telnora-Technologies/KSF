@@ -889,6 +889,8 @@ export interface SubmitCoordinatorDataPayload {
   longitude?: number;
 }
 
+export type TransportAlertStatus = 'open' | 'in_progress' | 'escalated' | 'resolved';
+
 export interface TransportAlert {
   id: number;
   type: AlertType;
@@ -898,6 +900,9 @@ export interface TransportAlert {
   route_id?: number;
   vehicle_id?: number;
   program_id?: number;
+  status: TransportAlertStatus;
+  in_progress_at?: string;
+  escalated_at?: string;
   is_resolved: boolean;
   resolution_notes?: string;
   resolved_at?: string;

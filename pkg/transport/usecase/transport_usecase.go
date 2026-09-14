@@ -923,10 +923,36 @@ func EscalateAlert(id uint, user userModel.Users) error {
 		return fmt.Errorf("cannot escalate a resolved alert")
 	}
 
-	// Update alert status to escalated in a real app
-	// For now, just log the escalation
+	if err := repository.EscalateAlert(id, user.ID); err != nil {
+		return err
+	}
+
 	LogOperation(user.ID, "escalate_alert", "alert", id, alert.Title,
 		fmt.Sprintf("Alert escalated to lead by %s", user.UserName))
+
+	return nil
+}
+
+// MarkAlertInProgress records that someone has started working an alert,
+// distinct from resolving it — previously the frontend's "In Progress"
+// button called ResolveAlert with a canned note, silently closing the
+// alert instead of marking it in progress.
+func MarkAlertInProgress(id uint, user userModel.Users) error {
+	alert, err := repository.GetAlertByID(id)
+	if err != nil {
+		return err
+	}
+
+	if alert.IsResolved {
+		return fmt.Errorf("cannot mark a resolved alert in progress")
+	}
+
+	if err := repository.MarkAlertInProgress(id, user.ID); err != nil {
+		return err
+	}
+
+	LogOperation(user.ID, "mark_alert_in_progress", "alert", id, alert.Title,
+		fmt.Sprintf("Alert marked in progress by %s", user.UserName))
 
 	return nil
 }

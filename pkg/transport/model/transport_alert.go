@@ -28,26 +28,45 @@ const (
 	ALERT_TYPE_BREAKDOWN            AlertType = "breakdown"
 )
 
+// AlertStatus tracks an alert's real lifecycle stage — previously the only
+// persisted state was the IsResolved boolean, so "in progress" and
+// "escalated" had nowhere to actually live and were faked client-side.
+type AlertStatus string
+
+const (
+	ALERT_STATUS_OPEN        AlertStatus = "open"
+	ALERT_STATUS_IN_PROGRESS AlertStatus = "in_progress"
+	ALERT_STATUS_ESCALATED   AlertStatus = "escalated"
+	ALERT_STATUS_RESOLVED    AlertStatus = "resolved"
+)
+
 // TransportAlert represents system-generated alerts
 type TransportAlert struct {
-	ID              uint              `json:"id" gorm:"primaryKey;autoIncrement"`
-	CreatedAt       time.Time         `json:"created_at" gorm:"autoCreateTime"`
-	UpdatedAt       time.Time         `json:"updated_at" gorm:"autoUpdateTime"`
-	Type            AlertType         `json:"type" gorm:"type:enum('capacity_shortage','coordinator_inactive','vehicle_delay','route_issue','breakdown');not null"`
-	Severity        AlertSeverity     `json:"severity" gorm:"type:enum('low','medium','high','critical');not null"`
-	Title           string            `json:"title" gorm:"not null"`
-	Description     string            `json:"description" gorm:"type:text"`
-	RouteID         *uint             `json:"route_id,omitempty"`
-	Route           *TransportRoute   `gorm:"foreignKey:RouteID" json:"route,omitempty"`
-	VehicleID       *uint             `json:"vehicle_id,omitempty"`
-	Vehicle         *TransportVehicle `gorm:"foreignKey:VehicleID" json:"vehicle,omitempty"`
-	ProgramID       uint              `json:"program_id" gorm:"not null;index"`
-	Program         *TransportProgram `gorm:"foreignKey:ProgramID" json:"program,omitempty"`
-	IsResolved      bool              `json:"is_resolved" gorm:"default:false"`
-	ResolvedAt      *time.Time        `json:"resolved_at,omitempty"`
-	ResolvedBy      *uint             `json:"resolved_by,omitempty"`
-	ResolvedByUser  *userModel.Users  `gorm:"foreignKey:ResolvedBy" json:"resolved_by_user,omitempty"`
-	ResolutionNotes string            `json:"resolution_notes"`
+	ID               uint              `json:"id" gorm:"primaryKey;autoIncrement"`
+	CreatedAt        time.Time         `json:"created_at" gorm:"autoCreateTime"`
+	UpdatedAt        time.Time         `json:"updated_at" gorm:"autoUpdateTime"`
+	Type             AlertType         `json:"type" gorm:"type:enum('capacity_shortage','coordinator_inactive','vehicle_delay','route_issue','breakdown');not null"`
+	Severity         AlertSeverity     `json:"severity" gorm:"type:enum('low','medium','high','critical');not null"`
+	Title            string            `json:"title" gorm:"not null"`
+	Description      string            `json:"description" gorm:"type:text"`
+	RouteID          *uint             `json:"route_id,omitempty"`
+	Route            *TransportRoute   `gorm:"foreignKey:RouteID" json:"route,omitempty"`
+	VehicleID        *uint             `json:"vehicle_id,omitempty"`
+	Vehicle          *TransportVehicle `gorm:"foreignKey:VehicleID" json:"vehicle,omitempty"`
+	ProgramID        uint              `json:"program_id" gorm:"not null;index"`
+	Program          *TransportProgram `gorm:"foreignKey:ProgramID" json:"program,omitempty"`
+	Status           AlertStatus       `json:"status" gorm:"type:enum('open','in_progress','escalated','resolved');default:'open'"`
+	InProgressAt     *time.Time        `json:"in_progress_at,omitempty"`
+	InProgressBy     *uint             `json:"in_progress_by,omitempty"`
+	InProgressByUser *userModel.Users  `gorm:"foreignKey:InProgressBy" json:"in_progress_by_user,omitempty"`
+	EscalatedAt      *time.Time        `json:"escalated_at,omitempty"`
+	EscalatedBy      *uint             `json:"escalated_by,omitempty"`
+	EscalatedByUser  *userModel.Users  `gorm:"foreignKey:EscalatedBy" json:"escalated_by_user,omitempty"`
+	IsResolved       bool              `json:"is_resolved" gorm:"default:false"`
+	ResolvedAt       *time.Time        `json:"resolved_at,omitempty"`
+	ResolvedBy       *uint             `json:"resolved_by,omitempty"`
+	ResolvedByUser   *userModel.Users  `gorm:"foreignKey:ResolvedBy" json:"resolved_by_user,omitempty"`
+	ResolutionNotes  string            `json:"resolution_notes"`
 }
 
 // CreateAlertRequest for creating alerts
