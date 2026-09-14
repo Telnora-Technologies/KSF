@@ -596,6 +596,31 @@ func IsUserMemberOfUnitsHeadedBy(headUserId uint, targetUserId uint) (bool, erro
 	return count > 0, nil
 }
 
+// GetMemberIDsOfUnitsHeadedBy returns the user IDs of everyone in any unit
+// headUserId heads — the batch form of IsUserMemberOfUnitsHeadedBy, for
+// callers that need to scope a list query (e.g. "every shift belonging to
+// my unit's members") instead of checking one target at a time.
+func GetMemberIDsOfUnitsHeadedBy(headUserId uint) ([]uint, error) {
+	units, err := GetUnitsHeadedByUser(headUserId)
+	if err != nil {
+		return nil, err
+	}
+	if len(units) == 0 {
+		return nil, nil
+	}
+	unitIds := make([]uint, len(units))
+	for i, u := range units {
+		unitIds[i] = u.ID
+	}
+	var memberIds []uint
+	if err := database.GetDB().Model(&unitModel.UserUnits{}).
+		Where("unit_id IN ?", unitIds).
+		Pluck("user_id", &memberIds).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return memberIds, nil
+}
+
 // RemoveUnitHead removes the unit head from a unit
 func RemoveUnitHead(unitId uint, admin userModel.Users) (unitModel.Units, error) {
 	db := database.GetDB()

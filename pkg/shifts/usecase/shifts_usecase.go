@@ -136,7 +136,7 @@ func CreateShift(shift model.Shift) (model.Shift, error) {
 }
 
 // ModifyShiftTime updates the start and end time of a shift
-func ModifyShiftTime(shiftId uint, start time.Time, end time.Time) (model.Shift, error) {
+func ModifyShiftTime(shiftId uint, start time.Time, end time.Time, actor userModel.Users) (model.Shift, error) {
 	if !end.After(start) {
 		return model.Shift{}, fmt.Errorf("end_time must be after start_time")
 	}
@@ -144,6 +144,17 @@ func ModifyShiftTime(shiftId uint, start time.Time, end time.Time) (model.Shift,
 	var shift model.Shift
 	if err := db.Preload(clause.Associations).First(&shift, shiftId).Error; err != nil {
 		return model.Shift{}, exception.HandleDBError(err)
+	}
+	// Same missing scoping gap AddSpecialDutyTag/CompleteShift were fixed
+	// for (round-11) — this endpoint shares their AuthMiddlewareAdminOrGideonOrUnitHead
+	// role gate but never got the follow-up fix, so a Unit Head could retime
+	// any shift in the system, not just their own unit's.
+	scopeTarget := shift.CreatorId
+	if shift.AssignedPersonnelId != nil {
+		scopeTarget = *shift.AssignedPersonnelId
+	}
+	if err := validateAssigneeInScope(actor, scopeTarget); err != nil {
+		return model.Shift{}, err
 	}
 
 	if shift.AssignedPersonnelId != nil {
@@ -518,38 +529,89 @@ func GetOnDutyPersonnel(unit string) ([]model.Shift, error) {
 	return shifts, nil
 }
 
-// DeleteShift removes a shift from the database
-func DeleteShift(shiftId uint) error {
+// scopeTargetOf returns the user ID a shift is scoped by for Unit Head
+// authorization purposes — its assignee, or its creator when unassigned.
+func scopeTargetOf(shift model.Shift) uint {
+	if shift.AssignedPersonnelId != nil {
+		return *shift.AssignedPersonnelId
+	}
+	return shift.CreatorId
+}
+
+// DeleteShift removes a shift from the database. Same missing scoping gap
+// as ModifyShiftTime — a Unit Head could otherwise delete any shift in the
+// system, not just their own unit's.
+func DeleteShift(shiftId uint, actor userModel.Users) error {
 	db := database.GetDB()
+	var shift model.Shift
+	if err := db.First(&shift, shiftId).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	if err := validateAssigneeInScope(actor, scopeTargetOf(shift)); err != nil {
+		return err
+	}
 	if err := db.Delete(&model.Shift{}, shiftId).Error; err != nil {
 		return exception.HandleDBError(err)
 	}
 	return nil
 }
 
-// BatchDeleteShifts deletes multiple shifts by ID
-func BatchDeleteShifts(ids []uint) error {
+// BatchDeleteShifts deletes multiple shifts by ID. Validates every shift is
+// in the actor's scope before deleting any — a batch straddling the actor's
+// unit and someone else's fails closed rather than silently deleting only
+// the in-scope subset.
+func BatchDeleteShifts(ids []uint, actor userModel.Users) error {
 	db := database.GetDB()
+	var shifts []model.Shift
+	if err := db.Find(&shifts, ids).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	for _, shift := range shifts {
+		if err := validateAssigneeInScope(actor, scopeTargetOf(shift)); err != nil {
+			return err
+		}
+	}
 	if err := db.Delete(&model.Shift{}, ids).Error; err != nil {
 		return exception.HandleDBError(err)
 	}
 	return nil
 }
 
-// BatchCompleteShifts marks multiple shifts as completed
-func BatchCompleteShifts(ids []uint) error {
+// BatchCompleteShifts marks multiple shifts as completed. Same fail-closed
+// scoping as BatchDeleteShifts.
+func BatchCompleteShifts(ids []uint, actor userModel.Users) error {
 	db := database.GetDB()
+	var shifts []model.Shift
+	if err := db.Find(&shifts, ids).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	for _, shift := range shifts {
+		if err := validateAssigneeInScope(actor, scopeTargetOf(shift)); err != nil {
+			return err
+		}
+	}
 	if err := db.Model(&model.Shift{}).Where("id IN ?", ids).Update("status", "Completed").Error; err != nil {
 		return exception.HandleDBError(err)
 	}
 	return nil
 }
 
-// GetAllShifts returns all shifts in the system
-func GetAllShifts() ([]model.Shift, error) {
+// GetAllShifts returns every shift Admin/Gideon can see, or every shift
+// belonging to a Unit Head's own unit(s) — previously unscoped, so a Unit
+// Head saw and could act on the entire org's shift list.
+func GetAllShifts(actor userModel.Users) ([]model.Shift, error) {
 	db := database.GetDB()
 	var shifts []model.Shift
-	err := db.Preload(clause.Associations).Find(&shifts).Error
+	q := db.Preload(clause.Associations)
+	if !isAdminOrGideon(actor) {
+		memberIds, err := unitsUsecase.GetMemberIDsOfUnitsHeadedBy(actor.ID)
+		if err != nil {
+			return nil, err
+		}
+		scopeIds := append(memberIds, actor.ID)
+		q = q.Where("assigned_personnel_id IN ? OR (assigned_personnel_id IS NULL AND creator_id IN ?)", scopeIds, scopeIds)
+	}
+	err := q.Find(&shifts).Error
 	if err != nil {
 		return nil, exception.HandleDBError(err)
 	}

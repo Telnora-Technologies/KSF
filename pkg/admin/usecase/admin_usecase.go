@@ -87,10 +87,19 @@ func CreateOtherUser(otherUser userModel.OtherUsers, user userModel.Users) (pers
 	otherUser.Photo = ""
 	save := db.Save(&otherUser)
 	if photo != "" {
+		// Was reading otherUser.Photo here — the struct field cleared to ""
+		// two lines above — instead of the captured photo variable, so
+		// ParseBase64Image always got an empty string and the upload
+		// silently never ran. Also now closes over just the ID instead of
+		// the shared otherUser struct (mirrors AttachMediaToIncident's
+		// fix): fetches its own local copy before saving, so it can't race
+		// the caller reading/returning the same struct concurrently.
+		otherUserID := otherUser.ID
 		go func() {
-			data, contentType, err := misc.ParseBase64Image(otherUser.Photo)
+			data, contentType, err := misc.ParseBase64Image(photo)
 			if err != nil {
 				log.Println("Error parsing base64 image:", err)
+				return
 			}
 			link, err := misc.UploadItemToS3(data, contentType)
 			if err != nil {
@@ -99,11 +108,14 @@ func CreateOtherUser(otherUser userModel.OtherUsers, user userModel.Users) (pers
 			}
 			log.Println("Image uploaded successfully:", link)
 
-			otherUser.Photo = link
-			save := db.Save(&otherUser)
-			if save.Error != nil {
-				log.Println("Error saving user:", save.Error)
+			var dbUser userModel.OtherUsers
+			if err := db.First(&dbUser, otherUserID).Error; err != nil {
+				log.Println("Error loading other-user before saving photo:", err)
 				return
+			}
+			dbUser.Photo = link
+			if err := db.Save(&dbUser).Error; err != nil {
+				log.Println("Error saving user:", err)
 			}
 		}()
 	}
