@@ -27,12 +27,60 @@ import {
   useUnflagVipMemberMutation,
   useCheckInVipMemberMutation,
   useCheckOutVipMemberMutation,
+  useGetVipVisitHistoryQuery,
 } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import type { AppTheme } from '../../../theme/theme'
 import type { VipMember } from '../../../state/features/apiSlice'
 
 type TabType = 'list' | 'add'
+
+// The accountability log for a VIP's arrivals/departures — the backend
+// tracked this (GetVipVisitHistory) but no screen ever surfaced it.
+const VisitHistoryModal = ({ member, onClose, styles, theme }: { member: VipMember | null; onClose: () => void; styles: any; theme: AppTheme }) => {
+  const { data: visits, isLoading } = useGetVipVisitHistoryQuery(member?.id ?? 0, { skip: !member })
+  return (
+    <Modal visible={!!member} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.modalOverlay}>
+        <View style={[styles.modalContent, { maxHeight: '75%' }]}>
+          <View style={styles.historyModalHeader}>
+            <View>
+              <Text style={styles.modalTitle}>Visit History</Text>
+              <Text style={styles.modalSubtitle}>{member?.first_name} {member?.last_name}</Text>
+            </View>
+            <TouchableOpacity onPress={onClose}><Ionicons name="close" size={24} color={theme.colors.text} /></TouchableOpacity>
+          </View>
+          {isLoading ? (
+            <ActivityIndicator color={theme.colors.primary} style={{ padding: 24 }} />
+          ) : (
+            <ScrollView contentContainerStyle={{ paddingBottom: 12 }}>
+              {(visits ?? []).length === 0 ? (
+                <Text style={styles.modalSubtitle}>No visits recorded yet.</Text>
+              ) : (
+                (visits ?? []).map((visit) => (
+                  <View key={visit.id} style={styles.visitRow}>
+                    <Ionicons name="log-in-outline" size={16} color={theme.colors.success} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.visitLine}>
+                        Checked in {new Date(visit.check_in_time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                        {visit.checked_in_by ? ` by ${visit.checked_in_by.firstname} ${visit.checked_in_by.lastname}` : ''}
+                      </Text>
+                      <Text style={styles.visitLine}>
+                        {visit.check_out_time
+                          ? `Checked out ${new Date(visit.check_out_time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}${visit.checked_out_by ? ` by ${visit.checked_out_by.firstname} ${visit.checked_out_by.lastname}` : ''}`
+                          : 'Still on premises'}
+                      </Text>
+                    </View>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+          )}
+        </View>
+      </View>
+    </Modal>
+  )
+}
 
 // Simple VIP directory: register a VIP once, then check them in when they
 // arrive and check them out when they leave — no pass numbers, no expiry,
@@ -65,6 +113,7 @@ const BadgePassScreen = () => {
   const [editingMember, setEditingMember] = useState<VipMember | null>(null)
   const [flagTarget, setFlagTarget] = useState<VipMember | null>(null)
   const [flagReason, setFlagReason] = useState('')
+  const [historyTarget, setHistoryTarget] = useState<VipMember | null>(null)
 
   const [createVipMember, { isLoading: isCreating }] = useCreateVipMemberMutation()
   const [updateVipMember, { isLoading: isUpdating }] = useUpdateVipMemberMutation()
@@ -380,6 +429,9 @@ const BadgePassScreen = () => {
                     <Text style={styles.checkInBtnText}>Check In</Text>
                   </TouchableOpacity>
                 )}
+                <TouchableOpacity style={styles.actionBtn} onPress={() => setHistoryTarget(member)}>
+                  <Ionicons name="time-outline" size={20} color={theme.colors.textSecondary} />
+                </TouchableOpacity>
                 <TouchableOpacity style={styles.actionBtn} onPress={() => startEdit(member)}>
                   <Ionicons name="create-outline" size={20} color={theme.colors.primary} />
                 </TouchableOpacity>
@@ -481,6 +533,8 @@ const BadgePassScreen = () => {
           </View>
         </View>
       </Modal>
+
+      <VisitHistoryModal member={historyTarget} onClose={() => setHistoryTarget(null)} styles={styles} theme={theme} />
     </SafeAreaView>
   )
 }
@@ -559,6 +613,9 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   modalContent: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 20 },
   modalTitle: { fontSize: 17, fontWeight: 'bold', color: theme.colors.text, marginBottom: 6 },
   modalSubtitle: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 14 },
+  historyModalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
+  visitRow: { flexDirection: 'row', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  visitLine: { fontSize: 12, color: theme.colors.text, marginBottom: 2 },
   modalInput: { backgroundColor: theme.colors.foreground, borderRadius: 10, padding: 12, fontSize: 14, color: theme.colors.text, borderWidth: 1, borderColor: theme.colors.border, minHeight: 60, textAlignVertical: 'top' },
   modalSubmit: { backgroundColor: '#B45309', paddingVertical: 12, borderRadius: 10, alignItems: 'center', marginTop: 14 },
   modalSubmitText: { color: '#FFFFFF', fontWeight: '800' },

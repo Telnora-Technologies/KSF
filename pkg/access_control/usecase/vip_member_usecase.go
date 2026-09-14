@@ -3,20 +3,32 @@ package usecase
 import (
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/ksf-service/config/database"
 	acModel "github.com/ksf-service/pkg/access_control/model"
+	blacklistUsecase "github.com/ksf-service/pkg/blacklist/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
 )
 
-// CreateVipMember registers a new VIP in the permanent directory.
+// CreateVipMember registers a new VIP in the permanent directory. This is
+// the path the app's actual "add VIP" screen calls — unlike CreateEntryBadge
+// /CreateVIPPass/CreateVIPVehicle, which already check the blacklist, this
+// had no check at all, so a blacklisted person could be registered and
+// checked in through the officer app with zero blacklist protection.
 func CreateVipMember(req acModel.VipMemberRequest, creator userModel.Users) (acModel.VipMember, error) {
 	if err := req.Validate(); err != nil {
 		return acModel.VipMember{}, err
+	}
+	fullName := strings.TrimSpace(strings.Join([]string{req.FirstName, req.LastName}, " "))
+	if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(fullName, req.Contact); err != nil {
+		return acModel.VipMember{}, err
+	} else if blacklisted {
+		return acModel.VipMember{}, fmt.Errorf("this individual is on the blacklist and cannot be registered as a VIP")
 	}
 	db := database.GetDB()
 
