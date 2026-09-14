@@ -54,8 +54,14 @@ func GetAllPrograms(status string, page, limit int) ([]model.TransportProgram, i
 	return repository.GetAllPrograms(status, page, limit)
 }
 
-// UpdateProgram updates a program
+// UpdateProgram updates a program. CreateProgram validates Name/VenueName/
+// VenueAddress/PickupWindow/ReturnWindow/ProgramDate as required; this edit
+// path never did, so a request could blank any of those in a way create
+// would have rejected outright.
 func UpdateProgram(id uint, req model.TransportProgramRequest, user userModel.Users) (*model.TransportProgram, error) {
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
 	program, err := repository.GetProgramByID(id)
 	if err != nil {
 		return nil, err
@@ -1113,8 +1119,23 @@ func AssignReturnVehicle(req model.AssignReturnVehicleRequest, assignedBy userMo
 	return assignment, nil
 }
 
+// validReturnVehicleStatuses mirrors the DB enum on ReturnVehicleAssignment.Status
+// (pkg/transport/model/return_transport.go) — the outbound assignment's
+// UpdateVehicleStatusRequest.Validate() constrains its status the same way;
+// this return-side path took an untyped string straight from the request
+// with no enum check at all.
+var validReturnVehicleStatuses = map[string]bool{
+	"assigned":         true,
+	"return_loading":   true,
+	"return_departed":  true,
+	"return_completed": true,
+}
+
 // UpdateReturnVehicleStatus updates return vehicle status
 func UpdateReturnVehicleStatus(assignmentID uint, status string, updatedBy userModel.Users) error {
+	if !validReturnVehicleStatuses[status] {
+		return fmt.Errorf("invalid return vehicle status: %s", status)
+	}
 	assignment, err := repository.GetReturnVehicleAssignments(0) // Need to get specific assignment
 	_ = assignment
 	if err != nil {

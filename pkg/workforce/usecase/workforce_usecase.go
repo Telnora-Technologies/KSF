@@ -158,6 +158,12 @@ func UpdateDepartment(id uint, updates map[string]interface{}) (*workforceModel.
 	if code, ok := updates["expression"].(string); ok {
 		dept.Expression = code
 	}
+	// CreateDepartment requires Name/Expression non-empty; this edit path
+	// never re-checked, so an update could blank either field in a way
+	// create would have rejected outright.
+	if dept.Name == "" || dept.Expression == "" {
+		return nil, fmt.Errorf("name and expression are required")
+	}
 	dept.UpdatedAt = time.Now()
 	err = workforceRepo.UpdateDepartment(dept)
 	return dept, err
@@ -173,6 +179,11 @@ func UpdateRegion(id uint, updates map[string]interface{}) (*workforceModel.Work
 	}
 	if code, ok := updates["expression"].(string); ok {
 		region.Expression = code
+	}
+	// CreateRegion requires Name/Expression non-empty; same fix as
+	// UpdateDepartment above.
+	if region.Name == "" || region.Expression == "" {
+		return nil, fmt.Errorf("name and expression are required")
 	}
 	region.UpdatedAt = time.Now()
 	err = workforceRepo.UpdateRegion(region)
