@@ -765,6 +765,22 @@ export interface TransportVehicle {
   updated_at: string;
 }
 
+export interface VehicleAssignmentHistory {
+  id: number;
+  route_name: string;
+  program_name: string;
+  program_date: string;
+  assigned_at: string;
+  completed_at?: string;
+  status: string;
+}
+
+export interface VehicleHistoryView {
+  vehicle_id: number;
+  plate_number: string;
+  assignments: VehicleAssignmentHistory[];
+}
+
 export interface VehicleAssignment {
   id: number;
   route_id: number;
@@ -1083,9 +1099,15 @@ export interface TransportOperationsLog {
   id: number;
   entity_type: 'program' | 'route' | 'vehicle' | 'alert';
   entity_id: number;
+  entity_name?: string;
   action: string;
   details?: string;
   user_id?: number;
+  user?: {
+    id: number;
+    firstname: string;
+    lastname: string;
+  };
   created_at: string;
 }
 

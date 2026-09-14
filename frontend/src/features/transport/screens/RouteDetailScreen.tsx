@@ -127,7 +127,11 @@ const RouteDetailScreen = () => {
   const routeAlerts = useMemo(() => alerts.filter((alert) => alert.route_id === parsedRouteId), [alerts, parsedRouteId])
   const primaryAlert = routeAlerts[0]
   const latestMessage = messages[0]
-  const capacityGap = Math.max(confirmedCount - totalAssignedSeats, route?.capacity_gap || 0)
+  // Positive = shortage (more confirmed riders than assigned seats),
+  // negative = spare seats. The old `Math.max(local, -local)` here always
+  // returned a non-negative number regardless of which side it was on,
+  // making every later ">0" shortage check unreliable.
+  const capacityGap = confirmedCount - totalAssignedSeats
 
   // Route Log tabs: UNREAD/ALL use the real per-message is_read flag; SUMMARY
   // collapses to each sender's single most recent message.
@@ -323,15 +327,17 @@ const RouteDetailScreen = () => {
           <View style={styles.shortageCard}>
             <View style={styles.shortageHeader}>
               <View style={styles.shortageLabelRow}>
-                <Ionicons name="warning" size={16} color="#D97706" />
-                <Text style={styles.shortageTitle}>+{capacityGap} Over Capacity</Text>
+                <Ionicons name={capacityGap > 0 ? 'warning' : 'checkmark-circle'} size={16} color={capacityGap > 0 ? '#D97706' : '#16A34A'} />
+                <Text style={styles.shortageTitle}>{capacityGap > 0 ? `${capacityGap} Over Capacity` : `${Math.abs(capacityGap)} Spare Seats`}</Text>
               </View>
-              <View style={styles.shortageBadge}>
-                <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
-              </View>
+              {capacityGap > 0 && (
+                <View style={styles.shortageBadge}>
+                  <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
+                </View>
+              )}
             </View>
             <Text style={styles.shortageBody}>
-              {confirmedCount}/{Math.max(totalAssignedSeats, route.expected_attendance)} Riders · SHORTAGE
+              {confirmedCount}/{totalAssignedSeats} Riders{capacityGap > 0 ? ' · SHORTAGE' : ''}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={styles.metaText}>
@@ -560,28 +566,27 @@ const RouteDetailScreen = () => {
           <Text style={styles.subtitle}>Program: {activeProgram?.name || 'Morning Shift'}</Text>
         </View>
 
-        <View style={styles.shortageCard}>
-          <View style={styles.shortageHeader}>
-            <View style={styles.shortageLabelRow}>
-              <Ionicons name="warning" size={16} color="#D97706" />
-              <Text style={styles.shortageTitle}>Capacity Shortage</Text>
+        {capacityGap > 0 && (
+          <View style={styles.shortageCard}>
+            <View style={styles.shortageHeader}>
+              <View style={styles.shortageLabelRow}>
+                <Ionicons name="warning" size={16} color="#D97706" />
+                <Text style={styles.shortageTitle}>Capacity Shortage</Text>
+              </View>
+              <View style={styles.shortageBadge}>
+                <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
+              </View>
             </View>
-            <View style={styles.shortageBadge}>
-              <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
-            </View>
-          </View>
-          <Text style={styles.shortageBody}>
-            +{capacityGap} Over Capacity | {confirmedCount}/{Math.max(totalAssignedSeats, route.expected_attendance)} Riders
-          </Text>
-          <View style={styles.shortageFooter}>
-            <Text style={styles.metaText}>
-              Last updated by Coordinator {coordinator ? `${coordinator.firstname} ${coordinator.lastname}` : 'Unassigned'}
+            <Text style={styles.shortageBody}>
+              {capacityGap} Over Capacity | {confirmedCount}/{totalAssignedSeats} Riders
             </Text>
-            <View style={styles.progressBadge}>
-              <Text style={styles.progressBadgeText}>In Progress</Text>
+            <View style={styles.shortageFooter}>
+              <Text style={styles.metaText}>
+                Last updated by Coordinator {coordinator ? `${coordinator.firstname} ${coordinator.lastname}` : 'Unassigned'}
+              </Text>
             </View>
           </View>
-        </View>
+        )}
 
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeader}>

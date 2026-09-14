@@ -17,9 +17,32 @@ import {
   useGetTransportProgramsQuery,
   useGetTransportRoutesByProgramQuery,
   useGetTransportVehicleByIdQuery,
+  useGetTransportVehicleHistoryQuery,
+  useGetVehicleAssignmentsByProgramQuery,
   useUpdateTransportVehicleMutation,
 } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
+
+const formatTimeAgo = (iso?: string) => {
+  if (!iso) return 'Unknown'
+  const diffMins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+  if (diffMins < 1) return 'Just now'
+  if (diffMins < 60) return `${diffMins} min ago`
+  if (diffMins < 1440) return `${Math.floor(diffMins / 60)} hr ago`
+  return `${Math.floor(diffMins / 1440)} day ago`
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  assigned: 'Assigned',
+  dispatched: 'Dispatched',
+  arrived_pickup: 'At Pickup',
+  loading: 'Loading',
+  departed_pickup: 'En Route',
+  arrived_venue: 'At Venue',
+  return_loading: 'Loading (Return)',
+  return_departed: 'Returning',
+  return_completed: 'Trip Complete',
+}
 
 const VehicleDetailScreen = () => {
   const theme = useAppTheme()
@@ -63,14 +86,34 @@ const VehicleDetailScreen = () => {
   const { data: routes = [], refetch: refetchRoutes } = useGetTransportRoutesByProgramQuery(activeProgram?.id || 0, {
     skip: !activeProgram,
   })
+  const { data: assignments = [], refetch: refetchAssignments } = useGetVehicleAssignmentsByProgramQuery(
+    activeProgram?.id || 0,
+    { skip: !activeProgram }
+  )
+  const { data: history, refetch: refetchHistory } = useGetTransportVehicleHistoryQuery(parsedVehicleId, {
+    skip: !parsedVehicleId,
+  })
 
-  const route = useMemo(() => routes.find((item) => item.expected_attendance >= (vehicle?.capacity || 0) - 1) || routes[0], [routes, vehicle?.capacity])
+  // This vehicle's real current assignment, if any — not a guess based on
+  // capacity numbers.
+  const assignment = useMemo(
+    () => assignments.find((a) => a.vehicle_id === parsedVehicleId && a.status !== 'return_completed'),
+    [assignments, parsedVehicleId]
+  )
+  const route = useMemo(
+    () => (assignment ? routes.find((item) => item.id === assignment.route_id) : undefined),
+    [assignment, routes]
+  )
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
-    await Promise.all([refetchVehicle(), ...(activeProgram ? [refetchRoutes()] : [])])
+    await Promise.all([
+      refetchVehicle(),
+      refetchHistory(),
+      ...(activeProgram ? [refetchRoutes(), refetchAssignments()] : []),
+    ])
     setRefreshing(false)
-  }, [activeProgram, refetchRoutes, refetchVehicle])
+  }, [activeProgram, refetchAssignments, refetchHistory, refetchRoutes, refetchVehicle])
 
   if (isLoading || !vehicle) {
     return (
@@ -80,7 +123,9 @@ const VehicleDetailScreen = () => {
     )
   }
 
-  const pressure = route?.capacity_gap && route.capacity_gap > 0 ? 'HIGH PRESSURE' : 'NORMAL'
+  // capacity_gap is seats minus confirmed riders — negative means a real
+  // shortage on the route this vehicle is assigned to.
+  const pressure = route && route.capacity_gap < 0 ? 'HIGH PRESSURE' : 'NORMAL'
 
   return (
     <ScrollView
@@ -113,19 +158,20 @@ const VehicleDetailScreen = () => {
           </View>
           <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
         </View>
-        <Text style={styles.assignmentTitle}>{route?.name || 'Lugbe Express'} {route?.meeting_point_address || ''}</Text>
-        <Text style={styles.assignmentMeta}>{activeProgram?.name || 'Morning Shift'} · {route?.pickup_time_window || 'Today 05:30 - 08:30'}</Text>
+        <Text style={styles.assignmentTitle}>{route ? `${route.name} ${route.meeting_point_address}` : 'Not currently assigned'}</Text>
+        <Text style={styles.assignmentMeta}>{activeProgram?.name || 'No active program'} {route?.pickup_time_window ? `· ${route.pickup_time_window}` : ''}</Text>
         <View style={styles.tagRow}>
           <View style={styles.assignedTag}>
-            <Text style={styles.assignedTagText}>ASSIGNED</Text>
+            <Text style={styles.assignedTagText}>{assignment ? (STATUS_LABELS[assignment.status] || assignment.status).toUpperCase() : 'UNASSIGNED'}</Text>
           </View>
-          <View style={[styles.assignedTag, styles.dangerTag]}>
-            <Text style={styles.dangerTagText}>
-              {Math.max(route?.expected_attendance || 24, vehicle.capacity - 1)}/{vehicle.capacity} Passengers
-            </Text>
-          </View>
+          {route && (
+            <View style={[styles.assignedTag, route.capacity_gap < 0 && styles.dangerTag]}>
+              <Text style={[styles.dangerTagText, route.capacity_gap >= 0 && { color: theme.colors.text }]}>
+                {vehicle.capacity} Seats · {route.capacity_gap < 0 ? `${Math.abs(route.capacity_gap)} short` : `${route.capacity_gap} spare`}
+              </Text>
+            </View>
+          )}
         </View>
-        <Text style={styles.metaText}>Updated 2 min ago · Dispatcher</Text>
       </View>
 
       <View style={styles.sectionCard}>
@@ -136,10 +182,17 @@ const VehicleDetailScreen = () => {
           </View>
           <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
         </View>
-        <Text style={styles.statusHeadline}>DELAYED · {pressure}</Text>
-        <Text style={styles.statusLine}>Delayed arrival to destination was noted by 11 min.</Text>
-        <Text style={styles.statusLine}>HIGHLY OVERDUE for routine check.</Text>
-        <Text style={styles.metaText}>Updated 2 min ago · Dispatcher</Text>
+        {assignment ? (
+          <>
+            <Text style={styles.statusHeadline}>{(STATUS_LABELS[assignment.status] || assignment.status).toUpperCase()} · {pressure}</Text>
+            {typeof assignment.headcount === 'number' && (
+              <Text style={styles.statusLine}>{assignment.headcount} on board</Text>
+            )}
+          </>
+        ) : (
+          <Text style={styles.statusLine}>Not currently on a route.</Text>
+        )}
+        <Text style={styles.metaText}>Updated {formatTimeAgo(assignment?.updated_at || vehicle.updated_at)}</Text>
       </View>
 
       <View style={styles.sectionCard}>
@@ -149,22 +202,26 @@ const VehicleDetailScreen = () => {
             <Text style={styles.sectionTitle}>Vehicle History</Text>
           </View>
         </View>
-        {[0, 1].map((index) => (
-          <View key={index} style={styles.historyRow}>
-            <Text style={styles.historyTime}>{index === 0 ? '06:07' : '05:35'}</Text>
-            <View style={styles.historyContent}>
-              <Text style={styles.historyTitle}>{route?.name || 'Lugbe'} - {index === 0 ? 'NOW' : 'Early Shift'}</Text>
-              <Text style={styles.historyMeta}>
-                {index === 0 ? `${Math.max(route?.expected_attendance || 24, vehicle.capacity - 1)}/${vehicle.capacity} Passengers` : `6/33 passengers`} · {vehicle.make} {vehicle.model}
-              </Text>
+        {history?.assignments.length ? (
+          history.assignments.slice(0, 5).map((item) => (
+            <View key={item.id} style={styles.historyRow}>
+              <Text style={styles.historyTime}>{new Date(item.assigned_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</Text>
+              <View style={styles.historyContent}>
+                <Text style={styles.historyTitle}>{item.route_name} · {item.program_name}</Text>
+                <Text style={styles.historyMeta}>
+                  {item.completed_at ? `Completed ${formatTimeAgo(item.completed_at)}` : 'In progress'}
+                </Text>
+              </View>
+              <View style={[styles.historyBadge, item.completed_at ? styles.historyBadgeNormal : styles.historyBadgeDanger]}>
+                <Text style={[styles.historyBadgeText, item.completed_at ? styles.historyBadgeNormalText : styles.historyBadgeDangerText]}>
+                  {(STATUS_LABELS[item.status] || item.status).toUpperCase()}
+                </Text>
+              </View>
             </View>
-            <View style={[styles.historyBadge, index === 0 ? styles.historyBadgeDanger : styles.historyBadgeNormal]}>
-              <Text style={[styles.historyBadgeText, index === 0 ? styles.historyBadgeDangerText : styles.historyBadgeNormalText]}>
-                {index === 0 ? 'FULL / HIGH' : 'NORMAL'}
-              </Text>
-            </View>
-          </View>
-        ))}
+          ))
+        ) : (
+          <Text style={styles.metaText}>No assignment history for this vehicle yet.</Text>
+        )}
       </View>
 
       <View style={styles.bottomActions}>

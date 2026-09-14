@@ -689,6 +689,25 @@ func GetVehicleAssignmentsByRouteHandler(w http.ResponseWriter, r *http.Request)
 	req.SendSuccessResponse(w, true, assignments, "Vehicle assignments retrieved successfully", http.StatusOK)
 }
 
+// GetVehicleAssignmentsByProgramHandler retrieves every vehicle assignment
+// across every route in a program
+func GetVehicleAssignmentsByProgramHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	programID, err := strconv.ParseUint(vars["program_id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid program ID", http.StatusBadRequest)
+		return
+	}
+
+	assignments, err := usecase.GetVehicleAssignmentsByProgram(uint(programID))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, assignments, "Vehicle assignments retrieved successfully", http.StatusOK)
+}
+
 // ==================== ALERT HANDLERS ====================
 
 // CreateAlertHandler creates a new alert

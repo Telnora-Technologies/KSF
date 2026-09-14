@@ -68,6 +68,7 @@ import {
   CreateTransportShiftPayload,
   ShiftHandover,
   CreateShiftHandoverPayload,
+  VehicleHistoryView,
   ReturnTransportData,
   SubmitReturnDataPayload,
   CreateProgramPayload,
@@ -2646,6 +2647,12 @@ export const apiSlice = createApi({
       providesTags: (result, error, id) => [{ type: 'TransportVehicle', id }],
     }),
 
+    getTransportVehicleHistory: builder.query<VehicleHistoryView, number>({
+      query: (id) => `transport/fleet/vehicles/${id}/history`,
+      transformResponse: (response: { data: VehicleHistoryView }) => response.data,
+      providesTags: (result, error, id) => [{ type: 'TransportVehicle', id: `HISTORY_${id}` }],
+    }),
+
     createTransportVehicle: builder.mutation<TransportVehicle, CreateTransportVehiclePayload>({
       query: (body) => ({
         url: 'transport/fleet/vehicles',
@@ -2692,6 +2699,12 @@ export const apiSlice = createApi({
       }),
       transformResponse: (response: { data: VehicleAssignment[] }) => response.data || [],
       providesTags: (result, error, { routeId }) => [{ type: 'VehicleAssignment', id: `ROUTE_${routeId}` }],
+    }),
+
+    getVehicleAssignmentsByProgram: builder.query<VehicleAssignment[], number>({
+      query: (programId) => `transport/programs/${programId}/vehicle-assignments`,
+      transformResponse: (response: { data: VehicleAssignment[] }) => response.data || [],
+      providesTags: [{ type: 'VehicleAssignment', id: 'LIST' }],
     }),
 
     updateVehicleAssignmentStatus: builder.mutation<VehicleAssignment, { assignmentId: number; payload: UpdateVehicleStatusPayload }>({
@@ -3476,11 +3489,13 @@ export const {
   useRemoveCoordinatorMutation,
   useGetTransportVehiclesQuery,
   useGetTransportVehicleByIdQuery,
+  useGetTransportVehicleHistoryQuery,
   useCreateTransportVehicleMutation,
   useUpdateTransportVehicleMutation,
   useDeleteTransportVehicleMutation,
   useAssignVehicleToRouteMutation,
   useGetVehicleAssignmentsByRouteQuery,
+  useGetVehicleAssignmentsByProgramQuery,
   useUpdateVehicleAssignmentStatusMutation,
   useRemoveVehicleAssignmentMutation,
   useCreateVehicleRequestMutation,
