@@ -2570,14 +2570,6 @@ export const apiSlice = createApi({
       ],
     }),
 
-    splitTransportRoute: builder.mutation<void, number>({
-      query: (id) => ({
-        url: `transport/routes/${id}/split`,
-        method: 'POST',
-      }),
-      invalidatesTags: (result, error, id) => [{ type: 'TransportRoute', id }],
-    }),
-
     // Coordinators
     getMyAssignedRoute: builder.query<CoordinatorAssignedRoute, void>({
       query: () => 'transport/coordinator/my-route',
@@ -3485,7 +3477,6 @@ export const {
   useGetTransportOperationsLogQuery,
   useGetTransportMessagesQuery,
   useSubmitTransportMessageMutation,
-  useSplitTransportRouteMutation,
   useEscalateTransportAlertMutation,
 
   // Badges

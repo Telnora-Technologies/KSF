@@ -22,7 +22,6 @@ export interface TransportPermissions {
   canDeleteRoutes: boolean
   canViewAllRoutes: boolean
   canViewAssignedRouteOnly: boolean
-  canSplitRoute: boolean
   
   // Vehicle Management
   canManageFleet: boolean
@@ -88,8 +87,7 @@ export const getTransportPermissions = (role: UserRole): TransportPermissions =>
     canDeleteRoutes: isTransportLead,
     canViewAllRoutes: isTransportLead || isDispatcher,
     canViewAssignedRouteOnly: isCoordinator,
-    canSplitRoute: isTransportLead || isDispatcher,
-    
+
     // Vehicle Management
     canManageFleet: isTransportLead,
     canAssignVehicles: isTransportLead,
@@ -212,7 +210,6 @@ export const getTransportButtonConfig = (role: UserRole, screenContext: string) 
         showAssignVehicleButton: permissions.canAssignVehicles,
         showEditRouteButton: permissions.canEditRoutes,
         showMapButton: canAccessScreen(role, 'centralMap'),
-        showSplitRouteButton: permissions.canSplitRoute,
         showEscalateButton: permissions.canEscalateToLead,
       }
       
