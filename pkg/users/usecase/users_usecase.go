@@ -7,12 +7,39 @@ import (
 
 	"github.com/ksf-service/config/database"
 	unitModel "github.com/ksf-service/pkg/units/model"
+	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	crypt "github.com/ksf-service/utils/encryption"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
 )
+
+// AuthorizeActingOnUser reports whether actor is allowed to view/modify
+// targetUserId's account. Admin and Gideon act system-wide; a Unit Head is
+// scoped to only the members of the unit(s) they actually head — the routes
+// this guards (AuthMiddlewareAdminOrGideonOrUnitHead) only check that the
+// caller holds ONE of those three roles, not which one, so without this a
+// Unit Head could read, edit, or delete any user in the system.
+func AuthorizeActingOnUser(actor userModel.Users, targetUserId uint) error {
+	if CallerHasRole(actor, userModel.ROLE_ADMIN) || CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		return nil
+	}
+	if CallerHasRole(actor, userModel.ROLE_UNIT_HEAD) {
+		if actor.ID == targetUserId {
+			return nil
+		}
+		inScope, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(actor.ID, targetUserId)
+		if err != nil {
+			return err
+		}
+		if !inScope {
+			return fmt.Errorf("you can only act on members of a unit you head")
+		}
+		return nil
+	}
+	return fmt.Errorf("unauthorized")
+}
 
 // GetUserCounts returns total user count, by role, and by department
 func GetUserCounts() (total int64, byRole map[string]int64, byDept map[string]int64, err error) {
@@ -158,6 +185,36 @@ func RemoveRoleHead(roleId uint, admin userModel.Users) (userModel.Roles, error)
 }
 
 // UsersUseCase handles business logic
+// privilegedSelfRegistrationRoles are roles nobody should be able to grant
+// themselves through the public, unauthenticated /auth/register endpoint —
+// only through the admin-tier AdminCreateUser path (AuthMiddlewareAdminOrGideonOrUnitHead)
+// or an explicit role update by someone already holding one of these roles.
+var privilegedSelfRegistrationRoles = map[userModel.Role]bool{
+	userModel.ROLE_ADMIN:     true,
+	userModel.ROLE_GIDEON:    true,
+	userModel.ROLE_UNIT_HEAD: true,
+}
+
+// ValidateSelfRegistrationRoles rejects a public self-registration request
+// that asks for admin/gideon/unit_head — those role IDs used to be trusted
+// blindly, which meant anyone could look up a privileged role's ID via the
+// public GET /auth/roles endpoint and register themselves as an admin.
+func ValidateSelfRegistrationRoles(roleIDs []uint) error {
+	if len(roleIDs) == 0 {
+		return nil
+	}
+	var roles []userModel.Roles
+	if err := database.GetDB().Where("id IN ?", roleIDs).Find(&roles).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	for _, r := range roles {
+		if privilegedSelfRegistrationRoles[r.Name] {
+			return fmt.Errorf("role %q cannot be self-assigned during registration", r.Name)
+		}
+	}
+	return nil
+}
+
 func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err error) {
 	//hash the password
 	var db = database.GetDB()
@@ -343,7 +400,48 @@ func InvalidateUserToken(token string) error {
 	return nil
 }
 
+// CallerHasRole reports whether caller currently holds the named role —
+// used to gate which roles a caller may grant, since the route itself
+// (AuthMiddlewareAdminOrGideonOrUnitHead) only checks membership in the
+// {admin, gideon, unit_head} set, not which of those three is calling.
+func CallerHasRole(caller userModel.Users, name userModel.Role) bool {
+	for _, ur := range caller.Roles {
+		if ur.Role != nil && ur.Role.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// ValidatePrivilegedRoleGrant rejects granting Admin or Gideon unless caller
+// already holds Admin — used everywhere a non-admin caller (Gideon or Unit
+// Head, both permitted through AuthMiddlewareAdminOrGideonOrUnitHead) could
+// otherwise hand out or take the top of the privilege hierarchy: updating an
+// existing user's roles, or creating a brand-new user with roles attached.
+func ValidatePrivilegedRoleGrant(caller userModel.Users, roleIDs []uint) error {
+	if CallerHasRole(caller, userModel.ROLE_ADMIN) {
+		return nil
+	}
+	var roles []userModel.Roles
+	if err := database.GetDB().Where("id IN ?", roleIDs).Find(&roles).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	for _, r := range roles {
+		if r.Name == userModel.ROLE_ADMIN || r.Name == userModel.ROLE_GIDEON {
+			return fmt.Errorf("only an admin can assign the %q role", r.Name)
+		}
+	}
+	return nil
+}
+
 func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
+	if err := AuthorizeActingOnUser(admin, userID); err != nil {
+		return err
+	}
+	if err := ValidatePrivilegedRoleGrant(admin, roleIDs); err != nil {
+		return err
+	}
+
 	// Get user for audit log
 	user, err := userrepo.GetUserById(userID)
 	if err != nil {
@@ -362,6 +460,10 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 }
 
 func UpdateUser(userID uint, request userModel.UserRequest, admin userModel.Users) (userModel.Users, error) {
+	if err := AuthorizeActingOnUser(admin, userID); err != nil {
+		return userModel.Users{}, err
+	}
+
 	// Get user for update
 	user, err := userrepo.GetUserById(userID)
 	if err != nil {
@@ -404,6 +506,10 @@ func UpdateUser(userID uint, request userModel.UserRequest, admin userModel.User
 }
 
 func DeleteUser(userID uint, admin userModel.Users) error {
+	if err := AuthorizeActingOnUser(admin, userID); err != nil {
+		return err
+	}
+
 	// Get user for audit log
 	user, err := userrepo.GetUserById(userID)
 	if err != nil {

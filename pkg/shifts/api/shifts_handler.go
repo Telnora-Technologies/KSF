@@ -14,7 +14,7 @@ import (
 func CreateShift(w http.ResponseWriter, r *http.Request) {
 	request := model.Shift{}
 	req.GetRequestBody(r, &request)
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 	request.Creator = &admin
 	request.CreatorId = admin.ID
 	err := request.ValidateCreate()
@@ -94,7 +94,7 @@ func AssignShiftToPersonnel(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "user_id is required", http.StatusBadRequest)
 		return
 	}
-	actor := req.GetLoggedInUser()
+	actor := req.GetLoggedInUser(r)
 	shift, err := usecase.AssignShiftToPersonnel(uint(intID), b.UserId, actor)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -146,7 +146,7 @@ func GetShiftsByUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Security Check: Only allow users to view their own shifts unless they are Admin, Gideon, or Unit Head
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	isPrivileged := false
 	for _, role := range user.Roles {
 		if role.Role != nil && (role.Role.Name == "admin" || role.Role.Name == "gideon" || role.Role.Name == "unit_head") {
@@ -180,7 +180,7 @@ func GetAllShifts(w http.ResponseWriter, r *http.Request) {
 func BatchCreateShifts(w http.ResponseWriter, r *http.Request) {
 	request := model.BatchShiftRequest{}
 	req.GetRequestBody(r, &request)
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 
 	shifts, err := usecase.BatchCreateShifts(admin, request)
 	if err != nil {
@@ -261,7 +261,7 @@ func StartShift(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "Invalid shift ID", http.StatusBadRequest)
 		return
 	}
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	shift, err := usecase.StartShift(uint(intID), user.ID)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -282,7 +282,7 @@ func EndShift(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "Invalid shift ID", http.StatusBadRequest)
 		return
 	}
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	shift, err := usecase.EndShift(uint(intID), user.ID)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)

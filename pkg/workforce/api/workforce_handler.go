@@ -16,7 +16,7 @@ func CreateWorkForce(w http.ResponseWriter, r *http.Request) {
 	workforce := workforceModel.Workforce{}
 	req.GetRequestBody(r, &workforce)
 	err := workforce.ValidateCreateWorkforce()
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -38,7 +38,7 @@ func CreateDept(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	dept.Creator = &user
 	work, err := usecase.CreateDepartment(dept)
 	if err != nil {
@@ -56,7 +56,7 @@ func CreateRegion(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	region.Creator = &user
 	work, err := usecase.CreateWorkforceRegion(region)
 	if err != nil {
@@ -189,7 +189,7 @@ func UploadWorkforceCSV(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid workforce_region_id", http.StatusBadRequest)
 		return
 	}
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 
 	file, _, err := r.FormFile("csvFile")
 	if err != nil {

@@ -6,17 +6,27 @@ import (
 	"strconv"
 
 	"github.com/ksf-service/config/database"
+	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/misc"
 	"gorm.io/gorm/clause"
 )
 
 // AdminUseCase handles business logic
-func GetUser(userID string) (userModel.Users, error) {
+
+// GetUser retrieves a single user by ID, scoped by AuthorizeActingOnUser so a
+// Unit Head can only look up members of a unit they actually head (Admin and
+// Gideon are unrestricted) — this endpoint previously had no scoping at all,
+// letting any Unit Head read any user's full profile.
+func GetUser(userID string, actor userModel.Users) (userModel.Users, error) {
 	// Logic to retrieve user by ID
 	id, err := strconv.ParseUint(userID, 10, 32)
 	if err != nil {
+		return userModel.Users{}, err
+	}
+	if err := userUsecase.AuthorizeActingOnUser(actor, uint(id)); err != nil {
 		return userModel.Users{}, err
 	}
 	user, err := userrepo.GetUserById(uint(id))
@@ -33,6 +43,24 @@ func GetAllUsers(user userModel.Users) ([]userModel.Users, error) {
 	var users []userModel.Users
 	// Logic to retrieve all users
 	database.GetDB().Find(&users)
+
+	// A Unit Head only sees members of the unit(s) they actually head —
+	// Admin/Gideon still see everyone. Without this, any Unit Head could
+	// list every user in the system via this same endpoint.
+	if !userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) && !userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) {
+		var scoped []userModel.Users
+		for _, u := range users {
+			if u.ID == user.ID {
+				scoped = append(scoped, u)
+				continue
+			}
+			if inScope, _ := unitsUsecase.IsUserMemberOfUnitsHeadedBy(user.ID, u.ID); inScope {
+				scoped = append(scoped, u)
+			}
+		}
+		users = scoped
+	}
+
 	for i := range users {
 		users[i].GetRoles()
 		users[i].AttachSubUnit()

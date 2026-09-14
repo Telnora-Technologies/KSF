@@ -48,7 +48,7 @@ func (h *Handler) HandleChatConnection(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get current user
-	currentUser := httputil.GetLoggedInUser()
+	currentUser := httputil.GetLoggedInUser(r)
 	if currentUser.ID == 0 {
 		httputil.SendErrorResponse(w, "unauthorized", http.StatusUnauthorized)
 		return

@@ -50,7 +50,7 @@ func (api *GeofencingAPI) InitRoutes(router *mux.Router) {
 
 // CreateGeofence creates a new geofence zone (Admin only)
 func (api *GeofencingAPI) CreateGeofence(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 
 	var request model.CreateGeofenceRequest
 	if err := req.GetRequestBody(r, &request); err != nil {

@@ -37,7 +37,7 @@ func AssignRoleHead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 	role, err := usecase.AssignRoleHead(request.RoleId, request.UserId, admin)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -59,7 +59,7 @@ func RemoveRoleHead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 	role, err := usecase.RemoveRoleHead(uint(roleIdInt), admin)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -76,6 +76,13 @@ func CreatUsers(w http.ResponseWriter, r *http.Request) {
 	err := request.ValidateCreateUser()
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	// This is the public, unauthenticated registration endpoint — unlike
+	// AdminCreateUser, there's no admin/gideon/unit_head caller vouching for
+	// the requested roles, so privileged roles must be blocked here.
+	if err := usecase.ValidateSelfRegistrationRoles(request.Roles); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
 		return
 	}
 	user.Firstname = request.Firstname
@@ -108,6 +115,14 @@ func AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 	err := request.ValidateAdminCreateUser()
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	// This route is reachable by Admin, Gideon, or Unit Head alike — without
+	// this check, a Gideon or Unit Head could create a brand-new user and
+	// hand them the admin/gideon role directly, sidestepping the same
+	// restriction UpdateUserRole enforces for existing users.
+	if err := usecase.ValidatePrivilegedRoleGrant(req.GetLoggedInUser(r), request.Roles); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
 		return
 	}
 	user.Firstname = request.Firstname
@@ -163,7 +178,7 @@ func Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetUser(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	user.GetRoles()
 	user.AttachUnit()
 	user.AttachSubUnit()
@@ -171,7 +186,7 @@ func GetUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func AddOrUpdateUserLocation(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	address := userModel.CurrentLocation{}
 	req.GetRequestBody(r, &address)
 	err := address.ValidateUpdateLocation()
@@ -224,7 +239,7 @@ func GetUserLocationHistoryHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func Logout(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 
 	// Extract token from Authorization header
 	authHeader := req.GetRequestHeaderItem(r, "Authorization")
@@ -322,7 +337,7 @@ func UpdateUserRoleHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get admin user for audit logging
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 
 	// Update user roles
 	err = usecase.UpdateUserRole(uint(userID), request.Roles, admin)
@@ -359,7 +374,7 @@ func UpdateUserHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get admin user for audit logging
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 
 	// Update user
 	user, err := usecase.UpdateUser(uint(userID), request, admin)
@@ -386,7 +401,7 @@ func DeleteUserHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get admin user for audit logging
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 
 	// Delete user
 	err = usecase.DeleteUser(uint(userID), admin)
@@ -400,7 +415,7 @@ func DeleteUserHandler(w http.ResponseWriter, r *http.Request) {
 
 func UpdateUserPhotoHandler(w http.ResponseWriter, r *http.Request) {
 	// Get logged in user
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 
 	// Parse request body
 	var request struct {
@@ -425,7 +440,7 @@ func UpdateUserPhotoHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func ChangePasswordHandler(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 
 	request := userModel.ChangePasswordRequest{}
 	req.GetRequestBody(r, &request)

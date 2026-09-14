@@ -21,7 +21,7 @@ func CreateEntryBadge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	issuer := req.GetLoggedInUser()
+	issuer := req.GetLoggedInUser(r)
 	badge, err := usecase.CreateEntryBadge(body, issuer)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -105,7 +105,7 @@ func UpdateEntryBadge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updater := req.GetLoggedInUser()
+	updater := req.GetLoggedInUser(r)
 	badge, err := usecase.UpdateEntryBadge(uint(id64), body, updater)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -128,7 +128,7 @@ func RevokeEntryBadge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	revoker := req.GetLoggedInUser()
+	revoker := req.GetLoggedInUser(r)
 	badge, err := usecase.RevokeEntryBadge(uint(id64), revoker)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -151,7 +151,7 @@ func ActivateEntryBadge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	activator := req.GetLoggedInUser()
+	activator := req.GetLoggedInUser(r)
 	badge, err := usecase.ActivateEntryBadge(uint(id64), activator)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -193,7 +193,7 @@ func ReportBadgeLost(w http.ResponseWriter, r *http.Request) {
 		body.Notes = ""
 	}
 
-	reporter := req.GetLoggedInUser()
+	reporter := req.GetLoggedInUser(r)
 	activity, err := usecase.ReportBadgeLost(uint(id64), reporter, body.Notes)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -224,7 +224,7 @@ func ReprintBadge(w http.ResponseWriter, r *http.Request) {
 		body.Notes = ""
 	}
 
-	reprinter := req.GetLoggedInUser()
+	reprinter := req.GetLoggedInUser(r)
 	activity, err := usecase.ReprintBadge(uint(id64), reprinter, body.Notes)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -255,7 +255,7 @@ func MarkBadgePrinted(w http.ResponseWriter, r *http.Request) {
 		body.Notes = ""
 	}
 
-	printer := req.GetLoggedInUser()
+	printer := req.GetLoggedInUser(r)
 	activity, err := usecase.MarkBadgePrinted(uint(id64), printer, body.Notes)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)

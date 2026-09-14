@@ -10,7 +10,7 @@ import (
 
 // GetNotifications returns the logged-in user's notifications, optionally unread-only (?unread=true)
 func GetNotifications(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	unreadOnly := r.URL.Query().Get("unread") == "true"
 
 	notifications, err := usecase.GetNotificationsForUser(user.ID, unreadOnly)
@@ -34,7 +34,7 @@ func MarkNotificationRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.MarkNotificationRead(uint(intID), user.ID); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -44,7 +44,7 @@ func MarkNotificationRead(w http.ResponseWriter, r *http.Request) {
 
 // MarkAllRead marks every unread notification for the logged-in user as read
 func MarkAllRead(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.MarkAllRead(user.ID); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -65,7 +65,7 @@ func RegisterPushToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.RegisterPushToken(user.ID, b.Token, b.Platform); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

@@ -167,7 +167,7 @@ func Router(router *mux.Router) {
 // Transport lead = has transport_lead role OR admin OR gideon
 func AuthMiddlewareTransportLead(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user := req.GetLoggedInUser()
+		user := req.GetLoggedInUser(r)
 		if !isTransportLead(user) {
 			req.SendSuccessResponse(w, false, nil, "Unauthorized - Transport Lead access required", http.StatusForbidden)
 			return
@@ -180,7 +180,7 @@ func AuthMiddlewareTransportLead(handler http.HandlerFunc) http.HandlerFunc {
 // Transport ops = has transport_dispatcher role (for status updates only)
 func AuthMiddlewareTransportLeadOrOps(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user := req.GetLoggedInUser()
+		user := req.GetLoggedInUser(r)
 
 		// Allow if transport lead (lead, admin, or gideon)
 		if isTransportLead(user) {
@@ -215,7 +215,7 @@ func AuthMiddlewareTransportLeadOrOps(handler http.HandlerFunc) http.HandlerFunc
 // Also allows admin/gideon for testing purposes
 func AuthMiddlewareCoordinator(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user := req.GetLoggedInUser()
+		user := req.GetLoggedInUser(r)
 
 		// Check if user has transport_coordinator role
 		hasCoordinatorRole := false
@@ -241,7 +241,7 @@ func AuthMiddlewareCoordinator(handler http.HandlerFunc) http.HandlerFunc {
 // access any route (they move vehicles between routes), leads/admin/gideon can access all routes
 func AuthMiddlewareRouteAccess(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user := req.GetLoggedInUser()
+		user := req.GetLoggedInUser(r)
 
 		// Allow if user is transport lead, admin, or gideon
 		if isTransportLead(user) {
@@ -334,7 +334,7 @@ func AuthMiddlewareRouteAccess(handler http.HandlerFunc) http.HandlerFunc {
 // Dispatcher = has transport_dispatcher role OR is transport lead/admin/gideon
 func AuthMiddlewareDispatcher(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user := req.GetLoggedInUser()
+		user := req.GetLoggedInUser(r)
 
 		if isTransportLead(user) {
 			handler(w, r)
@@ -357,7 +357,7 @@ func AuthMiddlewareDispatcher(handler http.HandlerFunc) http.HandlerFunc {
 // Ownership of the specific vehicle assignment is verified in the usecase layer
 func AuthMiddlewareConductor(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user := req.GetLoggedInUser()
+		user := req.GetLoggedInUser(r)
 
 		if isTransportLead(user) {
 			handler(w, r)

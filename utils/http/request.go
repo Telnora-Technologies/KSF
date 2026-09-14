@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -16,10 +17,28 @@ import (
 	"github.com/ksf-service/utils/token"
 )
 
-var Currentuser userModel.Users
+// loggedInUserContextKey is the request-context key the auth middlewares
+// attach the authenticated user under. A single package-level variable was
+// used here before — since Go serves each request on its own goroutine, that
+// let concurrent requests race on the same shared value, occasionally
+// running one request's handler with a DIFFERENT request's user attached.
+// Storing the user on the request's own context makes it request-scoped and
+// race-free.
+type contextKey string
 
-func GetLoggedInUser() userModel.Users {
-	return Currentuser
+const loggedInUserContextKey contextKey = "loggedInUser"
+
+// withLoggedInUser returns a copy of r carrying user in its context.
+func withLoggedInUser(r *http.Request, user userModel.Users) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), loggedInUserContextKey, user))
+}
+
+// GetLoggedInUser returns the user an auth middleware attached to this
+// specific request. Must be called with the same *http.Request the handler
+// received (or one derived from it) after passing through an AuthMiddleware*.
+func GetLoggedInUser(r *http.Request) userModel.Users {
+	user, _ := r.Context().Value(loggedInUserContextKey).(userModel.Users)
+	return user
 }
 
 func GetRequestBody(r *http.Request, item interface{}) error {
@@ -141,9 +160,7 @@ func AuthMiddleware(next http.Handler) http.Handler {
 
 		// Skip lockdown check for system/lockdown endpoint
 		if r.URL.Path == "/api/v1/system/lockdown" {
-			// Set and hold user
-			Currentuser = user
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(w, withLoggedInUser(r, user))
 			return
 		}
 
@@ -168,9 +185,7 @@ func AuthMiddleware(next http.Handler) http.Handler {
 			}
 		}
 
-		// Set and hold user
-		Currentuser = user
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, withLoggedInUser(r, user))
 	})
 }
 
@@ -206,9 +221,7 @@ func AuthMiddlewareAdmin(next http.Handler) http.Handler {
 			return
 		}
 
-		// Set and hold user
-		Currentuser = user
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, withLoggedInUser(r, user))
 	})
 }
 
@@ -244,9 +257,7 @@ func AuthMiddlewareAdminOrAccessControl(next http.Handler) http.Handler {
 			return
 		}
 
-		// Set and hold user
-		Currentuser = user
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, withLoggedInUser(r, user))
 	})
 }
 
@@ -282,9 +293,7 @@ func AuthMiddlewareAdminOrGideonOrMonitoring(next http.Handler) http.Handler {
 			return
 		}
 
-		// Set and hold user
-		Currentuser = user
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, withLoggedInUser(r, user))
 	})
 }
 
@@ -320,9 +329,7 @@ func AuthMiddlewareGideon(next http.Handler) http.Handler {
 			return
 		}
 
-		// Set and hold user
-		Currentuser = user
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, withLoggedInUser(r, user))
 	})
 }
 
@@ -358,9 +365,7 @@ func AuthMiddlewareAdminOrGideon(next http.Handler) http.Handler {
 			return
 		}
 
-		// Set and hold user
-		Currentuser = user
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, withLoggedInUser(r, user))
 	})
 }
 
@@ -396,8 +401,6 @@ func AuthMiddlewareAdminOrGideonOrUnitHead(next http.Handler) http.Handler {
 			return
 		}
 
-		// Set and hold user
-		Currentuser = user
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, withLoggedInUser(r, user))
 	})
 }

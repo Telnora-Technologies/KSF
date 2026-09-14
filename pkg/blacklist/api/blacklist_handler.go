@@ -19,7 +19,7 @@ func AddToBlacklist(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	entry, err := usecase.AddToBlacklist(body, req.GetLoggedInUser().ID)
+	entry, err := usecase.AddToBlacklist(body, req.GetLoggedInUser(r).ID)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

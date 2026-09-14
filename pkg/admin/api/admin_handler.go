@@ -7,39 +7,11 @@ import (
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/admin/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
-	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	req "github.com/ksf-service/utils/http"
 )
 
 // AdminHandler handles HTTP requests
-func AdminRegisterUser(w http.ResponseWriter, r *http.Request) {
-	user := userModel.Users{}
-	request := userModel.UserRequest{}
-	req.GetRequestBody(r, &request)
-	err := request.ValidateAdminCreateUser()
-	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
-		return
-	}
-	user.Firstname = request.Firstname
-	user.Lastname = request.Lastname
-	user.Othername = request.Othername
-	user.UserName = request.UserName
-	user.Password = request.Password
-	user.Contact = request.Contact
-	user.Photo = request.Photo
-	if request.Email != "" {
-		user.Email = &request.Email
-	}
-	user.Rank = request.Rank
-	user, err = userUsecase.RegisterUser(user, request.Roles)
-	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
-		return
-	}
-	req.SendSuccessResponse(w, true, user, "User created successfully", http.StatusCreated)
-}
 
 func AdminGetUser(w http.ResponseWriter, r *http.Request) {
 	item, err := req.GetRequestParams(r, "user_id")
@@ -47,16 +19,16 @@ func AdminGetUser(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	user, err := usecase.GetUser(item)
+	user, err := usecase.GetUser(item, req.GetLoggedInUser(r))
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
 		return
 	}
 	req.SendSuccessResponse(w, true, user, "User retrieved successfully", http.StatusOK)
 }
 
 func AdminGetAllUsers(w http.ResponseWriter, r *http.Request) {
-	users, err := usecase.GetAllUsers(req.GetLoggedInUser())
+	users, err := usecase.GetAllUsers(req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
 		return
@@ -68,7 +40,7 @@ func AdminCreateOtherUser(w http.ResponseWriter, r *http.Request) {
 	otherUser := userModel.OtherUsers{}
 	req.GetRequestBody(r, &otherUser)
 	err := otherUser.ValidateOtherUserCreate()
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -130,7 +102,7 @@ func AdminuploadHandler(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 
 	file, _, err := r.FormFile("csvFile")
 	if err != nil {

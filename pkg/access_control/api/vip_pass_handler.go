@@ -21,7 +21,7 @@ func CreateVIPPass(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	issuer := req.GetLoggedInUser()
+	issuer := req.GetLoggedInUser(r)
 	vipPass, err := usecase.CreateVIPPass(body, issuer)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -105,7 +105,7 @@ func UpdateVIPPass(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updater := req.GetLoggedInUser()
+	updater := req.GetLoggedInUser(r)
 	vipPass, err := usecase.UpdateVIPPass(uint(id64), body, updater)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -128,7 +128,7 @@ func RevokeVIPPass(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	revoker := req.GetLoggedInUser()
+	revoker := req.GetLoggedInUser(r)
 	vipPass, err := usecase.RevokeVIPPass(uint(id64), revoker)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -151,7 +151,7 @@ func ActivateVIPPass(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	activator := req.GetLoggedInUser()
+	activator := req.GetLoggedInUser(r)
 	vipPass, err := usecase.ActivateVIPPass(uint(id64), activator)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -182,7 +182,7 @@ func SuspendVIPPass(w http.ResponseWriter, r *http.Request) {
 		body.Reason = ""
 	}
 
-	suspender := req.GetLoggedInUser()
+	suspender := req.GetLoggedInUser(r)
 	vipPass, err := usecase.SuspendVIPPass(uint(id64), suspender, body.Reason)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -235,7 +235,7 @@ func ReportVIPPassLost(w http.ResponseWriter, r *http.Request) {
 		body.Notes = ""
 	}
 
-	reporter := req.GetLoggedInUser()
+	reporter := req.GetLoggedInUser(r)
 	activity, err := usecase.ReportVIPPassLost(uint(id64), reporter, body.Notes)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -266,7 +266,7 @@ func ReprintVIPPass(w http.ResponseWriter, r *http.Request) {
 		body.Notes = ""
 	}
 
-	reprinter := req.GetLoggedInUser()
+	reprinter := req.GetLoggedInUser(r)
 	activity, err := usecase.ReprintVIPPass(uint(id64), reprinter, body.Notes)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -297,7 +297,7 @@ func MarkVIPPassPrinted(w http.ResponseWriter, r *http.Request) {
 		body.Notes = ""
 	}
 
-	printer := req.GetLoggedInUser()
+	printer := req.GetLoggedInUser(r)
 	activity, err := usecase.MarkVIPPassPrinted(uint(id64), printer, body.Notes)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)

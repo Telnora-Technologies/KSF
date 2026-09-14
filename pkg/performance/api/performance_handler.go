@@ -72,7 +72,7 @@ func GetUnitPerformance(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Check authorization
-	loggedInUser := req.GetLoggedInUser()
+	loggedInUser := req.GetLoggedInUser(r)
 	if !performanceUsecase.AuthorizePerformanceAccess(loggedInUser, uint(unitIDUint)) {
 		req.SendSuccessResponse(w, false, nil, "Unauthorized to view this unit's performance data", http.StatusForbidden)
 		return
@@ -114,7 +114,7 @@ func GetUnitPerformance(w http.ResponseWriter, r *http.Request) {
 // GET /api/v1/performance/all-units
 func GetAllUnitsPerformance(w http.ResponseWriter, r *http.Request) {
 	// Check authorization
-	loggedInUser := req.GetLoggedInUser()
+	loggedInUser := req.GetLoggedInUser(r)
 	if !performanceUsecase.AuthorizePerformanceAccess(loggedInUser, 0) {
 		req.SendSuccessResponse(w, false, nil, "Unauthorized to view performance data", http.StatusForbidden)
 		return
@@ -180,7 +180,7 @@ func GetUserPerformanceByUnit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Check authorization
-	loggedInUser := req.GetLoggedInUser()
+	loggedInUser := req.GetLoggedInUser(r)
 	if !performanceUsecase.AuthorizePerformanceAccess(loggedInUser, uint(unitIDUint)) {
 		req.SendSuccessResponse(w, false, nil, "Unauthorized to view this unit's performance data", http.StatusForbidden)
 		return

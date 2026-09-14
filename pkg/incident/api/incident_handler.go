@@ -34,7 +34,7 @@ type ReassignIncidentRequest struct {
 func CreateIncident(w http.ResponseWriter, r *http.Request) {
 	incident := model.Incident{}
 	req.GetRequestBody(r, &incident)
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	err := incident.Validate()
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -64,7 +64,7 @@ func CreateIncident(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetUserIncidents(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	user.AttachUnit()
 	incidents, err := usecase.GetIncidents(user)
 	if err != nil {
@@ -102,7 +102,7 @@ func UpdateIncidentStatus(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
 		return
 	}
-	err = usecase.UpdateIncidentStatus(uint(intID), incident.Status, req.GetLoggedInUser())
+	err = usecase.UpdateIncidentStatus(uint(intID), incident.Status, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -113,7 +113,7 @@ func UpdateIncidentStatus(w http.ResponseWriter, r *http.Request) {
 func UpdateIncidentDetails(w http.ResponseWriter, r *http.Request) {
 	incident := model.Incident{}
 	req.GetRequestBody(r, &incident)
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	//get incident id from query param
 	item, _ := req.GetRequestParams(r, "incident_id")
 	intID, err := strconv.Atoi(item)
@@ -131,7 +131,7 @@ func UpdateIncidentDetails(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetQRFAssignedIncidents(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	incidents, err := usecase.GetQRFAssignedIncidents(user.ID)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -141,7 +141,7 @@ func GetQRFAssignedIncidents(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetClosedTodayIncidents(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	incidents, err := usecase.GetClosedTodayIncidents(user.ID)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -163,7 +163,7 @@ func GetClosedTodayIncidents(w http.ResponseWriter, r *http.Request) {
 }
 
 func AcceptIncident(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	item, _ := req.GetRequestParams(r, "incident_id")
 	intID, err := strconv.Atoi(item)
 	if err != nil {
@@ -211,7 +211,7 @@ func MarkOnScene(w http.ResponseWriter, r *http.Request) {
 func CloseIncident(w http.ResponseWriter, r *http.Request) {
 	var reqBody CloseIncidentRequest
 	req.GetRequestBody(r, &reqBody)
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	item, _ := req.GetRequestParams(r, "incident_id")
 	intID, err := strconv.Atoi(item)
 	if err != nil {
@@ -289,7 +289,7 @@ func GetIncidentsByUnitID(w http.ResponseWriter, r *http.Request) {
 
 // EscalateIncidentToAdmin escalates an incident to admin level
 func EscalateIncidentToAdmin(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	item, _ := req.GetRequestParams(r, "incident_id")
 	intID, err := strconv.Atoi(item)
 	if err != nil {
@@ -306,7 +306,7 @@ func EscalateIncidentToAdmin(w http.ResponseWriter, r *http.Request) {
 
 // EscalateIncidentToQRF escalates an incident into the shared QRF queue
 func EscalateIncidentToQRF(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	item, _ := req.GetRequestParams(r, "incident_id")
 	intID, err := strconv.Atoi(item)
 	if err != nil {
@@ -335,7 +335,7 @@ func GetQRFEscalationQueue(w http.ResponseWriter, r *http.Request) {
 func ReassignIncident(w http.ResponseWriter, r *http.Request) {
 	var reqBody ReassignIncidentRequest
 	req.GetRequestBody(r, &reqBody)
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	item, _ := req.GetRequestParams(r, "incident_id")
 	intID, err := strconv.Atoi(item)
 	if err != nil {

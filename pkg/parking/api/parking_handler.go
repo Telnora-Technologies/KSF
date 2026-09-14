@@ -33,7 +33,7 @@ func (h *ParkingHandler) RecordTrafficParking(w http.ResponseWriter, r *http.Req
 	}
 
 	// Get the logged-in user (officer)
-	officer := httputil.GetLoggedInUser()
+	officer := httputil.GetLoggedInUser(r)
 	if officer.ID == 0 {
 		httputil.SendErrorResponse(w, "Unauthorized: Officer must be logged in", http.StatusUnauthorized)
 		return
@@ -62,7 +62,7 @@ func (h *ParkingHandler) RecordAccessParking(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Get the logged-in user (officer)
-	officer := httputil.GetLoggedInUser()
+	officer := httputil.GetLoggedInUser(r)
 	if officer.ID == 0 {
 		httputil.SendErrorResponse(w, "Unauthorized: Officer must be logged in", http.StatusUnauthorized)
 		return

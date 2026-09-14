@@ -15,7 +15,7 @@ func CreateTrigger(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	trigger, err := usecase.CreateTrigger(body, req.GetLoggedInUser().ID)
+	trigger, err := usecase.CreateTrigger(body, req.GetLoggedInUser(r).ID)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
