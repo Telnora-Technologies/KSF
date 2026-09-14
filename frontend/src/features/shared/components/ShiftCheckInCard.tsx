@@ -18,24 +18,38 @@ import {
 // role never share or contend over one shift — each gets their own row and
 // checks into it independently. This component just needs the logged-in
 // user's own ID to find their own current/next shift.
-export const ShiftCheckInCard: React.FC = () => {
+interface ShiftCheckInCardProps {
+  // Rendered instead of the default "No shift assigned right now" text when
+  // the user has neither a current nor an upcoming shift — lets a screen
+  // (e.g. team_member's, which also offers a general GPS-based attendance
+  // check-in unrelated to any specific shift) plug in its own fallback
+  // without this component needing to know about that unrelated feature.
+  noShiftFallback?: React.ReactNode;
+}
+
+export const ShiftCheckInCard: React.FC<ShiftCheckInCardProps> = ({ noShiftFallback }) => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const { user } = useSelector((state: RootState) => state.auth);
 
-  const { data: userShifts, isLoading } = useGetShiftsByUserQuery(parseInt(user?.id || '0'));
+  const userId = parseInt(user?.id || '0');
+  const { data: userShifts, isLoading, isError, refetch } = useGetShiftsByUserQuery(userId, { skip: !user?.id });
   const [startShift, { isLoading: isStartingShift }] = useStartShiftMutation();
   const [endShift, { isLoading: isEndingShift }] = useEndShiftMutation();
 
   const activeShift = userShifts?.find((shift: Shift) => shift.status === 'Active');
+  // Only 'Upcoming' shifts are startable (see pkg/shifts/usecase/shifts_usecase.go's
+  // StartShift, which rejects anything else) — a shift the Rule Engine already
+  // flipped to MissedCheckIn while still in its time window must NOT be picked up
+  // here, since tapping Start Shift on it would just get rejected by the backend.
   const scheduledNowShift = userShifts?.find((shift: Shift) => {
-    if (shift.status === 'Completed' || shift.status === 'Cancelled') return false;
+    if (shift.status !== 'Upcoming') return false;
     const now = new Date();
     return new Date(shift.start_time) <= now && new Date(shift.end_time) >= now;
   });
   const currentShift = activeShift || scheduledNowShift;
 
-  const nextShift = userShifts?.filter((shift: Shift) => new Date(shift.start_time) > new Date())
+  const nextShift = userShifts?.filter((shift: Shift) => shift.status === 'Upcoming' && new Date(shift.start_time) > new Date())
     .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime())[0];
 
   const handleStartShift = async () => {
@@ -75,6 +89,18 @@ export const ShiftCheckInCard: React.FC = () => {
     );
   }
 
+  if (isError) {
+    return (
+      <View style={[styles.card, styles.loadingCard]}>
+        <Ionicons name="alert-circle-outline" size={24} color={theme.colors.textSecondary} />
+        <Text style={styles.noShiftText}>Couldn't load your shift status.</Text>
+        <TouchableOpacity onPress={() => refetch()}>
+          <Text style={[styles.noShiftText, { color: theme.colors.primary, fontWeight: '700' }]}>Retry</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.card}>
       <View style={styles.header}>
@@ -95,7 +121,8 @@ export const ShiftCheckInCard: React.FC = () => {
           <View style={styles.detailRow}>
             <Ionicons name="time-outline" size={18} color={theme.colors.textSecondary} />
             <Text style={styles.detailText}>
-              {new Date(currentShift.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} -
+              {new Date(currentShift.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              {' - '}
               {new Date(currentShift.end_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </Text>
           </View>
@@ -121,7 +148,7 @@ export const ShiftCheckInCard: React.FC = () => {
       )}
 
       {!currentShift && !nextShift && (
-        <Text style={styles.noShiftText}>No shift assigned right now.</Text>
+        noShiftFallback || <Text style={styles.noShiftText}>No shift assigned right now.</Text>
       )}
 
       {currentShift?.status === 'Active' ? (
@@ -147,7 +174,7 @@ export const ShiftCheckInCard: React.FC = () => {
 
 const createStyles = (theme: any) => StyleSheet.create({
   card: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 20, marginHorizontal: 20, marginBottom: 24, borderWidth: 1, borderColor: theme.colors.border },
-  loadingCard: { alignItems: 'center', justifyContent: 'center', minHeight: 80 },
+  loadingCard: { alignItems: 'center', justifyContent: 'center', minHeight: 80, gap: 8 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   title: { fontSize: 18, fontWeight: '800', color: theme.colors.text },
   badge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20 },
