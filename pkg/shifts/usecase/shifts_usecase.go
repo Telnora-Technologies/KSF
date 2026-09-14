@@ -260,11 +260,16 @@ func AddSpecialDutyTag(shiftId uint, tag string, actor userModel.Users) (model.S
 	}
 	// Reachable by AuthMiddlewareAdminOrGideonOrUnitHead — without this, a
 	// Unit Head could tag any shift in the system, not just shifts assigned
-	// to members of a unit they head.
+	// to members of a unit they head. Falls back to scoping by the shift's
+	// creator when it has no assignee yet — CreatorId is always set,
+	// unlike AssignedPersonnelId — so an unassigned shift isn't left
+	// reachable by every Unit Head regardless of unit.
+	scopeTarget := shift.CreatorId
 	if shift.AssignedPersonnelId != nil {
-		if err := validateAssigneeInScope(actor, *shift.AssignedPersonnelId); err != nil {
-			return model.Shift{}, err
-		}
+		scopeTarget = *shift.AssignedPersonnelId
+	}
+	if err := validateAssigneeInScope(actor, scopeTarget); err != nil {
+		return model.Shift{}, err
 	}
 	shift.SpecialDutyTag = tag
 	if err := db.Save(&shift).Error; err != nil {
@@ -387,11 +392,14 @@ func CompleteShift(shiftId uint, actor userModel.Users) (model.Shift, error) {
 		return model.Shift{}, exception.HandleDBError(err)
 	}
 	// Same missing scoping gap as AddSpecialDutyTag — a Unit Head could
-	// otherwise complete any shift, not just their own unit's.
+	// otherwise complete any shift, not just their own unit's. Same
+	// creator-fallback for an unassigned shift.
+	scopeTarget := shift.CreatorId
 	if shift.AssignedPersonnelId != nil {
-		if err := validateAssigneeInScope(actor, *shift.AssignedPersonnelId); err != nil {
-			return model.Shift{}, err
-		}
+		scopeTarget = *shift.AssignedPersonnelId
+	}
+	if err := validateAssigneeInScope(actor, scopeTarget); err != nil {
+		return model.Shift{}, err
 	}
 	shift.Status = model.ShiftStatusCompleted
 	if shift.CheckOutTime == nil {
