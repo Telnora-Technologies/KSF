@@ -5,9 +5,12 @@ import (
 	"log"
 	"time"
 
+	notificationsModel "github.com/ksf-service/pkg/notifications/model"
+	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	"github.com/ksf-service/pkg/transport/model"
 	"github.com/ksf-service/pkg/transport/repository"
 	userModel "github.com/ksf-service/pkg/users/model"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/misc"
 )
 
@@ -1126,6 +1129,109 @@ func DeleteShift(id uint, deletedBy userModel.Users) error {
 	}
 	LogOperation(deletedBy.ID, "delete_shift", "shift", id, userName,
 		fmt.Sprintf("Shift for %s deleted by %s", userName, deletedBy.UserName))
+
+	return nil
+}
+
+// ==================== SHIFT HANDOVER USE CASES ====================
+
+// CreateShiftHandover leaves a note on an outgoing shift for a specific
+// incoming person — what's still in trouble, what needs watching, anything
+// they shouldn't have to rediscover on their own.
+func CreateShiftHandover(outgoingShiftID uint, req model.CreateShiftHandoverRequest, actor userModel.Users) (*model.ShiftHandover, error) {
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
+
+	shift, err := repository.GetShiftByID(outgoingShiftID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Only the outgoing shift's own owner, or a lead/admin, can leave a
+	// handover on it.
+	if shift.UserID != actor.ID {
+		if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) &&
+			!userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) &&
+			!userUsecase.CallerHasRole(actor, userModel.ROLE_TRANSPORT_LEAD) {
+			return nil, fmt.Errorf("you can only leave a handover on your own shift")
+		}
+	}
+
+	if _, err := repository.GetUserByID(req.ToUserID); err != nil {
+		return nil, fmt.Errorf("incoming user not found")
+	}
+
+	handover := &model.ShiftHandover{
+		ProgramID:       shift.ProgramID,
+		OutgoingShiftID: outgoingShiftID,
+		ToUserID:        req.ToUserID,
+		Notes:           req.Notes,
+		Status:          model.SHIFT_HANDOVER_PENDING,
+		CreatedBy:       actor.ID,
+	}
+
+	if err := repository.CreateShiftHandover(handover); err != nil {
+		return nil, err
+	}
+
+	LogOperation(actor.ID, "create_shift_handover", "shift_handover", handover.ID, "",
+		fmt.Sprintf("Handover left by %s for user %d", actor.UserName, req.ToUserID))
+
+	toUserID := req.ToUserID
+	handoverID := handover.ID
+	go func() {
+		if _, err := notificationsUsecase.CreateNotification(
+			toUserID,
+			notificationsModel.NotifOperationalUpdate,
+			"Shift handover waiting for you",
+			fmt.Sprintf("%s left you a handover note.", actor.UserName),
+			"shift_handover",
+			&handoverID,
+		); err != nil {
+			log.Printf("shift handover %d: notification failed: %v", handoverID, err)
+		}
+	}()
+
+	return handover, nil
+}
+
+// GetShiftHandoversByProgram retrieves every handover for a program — the
+// overview a lead/dispatcher sees.
+func GetShiftHandoversByProgram(programID uint) ([]model.ShiftHandover, error) {
+	return repository.GetShiftHandoversByProgram(programID)
+}
+
+// GetMyIncomingHandovers retrieves the handovers addressed to the caller.
+func GetMyIncomingHandovers(userID uint, onlyPending bool) ([]model.ShiftHandover, error) {
+	return repository.GetIncomingShiftHandovers(userID, onlyPending)
+}
+
+// AcknowledgeShiftHandover marks a handover as read by the incoming person.
+func AcknowledgeShiftHandover(id uint, actor userModel.Users) error {
+	handover, err := repository.GetShiftHandoverByID(id)
+	if err != nil {
+		return err
+	}
+
+	if handover.ToUserID != actor.ID {
+		if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) &&
+			!userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) &&
+			!userUsecase.CallerHasRole(actor, userModel.ROLE_TRANSPORT_LEAD) {
+			return fmt.Errorf("only the incoming person this handover was left for can acknowledge it")
+		}
+	}
+
+	if handover.Status == model.SHIFT_HANDOVER_ACKNOWLEDGED {
+		return fmt.Errorf("handover is already acknowledged")
+	}
+
+	if err := repository.AcknowledgeShiftHandover(id, actor.ID); err != nil {
+		return err
+	}
+
+	LogOperation(actor.ID, "acknowledge_shift_handover", "shift_handover", id, "",
+		fmt.Sprintf("Handover acknowledged by %s", actor.UserName))
 
 	return nil
 }

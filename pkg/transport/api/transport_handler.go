@@ -1109,6 +1109,81 @@ func CheckInOutHandler(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, nil, fmt.Sprintf("Successfully %s", action), http.StatusOK)
 }
 
+// CreateShiftHandoverHandler leaves a handover note on an outgoing shift
+func CreateShiftHandoverHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	shiftID, err := strconv.ParseUint(vars["id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid shift ID", http.StatusBadRequest)
+		return
+	}
+
+	var request model.CreateShiftHandoverRequest
+	if err := req.GetRequestBody(r, &request); err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	user := req.GetLoggedInUser(r)
+	handover, err := usecase.CreateShiftHandover(uint(shiftID), request, user)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, handover, "Handover left", http.StatusCreated)
+}
+
+// GetShiftHandoversByProgramHandler retrieves every handover for a program
+func GetShiftHandoversByProgramHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	programID, err := strconv.ParseUint(vars["program_id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid program ID", http.StatusBadRequest)
+		return
+	}
+
+	handovers, err := usecase.GetShiftHandoversByProgram(uint(programID))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, handovers, "Handovers retrieved successfully", http.StatusOK)
+}
+
+// GetMyIncomingHandoversHandler retrieves handovers addressed to the logged-in user
+func GetMyIncomingHandoversHandler(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser(r)
+	onlyPending := req.GetRequestQueryItem(r, "pending") == "true"
+
+	handovers, err := usecase.GetMyIncomingHandovers(user.ID, onlyPending)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, handovers, "Handovers retrieved successfully", http.StatusOK)
+}
+
+// AcknowledgeShiftHandoverHandler marks a handover as read
+func AcknowledgeShiftHandoverHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.ParseUint(vars["id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid handover ID", http.StatusBadRequest)
+		return
+	}
+
+	user := req.GetLoggedInUser(r)
+	if err := usecase.AcknowledgeShiftHandover(uint(id), user); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, nil, "Handover acknowledged", http.StatusOK)
+}
+
 // DeleteShiftHandler deletes a shift
 func DeleteShiftHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)

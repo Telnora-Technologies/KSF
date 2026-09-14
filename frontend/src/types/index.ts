@@ -958,6 +958,38 @@ export interface TransportShift {
   updated_at: string;
 }
 
+export type ShiftHandoverStatus = 'pending' | 'acknowledged';
+
+export interface ShiftHandover {
+  id: number;
+  program_id: number;
+  outgoing_shift_id: number;
+  outgoing_shift?: TransportShift;
+  to_user_id: number;
+  to_user?: {
+    id: number;
+    firstname: string;
+    lastname: string;
+  };
+  notes: string;
+  status: ShiftHandoverStatus;
+  created_by: number;
+  created_by_user?: {
+    id: number;
+    firstname: string;
+    lastname: string;
+  };
+  acknowledged_at?: string;
+  acknowledged_by?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateShiftHandoverPayload {
+  to_user_id: number;
+  notes: string;
+}
+
 export interface CreateTransportShiftPayload {
   user_id: number;
   program_id: number;

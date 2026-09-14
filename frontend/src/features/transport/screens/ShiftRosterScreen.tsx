@@ -1,31 +1,51 @@
 import React, { useCallback, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
+  Alert,
+  Modal,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
+import { useSelector } from 'react-redux'
 
 import {
+  useAcknowledgeShiftHandoverMutation,
+  useCreateShiftHandoverMutation,
+  useGetShiftHandoversByProgramQuery,
   useGetTransportAlertsQuery,
   useGetTransportProgramsQuery,
   useGetTransportRoutesByProgramQuery,
   useGetTransportShiftsByProgramQuery,
 } from '../../../state/features/apiSlice'
+import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme'
 
 type SubTab = 'dispatchers' | 'coordinators' | 'handovers'
 
+const formatTimeAgo = (iso?: string) => {
+  if (!iso) return 'Now'
+  const diffMins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+  if (diffMins < 60) return `${diffMins} min ago`
+  if (diffMins < 1440) return `${Math.floor(diffMins / 60)} hr ago`
+  return `${Math.floor(diffMins / 1440)} day ago`
+}
+
 const ShiftRosterScreen = () => {
   const theme = useAppTheme()
   const styles = createStyles(theme)
+  const { user } = useSelector((state: RootState) => state.auth)
   const [refreshing, setRefreshing] = useState(false)
   const [subTab, setSubTab] = useState<SubTab>('dispatchers')
+  const [composerOpen, setComposerOpen] = useState(false)
+  const [selectedRecipientId, setSelectedRecipientId] = useState<number | null>(null)
+  const [handoverNotes, setHandoverNotes] = useState('')
 
   const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
   const activeProgram = programs[0]
@@ -43,11 +63,71 @@ const ShiftRosterScreen = () => {
   )
   const { data: routes = [], refetch: refetchRoutes } = useGetTransportRoutesByProgramQuery(programId, { skip: !activeProgram })
 
+  const {
+    data: handovers = [],
+    refetch: refetchHandovers,
+  } = useGetShiftHandoversByProgramQuery(programId, { skip: !activeProgram })
+
+  const [createHandover, { isLoading: isCreatingHandover }] = useCreateShiftHandoverMutation()
+  const [acknowledgeHandover] = useAcknowledgeShiftHandoverMutation()
+
+  const pendingHandoverCount = useMemo(
+    () => handovers.filter((h) => h.status === 'pending').length,
+    [handovers]
+  )
+
+  const currentUserId = user?.id ? Number(user.id) : undefined
+  const myShift = useMemo(() => shifts.find((shift) => shift.user_id === currentUserId), [shifts, currentUserId])
+  const recipientOptions = useMemo(
+    () => shifts.filter((shift) => shift.user && shift.user_id !== currentUserId),
+    [shifts, currentUserId]
+  )
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
-    await Promise.all([refetchShifts(), ...(activeProgram ? [refetchAlerts(), refetchRoutes()] : [])])
+    await Promise.all([
+      refetchShifts(),
+      ...(activeProgram ? [refetchAlerts(), refetchRoutes(), refetchHandovers()] : []),
+    ])
     setRefreshing(false)
-  }, [activeProgram, refetchAlerts, refetchRoutes, refetchShifts])
+  }, [activeProgram, refetchAlerts, refetchHandovers, refetchRoutes, refetchShifts])
+
+  const openComposer = useCallback(() => {
+    if (!myShift) {
+      Alert.alert('No Shift Found', "You don't have a shift on this program to hand over.")
+      return
+    }
+    setSelectedRecipientId(null)
+    setHandoverNotes('')
+    setComposerOpen(true)
+  }, [myShift])
+
+  const handleSendHandover = useCallback(async () => {
+    if (!myShift || !selectedRecipientId || !handoverNotes.trim()) return
+    try {
+      await createHandover({
+        shiftId: myShift.id,
+        payload: { to_user_id: selectedRecipientId, notes: handoverNotes.trim() },
+      }).unwrap()
+      setComposerOpen(false)
+      refetchHandovers()
+    } catch (error) {
+      console.error('Failed to leave handover:', error)
+      Alert.alert('Error', 'Failed to leave handover note. Please try again.')
+    }
+  }, [createHandover, handoverNotes, myShift, refetchHandovers, selectedRecipientId])
+
+  const handleAcknowledge = useCallback(
+    async (handoverId: number) => {
+      try {
+        await acknowledgeHandover(handoverId).unwrap()
+        refetchHandovers()
+      } catch (error) {
+        console.error('Failed to acknowledge handover:', error)
+      }
+    },
+    [acknowledgeHandover, refetchHandovers]
+  )
 
   const dispatchers = useMemo(
     () =>
@@ -96,7 +176,11 @@ const ShiftRosterScreen = () => {
             <Text style={styles.blueBadgeText}>{routes.length} ACTIVE</Text>
           </View>
         </View>
-        <Text style={styles.handoverLine}>1 shift handover due in 30 min</Text>
+        <Text style={styles.handoverLine}>
+          {pendingHandoverCount > 0
+            ? `${pendingHandoverCount} shift handover${pendingHandoverCount > 1 ? 's' : ''} pending`
+            : 'No pending shift handovers'}
+        </Text>
       </View>
 
       <View style={styles.subTabs}>
@@ -111,55 +195,88 @@ const ShiftRosterScreen = () => {
         ))}
       </View>
 
-      <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>Roster Overview</Text>
-        {(subTab === 'dispatchers' ? dispatchers : dispatchers.slice(0, 2)).map((person, index) => (
-          <View key={person.id} style={styles.personRow}>
-            <View style={styles.avatar}>
-              <Ionicons name="person" size={18} color={theme.colors.textSecondary} />
-            </View>
-            <View style={styles.personInfo}>
-              <View style={styles.personTitleRow}>
-                <Text style={styles.personName}>{person.name}</Text>
-                <View
-                  style={[
-                    styles.personStatusBadge,
-                    person.status === 'UNDERSTAFFED'
-                      ? styles.understaffedBadge
-                      : person.status === 'UNSCHEDULED'
-                        ? styles.alertsBadge
-                        : styles.activeBadge,
-                  ]}
-                >
-                  <Text
+      {subTab === 'handovers' ? (
+        <View style={styles.sectionCard}>
+          <View style={styles.handoverHeaderRow}>
+            <Text style={styles.sectionTitle}>Shift Handovers</Text>
+            <TouchableOpacity style={styles.leaveHandoverButton} onPress={openComposer}>
+              <Text style={styles.leaveHandoverButtonText}>Leave Note</Text>
+            </TouchableOpacity>
+          </View>
+          {handovers.length ? (
+            handovers.map((handover) => (
+              <View key={handover.id} style={styles.handoverRow}>
+                <View style={styles.personTitleRow}>
+                  <Text style={styles.personName}>
+                    {handover.created_by_user ? `${handover.created_by_user.firstname} ${handover.created_by_user.lastname}` : 'Someone'}
+                    {' → '}
+                    {handover.to_user ? `${handover.to_user.firstname} ${handover.to_user.lastname}` : 'Unknown'}
+                  </Text>
+                  <View style={[styles.personStatusBadge, handover.status === 'pending' ? styles.understaffedBadge : styles.activeBadge]}>
+                    <Text style={[styles.personStatusText, handover.status === 'pending' ? styles.understaffedBadgeText : styles.activeBadgeText]}>
+                      {handover.status.toUpperCase()}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.gapText}>{handover.notes}</Text>
+                <Text style={styles.personMeta}>{formatTimeAgo(handover.created_at)}</Text>
+                {handover.status === 'pending' && handover.to_user_id === currentUserId && (
+                  <TouchableOpacity style={styles.acknowledgeButton} onPress={() => handleAcknowledge(handover.id)}>
+                    <Text style={styles.acknowledgeButtonText}>Acknowledge</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ))
+          ) : (
+            <Text style={styles.gapText}>No handover notes for this program yet.</Text>
+          )}
+        </View>
+      ) : (
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Roster Overview</Text>
+          {(subTab === 'dispatchers' ? dispatchers : dispatchers.slice(0, 2)).map((person, index) => (
+            <View key={person.id} style={styles.personRow}>
+              <View style={styles.avatar}>
+                <Ionicons name="person" size={18} color={theme.colors.textSecondary} />
+              </View>
+              <View style={styles.personInfo}>
+                <View style={styles.personTitleRow}>
+                  <Text style={styles.personName}>{person.name}</Text>
+                  <View
                     style={[
-                      styles.personStatusText,
+                      styles.personStatusBadge,
                       person.status === 'UNDERSTAFFED'
-                        ? styles.understaffedBadgeText
+                        ? styles.understaffedBadge
                         : person.status === 'UNSCHEDULED'
-                          ? styles.alertsBadgeText
-                          : styles.activeBadgeText,
+                          ? styles.alertsBadge
+                          : styles.activeBadge,
                     ]}
                   >
-                    {person.status}
-                  </Text>
+                    <Text
+                      style={[
+                        styles.personStatusText,
+                        person.status === 'UNDERSTAFFED'
+                          ? styles.understaffedBadgeText
+                          : person.status === 'UNSCHEDULED'
+                            ? styles.alertsBadgeText
+                            : styles.activeBadgeText,
+                      ]}
+                    >
+                      {person.status}
+                    </Text>
+                  </View>
                 </View>
+                <Text style={styles.personMeta}>{person.location}</Text>
+                <Text style={styles.personMeta}>{person.time}</Text>
               </View>
-              <Text style={styles.personMeta}>{person.location}</Text>
-              <Text style={styles.personMeta}>{person.time}</Text>
             </View>
-          </View>
-        ))}
-      </View>
+          ))}
+        </View>
+      )}
 
       <View style={styles.gapCard}>
         <Text style={styles.gapTitle}>Dispatching Gaps · 1 Supervisor Needed</Text>
         <Text style={styles.gapText}>1 inside-the-city gap · 1 vehicle awaiting response</Text>
-      </View>
-
-      <View style={styles.handoverCard}>
-        <Text style={styles.sectionTitle}>Shift Handover Between 08:30-09:00</Text>
-        <Text style={styles.gapText}>Inside the city B (backup). Direct shift lead contact required now.</Text>
       </View>
 
       <View style={styles.bottomActions}>
@@ -170,6 +287,53 @@ const ShiftRosterScreen = () => {
           <Text style={styles.bottomButtonText}>Monitor Handover Queue</Text>
         </TouchableOpacity>
       </View>
+
+      <Modal visible={composerOpen} animationType="slide" transparent onRequestClose={() => setComposerOpen(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Leave Handover Note</Text>
+            <ScrollView style={{ maxHeight: 180 }}>
+              {recipientOptions.map((shift) => (
+                <TouchableOpacity
+                  key={shift.id}
+                  style={[
+                    styles.recipientRow,
+                    selectedRecipientId === shift.user_id && styles.recipientRowActive,
+                  ]}
+                  onPress={() => setSelectedRecipientId(shift.user_id)}
+                >
+                  <Text style={styles.recipientText}>
+                    {shift.user?.firstname} {shift.user?.lastname}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+              {!recipientOptions.length && (
+                <Text style={styles.gapText}>No other scheduled staff to hand over to yet.</Text>
+              )}
+            </ScrollView>
+            <TextInput
+              value={handoverNotes}
+              onChangeText={setHandoverNotes}
+              multiline
+              placeholder="What does the next person need to know?"
+              placeholderTextColor={theme.colors.textSecondary}
+              style={styles.modalInput}
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalCancelButton} onPress={() => setComposerOpen(false)}>
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalSendButton, (!selectedRecipientId || !handoverNotes.trim() || isCreatingHandover) && { opacity: 0.6 }]}
+                disabled={!selectedRecipientId || !handoverNotes.trim() || isCreatingHandover}
+                onPress={handleSendHandover}
+              >
+                <Text style={styles.modalSendText}>{isCreatingHandover ? 'Sending…' : 'Send'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   )
 }
@@ -215,11 +379,28 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) => StyleSheet.creat
   gapCard: { backgroundColor: '#FFF7ED', borderRadius: 14, borderWidth: 1, borderColor: '#FED7AA', padding: 14, gap: 4 },
   gapTitle: { fontSize: 13, fontWeight: '700', color: '#9A3412' },
   gapText: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 17 },
-  handoverCard: { backgroundColor: theme.colors.card, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, padding: 14, gap: 6 },
   bottomActions: { flexDirection: 'row', gap: 8 },
   bottomButton: { flex: 1, backgroundColor: '#4338CA', borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
   bottomPrimary: { backgroundColor: '#F59E0B' },
   bottomButtonText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+  handoverHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  leaveHandoverButton: { backgroundColor: '#4338CA', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  leaveHandoverButtonText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+  handoverRow: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.colors.border, gap: 4 },
+  acknowledgeButton: { alignSelf: 'flex-start', backgroundColor: '#DCFCE7', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, marginTop: 4 },
+  acknowledgeButtonText: { color: '#166534', fontSize: 11, fontWeight: '700' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  modalCard: { backgroundColor: theme.colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12 },
+  modalTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.text },
+  recipientRow: { padding: 10, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 6 },
+  recipientRowActive: { backgroundColor: '#EDE9FE', borderColor: '#C4B5FD' },
+  recipientText: { fontSize: 13, color: theme.colors.text },
+  modalInput: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, padding: 12, minHeight: 80, color: theme.colors.text, textAlignVertical: 'top' },
+  modalActions: { flexDirection: 'row', gap: 10 },
+  modalCancelButton: { flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center' },
+  modalCancelText: { color: theme.colors.text, fontSize: 13, fontWeight: '600' },
+  modalSendButton: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: '#4338CA', alignItems: 'center' },
+  modalSendText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
 })
 
 export default ShiftRosterScreen

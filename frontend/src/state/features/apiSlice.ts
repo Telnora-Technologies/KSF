@@ -66,6 +66,8 @@ import {
   DashboardOverview,
   TransportShift,
   CreateTransportShiftPayload,
+  ShiftHandover,
+  CreateShiftHandoverPayload,
   ReturnTransportData,
   SubmitReturnDataPayload,
   CreateProgramPayload,
@@ -596,6 +598,7 @@ export const apiSlice = createApi({
     'VehicleAssignment',
     'VehicleRequest',
     'TransportShift',
+    'ShiftHandover',
     'ReturnTransport',
     'TransportDashboard',
     'Badge',
@@ -2836,6 +2839,36 @@ export const apiSlice = createApi({
       invalidatesTags: [{ type: 'TransportShift', id: 'LIST' }],
     }),
 
+    // Shift Handovers
+    createShiftHandover: builder.mutation<ShiftHandover, { shiftId: number; payload: CreateShiftHandoverPayload }>({
+      query: ({ shiftId, payload }) => ({
+        url: `transport/shifts/${shiftId}/handover`,
+        method: 'POST',
+        body: payload,
+      }),
+      invalidatesTags: [{ type: 'ShiftHandover', id: 'LIST' }],
+    }),
+
+    getShiftHandoversByProgram: builder.query<ShiftHandover[], number>({
+      query: (programId) => `transport/shift-handovers/program/${programId}`,
+      transformResponse: (response: { data: ShiftHandover[] }) => response.data || [],
+      providesTags: [{ type: 'ShiftHandover', id: 'LIST' }],
+    }),
+
+    getMyIncomingHandovers: builder.query<ShiftHandover[], { pending?: boolean } | void>({
+      query: (args) => `transport/shift-handovers/my-incoming${args?.pending ? '?pending=true' : ''}`,
+      transformResponse: (response: { data: ShiftHandover[] }) => response.data || [],
+      providesTags: [{ type: 'ShiftHandover', id: 'LIST' }],
+    }),
+
+    acknowledgeShiftHandover: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `transport/shift-handovers/${id}/acknowledge`,
+        method: 'POST',
+      }),
+      invalidatesTags: [{ type: 'ShiftHandover', id: 'LIST' }],
+    }),
+
     // Return Transport
     getReturnTransportStatus: builder.query<ReturnTransportData, number>({
       query: (routeId) => `transport/return/routes/${routeId}`,
@@ -3470,6 +3503,10 @@ export const {
   useUpdateTransportShiftMutation,
   useCheckInOutShiftMutation,
   useDeleteTransportShiftMutation,
+  useCreateShiftHandoverMutation,
+  useGetShiftHandoversByProgramQuery,
+  useGetMyIncomingHandoversQuery,
+  useAcknowledgeShiftHandoverMutation,
   useGetReturnTransportStatusQuery,
   useSubmitReturnDataMutation,
   useAssignReturnVehicleMutation,

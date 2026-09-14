@@ -27,6 +27,7 @@ func Init() {
 	db.AutoMigrate(&TransportAlert{})
 	db.AutoMigrate(&TransportOperationsLog{})
 	db.AutoMigrate(&TransportShift{})
+	db.AutoMigrate(&ShiftHandover{})
 	db.AutoMigrate(&ReturnTransport{})
 	db.AutoMigrate(&ReturnVehicleAssignment{})
 	db.AutoMigrate(&TransportMessage{})
