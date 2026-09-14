@@ -124,24 +124,34 @@ func AssignShiftToPersonnel(shiftId uint, userId uint, actor userModel.Users) (m
 		return model.Shift{}, err
 	}
 
-	// Same overlap check CreateShift performs — without it, reassigning a
-	// shift could silently double-book someone who already has a shift in
-	// the same window.
-	conflicts, err := CheckConflicts(userId, shift.StartTime, shift.EndTime)
+	// Same overlap check CreateShift performs, but done as a locking read
+	// inside a transaction with the write — a separate check-then-save (like
+	// AcceptIncident had before its own fix in this codebase) leaves a race
+	// window where two concurrent assignments can each see zero conflicts
+	// and both commit, double-booking the same personnel.
+	err = db.Transaction(func(tx *gorm.DB) error {
+		var conflicts []model.Shift
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("assigned_personnel_id = ? AND ((start_time <= ? AND end_time >= ?) OR (start_time <= ? AND end_time >= ?) OR (start_time >= ? AND end_time <= ?))",
+				userId, shift.StartTime, shift.StartTime, shift.EndTime, shift.EndTime, shift.StartTime, shift.EndTime).
+			Find(&conflicts).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		for _, c := range conflicts {
+			if c.ID != shift.ID {
+				return fmt.Errorf("personnel already has an overlapping shift")
+			}
+		}
+
+		shift.AssignedPersonnelId = &us.ID
+		shift.AssignedPersonnel = &us
+		if err := tx.Save(&shift).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		return nil
+	})
 	if err != nil {
 		return model.Shift{}, err
-	}
-	for _, c := range conflicts {
-		if c.ID != shift.ID {
-			return model.Shift{}, fmt.Errorf("personnel already has an overlapping shift")
-		}
-	}
-
-	// Attach assigned personnel
-	shift.AssignedPersonnelId = &us.ID
-	shift.AssignedPersonnel = &us
-	if err := db.Save(&shift).Error; err != nil {
-		return model.Shift{}, exception.HandleDBError(err)
 	}
 	if shift.Creator != nil {
 		userrepo.UpdateAuditLog(*shift.Creator, "shift", fmt.Sprintf("admin assigned shift to personnel: %s %s", us.Firstname, us.Lastname))

@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -14,6 +15,12 @@ import (
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
 )
+
+// ErrForbidden marks an authorization failure specifically (as opposed to a
+// bad-input or not-found error) so callers can map it to 403 without having
+// to treat every error from an authorization-checking function as 403 — that
+// blanket mapping was itself a bug (see AdminGetUser).
+var ErrForbidden = errors.New("forbidden")
 
 // AuthorizeActingOnUser reports whether actor is allowed to view/modify
 // targetUserId's account. Admin and Gideon act system-wide; a Unit Head is
@@ -34,11 +41,11 @@ func AuthorizeActingOnUser(actor userModel.Users, targetUserId uint) error {
 			return err
 		}
 		if !inScope {
-			return fmt.Errorf("you can only act on members of a unit you head")
+			return fmt.Errorf("you can only act on members of a unit you head: %w", ErrForbidden)
 		}
 		return nil
 	}
-	return fmt.Errorf("unauthorized")
+	return fmt.Errorf("unauthorized: %w", ErrForbidden)
 }
 
 // GetUserCounts returns total user count, by role, and by department
@@ -133,6 +140,14 @@ func AssignRoleHead(roleId uint, userId uint, admin userModel.Users) (userModel.
 		return userModel.Roles{}, fmt.Errorf("'%s' is not a functional role and cannot have a head", role.Name)
 	}
 
+	// This route is reachable by Admin, Gideon, or Unit Head alike — without
+	// this, a Unit Head could designate the head of any functional role for
+	// any user in the system, not just members of a unit they actually head
+	// (the same gap UpdateUserRole/UpdateUser/DeleteUser were fixed for).
+	if err := AuthorizeActingOnUser(admin, userId); err != nil {
+		return userModel.Roles{}, err
+	}
+
 	user, err := userrepo.GetUserById(userId)
 	if err != nil {
 		return userModel.Roles{}, fmt.Errorf("user not found")
@@ -173,6 +188,11 @@ func RemoveRoleHead(roleId uint, admin userModel.Users) (userModel.Roles, error)
 	}
 
 	oldHeadId := *role.HeadUserId
+	// Same scoping as AssignRoleHead — a Unit Head may only remove a role
+	// headship from someone in a unit they actually head.
+	if err := AuthorizeActingOnUser(admin, oldHeadId); err != nil {
+		return userModel.Roles{}, err
+	}
 	role.HeadUserId = nil
 	if err := db.Save(&role).Error; err != nil {
 		return userModel.Roles{}, exception.HandleDBError(err)

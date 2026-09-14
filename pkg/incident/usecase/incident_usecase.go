@@ -19,6 +19,7 @@ import (
 	unitModel "github.com/ksf-service/pkg/units/model"
 	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/geo"
 	"github.com/ksf-service/utils/misc"
@@ -682,16 +683,7 @@ func EscalateIncidentToAdmin(incidentID uint, escalatedBy userModel.Users) (mode
 	if escalatedBy.ID == incident.CreatorId {
 		return model.Incident{}, fmt.Errorf("you cannot escalate your own report — your unit head must escalate it")
 	}
-	isAuthorized := false
-	for _, ur := range escalatedBy.Roles {
-		if ur.Role == nil {
-			continue
-		}
-		if ur.Role.Name == userModel.ROLE_ADMIN || ur.Role.Name == userModel.ROLE_GIDEON {
-			isAuthorized = true
-			break
-		}
-	}
+	isAuthorized := userUsecase.CallerHasRole(escalatedBy, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(escalatedBy, userModel.ROLE_GIDEON)
 	if !isAuthorized {
 		isHead, headErr := unitsUsecase.IsUserMemberOfUnitsHeadedBy(escalatedBy.ID, incident.CreatorId)
 		if headErr != nil {
@@ -770,16 +762,7 @@ func EscalateIncidentToQRF(incidentID uint, escalatedBy userModel.Users) (model.
 	if escalatedBy.ID == incident.CreatorId {
 		return model.Incident{}, fmt.Errorf("you cannot escalate your own report — your unit head must escalate it")
 	}
-	isAuthorized := false
-	for _, ur := range escalatedBy.Roles {
-		if ur.Role == nil {
-			continue
-		}
-		if ur.Role.Name == userModel.ROLE_ADMIN || ur.Role.Name == userModel.ROLE_GIDEON {
-			isAuthorized = true
-			break
-		}
-	}
+	isAuthorized := userUsecase.CallerHasRole(escalatedBy, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(escalatedBy, userModel.ROLE_GIDEON)
 	if !isAuthorized {
 		isHead, headErr := unitsUsecase.IsUserMemberOfUnitsHeadedBy(escalatedBy.ID, incident.CreatorId)
 		if headErr != nil {

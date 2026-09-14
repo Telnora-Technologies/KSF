@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/ksf-service/config/database"
+	unitModel "github.com/ksf-service/pkg/units/model"
 	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
@@ -19,17 +20,14 @@ import (
 // GetUser retrieves a single user by ID, scoped by AuthorizeActingOnUser so a
 // Unit Head can only look up members of a unit they actually head (Admin and
 // Gideon are unrestricted) — this endpoint previously had no scoping at all,
-// letting any Unit Head read any user's full profile.
-func GetUser(userID string, actor userModel.Users) (userModel.Users, error) {
-	// Logic to retrieve user by ID
-	id, err := strconv.ParseUint(userID, 10, 32)
-	if err != nil {
+// letting any Unit Head read any user's full profile. Takes id as a uint
+// (parsing is the handler's job) so a malformed ID never gets confused with
+// an authorization failure by the caller.
+func GetUser(id uint, actor userModel.Users) (userModel.Users, error) {
+	if err := userUsecase.AuthorizeActingOnUser(actor, id); err != nil {
 		return userModel.Users{}, err
 	}
-	if err := userUsecase.AuthorizeActingOnUser(actor, uint(id)); err != nil {
-		return userModel.Users{}, err
-	}
-	user, err := userrepo.GetUserById(uint(id))
+	user, err := userrepo.GetUserById(id)
 	user.GetRoles()
 	user.AttachUnit()
 	user.AttachSubUnit()
@@ -40,25 +38,36 @@ func GetUser(userID string, actor userModel.Users) (userModel.Users, error) {
 }
 
 func GetAllUsers(user userModel.Users) ([]userModel.Users, error) {
+	db := database.GetDB()
 	var users []userModel.Users
-	// Logic to retrieve all users
-	database.GetDB().Find(&users)
 
 	// A Unit Head only sees members of the unit(s) they actually head —
 	// Admin/Gideon still see everyone. Without this, any Unit Head could
-	// list every user in the system via this same endpoint.
-	if !userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) && !userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) {
-		var scoped []userModel.Users
-		for _, u := range users {
-			if u.ID == user.ID {
-				scoped = append(scoped, u)
-				continue
-			}
-			if inScope, _ := unitsUsecase.IsUserMemberOfUnitsHeadedBy(user.ID, u.ID); inScope {
-				scoped = append(scoped, u)
-			}
+	// list every user in the system via this same endpoint. Scoped in SQL
+	// (one query for the headed unit IDs, one for the members) rather than
+	// fetching every user and filtering in a per-row loop, which cost one
+	// extra DB round-trip per user in the whole system.
+	if userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) {
+		if err := db.Find(&users).Error; err != nil {
+			return nil, err
 		}
-		users = scoped
+	} else {
+		headedUnits, err := unitsUsecase.GetUnitsHeadedByUser(user.ID)
+		if err != nil {
+			return nil, err
+		}
+		unitIds := make([]uint, len(headedUnits))
+		for i, u := range headedUnits {
+			unitIds[i] = u.ID
+		}
+		query := db.Where("id = ?", user.ID)
+		if len(unitIds) > 0 {
+			memberIds := db.Model(&unitModel.UserUnits{}).Select("user_id").Where("unit_id IN ?", unitIds)
+			query = db.Where("id = ? OR id IN (?)", user.ID, memberIds)
+		}
+		if err := query.Find(&users).Error; err != nil {
+			return nil, err
+		}
 	}
 
 	for i := range users {

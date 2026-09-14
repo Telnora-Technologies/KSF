@@ -12,6 +12,7 @@ import (
 	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
 	"gorm.io/gorm/clause"
@@ -22,15 +23,9 @@ import (
 // authenticated user (regardless of role) could previously reach
 // resolveRecipientUserIds' "everyone" or "every admin/gideon" paths.
 func CanCreateBroadcast(user userModel.Users) bool {
-	for _, r := range user.Roles {
-		if r.Role == nil {
-			continue
-		}
-		if r.Role.Name == userModel.ROLE_ADMIN || r.Role.Name == userModel.ROLE_GIDEON || r.Role.Name == userModel.ROLE_UNIT_HEAD {
-			return true
-		}
-	}
-	return false
+	return userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) ||
+		userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) ||
+		userUsecase.CallerHasRole(user, userModel.ROLE_UNIT_HEAD)
 }
 
 // isUnitHeadOnly reports whether user holds the Unit Head role and neither
