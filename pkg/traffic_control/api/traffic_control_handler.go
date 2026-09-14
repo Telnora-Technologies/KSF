@@ -43,7 +43,7 @@ func CreateParkingZone(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	zone, err := usecase.CreateParkingZone(body, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)

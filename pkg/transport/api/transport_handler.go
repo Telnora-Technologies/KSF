@@ -21,7 +21,7 @@ func CreateProgramHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	program, err := usecase.CreateProgram(request, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -97,7 +97,7 @@ func UpdateProgramHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	program, err := usecase.UpdateProgram(uint(id), request, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -127,7 +127,7 @@ func UpdateProgramStatusHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.UpdateProgramStatus(uint(id), request.Status, user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -145,7 +145,7 @@ func DeleteProgramHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.DeleteProgram(uint(id), user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -182,7 +182,7 @@ func CreateRouteHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	route, err := usecase.CreateRoute(request, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -274,7 +274,7 @@ func UpdateRouteHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	route, err := usecase.UpdateRoute(uint(id), request, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -304,7 +304,7 @@ func UpdateRouteStatusHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.UpdateRouteStatus(uint(id), model.RouteStatus(request.Status), user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -322,7 +322,7 @@ func SplitRouteHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.SplitRoute(uint(id), user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -340,7 +340,7 @@ func DeleteRouteHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.DeleteRoute(uint(id), user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -368,7 +368,7 @@ func AssignCoordinatorHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.AssignCoordinator(uint(routeID), request.CoordinatorID, user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -386,7 +386,7 @@ func RemoveCoordinatorHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.RemoveCoordinator(uint(routeID), user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -397,7 +397,7 @@ func RemoveCoordinatorHandler(w http.ResponseWriter, r *http.Request) {
 
 // GetCoordinatorRouteHandler gets the route for the logged-in coordinator
 func GetCoordinatorRouteHandler(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 
 	view, err := usecase.GetCoordinatorRoute(user.ID)
 	if err != nil {
@@ -428,7 +428,7 @@ func SubmitCoordinatorDataHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.SubmitCoordinatorData(uint(routeID), request, user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -447,7 +447,7 @@ func CreateVehicleHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	vehicle, err := usecase.CreateVehicle(request, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -527,7 +527,7 @@ func UpdateVehicleHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	vehicle, err := usecase.UpdateVehicle(uint(id), request, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -546,7 +546,7 @@ func DeleteVehicleHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.DeleteVehicle(uint(id), user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -583,7 +583,7 @@ func AssignVehicleHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	assignment, err := usecase.AssignVehicleToRoute(request, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -613,7 +613,7 @@ func UpdateVehicleStatusHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.UpdateVehicleStatus(uint(id), request, user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -631,7 +631,7 @@ func RemoveVehicleAssignmentHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.RemoveVehicleFromRoute(uint(id), user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -670,7 +670,7 @@ func CreateAlertHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	alert, err := usecase.CreateAlert(request, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -765,7 +765,7 @@ func ResolveAlertHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.ResolveAlert(uint(id), request, user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -783,7 +783,7 @@ func EscalateAlertHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.EscalateAlert(uint(id), user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -800,7 +800,7 @@ func SubmitMessageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	message, err := usecase.SubmitMessage(request, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -905,7 +905,7 @@ func CreateShiftHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	shift, err := usecase.CreateShift(request, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -973,7 +973,7 @@ func GetShiftsByProgramHandler(w http.ResponseWriter, r *http.Request) {
 
 // GetMyShiftsHandler retrieves shifts for the logged-in user
 func GetMyShiftsHandler(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 
 	page := 1
 	limit := 20
@@ -1019,7 +1019,7 @@ func UpdateShiftHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	shift, err := usecase.UpdateShift(uint(id), request, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -1049,7 +1049,7 @@ func CheckInOutHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.CheckInOut(uint(id), request, user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -1071,7 +1071,7 @@ func DeleteShiftHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.DeleteShift(uint(id), user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -1105,7 +1105,7 @@ func SubmitReturnDataHandler(w http.ResponseWriter, r *http.Request) {
 		Notes:               request.Notes,
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.SubmitReturnData(reqData, user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -1145,7 +1145,7 @@ func AssignReturnVehicleHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	assignment, err := usecase.AssignReturnVehicle(request, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -1172,7 +1172,7 @@ func UpdateReturnVehicleStatusHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.UpdateReturnVehicleStatus(uint(id), request.Status, user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -1191,7 +1191,7 @@ func CreateVehicleRequestHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	vehicleRequest, err := usecase.CreateVehicleRequest(request, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -1245,7 +1245,7 @@ func FulfillVehicleRequestHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	fulfilled, err := usecase.FulfillVehicleRequest(uint(id), request, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -1272,7 +1272,7 @@ func AssignConductorHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.AssignConductor(uint(id), request, user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -1296,7 +1296,7 @@ func SubmitConductorReportHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	if err := usecase.SubmitConductorReport(uint(id), request, user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -1307,7 +1307,7 @@ func SubmitConductorReportHandler(w http.ResponseWriter, r *http.Request) {
 
 // GetMyConductorAssignmentsHandler retrieves the logged-in conductor's vehicle assignments
 func GetMyConductorAssignmentsHandler(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 
 	assignments, err := usecase.GetMyConductorAssignments(user.ID)
 	if err != nil {

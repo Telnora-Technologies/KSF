@@ -21,7 +21,7 @@ func CreateLostPassRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	passRequest, err := usecase.CreateLostPassRequest(body, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -107,7 +107,7 @@ func ApproveLostPassRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	passRequest, err := usecase.ApproveLostPassRequest(uint(id64), body, user)
 	if err != nil {
 		// Check if it's a "record not found" error
@@ -146,7 +146,7 @@ func RejectLostPassRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	passRequest, err := usecase.RejectLostPassRequest(uint(id64), body, user)
 	if err != nil {
 		// Check if it's a "record not found" error
@@ -201,7 +201,7 @@ func ResolveLostPassRequest(w http.ResponseWriter, r *http.Request) {
 
 // GetMyLostPassRequests retrieves lost pass requests created by the current user
 func GetMyLostPassRequests(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 
 	pageStr := req.GetRequestQueryItem(r, "page")
 	limitStr := req.GetRequestQueryItem(r, "limit")

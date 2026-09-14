@@ -21,7 +21,7 @@ func CreateVIPVehicle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	registrar := req.GetLoggedInUser()
+	registrar := req.GetLoggedInUser(r)
 	vehicle, err := usecase.CreateVIPVehicle(body, registrar)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -112,7 +112,7 @@ func UpdateVIPVehicle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updater := req.GetLoggedInUser()
+	updater := req.GetLoggedInUser(r)
 	vehicle, err := usecase.UpdateVIPVehicle(uint(id), body, updater)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -138,7 +138,7 @@ func MarkVehicleEntry(w http.ResponseWriter, r *http.Request) {
 	var body acModel.MarkEntryRequest
 	req.GetRequestBody(r, &body) // Optional body
 
-	recorder := req.GetLoggedInUser()
+	recorder := req.GetLoggedInUser(r)
 	activity, err := usecase.MarkVehicleEntry(uint(id), body, recorder)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -164,7 +164,7 @@ func MarkVehicleExit(w http.ResponseWriter, r *http.Request) {
 	var body acModel.MarkExitRequest
 	req.GetRequestBody(r, &body) // Optional body
 
-	recorder := req.GetLoggedInUser()
+	recorder := req.GetLoggedInUser(r)
 	activity, err := usecase.MarkVehicleExit(uint(id), body, recorder)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -192,7 +192,7 @@ func BlockVIPVehicle(w http.ResponseWriter, r *http.Request) {
 	}
 	req.GetRequestBody(r, &body)
 
-	blocker := req.GetLoggedInUser()
+	blocker := req.GetLoggedInUser(r)
 	vehicle, err := usecase.BlockVIPVehicle(uint(id), blocker, body.Reason)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -215,7 +215,7 @@ func UnblockVIPVehicle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	unblocker := req.GetLoggedInUser()
+	unblocker := req.GetLoggedInUser(r)
 	vehicle, err := usecase.UnblockVIPVehicle(uint(id), unblocker)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -260,7 +260,7 @@ func DeleteVIPVehicle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	deleter := req.GetLoggedInUser()
+	deleter := req.GetLoggedInUser(r)
 	if err := usecase.DeleteVIPVehicle(uint(id), deleter); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

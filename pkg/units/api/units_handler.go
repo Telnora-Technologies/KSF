@@ -14,7 +14,7 @@ import (
 func CreateUnit(w http.ResponseWriter, r *http.Request) {
 	request := unitModel.Units{}
 	req.GetRequestBody(r, &request)
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 	//validate
 	request.CreatedBy = admin.ID
 	unit, err := unitUsecase.CreateUnit(request, admin)
@@ -28,7 +28,7 @@ func CreateUnit(w http.ResponseWriter, r *http.Request) {
 func EditUnit(w http.ResponseWriter, r *http.Request) {
 	request := unitModel.Units{}
 	req.GetRequestBody(r, &request)
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 	//validate
 	unit, err := unitUsecase.EditUnit(request, admin)
 	if err != nil {
@@ -42,7 +42,7 @@ func CreateSubUnit(w http.ResponseWriter, r *http.Request) {
 	request := unitModel.SubUnits{}
 	req.GetRequestBody(r, &request)
 	//validate
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 	//validate
 	request.CreatedBy = admin.ID
 	unit, err := unitUsecase.CreateSubUnit(request, admin)
@@ -56,7 +56,7 @@ func CreateSubUnit(w http.ResponseWriter, r *http.Request) {
 func EditSubUnit(w http.ResponseWriter, r *http.Request) {
 	request := unitModel.SubUnits{}
 	req.GetRequestBody(r, &request)
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 	unit, err := unitUsecase.EditSubUnit(request, admin)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -83,7 +83,7 @@ func DeleteUniT(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = unitUsecase.DeleteUnit(uint(intID), req.GetLoggedInUser())
+	err = unitUsecase.DeleteUnit(uint(intID), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -109,7 +109,7 @@ func DeleteSubUniT(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = unitUsecase.DeleteSubUnit(uint(intID), req.GetLoggedInUser())
+	err = unitUsecase.DeleteSubUnit(uint(intID), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -134,7 +134,7 @@ func GetAllSubUnits(w http.ResponseWriter, r *http.Request) {
 func AttachUnitsToUser(w http.ResponseWriter, r *http.Request) {
 	request := unitModel.AttachUnitsRequest{}
 	req.GetRequestBody(r, &request)
-	user, err := unitUsecase.AttachUnitsToUser(request.UserId, request.Units, req.GetLoggedInUser())
+	user, err := unitUsecase.AttachUnitsToUser(request.UserId, request.Units, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -145,7 +145,7 @@ func AttachUnitsToUser(w http.ResponseWriter, r *http.Request) {
 func AttachSubUnitsToUser(w http.ResponseWriter, r *http.Request) {
 	request := unitModel.AttachUnitsRequest{}
 	req.GetRequestBody(r, &request)
-	user, err := unitUsecase.AttachSubUnitsToUser(request.UserId, request.Units, req.GetLoggedInUser())
+	user, err := unitUsecase.AttachSubUnitsToUser(request.UserId, request.Units, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -220,7 +220,7 @@ func AssignUnitHead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 	unit, err := unitUsecase.AssignUnitHead(request.UnitId, request.UserId, admin)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -255,7 +255,7 @@ func RemoveUnitHead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 	unit, err := unitUsecase.RemoveUnitHead(uint(unitIdInt), admin)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -291,7 +291,7 @@ func RemoveUserFromUnit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 	err = unitUsecase.RemoveUserFromUnit(uint(userIdInt), uint(unitIdInt), admin)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -327,7 +327,7 @@ func RemoveUserFromSubUnit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 	err = unitUsecase.RemoveUserFromSubUnit(uint(userIdInt), uint(subUnitIdInt), admin)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)

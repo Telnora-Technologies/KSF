@@ -16,7 +16,7 @@ import (
 func CreateOperationZone(w http.ResponseWriter, r *http.Request) {
 	request := model.OperationalZones{}
 	req.GetRequestBody(r, &request)
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 	err := request.Validate()
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -115,7 +115,7 @@ func DeleteOperationZone(w http.ResponseWriter, r *http.Request) {
 func CreateOperations(w http.ResponseWriter, r *http.Request) {
 	request := model.Operations{}
 	req.GetRequestBody(r, &request)
-	admin := req.GetLoggedInUser()
+	admin := req.GetLoggedInUser(r)
 	log.Printf("Creating operation with request: %+v", request)
 	err := request.Validate()
 	if err != nil {
@@ -207,7 +207,7 @@ func DeleteOperation(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetAllOperationsByGideonId(w http.ResponseWriter, r *http.Request) {
-	gideonId := req.GetLoggedInUser().ID
+	gideonId := req.GetLoggedInUser(r).ID
 	operations, err := usecase.GetAllOperationsByGideon(gideonId)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -217,7 +217,7 @@ func GetAllOperationsByGideonId(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetAllOperationsByGideonIdAndperationsId(w http.ResponseWriter, r *http.Request) {
-	gideonId := req.GetLoggedInUser().ID
+	gideonId := req.GetLoggedInUser(r).ID
 	item, err := req.GetRequestParams(r, "operation_id")
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -352,7 +352,7 @@ func AddOprationEventSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	operation, err := usecase.AddOperationSummary(uint(intID), eventSummary, req.GetLoggedInUser())
+	operation, err := usecase.AddOperationSummary(uint(intID), eventSummary, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -384,7 +384,7 @@ func SendOperationReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	operation, err := usecase.SendOperationReport(uint(intID), b.Narrative, req.GetLoggedInUser())
+	operation, err := usecase.SendOperationReport(uint(intID), b.Narrative, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

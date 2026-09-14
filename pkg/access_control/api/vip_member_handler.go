@@ -15,7 +15,7 @@ func CreateVipMember(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	member, err := usecase.CreateVipMember(body, req.GetLoggedInUser())
+	member, err := usecase.CreateVipMember(body, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -67,7 +67,7 @@ func UpdateVipMember(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	member, err := usecase.UpdateVipMember(uint(id64), body, req.GetLoggedInUser())
+	member, err := usecase.UpdateVipMember(uint(id64), body, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -86,7 +86,7 @@ func DeleteVipMember(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid VIP member id", http.StatusBadRequest)
 		return
 	}
-	if err := usecase.DeleteVipMember(uint(id64), req.GetLoggedInUser()); err != nil {
+	if err := usecase.DeleteVipMember(uint(id64), req.GetLoggedInUser(r)); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -109,7 +109,7 @@ func FlagVipMember(w http.ResponseWriter, r *http.Request) {
 	}
 	b := body{}
 	req.GetRequestBody(r, &b)
-	member, err := usecase.FlagVipMember(uint(id64), b.Reason, req.GetLoggedInUser())
+	member, err := usecase.FlagVipMember(uint(id64), b.Reason, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -128,7 +128,7 @@ func UnflagVipMember(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid VIP member id", http.StatusBadRequest)
 		return
 	}
-	member, err := usecase.UnflagVipMember(uint(id64), req.GetLoggedInUser())
+	member, err := usecase.UnflagVipMember(uint(id64), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -147,7 +147,7 @@ func CheckInVipMember(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid VIP member id", http.StatusBadRequest)
 		return
 	}
-	visit, err := usecase.CheckInVip(uint(id64), req.GetLoggedInUser())
+	visit, err := usecase.CheckInVip(uint(id64), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -166,7 +166,7 @@ func CheckOutVipMember(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid VIP member id", http.StatusBadRequest)
 		return
 	}
-	visit, err := usecase.CheckOutVip(uint(id64), req.GetLoggedInUser())
+	visit, err := usecase.CheckOutVip(uint(id64), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

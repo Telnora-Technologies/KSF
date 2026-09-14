@@ -13,7 +13,6 @@ func Router(router *mux.Router) {
 	// add auth middleware
 	baseRoute.Use(req.AuthMiddlewareAdmin)
 	baseRoute.HandleFunc("/roles", userhandler.GetAllRoles).Methods("GET")
-	baseRoute.HandleFunc("/register", AdminRegisterUser).Methods("POST")
 	baseRoute.HandleFunc("/other-user", AdminCreateOtherUser).Methods("POST")
 	baseRoute.HandleFunc("/other-user/{user_id}", AdminEditOtherUser).Methods("PATCH")
 	baseRoute.HandleFunc("/other-user/upload", AdminuploadHandler).Methods("POST")

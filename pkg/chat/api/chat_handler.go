@@ -23,7 +23,7 @@ func SetWebSocketHandler(handler *chatws.Handler) {
 }
 
 func GetChatUsersHandler(w http.ResponseWriter, r *http.Request) {
-	users, err := chatUsecase.GetChatUsers(req.GetLoggedInUser())
+	users, err := chatUsecase.GetChatUsers(req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendErrorResponse(w, err.Error(), http.StatusBadRequest)
 		return
@@ -32,7 +32,7 @@ func GetChatUsersHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetConversationsHandler(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	fmt.Printf("[Chat] GetConversations: Fetching conversations for user %d\n", user.ID)
 	
 	conversations, err := chatUsecase.GetConversations(user)
@@ -57,7 +57,7 @@ func CreateDirectConversationHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	conversation, err := chatUsecase.CreateOrGetDirectConversation(req.GetLoggedInUser(), request.UserID)
+	conversation, err := chatUsecase.CreateOrGetDirectConversation(req.GetLoggedInUser(r), request.UserID)
 	if err != nil {
 		req.SendErrorResponse(w, err.Error(), http.StatusBadRequest)
 		return
@@ -76,7 +76,7 @@ func CreateGroupConversationHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	conversation, err := chatUsecase.CreateGroupConversation(req.GetLoggedInUser(), request)
+	conversation, err := chatUsecase.CreateGroupConversation(req.GetLoggedInUser(r), request)
 	if err != nil {
 		req.SendErrorResponse(w, err.Error(), http.StatusBadRequest)
 		return
@@ -96,7 +96,7 @@ func GetMessagesHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	messages, err := chatUsecase.GetMessages(req.GetLoggedInUser(), uint(conversationID))
+	messages, err := chatUsecase.GetMessages(req.GetLoggedInUser(r), uint(conversationID))
 	if err != nil {
 		req.SendErrorResponse(w, err.Error(), http.StatusBadRequest)
 		return
@@ -126,7 +126,7 @@ func SendMessageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	message, err := chatUsecase.SendMessage(req.GetLoggedInUser(), uint(conversationID), request)
+	message, err := chatUsecase.SendMessage(req.GetLoggedInUser(r), uint(conversationID), request)
 	if err != nil {
 		req.SendErrorResponse(w, err.Error(), http.StatusBadRequest)
 		return
@@ -198,7 +198,7 @@ func MarkConversationReadHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := chatUsecase.MarkConversationRead(req.GetLoggedInUser(), uint(conversationID)); err != nil {
+	if err := chatUsecase.MarkConversationRead(req.GetLoggedInUser(r), uint(conversationID)); err != nil {
 		req.SendErrorResponse(w, err.Error(), http.StatusBadRequest)
 		return
 	}

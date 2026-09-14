@@ -14,7 +14,7 @@ import (
 func CreateBroadCast(w http.ResponseWriter, r *http.Request) {
 	Broadcast := model.Broadcast{}
 	req.GetRequestBody(r, &Broadcast)
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	err := Broadcast.Validate()
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -46,7 +46,7 @@ func CreateBroadCast(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetUserBroadCasts(w http.ResponseWriter, r *http.Request) {
-	user := req.GetLoggedInUser()
+	user := req.GetLoggedInUser(r)
 	user.AttachUnit()
 	user.GetRoles()
 	bd, err := usecase.GetBroadcast(user)
