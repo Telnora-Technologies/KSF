@@ -11,6 +11,7 @@ import (
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
+	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
 	"gorm.io/gorm/clause"
 )
@@ -160,6 +161,33 @@ func AdminGetAuditLogsForUser(userID uint) ([]userModel.Audit, error) {
 	db := database.GetDB()
 	db.Where("user_id = ?", userID).Order("created_at DESC").Find(&audits)
 	return audits, nil
+}
+
+// AdminGetAllAuditLogs returns a paginated, system-wide activity feed —
+// AdminGetAuditLogsForUser only supported looking up one user's history at a
+// time, with no way to browse everyone's recent activity.
+func AdminGetAllAuditLogs(page, limit int, action string) ([]userModel.Audit, int64, error) {
+	db := database.GetDB()
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	if page <= 0 {
+		page = 1
+	}
+	query := db.Model(&userModel.Audit{})
+	if action != "" {
+		query = query.Where("action = ?", action)
+	}
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, exception.HandleDBError(err)
+	}
+	var audits []userModel.Audit
+	if err := query.Preload("User").Order("created_at DESC").
+		Limit(limit).Offset((page - 1) * limit).Find(&audits).Error; err != nil {
+		return nil, 0, exception.HandleDBError(err)
+	}
+	return audits, total, nil
 }
 
 type Analytics struct {

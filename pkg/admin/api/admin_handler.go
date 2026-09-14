@@ -151,6 +151,24 @@ func AdminGetAuditLogsForUser(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, audits, "Audit logs retrieved successfully", http.StatusOK)
 }
 
+// AdminGetAllAuditLogs returns a paginated, system-wide activity feed —
+// unlike AdminGetAuditLogsForUser, no user_id is required.
+func AdminGetAllAuditLogs(w http.ResponseWriter, r *http.Request) {
+	page, _ := strconv.Atoi(req.GetRequestQueryItem(r, "page"))
+	limit, _ := strconv.Atoi(req.GetRequestQueryItem(r, "limit"))
+	action := req.GetRequestQueryItem(r, "action")
+	audits, total, err := usecase.AdminGetAllAuditLogs(page, limit, action)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	data := map[string]interface{}{
+		"audits": audits,
+		"total":  total,
+	}
+	req.SendSuccessResponse(w, true, data, "Audit logs retrieved successfully", http.StatusOK)
+}
+
 // AdminAnalytics returns high-level metrics about users and activities
 func AdminAnalytics(w http.ResponseWriter, r *http.Request) {
 	stats, err := usecase.GetAnalytics()

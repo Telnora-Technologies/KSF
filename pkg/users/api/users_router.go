@@ -29,6 +29,7 @@ func Router(router *mux.Router) {
 	adminRoute := router.PathPrefix("/api/v1/admin").Subrouter()
 	adminRoute.Use(req.AuthMiddlewareAdminOrGideonOrUnitHead)
 	adminRoute.HandleFunc("/register", AdminCreateUser).Methods("POST")
+	adminRoute.HandleFunc("/register/bulk", BulkCreateUsers).Methods("POST")
 	adminRoute.HandleFunc("/users/locations", GetAllUsersLocationsHandler).Methods("GET")
 	adminRoute.HandleFunc("/users/{user_id}/location-history", GetUserLocationHistoryHandler).Methods("GET")
 	adminRoute.HandleFunc("/users/{user_id}/roles", UpdateUserRoleHandler).Methods("PATCH")

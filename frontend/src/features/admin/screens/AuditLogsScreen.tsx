@@ -19,7 +19,7 @@ import { useFocusEffect } from 'expo-router';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { User, AuditLog } from '../../../types';
-import { useGetAuditLogsQuery, useGetUsersQuery } from '../../../state/features/apiSlice';
+import { useGetAuditLogsQuery, useGetAllAuditLogsQuery, useGetUsersQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
 // Shared Components
@@ -28,7 +28,7 @@ import { AppHeader } from '../../shared/components/AppHeader';
 import { StatCard } from '../../shared/components/StatCard';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
-const LogItem = ({ item, styles }: { item: AuditLog, styles: any }) => {
+const LogItem = ({ item, styles, showUser }: { item: AuditLog, styles: any, showUser?: boolean }) => {
     const actionMap: { [key: string]: { title: string; icon: keyof typeof Ionicons.glyphMap; type: any; } } = {
         login: { title: 'Logged In', icon: 'log-in', type: 'success' },
         edit_unit: { title: 'Unit Edited', icon: 'create', type: 'warning' },
@@ -37,6 +37,7 @@ const LogItem = ({ item, styles }: { item: AuditLog, styles: any }) => {
         default: { title: 'System Action', icon: 'settings', type: 'neutral' }
     };
     const logStyle = actionMap[item.action] || actionMap.default;
+    const userName = item.user ? [item.user.firstname, item.user.lastname].filter(Boolean).join(' ') : null;
 
     return (
         <View style={[styles.logCard, item.action.includes('failed') && { borderColor: '#EF4444' }]}>
@@ -47,6 +48,7 @@ const LogItem = ({ item, styles }: { item: AuditLog, styles: any }) => {
                 </View>
                 <Text style={styles.logTime}>{new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
             </View>
+            {showUser && userName && <Text style={styles.logUser}>{userName}</Text>}
             <Text style={styles.logDetails}>{item.details}</Text>
             <View style={styles.logFooter}>
                 <StatusBadge label={item.action.replace(/_/g, ' ')} type={logStyle.type} />
@@ -60,26 +62,35 @@ const AuditLogsScreen = () => {
     const styles = createStyles(theme);
     const { user } = useSelector((state: RootState) => state.auth);
 
+    // null selectedUserId now means "All Activity" (system-wide feed),
+    // rather than an empty/unselected state — previously this screen could
+    // only look up one user's history at a time.
     const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
     const [refreshing, setRefreshing] = useState(false);
 
     const { data: users = [], isLoading: isLoadingUsers } = useGetUsersQuery();
-    const { data: logs = [], isLoading: isLoadingLogs, refetch } = useGetAuditLogsQuery(selectedUserId!, {
+    const { data: userLogs = [], isLoading: isLoadingUserLogs, refetch: refetchUserLogs } = useGetAuditLogsQuery(selectedUserId!, {
       skip: selectedUserId === null,
     });
+    const { data: allLogsData, isLoading: isLoadingAllLogs, refetch: refetchAllLogs } = useGetAllAuditLogsQuery({ limit: 100 }, {
+      skip: selectedUserId !== null,
+    });
 
-    useFocusEffect(useCallback(() => { if (selectedUserId !== null) refetch(); }, [selectedUserId, refetch]));
+    const logs = selectedUserId === null ? (allLogsData?.audits ?? []) : userLogs;
+    const isLoadingLogs = selectedUserId === null ? isLoadingAllLogs : isLoadingUserLogs;
+    const refetch = selectedUserId === null ? refetchAllLogs : refetchUserLogs;
+
+    useFocusEffect(useCallback(() => { refetch(); }, [selectedUserId, refetch]));
 
     const onRefresh = useCallback(() => {
         setRefreshing(true);
-        if (selectedUserId !== null) refetch().finally(() => setRefreshing(false));
-        else setRefreshing(false);
-    }, [selectedUserId, refetch]);
-    
+        refetch().finally(() => setRefreshing(false));
+    }, [refetch]);
+
     const stats = useMemo(() => ({
-        total: logs.length,
-        failed: logs.filter(l => l.action.includes('failed')).length,
-    }), [logs]);
+        total: selectedUserId === null ? (allLogsData?.total ?? logs.length) : logs.length,
+        failed: logs.filter((l: AuditLog) => l.action.includes('failed')).length,
+    }), [logs, allLogsData, selectedUserId]);
 
     return (
         <ScreenContainer edges={['top']} scrollable={false}>
@@ -98,6 +109,17 @@ const AuditLogsScreen = () => {
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     keyExtractor={(item) => item.id.toString()}
+                    ListHeaderComponent={
+                        <TouchableOpacity
+                            style={[styles.userCard, selectedUserId === null && styles.userCardSelected]}
+                            onPress={() => setSelectedUserId(null)}
+                        >
+                            <View style={styles.allActivityIcon}>
+                                <Ionicons name="globe-outline" size={22} color={theme.colors.primary} />
+                            </View>
+                            <Text style={styles.userName} numberOfLines={1}>All Activity</Text>
+                        </TouchableOpacity>
+                    }
                     renderItem={({ item }) => (
                         <TouchableOpacity
                             style={[styles.userCard, selectedUserId === parseInt(item.id, 10) && styles.userCardSelected]}
@@ -113,13 +135,13 @@ const AuditLogsScreen = () => {
 
             <FlatList
                 data={logs}
-                renderItem={({ item }) => <LogItem item={item} styles={styles} />}
+                renderItem={({ item }) => <LogItem item={item} styles={styles} showUser={selectedUserId === null} />}
                 keyExtractor={(item) => item.id.toString()}
                 contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
                 ListEmptyComponent={() => (
                     <View style={styles.empty}>
                         <Ionicons name="document-text-outline" size={48} color="#9CA3AF" />
-                        <Text style={styles.emptyText}>{selectedUserId ? "No activity found" : "Select a user to view history"}</Text>
+                        <Text style={styles.emptyText}>No activity found</Text>
                     </View>
                 )}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -135,12 +157,14 @@ const createStyles = (theme: any) => StyleSheet.create({
     userCard: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 12, alignItems: 'center', marginRight: 12, borderWidth: 1, borderColor: theme.colors.border, width: 90 },
     userCardSelected: { borderColor: theme.colors.primary, backgroundColor: theme.isDark ? 'rgba(74, 92, 255, 0.1)' : '#F0F2FF' },
     userAvatar: { width: 44, height: 44, borderRadius: 22, marginBottom: 8 },
+    allActivityIcon: { width: 44, height: 44, borderRadius: 22, marginBottom: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.isDark ? 'rgba(74, 92, 255, 0.15)' : '#EEF0FF' },
     userName: { fontSize: 11, fontWeight: '700', color: theme.colors.text, textAlign: 'center' },
     logCard: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: theme.colors.border },
     logHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
     logMain: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     logTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
     logTime: { fontSize: 11, color: theme.colors.textSecondary, fontWeight: '600' },
+    logUser: { fontSize: 12, fontWeight: '700', color: theme.colors.primary, marginBottom: 4 },
     logDetails: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 18 },
     logFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: theme.colors.border },
     detailBtn: { fontSize: 11, fontWeight: '800', color: theme.colors.primary, letterSpacing: 0.5 },

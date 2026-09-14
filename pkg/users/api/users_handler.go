@@ -145,6 +145,28 @@ func AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, user, "User created successfully", http.StatusCreated)
 }
 
+// BulkCreateUsers creates one account per row of an uploaded CSV
+// (firstname, lastname, email, phone, role, unit columns) — Admin-only,
+// since this is a bulk version of AdminCreateUser's privileged-role check.
+func BulkCreateUsers(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10 MB
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	file, _, err := r.FormFile("csvFile")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	defer file.Close()
+	results, err := usecase.BulkCreateUsersFromCSV(file, req.GetLoggedInUser(r))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, results, "Bulk import processed", http.StatusCreated)
+}
+
 func Login(w http.ResponseWriter, r *http.Request) {
 	request := userModel.UserRequest{}
 	req.GetRequestBody(r, &request)

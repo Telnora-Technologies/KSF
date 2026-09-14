@@ -17,6 +17,7 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/other-user/{user_id}", AdminEditOtherUser).Methods("PATCH")
 	baseRoute.HandleFunc("/other-user/upload", AdminuploadHandler).Methods("POST")
 	baseRoute.HandleFunc("/audit-logs/{user_id}", AdminGetAuditLogsForUser).Methods("GET")
+	baseRoute.HandleFunc("/audit-logs", AdminGetAllAuditLogs).Methods("GET")
 	baseRoute.HandleFunc("/analytics", AdminAnalytics).Methods("GET")
 
 	// User endpoints accessible by both Admin and Gideon roles
