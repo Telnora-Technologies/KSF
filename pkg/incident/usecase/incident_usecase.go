@@ -337,11 +337,16 @@ func GetIncidentsByUserID(userID uint, actor userModel.Users) ([]model.Incident,
 	return incidents, nil
 }
 
-// authorizeCloseAccessControlIncident enforces that an Access-Control-originated
-// incident can only be closed by the reporter's own Unit Head, or by whichever
-// role it would have been escalated to (Admin, Gideon, Quick Response) — never
-// by the Access Control member who filed it.
-func authorizeCloseAccessControlIncident(creatorId uint, actor userModel.Users) error {
+// authorizeCloseIncident enforces that an incident can only be closed by the
+// reporter's own Unit Head, or by Admin/Gideon/Quick Response — never by the
+// person who filed it. Originally only applied to access-control-originated
+// incidents; generalized to every report type, since "don't let someone
+// self-certify closure of their own report without another set of eyes" is
+// not an access-control-specific concern — it applies equally to a
+// surveillance, crowd-control, or traffic report, and there's no reason the
+// other eight report types should be closeable with zero oversight while
+// this one alone had a check.
+func authorizeCloseIncident(creatorId uint, actor userModel.Users) error {
 	if actor.ID == creatorId {
 		return fmt.Errorf("you cannot close your own report — your unit head or the team it was escalated to must close it")
 	}
@@ -375,9 +380,13 @@ func UpdateIncidentStatus(id uint, status string, actor userModel.Users) error {
 		return fmt.Errorf("invalid incident id found")
 	}
 
+	// Was scoped to ReportTypeAccessControl only — every other report type
+	// could be closed/resolved by any authenticated caller (this route has
+	// no role gate at all beyond being logged in), including the reporter
+	// closing their own report. Applies to every type now.
 	closing := status == "Closed" || status == "Resolved"
-	if closing && incident.ReportType == model.ReportTypeAccessControl && incident.CreatorId != 0 {
-		if err := authorizeCloseAccessControlIncident(incident.CreatorId, actor); err != nil {
+	if closing && incident.CreatorId != 0 {
+		if err := authorizeCloseIncident(incident.CreatorId, actor); err != nil {
 			return err
 		}
 	}
@@ -543,11 +552,12 @@ func CloseIncident(incidentID uint, resolutionType string, notes string, actionT
 	}
 
 	// This was a second, fully-functional close path that bypassed the
-	// access-control closing rule UpdateIncidentStatus enforces — a reporter
-	// could route around the "your unit head must close it" requirement
-	// simply by calling this endpoint instead.
-	if incident.ReportType == model.ReportTypeAccessControl && incident.CreatorId != 0 {
-		if err := authorizeCloseAccessControlIncident(incident.CreatorId, user); err != nil {
+	// closing rule UpdateIncidentStatus enforces — a reporter could route
+	// around the "your unit head must close it" requirement simply by
+	// calling this endpoint instead. Applies to every report type, not just
+	// access_control.
+	if incident.CreatorId != 0 {
+		if err := authorizeCloseIncident(incident.CreatorId, user); err != nil {
 			return model.Incident{}, err
 		}
 	}
