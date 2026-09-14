@@ -29,6 +29,9 @@ import {
   useUpdateTransportRouteStatusMutation,
   useCreateVehicleRequestMutation,
   useAssignConductorMutation,
+  useGetVehicleRequestsByRouteQuery,
+  usePauseTransportRouteMutation,
+  useResumeTransportRouteMutation,
 } from '../../../state/features/apiSlice'
 import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme'
@@ -43,7 +46,8 @@ const formatTimeAgo = (iso?: string) => {
   return `${Math.floor(diffMins / 1440)} day ago`
 }
 
-type ComposerMode = 'reply' | 'request_update' | 'request_ahead' | 'assign_coordinator' | 'request_vehicles' | 'assign_conductor' | null
+type ComposerMode = 'reply' | 'request_update' | 'request_ahead' | 'assign_coordinator' | 'request_vehicles' | 'assign_conductor' | 'pause_route' | null
+type LogTab = 'unread' | 'all' | 'summary'
 
 const RouteDetailScreen = () => {
   const theme = useAppTheme()
@@ -59,6 +63,7 @@ const RouteDetailScreen = () => {
   const [requestedVehicleCount, setRequestedVehicleCount] = useState('1')
   const [selectedConductorId, setSelectedConductorId] = useState<number | null>(null)
   const [conductorAssignmentId, setConductorAssignmentId] = useState<number | null>(null)
+  const [logTab, setLogTab] = useState<LogTab>('unread')
 
   const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
   const activeProgram = programs[0]
@@ -107,6 +112,14 @@ const RouteDetailScreen = () => {
   const [assignCoordinator, { isLoading: isAssigning }] = useAssignCoordinatorMutation()
   const [createVehicleRequest, { isLoading: isRequestingVehicles }] = useCreateVehicleRequestMutation()
   const [assignConductor, { isLoading: isAssigningConductor }] = useAssignConductorMutation()
+  const [pauseRoute, { isLoading: isPausing }] = usePauseTransportRouteMutation()
+  const [resumeRoute, { isLoading: isResuming }] = useResumeTransportRouteMutation()
+
+  const { data: vehicleRequests = [] } = useGetVehicleRequestsByRouteQuery(parsedRouteId, { skip: !parsedRouteId })
+  const pendingVehicleRequest = useMemo(
+    () => vehicleRequests.find((r) => r.status === 'pending'),
+    [vehicleRequests]
+  )
 
   const route = routeData?.route
   const coordinator = routeData?.coordinator
@@ -117,6 +130,32 @@ const RouteDetailScreen = () => {
   const primaryAlert = routeAlerts[0]
   const latestMessage = messages[0]
   const capacityGap = Math.max(confirmedCount - totalAssignedSeats, route?.capacity_gap || 0)
+
+  // Route Log tabs: UNREAD/ALL use the real per-message is_read flag; SUMMARY
+  // collapses to each sender's single most recent message.
+  const combinedLogMessages = useMemo(() => {
+    const all = [...messages, ...(routeData?.messages || [])]
+    const seen = new Set<number>()
+    return all
+      .filter((item) => {
+        if (seen.has(item.id)) return false
+        seen.add(item.id)
+        return true
+      })
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+  }, [messages, routeData?.messages])
+
+  const filteredLogMessages = useMemo(() => {
+    if (logTab === 'unread') return combinedLogMessages.filter((item) => !item.is_read)
+    if (logTab === 'summary') {
+      const bySender = new Map<number, typeof combinedLogMessages[number]>()
+      for (const item of combinedLogMessages) {
+        if (!bySender.has(item.sender_id)) bySender.set(item.sender_id, item)
+      }
+      return Array.from(bySender.values())
+    }
+    return combinedLogMessages
+  }, [combinedLogMessages, logTab])
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
@@ -197,6 +236,19 @@ const RouteDetailScreen = () => {
       return
     }
 
+    if (composerMode === 'pause_route') {
+      if (!messageText.trim()) return
+      try {
+        await pauseRoute({ id: parsedRouteId, reason: messageText.trim() }).unwrap()
+        closeComposer()
+        refetchRoute()
+      } catch (error: any) {
+        console.error('Failed to pause route:', error)
+        Alert.alert('Error', error?.data?.message || 'Failed to pause route. Please try again.')
+      }
+      return
+    }
+
     if (!composerMode || !messageText.trim()) return
 
     const type = composerMode === 'reply' ? 'info' : 'urgent'
@@ -212,7 +264,7 @@ const RouteDetailScreen = () => {
     } catch (error) {
       console.error('Failed to send transport message:', error)
     }
-  }, [assignCoordinator, assignConductor, closeComposer, composerMode, conductorAssignmentId, createVehicleRequest, messageText, parsedRouteId, refetchAssignments, refetchMessages, refetchRoute, requestedVehicleCount, selectedConductorId, selectedCoordinatorId, submitTransportMessage])
+  }, [assignCoordinator, assignConductor, closeComposer, composerMode, conductorAssignmentId, createVehicleRequest, messageText, parsedRouteId, pauseRoute, refetchAssignments, refetchMessages, refetchRoute, requestedVehicleCount, selectedConductorId, selectedCoordinatorId, submitTransportMessage])
 
   const handleSplitRoute = useCallback(async () => {
     try {
@@ -233,6 +285,17 @@ const RouteDetailScreen = () => {
       Alert.alert('Error', 'Failed to confirm route status. Please try again.')
     }
   }, [parsedRouteId, refetchRoute, updateRouteStatus])
+
+  const handleResumeRoute = useCallback(async () => {
+    try {
+      await resumeRoute(parsedRouteId).unwrap()
+      refetchRoute()
+      Alert.alert('Resumed', 'Route has resumed.')
+    } catch (error: any) {
+      console.error('Failed to resume route:', error)
+      Alert.alert('Error', error?.data?.message || 'Failed to resume route. Please try again.')
+    }
+  }, [parsedRouteId, refetchRoute, resumeRoute])
 
   const handleEscalate = useCallback(async () => {
     if (!primaryAlert) return
@@ -349,58 +412,81 @@ const RouteDetailScreen = () => {
               <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
             </View>
             <View style={styles.checkRow}>
-              <Ionicons name="close-circle" size={16} color="#DC2626" />
-              <Text style={styles.checkRowText}>Capacity exceeded {confirmedCount}/{route.expected_attendance} expected</Text>
+              <Ionicons name={capacityGap > 0 ? 'close-circle' : 'checkmark-circle'} size={16} color={capacityGap > 0 ? '#DC2626' : '#16A34A'} />
+              <Text style={styles.checkRowText}>
+                {capacityGap > 0
+                  ? `Capacity exceeded — ${confirmedCount}/${route.expected_attendance} expected, ${capacityGap} short on seats`
+                  : `Capacity sufficient — ${confirmedCount}/${route.expected_attendance} expected, ${Math.abs(capacityGap)} spare seats`}
+              </Text>
             </View>
             <View style={styles.checkRow}>
-              <Ionicons name="square-outline" size={16} color={theme.colors.textSecondary} />
-              <Text style={styles.checkRowText}>No route split planned</Text>
+              <Ionicons name={capacityGap > 0 ? 'warning' : 'square-outline'} size={16} color={capacityGap > 0 ? '#D97706' : theme.colors.textSecondary} />
+              <Text style={styles.checkRowText}>
+                {capacityGap > 0 ? 'Consider a route split — capacity gap detected' : 'No route split needed'}
+              </Text>
             </View>
             <View style={styles.checkRow}>
-              <Ionicons name="checkmark-circle" size={16} color="#16A34A" />
-              <Text style={styles.checkRowText}>Expedited vehicle assignment in progress</Text>
+              <Ionicons name={pendingVehicleRequest ? 'time' : 'checkmark-circle'} size={16} color={pendingVehicleRequest ? '#D97706' : '#16A34A'} />
+              <Text style={styles.checkRowText}>
+                {pendingVehicleRequest
+                  ? `Vehicle request pending — ${pendingVehicleRequest.requested_count - pendingVehicleRequest.fulfilled_count} of ${pendingVehicleRequest.requested_count} still needed`
+                  : 'No pending vehicle request'}
+              </Text>
             </View>
-            <TouchableOpacity
-              style={styles.pauseButton}
-              onPress={() => {
-                Alert.alert(
-                  'Pause Route',
-                  'Pausing a route in progress isn\'t supported yet. Message the dispatcher directly to coordinate a pause.',
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Message Dispatcher', onPress: () => openComposer('reply') },
-                  ]
-                )
-              }}
-            >
-              <Text style={styles.pauseButtonText}>Pause Route</Text>
-            </TouchableOpacity>
+            {route.status === 'paused' ? (
+              <View style={{ gap: 8 }}>
+                {!!route.pause_reason && (
+                  <Text style={[styles.checkRowText, { color: '#D97706' }]}>Paused: {route.pause_reason}</Text>
+                )}
+                <TouchableOpacity
+                  style={[styles.pauseButton, isResuming && { opacity: 0.6 }]}
+                  disabled={isResuming}
+                  onPress={handleResumeRoute}
+                >
+                  <Text style={styles.pauseButtonText}>{isResuming ? 'Resuming…' : 'Resume Route'}</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={[styles.pauseButton, isPausing && { opacity: 0.6 }]}
+                disabled={isPausing}
+                onPress={() => openComposer('pause_route')}
+              >
+                <Text style={styles.pauseButtonText}>Pause Route</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           <View style={styles.sectionCard}>
             <View style={styles.tabBar}>
-              <View style={[styles.tabChip, styles.tabChipActive]}>
-                <Text style={styles.tabChipTextActive}>UNREAD</Text>
-              </View>
-              <View style={styles.tabChip}>
-                <Text style={styles.tabChipText}>ALL</Text>
-              </View>
-              <View style={styles.tabChip}>
-                <Text style={styles.tabChipText}>SUMMARY</Text>
-              </View>
+              {(['unread', 'all', 'summary'] as LogTab[]).map((tab) => (
+                <TouchableOpacity
+                  key={tab}
+                  style={[styles.tabChip, logTab === tab && styles.tabChipActive]}
+                  onPress={() => setLogTab(tab)}
+                >
+                  <Text style={logTab === tab ? styles.tabChipTextActive : styles.tabChipText}>{tab.toUpperCase()}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
             <Text style={styles.sectionTitle}>Route Log</Text>
-            {[...messages, ...(routeData?.messages || [])]
-              .slice(0, 5)
-              .map((item, index) => (
-                <View key={`${item.id}-${index}`} style={styles.logRow}>
-                  <Text style={styles.logTime}>{new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-                  <View style={styles.logContent}>
-                    <Text style={styles.logAuthor}>{item.sender?.name || 'System'}</Text>
-                    <Text style={styles.logMessage}>{item.content}</Text>
+            {filteredLogMessages.length === 0 ? (
+              <Text style={styles.emptyText}>
+                {logTab === 'unread' ? 'No unread messages.' : 'No messages yet.'}
+              </Text>
+            ) : (
+              filteredLogMessages
+                .slice(0, 5)
+                .map((item, index) => (
+                  <View key={`${item.id}-${index}`} style={styles.logRow}>
+                    <Text style={styles.logTime}>{new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                    <View style={styles.logContent}>
+                      <Text style={styles.logAuthor}>{item.sender?.name || 'System'}</Text>
+                      <Text style={styles.logMessage}>{item.content}</Text>
+                    </View>
                   </View>
-                </View>
-              ))}
+                ))
+            )}
           </View>
         </ScrollView>
 
@@ -417,7 +503,7 @@ const RouteDetailScreen = () => {
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
               <Text style={styles.modalTitle}>
-                {composerMode === 'assign_coordinator' ? 'Assign Coordinator' : 'Lead Message'}
+                {composerMode === 'assign_coordinator' ? 'Assign Coordinator' : composerMode === 'pause_route' ? 'Pause Route' : 'Lead Message'}
               </Text>
               {composerMode === 'assign_coordinator' ? (
                 <ScrollView style={{ maxHeight: 300 }}>
@@ -441,7 +527,7 @@ const RouteDetailScreen = () => {
                   value={messageText}
                   onChangeText={setMessageText}
                   multiline
-                  placeholder="Type your message..."
+                  placeholder={composerMode === 'pause_route' ? 'Why is this route being paused?' : 'Type your message...'}
                   placeholderTextColor={theme.colors.textSecondary}
                   style={styles.modalInput}
                 />

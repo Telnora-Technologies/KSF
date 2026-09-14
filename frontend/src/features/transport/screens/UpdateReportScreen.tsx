@@ -14,6 +14,8 @@ import {
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import * as ImagePicker from 'expo-image-picker'
+import * as FileSystem from 'expo-file-system'
+import * as Location from 'expo-location'
 import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -158,7 +160,9 @@ const UpdateReportScreen = () => {
   const routeName = route?.name || 'Unknown Route'
 
   // Mission Status State
-  const [missionStatus, setMissionStatus] = useState<"active" | "planned" | "loading" | "pickup_done" | "return" | "completed">(route?.status || 'active')
+  const [missionStatus, setMissionStatus] = useState<"active" | "planned" | "loading" | "pickup_done" | "return" | "completed">(
+    route?.status && route.status !== 'paused' ? route.status : 'active'
+  )
 
   const statusOptions: { label: string, value: "active" | "planned" | "loading" | "pickup_done" | "return" | "completed", icon: keyof typeof Ionicons.glyphMap }[] = [
     { label: 'Standby', value: 'planned', icon: 'pause-circle' },
@@ -179,6 +183,7 @@ const UpdateReportScreen = () => {
   const [attachedFile, setAttachedFile] = useState<{
     uri: string
     type: string
+    mimeType: string
     fileName: string
     size: number
   } | null>(null)
@@ -203,7 +208,11 @@ const UpdateReportScreen = () => {
 
         setAttachedFile({
           uri: file.uri,
-          type: file.type || 'image/jpeg',
+          // file.type is expo-image-picker's asset category
+          // ('image'|'video'|...), not a MIME type — keep it separate from
+          // the real MIME type used for upload.
+          type: file.type || 'image',
+          mimeType: file.mimeType || 'image/jpeg',
           fileName: file.fileName || `photo-${Date.now()}.jpg`,
           size: file.fileSize || 0,
         })
@@ -233,6 +242,25 @@ const UpdateReportScreen = () => {
 
     try {
       if (confirmedCount.trim() || missionStatus !== route?.status) {
+        let photoBase64: string | undefined
+        if (attachPhoto && attachedFile) {
+          const base64 = await FileSystem.readAsStringAsync(attachedFile.uri, { encoding: FileSystem.EncodingType.Base64 })
+          photoBase64 = `data:${attachedFile.mimeType};base64,${base64}`
+        }
+
+        let latitude: number | undefined
+        let longitude: number | undefined
+        if (includeLocation) {
+          const { status } = await Location.requestForegroundPermissionsAsync()
+          if (status === 'granted') {
+            const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })
+            latitude = position.coords.latitude
+            longitude = position.coords.longitude
+          } else {
+            Alert.alert('Location Unavailable', 'Location permission was denied — sending the report without it.')
+          }
+        }
+
         await submitCoordinatorData({
           routeId: parsedRouteId,
           payload: {
@@ -240,6 +268,9 @@ const UpdateReportScreen = () => {
             route_status: missionStatus,
             issue_flags: issueFlags,
             notes: updateDetails.trim() || undefined,
+            photo_base64: photoBase64,
+            latitude,
+            longitude,
           },
         }).unwrap()
       }

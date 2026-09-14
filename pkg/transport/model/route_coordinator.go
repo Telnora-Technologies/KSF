@@ -51,6 +51,15 @@ type CoordinatorSubmissionRequest struct {
 	RouteStatus        string `json:"route_status,omitempty"`
 	IssueFlags         string `json:"issue_flags,omitempty"`
 	Notes              string `json:"notes,omitempty"`
+	// PhotoBase64 is an optional photo attached to this field report, as a
+	// base64 data URI ("data:image/jpeg;base64,...."). Uploaded to S3 and
+	// stored as RouteDataLog.PhotoURL.
+	PhotoBase64 string `json:"photo_base64,omitempty"`
+	// Latitude/Longitude are the coordinator's device location at
+	// submission time, sent only when "Include Location" is enabled
+	// client-side.
+	Latitude  *float64 `json:"latitude,omitempty"`
+	Longitude *float64 `json:"longitude,omitempty"`
 }
 
 // CoordinatorReturnSubmissionRequest for coordinators to submit return data

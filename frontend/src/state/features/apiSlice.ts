@@ -2542,6 +2542,23 @@ export const apiSlice = createApi({
       invalidatesTags: (result, error, { id }) => [{ type: 'TransportRoute', id }],
     }),
 
+    pauseTransportRoute: builder.mutation<void, { id: number; reason: string }>({
+      query: ({ id, reason }) => ({
+        url: `transport/routes/${id}/pause`,
+        method: 'POST',
+        body: { reason },
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'TransportRoute', id }],
+    }),
+
+    resumeTransportRoute: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `transport/routes/${id}/resume`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'TransportRoute', id }],
+    }),
+
     deleteTransportRoute: builder.mutation<void, number>({
       query: (id) => ({
         url: `transport/routes/${id}`,
@@ -3414,6 +3431,8 @@ export const {
   useCreateTransportRouteMutation,
   useUpdateTransportRouteMutation,
   useUpdateTransportRouteStatusMutation,
+  usePauseTransportRouteMutation,
+  useResumeTransportRouteMutation,
   useDeleteTransportRouteMutation,
   useGetMyAssignedRouteQuery,
   useSubmitCoordinatorDataMutation,

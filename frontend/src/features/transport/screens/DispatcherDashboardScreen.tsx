@@ -100,7 +100,19 @@ const getAlertBadge = (alert: TransportAlert): QueueItem['badgeType'] =>
       : 'info'
 
 const getRouteStatusBadge = (route: TransportRoute, overview?: DashboardOverview) => {
-  const hasCapacityIssue = route.capacity_gap > 0
+  // Paused takes priority over a capacity-gap badge — otherwise a paused
+  // route with a capacity issue renders as "CRITICAL GAP" with no
+  // indication it was deliberately halted, hiding that state from the
+  // dispatcher entirely.
+  if (route.status === 'paused') {
+    return { label: 'Paused', type: 'warning' as const }
+  }
+
+  // route.capacity_gap is seats minus riders (backend: totalSeats -
+  // latestCount) — negative means a real shortage, positive means spare
+  // seats. This previously checked the wrong sign, so a genuine shortage
+  // never showed the badge while routes with spare seats were flagged.
+  const hasCapacityIssue = route.capacity_gap < 0
   if (hasCapacityIssue) {
     return { label: 'CRITICAL GAP', type: 'error' as const }
   }

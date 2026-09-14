@@ -8,6 +8,7 @@ import (
 	"github.com/ksf-service/pkg/transport/model"
 	"github.com/ksf-service/pkg/transport/repository"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/misc"
 )
 
 // ==================== PROGRAM USE CASES ====================
@@ -331,6 +332,56 @@ func UpdateRouteStatus(id uint, status model.RouteStatus, user userModel.Users) 
 	return nil
 }
 
+// PauseRoute halts an in-progress route, recording why and remembering
+// which status to restore on resume.
+func PauseRoute(id uint, reason string, user userModel.Users) error {
+	route, err := repository.GetRouteByID(id)
+	if err != nil {
+		return err
+	}
+	if route.Status == model.ROUTE_STATUS_PAUSED {
+		return fmt.Errorf("route is already paused")
+	}
+	if route.Status == model.ROUTE_STATUS_COMPLETED {
+		return fmt.Errorf("cannot pause a completed route")
+	}
+
+	previousStatus := route.Status
+	if err := repository.PauseRoute(id, previousStatus, reason); err != nil {
+		return err
+	}
+
+	LogOperation(user.ID, "pause_route", "route", id, route.Name,
+		fmt.Sprintf("Route paused by %s: %s", user.UserName, reason))
+
+	return nil
+}
+
+// ResumeRoute restores a paused route to whatever status it was paused from.
+func ResumeRoute(id uint, user userModel.Users) error {
+	route, err := repository.GetRouteByID(id)
+	if err != nil {
+		return err
+	}
+	if route.Status != model.ROUTE_STATUS_PAUSED {
+		return fmt.Errorf("route is not paused")
+	}
+
+	resumeStatus := model.ROUTE_STATUS_ACTIVE
+	if route.PausedFromStatus != nil {
+		resumeStatus = *route.PausedFromStatus
+	}
+
+	if err := repository.ResumeRoute(id, resumeStatus); err != nil {
+		return err
+	}
+
+	LogOperation(user.ID, "resume_route", "route", id, route.Name,
+		fmt.Sprintf("Route resumed by %s (back to %s)", user.UserName, resumeStatus))
+
+	return nil
+}
+
 // SplitRoute handles splitting a route into two
 func SplitRoute(id uint, user userModel.Users) error {
 	route, err := repository.GetRouteByID(id)
@@ -441,6 +492,22 @@ func SubmitCoordinatorData(routeID uint, req model.CoordinatorSubmissionRequest,
 		IssueFlags:         req.IssueFlags,
 		Notes:              req.Notes,
 		SubmissionType:     "regular",
+		Latitude:           req.Latitude,
+		Longitude:          req.Longitude,
+	}
+
+	if req.PhotoBase64 != "" {
+		data, contentType, parseErr := misc.ParseBase64Image(req.PhotoBase64)
+		if parseErr != nil {
+			return fmt.Errorf("invalid photo data: %w", parseErr)
+		}
+		link, uploadErr := misc.UploadItemToS3(data, contentType, map[string]string{
+			"path_prefix": "transport_field_reports/",
+		})
+		if uploadErr != nil {
+			return fmt.Errorf("failed to upload photo: %w", uploadErr)
+		}
+		log.PhotoURL = link
 	}
 
 	if err := repository.CreateRouteDataLog(log); err != nil {
@@ -650,7 +717,7 @@ func AssignVehicleToRoute(req model.VehicleAssignmentRequest, assignedBy userMod
 		Notes:        req.Notes,
 	}
 
-	if err := repository.AssignVehicle(assignment); err != nil {
+	if err := repository.AssignVehicle(assignment, vehicle.PlateNumber); err != nil {
 		return nil, err
 	}
 
@@ -666,6 +733,49 @@ func AssignVehicleToRoute(req model.VehicleAssignmentRequest, assignedBy userMod
 	return assignment, nil
 }
 
+// vehicleStatusRank orders a vehicle assignment's real-world journey:
+// assigned -> dispatched -> arrived at pickup -> loading -> departed pickup
+// -> arrived at venue -> return loading -> return departed -> return
+// completed. Used by validateStatusSequence to stop a status update from
+// jumping backward (e.g. "arrived" recorded before "departed" ever was).
+var vehicleStatusRank = map[model.VehicleAssignmentStatus]int{
+	model.VEHICLE_STATUS_ASSIGNED:         0,
+	model.VEHICLE_STATUS_DISPATCHED:       1,
+	model.VEHICLE_STATUS_ARRIVED_PICKUP:   2,
+	model.VEHICLE_STATUS_LOADING:          3,
+	model.VEHICLE_STATUS_DEPARTED_PICKUP:  4,
+	model.VEHICLE_STATUS_ARRIVED_VENUE:    5,
+	model.VEHICLE_STATUS_RETURN_LOADING:   6,
+	model.VEHICLE_STATUS_RETURN_DEPARTED:  7,
+	model.VEHICLE_STATUS_RETURN_COMPLETED: 8,
+}
+
+// validateStatusSequence enforces that a status update only ever moves
+// forward through the trip — never backward, and never re-asserting the
+// stage it's already in. Shared by every path that can change a vehicle
+// assignment's status (dispatcher/lead updates, conductor reports, and the
+// return-vehicle-assignment path), so the rule can't be fixed on one door
+// and left open on another.
+func validateStatusSequence(oldStatus, newStatus model.VehicleAssignmentStatus) error {
+	newRank, ok := vehicleStatusRank[newStatus]
+	if !ok {
+		return fmt.Errorf("invalid vehicle status: %s", newStatus)
+	}
+	oldRank, ok := vehicleStatusRank[oldStatus]
+	if !ok {
+		// Unrecognized current status (shouldn't happen given the DB enum) —
+		// don't block the update on something we can't compare.
+		return nil
+	}
+	if newRank < oldRank {
+		return fmt.Errorf("cannot change status from %q to %q — status can only move forward through the trip (assigned -> dispatched -> arrived at pickup -> loading -> departed pickup -> arrived at venue -> return loading -> return departed -> return completed)", oldStatus, newStatus)
+	}
+	// newRank == oldRank is allowed as a no-op — re-asserting the current
+	// status must succeed so a client can safely retry a report whose
+	// response was lost, without that retry being read as "going backward."
+	return nil
+}
+
 // UpdateVehicleStatus updates vehicle movement status
 func UpdateVehicleStatus(assignmentID uint, req model.UpdateVehicleStatusRequest, updatedBy userModel.Users) error {
 	if err := req.Validate(); err != nil {
@@ -677,8 +787,16 @@ func UpdateVehicleStatus(assignmentID uint, req model.UpdateVehicleStatusRequest
 		return err
 	}
 
+	if assignment.Route != nil && assignment.Route.Status == model.ROUTE_STATUS_PAUSED {
+		return fmt.Errorf("this route is paused — resume it before updating a vehicle's status")
+	}
+
 	oldStatus := assignment.Status
 	newStatus := model.VehicleAssignmentStatus(req.Status)
+
+	if err := validateStatusSequence(oldStatus, newStatus); err != nil {
+		return err
+	}
 
 	if err := repository.UpdateVehicleAssignmentStatus(assignmentID, newStatus, req.Notes); err != nil {
 		return err
@@ -1136,13 +1254,20 @@ func UpdateReturnVehicleStatus(assignmentID uint, status string, updatedBy userM
 	if !validReturnVehicleStatuses[status] {
 		return fmt.Errorf("invalid return vehicle status: %s", status)
 	}
-	assignment, err := repository.GetReturnVehicleAssignments(0) // Need to get specific assignment
-	_ = assignment
+
+	assignment, err := repository.GetReturnVehicleAssignmentByID(assignmentID)
 	if err != nil {
 		return err
 	}
 
-	// For now, directly update
+	if assignment.ReturnTransport != nil && assignment.ReturnTransport.Route != nil && assignment.ReturnTransport.Route.Status == model.ROUTE_STATUS_PAUSED {
+		return fmt.Errorf("this route is paused — resume it before updating a return vehicle's status")
+	}
+
+	if err := validateStatusSequence(model.VehicleAssignmentStatus(assignment.Status), model.VehicleAssignmentStatus(status)); err != nil {
+		return err
+	}
+
 	if err := repository.UpdateReturnVehicleStatus(assignmentID, status); err != nil {
 		return err
 	}
@@ -1408,8 +1533,16 @@ func SubmitConductorReport(assignmentID uint, req model.ConductorReportRequest, 
 		return fmt.Errorf("you are not the assigned conductor for this vehicle")
 	}
 
+	if assignment.Route != nil && assignment.Route.Status == model.ROUTE_STATUS_PAUSED {
+		return fmt.Errorf("this route is paused — check with your coordinator before reporting further movement")
+	}
+
 	oldStatus := assignment.Status
 	newStatus := model.VehicleAssignmentStatus(req.Status)
+
+	if err := validateStatusSequence(oldStatus, newStatus); err != nil {
+		return err
+	}
 
 	if err := repository.UpdateConductorReport(assignmentID, newStatus, req.Headcount, req.Notes); err != nil {
 		return err

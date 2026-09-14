@@ -250,6 +250,37 @@ func UpdateRouteStatus(id uint, status model.RouteStatus) error {
 	return nil
 }
 
+// PauseRoute marks a route paused, remembering the status to resume to.
+func PauseRoute(id uint, previousStatus model.RouteStatus, reason string) error {
+	db := database.GetDB()
+	updates := map[string]interface{}{
+		"status":             model.ROUTE_STATUS_PAUSED,
+		"paused_from_status": previousStatus,
+		"pause_reason":       reason,
+		"last_update_time":   time.Now(),
+	}
+	if err := db.Model(&model.TransportRoute{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// ResumeRoute restores a paused route to the given status and clears the
+// pause bookkeeping.
+func ResumeRoute(id uint, resumeStatus model.RouteStatus) error {
+	db := database.GetDB()
+	updates := map[string]interface{}{
+		"status":              resumeStatus,
+		"paused_from_status":  nil,
+		"pause_reason":        "",
+		"last_update_time":    time.Now(),
+	}
+	if err := db.Model(&model.TransportRoute{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
 // DeleteRoute soft deletes a route
 func DeleteRoute(id uint) error {
 	db := database.GetDB()
@@ -414,23 +445,44 @@ func GetVehicleAssignmentHistory(vehicleID uint) ([]model.VehicleAssignment, err
 // AssignVehicle assigns a vehicle to a route. Locks the vehicle's own row for
 // the duration of the check + create so two concurrent assignments for the
 // same vehicle can't both see "no active assignment" and both commit — a
-// plain conflict-check-then-create (like this used to be) leaves exactly
-// that race window open.
-func AssignVehicle(assignment *model.VehicleAssignment) error {
+// plain conflict-check-then-create leaves exactly that race window open
+// (the same class of bug already fixed for personnel double-booking via
+// lockPersonnelRow in pkg/shifts/usecase).
+//
+// A vehicle already on another route (any status short of return_completed)
+// blocks a new assignment — unless that other assignment's route has
+// already completed (a stale leftover row that would otherwise strand the
+// vehicle forever), or the new assignment is the opposite leg (pickup vs.
+// return) of the *same* route, which is a legitimate, intentional case
+// (see the "This is a return trip assignment" option in the admin panel).
+func AssignVehicle(assignment *model.VehicleAssignment, plateNumber string) error {
 	db := database.GetDB()
 	return db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&model.TransportVehicle{}, assignment.VehicleID).Error; err != nil {
 			return exception.HandleDBError(err)
 		}
-		var count int64
-		if err := tx.Model(&model.VehicleAssignment{}).
+
+		var active []model.VehicleAssignment
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Preload("Route").
 			Where("vehicle_id = ? AND status != ?", assignment.VehicleID, model.VEHICLE_STATUS_RETURN_COMPLETED).
-			Count(&count).Error; err != nil {
+			Find(&active).Error; err != nil {
 			return exception.HandleDBError(err)
 		}
-		if count > 0 {
-			return fmt.Errorf("vehicle already has an active assignment")
+
+		for _, a := range active {
+			if a.Route != nil && a.Route.Status == model.ROUTE_STATUS_COMPLETED {
+				continue
+			}
+			if a.RouteID == assignment.RouteID {
+				if a.IsReturnTrip == assignment.IsReturnTrip {
+					return fmt.Errorf("vehicle %s is already assigned to this route (status: %s)", plateNumber, a.Status)
+				}
+				continue
+			}
+			return fmt.Errorf("vehicle %s is already assigned to another route (status: %s) — remove it from that route first", plateNumber, a.Status)
 		}
+
 		if err := tx.Create(assignment).Error; err != nil {
 			return exception.HandleDBError(err)
 		}
@@ -879,6 +931,23 @@ func GetReturnVehicleAssignments(returnTransportID uint) ([]model.ReturnVehicleA
 		return nil, exception.HandleDBError(err)
 	}
 	return assignments, nil
+}
+
+// GetReturnVehicleAssignmentByID fetches a single return-vehicle assignment.
+// Preload(clause.Associations) only reaches one level deep, so the parent
+// route (needed to check whether it's paused) is preloaded explicitly via
+// the ReturnTransport -> Route chain.
+func GetReturnVehicleAssignmentByID(id uint) (*model.ReturnVehicleAssignment, error) {
+	db := database.GetDB()
+	var assignment model.ReturnVehicleAssignment
+	err := db.Preload(clause.Associations).Preload("ReturnTransport.Route").First(&assignment, id)
+	if err.Error != nil {
+		return nil, exception.HandleDBError(err.Error)
+	}
+	if err.RowsAffected == 0 {
+		return nil, fmt.Errorf("return vehicle assignment not found")
+	}
+	return &assignment, nil
 }
 
 // UpdateReturnVehicleStatus updates return vehicle status

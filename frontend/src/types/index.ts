@@ -705,7 +705,7 @@ export interface BlacklistCheck {
 // --- Transport Unit Types ---
 
 export type TransportProgramStatus = 'planned' | 'pickup_active' | 'return_active' | 'closed';
-export type TransportRouteStatus = 'planned' | 'active' | 'loading' | 'pickup_done' | 'return' | 'completed';
+export type TransportRouteStatus = 'planned' | 'active' | 'loading' | 'pickup_done' | 'return' | 'completed' | 'paused';
 export type VehicleStatus = 'assigned' | 'dispatched' | 'arrived_pickup' | 'loading' | 'departed_pickup' | 'arrived_venue' | 'return_loading' | 'return_departed' | 'return_completed';
 export type AlertType = 'capacity_shortage' | 'coordinator_inactive' | 'vehicle_delay' | 'route_issue' | 'breakdown';
 export type AlertSeverity = 'low' | 'medium' | 'high' | 'critical';
@@ -741,6 +741,8 @@ export interface TransportRoute {
   notes?: string;
   status: TransportRouteStatus;
   capacity_gap: number;
+  paused_from_status?: TransportRouteStatus;
+  pause_reason?: string;
   created_at: string;
   updated_at: string;
 }
@@ -882,6 +884,9 @@ export interface SubmitCoordinatorDataPayload {
   route_status: string;
   issue_flags?: string;
   notes?: string;
+  photo_base64?: string;
+  latitude?: number;
+  longitude?: number;
 }
 
 export interface TransportAlert {

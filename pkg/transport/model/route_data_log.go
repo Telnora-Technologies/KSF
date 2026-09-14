@@ -19,6 +19,9 @@ type RouteDataLog struct {
 	IssueFlags         string           `json:"issue_flags,omitempty"`
 	Notes              string           `json:"notes" gorm:"type:text"`
 	SubmissionType     string           `json:"submission_type" gorm:"default:'regular'"` // regular, return, issue
+	PhotoURL           string           `json:"photo_url,omitempty"`
+	Latitude           *float64         `json:"latitude,omitempty"`
+	Longitude          *float64         `json:"longitude,omitempty"`
 }
 
 // RouteDataLogView for displaying data log entries

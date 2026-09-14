@@ -16,6 +16,7 @@ const (
 	ROUTE_STATUS_PICKUP_DONE RouteStatus = "pickup_done"
 	ROUTE_STATUS_RETURN      RouteStatus = "return"
 	ROUTE_STATUS_COMPLETED   RouteStatus = "completed"
+	ROUTE_STATUS_PAUSED      RouteStatus = "paused"
 )
 
 // TransportRoute represents a transport pickup route
@@ -33,12 +34,21 @@ type TransportRoute struct {
 	ExpectedAttendance  int               `json:"expected_attendance" gorm:"not null;default:0"`
 	EstimatedArrival    string            `json:"estimated_arrival"`
 	Notes               string            `json:"notes" gorm:"type:text"`
-	Status              RouteStatus       `json:"status" gorm:"type:enum('planned','active','pickup_done','return','completed');default:'planned'"`
+	Status              RouteStatus       `json:"status" gorm:"type:enum('planned','active','pickup_done','return','completed','paused');default:'planned'"`
 	Creator             *userModel.Users  `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
 	CreatorId           uint              `json:"creator_id" gorm:"not null"`
 	LastUpdateTime      *time.Time        `json:"last_update_time"`
 	CapacityGap         int               `json:"capacity_gap" gorm:"-"` // Calculated field
 	RiskLevel           string            `json:"risk_level" gorm:"-"`   // Calculated field
+	// PausedFromStatus remembers which status to restore on resume — pausing
+	// doesn't lose the route's place in its pickup/return journey.
+	PausedFromStatus *RouteStatus `json:"paused_from_status,omitempty" gorm:"type:enum('planned','active','pickup_done','return','completed')"`
+	PauseReason      string       `json:"pause_reason,omitempty"`
+}
+
+// PauseRouteRequest for pausing an in-progress route
+type PauseRouteRequest struct {
+	Reason string `json:"reason"`
 }
 
 // TransportRouteRequest for creating routes
@@ -120,5 +130,11 @@ func (u UpdateRouteStatusRequest) Validate() error {
 				string(ROUTE_STATUS_COMPLETED),
 			).Error("invalid route status"),
 		),
+	)
+}
+
+func (p PauseRouteRequest) Validate() error {
+	return validation.ValidateStruct(&p,
+		validation.Field(&p.Reason, validation.Required.Error("a reason is required to pause a route")),
 	)
 }
