@@ -18,7 +18,7 @@ import { router } from 'expo-router';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { User } from '../../../types';
-import { useBatchCreateShiftsMutation, useGetUsersByUnitQuery, useGetUsersQuery, useGetShiftsQuery } from '../../../state/features/apiSlice';
+import { useBatchCreateShiftsMutation, useGetUsersByUnitQuery, useGetUsersQuery, useGetShiftsQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
@@ -99,8 +99,8 @@ const CreateShiftScreen = () => {
   }, [startTime, endTime, allShifts]);
   const isLoadingUsers = isUnitHead ? isLoadingUnit : isLoadingAll;
 
-  // Mock broadcast count
-  const broadcastCount = 0;
+  const { data: broadcasts } = useGetBroadcastsQuery();
+  const broadcastCount = broadcasts?.length || 0;
 
   const onStartDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
     if (event.type === 'set' && selectedDate) {
