@@ -171,6 +171,16 @@ func UpdateEntryBadge(id uint, req acModel.EntryBadgeRequest, updater userModel.
 		return acModel.EntryBadge{}, exception.HandleDBError(err)
 	}
 
+	// CreateEntryBadge blacklist-checks the applicant; this edit path never
+	// re-checked, so a badge holder's identity could be edited to match a
+	// blacklisted name/phone with no gate at all.
+	updatedName := strings.TrimSpace(strings.Join([]string{req.FirstName, req.LastName}, " "))
+	if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(updatedName, req.ContactNumber); err != nil {
+		return acModel.EntryBadge{}, err
+	} else if blacklisted {
+		return acModel.EntryBadge{}, fmt.Errorf("this individual is on the blacklist and cannot hold an entry badge")
+	}
+
 	// Update fields
 	badge.Prefix = req.Prefix
 	badge.FirstName = req.FirstName
@@ -284,6 +294,17 @@ func ActivateEntryBadge(id uint, activator userModel.Users) (acModel.EntryBadge,
 	var badge acModel.EntryBadge
 	if err := db.First(&badge, id).Error; err != nil {
 		return acModel.EntryBadge{}, exception.HandleDBError(err)
+	}
+
+	// A badge revoked because its holder was later blacklisted could be
+	// reactivated with no recheck at all — this is the one moment that
+	// specifically matters, since reactivation is how a previously-cut-off
+	// person gets their access back.
+	reactivatedName := strings.TrimSpace(strings.Join([]string{badge.FirstName, badge.LastName}, " "))
+	if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(reactivatedName, badge.PhoneNumber); err != nil {
+		return acModel.EntryBadge{}, err
+	} else if blacklisted {
+		return acModel.EntryBadge{}, fmt.Errorf("this individual is on the blacklist and cannot be reactivated")
 	}
 
 	badge.Status = "active"

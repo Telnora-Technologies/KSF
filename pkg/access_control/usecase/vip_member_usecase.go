@@ -120,6 +120,15 @@ func UpdateVipMember(id uint, req acModel.VipMemberRequest, updater userModel.Us
 	if err := db.First(&member, id).Error; err != nil {
 		return acModel.VipMember{}, exception.HandleDBError(err)
 	}
+	// CreateVipMember blacklist-checks on registration; this edit path
+	// never re-checked, so a member's identity could be edited to match a
+	// blacklisted name/contact with no gate at all.
+	updatedName := strings.TrimSpace(strings.Join([]string{req.FirstName, req.LastName}, " "))
+	if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(updatedName, req.Contact); err != nil {
+		return acModel.VipMember{}, err
+	} else if blacklisted {
+		return acModel.VipMember{}, fmt.Errorf("this individual is on the blacklist and cannot remain a registered VIP")
+	}
 	member.FirstName = req.FirstName
 	member.LastName = req.LastName
 	member.Title = req.Title
@@ -190,6 +199,15 @@ func CheckInVip(memberId uint, actor userModel.Users) (acModel.VipVisit, error) 
 	var openVisit acModel.VipVisit
 	if err := db.Where("vip_member_id = ? AND check_out_time IS NULL", memberId).First(&openVisit).Error; err == nil {
 		return acModel.VipVisit{}, fmt.Errorf("%s %s is already checked in", member.FirstName, member.LastName)
+	}
+	// Blacklist status was only ever checked once, at registration — the
+	// actual moment of physical entry never rechecked it, so a member
+	// blacklisted after being registered could still walk in indefinitely.
+	checkInName := strings.TrimSpace(strings.Join([]string{member.FirstName, member.LastName}, " "))
+	if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(checkInName, member.Contact); err != nil {
+		return acModel.VipVisit{}, err
+	} else if blacklisted {
+		return acModel.VipVisit{}, fmt.Errorf("this individual is on the blacklist and cannot be checked in")
 	}
 	visit := acModel.VipVisit{
 		VipMemberId:   memberId,

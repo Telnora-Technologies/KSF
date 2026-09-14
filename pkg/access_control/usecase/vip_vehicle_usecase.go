@@ -201,6 +201,15 @@ func UpdateVIPVehicle(id uint, req acModel.VIPVehicleRequest, updater userModel.
 		}
 	}
 
+	// CreateVIPVehicle blacklist-checks the owner at registration; this
+	// edit path never re-checked, so a vehicle's owner could be changed to
+	// a blacklisted name/phone with no gate at all.
+	if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(req.OwnerName, req.OwnerPhone); err != nil {
+		return acModel.VIPVehicle{}, err
+	} else if blacklisted {
+		return acModel.VIPVehicle{}, fmt.Errorf("this individual is on the blacklist and cannot own a VIP vehicle")
+	}
+
 	// Update fields
 	vehicle.PlateNumber = req.PlateNumber
 	vehicle.VehicleType = req.VehicleType

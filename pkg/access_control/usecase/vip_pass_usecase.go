@@ -173,6 +173,16 @@ func UpdateVIPPass(id uint, req acModel.VIPPassRequest, updater userModel.Users)
 		return acModel.VIPPass{}, exception.HandleDBError(err)
 	}
 
+	// CreateVIPPass blacklist-checks the applicant; this edit path never
+	// re-checked, so a pass holder's identity could be edited to match a
+	// blacklisted name/phone with no gate at all.
+	updatedName := strings.TrimSpace(strings.Join([]string{req.FirstName, req.LastName}, " "))
+	if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(updatedName, req.ContactNumber); err != nil {
+		return acModel.VIPPass{}, err
+	} else if blacklisted {
+		return acModel.VIPPass{}, fmt.Errorf("this individual is on the blacklist and cannot hold a VIP pass")
+	}
+
 	// Update fields
 	vipPass.Prefix = req.Prefix
 	vipPass.FirstName = req.FirstName

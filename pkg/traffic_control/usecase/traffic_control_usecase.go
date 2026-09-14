@@ -190,6 +190,14 @@ func UpdateVehicleOwner(vehicleId uint, ownerId uint) (tcModel.Vehicle, error) {
 	if err := db.First(&owner, ownerId).Error; err != nil {
 		return tcModel.Vehicle{}, exception.HandleDBError(err)
 	}
+	// CreateVehicle blacklist-checks a new owner; this owner-change path
+	// let a clean vehicle be reassigned straight to a blacklisted person,
+	// bypassing that check entirely.
+	if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(owner.Name, owner.Contact); err != nil {
+		return tcModel.Vehicle{}, err
+	} else if blacklisted {
+		return tcModel.Vehicle{}, fmt.Errorf("this individual is on the blacklist and cannot be registered as a vehicle owner")
+	}
 	vehicle.OwnerId = &ownerId
 	vehicle.Owner = &owner
 	if err := db.Save(&vehicle).Error; err != nil {
