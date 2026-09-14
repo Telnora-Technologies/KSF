@@ -21,7 +21,6 @@ type AIUsecase struct {
 	aiAPIKey   string
 	aiEndpoint string
 	aiModel    string
-	authToken  string
 }
 
 // NewAIUsecase creates a new AI usecase instance
@@ -37,17 +36,21 @@ func NewAIUsecase() *AIUsecase {
 
 // QueryAIWithAuth sends a query to the AI and processes the response with authentication
 func (au *AIUsecase) QueryAIWithAuth(ctx context.Context, query string, authToken string) (*model.QueryResponse, error) {
-	au.authToken = authToken
-	return au.queryAIInternal(ctx, query)
+	return au.queryAIInternal(ctx, query, authToken)
 }
 
 // QueryAI sends a query to the AI and processes the response
 func (au *AIUsecase) QueryAI(ctx context.Context, query string) (*model.QueryResponse, error) {
-	return au.queryAIInternal(ctx, query)
+	return au.queryAIInternal(ctx, query, "")
 }
 
-// queryAIInternal is the internal implementation
-func (au *AIUsecase) queryAIInternal(ctx context.Context, query string) (*model.QueryResponse, error) {
+// queryAIInternal is the internal implementation. authToken is passed
+// explicitly through the call chain rather than stored on AIUsecase — the
+// usecase instance is a shared, package-level singleton (see InitAIUsecase),
+// so storing the caller's token on it was a cross-request race: one user's
+// concurrent query could read another user's token and forward it to
+// permission-scoped internal endpoints.
+func (au *AIUsecase) queryAIInternal(ctx context.Context, query string, authToken string) (*model.QueryResponse, error) {
 	startTime := time.Now()
 
 	// First, use AI to determine which endpoint to call
@@ -135,7 +138,7 @@ Provide a helpful response based on general knowledge about KSF and security ope
 	logger.SendLog(fmt.Sprintf("Calling internal endpoint: %s %s", method, path), nil)
 
 	// Fetch data from the determined endpoint
-	data, err := au.fetchFromEndpoint(ctx, method, path)
+	data, err := au.fetchFromEndpoint(ctx, method, path, authToken)
 	if err != nil {
 		logger.SendLog(fmt.Sprintf("Error fetching data from endpoint %s: %v", path, err), nil)
 		// Don't fail completely, let AI handle the "no data" case
@@ -228,7 +231,7 @@ func (au *AIUsecase) callAI(ctx context.Context, prompt string) (string, error) 
 }
 
 // fetchFromEndpoint fetches data from a specific API endpoint
-func (au *AIUsecase) fetchFromEndpoint(ctx context.Context, method string, path string) (interface{}, error) {
+func (au *AIUsecase) fetchFromEndpoint(ctx context.Context, method string, path string, authToken string) (interface{}, error) {
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "4100" // Default port as per .env
@@ -247,8 +250,8 @@ func (au *AIUsecase) fetchFromEndpoint(ctx context.Context, method string, path 
 	}
 
 	// Forward the original user's auth token to maintain their permissions
-	if au.authToken != "" {
-		req.Header.Set("Authorization", au.authToken)
+	if authToken != "" {
+		req.Header.Set("Authorization", authToken)
 	}
 
 	resp, err := au.httpClient.Do(req)

@@ -312,8 +312,20 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 	return incidents, nil
 }
 
-// GetIncidentsByUserID returns incidents created by a specific user id
-func GetIncidentsByUserID(userID uint) ([]model.Incident, error) {
+// GetIncidentsByUserID returns incidents created by a specific user id.
+// Had no ownership check at all — any authenticated user could read any
+// other user's incident reports by iterating IDs. AuthorizeActingOnUser's
+// self-allowance only fires for Unit Head actors (it's written for a
+// manager acting on someone else, not a plain reporter reading their own
+// data), so a plain user reading their own incidents needs an explicit
+// check before falling back to that shared Admin/Gideon/unit-head rule for
+// reading someone else's.
+func GetIncidentsByUserID(userID uint, actor userModel.Users) ([]model.Incident, error) {
+	if actor.ID != userID {
+		if err := userUsecase.AuthorizeActingOnUser(actor, userID); err != nil {
+			return nil, err
+		}
+	}
 	db := database.GetDB()
 	var incidents []model.Incident
 	err := db.Preload(clause.Associations).
@@ -530,6 +542,16 @@ func CloseIncident(incidentID uint, resolutionType string, notes string, actionT
 		return model.Incident{}, fmt.Errorf("incident not found")
 	}
 
+	// This was a second, fully-functional close path that bypassed the
+	// access-control closing rule UpdateIncidentStatus enforces — a reporter
+	// could route around the "your unit head must close it" requirement
+	// simply by calling this endpoint instead.
+	if incident.ReportType == model.ReportTypeAccessControl && incident.CreatorId != 0 {
+		if err := authorizeCloseAccessControlIncident(incident.CreatorId, user); err != nil {
+			return model.Incident{}, err
+		}
+	}
+
 	now := time.Now()
 	incident.Status = "Closed"
 	incident.QRFStatus = "Completed"
@@ -647,8 +669,20 @@ func CalculateResponseDuration(incident model.Incident) time.Duration {
 	return time.Since(startTime)
 }
 
-// GetIncidentsByUnitID returns incidents created by users in a specific unit
-func GetIncidentsByUnitID(unitID uint) ([]model.Incident, error) {
+// GetIncidentsByUnitID returns incidents created by users in a specific
+// unit. Had no ownership check at all — any authenticated user could read
+// any unit's incident reports by iterating unit IDs. Admin/Gideon, or the
+// unit's own head, only.
+func GetIncidentsByUnitID(unitID uint, actor userModel.Users) ([]model.Incident, error) {
+	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) && !userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		isHead, err := unitsUsecase.IsUnitHeadOf(actor.ID, unitID)
+		if err != nil {
+			return nil, err
+		}
+		if !isHead {
+			return nil, fmt.Errorf("you can only view incidents for a unit you head")
+		}
+	}
 	db := database.GetDB()
 
 	// First, get all user IDs belonging to this unit
@@ -855,6 +889,14 @@ func ReassignIncidentToUnit(incidentID uint, newUnitID uint, reassignedBy userMo
 		return model.Incident{}, fmt.Errorf("incident not found")
 	}
 
+	// AuthorizeActingOnUser alone isn't enough here: it lets a Unit Head act
+	// on themselves (for self-service profile management elsewhere), which
+	// would let a Unit Head reassign their own filed incident to any unit —
+	// the same self-serve bypass the escalation functions explicitly guard
+	// against.
+	if reassignedBy.ID == incident.CreatorId {
+		return model.Incident{}, fmt.Errorf("you cannot reassign your own report — your unit head must reassign it")
+	}
 	if err := userUsecase.AuthorizeActingOnUser(reassignedBy, incident.CreatorId); err != nil {
 		return model.Incident{}, err
 	}

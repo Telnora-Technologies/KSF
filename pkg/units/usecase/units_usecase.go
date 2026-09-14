@@ -562,6 +562,17 @@ func IsUnitHeadOf(headUserId uint, unitId uint) (bool, error) {
 	return count > 0, nil
 }
 
+// IsUserMemberOfUnit reports whether userId belongs to unitId.
+func IsUserMemberOfUnit(userId uint, unitId uint) (bool, error) {
+	var count int64
+	if err := database.GetDB().Model(&unitModel.UserUnits{}).
+		Where("unit_id = ? AND user_id = ?", unitId, userId).
+		Count(&count).Error; err != nil {
+		return false, exception.HandleDBError(err)
+	}
+	return count > 0, nil
+}
+
 // IsUserMemberOfUnitsHeadedBy reports whether targetUserId belongs to any
 // unit headed by headUserId.
 func IsUserMemberOfUnitsHeadedBy(headUserId uint, targetUserId uint) (bool, error) {
