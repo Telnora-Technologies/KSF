@@ -15,7 +15,7 @@ import { router } from 'expo-router'
 import { useGetTransportOperationsLogQuery } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
 
-type LogTab = 'unread' | 'all' | 'filter'
+type LogTab = 'all' | 'route' | 'vehicle' | 'program' | 'alert'
 
 const formatTimeAgo = (iso?: string) => {
   if (!iso) return 'Now'
@@ -47,13 +47,14 @@ const OperationsLogScreen = () => {
   const visibleLogs = useMemo(
     () =>
       logs
+        .filter((log) => activeTab === 'all' || log.entity_type === activeTab)
         .filter((log) => {
           const query = searchQuery.trim().toLowerCase()
           if (!query) return true
           return `${log.action} ${log.details || ''}`.toLowerCase().includes(query)
         })
-        .slice(0, 8),
-    [logs, searchQuery]
+        .slice(0, 20),
+    [activeTab, logs, searchQuery]
   )
 
   if (isLoading && !logs.length) {
@@ -70,8 +71,8 @@ const OperationsLogScreen = () => {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
-      <View style={styles.tabsRow}>
-        {(['unread', 'all', 'filter'] as LogTab[]).map((tab) => (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
+        {(['all', 'route', 'vehicle', 'program', 'alert'] as LogTab[]).map((tab) => (
           <TouchableOpacity
             key={tab}
             style={[styles.tabButton, activeTab === tab && styles.tabButtonActive]}
@@ -80,7 +81,7 @@ const OperationsLogScreen = () => {
             <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{tab.toUpperCase()}</Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </ScrollView>
 
       <View style={styles.searchBox}>
         <Ionicons name="search" size={18} color={theme.colors.textSecondary} />
@@ -93,28 +94,11 @@ const OperationsLogScreen = () => {
         />
       </View>
 
-      <Text style={styles.summaryText}>{logs.length} entries today · Showing latest</Text>
-
-      <View style={styles.summaryBadge}>
-        <Text style={styles.summaryBadgeText}>CONFIRMED INCIDENTS | CRITICAL</Text>
-        <TouchableOpacity onPress={() => { setActiveTab('all'); setSearchQuery('') }}>
-          <Text style={styles.resetText}>RESET</Text>
-        </TouchableOpacity>
-      </View>
+      <Text style={styles.summaryText}>{visibleLogs.length} of {logs.length} entries shown</Text>
 
       <View style={styles.logList}>
-        {visibleLogs.map((log, index) => {
-          const statusLabel =
-            index === 0 ? 'CRITICAL' :
-            index === 1 ? 'IN PROGRESS' :
-            index === 2 ? 'NEW' :
-            index === 3 ? 'ESCALATED' :
-            'NEW'
-          const statusStyle =
-            index === 0 ? styles.criticalStatus :
-            index === 1 ? styles.progressStatus :
-            index === 3 ? styles.escalatedStatus :
-            styles.newStatus
+        {visibleLogs.map((log) => {
+          const authorName = log.user ? `${log.user.firstname} ${log.user.lastname}`.trim() : 'System'
 
           return (
             <View key={log.id} style={styles.logCard}>
@@ -122,16 +106,14 @@ const OperationsLogScreen = () => {
                 <Text style={styles.logTime}>{new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
                 <View style={styles.logBody}>
                   <View style={styles.logHeader}>
-                    <Text style={styles.logAuthor}>
-                      {index % 2 === 0 ? 'Coordinator Ahmed L.' : 'Dispatcher Sami M.'}
-                    </Text>
-                    <View style={[styles.statusBadge, statusStyle]}>
-                      <Text style={[styles.statusBadgeText, statusStyle === styles.criticalStatus ? styles.criticalText : statusStyle === styles.progressStatus ? styles.progressText : statusStyle === styles.escalatedStatus ? styles.escalatedText : styles.newText]}>
-                        {statusLabel}
+                    <Text style={styles.logAuthor}>{authorName}</Text>
+                    <View style={[styles.statusBadge, styles.newStatus]}>
+                      <Text style={[styles.statusBadgeText, styles.newText]}>
+                        {log.entity_type.toUpperCase()}
                       </Text>
                     </View>
                   </View>
-                  <Text style={styles.logAction}>{log.action}</Text>
+                  <Text style={styles.logAction}>{log.action}{log.entity_name ? ` · ${log.entity_name}` : ''}</Text>
                   <Text style={styles.logDetails}>{log.details || 'No additional details'}</Text>
                   <Text style={styles.logMeta}>Log ID {log.id} · {formatTimeAgo(log.created_at)}</Text>
                 </View>
@@ -168,9 +150,6 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) => StyleSheet.creat
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 12 },
   searchInput: { flex: 1, color: theme.colors.text, paddingVertical: 12, fontSize: 14 },
   summaryText: { fontSize: 11, color: theme.colors.textSecondary },
-  summaryBadge: { backgroundColor: '#FFF7ED', borderRadius: 10, borderWidth: 1, borderColor: '#FED7AA', padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  summaryBadgeText: { color: '#B45309', fontSize: 11, fontWeight: '800' },
-  resetText: { color: '#9CA3AF', fontSize: 11, fontWeight: '700' },
   logList: { gap: 10 },
   logCard: { backgroundColor: theme.colors.card, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border, padding: 12 },
   logTopRow: { flexDirection: 'row', gap: 10 },
@@ -180,12 +159,6 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) => StyleSheet.creat
   logAuthor: { fontSize: 13, fontWeight: '700', color: theme.colors.text, flex: 1 },
   statusBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
   statusBadgeText: { fontSize: 10, fontWeight: '800' },
-  criticalStatus: { backgroundColor: '#FEE2E2' },
-  criticalText: { color: '#B91C1C' },
-  progressStatus: { backgroundColor: '#FEF3C7' },
-  progressText: { color: '#92400E' },
-  escalatedStatus: { backgroundColor: '#FFE4E6' },
-  escalatedText: { color: '#BE123C' },
   newStatus: { backgroundColor: '#DBEAFE' },
   newText: { color: '#1D4ED8' },
   logAction: { fontSize: 12, fontWeight: '700', color: theme.colors.text, marginBottom: 4 },

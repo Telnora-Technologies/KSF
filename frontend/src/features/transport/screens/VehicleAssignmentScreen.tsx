@@ -15,6 +15,7 @@ import { useLocalSearchParams } from 'expo-router'
 
 import {
   useAssignVehicleToRouteMutation,
+  useCreateTransportAlertMutation,
   useGetTransportRouteByIdQuery,
   useGetTransportVehiclesQuery,
   useGetVehicleAssignmentsByRouteQuery,
@@ -52,6 +53,7 @@ const VehicleAssignmentScreen = () => {
   } = useGetVehicleAssignmentsByRouteQuery({ routeId: parsedRouteId }, { skip: !parsedRouteId })
 
   const [assignVehicle, { isLoading: isAssigning }] = useAssignVehicleToRouteMutation()
+  const [createAlert, { isLoading: isRequestingHelp }] = useCreateTransportAlertMutation()
 
   const route = routeData?.route
   const coordinator = routeData?.coordinator
@@ -61,7 +63,9 @@ const VehicleAssignmentScreen = () => {
     [assignments]
   )
   const confirmedCount = routeData?.latest_confirmed_count || 0
-  const capacityGap = Math.max(confirmedCount - totalAssignedSeats, route?.capacity_gap || 0)
+  // Positive = shortage (more confirmed riders than assigned seats),
+  // negative = spare seats.
+  const capacityGap = confirmedCount - totalAssignedSeats
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
@@ -102,9 +106,9 @@ const VehicleAssignmentScreen = () => {
           is_return_trip: false,
           notes: 'Assigned from dispatcher vehicle assignment screen',
         }).unwrap()
-      } catch (error) {
+      } catch (error: any) {
         console.error('Failed to assign vehicle:', error)
-        Alert.alert('Assignment failed', 'Unable to assign this vehicle right now.')
+        Alert.alert('Assignment failed', error?.data?.message || 'Unable to assign this vehicle right now.')
       }
     },
     [assignVehicle, parsedRouteId]
@@ -114,9 +118,26 @@ const VehicleAssignmentScreen = () => {
     Alert.alert('Driver contact', vehicle.driver_name || `Driver for ${vehicle.plate_number}`)
   }, [])
 
-  const handleRequestHelp = useCallback(() => {
-    Alert.alert('Dispatch help requested', 'This route has been flagged for dispatch support.')
-  }, [])
+  const handleRequestHelp = useCallback(async () => {
+    if (!route) return
+    try {
+      await createAlert({
+        type: 'vehicle_delay',
+        severity: capacityGap > 0 ? 'high' : 'medium',
+        title: `Dispatch support requested — ${route.name}`,
+        description:
+          capacityGap > 0
+            ? `Route is ${capacityGap} seats short (${confirmedCount}/${totalAssignedSeats} riders).`
+            : 'Coordinator flagged this route for dispatch support.',
+        route_id: route.id,
+        program_id: route.program_id,
+      }).unwrap()
+      Alert.alert('Dispatch help requested', 'This route has been flagged for dispatch support.')
+    } catch (error) {
+      console.error('Failed to request dispatch help:', error)
+      Alert.alert('Error', 'Failed to send the request. Please try again.')
+    }
+  }, [capacityGap, confirmedCount, createAlert, route, totalAssignedSeats])
 
   if (isLoadingRoute || isLoadingVehicles) {
     return (
@@ -150,14 +171,16 @@ const VehicleAssignmentScreen = () => {
       <View style={styles.shortageCard}>
         <View style={styles.shortageTopRow}>
           <Text style={styles.shortageText}>
-            +{capacityGap} Over Capacity | {confirmedCount}/{Math.max(totalAssignedSeats, route.expected_attendance)} Riders
+            {capacityGap > 0 ? `${capacityGap} Over Capacity` : `${Math.abs(capacityGap)} Spare Seats`} | {confirmedCount}/{totalAssignedSeats} Riders
           </Text>
-          <View style={styles.shortageBadge}>
-            <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
-          </View>
+          {capacityGap > 0 && (
+            <View style={styles.shortageBadge}>
+              <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
+            </View>
+          )}
         </View>
         <Text style={styles.metaText}>
-          Coordinator {coordinator ? `${coordinator.firstname} ${coordinator.lastname}` : 'Not Assigned'} | Updated recently
+          Coordinator {coordinator ? `${coordinator.firstname} ${coordinator.lastname}` : 'Not Assigned'}
         </Text>
       </View>
 
@@ -172,7 +195,7 @@ const VehicleAssignmentScreen = () => {
           onPress={() => setActiveTab('available')}
         >
           <Text style={[styles.tabButtonText, activeTab === 'available' && styles.activeTabButtonText]}>
-            AVAILABLE
+            LARGE (20+ SEATS)
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -180,7 +203,7 @@ const VehicleAssignmentScreen = () => {
           onPress={() => setActiveTab('limited')}
         >
           <Text style={[styles.tabButtonText, activeTab === 'limited' && styles.activeTabButtonText]}>
-            LIMITED
+            SMALL (UNDER 20)
           </Text>
         </TouchableOpacity>
       </View>
@@ -226,7 +249,7 @@ const VehicleAssignmentScreen = () => {
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.callButton} onPress={() => handleCallDriver(vehicle)}>
                     <Ionicons name="call-outline" size={14} color="#4B5563" />
-                    <Text style={styles.callButtonText}>CALL DRIVER</Text>
+                    <Text style={styles.callButtonText}>DRIVER INFO</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -239,10 +262,10 @@ const VehicleAssignmentScreen = () => {
         )}
       </View>
 
-      <TouchableOpacity style={styles.helpButton} onPress={handleRequestHelp}>
+      <TouchableOpacity style={styles.helpButton} onPress={handleRequestHelp} disabled={isRequestingHelp}>
         <View style={styles.helpLeft}>
           <Ionicons name="warning" size={16} color="#B91C1C" />
-          <Text style={styles.helpText}>Request Dispatch Help</Text>
+          <Text style={styles.helpText}>{isRequestingHelp ? 'Sending…' : 'Request Dispatch Help'}</Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color="#B91C1C" />
       </TouchableOpacity>

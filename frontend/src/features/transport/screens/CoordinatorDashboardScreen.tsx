@@ -31,6 +31,16 @@ import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ActionRow } from '../../shared/components/ActionRow';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
+const ROUTE_STATUS_LABELS: Record<string, { label: string; type: 'success' | 'warning' | 'info' | 'neutral' }> = {
+  planned: { label: 'Planned', type: 'neutral' },
+  active: { label: 'In Transit', type: 'success' },
+  loading: { label: 'Loading', type: 'warning' },
+  pickup_done: { label: 'At Venue', type: 'success' },
+  return: { label: 'Return Trip', type: 'info' },
+  completed: { label: 'Completed', type: 'neutral' },
+  paused: { label: 'Paused', type: 'warning' },
+}
+
 const CoordinatorDashboardScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
@@ -50,12 +60,14 @@ const CoordinatorDashboardScreen = () => {
     skip: !assignedRoute?.route_id,
   })
 
+  const programId = routeDetail?.route?.program_id || 0
+
   const {
     data: alerts = [],
     refetch: refetchAlerts,
   } = useGetTransportAlertsQuery(
-    { programId: assignedRoute ? 1 : 0, isResolved: false },
-    { skip: !assignedRoute }
+    { programId, isResolved: false },
+    { skip: !programId }
   )
 
   const onRefresh = React.useCallback(async () => {
@@ -162,7 +174,10 @@ const CoordinatorDashboardScreen = () => {
                     <Text style={styles.routeName}>{assignedRoute.route_name}</Text>
                     <Text style={styles.routeCode}>KSF-{String(assignedRoute.route_id).padStart(4, '0')} {assignedRoute.venue_name}</Text>
                 </View>
-                <StatusBadge label="In Progress" type="success" />
+                <StatusBadge
+                  label={ROUTE_STATUS_LABELS[assignedRoute.route_status]?.label || assignedRoute.route_status}
+                  type={ROUTE_STATUS_LABELS[assignedRoute.route_status]?.type || 'neutral'}
+                />
             </View>
             
             <Text style={styles.pickupPoint}>Pickup {assignedRoute.meeting_point_address} {'\u2192'} Arrive in: {estimatedArrivalTime}</Text>
@@ -202,7 +217,7 @@ const CoordinatorDashboardScreen = () => {
                     </TouchableOpacity>
                 </View>
                 <Text style={styles.overCapacityText}>
-                    {totalPassengers > totalCapacity ? `-${totalPassengers - totalCapacity} over capacity` : 'Within capacity'} | Dispatch alerted
+                    {totalPassengers > totalCapacity ? `${totalPassengers - totalCapacity} over capacity` : 'Within capacity'}
                 </Text>
             </View>
           </TouchableOpacity>

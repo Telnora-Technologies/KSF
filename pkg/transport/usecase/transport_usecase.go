@@ -835,6 +835,12 @@ func GetVehicleAssignmentsByRoute(routeID uint, isReturnTrip bool) ([]model.Vehi
 	return repository.GetVehicleAssignmentsByRoute(routeID, isReturnTrip)
 }
 
+// GetVehicleAssignmentsByProgram gets every vehicle assignment across every
+// route in a program.
+func GetVehicleAssignmentsByProgram(programID uint) ([]model.VehicleAssignment, error) {
+	return repository.GetVehicleAssignmentsByProgram(programID)
+}
+
 // ==================== ALERT USE CASES ====================
 
 // CreateAlert creates a new transport alert

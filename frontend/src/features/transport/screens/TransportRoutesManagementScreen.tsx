@@ -96,7 +96,7 @@ const TransportRoutesManagementScreen = () => {
             </View>
           </View>
 
-          {routes[0] ? (
+          {routes[0] && routes[0].capacity_gap < 0 ? (
             <View style={styles.priorityCard}>
               <View style={styles.routeHeader}>
                 <Text style={styles.priorityName}>
@@ -107,9 +107,8 @@ const TransportRoutesManagementScreen = () => {
                 </View>
               </View>
               <Text style={styles.priorityMeta}>
-                {Math.max(routes[0].capacity_gap, 0)} ROUTES {alerts.length ? ' | MULTIPLE SHORTAGES' : ''}
+                {Math.abs(routes[0].capacity_gap)} seats short{alerts.length ? ` | ${alerts.length} alert${alerts.length > 1 ? 's' : ''}` : ''}
               </Text>
-              <Text style={styles.timestamp}>Last updated 5 min ago | Updated 3 min ago</Text>
               <View style={styles.actionRow}>
                 <TouchableOpacity style={styles.followButton} onPress={() => router.push('/(app)/chat')}>
                   <Text style={styles.followButtonText}>Follow Up</Text>
@@ -131,36 +130,36 @@ const TransportRoutesManagementScreen = () => {
 
         {routes.map((route) => {
           const routeIssues = groupedAlertsByRoute.get(route.id) || 0
-          const statusLabel =
-            route.capacity_gap > 0 ? 'SHORTAGE' : route.status === 'active' ? 'OK' : route.status.toUpperCase()
-          const statusStyle = route.capacity_gap > 0 ? styles.shortageStatus : styles.okStatus
+          const hasShortage = route.capacity_gap < 0
+          const statusLabel = hasShortage ? 'SHORTAGE' : route.status === 'active' ? 'OK' : route.status.toUpperCase()
+          const statusStyle = hasShortage ? styles.shortageStatus : styles.okStatus
 
           return (
             <View key={route.id} style={styles.routeCard}>
               <View style={styles.routeTopRow}>
                 <View style={styles.routeNameWrap}>
-                  <Ionicons name="checkmark-circle" size={15} color={route.capacity_gap > 0 ? '#D97706' : '#16A34A'} />
+                  <Ionicons name="checkmark-circle" size={15} color={hasShortage ? '#D97706' : '#16A34A'} />
                   <Text style={styles.routeName}>{route.name}</Text>
                   <Text style={styles.routeAddress}>{route.meeting_point_address}</Text>
                 </View>
                 <View style={[styles.statusTag, statusStyle]}>
-                  <Text style={[styles.statusTagText, route.capacity_gap > 0 ? styles.shortageStatusText : styles.okStatusText]}>
+                  <Text style={[styles.statusTagText, hasShortage ? styles.shortageStatusText : styles.okStatusText]}>
                     {statusLabel}
                   </Text>
                 </View>
               </View>
 
               <Text style={styles.routeCounts}>
-                {Math.max(route.expected_attendance - route.capacity_gap, 0)}/{route.expected_attendance} Riders
+                {route.expected_attendance} Expected · {hasShortage ? `${Math.abs(route.capacity_gap)} short on seats` : `${route.capacity_gap} spare seats`}
               </Text>
-              <Text style={styles.routeCoordinator}>
-                Coordinator: Assigned {routeIssues ? `| ${routeIssues} alerts` : ''}
-              </Text>
+              {routeIssues > 0 && (
+                <Text style={styles.routeCoordinator}>{routeIssues} alert{routeIssues > 1 ? 's' : ''}</Text>
+              )}
 
               <View style={styles.routeFooter}>
                 <View style={styles.routeFooterLeft}>
                   <Text style={styles.routeFooterText}>
-                    {route.capacity_gap > 0 ? `${routeIssues || 1} ROUTES | DELAYS` : `Arrived | ${Math.max(route.expected_attendance - route.capacity_gap, 0)}/${route.expected_attendance} Riders`}
+                    {hasShortage ? `${Math.abs(route.capacity_gap)} seats short` : `Status: ${route.status}`}
                   </Text>
                 </View>
                 <TouchableOpacity

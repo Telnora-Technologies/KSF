@@ -20,7 +20,6 @@ import {
   useGetTransportProgramsQuery,
   useGetTransportRoutesByProgramQuery,
   useGetTransportShiftsByProgramQuery,
-  useSubmitTransportMessageMutation,
 } from '../../../state/features/apiSlice'
 import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme'
@@ -43,7 +42,6 @@ const TransportLeadDashboardScreen = () => {
   const { user } = useSelector((state: RootState) => state.auth)
   const { isRead } = useNotificationReadStatus()
   const [refreshing, setRefreshing] = useState(false)
-  const [dispatcherMessage, setDispatcherMessage] = useState('')
 
   const { data: broadcasts = [] } = useGetBroadcastsQuery()
   const { data: programs = [] } = useGetTransportProgramsQuery({})
@@ -66,8 +64,11 @@ const TransportLeadDashboardScreen = () => {
     refetch: refetchShifts,
   } = useGetTransportShiftsByProgramQuery(programId, { skip: !activeProgram })
 
+  // capacity_gap is seats minus confirmed riders (backend:
+  // pkg/transport/usecase/transport_usecase.go) — negative means an actual
+  // shortage, positive means spare seats. Sort worst shortage first.
   const flaggedRoutes = useMemo(
-    () => routes.filter((route) => route.capacity_gap > 0).sort((a, b) => b.capacity_gap - a.capacity_gap),
+    () => routes.filter((route) => route.capacity_gap < 0).sort((a, b) => a.capacity_gap - b.capacity_gap),
     [routes]
   )
 
@@ -162,7 +163,7 @@ const TransportLeadDashboardScreen = () => {
                 <View style={styles.resolutionTitleWrap}>
                   <Text style={styles.resolutionRouteName}>{route.name} {formatRouteCode(route.id)}</Text>
                   <View style={styles.criticalBadge}>
-                    <Text style={styles.criticalBadgeText}>SHORTAGE: +{route.capacity_gap}</Text>
+                    <Text style={styles.criticalBadgeText}>SHORTAGE: {Math.abs(route.capacity_gap)}</Text>
                   </View>
                 </View>
               </View>
@@ -212,7 +213,7 @@ const TransportLeadDashboardScreen = () => {
 
         {programs.map((program) => {
           const programRoutes = program.id === programId ? routes : []
-          const programIssues = programRoutes.filter((route) => route.capacity_gap > 0).length
+          const programIssues = programRoutes.filter((route) => route.capacity_gap < 0).length
 
           return (
             <View key={program.id} style={styles.programCard}>
@@ -246,7 +247,7 @@ const TransportLeadDashboardScreen = () => {
                 </View>
               ) : null}
 
-              <Text style={styles.programMeta}>{Math.max(programRoutes.length, 4)} ROUTES {programIssues ? ' | MULTIPLE SHORTAGES' : ''}</Text>
+              <Text style={styles.programMeta}>{programRoutes.length} ROUTES{programIssues ? ' | MULTIPLE SHORTAGES' : ''}</Text>
               <Text style={styles.metaLine}>Last updated {formatTimeAgo(program.updated_at)} | Updated {formatTimeAgo(program.created_at)}</Text>
 
               <View style={styles.actionRow}>
@@ -279,7 +280,7 @@ const TransportLeadDashboardScreen = () => {
                 {formatRouteCode(route.id)} {route.meeting_point_address}
               </Text>
               <Text style={styles.routeRowMeta}>
-                {route.expected_attendance}/{Math.max(route.expected_attendance - route.capacity_gap, 0)} Riders
+                {route.expected_attendance} Expected · {route.capacity_gap < 0 ? `${Math.abs(route.capacity_gap)} short on seats` : `${route.capacity_gap} spare seats`}
               </Text>
             </View>
             <View style={styles.routeRowActions}>
@@ -291,9 +292,9 @@ const TransportLeadDashboardScreen = () => {
               >
                 <Text style={styles.viewButtonText}>View</Text>
               </TouchableOpacity>
-              {route.capacity_gap > 0 ? (
+              {route.capacity_gap < 0 ? (
                 <View style={styles.shortageInlineBadge}>
-                  <Text style={styles.shortageInlineBadgeText}>Dispatch Alerted</Text>
+                  <Text style={styles.shortageInlineBadgeText}>Shortage</Text>
                 </View>
               ) : null}
             </View>
@@ -444,68 +445,6 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     messageButtonText: {
       color: '#FFFFFF',
       fontSize: 11,
-      fontWeight: '700',
-    },
-    ackButton: {
-      backgroundColor: '#F3F4F6',
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 8,
-    },
-    ackButtonText: {
-      color: '#92400E',
-      fontSize: 11,
-      fontWeight: '700',
-    },
-    messageCard: {
-      backgroundColor: theme.colors.card,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      padding: 14,
-    },
-    messagePreview: {
-      backgroundColor: theme.isDark ? '#111827' : '#F8FAFC',
-      borderRadius: 12,
-      padding: 12,
-      marginBottom: 12,
-    },
-    messageSender: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: theme.colors.text,
-      marginBottom: 6,
-    },
-    messageBody: {
-      fontSize: 13,
-      color: theme.colors.textSecondary,
-      lineHeight: 18,
-    },
-    messageComposer: {
-      flexDirection: 'row',
-      gap: 8,
-      alignItems: 'center',
-    },
-    messageInput: {
-      flex: 1,
-      backgroundColor: theme.isDark ? '#111827' : '#F8FAFC',
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      color: theme.colors.text,
-      fontSize: 13,
-    },
-    sendButton: {
-      backgroundColor: '#2563EB',
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: 10,
-    },
-    sendButtonText: {
-      color: '#FFFFFF',
-      fontSize: 12,
       fontWeight: '700',
     },
     programCard: {

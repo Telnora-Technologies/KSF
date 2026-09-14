@@ -15,8 +15,21 @@ import {
   useGetTransportProgramsQuery,
   useGetTransportRoutesByProgramQuery,
   useGetTransportVehiclesQuery,
+  useGetVehicleAssignmentsByProgramQuery,
 } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
+
+const STATUS_LABELS: Record<string, string> = {
+  assigned: 'Assigned',
+  dispatched: 'Dispatched',
+  arrived_pickup: 'At Pickup',
+  loading: 'Loading',
+  departed_pickup: 'En Route',
+  arrived_venue: 'At Venue',
+  return_loading: 'Loading (Return)',
+  return_departed: 'Returning',
+  return_completed: 'Trip Complete',
+}
 
 const FleetOverviewScreen = () => {
   const theme = useAppTheme()
@@ -38,16 +51,47 @@ const FleetOverviewScreen = () => {
     refetch: refetchRoutes,
   } = useGetTransportRoutesByProgramQuery(programId, { skip: !activeProgram })
 
-  const flaggedVehicles = useMemo(() => vehicles.filter((vehicle) => vehicle.capacity <= 25 || vehicle.id % 3 === 0), [vehicles])
+  const {
+    data: assignments = [],
+    refetch: refetchAssignments,
+  } = useGetVehicleAssignmentsByProgramQuery(programId, { skip: !activeProgram })
+
+  // A vehicle's current assignment (if any) on this program's routes — the
+  // real link between a vehicle and the route it's actually on, instead of
+  // guessing by list position.
+  const assignmentByVehicleId = useMemo(() => {
+    const map = new Map<number, (typeof assignments)[number]>()
+    for (const assignment of assignments) {
+      if (assignment.status !== 'return_completed') {
+        map.set(assignment.vehicle_id, assignment)
+      }
+    }
+    return map
+  }, [assignments])
+
+  const routeById = useMemo(() => new Map(routes.map((route) => [route.id, route])), [routes])
+
+  // A vehicle is genuinely "flagged" when it's on a route that's actually
+  // short on seats (capacity_gap < 0 — see backend definition).
+  const flaggedVehicles = useMemo(
+    () =>
+      vehicles.filter((vehicle) => {
+        const assignment = assignmentByVehicleId.get(vehicle.id)
+        const route = assignment ? routeById.get(assignment.route_id) : undefined
+        return !!route && route.capacity_gap < 0
+      }),
+    [assignmentByVehicleId, routeById, vehicles]
+  )
   const activeVehicles = vehicles.length
-  const idleVehicles = Math.max(vehicles.length - routes.length, 0)
+  const idleVehicles = vehicles.filter((vehicle) => !assignmentByVehicleId.has(vehicle.id)).length
   const underPressureVehicles = flaggedVehicles.length
+  const shortageCount = routes.filter((route) => route.capacity_gap < 0).length
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
-    await Promise.all([refetchVehicles(), refetchRoutes()])
+    await Promise.all([refetchVehicles(), refetchRoutes(), refetchAssignments()])
     setRefreshing(false)
-  }, [refetchRoutes, refetchVehicles])
+  }, [refetchAssignments, refetchRoutes, refetchVehicles])
 
   if (isLoading) {
     return (
@@ -73,9 +117,11 @@ const FleetOverviewScreen = () => {
       <View style={styles.totalFleetCard}>
         <View style={styles.totalFleetHeader}>
           <Text style={styles.totalFleetTitle}>Total Fleet: {vehicles.length} Vehicles</Text>
-          <View style={styles.shortageBadge}>
-            <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
-          </View>
+          {shortageCount > 0 && (
+            <View style={styles.shortageBadge}>
+              <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
+            </View>
+          )}
         </View>
         <View style={styles.statRow}>
           <View style={[styles.statPill, styles.activePill]}>
@@ -91,27 +137,29 @@ const FleetOverviewScreen = () => {
             <Text style={styles.pressurePillText}>{underPressureVehicles} Under Pressure</Text>
           </View>
         </View>
-        <Text style={styles.metaText}>Updated 2 min ago | By Dispatcher</Text>
       </View>
 
-      <View style={styles.alertCard}>
-        <View style={styles.rowHeader}>
-          <View style={styles.rowHeaderLeft}>
-            <Ionicons name="warning" size={16} color="#D97706" />
-            <Text style={styles.cardTitle}>Fleet-Priority Alert</Text>
+      {shortageCount > 0 && (
+        <View style={styles.alertCard}>
+          <View style={styles.rowHeader}>
+            <View style={styles.rowHeaderLeft}>
+              <Ionicons name="warning" size={16} color="#D97706" />
+              <Text style={styles.cardTitle}>Fleet-Priority Alert</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
           </View>
-          <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
+          <Text style={styles.alertHeadline}>{shortageCount} SHORTAGE{shortageCount > 1 ? 'S' : ''} · LIMITED VEHICLE AVAILABILITY</Text>
         </View>
-        <Text style={styles.alertHeadline}>+ {routes.filter((route) => route.capacity_gap > 0).length} SHORTAGES · LIMITED VEHICLE AVAILABILITY</Text>
-        <Text style={styles.metaText}>Updated {underPressureVehicles} min ago | By Dispatcher</Text>
-      </View>
+      )}
 
       <View style={styles.listBlock}>
         <Text style={styles.blockTitle}>Fleet Utilization</Text>
-        {vehicles.slice(0, 6).map((vehicle, index) => {
-          const route = routes[index % Math.max(routes.length, 1)]
-          const pressureLabel = index === 0 ? '2 RESPONSES' : index === 1 ? 'HI-L HIGH' : 'NORMAL'
-          const pressureStyle = index < 2 ? styles.responseBadge : styles.normalBadge
+        {vehicles.slice(0, 6).map((vehicle) => {
+          const assignment = assignmentByVehicleId.get(vehicle.id)
+          const route = assignment ? routeById.get(assignment.route_id) : undefined
+          const isFlagged = !!route && route.capacity_gap < 0
+          const pressureLabel = assignment ? STATUS_LABELS[assignment.status] || assignment.status : 'Idle'
+          const pressureStyle = isFlagged ? styles.responseBadge : styles.normalBadge
 
           return (
             <TouchableOpacity
@@ -131,16 +179,15 @@ const FleetOverviewScreen = () => {
                 <View style={styles.vehicleTitleRow}>
                   <Text style={styles.vehicleTitle}>{route?.name || vehicle.make}</Text>
                   <View style={[styles.statusBadge, pressureStyle]}>
-                    <Text style={[styles.statusBadgeText, index < 2 ? styles.responseBadgeText : styles.normalBadgeText]}>
+                    <Text style={[styles.statusBadgeText, isFlagged ? styles.responseBadgeText : styles.normalBadgeText]}>
                       {pressureLabel}
                     </Text>
                   </View>
                 </View>
                 <Text style={styles.vehicleMeta}>
-                  Route Pressure: {Math.max(route?.expected_attendance || 0, vehicle.capacity)}/{vehicle.capacity} riders
+                  {route ? `${route.name} · ${vehicle.capacity} seats` : `${vehicle.capacity} seats · not currently assigned`}
                 </Text>
                 <Text style={styles.vehicleMeta}>{vehicle.driver_name || 'Driver pending'} · {vehicle.make} {vehicle.model}</Text>
-                <Text style={styles.vehicleMeta}>{index === 0 ? 'Arriving at route' : 'Available soon'}</Text>
               </View>
             </TouchableOpacity>
           )

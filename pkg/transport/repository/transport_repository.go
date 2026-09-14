@@ -515,6 +515,22 @@ func GetVehicleAssignmentsByRoute(routeID uint, isReturnTrip bool) ([]model.Vehi
 	return assignments, nil
 }
 
+// GetVehicleAssignmentsByProgram retrieves every vehicle assignment across
+// every route in a program — the real vehicle-to-route mapping the fleet
+// overview needs, instead of guessing by array position.
+func GetVehicleAssignmentsByProgram(programID uint) ([]model.VehicleAssignment, error) {
+	db := database.GetDB()
+	var assignments []model.VehicleAssignment
+	if err := db.Preload(clause.Associations).
+		Select("vehicle_assignments.*").
+		Joins("JOIN transport_routes ON transport_routes.id = vehicle_assignments.route_id").
+		Where("transport_routes.program_id = ?", programID).
+		Find(&assignments).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return assignments, nil
+}
+
 // UpdateVehicleAssignmentStatus updates the status of a vehicle assignment
 func UpdateVehicleAssignmentStatus(id uint, status model.VehicleAssignmentStatus, notes string) error {
 	db := database.GetDB()
