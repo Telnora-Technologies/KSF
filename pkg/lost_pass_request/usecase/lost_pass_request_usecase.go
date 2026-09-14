@@ -4,10 +4,25 @@ import (
 	"fmt"
 	"time"
 
+	blacklistUsecase "github.com/ksf-service/pkg/blacklist/usecase"
 	"github.com/ksf-service/pkg/lost_pass_request/model"
 	"github.com/ksf-service/pkg/lost_pass_request/repository"
 	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
 )
+
+// authorizeLostPassAction enforces that a lost-pass request can only be
+// approved/rejected/resolved by the requester's own Unit Head, or by
+// Admin/Gideon — never by the person who filed it. Had no check at all:
+// any Unit Head anywhere in the org (not just the requester's own) could
+// approve/reject/resolve it, including their own request.
+func authorizeLostPassAction(actor userModel.Users, req model.LostPassRequest) error {
+	if actor.ID == req.CreatorID {
+		return fmt.Errorf("you cannot act on your own lost-pass request — your unit head, admin, or gideon must review it")
+	}
+	return userUsecase.AuthorizeActingOnUser(actor, req.CreatorID)
+}
 
 // CreateLostPassRequest creates a new lost pass request
 func CreateLostPassRequest(payload model.CreateLostPassRequestPayload, creator userModel.Users) (model.LostPassRequest, error) {
@@ -54,6 +69,10 @@ func ApproveLostPassRequest(id uint, payload model.ApproveLostPassRequestPayload
 		return model.LostPassRequest{}, err
 	}
 
+	if err := authorizeLostPassAction(approver, req); err != nil {
+		return model.LostPassRequest{}, err
+	}
+
 	if req.Status != "Pending" {
 		return model.LostPassRequest{}, fmt.Errorf("can only approve pending requests")
 	}
@@ -78,6 +97,10 @@ func RejectLostPassRequest(id uint, payload model.RejectLostPassRequestPayload, 
 		return model.LostPassRequest{}, err
 	}
 
+	if err := authorizeLostPassAction(rejector, req); err != nil {
+		return model.LostPassRequest{}, err
+	}
+
 	if req.Status != "Pending" {
 		return model.LostPassRequest{}, fmt.Errorf("can only reject pending requests")
 	}
@@ -91,8 +114,11 @@ func RejectLostPassRequest(id uint, payload model.RejectLostPassRequestPayload, 
 	return repository.UpdateLostPassRequest(req)
 }
 
-// ResolveLostPassRequest marks a lost pass request as resolved
-func ResolveLostPassRequest(id uint, payload model.ResolveLostPassRequestPayload) (model.LostPassRequest, error) {
+// ResolveLostPassRequest marks a lost pass request as resolved. Previously
+// took no actor at all — no identity was captured for this step, let alone
+// a self/unit check, and a replacement pass could be issued to a requester
+// who'd since been blacklisted, with no check at any point in this path.
+func ResolveLostPassRequest(id uint, payload model.ResolveLostPassRequestPayload, resolver userModel.Users) (model.LostPassRequest, error) {
 	if err := payload.Validate(); err != nil {
 		return model.LostPassRequest{}, err
 	}
@@ -102,8 +128,23 @@ func ResolveLostPassRequest(id uint, payload model.ResolveLostPassRequestPayload
 		return model.LostPassRequest{}, err
 	}
 
+	if err := authorizeLostPassAction(resolver, req); err != nil {
+		return model.LostPassRequest{}, err
+	}
+
 	if req.Status != "Approved" {
 		return model.LostPassRequest{}, fmt.Errorf("can only resolve approved requests")
+	}
+
+	if payload.ReplacementIssued {
+		if requester, err := userrepo.GetUserById(req.CreatorID); err == nil {
+			fullName := requester.Firstname + " " + requester.Lastname
+			if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(fullName, requester.Contact); err != nil {
+				return model.LostPassRequest{}, err
+			} else if blacklisted {
+				return model.LostPassRequest{}, fmt.Errorf("this individual is on the blacklist and cannot be issued a replacement pass")
+			}
+		}
 	}
 
 	req.Status = "Resolved"
