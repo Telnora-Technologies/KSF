@@ -417,11 +417,35 @@ func UpdateUserLogoutAudit(user userModel.Users) {
 	userrepo.UpdateAuditLog(user, "logout", "User logged out")
 }
 
-func GetAllUsersLocations() ([]userModel.Users, error) {
+// GetAllUsersLocations returns every user's current location, scoped the
+// same way GetAllUsers is: Admin/Gideon see everyone, a plain Unit Head only
+// sees members of unit(s) they actually head. Without this, this endpoint
+// (reachable by AuthMiddlewareAdminOrGideonOrUnitHead, which only checks
+// role membership, not which role) let any Unit Head see every user's live
+// location system-wide.
+func GetAllUsersLocations(actor userModel.Users) ([]userModel.Users, error) {
 	var users []userModel.Users
 	db := database.GetDB()
 
-	result := db.Preload("CurrentLocation").Find(&users)
+	query := db.Preload("CurrentLocation")
+	if !CallerHasRole(actor, userModel.ROLE_ADMIN) && !CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		headedUnits, err := unitsUsecase.GetUnitsHeadedByUser(actor.ID)
+		if err != nil {
+			return nil, err
+		}
+		unitIds := make([]uint, len(headedUnits))
+		for i, u := range headedUnits {
+			unitIds[i] = u.ID
+		}
+		if len(unitIds) > 0 {
+			memberIds := db.Model(&unitModel.UserUnits{}).Select("user_id").Where("unit_id IN ?", unitIds)
+			query = query.Where("id = ? OR id IN (?)", actor.ID, memberIds)
+		} else {
+			query = query.Where("id = ?", actor.ID)
+		}
+	}
+
+	result := query.Find(&users)
 	if result.Error != nil {
 		return nil, exception.HandleDBError(result.Error)
 	}

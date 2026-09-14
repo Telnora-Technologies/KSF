@@ -78,36 +78,57 @@ func CreateShift(shift model.Shift) (model.Shift, error) {
 		return model.Shift{}, err
 	}
 
-	// Conflict Check
-	if shift.AssignedPersonnelId != nil {
-		conflicts, err := CheckConflicts(*shift.AssignedPersonnelId, shift.StartTime, shift.EndTime)
-		if err != nil {
-			return model.Shift{}, err
-		}
-		if len(conflicts) > 0 {
-			return model.Shift{}, fmt.Errorf("personnel already has overlapping shifts")
-		}
+	if shift.AssignedPersonnelId != nil && *shift.AssignedPersonnelId != 0 {
+		personnelId := *shift.AssignedPersonnelId
 
 		if shift.Creator != nil {
-			if err := validateAssigneeInScope(*shift.Creator, *shift.AssignedPersonnelId); err != nil {
+			if err := validateAssigneeInScope(*shift.Creator, personnelId); err != nil {
 				return model.Shift{}, err
 			}
 		}
-	}
 
-	// If an assignee is provided, ensure the user exists
-	if shift.AssignedPersonnelId != nil && *shift.AssignedPersonnelId != 0 {
-		us, err := userrepo.GetUserById(*shift.AssignedPersonnelId)
+		us, err := userrepo.GetUserById(personnelId)
+		if err != nil {
+			return model.Shift{}, err
+		}
+
+		// Same check-then-save race AssignShiftToPersonnel/BatchCreateShifts
+		// were fixed for — a separate CheckConflicts then db.Save left a
+		// window where two concurrent creates for the same personnel could
+		// each see zero conflicts and both commit, double-booking them.
+		// Locking the personnel row serializes concurrent creates for them.
+		creator := shift.Creator
+		shift.Creator = nil // avoid cascading the creator's row while the lock below is held
+		db := database.GetDB()
+		err = db.Transaction(func(tx *gorm.DB) error {
+			if err := lockPersonnelRow(tx, personnelId); err != nil {
+				return exception.HandleDBError(err)
+			}
+			var conflicts []model.Shift
+			if err := shiftOverlapQuery(tx.Clauses(clause.Locking{Strength: "UPDATE"}), personnelId, shift.StartTime, shift.EndTime, 0).
+				Find(&conflicts).Error; err != nil {
+				return exception.HandleDBError(err)
+			}
+			if len(conflicts) > 0 {
+				return fmt.Errorf("personnel already has overlapping shifts")
+			}
+			if err := tx.Save(&shift).Error; err != nil {
+				return exception.HandleDBError(err)
+			}
+			return nil
+		})
+		shift.Creator = creator
 		if err != nil {
 			return model.Shift{}, err
 		}
 		shift.AssignedPersonnel = &us
+	} else {
+		db := database.GetDB()
+		if err := db.Save(&shift).Error; err != nil {
+			return model.Shift{}, exception.HandleDBError(err)
+		}
 	}
 
-	db := database.GetDB()
-	if err := db.Save(&shift).Error; err != nil {
-		return model.Shift{}, exception.HandleDBError(err)
-	}
 	if shift.Creator != nil {
 		userrepo.UpdateAuditLog(*shift.Creator, "shift", fmt.Sprintf("admin created a new shift: %s to %s", shift.StartTime.Format(time.RFC3339), shift.EndTime.Format(time.RFC3339)))
 	}
@@ -124,11 +145,41 @@ func ModifyShiftTime(shiftId uint, start time.Time, end time.Time) (model.Shift,
 	if err := db.Preload(clause.Associations).First(&shift, shiftId).Error; err != nil {
 		return model.Shift{}, exception.HandleDBError(err)
 	}
-	shift.StartTime = start
-	shift.EndTime = end
-	if err := db.Save(&shift).Error; err != nil {
+
+	if shift.AssignedPersonnelId != nil {
+		personnelId := *shift.AssignedPersonnelId
+		// Moving an assigned shift's time can create the same double-booking
+		// AssignShiftToPersonnel guards against — this had no conflict check
+		// at all, so locking the personnel row and re-checking overlaps here
+		// closes that gap the same way.
+		err := db.Transaction(func(tx *gorm.DB) error {
+			if err := lockPersonnelRow(tx, personnelId); err != nil {
+				return exception.HandleDBError(err)
+			}
+			var conflicts []model.Shift
+			if err := shiftOverlapQuery(tx.Clauses(clause.Locking{Strength: "UPDATE"}), personnelId, start, end, shift.ID).
+				Find(&conflicts).Error; err != nil {
+				return exception.HandleDBError(err)
+			}
+			if len(conflicts) > 0 {
+				return fmt.Errorf("personnel already has an overlapping shift")
+			}
+			if err := tx.Model(&model.Shift{}).Where("id = ?", shift.ID).
+				Updates(map[string]interface{}{"start_time": start, "end_time": end}).Error; err != nil {
+				return exception.HandleDBError(err)
+			}
+			return nil
+		})
+		if err != nil {
+			return model.Shift{}, err
+		}
+	} else if err := db.Model(&model.Shift{}).Where("id = ?", shift.ID).
+		Updates(map[string]interface{}{"start_time": start, "end_time": end}).Error; err != nil {
 		return model.Shift{}, exception.HandleDBError(err)
 	}
+
+	shift.StartTime = start
+	shift.EndTime = end
 	if shift.Creator != nil {
 		userrepo.UpdateAuditLog(*shift.Creator, "shift", fmt.Sprintf("admin modified shift time to: %s - %s", start.Format(time.RFC3339), end.Format(time.RFC3339)))
 	}
@@ -185,6 +236,9 @@ func AssignShiftToPersonnel(shiftId uint, userId uint, actor userModel.Users) (m
 	if err != nil {
 		return model.Shift{}, err
 	}
+	// Mirrors exactly the one column the transaction wrote (assigned_personnel_id) —
+	// if this function starts writing other columns inside the transaction,
+	// mirror those here too, or switch to re-reading the row after commit.
 	shift.AssignedPersonnelId = &us.ID
 	shift.AssignedPersonnel = &us
 	if shift.Creator != nil {
@@ -288,8 +342,10 @@ func BatchCreateShifts(creator userModel.Users, req model.BatchShiftRequest) ([]
 			}
 
 			var count int64
-			shiftOverlapQuery(tx.Clauses(clause.Locking{Strength: "UPDATE"}), pid, req.StartTime, req.EndTime, 0).
-				Model(&model.Shift{}).Count(&count)
+			if err := shiftOverlapQuery(tx.Clauses(clause.Locking{Strength: "UPDATE"}), pid, req.StartTime, req.EndTime, 0).
+				Model(&model.Shift{}).Count(&count).Error; err != nil {
+				return exception.HandleDBError(err)
+			}
 
 			if count > 0 {
 				return fmt.Errorf("personnel ID %d has a conflict", pid)
