@@ -34,20 +34,47 @@ type Vehicle struct {
 	CreatedAt   time.Time             `json:"created_at"`
 	UpdatedAt   time.Time             `json:"updated_at"`
 	PlateNumber string                `gorm:"not null;unique" json:"plate_number"`
+	VehicleType string                `json:"vehicle_type,omitempty"`
 	Make        string                `json:"make"`
 	Model       string                `json:"model"`
 	Color       string                `json:"color"`
 	Owner       *userModel.OtherUsers `gorm:"foreignKey:OwnerId" json:"owner,omitempty"`
 	OwnerId     *uint                 `json:"owner_id,omitempty"`
-	Status      string                `gorm:"type:enum('pending','cleared','blocked');default:'pending'" json:"status"`
+	// OwnerName/OwnerContact are computed from Owner, not stored — several
+	// frontend screens (LiveVehicleEntryScreen, surveillance's
+	// AccessControlScreen) read them flat on the vehicle rather than
+	// nested under `owner`, and the API previously never populated them,
+	// so every vehicle's owner name showed blank on those screens.
+	OwnerName    string `gorm:"-" json:"owner_name,omitempty"`
+	OwnerContact string `gorm:"-" json:"owner_contact,omitempty"`
+	Status       string `gorm:"type:enum('pending','cleared','blocked');default:'pending'" json:"status"`
+	Notes        string `gorm:"type:text" json:"notes,omitempty"`
+}
+
+// PopulateOwnerFields fills the computed OwnerName/OwnerContact fields from
+// the preloaded Owner association, if present.
+func (v *Vehicle) PopulateOwnerFields() {
+	if v.Owner != nil {
+		v.OwnerName = v.Owner.Name
+		v.OwnerContact = v.Owner.Contact
+	}
 }
 
 type VehicleRequest struct {
 	PlateNumber string `json:"plate_number"`
+	VehicleType string `json:"vehicle_type,omitempty"`
 	Make        string `json:"make"`
 	Model       string `json:"model"`
 	Color       string `json:"color"`
 	OwnerId     *uint  `json:"owner_id,omitempty"`
+	// OwnerName/OwnerContact let a caller register a vehicle against an
+	// owner by name/contact directly, without first creating an OtherUsers
+	// record and looking up its ID — matching what the frontend's
+	// CreateVehiclePayload actually sends. When OwnerId isn't given but
+	// these are, the usecase finds-or-creates the OtherUsers record.
+	OwnerName    string `json:"owner_name,omitempty"`
+	OwnerContact string `json:"owner_contact,omitempty"`
+	Notes        string `json:"notes,omitempty"`
 }
 
 func (v VehicleRequest) Validate() error {

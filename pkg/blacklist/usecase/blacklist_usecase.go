@@ -7,6 +7,7 @@ import (
 	"github.com/ksf-service/pkg/blacklist/model"
 	incidentModel "github.com/ksf-service/pkg/incident/model"
 	"github.com/ksf-service/utils/exception"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -186,6 +187,36 @@ func IsBlacklistedByNameOrContact(name string, contact string) (bool, error) {
 		return false, exception.HandleDBError(err)
 	}
 	return count > 0, nil
+}
+
+// FindActiveBlacklistEntryByNameOrContact is the same lookup as
+// IsBlacklistedByNameOrContact, but returns the matching entry (for its
+// Reason) instead of just a bool — for callers like a plate/gate check that
+// need to explain *why* someone was flagged, not just that they were.
+func FindActiveBlacklistEntryByNameOrContact(name string, contact string) (*model.BlacklistEntry, error) {
+	name = strings.TrimSpace(name)
+	contact = strings.TrimSpace(contact)
+	if name == "" && contact == "" {
+		return nil, nil
+	}
+	db := database.GetDB()
+	q := db.Model(&model.BlacklistEntry{}).Where("is_active = ?", true)
+	switch {
+	case name != "" && contact != "":
+		q = q.Where("LOWER(name) = LOWER(?) OR contact = ?", name, contact)
+	case name != "":
+		q = q.Where("LOWER(name) = LOWER(?)", name)
+	default:
+		q = q.Where("contact = ?", contact)
+	}
+	var entry model.BlacklistEntry
+	if err := q.First(&entry).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, exception.HandleDBError(err)
+	}
+	return &entry, nil
 }
 
 func ListBlacklist() ([]model.BlacklistEntry, error) {
