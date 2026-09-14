@@ -185,7 +185,7 @@ func ResolveLostPassRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	passRequest, err := usecase.ResolveLostPassRequest(uint(id64), body)
+	passRequest, err := usecase.ResolveLostPassRequest(uint(id64), body, req.GetLoggedInUser(r))
 	if err != nil {
 		// Check if it's a "record not found" error
 		if err.Error() == "record not found" {
