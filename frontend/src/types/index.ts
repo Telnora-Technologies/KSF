@@ -396,7 +396,7 @@ export interface ParkingAssignment {
   created_at: string;
   updated_at: string;
   zone_id: number;
-  other_user_id: number;
+  vehicle_id: number;
   entry_time: string;
   exit_time?: string;
 }

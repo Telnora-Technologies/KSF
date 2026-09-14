@@ -65,6 +65,37 @@ type NumberPlateHistoryResponse struct {
 	History []ParkingZoneAssignment `json:"history"`
 }
 
+// PlateCheckVehicleInfo/PlateCheckOwnerInfo/PlateCheckResponse mirror the
+// frontend's PlateCheckResponse type exactly (frontend/src/types/index.ts) —
+// a checkpoint-style "can this plate through" answer, not the full
+// vehicle+owner+history record NumberPlateHistoryResponse returns.
+type PlateCheckVehicleInfo struct {
+	ID           uint   `json:"id"`
+	PlateNumber  string `json:"plate_number"`
+	Make         string `json:"make"`
+	Model        string `json:"model"`
+	Color        string `json:"color"`
+	OwnerName    string `json:"owner_name,omitempty"`
+	OwnerContact string `json:"owner_contact,omitempty"`
+}
+
+type PlateCheckOwnerInfo struct {
+	ID      uint   `json:"id"`
+	Name    string `json:"name"`
+	Contact string `json:"contact"`
+	Photo   string `json:"photo,omitempty"`
+	Tag     string `json:"tag"`
+}
+
+type PlateCheckResponse struct {
+	Authorized      bool                   `json:"authorized"`
+	IsRegistered    bool                   `json:"is_registered"`
+	IsBlacklisted   bool                   `json:"is_blacklisted"`
+	BlacklistReason string                 `json:"blacklist_reason,omitempty"`
+	Vehicle         *PlateCheckVehicleInfo `json:"vehicle,omitempty"`
+	Owner           *PlateCheckOwnerInfo   `json:"owner,omitempty"`
+}
+
 // CreateAssignmentRequest payload for creating an assignment (entry)
 type CreateAssignmentRequest struct {
 	ZoneID    uint       `json:"zone_id"`

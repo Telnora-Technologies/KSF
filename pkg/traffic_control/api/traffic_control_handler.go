@@ -8,28 +8,24 @@ import (
 
 	tcModel "github.com/ksf-service/pkg/traffic_control/model"
 	"github.com/ksf-service/pkg/traffic_control/usecase"
-	"github.com/ksf-service/utils/exception"
 	req "github.com/ksf-service/utils/http"
 )
 
-// CheckNumberPlate handler returns an OtherUsers by plate number if found
+// CheckNumberPlate answers "can this plate go through" for a checkpoint —
+// an unregistered plate is a normal, valid answer (is_registered: false),
+// not an error.
 func CheckNumberPlate(w http.ResponseWriter, r *http.Request) {
 	number, err := req.GetRequestParams(r, "number")
 	if err != nil || number == "" {
 		req.SendSuccessResponse(w, false, nil, "invalid or missing number parameter", http.StatusBadRequest)
 		return
 	}
-	history, err := usecase.CheckNumberPlate(number)
+	result, err := usecase.CheckNumberPlate(number)
 	if err != nil {
-		// map DB errors to client response
-		if exception.HandleDBError(err).Error() == "record not found" {
-			req.SendSuccessResponse(w, false, nil, "record not found", http.StatusNotFound)
-			return
-		}
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	req.SendSuccessResponse(w, true, history, "number plate history retrieved", http.StatusOK)
+	req.SendSuccessResponse(w, true, result, "plate check complete", http.StatusOK)
 }
 
 // CreateParkingZone creates a new parking zone
@@ -200,7 +196,7 @@ func CreateVehicle(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	v, err := usecase.CreateVehicle(body)
+	v, err := usecase.CreateVehicle(body, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

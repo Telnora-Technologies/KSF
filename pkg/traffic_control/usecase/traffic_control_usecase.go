@@ -14,35 +14,55 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// CheckNumberPlate looks up a Vehicle by plate number and returns its owner and history
-func CheckNumberPlate(number string) (tcModel.NumberPlateHistoryResponse, error) {
+// CheckNumberPlate answers the checkpoint question "can this plate go
+// through" — is it registered, is its owner blacklisted, and is it cleared.
+// Previously returned a full vehicle+owner+parking-history record (matching
+// nothing the frontend's PlateCheckResponse type expects) and a 404 for an
+// unregistered plate; a checkpoint lookup treats "not registered" as a real,
+// normal answer, not an error, so this always returns 200.
+func CheckNumberPlate(number string) (tcModel.PlateCheckResponse, error) {
 	db := database.GetDB()
 	var vehicle tcModel.Vehicle
-	if err := db.Preload(clause.Associations).Where(&tcModel.Vehicle{PlateNumber: number}).First(&vehicle).Error; err != nil {
-		return tcModel.NumberPlateHistoryResponse{}, exception.HandleDBError(err)
+	err := db.Preload(clause.Associations).Where(&tcModel.Vehicle{PlateNumber: number}).First(&vehicle).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return tcModel.PlateCheckResponse{Authorized: false, IsRegistered: false}, nil
+		}
+		return tcModel.PlateCheckResponse{}, exception.HandleDBError(err)
+	}
+	vehicle.PopulateOwnerFields()
+
+	resp := tcModel.PlateCheckResponse{
+		IsRegistered: true,
+		Vehicle: &tcModel.PlateCheckVehicleInfo{
+			ID:           vehicle.ID,
+			PlateNumber:  vehicle.PlateNumber,
+			Make:         vehicle.Make,
+			Model:        vehicle.Model,
+			Color:        vehicle.Color,
+			OwnerName:    vehicle.OwnerName,
+			OwnerContact: vehicle.OwnerContact,
+		},
 	}
 
-	var history []tcModel.ParkingZoneAssignment
-	if err := db.Preload(clause.Associations).
-		Where("vehicle_id = ?", vehicle.ID).
-		Order("entry_time DESC").
-		Find(&history).Error; err != nil {
-		return tcModel.NumberPlateHistoryResponse{}, exception.HandleDBError(err)
-	}
-
-	var owner userModel.OtherUsers
 	if vehicle.Owner != nil {
-		owner = *vehicle.Owner
-	} else if vehicle.OwnerId != nil {
-		// load owner if not already loaded
-		_ = db.First(&owner, *vehicle.OwnerId).Error
+		resp.Owner = &tcModel.PlateCheckOwnerInfo{
+			ID:      vehicle.Owner.ID,
+			Name:    vehicle.Owner.Name,
+			Contact: vehicle.Owner.Contact,
+			Photo:   vehicle.Owner.Photo,
+			Tag:     string(vehicle.Owner.Tag),
+		}
+		if entry, err := blacklistUsecase.FindActiveBlacklistEntryByNameOrContact(vehicle.Owner.Name, vehicle.Owner.Contact); err != nil {
+			return tcModel.PlateCheckResponse{}, err
+		} else if entry != nil {
+			resp.IsBlacklisted = true
+			resp.BlacklistReason = entry.Reason
+		}
 	}
 
-	return tcModel.NumberPlateHistoryResponse{
-		Vehicle: vehicle,
-		Owner:   owner,
-		History: history,
-	}, nil
+	resp.Authorized = resp.IsRegistered && !resp.IsBlacklisted && vehicle.Status == tcModel.VehicleStatusCleared
+	return resp, nil
 }
 
 // CreateParkingZone stores a new parking zone
@@ -134,22 +154,47 @@ func CreateAssignment(req tcModel.CreateAssignmentRequest) (tcModel.ParkingZoneA
 }
 
 // CreateVehicle registers a new vehicle and assigns an owner (OtherUser)
-func CreateVehicle(req tcModel.VehicleRequest) (tcModel.Vehicle, error) {
+func CreateVehicle(req tcModel.VehicleRequest, creator userModel.Users) (tcModel.Vehicle, error) {
 	db := database.GetDB()
 
 	vehicle := tcModel.Vehicle{
 		PlateNumber: req.PlateNumber,
+		VehicleType: req.VehicleType,
 		Make:        req.Make,
 		Model:       req.Model,
 		Color:       req.Color,
+		Notes:       req.Notes,
 		Status:      tcModel.VehicleStatusPending,
 	}
-	if req.OwnerId != nil && *req.OwnerId != 0 {
-		var owner userModel.OtherUsers
-		if err := db.First(&owner, *req.OwnerId).Error; err != nil {
+
+	var owner *userModel.OtherUsers
+	switch {
+	case req.OwnerId != nil && *req.OwnerId != 0:
+		var o userModel.OtherUsers
+		if err := db.First(&o, *req.OwnerId).Error; err != nil {
 			return tcModel.Vehicle{}, exception.HandleDBError(err)
 		}
+		owner = &o
+	case req.OwnerName != "" || req.OwnerContact != "":
+		// Registering by name/contact directly (no pre-existing owner_id) —
+		// find an existing OtherUsers record by contact, or create one.
+		var o userModel.OtherUsers
+		found := req.OwnerContact != "" && db.Where("contact = ?", req.OwnerContact).First(&o).Error == nil
+		if !found {
+			o = userModel.OtherUsers{
+				Name:      req.OwnerName,
+				Contact:   req.OwnerContact,
+				Tag:       string(userModel.TAG_REGULAR),
+				CreatorId: creator.ID,
+			}
+			if err := db.Create(&o).Error; err != nil {
+				return tcModel.Vehicle{}, exception.HandleDBError(err)
+			}
+		}
+		owner = &o
+	}
 
+	if owner != nil {
 		// Every access_control vehicle/pass/badge creation path already
 		// checks the blacklist before granting access — this equivalent
 		// vehicle-registration path never did, so a blacklisted individual
@@ -159,13 +204,13 @@ func CreateVehicle(req tcModel.VehicleRequest) (tcModel.Vehicle, error) {
 		} else if blacklisted {
 			return tcModel.Vehicle{}, fmt.Errorf("this individual is on the blacklist and cannot be registered as a vehicle owner")
 		}
-
-		vehicle.OwnerId = req.OwnerId
-		vehicle.Owner = &owner
+		vehicle.OwnerId = &owner.ID
+		vehicle.Owner = owner
 	}
 	if err := db.Save(&vehicle).Error; err != nil {
 		return tcModel.Vehicle{}, exception.HandleDBError(err)
 	}
+	vehicle.PopulateOwnerFields()
 	return vehicle, nil
 }
 
@@ -175,6 +220,9 @@ func GetAllVehicles() ([]tcModel.Vehicle, error) {
 	var vehicles []tcModel.Vehicle
 	if err := db.Preload(clause.Associations).Order("created_at DESC").Find(&vehicles).Error; err != nil {
 		return nil, exception.HandleDBError(err)
+	}
+	for i := range vehicles {
+		vehicles[i].PopulateOwnerFields()
 	}
 	return vehicles, nil
 }
@@ -203,6 +251,7 @@ func UpdateVehicleOwner(vehicleId uint, ownerId uint) (tcModel.Vehicle, error) {
 	if err := db.Save(&vehicle).Error; err != nil {
 		return tcModel.Vehicle{}, exception.HandleDBError(err)
 	}
+	vehicle.PopulateOwnerFields()
 	return vehicle, nil
 }
 
