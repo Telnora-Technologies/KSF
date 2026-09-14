@@ -74,8 +74,19 @@ func GetUserCounts() (total int64, byRole map[string]int64, byDept map[string]in
 	return total, byRole, byDept, nil
 }
 
-// GetUserActivityLogs returns audit logs, optionally filtered
-func GetUserActivityLogs(userID *uint, action, from, to string) ([]userModel.Audit, error) {
+// GetUserActivityLogs returns audit logs, optionally filtered. The route is
+// reachable by Admin, Gideon, or Unit Head alike (AuthMiddlewareAdminOrGideonOrUnitHead
+// only checks role membership, not which role) — without this, a Unit Head
+// could read any user's audit history, not just members of a unit they head.
+func GetUserActivityLogs(userID *uint, action, from, to string, actor userModel.Users) ([]userModel.Audit, error) {
+	if userID != nil {
+		if err := AuthorizeActingOnUser(actor, *userID); err != nil {
+			return nil, err
+		}
+	} else if !CallerHasRole(actor, userModel.ROLE_ADMIN) && !CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		return nil, fmt.Errorf("a specific user_id is required: %w", ErrForbidden)
+	}
+
 	db := database.GetDB()
 	var logs []userModel.Audit
 	q := db.Preload("User")
@@ -131,6 +142,16 @@ func GetAllRoles() ([]userModel.Roles, error) {
 func AssignRoleHead(roleId uint, userId uint, admin userModel.Users) (userModel.Roles, error) {
 	db := database.GetDB()
 
+	// This route is reachable by Admin, Gideon, or Unit Head alike — without
+	// this, a Unit Head could designate the head of any functional role for
+	// any user in the system, not just members of a unit they actually head
+	// (the same gap UpdateUserRole/UpdateUser/DeleteUser were fixed for).
+	// Checked before any other validation so an unauthorized caller can't
+	// learn anything about the role or target user from the error returned.
+	if err := AuthorizeActingOnUser(admin, userId); err != nil {
+		return userModel.Roles{}, err
+	}
+
 	var role userModel.Roles
 	if err := db.First(&role, roleId).Error; err != nil {
 		return userModel.Roles{}, fmt.Errorf("role not found")
@@ -138,14 +159,6 @@ func AssignRoleHead(roleId uint, userId uint, admin userModel.Users) (userModel.
 
 	if !userModel.IsFunctionalRole(role.Name) {
 		return userModel.Roles{}, fmt.Errorf("'%s' is not a functional role and cannot have a head", role.Name)
-	}
-
-	// This route is reachable by Admin, Gideon, or Unit Head alike — without
-	// this, a Unit Head could designate the head of any functional role for
-	// any user in the system, not just members of a unit they actually head
-	// (the same gap UpdateUserRole/UpdateUser/DeleteUser were fixed for).
-	if err := AuthorizeActingOnUser(admin, userId); err != nil {
-		return userModel.Roles{}, err
 	}
 
 	user, err := userrepo.GetUserById(userId)
@@ -370,7 +383,14 @@ func AddOrUpdateAddress(address userModel.CurrentLocation, user userModel.Users)
 
 // GetUserLocationHistory returns a user's most recent location pings,
 // newest first, for replaying their movement on the GPS Tracking History screen.
-func GetUserLocationHistory(userId uint, limit int) ([]userModel.LocationHistory, error) {
+// Same scoping gap as GetUserActivityLogs: this sits behind
+// AuthMiddlewareAdminOrGideonOrUnitHead, so a Unit Head must be additionally
+// restricted to users in units they actually head — otherwise they could pull
+// anyone's location history, not just their own unit's.
+func GetUserLocationHistory(userId uint, limit int, actor userModel.Users) ([]userModel.LocationHistory, error) {
+	if err := AuthorizeActingOnUser(actor, userId); err != nil {
+		return nil, err
+	}
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}

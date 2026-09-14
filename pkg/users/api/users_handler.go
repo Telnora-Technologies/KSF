@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -230,9 +231,13 @@ func GetUserLocationHistoryHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	history, err := usecase.GetUserLocationHistory(uint(userId), limit)
+	history, err := usecase.GetUserLocationHistory(uint(userId), limit, req.GetLoggedInUser(r))
 	if err != nil {
-		req.SendErrorResponse(w, err.Error(), http.StatusInternalServerError)
+		status := http.StatusInternalServerError
+		if errors.Is(err, usecase.ErrForbidden) {
+			status = http.StatusForbidden
+		}
+		req.SendErrorResponse(w, err.Error(), status)
 		return
 	}
 	req.SendSuccessResponse(w, true, history, "Location history retrieved successfully", http.StatusOK)
@@ -302,9 +307,13 @@ func GetUserActivityLogsHandler(w http.ResponseWriter, r *http.Request) {
 		userID = &uid
 	}
 
-	logs, err := usecase.GetUserActivityLogs(userID, action, from, to)
+	logs, err := usecase.GetUserActivityLogs(userID, action, from, to, req.GetLoggedInUser(r))
 	if err != nil {
-		req.SendErrorResponse(w, err.Error(), http.StatusInternalServerError)
+		status := http.StatusInternalServerError
+		if errors.Is(err, usecase.ErrForbidden) {
+			status = http.StatusForbidden
+		}
+		req.SendErrorResponse(w, err.Error(), status)
 		return
 	}
 	req.SendSuccessResponse(w, true, logs, "Activity logs retrieved successfully", http.StatusOK)
