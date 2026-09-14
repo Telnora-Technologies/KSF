@@ -52,6 +52,40 @@ type Client struct {
 	user           *userModel.Users
 	conversationID uint
 	done           chan struct{}
+	sendMu         sync.Mutex
+	sendClosed     bool
+}
+
+// trySend attempts a non-blocking send on c.send. sent is true only if the
+// message was actually queued; closed is true if the channel had already
+// been closed. Guards every send/close of c.send with the same mutex — this
+// channel used to be written directly from two independent goroutines
+// (Hub.Run's broadcast loop and Client.ReadMessage's ping handler) while
+// Hub.Run's unregister case closed it with no synchronization at all, so a
+// send racing a close could panic with "send on closed channel".
+func (c *Client) trySend(msg interface{}) (sent bool, closed bool) {
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	if c.sendClosed {
+		return false, true
+	}
+	select {
+	case c.send <- msg:
+		return true, false
+	default:
+		return false, false
+	}
+}
+
+// closeSend closes c.send exactly once, synchronized with trySend so it
+// can never race a concurrent send.
+func (c *Client) closeSend() {
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	if !c.sendClosed {
+		close(c.send)
+		c.sendClosed = true
+	}
 }
 
 // Hub manages WebSocket connections and broadcasts messages
@@ -87,7 +121,7 @@ func (h *Hub) Run() {
 			h.mu.Lock()
 			if _, ok := h.clients[client]; ok {
 				delete(h.clients, client)
-				close(client.send)
+				client.closeSend()
 				h.mu.Unlock()
 				log.Printf("WebSocket client disconnected: user_id=%d\n", client.user.ID)
 			} else {
@@ -97,9 +131,8 @@ func (h *Hub) Run() {
 		case message := <-h.broadcast:
 			h.mu.RLock()
 			for client := range h.clients {
-				select {
-				case client.send <- message:
-				default:
+				sent, closed := client.trySend(message)
+				if !sent && !closed {
 					// Client's send channel is full, skip this message
 					go func(c *Client) {
 						h.unregister <- c
@@ -230,9 +263,7 @@ func (c *Client) ReadMessage() {
 				"type":      "pong",
 				"timestamp": time.Now(),
 			}
-			select {
-			case c.send <- response:
-			case <-c.done:
+			if _, closed := c.trySend(response); closed {
 				return
 			}
 

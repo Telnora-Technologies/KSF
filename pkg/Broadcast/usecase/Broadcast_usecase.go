@@ -253,13 +253,31 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 			return model.Broadcast{}, err
 		}
 	}
+	// audio upload used to spawn its goroutine here and let it write
+	// item.Message/db.Save(&item) directly on this shared struct — the same
+	// variable the code below keeps mutating (item.Targets = nil, another
+	// db.Save, item.Targets = targets again) with no synchronization. Two
+	// goroutines racing on the same struct's fields. Deferred to after
+	// item.ID exists (below) and rewritten to only ever touch its own local
+	// copy, mirroring the fix already applied to AttachMediaToIncident.
+	var pendingAudio string
 	if item.Type == "audio" {
-		audio := item.Message
+		pendingAudio = item.Message
 		item.Message = ""
+	}
+
+	// Preserve targets separately — GORM would otherwise try to save them before item.ID exists
+	targets := item.Targets
+	item.Targets = nil
+	if err := db.Save(&item).Error; err != nil {
+		return model.Broadcast{}, exception.HandleDBError(err)
+	}
+
+	if pendingAudio != "" {
+		broadcastID := item.ID
 		go func() {
-			//upload audio to s3
 			log.Println("=============== uploading to s3 audio in go routine ===========")
-			data, contentType, err := misc.ParseBase64Image(audio)
+			data, contentType, err := misc.ParseBase64Image(pendingAudio)
 			if err != nil {
 				log.Println("Error parsing base64:", err)
 				return
@@ -274,19 +292,16 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 			}
 			log.Println("audio uploaded successfully:", link)
 
-			item.Message = link
-			save := db.Save(&item)
-			if save.Error != nil {
-				log.Println("Error saving user:", save.Error)
+			var dbItem model.Broadcast
+			if err := db.First(&dbItem, broadcastID).Error; err != nil {
+				log.Println("Error loading broadcast before saving audio link:", err)
 				return
 			}
+			dbItem.Message = link
+			if err := db.Save(&dbItem).Error; err != nil {
+				log.Println("Error saving broadcast audio link:", err)
+			}
 		}()
-	}
-	// Preserve targets separately — GORM would otherwise try to save them before item.ID exists
-	targets := item.Targets
-	item.Targets = nil
-	if err := db.Save(&item).Error; err != nil {
-		return model.Broadcast{}, exception.HandleDBError(err)
 	}
 
 	if len(targets) > 0 {
