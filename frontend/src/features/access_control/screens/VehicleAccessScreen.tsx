@@ -1,4 +1,4 @@
-import React, { useState , useMemo} from 'react'
+import React, { useState } from 'react'
 import {
   View,
   Text,
@@ -7,16 +7,22 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
+  Modal,
+  FlatList,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import {
-  useRegisterVehicleMutation,
+  useCreateVipVehicleMutation,
+  useMarkVipVehicleEntryMutation,
   useCreateBroadcastMutation,
-  useGetVehiclesQuery,
-  useUpdateVehicleStatusMutation,
+  useGetVipVehiclesQuery,
+  useBlockVipVehicleMutation,
+  useUnblockVipVehicleMutation,
+  useGetVipVehicleActivitiesQuery,
+  VipVehicle,
 } from '../../../state/features/apiSlice'
 
 // Shared Components
@@ -24,6 +30,62 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+
+const statusMeta: Record<VipVehicle['status'], { label: string; type: 'error' | 'success' | 'warning' | 'neutral' }> = {
+  active: { label: 'Active', type: 'success' },
+  inactive: { label: 'Inactive', type: 'neutral' },
+  blacklisted: { label: 'Blocked', type: 'error' },
+  expired: { label: 'Expired', type: 'warning' },
+}
+
+// Reused for both the entry-log list and the standalone activity-history
+// modal — a vehicle's activity trail (entry/exit/block/unblock) was tracked
+// server-side but had no UI anywhere in the app.
+const ActivityHistoryModal = ({ vehicle, onClose, styles, theme }: { vehicle: VipVehicle | null; onClose: () => void; styles: any; theme: any }) => {
+  const { data: activities, isLoading } = useGetVipVehicleActivitiesQuery(vehicle?.id ?? 0, { skip: !vehicle })
+  return (
+    <Modal visible={!!vehicle} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalContent}>
+          <View style={styles.modalHeader}>
+            <View>
+              <Text style={styles.modalTitle}>Activity History</Text>
+              <Text style={styles.modalSubtitle}>{vehicle?.plate_number} · {vehicle?.owner_name}</Text>
+            </View>
+            <TouchableOpacity onPress={onClose}><Ionicons name="close" size={24} color={theme.colors.text} /></TouchableOpacity>
+          </View>
+          {isLoading ? (
+            <ActivityIndicator style={{ padding: 30 }} color={theme.colors.primary} />
+          ) : (
+            <FlatList
+              data={activities ?? []}
+              keyExtractor={(item) => item.id.toString()}
+              contentContainerStyle={{ paddingBottom: 20 }}
+              ListEmptyComponent={<Text style={styles.emptyText}>No activity recorded yet.</Text>}
+              renderItem={({ item }) => (
+                <View style={styles.activityRow}>
+                  <View style={styles.activityIconWrap}>
+                    <Ionicons
+                      name={item.activity_type === 'entry' ? 'log-in-outline' : item.activity_type === 'exit' ? 'log-out-outline' : item.activity_type === 'blocked' ? 'ban-outline' : item.activity_type === 'unblocked' ? 'checkmark-circle-outline' : 'create-outline'}
+                      size={18}
+                      color={theme.colors.primary}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.activityType}>{item.activity_type.replace(/_/g, ' ')}</Text>
+                    {!!item.gate && <Text style={styles.activityDetail}>Gate: {item.gate}</Text>}
+                    {!!item.notes && <Text style={styles.activityDetail}>{item.notes}</Text>}
+                  </View>
+                  <Text style={styles.activityTime}>{new Date(item.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</Text>
+                </View>
+              )}
+            />
+          )}
+        </View>
+      </View>
+    </Modal>
+  )
+}
 
 const VehicleAccessScreen = () => {
   const theme = useAppTheme();
@@ -35,26 +97,38 @@ const VehicleAccessScreen = () => {
   const [vehicleOwner, setVehicleOwner] = useState('')
   const [vehicleMake, setVehicleMake] = useState('')
   const [vehicleNotes, setVehicleNotes] = useState('')
+  const [activityVehicle, setActivityVehicle] = useState<VipVehicle | null>(null)
 
-  // API hooks
-  const [registerVehicle, { isLoading: isRegistering }] = useRegisterVehicleMutation()
+  // API hooks — the VIP-vehicle subsystem (access_control), not the generic
+  // traffic_control vehicle table this screen used to call. The VIP-vehicle
+  // path has its own blacklist check on registration and dedicated
+  // entry/exit/block tracking this screen is actually meant to drive.
+  const [createVipVehicle, { isLoading: isRegistering }] = useCreateVipVehicleMutation()
+  const [markEntry] = useMarkVipVehicleEntryMutation()
   const [createBroadcast] = useCreateBroadcastMutation()
-  const { data: vehicles, isLoading: isLoadingVehicles } = useGetVehiclesQuery()
-  const [updateVehicleStatus] = useUpdateVehicleStatusMutation()
+  const { data: vehicles, isLoading: isLoadingVehicles } = useGetVipVehiclesQuery()
+  const [blockVehicle] = useBlockVipVehicleMutation()
+  const [unblockVehicle] = useUnblockVipVehicleMutation()
 
   const recentScans = (Array.isArray(vehicles) ? vehicles : [])
     .slice(0, 10)
     .map((v) => ({
+      vehicle: v,
       id: v.id,
       plate: v.plate_number,
       title: v.owner_name || 'VIP Arrival',
-      subtitle: `${v.make || ''} ${v.model || ''}`,
+      subtitle: [v.vehicle_make, v.vehicle_model].filter(Boolean).join(' '),
       time: new Date(v.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      status: v.status || 'pending',
+      status: v.status,
     }))
 
-  const handleSetStatus = (vehicleId: number, status: 'cleared' | 'blocked') => {
-    updateVehicleStatus({ vehicleId, status }).catch(() => Alert.alert('Error', 'Failed to update vehicle status.'))
+  const handleSetStatus = async (vehicleId: number, status: 'active' | 'blacklisted') => {
+    try {
+      if (status === 'blacklisted') await blockVehicle({ id: vehicleId }).unwrap()
+      else await unblockVehicle(vehicleId).unwrap()
+    } catch (error: any) {
+      Alert.alert('Error', error?.data?.message || 'Failed to update vehicle status.')
+    }
   }
 
   const handleRegisterVehicle = async () => {
@@ -64,13 +138,17 @@ const VehicleAccessScreen = () => {
     }
 
     try {
-      await registerVehicle({
+      const vehicle = await createVipVehicle({
         plate_number: vehiclePlate.trim().toUpperCase(),
         owner_name: vehicleOwner.trim(),
         vehicle_type: 'car',
-        make: vehicleMake.trim() || undefined,
+        vehicle_make: vehicleMake.trim() || undefined,
         notes: vehicleNotes.trim() || undefined,
       }).unwrap()
+
+      // This screen logs an arrival, not just a directory entry — mark the
+      // vehicle as having entered right after registering it.
+      await markEntry({ id: vehicle.id }).unwrap()
 
       Alert.alert('Success', 'Vehicle logged successfully.')
       setVehiclePlate('')
@@ -78,7 +156,7 @@ const VehicleAccessScreen = () => {
       setVehicleMake('')
       setVehicleNotes('')
     } catch (error: any) {
-      Alert.alert('Error', 'Failed to log vehicle.')
+      Alert.alert('Error', error?.data?.message || 'Failed to log vehicle.')
     }
   }
 
@@ -91,17 +169,17 @@ const VehicleAccessScreen = () => {
         targets: [{ role_name: 'quick_response' }],
       }).unwrap()
       Alert.alert('Success', 'Security alerted.')
-    } catch (error) {
-      Alert.alert('Error', 'Failed to alert.')
+    } catch (error: any) {
+      Alert.alert('Error', error?.data?.message || 'Failed to alert.')
     }
   }
 
   return (
     <ScreenContainer edges={['top']}>
-      <AppHeader 
-        title="Vehicle Registry" 
-        subtitle="VIP & Entry Log" 
-        icon="car" 
+      <AppHeader
+        title="Vehicle Registry"
+        subtitle="VIP & Entry Log"
+        icon="car"
         userAvatar={user?.avatar}
         showBackButton
       />
@@ -119,7 +197,7 @@ const VehicleAccessScreen = () => {
               autoCapitalize="characters"
             />
           </View>
-          
+
           <View style={styles.inputGroup}>
             <Text style={styles.label}>VIP / Owner Name *</Text>
             <TextInput
@@ -163,36 +241,36 @@ const VehicleAccessScreen = () => {
         {isLoadingVehicles ? (
           <ActivityIndicator style={{ padding: 20 }} />
         ) : recentScans.length > 0 ? (
-          recentScans.map((item) => (
-            <View key={item.id} style={styles.scanCard}>
-              <View style={styles.plateBadge}>
-                <Text style={styles.plateText}>{item.plate}</Text>
-              </View>
-              <View style={styles.scanInfo}>
-                <Text style={styles.scanTitle}>{item.title}</Text>
-                <Text style={styles.scanSubtitle}>{item.subtitle}</Text>
-                <View style={styles.statusActions}>
-                  {item.status !== 'cleared' && (
-                    <TouchableOpacity style={styles.statusActionBtn} onPress={() => handleSetStatus(item.id, 'cleared')}>
-                      <Text style={styles.statusActionText}>Clear</Text>
-                    </TouchableOpacity>
-                  )}
-                  {item.status !== 'blocked' && (
-                    <TouchableOpacity style={[styles.statusActionBtn, styles.statusActionBtnDanger]} onPress={() => handleSetStatus(item.id, 'blocked')}>
-                      <Text style={[styles.statusActionText, styles.statusActionTextDanger]}>Block</Text>
-                    </TouchableOpacity>
-                  )}
+          recentScans.map((item) => {
+            const meta = statusMeta[item.status] ?? statusMeta.active
+            return (
+              <TouchableOpacity key={item.id} style={styles.scanCard} onPress={() => setActivityVehicle(item.vehicle)} activeOpacity={0.85}>
+                <View style={styles.plateBadge}>
+                  <Text style={styles.plateText}>{item.plate}</Text>
                 </View>
-              </View>
-              <View style={styles.scanEnd}>
-                <Text style={styles.scanTime}>{item.time}</Text>
-                <StatusBadge
-                  label={item.status === 'blocked' ? 'Blocked' : item.status === 'cleared' ? 'Cleared' : 'Pending'}
-                  type={item.status === 'blocked' ? 'error' : item.status === 'cleared' ? 'success' : 'warning'}
-                />
-              </View>
-            </View>
-          ))
+                <View style={styles.scanInfo}>
+                  <Text style={styles.scanTitle}>{item.title}</Text>
+                  <Text style={styles.scanSubtitle}>{item.subtitle}</Text>
+                  <View style={styles.statusActions}>
+                    {item.status !== 'active' && (
+                      <TouchableOpacity style={styles.statusActionBtn} onPress={() => handleSetStatus(item.id, 'active')}>
+                        <Text style={styles.statusActionText}>Clear</Text>
+                      </TouchableOpacity>
+                    )}
+                    {item.status !== 'blacklisted' && (
+                      <TouchableOpacity style={[styles.statusActionBtn, styles.statusActionBtnDanger]} onPress={() => handleSetStatus(item.id, 'blacklisted')}>
+                        <Text style={[styles.statusActionText, styles.statusActionTextDanger]}>Block</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+                <View style={styles.scanEnd}>
+                  <Text style={styles.scanTime}>{item.time}</Text>
+                  <StatusBadge label={meta.label} type={meta.type} />
+                </View>
+              </TouchableOpacity>
+            )
+          })
         ) : (
           <Text style={styles.emptyText}>No recent entries</Text>
         )}
@@ -205,6 +283,7 @@ const VehicleAccessScreen = () => {
           </TouchableOpacity>
       </View>
 
+      <ActivityHistoryModal vehicle={activityVehicle} onClose={() => setActivityVehicle(null)} styles={styles} theme={theme} />
     </ScreenContainer>
   )
 }
@@ -245,7 +324,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   },
   disabledButton: { opacity: 0.6 },
   submitButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
-  
+
   scanCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -256,11 +335,11 @@ const createStyles = (theme: any) => StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
-  plateBadge: { 
-    backgroundColor: theme.isDark ? 'rgba(255,255,255,0.1)' : '#F3F4F6', 
-    paddingHorizontal: 12, 
-    paddingVertical: 8, 
-    borderRadius: 8, 
+  plateBadge: {
+    backgroundColor: theme.isDark ? 'rgba(255,255,255,0.1)' : '#F3F4F6',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
     marginRight: 12,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -276,7 +355,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   statusActionTextDanger: { color: '#DC2626' },
   scanEnd: { alignItems: 'flex-end', gap: 4 },
   scanTime: { color: theme.colors.textSecondary, fontSize: 11, fontWeight: '600' },
-  
+
   alertButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -293,6 +372,18 @@ const createStyles = (theme: any) => StyleSheet.create({
   },
   alertText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
   emptyText: { textAlign: 'center', color: theme.colors.textSecondary, padding: 20 },
+
+  // Activity history modal
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: theme.colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '75%', padding: 24 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  modalTitle: { fontSize: 18, fontWeight: '800', color: theme.colors.text },
+  modalSubtitle: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
+  activityRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.colors.border, gap: 10 },
+  activityIconWrap: { width: 32, height: 32, borderRadius: 16, backgroundColor: theme.isDark ? 'rgba(74,92,255,0.15)' : '#EEF0FF', alignItems: 'center', justifyContent: 'center' },
+  activityType: { fontSize: 13, fontWeight: '700', color: theme.colors.text, textTransform: 'capitalize' },
+  activityDetail: { fontSize: 12, color: theme.colors.textSecondary },
+  activityTime: { fontSize: 11, color: theme.colors.textSecondary, textAlign: 'right' },
 })
 
 
