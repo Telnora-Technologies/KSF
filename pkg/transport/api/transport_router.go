@@ -59,8 +59,6 @@ func Router(router *mux.Router) {
 	// Pause / resume route - requires transport lead role
 	routesRoute.HandleFunc("/{id:[0-9]+}/pause", AuthMiddlewareTransportLead(PauseRouteHandler)).Methods("POST")
 	routesRoute.HandleFunc("/{id:[0-9]+}/resume", AuthMiddlewareTransportLead(ResumeRouteHandler)).Methods("POST")
-	// Split route - requires transport lead or ops
-	routesRoute.HandleFunc("/{id:[0-9]+}/split", AuthMiddlewareTransportLeadOrOps(SplitRouteHandler)).Methods("POST")
 	// Delete route - requires transport lead role
 	routesRoute.HandleFunc("/{id:[0-9]+}", AuthMiddlewareTransportLead(DeleteRouteHandler)).Methods("DELETE")
 

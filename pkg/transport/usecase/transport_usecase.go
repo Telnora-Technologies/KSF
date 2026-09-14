@@ -382,20 +382,6 @@ func ResumeRoute(id uint, user userModel.Users) error {
 	return nil
 }
 
-// SplitRoute handles splitting a route into two
-func SplitRoute(id uint, user userModel.Users) error {
-	route, err := repository.GetRouteByID(id)
-	if err != nil {
-		return err
-	}
-
-	// In a real implementation, this would create a new route and reassign some vehicles
-	LogOperation(user.ID, "split_route", "route", id, route.Name,
-		fmt.Sprintf("Route split initiated by %s", user.UserName))
-
-	return nil
-}
-
 // DeleteRoute deletes a route
 func DeleteRoute(id uint, user userModel.Users) error {
 	route, err := repository.GetRouteByID(id)

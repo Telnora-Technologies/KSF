@@ -22,7 +22,6 @@ import {
   useGetTransportProgramsQuery,
   useGetTransportRouteByIdQuery,
   useGetVehicleAssignmentsByRouteQuery,
-  useSplitTransportRouteMutation,
   useSubmitTransportMessageMutation,
   useGetUsersQuery,
   useAssignCoordinatorMutation,
@@ -106,7 +105,6 @@ const RouteDetailScreen = () => {
   }, [users])
 
   const [submitTransportMessage, { isLoading: isSubmittingMessage }] = useSubmitTransportMessageMutation()
-  const [splitRoute, { isLoading: isSplitting }] = useSplitTransportRouteMutation()
   const [updateRouteStatus, { isLoading: isConfirmingPlan }] = useUpdateTransportRouteStatusMutation()
   const [escalateAlert, { isLoading: isEscalating }] = useEscalateTransportAlertMutation()
   const [assignCoordinator, { isLoading: isAssigning }] = useAssignCoordinatorMutation()
@@ -265,15 +263,6 @@ const RouteDetailScreen = () => {
       console.error('Failed to send transport message:', error)
     }
   }, [assignCoordinator, assignConductor, closeComposer, composerMode, conductorAssignmentId, createVehicleRequest, messageText, parsedRouteId, pauseRoute, refetchAssignments, refetchMessages, refetchRoute, requestedVehicleCount, selectedConductorId, selectedCoordinatorId, submitTransportMessage])
-
-  const handleSplitRoute = useCallback(async () => {
-    try {
-      await splitRoute(parsedRouteId).unwrap()
-      refetchRoute()
-    } catch (error) {
-      console.error('Failed to split route:', error)
-    }
-  }, [parsedRouteId, refetchRoute, splitRoute])
 
   const handleProceedAsPlanned = useCallback(async () => {
     try {
@@ -652,11 +641,6 @@ const RouteDetailScreen = () => {
           </TouchableOpacity>
 
           <View style={styles.actionTiles}>
-            <TouchableOpacity style={[styles.tile, styles.blueTile]} onPress={handleSplitRoute} disabled={isSplitting}>
-              <Text style={styles.tileTitle}>Split Route</Text>
-              <Text style={styles.tileSubtitle}>+ Bus B</Text>
-            </TouchableOpacity>
-
             <TouchableOpacity style={[styles.tile, styles.blueTile]} onPress={() => openComposer('request_ahead')}>
               <Text style={styles.tileTitle}>Request</Text>
               <Text style={styles.tileSubtitle}>Ahead</Text>

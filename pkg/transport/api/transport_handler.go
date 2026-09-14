@@ -360,24 +360,6 @@ func ResumeRouteHandler(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, nil, "Route resumed", http.StatusOK)
 }
 
-// SplitRouteHandler handles route splitting
-func SplitRouteHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	id, err := strconv.ParseUint(vars["id"], 10, 32)
-	if err != nil {
-		req.SendSuccessResponse(w, false, nil, "Invalid route ID", http.StatusBadRequest)
-		return
-	}
-
-	user := req.GetLoggedInUser(r)
-	if err := usecase.SplitRoute(uint(id), user); err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	req.SendSuccessResponse(w, true, nil, "Route split initiated successfully", http.StatusOK)
-}
-
 // DeleteRouteHandler deletes a route
 func DeleteRouteHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
