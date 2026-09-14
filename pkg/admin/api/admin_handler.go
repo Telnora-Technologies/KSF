@@ -1,12 +1,14 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/admin/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	req "github.com/ksf-service/utils/http"
 )
@@ -19,9 +21,21 @@ func AdminGetUser(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	user, err := usecase.GetUser(item, req.GetLoggedInUser(r))
+	id, err := strconv.ParseUint(item, 10, 32)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
+		req.SendSuccessResponse(w, false, nil, "invalid user_id", http.StatusBadRequest)
+		return
+	}
+	user, err := usecase.GetUser(uint(id), req.GetLoggedInUser(r))
+	if err != nil {
+		// Only a genuine authorization failure is a 403 — a malformed ID is
+		// handled above, and anything else (e.g. the user doesn't exist) is
+		// a plain lookup failure, not "forbidden".
+		status := http.StatusBadRequest
+		if errors.Is(err, userUsecase.ErrForbidden) {
+			status = http.StatusForbidden
+		}
+		req.SendSuccessResponse(w, false, nil, err.Error(), status)
 		return
 	}
 	req.SendSuccessResponse(w, true, user, "User retrieved successfully", http.StatusOK)

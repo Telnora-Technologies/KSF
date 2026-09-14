@@ -11,6 +11,7 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/ksf-service/pkg/transport/repository"
 	userModel "github.com/ksf-service/pkg/users/model"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	req "github.com/ksf-service/utils/http"
 )
 
@@ -366,11 +367,9 @@ func AuthMiddlewareCoordinatorOrDispatcher(handler http.HandlerFunc) http.Handle
 			return
 		}
 
-		for _, role := range user.Roles {
-			if role.Role != nil && (role.Role.Name == userModel.ROLE_TRANSPORT_COORDINATOR || role.Role.Name == userModel.ROLE_TRANSPORT_DISPATCHER) {
-				handler(w, r)
-				return
-			}
+		if userUsecase.CallerHasRole(user, userModel.ROLE_TRANSPORT_COORDINATOR) || userUsecase.CallerHasRole(user, userModel.ROLE_TRANSPORT_DISPATCHER) {
+			handler(w, r)
+			return
 		}
 
 		req.SendSuccessResponse(w, false, nil, "Unauthorized - Coordinator or Dispatcher access required", http.StatusForbidden)

@@ -42,8 +42,12 @@ export default function SettingsScreen() {
   const [confirmPassword, setConfirmPassword] = useState('')
 
   useEffect(() => {
+    // Re-runs if user.id becomes available after mount (e.g. auth state
+    // still rehydrating when this screen first mounts) — otherwise the
+    // empty-deps version below never re-checked once user did load, leaving
+    // pinEnabled stuck at its default false.
     loadPinStatus()
-  }, [])
+  }, [user?.id])
 
   const loadPinStatus = async () => {
     try {
