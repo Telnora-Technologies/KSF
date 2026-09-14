@@ -260,7 +260,18 @@ func ReportIncident(incident model.Incident, user userModel.Users) (model.Incide
 		incidentID := incident.ID
 		go func() {
 			log.Println("=============== uploading to s3 media in go routine ===========")
-			link, err := misc.UploadItemToS3([]byte(pendingMediaUpload), "image/jpeg", map[string]string{
+			// Same fix as AttachMediaToIncident: pendingMediaUpload arrives as
+			// a "data:<mime>;base64,...." URI and must be decoded before
+			// upload — passing the base64 TEXT itself as the file bytes (the
+			// prior behavior here) produced an S3 object containing the
+			// encoded string instead of a real image/video, and always
+			// tagged it "image/jpeg" regardless of the actual media type.
+			data, contentType, err := misc.ParseBase64Image(pendingMediaUpload)
+			if err != nil {
+				fmt.Println("Error parsing base64 media for incident:", err)
+				return
+			}
+			link, err := misc.UploadItemToS3(data, contentType, map[string]string{
 				"path_prefix": "incident_media/",
 			})
 			if err != nil {

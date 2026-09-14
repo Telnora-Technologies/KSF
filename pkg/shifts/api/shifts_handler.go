@@ -65,7 +65,8 @@ func ModifyShiftTime(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	shift, err := usecase.ModifyShiftTime(uint(intID), start, end)
+	actor := req.GetLoggedInUser(r)
+	shift, err := usecase.ModifyShiftTime(uint(intID), start, end, actor)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -169,7 +170,7 @@ func GetShiftsByUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetAllShifts(w http.ResponseWriter, r *http.Request) {
-	shifts, err := usecase.GetAllShifts()
+	shifts, err := usecase.GetAllShifts(req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -222,7 +223,7 @@ func DeleteShift(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "Invalid shift ID", http.StatusBadRequest)
 		return
 	}
-	err = usecase.DeleteShift(uint(intID))
+	err = usecase.DeleteShift(uint(intID), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -241,7 +242,7 @@ func BatchDeleteShifts(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "ids are required", http.StatusBadRequest)
 		return
 	}
-	err := usecase.BatchDeleteShifts(b.IDs)
+	err := usecase.BatchDeleteShifts(b.IDs, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -313,7 +314,7 @@ func BatchCompleteShifts(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "ids are required", http.StatusBadRequest)
 		return
 	}
-	err := usecase.BatchCompleteShifts(b.IDs)
+	err := usecase.BatchCompleteShifts(b.IDs, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

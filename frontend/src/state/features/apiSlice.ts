@@ -2268,7 +2268,7 @@ export const apiSlice = createApi({
     
     checkBlacklist: builder.query<BlacklistCheck, { user_id?: number, other_user_id?: number }>({
         query: (params) => ({
-            url: 'check',
+            url: 'blacklist/check',
             params,
         }),
         transformResponse: (response: { data: BlacklistCheck }) => response.data,
