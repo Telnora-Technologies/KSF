@@ -9,7 +9,7 @@ import { useAppTheme } from '../../src/theme/useAppTheme';
 import { logout, setSelectedRole } from '../../src/state/features/authSlice';
 import { roleDetails } from '../../src/features/auth/screens/RoleSelectorScreen';
 import * as Location from 'expo-location';
-import { useUpdateUserLocationMutation, useGetLockdownStatusQuery, useGetChatConversationsQuery, useGetUnitsQuery } from '../../src/state/features/apiSlice';
+import { useUpdateUserLocationMutation, useGetLockdownStatusQuery, useGetChatConversationsQuery, useGetUnitsQuery, useLogoutUserMutation } from '../../src/state/features/apiSlice';
 import { canAccessScreen, getFunctionalScreensForUnitTypes } from '../../src/utils/rolePermissions';
 import { UserRole } from '../../src/types';
 import LockdownBlockScreen from '../../src/features/shared/components/LockdownBlockScreen';
@@ -76,6 +76,7 @@ export default function AppLayout() {
   const { user, isAuthenticated, selectedRole, token } = useSelector((state: RootState) => state.auth);
   const dispatch = useDispatch();
   const [updateUserLocation] = useUpdateUserLocationMutation();
+  const [logoutUser] = useLogoutUserMutation();
   const [isLockdown, setIsLockdown] = useState(false);
   const [isLoadingLockdown, setIsLoadingLockdown] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -84,10 +85,14 @@ export default function AppLayout() {
   const overlayAnim = useRef(new Animated.Value(0)).current;
 
   const handleLogout = React.useCallback(() => {
+    // Invalidate the token server-side (Redis allow-list) before clearing it
+    // locally — best-effort: local logout must still proceed even if this
+    // request fails (e.g. the token already expired or there's no network).
+    logoutUser().catch(() => {});
     dispatch(logout());
     clearAuthToken();
     router.replace('/(auth)/login');
-  }, [dispatch]);
+  }, [dispatch, logoutUser]);
 
   const { data: lockdownData } = useGetLockdownStatusQuery(undefined, {
     pollingInterval: token ? LOCKDOWN_POLLING_INTERVAL : 0,

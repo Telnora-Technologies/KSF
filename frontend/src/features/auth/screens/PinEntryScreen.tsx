@@ -10,6 +10,7 @@ import { RootState } from '../../../state/store'
 import { usePinLock } from '../../../../hooks/usePinLock'
 import { getUserPin, deleteUserPin, deletePinEnabled } from '../../../utils/pinStorage'
 import { clearAuthToken } from '../../../api'
+import { useLogoutUserMutation } from '../../../state/features/apiSlice'
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isSmallScreen = SCREEN_HEIGHT < 700;
@@ -28,6 +29,7 @@ export default function PinEntryScreen() {
   const [attempts, setAttempts] = useState(0)
   const [isError, setIsError] = useState(false)
   const [isVerifying, setIsVerifying] = useState(false)
+  const [logoutUser] = useLogoutUserMutation()
 
   const handleNumberPress = (number: string) => {
     if (pin.length < PIN_LENGTH && !isVerifying) {
@@ -87,6 +89,9 @@ export default function PinEntryScreen() {
       await deleteUserPin(user.id)
       await deletePinEnabled(user.id)
     }
+    // Invalidate the token server-side before clearing it locally —
+    // best-effort, local logout proceeds regardless of the result.
+    await logoutUser().catch(() => {})
     dispatch(logout())
     clearAuthToken()
     router.replace('/(auth)/login')

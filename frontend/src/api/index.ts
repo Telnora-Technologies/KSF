@@ -1,5 +1,5 @@
 import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import { LoginResponse } from '../types';
 
 // Create an Axios instance with the base URL
@@ -12,14 +12,26 @@ export const apiClient = axios.create({
 
 export default apiClient;
 
-// Token storage and helper functions
+// Token storage and helper functions. Uses SecureStore (Keychain/Keystore
+// backed), not AsyncStorage — the bearer token grants full API access
+// (including admin/gideon-gated endpoints once a role is selected), so it
+// gets the same protection PIN storage already has, instead of sitting in
+// plaintext on disk.
 const TOKEN_KEY = 'authToken';
 let cachedToken: string | undefined = undefined;
 
-export const setAuthToken = async (token: string) => {
+// `remember` controls whether the token survives an app cold start. When
+// false (the "Remember me" checkbox is unchecked), the token is kept only
+// in memory for the current app session and never written to SecureStore —
+// the user has to log in again next launch.
+export const setAuthToken = async (token: string, remember: boolean = true) => {
     try {
         cachedToken = token;
-        await AsyncStorage.setItem(TOKEN_KEY, token);
+        if (remember) {
+            await SecureStore.setItemAsync(TOKEN_KEY, token);
+        } else {
+            await SecureStore.deleteItemAsync(TOKEN_KEY);
+        }
         console.log('✅ Token saved successfully');
     } catch (err) {
         console.log('❌ Error saving token:', err);
@@ -29,7 +41,7 @@ export const setAuthToken = async (token: string) => {
 export const clearAuthToken = async () => {
     try {
         cachedToken = undefined;
-        await AsyncStorage.removeItem(TOKEN_KEY);
+        await SecureStore.deleteItemAsync(TOKEN_KEY);
         console.log('🗑️ Token cleared');
     } catch (err) {
         console.log('❌ Error clearing token:', err);
@@ -42,7 +54,7 @@ export const getStoredAuthToken = async (): Promise<string | undefined> => {
         return cachedToken;
     }
     try {
-        const t = await AsyncStorage.getItem(TOKEN_KEY);
+        const t = await SecureStore.getItemAsync(TOKEN_KEY);
         cachedToken = t ?? undefined;
         console.log('🔑 Token retrieved from storage:', !!t);
         return t ?? undefined;
@@ -56,10 +68,10 @@ export const getStoredAuthToken = async (): Promise<string | undefined> => {
 apiClient.interceptors.request.use(async (config) => {
     try {
         if (!config.headers) config.headers = {} as any;
-        const token = cachedToken || await AsyncStorage.getItem(TOKEN_KEY);
-        
+        const token = cachedToken || await SecureStore.getItemAsync(TOKEN_KEY) || undefined;
+
         console.log('📡 API Request:', config.method?.toUpperCase(), config.url);
-        
+
         if (token) {
             cachedToken = token;
             (config.headers as any)['Authorization'] = `Bearer ${token}`;
@@ -90,13 +102,13 @@ apiClient.interceptors.response.use(
  * apiLogin remains here as it's the entry point that initializes the auth state
  * outside of the RTK Query lifecycle (though it could be migrated later).
  */
-export const apiLogin = async (username: string, password: string): Promise<LoginResponse> => {
+export const apiLogin = async (username: string, password: string, remember: boolean = true): Promise<LoginResponse> => {
     try {
         const response = await apiClient.post('/auth/login', { user_name: username, password });
         const payload = response.data?.data || response.data;
         const { token } = payload;
         if (token) {
-            await setAuthToken(token);
+            await setAuthToken(token, remember);
         }
         // Transform raw API user to match frontend User type
         const rawUser = payload.user;

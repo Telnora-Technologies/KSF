@@ -937,6 +937,13 @@ export const apiSlice = createApi({
       ],
     }),
 
+    logoutUser: builder.mutation<void, void>({
+      query: () => ({
+        url: 'auth/logout',
+        method: 'POST',
+      }),
+    }),
+
     changePassword: builder.mutation<{ success: boolean; message: string }, ChangePasswordPayload>({
       query: (payload) => ({
         url: 'user/password',
@@ -3624,5 +3631,6 @@ export const {
   useEndShiftMutation,
   useGetOnDutyPersonnelQuery,
   // Self-service password change
+  useLogoutUserMutation,
   useChangePasswordMutation,
 } = apiSlice;

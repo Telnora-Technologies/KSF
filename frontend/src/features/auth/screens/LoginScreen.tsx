@@ -102,7 +102,7 @@ const LoginScreen = () => {
     }
     setLoading(true);
     try {
-      const response = await apiLogin(username, password);
+      const response = await apiLogin(username, password, rememberMe);
       const userId = response.user?.id;
 
       // Check if PIN is already set up — scoped to this specific account so
