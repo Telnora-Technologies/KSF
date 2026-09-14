@@ -8,9 +8,15 @@ import (
 
 // AdminHandler handles routing
 func Router(router *mux.Router) {
-	// Reads: any authenticated user (many screens across roles — Unit Head's
-	// own dashboard, Role Head management, functional-role screen lookups —
-	// need to read unit data regardless of role).
+	// Reads: any authenticated user. GetAllUnits/GetUnitTypes/GetAllSubUnits
+	// are just unit names/metadata — genuinely fine for any role to read,
+	// many screens across roles need it. GetUserByUnit/GetUserBySubUnit are
+	// different: they return a full member roster (names, photos, contact),
+	// and every real frontend caller only ever requests their own unit's
+	// roster — that gap (any role, any unit ID) is now closed inside the
+	// usecase layer (GetusersByUnit/GetusersBySubUnit), not at this
+	// route-level gate, since the other three endpoints on this route need
+	// to stay unscoped.
 	readRoute := router.PathPrefix("/api/v1/units").Subrouter()
 	readRoute.Use(req.AuthMiddleware)
 	readRoute.HandleFunc("", GetAllUnits).Methods("GET")

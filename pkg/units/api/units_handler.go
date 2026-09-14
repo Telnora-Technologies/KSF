@@ -171,7 +171,7 @@ func GetUserByUnit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	users, total, err := unitUsecase.GetusersByUnit(uint(intID))
+	users, total, err := unitUsecase.GetusersByUnit(uint(intID), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -197,7 +197,7 @@ func GetUserBySubUnit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	users, total, err := unitUsecase.GetusersBySubUnit(uint(intID))
+	users, total, err := unitUsecase.GetusersBySubUnit(uint(intID), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
