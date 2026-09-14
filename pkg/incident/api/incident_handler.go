@@ -346,7 +346,7 @@ func ReassignIncident(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "unit_id is required", http.StatusBadRequest)
 		return
 	}
-	inc, err := usecase.ReassignIncidentToUnit(uint(intID), reqBody.UnitID, user.ID)
+	inc, err := usecase.ReassignIncidentToUnit(uint(intID), reqBody.UnitID, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

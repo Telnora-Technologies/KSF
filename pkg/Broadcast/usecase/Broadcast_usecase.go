@@ -48,10 +48,18 @@ func isUnitHeadOnly(user userModel.Users) bool {
 }
 
 // validateUnitHeadBroadcastScope ensures a plain Unit Head can only target
-// units they actually head with a broadcast.
+// units they actually head with a broadcast. Every target shape
+// resolveRecipientUserIds understands must be checked here — UnitId=0 with no
+// Targets is the legacy "broadcast to everyone" case, and Targets[].UserId /
+// Targets[].RoleName are just as capable of reaching users outside any unit
+// the caller heads as Targets[].UnitId is, so all of them need scoping, not
+// just the one that happened to be checked originally.
 func validateUnitHeadBroadcastScope(item model.Broadcast, user userModel.Users) error {
 	if !isUnitHeadOnly(user) {
 		return nil
+	}
+	if item.UnitId == 0 && len(item.Targets) == 0 {
+		return fmt.Errorf("you can only broadcast to a unit you head")
 	}
 	checkUnit := func(unitId uint) error {
 		headed, err := unitsUsecase.IsUnitHeadOf(user.ID, unitId)
@@ -73,6 +81,21 @@ func validateUnitHeadBroadcastScope(item model.Broadcast, user userModel.Users) 
 			if err := checkUnit(*t.UnitId); err != nil {
 				return err
 			}
+		}
+		if t.UserId != nil {
+			inScope, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(user.ID, *t.UserId)
+			if err != nil {
+				return err
+			}
+			if !inScope {
+				return fmt.Errorf("you can only broadcast to members of a unit you head")
+			}
+		}
+		if t.RoleName != nil && *t.RoleName != "" {
+			// Role-based targeting matches every holder of that role across
+			// the whole system, regardless of unit — there's no unit-scoped
+			// version of "everyone with role X" for a plain Unit Head to use.
+			return fmt.Errorf("you cannot broadcast to a role — only to units you head or their members")
 		}
 	}
 	return nil

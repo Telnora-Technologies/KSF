@@ -96,9 +96,12 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 
 	// If Gideon role is being assigned to this user
 	if contains(roleIDs, gideonRole.ID) {
-		// Find current Gideon holder
+		// Find current Gideon holder — locked within tx (not read via the
+		// plain db handle) so two concurrent Gideon-role transfers can't both
+		// read the same prior holder and both proceed independently,
+		// leaving an inconsistent state or an incomplete transfer audit.
 		var currentGideon userModel.UserRoles
-		if err := db.Where("role_id = ?", gideonRole.ID).First(&currentGideon).Error; err == nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("role_id = ?", gideonRole.ID).First(&currentGideon).Error; err == nil {
 			// If different user currently has Gideon role, remove it
 			if currentGideon.UserId != userID {
 				// Get previous Gideon user details for audit

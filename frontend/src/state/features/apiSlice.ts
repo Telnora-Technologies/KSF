@@ -521,6 +521,11 @@ const baseQueryWithReauth = async (args: any, api: any, extraOptions: any) => {
   const result = await axiosBaseQuery(args, api, extraOptions);
   if (result.error && result.error.status === 401) {
     api.dispatch(logout());
+    // logout() only clears Redux state — the axios client's cached JWT
+    // (module-level, independent of Redux) must be cleared separately or a
+    // request already in flight can still carry the old token.
+    const { clearAuthToken } = await import('../../api');
+    clearAuthToken();
   }
   return result;
 };

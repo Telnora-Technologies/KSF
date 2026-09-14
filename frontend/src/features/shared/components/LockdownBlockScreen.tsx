@@ -11,6 +11,7 @@ import { router } from 'expo-router';
 import { useGetLockdownStatusQuery, useSetLockdownMutation } from '../../../state/features/apiSlice';
 import { useDispatch } from 'react-redux';
 import { logout } from '../../../state/features/authSlice';
+import { clearAuthToken } from '../../../api';
 
 const LOCKDOWN_POLLING_INTERVAL = 10000;
 
@@ -27,6 +28,7 @@ const LockdownBlockScreen = () => {
 
   const handleLogout = () => {
     dispatch(logout());
+    clearAuthToken();
     router.replace('/(auth)/login');
   };
   

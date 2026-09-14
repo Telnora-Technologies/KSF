@@ -8,6 +8,7 @@ import (
 
 	"github.com/ksf-service/config/database"
 	acModel "github.com/ksf-service/pkg/access_control/model"
+	blacklistUsecase "github.com/ksf-service/pkg/blacklist/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
@@ -18,6 +19,15 @@ import (
 func CreateVIPPass(req acModel.VIPPassRequest, issuer userModel.Users) (acModel.VIPPass, error) {
 	if err := req.Validate(); err != nil {
 		return acModel.VIPPass{}, err
+	}
+
+	// Nothing in this path previously consulted the blacklist, so a
+	// blacklisted individual could still be issued a valid VIP pass.
+	applicantName := strings.TrimSpace(strings.Join([]string{req.FirstName, req.LastName}, " "))
+	if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(applicantName, req.ContactNumber); err != nil {
+		return acModel.VIPPass{}, err
+	} else if blacklisted {
+		return acModel.VIPPass{}, fmt.Errorf("this individual is on the blacklist and cannot be issued a VIP pass")
 	}
 
 	db := database.GetDB()

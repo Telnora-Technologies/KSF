@@ -8,6 +8,7 @@ import (
 
 	"github.com/ksf-service/config/database"
 	acModel "github.com/ksf-service/pkg/access_control/model"
+	blacklistUsecase "github.com/ksf-service/pkg/blacklist/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
@@ -18,6 +19,15 @@ import (
 func CreateEntryBadge(req acModel.EntryBadgeRequest, issuer userModel.Users) (acModel.EntryBadge, error) {
 	if err := req.Validate(); err != nil {
 		return acModel.EntryBadge{}, err
+	}
+
+	// Nothing in this path previously consulted the blacklist, so a
+	// blacklisted individual could still be issued a valid entry badge.
+	applicantName := strings.TrimSpace(strings.Join([]string{req.FirstName, req.LastName}, " "))
+	if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(applicantName, req.ContactNumber); err != nil {
+		return acModel.EntryBadge{}, err
+	} else if blacklisted {
+		return acModel.EntryBadge{}, fmt.Errorf("this individual is on the blacklist and cannot be issued a badge")
 	}
 
 	db := database.GetDB()

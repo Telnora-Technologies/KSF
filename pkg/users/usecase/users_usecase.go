@@ -48,13 +48,46 @@ func AuthorizeActingOnUser(actor userModel.Users, targetUserId uint) error {
 	return fmt.Errorf("unauthorized: %w", ErrForbidden)
 }
 
-// GetUserCounts returns total user count, by role, and by department
-func GetUserCounts() (total int64, byRole map[string]int64, byDept map[string]int64, err error) {
+// GetUserCounts returns total user count, by role, and by department, scoped
+// the same way GetAllUsers/GetAllUsersLocations are: Admin/Gideon see the
+// org-wide totals, a plain Unit Head only sees counts for members of unit(s)
+// they actually head. This route is reachable by
+// AuthMiddlewareAdminOrGideonOrUnitHead (role membership, not which role),
+// so without this a Unit Head got the whole organization's headcount.
+func GetUserCounts(actor userModel.Users) (total int64, byRole map[string]int64, byDept map[string]int64, err error) {
 	db := database.GetDB()
 	byRole = make(map[string]int64)
 	byDept = make(map[string]int64)
+
+	var scopedUserIds []uint
+	unrestricted := CallerHasRole(actor, userModel.ROLE_ADMIN) || CallerHasRole(actor, userModel.ROLE_GIDEON)
+	if !unrestricted {
+		headedUnits, hErr := unitsUsecase.GetUnitsHeadedByUser(actor.ID)
+		if hErr != nil {
+			return 0, nil, nil, hErr
+		}
+		unitIds := make([]uint, len(headedUnits))
+		for i, u := range headedUnits {
+			unitIds[i] = u.ID
+		}
+		scoped := db.Model(&userModel.Users{})
+		if len(unitIds) > 0 {
+			memberIds := db.Model(&unitModel.UserUnits{}).Select("user_id").Where("unit_id IN ?", unitIds)
+			scoped = scoped.Where("id = ? OR id IN (?)", actor.ID, memberIds)
+		} else {
+			scoped = scoped.Where("id = ?", actor.ID)
+		}
+		if err := scoped.Pluck("id", &scopedUserIds).Error; err != nil {
+			return 0, nil, nil, err
+		}
+	}
+
 	// Total users
-	if err := db.Model(&userModel.Users{}).Count(&total).Error; err != nil {
+	totalQuery := db.Model(&userModel.Users{})
+	if !unrestricted {
+		totalQuery = totalQuery.Where("id IN ?", scopedUserIds)
+	}
+	if err := totalQuery.Count(&total).Error; err != nil {
 		return 0, nil, nil, err
 	}
 	// By role
@@ -64,7 +97,11 @@ func GetUserCounts() (total int64, byRole map[string]int64, byDept map[string]in
 	}
 	for _, role := range roles {
 		var count int64
-		db.Table("user_roles").Where("role_id = ?", role.ID).Count(&count)
+		roleQuery := db.Table("user_roles").Where("role_id = ?", role.ID)
+		if !unrestricted {
+			roleQuery = roleQuery.Where("user_id IN ?", scopedUserIds)
+		}
+		roleQuery.Count(&count)
 		byRole[string(role.Name)] = count
 	}
 	// By department (if department info is in units or users)

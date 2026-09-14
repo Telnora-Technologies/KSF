@@ -252,11 +252,19 @@ func AssignShiftToPersonnel(shiftId uint, userId uint, actor userModel.Users) (m
 }
 
 // AddSpecialDutyTag adds or updates the special duty tag for a shift
-func AddSpecialDutyTag(shiftId uint, tag string) (model.Shift, error) {
+func AddSpecialDutyTag(shiftId uint, tag string, actor userModel.Users) (model.Shift, error) {
 	db := database.GetDB()
 	var shift model.Shift
 	if err := db.Preload(clause.Associations).First(&shift, shiftId).Error; err != nil {
 		return model.Shift{}, exception.HandleDBError(err)
+	}
+	// Reachable by AuthMiddlewareAdminOrGideonOrUnitHead — without this, a
+	// Unit Head could tag any shift in the system, not just shifts assigned
+	// to members of a unit they head.
+	if shift.AssignedPersonnelId != nil {
+		if err := validateAssigneeInScope(actor, *shift.AssignedPersonnelId); err != nil {
+			return model.Shift{}, err
+		}
 	}
 	shift.SpecialDutyTag = tag
 	if err := db.Save(&shift).Error; err != nil {
@@ -372,11 +380,18 @@ func BatchCreateShifts(creator userModel.Users, req model.BatchShiftRequest) ([]
 
 // CompleteShift marks a shift as completed (admin override).
 // If the shift was never checked out, stamp CheckOutTime now so HoursWorked stays consistent.
-func CompleteShift(shiftId uint) (model.Shift, error) {
+func CompleteShift(shiftId uint, actor userModel.Users) (model.Shift, error) {
 	db := database.GetDB()
 	var shift model.Shift
 	if err := db.Preload(clause.Associations).First(&shift, shiftId).Error; err != nil {
 		return model.Shift{}, exception.HandleDBError(err)
+	}
+	// Same missing scoping gap as AddSpecialDutyTag — a Unit Head could
+	// otherwise complete any shift, not just their own unit's.
+	if shift.AssignedPersonnelId != nil {
+		if err := validateAssigneeInScope(actor, *shift.AssignedPersonnelId); err != nil {
+			return model.Shift{}, err
+		}
 	}
 	shift.Status = model.ShiftStatusCompleted
 	if shift.CheckOutTime == nil {
@@ -392,7 +407,10 @@ func CompleteShift(shiftId uint) (model.Shift, error) {
 	return shift, nil
 }
 
-// StartShift lets the assigned personnel check in to their shift.
+// StartShift lets the assigned personnel check in to their shift. Uses a
+// conditional UPDATE (WHERE status = Upcoming) instead of check-then-save —
+// two concurrent check-in taps (double-tap, or two devices) could otherwise
+// both pass the status check and both write, e.g. overwriting CheckInTime.
 func StartShift(shiftId uint, userId uint) (model.Shift, error) {
 	db := database.GetDB()
 	var shift model.Shift
@@ -402,22 +420,30 @@ func StartShift(shiftId uint, userId uint) (model.Shift, error) {
 	if shift.AssignedPersonnelId == nil || *shift.AssignedPersonnelId != userId {
 		return model.Shift{}, fmt.Errorf("only the assigned personnel can start this shift")
 	}
-	if shift.Status != model.ShiftStatusUpcoming {
+
+	now := time.Now()
+	result := db.Model(&model.Shift{}).
+		Where("id = ? AND status = ?", shiftId, model.ShiftStatusUpcoming).
+		Updates(map[string]interface{}{
+			"check_in_time":    now,
+			"status":           model.ShiftStatusActive,
+			"is_late_check_in": now.After(shift.StartTime.Add(model.CheckInGraceWindow)),
+		})
+	if result.Error != nil {
+		return model.Shift{}, exception.HandleDBError(result.Error)
+	}
+	if result.RowsAffected == 0 {
 		return model.Shift{}, fmt.Errorf("shift cannot be started from its current status: %s", shift.Status)
 	}
 
-	now := time.Now()
-	shift.CheckInTime = &now
-	shift.Status = model.ShiftStatusActive
-	shift.IsLateCheckIn = now.After(shift.StartTime.Add(model.CheckInGraceWindow))
-
-	if err := db.Save(&shift).Error; err != nil {
+	if err := db.Preload(clause.Associations).First(&shift, shiftId).Error; err != nil {
 		return model.Shift{}, exception.HandleDBError(err)
 	}
 	return shift, nil
 }
 
-// EndShift lets the assigned personnel check out of their shift.
+// EndShift lets the assigned personnel check out of their shift. Same
+// conditional-UPDATE fix as StartShift.
 func EndShift(shiftId uint, userId uint) (model.Shift, error) {
 	db := database.GetDB()
 	var shift model.Shift
@@ -427,19 +453,28 @@ func EndShift(shiftId uint, userId uint) (model.Shift, error) {
 	if shift.AssignedPersonnelId == nil || *shift.AssignedPersonnelId != userId {
 		return model.Shift{}, fmt.Errorf("only the assigned personnel can end this shift")
 	}
-	if shift.Status != model.ShiftStatusActive {
+
+	now := time.Now()
+	hoursWorked := shift.HoursWorked
+	if shift.CheckInTime != nil {
+		hoursWorked = now.Sub(*shift.CheckInTime).Hours()
+	}
+	result := db.Model(&model.Shift{}).
+		Where("id = ? AND status = ?", shiftId, model.ShiftStatusActive).
+		Updates(map[string]interface{}{
+			"check_out_time":    now,
+			"status":            model.ShiftStatusCompleted,
+			"is_early_check_out": now.Before(shift.EndTime.Add(-model.CheckInGraceWindow)),
+			"hours_worked":      hoursWorked,
+		})
+	if result.Error != nil {
+		return model.Shift{}, exception.HandleDBError(result.Error)
+	}
+	if result.RowsAffected == 0 {
 		return model.Shift{}, fmt.Errorf("shift cannot be ended from its current status: %s", shift.Status)
 	}
 
-	now := time.Now()
-	shift.CheckOutTime = &now
-	shift.Status = model.ShiftStatusCompleted
-	shift.IsEarlyCheckOut = now.Before(shift.EndTime.Add(-model.CheckInGraceWindow))
-	if shift.CheckInTime != nil {
-		shift.HoursWorked = now.Sub(*shift.CheckInTime).Hours()
-	}
-
-	if err := db.Save(&shift).Error; err != nil {
+	if err := db.Preload(clause.Associations).First(&shift, shiftId).Error; err != nil {
 		return model.Shift{}, exception.HandleDBError(err)
 	}
 	return shift, nil

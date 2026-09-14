@@ -264,7 +264,7 @@ func (u *Users) AttachSubUnit() error {
 	if roles := database.GetDB().Preload(clause.Associations).Where(&unitModel.UserSubUnits{UserId: u.ID}).Find(&u.SubUnits); roles.Error != nil {
 		return exception.HandleDBError(roles.Error)
 	}
-	if len(u.Roles) == 0 {
+	if len(u.SubUnits) == 0 {
 		return errors.New("no sub units found for user")
 	}
 	return nil

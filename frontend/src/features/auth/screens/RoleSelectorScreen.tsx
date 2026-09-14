@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { RootState } from '../../../state/store';
 import { setSelectedRole, logout } from '../../../state/features/authSlice';
+import { clearAuthToken } from '../../../api';
 import { UserRole } from '../../../types';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
@@ -42,6 +43,7 @@ const RoleSelectorScreen = () => {
 
   const handleBackToLogin = () => {
     dispatch(logout());
+    clearAuthToken();
     router.replace('/(auth)/login');
   };
 

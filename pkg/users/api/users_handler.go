@@ -281,7 +281,7 @@ func Logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetUserCountHandler(w http.ResponseWriter, r *http.Request) {
-	total, byRole, byDept, err := usecase.GetUserCounts()
+	total, byRole, byDept, err := usecase.GetUserCounts(req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendErrorResponse(w, err.Error(), http.StatusInternalServerError)
 		return

@@ -8,6 +8,7 @@ import (
 	userModel "github.com/ksf-service/pkg/users/model"
 	workforceModel "github.com/ksf-service/pkg/workforce/model"
 	workforceRepo "github.com/ksf-service/pkg/workforce/repository"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -81,19 +82,29 @@ func CreateWorkForce(work workforceModel.Workforce) (workforceModel.Workforce, e
 	work.WorkForceRegion = &regs
 	work.User = &user
 
-	// Generate sequential number
-	count, err := workforceRepo.GetWorkforceCountByDeptAndRegion(work.DepartmentId, work.WorkforceRegionId)
+	// Generating the sequential label was a plain count-then-save with no
+	// locking — two concurrent creates for the same department could both
+	// read the same count and both save with the identical Label. Locking
+	// the department row (a workforce's sequence is scoped by department,
+	// and a department belongs to exactly one region per the check above)
+	// serializes concurrent creates for that department.
+	err = database.GetDB().Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&workforceModel.Departments{}, work.DepartmentId).Error; err != nil {
+			return fmt.Errorf("department not found")
+		}
+		var count int64
+		if err := tx.Model(&workforceModel.Workforce{}).
+			Where("department_id = ? AND workforce_region_id = ?", work.DepartmentId, work.WorkforceRegionId).
+			Count(&count).Error; err != nil {
+			return err
+		}
+		work.Label = fmt.Sprintf("Ksf/%s/%s/%04d", dept.Expression, regs.Expression, count+1)
+		return tx.Save(&work).Error
+	})
 	if err != nil {
 		return workforceModel.Workforce{}, err
 	}
-	sequential := count + 1
-	work.Label = fmt.Sprintf("Ksf/%s/%s/%04d", dept.Expression, regs.Expression, sequential)
-
-	dep, err := workforceRepo.SaveOrUpdateWorkForce(&work)
-	if err != nil {
-		return workforceModel.Workforce{}, err
-	}
-	return *dep, nil
+	return work, nil
 }
 
 func GetAllWorkforce() []workforceModel.Workforce {

@@ -16,24 +16,23 @@ func Router(router *mux.Router) {
 	uc := usecase.NewParkingUseCase(repo)
 	handler := NewParkingHandler(uc)
 
-	// Create sub-router for parking endpoints with API prefix
-	parkingRouter := router.PathPrefix("/api/v1/parking").Subrouter()
+	// Read routes: any authenticated user may look up parking records.
+	readRouter := router.PathPrefix("/api/v1/parking").Subrouter()
+	readRouter.Use(req.AuthMiddleware)
+	readRouter.HandleFunc("/zone/traffic", handler.GetTrafficParking).Methods("GET")
+	readRouter.HandleFunc("/zone/access", handler.GetAccessParking).Methods("GET")
+	readRouter.HandleFunc("/current", handler.GetCurrentlyParked).Methods("GET")
+	readRouter.HandleFunc("/range", handler.GetParkingByDateRange).Methods("GET")
+	readRouter.HandleFunc("/summary", handler.GetParkingSummary).Methods("GET")
+	readRouter.HandleFunc("/{id}", handler.GetParkingById).Methods("GET")
 
-	// Add authentication middleware
-	parkingRouter.Use(req.AuthMiddleware)
-
-	// Traffic parking endpoints
-	parkingRouter.HandleFunc("/traffic", handler.RecordTrafficParking).Methods("POST")
-	parkingRouter.HandleFunc("/zone/traffic", handler.GetTrafficParking).Methods("GET")
-
-	// Access parking endpoints
-	parkingRouter.HandleFunc("/access", handler.RecordAccessParking).Methods("POST")
-	parkingRouter.HandleFunc("/zone/access", handler.GetAccessParking).Methods("GET")
-
-	// General parking endpoints - specific routes BEFORE generic {id} route
-	parkingRouter.HandleFunc("/current", handler.GetCurrentlyParked).Methods("GET")
-	parkingRouter.HandleFunc("/range", handler.GetParkingByDateRange).Methods("GET")
-	parkingRouter.HandleFunc("/summary", handler.GetParkingSummary).Methods("GET")
-	parkingRouter.HandleFunc("/{id}", handler.GetParkingById).Methods("GET")
-	parkingRouter.HandleFunc("/{id}/status", handler.UpdateParkingStatus).Methods("PATCH")
+	// Write routes: recording a parking entry or changing its status is
+	// restricted to Admin, Traffic Unit, or Access Control — this router
+	// previously used plain AuthMiddleware for everything, letting any
+	// authenticated user of any role create/mutate parking records.
+	writeRouter := router.PathPrefix("/api/v1/parking").Subrouter()
+	writeRouter.Use(req.AuthMiddlewareAdminOrTrafficUnitOrAccessControl)
+	writeRouter.HandleFunc("/traffic", handler.RecordTrafficParking).Methods("POST")
+	writeRouter.HandleFunc("/access", handler.RecordAccessParking).Methods("POST")
+	writeRouter.HandleFunc("/{id}/status", handler.UpdateParkingStatus).Methods("PATCH")
 }

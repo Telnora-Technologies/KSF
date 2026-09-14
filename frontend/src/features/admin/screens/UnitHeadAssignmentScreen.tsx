@@ -106,7 +106,21 @@ const UnitHeadAssignmentScreen: React.FC = () => {
       Alert.alert('Success', 'Unit head assigned');
       setConfirmModalVisible(false); setSelectedUnit(null); setSelectedUser(null);
       refetchUnits(); refetchUsers();
-    } catch (error) {}
+    } catch (error: any) {
+      Alert.alert('Error', error?.data?.message || 'Failed to assign unit head. Please try again.');
+    }
+  }
+
+  const confirmRemoveUnitHead = async () => {
+    if (!selectedUnit) return
+    try {
+      await removeUnitHead(selectedUnit.id).unwrap()
+      Alert.alert('Success', 'Unit head removed');
+      setRemoveConfirmModalVisible(false); setSelectedUnit(null);
+      refetchUnits(); refetchUsers();
+    } catch (error: any) {
+      Alert.alert('Error', error?.data?.message || 'Failed to remove unit head. Please try again.');
+    }
   }
 
   const renderUnitItem = ({ item }: { item: Unit }) => (
@@ -204,6 +218,22 @@ const UnitHeadAssignmentScreen: React.FC = () => {
                   <View style={styles.confirmActions}>
                       <TouchableOpacity style={styles.cCancel} onPress={() => setConfirmModalVisible(false)}><Text style={styles.cCancelText}>CANCEL</Text></TouchableOpacity>
                       <TouchableOpacity style={styles.cConfirm} onPress={confirmAssignUnitHead}><Text style={styles.cConfirmText}>CONFIRM</Text></TouchableOpacity>
+                  </View>
+              </View>
+          </View>
+      </Modal>
+
+      <Modal visible={removeConfirmModalVisible} transparent animationType="fade">
+          <View style={styles.confirmOverlay}>
+              <View style={styles.confirmBox}>
+                  <Ionicons name="warning" size={48} color="#EF4444" />
+                  <Text style={styles.confirmTitle}>Remove Unit Head</Text>
+                  <Text style={styles.confirmText}>Remove {selectedUnit?.unit_head?.firstname} {selectedUnit?.unit_head?.lastname} as the head of {selectedUnit?.name}?</Text>
+                  <View style={styles.confirmActions}>
+                      <TouchableOpacity style={styles.cCancel} onPress={() => { setRemoveConfirmModalVisible(false); setSelectedUnit(null); }}><Text style={styles.cCancelText}>CANCEL</Text></TouchableOpacity>
+                      <TouchableOpacity style={styles.cConfirm} onPress={confirmRemoveUnitHead} disabled={isRemoving}>
+                        {isRemoving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.cConfirmText}>REMOVE</Text>}
+                      </TouchableOpacity>
                   </View>
               </View>
           </View>
