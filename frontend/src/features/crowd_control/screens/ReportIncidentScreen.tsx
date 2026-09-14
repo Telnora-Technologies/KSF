@@ -13,9 +13,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
-import { useGetBroadcastsQuery, useReportIncidentMutation, useCreateBroadcastMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
+import { useGetBroadcastsQuery, useReportIncidentMutation, useCreateBroadcastMutation, useReportCrowdControlIncidentMutation, useUploadCrowdControlMediaMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -29,7 +30,7 @@ const INCIDENT_TYPES = ['Stampede Risk', 'Aggression', 'Blocking Access', 'Conge
 const ReportIncidentScreen = () => {
     const theme = useAppTheme();
     const styles = createStyles(theme);
-    const { user } = useSelector((state: RootState) => state.auth);
+    const { user, selectedRole } = useSelector((state: RootState) => state.auth);
     const [selectedType, setSelectedType] = useState('Stampede Risk');
     const [severity, setSeverity] = useState('moderate');
     const [description, setDescription] = useState('');
@@ -49,8 +50,17 @@ const ReportIncidentScreen = () => {
     const [notifyAdmin, setNotifyAdmin] = useState(false);
     
     const { data: broadcasts } = useGetBroadcastsQuery();
-    const [reportIncident, { isLoading: isReporting }] = useReportIncidentMutation();
+    const [reportIncident, { isLoading: isReportingGeneric }] = useReportIncidentMutation();
     const [createBroadcast] = useCreateBroadcastMutation();
+    // The atomic report+notify endpoint is Crowd Control's own
+    // (Admin/Gideon/Crowd Control gated server-side) — this screen is also
+    // used by Quick Response via the same reports.tsx route, so only use it
+    // when the active session role is actually Crowd Control; otherwise fall
+    // back to the original two-step incident+broadcast flow below.
+    const [reportCrowdControlIncident, { isLoading: isReportingCC }] = useReportCrowdControlIncidentMutation();
+    const [uploadCrowdControlMedia] = useUploadCrowdControlMediaMutation();
+    const isCrowdControl = selectedRole === 'crowd_control';
+    const isReporting = isReportingGeneric || isReportingCC;
 
     const capturePhoto = async () => {
         const { status } = await ImagePicker.requestCameraPermissionsAsync();
@@ -66,43 +76,85 @@ const ReportIncidentScreen = () => {
         if (!result.canceled && result.assets[0]) setMediaFiles(prev => [...prev, result.assets[0].uri]);
     };
 
+    // Uploads each locally-captured photo/video to S3 and returns the
+    // resulting public URLs — the frontend previously joined raw, never-
+    // uploaded device URIs into media_urls.
+    const uploadMediaFiles = async (uris: string[]): Promise<string[]> => {
+        const urls: string[] = [];
+        for (const uri of uris) {
+            const isVideo = /\.(mp4|mov|m4v)$/i.test(uri);
+            const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+            const mediaDataUri = isVideo ? `data:video/mp4;base64,${base64}` : `data:image/jpeg;base64,${base64}`;
+            const result = await uploadCrowdControlMedia({ media: mediaDataUri }).unwrap();
+            urls.push(result.url);
+        }
+        return urls;
+    };
+
     const handleSubmit = async (asEmergency: boolean) => {
         if (!description.trim()) return Alert.alert('Error', 'Provide description');
         if (!location.trim()) return Alert.alert('Error', 'Provide location');
         if (!officerName.trim()) return Alert.alert('Error', 'Provide reporting officer name');
 
-        // Build the actual notification targets — checking a box here sends
-        // a real broadcast to that role, not just a note in the description.
-        const targets: BroadcastTargetPayload[] = [];
         const notifications: string[] = [];
-        if (notifyQRF) { targets.push({ role_name: 'quick_response' }); notifications.push('QRF'); }
-        if (notifyGideon) { targets.push({ role_name: 'gideon' }); notifications.push('Gideon'); }
-        if (notifyAdmin) { targets.push({ role_name: 'admin' }); notifications.push('Admin'); }
+        if (notifyQRF) notifications.push('QRF');
+        if (notifyGideon) notifications.push('Gideon');
+        if (notifyAdmin) notifications.push('Admin');
 
         const finalSeverity = asEmergency ? 'critical' : severity;
 
         try {
-            await reportIncident({ payload: {
-                title: selectedType,
-                report_type: 'crowd_control',
-                type: selectedType,
-                description: description.trim(),
-                severity: finalSeverity as any,
-                incident_location: {
-                    address: location.trim(),
-                    region: region.trim() || user?.unit?.name || 'Field'
-                },
-                media_urls: mediaFiles.join(','),
-                notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`
-            }}).unwrap();
+            const uploadedMediaUrls = mediaFiles.length > 0 ? await uploadMediaFiles(mediaFiles) : [];
 
-            if (targets.length > 0) {
-                await createBroadcast({
-                    title: `Crowd Control: ${selectedType}`,
-                    type: asEmergency ? 'emergency' : 'text',
-                    message: `A crowd control report (${selectedType}, ${finalSeverity} severity) was filed at ${location.trim()}: ${description.trim()}`,
-                    targets,
+            if (isCrowdControl) {
+                // Atomic path: one request creates the incident and fires
+                // the selected broadcast(s) server-side — no risk of the
+                // incident succeeding while the notification silently fails.
+                await reportCrowdControlIncident({
+                    type: selectedType,
+                    description: description.trim(),
+                    severity: finalSeverity as 'minor' | 'moderate' | 'critical',
+                    location: location.trim(),
+                    region: region.trim() || user?.unit?.name || 'Field',
+                    media_urls: uploadedMediaUrls,
+                    reporting_officer: officerName.trim(),
+                    officer_contact: officerContact.trim() || undefined,
+                    notify_qrf: notifyQRF,
+                    notify_gideon: notifyGideon,
+                    notify_admin: notifyAdmin,
+                    emergency: asEmergency,
                 }).unwrap();
+            } else {
+                // Quick Response uses this same screen but has no
+                // crowd_control-role access to the atomic endpoint — keep
+                // the original two-step flow for that path.
+                const targets: BroadcastTargetPayload[] = [];
+                if (notifyQRF) targets.push({ role_name: 'quick_response' });
+                if (notifyGideon) targets.push({ role_name: 'gideon' });
+                if (notifyAdmin) targets.push({ role_name: 'admin' });
+
+                await reportIncident({ payload: {
+                    title: selectedType,
+                    report_type: 'crowd_control',
+                    type: selectedType,
+                    description: description.trim(),
+                    severity: finalSeverity as any,
+                    incident_location: {
+                        address: location.trim(),
+                        region: region.trim() || user?.unit?.name || 'Field'
+                    },
+                    media_urls: uploadedMediaUrls.join(','),
+                    notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`
+                }}).unwrap();
+
+                if (targets.length > 0) {
+                    await createBroadcast({
+                        title: `Crowd Control: ${selectedType}`,
+                        type: asEmergency ? 'emergency' : 'text',
+                        message: `A crowd control report (${selectedType}, ${finalSeverity} severity) was filed at ${location.trim()}: ${description.trim()}`,
+                        targets,
+                    }).unwrap();
+                }
             }
 
             Alert.alert('Success', 'Report filed' + (notifications.length > 0 ? `. Notified: ${notifications.join(', ')}` : ''));

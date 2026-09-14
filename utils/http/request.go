@@ -472,6 +472,42 @@ func AuthMiddlewareAdminOrGideonOrQRF(next http.Handler) http.Handler {
 	})
 }
 
+func AuthMiddlewareAdminOrGideonOrCrowdControl(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _, err := fetchUserFromToken(r)
+		if err != nil {
+			log.Println("error fetching user from token:", err)
+			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		err = user.GetRoles()
+		if err != nil {
+			log.Println("error getting user roles", err)
+			SendSuccessResponse(w, false, nil, "Invalid user", 405)
+			return
+		}
+		if len(user.Roles) == 0 {
+			log.Println("user does not have required role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+		isAuthorized := false
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON || role.Role.Name == userModel.ROLE_CROWD_CONTROL) {
+				isAuthorized = true
+				break
+			}
+		}
+		if !isAuthorized {
+			log.Println("user does not have admin, gideon, or crowd_control role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, withLoggedInUser(r, user))
+	})
+}
+
 func AuthMiddlewareAdminOrGideonOrMonitoring(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, _, err := fetchUserFromToken(r)

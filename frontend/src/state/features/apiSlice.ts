@@ -518,6 +518,24 @@ export interface NewBroadcastPayload {
   targets?: BroadcastTargetPayload[];
 }
 
+// Crowd Control's atomic report+notify payload — replaces the separate
+// reportIncident + createBroadcast calls with one request that creates the
+// incident and fires the selected notifications server-side.
+export interface CrowdControlReportPayload {
+  type: string;
+  description: string;
+  severity: 'minor' | 'moderate' | 'critical';
+  location: string;
+  region: string;
+  media_urls?: string[];
+  reporting_officer?: string;
+  officer_contact?: string;
+  notify_qrf?: boolean;
+  notify_gideon?: boolean;
+  notify_admin?: boolean;
+  emergency?: boolean;
+}
+
 // Adapter: use the existing axios instance so RTK Query shares the same client
 const axiosBaseQuery = async (args: any, api: any, extraOptions: any) => {
   try {
@@ -1982,6 +2000,55 @@ export const apiSlice = createApi({
         providesTags: [{ type: 'Incident', id: 'QRF_QUEUE' }],
     }),
 
+    // --- Crowd Control Endpoints ---
+    // Real severity escalation (backend actually changes severity, unlike
+    // updateIncidentDetails which only writes a descriptive action_taken note).
+    escalateCrowdControlSeverity: builder.mutation<Incident, { incidentId: number; severity: 'minor' | 'moderate' | 'critical' }>({
+        query: ({ incidentId, severity }) => ({
+            url: `crowd_control/incident/${incidentId}/escalate-severity`,
+            method: 'POST',
+            body: { severity },
+        }),
+        transformResponse: (response: { data: Incident }) => response.data,
+        invalidatesTags: [{ type: 'Incident', id: 'LIST' }],
+    }),
+
+    // Crowd Control's own note endpoint — the shared one lives under
+    // /qrf/incident/{id}/note and is gated to Admin/Gideon/QRF only.
+    addCrowdControlNote: builder.mutation<Incident, { incidentId: number; note: string }>({
+        query: ({ incidentId, note }) => ({
+            url: `crowd_control/incident/${incidentId}/note`,
+            method: 'POST',
+            body: { note },
+        }),
+        transformResponse: (response: { data: Incident }) => response.data,
+        invalidatesTags: [{ type: 'Incident', id: 'LIST' }],
+    }),
+
+    // Uploads a single captured photo/video (as a base64 data URI) to S3 and
+    // returns its public URL, to be included in a subsequent report/incident
+    // payload's media_urls.
+    uploadCrowdControlMedia: builder.mutation<{ url: string }, { media: string }>({
+        query: (body) => ({
+            url: `crowd_control/media`,
+            method: 'POST',
+            body,
+        }),
+        transformResponse: (response: { data: { url: string } }) => response.data,
+    }),
+
+    // Atomic report+notify — creates the incident and fires the selected
+    // broadcast notification(s) in one request.
+    reportCrowdControlIncident: builder.mutation<Incident, CrowdControlReportPayload>({
+        query: (payload) => ({
+            url: `crowd_control/report`,
+            method: 'POST',
+            body: payload,
+        }),
+        transformResponse: (response: { data: Incident }) => response.data,
+        invalidatesTags: [{ type: 'Incident', id: 'LIST' }],
+    }),
+
     // Reassign incident to another unit (for Gideon)
     reassignIncident: builder.mutation<Incident, { incidentId: number; unitId: number }>({
         query: ({ incidentId, unitId }) => ({
@@ -3286,6 +3353,11 @@ export const {
   useReassignIncidentMutation,
   useUpdateIncidentStatusMutation,
   useUpdateIncidentDetailsMutation,
+  // Crowd Control
+  useEscalateCrowdControlSeverityMutation,
+  useAddCrowdControlNoteMutation,
+  useUploadCrowdControlMediaMutation,
+  useReportCrowdControlIncidentMutation,
   // QRF
   useGetQRFAssignedIncidentsQuery,
   useGetQRFEscalationQueueQuery,

@@ -17,14 +17,16 @@ import { RootState } from '../../../state/store';
 import { User, Incident, CreateIncidentPayload } from '../../../types';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system';
 import {
     useGetIncidentsQuery,
     useReportIncidentMutation,
     useUpdateIncidentStatusMutation,
     useGetZonesQuery,
-    useAddIncidentNoteMutation,
-    useUpdateIncidentDetailsMutation,
     useEscalateIncidentToQRFMutation,
+    useEscalateCrowdControlSeverityMutation,
+    useAddCrowdControlNoteMutation,
+    useUploadCrowdControlMediaMutation,
 } from '../../../state/features/apiSlice';
 import { useAppTheme, AppTheme } from '../../../theme/useAppTheme';
 
@@ -311,9 +313,25 @@ const IncidentLoggingScreen = () => {
     const { data: zonesData } = useGetZonesQuery();
     const [reportIncident, { isLoading: isReporting }] = useReportIncidentMutation();
     const [updateIncidentStatus, { isLoading: isUpdating }] = useUpdateIncidentStatusMutation();
-    const [addIncidentNote, { isLoading: isAddingNote }] = useAddIncidentNoteMutation();
-    const [updateIncidentDetails, { isLoading: isEscalating }] = useUpdateIncidentDetailsMutation();
+    const [addCrowdControlNote, { isLoading: isAddingNote }] = useAddCrowdControlNoteMutation();
+    const [escalateCrowdControlSeverity, { isLoading: isEscalating }] = useEscalateCrowdControlSeverityMutation();
     const [escalateIncidentToQRF, { isLoading: isEscalatingToQRF }] = useEscalateIncidentToQRFMutation();
+    const [uploadCrowdControlMedia] = useUploadCrowdControlMediaMutation();
+
+    // Uploads each locally-captured photo/video to S3 and returns the
+    // resulting public URLs — replaces sending raw, unreachable device URIs
+    // in media_urls (which were never uploaded anywhere).
+    const uploadMediaFiles = async (uris: string[]): Promise<string[]> => {
+        const urls: string[] = [];
+        for (const uri of uris) {
+            const isVideo = /\.(mp4|mov|m4v)$/i.test(uri);
+            const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+            const mediaDataUri = isVideo ? `data:video/mp4;base64,${base64}` : `data:image/jpeg;base64,${base64}`;
+            const result = await uploadCrowdControlMedia({ media: mediaDataUri }).unwrap();
+            urls.push(result.url);
+        }
+        return urls;
+    };
 
     // Crowd Control's own incidents only, not every unit's
     const crowdControlIncidents = incidentsData?.filter(inc => inc.report_type === 'crowd_control') || [];
@@ -355,19 +373,21 @@ const IncidentLoggingScreen = () => {
             'High': 'critical'
         };
 
-        const payload: CreateIncidentPayload = {
-            type: selectedType,
-            report_type: 'crowd_control',
-            description: description.trim(),
-            severity: severityMap[priority],
-            incident_location: {
-                address: selectedZone || 'Unknown location',
-                region: selectedZone || 'Unknown'
-            },
-            media_urls: mediaFiles.join(',')
-        };
-
         try {
+            const uploadedMediaUrls = mediaFiles.length > 0 ? await uploadMediaFiles(mediaFiles) : [];
+
+            const payload: CreateIncidentPayload = {
+                type: selectedType,
+                report_type: 'crowd_control',
+                description: description.trim(),
+                severity: severityMap[priority],
+                incident_location: {
+                    address: selectedZone || 'Unknown location',
+                    region: selectedZone || 'Unknown'
+                },
+                media_urls: uploadedMediaUrls.join(',')
+            };
+
             await reportIncident({ payload }).unwrap();
             Alert.alert('Success', 'Incident logged successfully');
             // Reset form
@@ -393,7 +413,7 @@ const IncidentLoggingScreen = () => {
             }).unwrap();
             // Also add the resolution note
             if (resolutionNote) {
-                await addIncidentNote({ incidentId, note: `[RESOLUTION] ${resolutionNote}` }).unwrap();
+                await addCrowdControlNote({ incidentId, note: `[RESOLUTION] ${resolutionNote}` }).unwrap();
             }
             Alert.alert('Success', 'Incident closed with resolution note');
             refetch();
@@ -405,7 +425,7 @@ const IncidentLoggingScreen = () => {
     // Handle add follow-up note
     const handleAddNote = async (incidentId: number, note: string) => {
         try {
-            await addIncidentNote({ incidentId, note }).unwrap();
+            await addCrowdControlNote({ incidentId, note }).unwrap();
             Alert.alert('Success', 'Follow-up note added');
             refetch();
         } catch (err: any) {
@@ -420,14 +440,7 @@ const IncidentLoggingScreen = () => {
         
         const newSeverity = incident.severity === 'minor' ? 'moderate' : 'critical';
         try {
-            await updateIncidentDetails({ 
-                id: incidentId, 
-                payload: { 
-                    status: incident.status,
-                    action_taken: `Severity escalated to ${newSeverity}`,
-                    outcome: 'Pending escalated response'
-                }
-            }).unwrap();
+            await escalateCrowdControlSeverity({ incidentId, severity: newSeverity }).unwrap();
             Alert.alert('Success', `Incident escalated to ${newSeverity} severity`);
             refetch();
         } catch (err: any) {
