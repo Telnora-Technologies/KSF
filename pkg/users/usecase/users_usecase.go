@@ -525,15 +525,27 @@ func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err
 	return user, nil
 }
 
+// dummyPasswordHash is compared against on a "user not found" login attempt
+// so that path costs roughly the same bcrypt work as a real password check —
+// otherwise a missing-username response returns measurably faster than a
+// wrong-password one, which is itself a timing side-channel for username
+// enumeration on top of the error-message one.
+var dummyPasswordHash = crypt.HashText("not-a-real-password-timing-placeholder")
+
 func LoginUser(user userModel.Users) (userModel.Users, string, error) {
 	//check if username is valid
 	users, err := userrepo.GetUserByUsername(user.UserName)
+	if err != nil {
+		// Same generic message and a dummy hash comparison as a wrong
+		// password, below — a distinct "user not found" message (or a
+		// suspiciously fast response) lets an attacker enumerate valid
+		// usernames straight from the login form.
+		crypt.CheckTextHash(user.Password, dummyPasswordHash)
+		return userModel.Users{}, "", fmt.Errorf("invalid username or password")
+	}
 	users.GetRoles()
 	users.AttachUnit()
 	users.AttachSubUnit()
-	if err != nil {
-		return userModel.Users{}, "", err
-	}
 	//hash and compare password
 	compare := crypt.CheckTextHash(user.Password, users.Password)
 	if !compare {

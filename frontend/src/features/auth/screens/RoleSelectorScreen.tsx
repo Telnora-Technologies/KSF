@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { RootState } from '../../../state/store';
 import { setSelectedRole, logout } from '../../../state/features/authSlice';
 import { clearAuthToken } from '../../../api';
+import { useLogoutUserMutation } from '../../../state/features/apiSlice';
 import { UserRole } from '../../../types';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
@@ -35,6 +36,7 @@ const RoleSelectorScreen = () => {
   const dispatch = useDispatch();
   const user = useSelector((state: RootState) => state.auth.user);
   const styles = createStyles(theme);
+  const [logoutUser] = useLogoutUserMutation();
 
   const handleRoleSelect = (role: UserRole) => {
     dispatch(setSelectedRole(role));
@@ -42,6 +44,9 @@ const RoleSelectorScreen = () => {
   };
 
   const handleBackToLogin = () => {
+    // Invalidate the token server-side before clearing it locally —
+    // best-effort, local logout proceeds regardless of the result.
+    logoutUser().catch(() => {});
     dispatch(logout());
     clearAuthToken();
     router.replace('/(auth)/login');
