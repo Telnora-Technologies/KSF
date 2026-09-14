@@ -231,7 +231,29 @@ func AttachUnitsToUser(user uint, units []uint, admin userModel.Users) (person u
 	return us, nil
 }
 
-func GetusersByUnit(unit uint) (users []userModel.Users, total int, err error) {
+// GetusersByUnit lists a unit's members. Previously reachable by any
+// authenticated user for ANY unit ID (no ownership check at all) — every
+// real caller in the frontend passes the caller's own unit.id, so scoping
+// this to "your own unit, or Admin/Gideon" preserves every existing screen
+// while closing the "browse any unit's roster" gap. userUsecase can't be
+// imported here (it already imports this package), so Admin/Gideon are
+// checked with the local userHasRole helper instead.
+func GetusersByUnit(unit uint, actor userModel.Users) (users []userModel.Users, total int, err error) {
+	if !userHasRole(actor.ID, string(userModel.ROLE_ADMIN)) && !userHasRole(actor.ID, string(userModel.ROLE_GIDEON)) {
+		isMember, err := IsUserMemberOfUnit(actor.ID, unit)
+		if err != nil {
+			return []userModel.Users{}, 0, err
+		}
+		if !isMember {
+			isHead, err := IsUnitHeadOf(actor.ID, unit)
+			if err != nil {
+				return []userModel.Users{}, 0, err
+			}
+			if !isHead {
+				return []userModel.Users{}, 0, fmt.Errorf("you can only view members of your own unit")
+			}
+		}
+	}
 	var userunits []unitModel.UserUnits
 	result := database.GetDB().Where("unit_id = ?", unit).Find(&userunits)
 	if result.Error != nil {
@@ -251,7 +273,18 @@ func GetusersByUnit(unit uint) (users []userModel.Users, total int, err error) {
 	return users, len(users), nil
 }
 
-func GetusersBySubUnit(unit uint) (users []userModel.Users, total int, err error) {
+// GetusersBySubUnit lists a sub-unit's members — same fix as
+// GetusersByUnit above, scoped to sub-unit membership instead.
+func GetusersBySubUnit(unit uint, actor userModel.Users) (users []userModel.Users, total int, err error) {
+	if !userHasRole(actor.ID, string(userModel.ROLE_ADMIN)) && !userHasRole(actor.ID, string(userModel.ROLE_GIDEON)) {
+		isMember, err := IsUserMemberOfSubUnit(actor.ID, unit)
+		if err != nil {
+			return []userModel.Users{}, 0, err
+		}
+		if !isMember {
+			return []userModel.Users{}, 0, fmt.Errorf("you can only view members of your own sub-unit")
+		}
+	}
 	var userunits []unitModel.UserSubUnits
 	result := database.GetDB().Where("sub_unit_id = ?", unit).Find(&userunits)
 	if result.Error != nil {
@@ -567,6 +600,17 @@ func IsUserMemberOfUnit(userId uint, unitId uint) (bool, error) {
 	var count int64
 	if err := database.GetDB().Model(&unitModel.UserUnits{}).
 		Where("unit_id = ? AND user_id = ?", unitId, userId).
+		Count(&count).Error; err != nil {
+		return false, exception.HandleDBError(err)
+	}
+	return count > 0, nil
+}
+
+// IsUserMemberOfSubUnit reports whether userId belongs to subUnitId.
+func IsUserMemberOfSubUnit(userId uint, subUnitId uint) (bool, error) {
+	var count int64
+	if err := database.GetDB().Model(&unitModel.UserSubUnits{}).
+		Where("sub_unit_id = ? AND user_id = ?", subUnitId, userId).
 		Count(&count).Error; err != nil {
 		return false, exception.HandleDBError(err)
 	}
