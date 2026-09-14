@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"time"
 
-	incidentUsecase "github.com/ksf-service/pkg/incident/usecase"
 	"github.com/ksf-service/pkg/operations/model"
 	"github.com/ksf-service/pkg/operations/usecase"
 	req "github.com/ksf-service/utils/http"
@@ -320,7 +319,7 @@ func GetOperationIncidents(w http.ResponseWriter, r *http.Request) {
 	typeFilter := query.Get("type")
 	sortBy := query.Get("sort") // "asc" or "desc" (default)
 
-	incidents, err := incidentUsecase.GetIncidentsByOperation(uint(intID), unitFilter, typeFilter, sortBy)
+	incidents, err := usecase.GetOperationIncidents(uint(intID), unitFilter, typeFilter, sortBy, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
