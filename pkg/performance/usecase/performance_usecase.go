@@ -107,7 +107,18 @@ func GetUserPerformanceByUnit(unitID, userID uint, startDate, endDate time.Time)
 		return nil, fmt.Errorf("start_date must be before end_date")
 	}
 
-	// Get member performance (unitID validation can be added if needed)
+	// The handler authorizes the caller against unitID, but this function
+	// never checked that userID actually belongs to unitID — a caller
+	// authorized for their own unit could pull any other unit's member's
+	// performance data just by passing a different userID.
+	isMember, err := unitsUsecase.IsUserMemberOfUnit(userID, unitID)
+	if err != nil {
+		return nil, err
+	}
+	if !isMember {
+		return nil, fmt.Errorf("user is not a member of this unit")
+	}
+
 	return performanceRepo.GetUnitMemberPerformance(userID, startDate, endDate)
 }
 

@@ -76,6 +76,7 @@ func GetUserIncidents(w http.ResponseWriter, r *http.Request) {
 
 // GetIncidentsByUserID fetches incidents created by a specific user id (route param)
 func GetIncidentsByUserID(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser(r)
 	item, _ := req.GetRequestParams(r, "user_id")
 	intID, err := strconv.Atoi(item)
 	if err != nil {
@@ -83,7 +84,7 @@ func GetIncidentsByUserID(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid user id", http.StatusBadRequest)
 		return
 	}
-	incidents, err := usecase.GetIncidentsByUserID(uint(intID))
+	incidents, err := usecase.GetIncidentsByUserID(uint(intID), user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -281,6 +282,7 @@ func GetEscalations(w http.ResponseWriter, r *http.Request) {
 
 // GetIncidentsByUnitID fetches incidents created by users in a specific unit
 func GetIncidentsByUnitID(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser(r)
 	item, _ := req.GetRequestParams(r, "unit_id")
 	intID, err := strconv.Atoi(item)
 	if err != nil {
@@ -288,7 +290,7 @@ func GetIncidentsByUnitID(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid unit id", http.StatusBadRequest)
 		return
 	}
-	incidents, err := usecase.GetIncidentsByUnitID(uint(intID))
+	incidents, err := usecase.GetIncidentsByUnitID(uint(intID), user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
