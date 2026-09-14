@@ -2,9 +2,11 @@ package usecase
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/ksf-service/config/database"
+	blacklistUsecase "github.com/ksf-service/pkg/blacklist/usecase"
 	tcModel "github.com/ksf-service/pkg/traffic_control/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/exception"
@@ -146,6 +148,16 @@ func CreateVehicle(req tcModel.VehicleRequest) (tcModel.Vehicle, error) {
 		var owner userModel.OtherUsers
 		if err := db.First(&owner, *req.OwnerId).Error; err != nil {
 			return tcModel.Vehicle{}, exception.HandleDBError(err)
+		}
+
+		// Every access_control vehicle/pass/badge creation path already
+		// checks the blacklist before granting access — this equivalent
+		// vehicle-registration path never did, so a blacklisted individual
+		// could still be registered as a vehicle owner here.
+		if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(owner.Name, owner.Contact); err != nil {
+			return tcModel.Vehicle{}, err
+		} else if blacklisted {
+			return tcModel.Vehicle{}, fmt.Errorf("this individual is on the blacklist and cannot be registered as a vehicle owner")
 		}
 
 		vehicle.OwnerId = req.OwnerId

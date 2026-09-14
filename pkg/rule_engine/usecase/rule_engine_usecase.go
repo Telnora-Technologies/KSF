@@ -293,8 +293,30 @@ func fireTrigger(trigger model.Trigger, incidentID *int, userID *uint, details s
 	roleName, ok := escalationTargetRoleNames[trigger.EscalationTarget]
 	if ok {
 		go func() {
+			// Was looking up user_name = "admin" literally — any deployment
+			// whose seeded admin account isn't named exactly that (renamed,
+			// multiple admins, different seed data) got a zero-value
+			// systemUser here, which BroadCastMessage's own authorization
+			// check then silently rejected (return value discarded), so the
+			// escalation broadcast never went out and nothing logged why.
+			// Looks up by the Admin role instead of a hardcoded username,
+			// and now logs both failure points.
+			var adminRoleId uint
+			if err := db.Model(&userModel.Roles{}).Where("name = ?", userModel.ROLE_ADMIN).Pluck("id", &adminRoleId).Error; err != nil || adminRoleId == 0 {
+				log.Printf("TRIGGER FIRED: [%s] could not look up admin role: %v", trigger.Name, err)
+				return
+			}
 			var systemUser userModel.Users
-			db.Where("user_name = ?", "admin").First(&systemUser) // Use system admin as creator
+			if err := db.Joins("JOIN user_roles ON user_roles.user_id = users.id").
+				Where("user_roles.role_id = ?", adminRoleId).
+				First(&systemUser).Error; err != nil {
+				log.Printf("TRIGGER FIRED: [%s] could not find an admin user to send escalation broadcast as: %v", trigger.Name, err)
+				return
+			}
+			if err := systemUser.GetRoles(); err != nil {
+				log.Printf("TRIGGER FIRED: [%s] could not load admin user's roles: %v", trigger.Name, err)
+				return
+			}
 
 			broadcast := broadcastModel.Broadcast{
 				Title:   fmt.Sprintf("RULE ENGINE: %s", trigger.Name),
@@ -302,7 +324,9 @@ func fireTrigger(trigger model.Trigger, incidentID *int, userID *uint, details s
 				Type:    "text",
 				Targets: []broadcastModel.BroadcastTarget{{RoleName: &roleName}},
 			}
-			broadcastUsecase.BroadCastMessage(broadcast, systemUser)
+			if _, err := broadcastUsecase.BroadCastMessage(broadcast, systemUser); err != nil {
+				log.Printf("TRIGGER FIRED: [%s] escalation broadcast failed: %v", trigger.Name, err)
+			}
 		}()
 	} else if trigger.EscalationTarget != "" {
 		log.Printf("TRIGGER FIRED: [%s] unrecognized escalation target %q, no broadcast sent", trigger.Name, trigger.EscalationTarget)
