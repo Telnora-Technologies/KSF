@@ -91,6 +91,13 @@ func UpdateBlacklistEntry(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
+	// AddToBlacklist validates Name/Reason/BlacklistType on the same
+	// request type; this edit path never did, so an update could blank a
+	// blacklist entry's name or reason in a way create would have rejected.
+	if err := body.Validate(); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
 	entry, err := usecase.UpdateBlacklistEntry(uint(id), body)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
