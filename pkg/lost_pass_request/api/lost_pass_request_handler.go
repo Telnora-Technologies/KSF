@@ -64,7 +64,7 @@ func ListLostPassRequests(w http.ResponseWriter, r *http.Request) {
 		"limit":       req.GetRequestQueryItem(r, "limit"),
 	}
 
-	passRequests, total, err := usecase.GetLostPassRequestList(filters)
+	passRequests, total, err := usecase.GetLostPassRequestList(filters, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

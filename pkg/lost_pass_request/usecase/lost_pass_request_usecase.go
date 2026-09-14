@@ -7,6 +7,7 @@ import (
 	blacklistUsecase "github.com/ksf-service/pkg/blacklist/usecase"
 	"github.com/ksf-service/pkg/lost_pass_request/model"
 	"github.com/ksf-service/pkg/lost_pass_request/repository"
+	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
@@ -53,9 +54,22 @@ func GetLostPassRequestByPassNumber(passNumber string) (model.LostPassRequest, e
 	return repository.GetLostPassRequestByPassNumber(passNumber)
 }
 
-// GetLostPassRequestList retrieves lost pass requests with filters and pagination
-func GetLostPassRequestList(filters map[string]string) ([]model.LostPassRequest, int64, error) {
-	return repository.GetLostPassRequestList(filters)
+// GetLostPassRequestList retrieves lost pass requests with filters and
+// pagination. Previously unscoped by caller at all — any of the 10 roles
+// could browse every unit's requests. Admin/Gideon still see everything;
+// a Unit Head only sees requests filed by their own unit's members.
+func GetLostPassRequestList(filters map[string]string, actor userModel.Users) ([]model.LostPassRequest, int64, error) {
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		return repository.GetLostPassRequestList(filters, nil)
+	}
+	memberIDs, err := unitsUsecase.GetMemberIDsOfUnitsHeadedBy(actor.ID)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(memberIDs) == 0 {
+		return []model.LostPassRequest{}, 0, nil
+	}
+	return repository.GetLostPassRequestList(filters, memberIDs)
 }
 
 // ApproveLostPassRequest approves a lost pass request
