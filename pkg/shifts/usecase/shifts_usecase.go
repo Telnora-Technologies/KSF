@@ -199,14 +199,23 @@ func ModifyShiftTime(shiftId uint, start time.Time, end time.Time, actor userMod
 
 // AssignShiftToPersonnel assigns a shift to a personnel by user ID
 func AssignShiftToPersonnel(shiftId uint, userId uint, actor userModel.Users) (model.Shift, error) {
-	if err := validateAssigneeInScope(actor, userId); err != nil {
-		return model.Shift{}, err
-	}
-
 	db := database.GetDB()
 	var shift model.Shift
 	if err := db.Preload(clause.Associations).First(&shift, shiftId).Error; err != nil {
 		return model.Shift{}, exception.HandleDBError(err)
+	}
+
+	// Every other single-shift mutation (retime, tag, complete, delete)
+	// checks that the SHIFT ITSELF (its current assignee or creator) is in
+	// the actor's scope before allowing the change — this only ever
+	// checked the NEW assignee, so a Unit Head could pull a different
+	// unit's shift into their own by reassigning it to one of their own
+	// people, without ever having authority over that shift to begin with.
+	if err := validateAssigneeInScope(actor, scopeTargetOf(shift)); err != nil {
+		return model.Shift{}, err
+	}
+	if err := validateAssigneeInScope(actor, userId); err != nil {
+		return model.Shift{}, err
 	}
 
 	us, err := userrepo.GetUserById(userId)
