@@ -101,6 +101,13 @@ func AdminEditOtherUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.GetRequestBody(r, &user)
+	// AdminCreateOtherUser validates Name/Identity/Contact/Tag; this edit
+	// path never did, so a request could blank required fields or set an
+	// invalid Tag in a way create would have rejected outright.
+	if err := user.ValidateOtherUserCreate(); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
 	otherUser, err := usecase.EditOtherUser(user, uint(intID))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
