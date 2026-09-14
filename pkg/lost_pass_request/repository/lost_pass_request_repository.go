@@ -50,10 +50,16 @@ func GetLostPassRequestByPassNumber(passNumber string) (model.LostPassRequest, e
 	return req, nil
 }
 
-// GetLostPassRequestList retrieves lost pass requests with optional filters and pagination
-func GetLostPassRequestList(filters map[string]string) ([]model.LostPassRequest, int64, error) {
+// GetLostPassRequestList retrieves lost pass requests with optional filters
+// and pagination. creatorIDs, when non-nil, scopes results to requests
+// filed by one of those users — nil means unscoped (Admin/Gideon).
+func GetLostPassRequestList(filters map[string]string, creatorIDs []uint) ([]model.LostPassRequest, int64, error) {
 	db := database.GetDB()
 	q := db.Model(&model.LostPassRequest{})
+
+	if creatorIDs != nil {
+		q = q.Where("creator_id IN ?", creatorIDs)
+	}
 
 	// Apply filters
 	if status, ok := filters["status"]; ok && status != "" {
