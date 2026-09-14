@@ -23,7 +23,7 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
 const IncidentHistoryCard = ({ incident, theme, styles }: { incident: Incident, theme: any, styles: any }) => {
-    const isResolved = incident.status.toLowerCase() === 'closed';
+    const isResolved = (incident.status || '').toLowerCase() === 'closed';
     const severityType = incident.severity === 'critical' ? 'error' : incident.severity === 'moderate' ? 'warning' : 'info';
 
     return (
@@ -82,9 +82,9 @@ const IncidentHistoryScreen = () => {
                 && (!isSurveillance || inc.report_type === 'surveillance');
             const severityMatch = !filterSeverity || inc.severity === filterSeverity;
             const searchMatch = !lowerSearch ||
-                inc.incident_code.toLowerCase().includes(lowerSearch) ||
-                inc.type.toLowerCase().includes(lowerSearch) ||
-                inc.description.toLowerCase().includes(lowerSearch);
+                (inc.incident_code || '').toLowerCase().includes(lowerSearch) ||
+                (inc.type || '').toLowerCase().includes(lowerSearch) ||
+                (inc.description || '').toLowerCase().includes(lowerSearch);
             return unitMatch && severityMatch && searchMatch;
         });
     }, [incidentsData, searchQuery, filterSeverity, isTrafficUnit, isSurveillance]);

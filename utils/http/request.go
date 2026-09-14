@@ -261,6 +261,130 @@ func AuthMiddlewareAdminOrAccessControl(next http.Handler) http.Handler {
 	})
 }
 
+// AuthMiddlewareAdminOrTrafficUnitOrAccessControl gates the parking
+// package's mutation routes — that package previously used plain
+// AuthMiddleware for everything, letting any authenticated user of any role
+// create/mutate parking records or flip a vehicle's parking status.
+func AuthMiddlewareAdminOrTrafficUnitOrAccessControl(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _, err := fetchUserFromToken(r)
+		if err != nil {
+			log.Println("error fetching user from token:", err)
+			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		err = user.GetRoles()
+		if err != nil {
+			log.Println("error getting user roles", err)
+			SendSuccessResponse(w, false, nil, "Invalid user", 405)
+			return
+		}
+		if len(user.Roles) == 0 {
+			log.Println("user does not have required role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+		isAuthorized := false
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_TRAFFIC_UNIT || role.Role.Name == userModel.ROLE_ACCESS_CONTROL) {
+				isAuthorized = true
+				break
+			}
+		}
+		if !isAuthorized {
+			log.Println("user does not have admin, traffic_unit, or access_control role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, withLoggedInUser(r, user))
+	})
+}
+
+// AuthMiddlewareAdminOrTrafficUnit gates traffic_control's vehicle/parking
+// mutation routes — that package previously used plain AuthMiddleware
+// (any authenticated user, any role) for everything, letting any user clear
+// a vehicle for gate access or open/close a parking zone.
+func AuthMiddlewareAdminOrTrafficUnit(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _, err := fetchUserFromToken(r)
+		if err != nil {
+			log.Println("error fetching user from token:", err)
+			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		err = user.GetRoles()
+		if err != nil {
+			log.Println("error getting user roles", err)
+			SendSuccessResponse(w, false, nil, "Invalid user", 405)
+			return
+		}
+		if len(user.Roles) == 0 {
+			log.Println("user does not have required role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+		isAuthorized := false
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_TRAFFIC_UNIT) {
+				isAuthorized = true
+				break
+			}
+		}
+		if !isAuthorized {
+			log.Println("user does not have admin or traffic_unit role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, withLoggedInUser(r, user))
+	})
+}
+
+// AuthMiddlewareAdminOrGideonOrQRF gates the QRF incident-workflow routes
+// (accept/en-route/on-scene/close/note/media) — these previously used plain
+// AuthMiddleware, letting any authenticated user of any role act on any
+// incident in the shared QRF queue. Deliberately does NOT restrict an action
+// to only the specific responder an incident is assigned to: incidents in
+// this queue are a shared team responsibility, so any QRF member (or
+// Admin/Gideon) may act on any of them, e.g. close an incident a teammate
+// accepted.
+func AuthMiddlewareAdminOrGideonOrQRF(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _, err := fetchUserFromToken(r)
+		if err != nil {
+			log.Println("error fetching user from token:", err)
+			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		err = user.GetRoles()
+		if err != nil {
+			log.Println("error getting user roles", err)
+			SendSuccessResponse(w, false, nil, "Invalid user", 405)
+			return
+		}
+		if len(user.Roles) == 0 {
+			log.Println("user does not have required role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+		isAuthorized := false
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON || role.Role.Name == userModel.ROLE_QUICK_RESPONSE) {
+				isAuthorized = true
+				break
+			}
+		}
+		if !isAuthorized {
+			log.Println("user does not have admin, gideon, or quick_response role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, withLoggedInUser(r, user))
+	})
+}
+
 func AuthMiddlewareAdminOrGideonOrMonitoring(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, _, err := fetchUserFromToken(r)

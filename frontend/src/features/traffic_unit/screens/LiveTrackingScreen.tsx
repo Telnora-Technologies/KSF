@@ -85,7 +85,7 @@ const LiveTrackingScreen = () => {
 
   // Calculate stats
   const activeVehiclesCount = vehiclesData?.length || 0;
-  const activeIncidentsCount = incidentsData?.filter(inc => inc.status.toLowerCase() === 'open').length || 0;
+  const activeIncidentsCount = incidentsData?.filter(inc => (inc.status || '').toLowerCase() === 'open').length || 0;
   const blacklistedCount = blacklistData?.length || 0;
 
   // --- NEW Quick Actions ---

@@ -7,7 +7,8 @@ import {
   ActivityIndicator,
   Modal,
   FlatList,
-  ScrollView
+  ScrollView,
+  Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
@@ -74,14 +75,14 @@ const GideonIncidentScreen = () => {
                         <View style={styles.cardTop}>
                             <View style={styles.cardMain}>
                                 <Text style={styles.cardTitle}>{inc.type}</Text>
-                                <Text style={styles.cardLocation}>{inc.incident_location.address}</Text>
+                                <Text style={styles.cardLocation}>{inc.incident_location?.address || 'Unknown location'}</Text>
                             </View>
                             <StatusBadge label={inc.severity} type={inc.severity === 'critical' ? 'error' : 'warning'} />
                         </View>
                         <Text style={styles.cardDesc} numberOfLines={2}>{inc.description}</Text>
                         <View style={styles.cardFooter}>
-                            <Text style={styles.cardMeta}>By {inc.creator.firstname} • {new Date(inc.created_at).toLocaleTimeString()}</Text>
-                            <TouchableOpacity style={styles.resolveBtn} onPress={() => updateIncidentStatus({ id: inc.id, payload: { status: 'Closed' } }).then(() => refetch())}>
+                            <Text style={styles.cardMeta}>By {inc.creator?.firstname || 'System'} • {new Date(inc.created_at).toLocaleTimeString()}</Text>
+                            <TouchableOpacity style={styles.resolveBtn} onPress={() => updateIncidentStatus({ id: inc.id, payload: { status: 'Closed' } }).unwrap().then(() => refetch()).catch(() => Alert.alert('Error', 'Failed to resolve incident. Please try again.'))}>
                                 <Text style={styles.resolveBtnText}>RESOLVE</Text>
                             </TouchableOpacity>
                         </View>

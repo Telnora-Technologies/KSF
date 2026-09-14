@@ -26,6 +26,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 import { useUpdateUserPhotoMutation, useChangePasswordMutation } from '../../../state/features/apiSlice';
 import { isPinEnabled as getIsPinEnabled, deleteUserPin, deletePinEnabled } from '../../../utils/pinStorage';
+import { clearAuthToken } from '../../../api';
 
 export default function SettingsScreen() {
   const theme = useAppTheme();
@@ -182,6 +183,7 @@ export default function SettingsScreen() {
           style: 'destructive',
           onPress: () => {
             dispatch(logout())
+            clearAuthToken()
             router.replace('/(auth)/login')
           },
         },

@@ -9,6 +9,7 @@ import { logout } from '../../../state/features/authSlice'
 import { RootState } from '../../../state/store'
 import { usePinLock } from '../../../../hooks/usePinLock'
 import { getUserPin, deleteUserPin, deletePinEnabled } from '../../../utils/pinStorage'
+import { clearAuthToken } from '../../../api'
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isSmallScreen = SCREEN_HEIGHT < 700;
@@ -87,6 +88,7 @@ export default function PinEntryScreen() {
       await deletePinEnabled(user.id)
     }
     dispatch(logout())
+    clearAuthToken()
     router.replace('/(auth)/login')
   }
 

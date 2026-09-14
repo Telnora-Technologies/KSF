@@ -1,6 +1,8 @@
 package usecase
 
 import (
+	"strings"
+
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/blacklist/model"
 	incidentModel "github.com/ksf-service/pkg/incident/model"
@@ -150,6 +152,36 @@ func IsBlacklisted(userId *uint, otherUserId *uint) (bool, error) {
 	default:
 		q = q.Where("other_user_id = ?", *otherUserId)
 	}
+	if err := q.Count(&count).Error; err != nil {
+		return false, exception.HandleDBError(err)
+	}
+	return count > 0, nil
+}
+
+// IsBlacklistedByNameOrContact reports whether a name or contact number
+// matches an active blacklist entry — for badge/VIP-pass/vehicle applicants,
+// who aren't necessarily linked to a Users/OtherUsers row the way
+// incident-linked blacklist entries (IsBlacklisted) are. Matching is
+// case-insensitive on name; contact is compared only when both sides are
+// non-empty, since an empty contact shouldn't match every blacklist row that
+// also has no contact recorded.
+func IsBlacklistedByNameOrContact(name string, contact string) (bool, error) {
+	name = strings.TrimSpace(name)
+	contact = strings.TrimSpace(contact)
+	if name == "" && contact == "" {
+		return false, nil
+	}
+	db := database.GetDB()
+	q := db.Model(&model.BlacklistEntry{}).Where("is_active = ?", true)
+	switch {
+	case name != "" && contact != "":
+		q = q.Where("LOWER(name) = LOWER(?) OR contact = ?", name, contact)
+	case name != "":
+		q = q.Where("LOWER(name) = LOWER(?)", name)
+	default:
+		q = q.Where("contact = ?", contact)
+	}
+	var count int64
 	if err := q.Count(&count).Error; err != nil {
 		return false, exception.HandleDBError(err)
 	}

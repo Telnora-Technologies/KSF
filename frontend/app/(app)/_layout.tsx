@@ -14,6 +14,7 @@ import { canAccessScreen, getFunctionalScreensForUnitTypes } from '../../src/uti
 import { UserRole } from '../../src/types';
 import LockdownBlockScreen from '../../src/features/shared/components/LockdownBlockScreen';
 import { usePinLock } from '../../hooks/usePinLock';
+import { clearAuthToken } from '../../src/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const DRAWER_WIDTH = SCREEN_WIDTH * 0.75;
@@ -84,6 +85,7 @@ export default function AppLayout() {
 
   const handleLogout = React.useCallback(() => {
     dispatch(logout());
+    clearAuthToken();
     router.replace('/(auth)/login');
   }, [dispatch]);
 

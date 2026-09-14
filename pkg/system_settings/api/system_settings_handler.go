@@ -60,8 +60,12 @@ func Router(router *mux.Router, db *gorm.DB) {
 	baseRoute := router.PathPrefix("/api/v1/system").Subrouter()
 	baseRoute.HandleFunc("/lockdown", handler.GetLockdownStatus).Methods("GET")
 
-	// Protected route for admins only
+	// Protected route: system-wide lockdown is inherently system-wide, so
+	// unlike other AuthMiddlewareAdminOrGideonOrUnitHead-gated routes there's
+	// no per-unit scope to restrict a Unit Head to — this previously used
+	// that middleware anyway, letting a Unit Head of even a minor unit lock
+	// down the entire system for everyone.
 	adminRoute := router.PathPrefix("/api/v1/system").Subrouter()
-	adminRoute.Use(req.AuthMiddlewareAdminOrGideonOrUnitHead)
+	adminRoute.Use(req.AuthMiddlewareAdminOrGideon)
 	adminRoute.HandleFunc("/lockdown", handler.SetLockdown).Methods("POST")
 }

@@ -47,7 +47,7 @@ func GetMemberPerformance(w http.ResponseWriter, r *http.Request) {
 		endDate = parsedEnd
 	}
 
-	metrics, err := performanceUsecase.GetMemberPerformance(uint(memberIDUint), startDate, endDate)
+	metrics, err := performanceUsecase.GetMemberPerformance(uint(memberIDUint), startDate, endDate, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

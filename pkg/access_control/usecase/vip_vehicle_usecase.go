@@ -7,6 +7,7 @@ import (
 
 	"github.com/ksf-service/config/database"
 	acModel "github.com/ksf-service/pkg/access_control/model"
+	blacklistUsecase "github.com/ksf-service/pkg/blacklist/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
@@ -17,6 +18,14 @@ import (
 func CreateVIPVehicle(req acModel.VIPVehicleRequest, registrar userModel.Users) (acModel.VIPVehicle, error) {
 	if err := req.Validate(); err != nil {
 		return acModel.VIPVehicle{}, err
+	}
+
+	// Nothing in this path previously consulted the blacklist, so a
+	// blacklisted individual could still register a vehicle for premises access.
+	if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(req.OwnerName, req.OwnerPhone); err != nil {
+		return acModel.VIPVehicle{}, err
+	} else if blacklisted {
+		return acModel.VIPVehicle{}, fmt.Errorf("this individual is on the blacklist and cannot register a vehicle")
 	}
 
 	db := database.GetDB()
@@ -274,6 +283,10 @@ func MarkVehicleEntry(vehicleID uint, req acModel.MarkEntryRequest, recorder use
 	var vehicle acModel.VIPVehicle
 	if err := db.First(&vehicle, vehicleID).Error; err != nil {
 		return acModel.VIPVehicleActivity{}, exception.HandleDBError(err)
+	}
+
+	if vehicle.Status == "blacklisted" {
+		return acModel.VIPVehicleActivity{}, fmt.Errorf("this vehicle is blocked and cannot be granted entry")
 	}
 
 	// Update vehicle status

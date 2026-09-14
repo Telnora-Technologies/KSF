@@ -388,6 +388,18 @@ func UpdateIncidentDetails(id uint, actionTaken string, user userModel.Users, ou
 	if err.RowsAffected == 0 {
 		return model.Incident{}, fmt.Errorf("invalid assignment role found")
 	}
+
+	// Had no authorization check at all — any authenticated user could
+	// overwrite another responder's ActionTaken/Outcome/NameOfResponder on
+	// any incident. Allow the incident's own assigned responder (set by
+	// AcceptIncident) in addition to AuthorizeActingOnUser's usual
+	// self/Admin/Gideon/reporter's-unit-head rule.
+	if incident.AssignedTo == 0 || incident.AssignedTo != user.ID {
+		if err := userUsecase.AuthorizeActingOnUser(user, incident.CreatorId); err != nil {
+			return model.Incident{}, err
+		}
+	}
+
 	incident.ActionTaken = actionTaken
 	incident.NameOfResponder = user.Firstname + " " + user.Lastname
 	incident.Outcome = outcome
@@ -821,8 +833,11 @@ func GetEscalatedIncidents() ([]model.Incident, error) {
 	return incidents, nil
 }
 
-// ReassignIncidentToUnit reassigns an incident to a different unit
-func ReassignIncidentToUnit(incidentID uint, newUnitID uint, reassignedBy uint) (model.Incident, error) {
+// ReassignIncidentToUnit reassigns an incident to a different unit. Had no
+// authorization check at all — any authenticated user could hand any
+// incident to any unit — so this now uses the same Admin/Gideon-bypass,
+// else-reporter's-unit-head rule as escalation.
+func ReassignIncidentToUnit(incidentID uint, newUnitID uint, reassignedBy userModel.Users) (model.Incident, error) {
 	db := database.GetDB()
 	var incident model.Incident
 	err := db.First(&incident, incidentID)
@@ -831,6 +846,10 @@ func ReassignIncidentToUnit(incidentID uint, newUnitID uint, reassignedBy uint) 
 	}
 	if err.RowsAffected == 0 {
 		return model.Incident{}, fmt.Errorf("incident not found")
+	}
+
+	if err := userUsecase.AuthorizeActingOnUser(reassignedBy, incident.CreatorId); err != nil {
+		return model.Incident{}, err
 	}
 
 	// Find the unit head of the new unit to assign the incident
@@ -845,7 +864,7 @@ func ReassignIncidentToUnit(incidentID uint, newUnitID uint, reassignedBy uint) 
 	if unit.UnitHeadId != nil {
 		incident.AssignedTo = *unit.UnitHeadId
 	}
-	incident.AssignedBy = reassignedBy
+	incident.AssignedBy = reassignedBy.ID
 	incident.Notes = incident.Notes + "\n[REASSIGNED TO UNIT " + fmt.Sprintf("%d", newUnitID) + "] " + time.Now().Format("2006-01-02 15:04:05")
 
 	saveErr := db.Save(&incident)

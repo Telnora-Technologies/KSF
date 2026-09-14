@@ -27,9 +27,11 @@ func Router(router *mux.Router) {
 	// reassign incident to another unit
 	baseRoute.HandleFunc("/{incident_id:[0-9]+}/reassign", ReassignIncident).Methods("POST")
 
-	// QRF Routes
+	// QRF Routes — restricted to Admin/Gideon/QRF members (any QRF member may
+	// act on any incident in the shared queue, not just the one who accepted
+	// it), not every authenticated user regardless of role.
 	qrfRoute := router.PathPrefix("/api/v1/qrf").Subrouter()
-	qrfRoute.Use(req.AuthMiddleware)
+	qrfRoute.Use(req.AuthMiddlewareAdminOrGideonOrQRF)
 	qrfRoute.HandleFunc("/incidents/assigned", GetQRFAssignedIncidents).Methods("GET")
 	qrfRoute.HandleFunc("/incidents/queue", GetQRFEscalationQueue).Methods("GET")
 	qrfRoute.HandleFunc("/incidents/closed-today", GetClosedTodayIncidents).Methods("GET")

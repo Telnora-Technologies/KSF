@@ -8,6 +8,7 @@ import (
 	tcModel "github.com/ksf-service/pkg/traffic_control/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/exception"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -80,42 +81,52 @@ func CreateAssignment(req tcModel.CreateAssignmentRequest) (tcModel.ParkingZoneA
 		return tcModel.ParkingZoneAssignment{}, err
 	}
 	db := database.GetDB()
-	// validate zone exists
-	var zone tcModel.ParkingZone
-	if err := db.First(&zone, req.ZoneID).Error; err != nil {
-		return tcModel.ParkingZoneAssignment{}, errors.New("parking zone not found")
-	}
-	// zone open and capacity checks
-	if !zone.IsOpen {
-		return tcModel.ParkingZoneAssignment{}, errors.New("parking zone is closed")
-	}
-	if zone.Capacity > 0 && zone.Occupied >= zone.Capacity {
-		return tcModel.ParkingZoneAssignment{}, errors.New("parking zone is full")
-	}
 	// validate vehicle exists
 	var vehicle tcModel.Vehicle
 	if err := db.First(&vehicle, req.VehicleID).Error; err != nil {
 		return tcModel.ParkingZoneAssignment{}, errors.New("vehicle not found")
 	}
-	var open tcModel.ParkingZoneAssignment
-	if err := db.Where("vehicle_id = ? AND exit_time IS NULL", req.VehicleID).First(&open).Error; err == nil {
-		return tcModel.ParkingZoneAssignment{}, errors.New("vehicle already has an open parking assignment")
-	}
 	entry := time.Now()
 	if req.EntryTime != nil && !req.EntryTime.IsZero() {
 		entry = *req.EntryTime
 	}
-	rec := tcModel.ParkingZoneAssignment{
-		ZoneID:    req.ZoneID,
-		VehicleID: req.VehicleID,
-		EntryTime: entry,
-	}
-	if err := db.Save(&rec).Error; err != nil {
-		return tcModel.ParkingZoneAssignment{}, exception.HandleDBError(err)
-	}
-	// increment occupancy
-	if err := db.Model(&zone).UpdateColumn("occupied", zone.Occupied+1).Error; err != nil {
-		return tcModel.ParkingZoneAssignment{}, exception.HandleDBError(err)
+
+	var rec tcModel.ParkingZoneAssignment
+	err := db.Transaction(func(tx *gorm.DB) error {
+		// Lock the zone row for the rest of the transaction — the capacity
+		// check and the occupancy increment used to be two separate,
+		// unlocked statements, leaving a window where two concurrent
+		// entries into a near-full zone could both pass the check before
+		// either increment landed, over-filling the zone past its capacity.
+		var zone tcModel.ParkingZone
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&zone, req.ZoneID).Error; err != nil {
+			return errors.New("parking zone not found")
+		}
+		if !zone.IsOpen {
+			return errors.New("parking zone is closed")
+		}
+		if zone.Capacity > 0 && zone.Occupied >= zone.Capacity {
+			return errors.New("parking zone is full")
+		}
+		var open tcModel.ParkingZoneAssignment
+		if err := tx.Where("vehicle_id = ? AND exit_time IS NULL", req.VehicleID).First(&open).Error; err == nil {
+			return errors.New("vehicle already has an open parking assignment")
+		}
+		rec = tcModel.ParkingZoneAssignment{
+			ZoneID:    req.ZoneID,
+			VehicleID: req.VehicleID,
+			EntryTime: entry,
+		}
+		if err := tx.Save(&rec).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		if err := tx.Model(&zone).UpdateColumn("occupied", zone.Occupied+1).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		return nil
+	})
+	if err != nil {
+		return tcModel.ParkingZoneAssignment{}, err
 	}
 	return rec, nil
 }

@@ -411,13 +411,31 @@ func GetVehicleAssignmentHistory(vehicleID uint) ([]model.VehicleAssignment, err
 
 // ==================== VEHICLE ASSIGNMENT REPOSITORY ====================
 
-// AssignVehicle assigns a vehicle to a route
+// AssignVehicle assigns a vehicle to a route. Locks the vehicle's own row for
+// the duration of the check + create so two concurrent assignments for the
+// same vehicle can't both see "no active assignment" and both commit — a
+// plain conflict-check-then-create (like this used to be) leaves exactly
+// that race window open.
 func AssignVehicle(assignment *model.VehicleAssignment) error {
 	db := database.GetDB()
-	if err := db.Create(assignment).Error; err != nil {
-		return exception.HandleDBError(err)
-	}
-	return nil
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&model.TransportVehicle{}, assignment.VehicleID).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		var count int64
+		if err := tx.Model(&model.VehicleAssignment{}).
+			Where("vehicle_id = ? AND status != ?", assignment.VehicleID, model.VEHICLE_STATUS_RETURN_COMPLETED).
+			Count(&count).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		if count > 0 {
+			return fmt.Errorf("vehicle already has an active assignment")
+		}
+		if err := tx.Create(assignment).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		return nil
+	})
 }
 
 // GetVehicleAssignmentByID retrieves an assignment by ID
@@ -1113,15 +1131,33 @@ func UpdateVehicleRequest(id uint, updates map[string]interface{}) error {
 
 // ==================== CONDUCTOR REPOSITORY ====================
 
-// AssignConductorToAssignment assigns a conductor to a vehicle assignment
+// AssignConductorToAssignment assigns a conductor to a vehicle assignment.
+// Locks the conductor's own user row for the check + update, the same
+// pattern used for shift assignments, so two concurrent assignments of the
+// same conductor to different vehicle assignments can't both see "no active
+// assignment" and both commit.
 func AssignConductorToAssignment(assignmentID, conductorID uint) error {
 	db := database.GetDB()
-	if err := db.Model(&model.VehicleAssignment{}).
-		Where("id = ?", assignmentID).
-		Update("conductor_id", conductorID).Error; err != nil {
-		return exception.HandleDBError(err)
-	}
-	return nil
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&userModel.Users{}, conductorID).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		var count int64
+		if err := tx.Model(&model.VehicleAssignment{}).
+			Where("conductor_id = ? AND id != ? AND status != ?", conductorID, assignmentID, model.VEHICLE_STATUS_RETURN_COMPLETED).
+			Count(&count).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		if count > 0 {
+			return fmt.Errorf("conductor already has an active assignment")
+		}
+		if err := tx.Model(&model.VehicleAssignment{}).
+			Where("id = ?", assignmentID).
+			Update("conductor_id", conductorID).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		return nil
+	})
 }
 
 // UpdateConductorReport updates a vehicle assignment's status and headcount from a conductor report

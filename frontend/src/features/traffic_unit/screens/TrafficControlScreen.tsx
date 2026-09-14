@@ -45,7 +45,7 @@ const TrafficControlScreen = () => {
     const { data: incidentsData } = useGetIncidentsQuery();
 
     const broadcastCount = broadcasts?.length || 0;
-    const activeAlerts = incidentsData?.filter(inc => inc.status.toLowerCase() === 'open').length || 0;
+    const activeAlerts = incidentsData?.filter(inc => (inc.status || '').toLowerCase() === 'open').length || 0;
     const totalOccupied = parkingZonesData?.reduce((acc, z) => acc + (z.occupied || 0), 0) || 0;
     const totalCapacity = parkingZonesData?.reduce((acc, z) => acc + (z.capacity || 0), 0) || 0;
 

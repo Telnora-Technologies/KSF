@@ -15,6 +15,7 @@ import (
 	"github.com/ksf-service/pkg/operations/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"gorm.io/gorm/clause"
 )
@@ -26,7 +27,9 @@ func CreatOperationZone(zone model.OperationalZones) (zones model.OperationalZon
 	if err != nil {
 		return model.OperationalZones{}, exception.HandleDBError(err)
 	}
-	userrepo.UpdateAuditLog(*zone.Creator, "operation_zone", "admin created a new operational zone: "+zone.Name)
+	if zone.Creator != nil {
+		userrepo.UpdateAuditLog(*zone.Creator, "operation_zone", "admin created a new operational zone: "+zone.Name)
+	}
 	return zone, nil
 }
 
@@ -42,7 +45,13 @@ func RestricUnrestrictZone(zoneId uint, restrict bool) (zones model.OperationalZ
 		return model.OperationalZones{}, exception.HandleDBError(err)
 	}
 	log.Println("zone creator", zone.Creator)
-	userrepo.UpdateAuditLog(*zone.Creator, "operation_zone", "admin changed restriction status of operational zone: "+zone.Name)
+	// zone.Creator can be nil even after Preload if the creating user's
+	// account has since been soft-deleted (Preload excludes soft-deleted
+	// rows by default) — same class of panic already fixed for
+	// DeleteOperation/DeleteOperationZone, guarded here too.
+	if zone.Creator != nil {
+		userrepo.UpdateAuditLog(*zone.Creator, "operation_zone", "admin changed restriction status of operational zone: "+zone.Name)
+	}
 	return zone, nil
 }
 
@@ -74,7 +83,9 @@ func UpdateOperationZone(zoneId uint, updates model.OperationalZones) (model.Ope
 		return model.OperationalZones{}, exception.HandleDBError(err)
 	}
 
-	userrepo.UpdateAuditLog(*zone.Creator, "operation_zone", "admin updated operational zone: "+zone.Name)
+	if zone.Creator != nil {
+		userrepo.UpdateAuditLog(*zone.Creator, "operation_zone", "admin updated operational zone: "+zone.Name)
+	}
 	return zone, nil
 }
 
@@ -101,7 +112,9 @@ func DeleteOperationZone(zoneId uint) error {
 		return exception.HandleDBError(err)
 	}
 
-	userrepo.UpdateAuditLog(*zone.Creator, "operation_zone", "admin deleted operational zone: "+zone.Name)
+	if zone.Creator != nil {
+		userrepo.UpdateAuditLog(*zone.Creator, "operation_zone", "admin deleted operational zone: "+zone.Name)
+	}
 	return nil
 }
 
@@ -114,7 +127,9 @@ func CreateOperations(operation model.Operations) (model.Operations, error) {
 	if err != nil {
 		return model.Operations{}, exception.HandleDBError(err)
 	}
-	userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin created a new operation: "+operation.Name)
+	if operation.Creator != nil {
+		userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin created a new operation: "+operation.Name)
+	}
 	return operation, nil
 }
 
@@ -144,7 +159,9 @@ AttachOperation:
 	// Attach the operation to the user
 	operation.GideonId = us.ID
 	db.Save(&operation)
-	userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin assigned operation: "+operation.Name+" to gideon: "+us.Firstname+" "+us.Lastname)
+	if operation.Creator != nil {
+		userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin assigned operation: "+operation.Name+" to gideon: "+us.Firstname+" "+us.Lastname)
+	}
 	//send email to gideon and in app notification
 	return operation, nil
 }
@@ -182,7 +199,9 @@ func UpdateOperation(operationId uint, updates model.Operations) (model.Operatio
 	if err := db.Save(&operation).Error; err != nil {
 		return model.Operations{}, exception.HandleDBError(err)
 	}
-	userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin updated operation: "+operation.Name)
+	if operation.Creator != nil {
+		userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin updated operation: "+operation.Name)
+	}
 	return operation, nil
 }
 
@@ -199,7 +218,9 @@ func DeleteOperation(operationId uint) error {
 		return exception.HandleDBError(err)
 	}
 
-	userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin deleted operation: "+operation.Name)
+	if operation.Creator != nil {
+		userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin deleted operation: "+operation.Name)
+	}
 	return nil
 }
 
@@ -306,6 +327,14 @@ func SendOperationReport(operationId uint, narrative string, gideon userModel.Us
 		return model.Operations{}, fmt.Errorf("operation not found")
 	}
 
+	// Had no check that the caller is the Gideon actually assigned to this
+	// operation — any Gideon could overwrite another Gideon's operation
+	// report, unlike GetAllOperationsByGideonById which correctly scopes
+	// reads by gideon_id.
+	if operation.GideonId != 0 && operation.GideonId != gideon.ID && !userUsecase.CallerHasRole(gideon, userModel.ROLE_ADMIN) {
+		return model.Operations{}, fmt.Errorf("only the Gideon assigned to this operation (or an admin) can send its report")
+	}
+
 	incidents, err := incidentUsecase.GetIncidentsByOperation(operationId, "", "", "desc")
 	if err != nil {
 		return model.Operations{}, err
@@ -384,6 +413,9 @@ func AddOperationSummary(operationId uint, summary map[string]interface{}, user 
 	var operation model.Operations
 	if err := db.Preload(clause.Associations).First(&operation, operationId).Error; err != nil {
 		return model.Operations{}, exception.HandleDBError(err)
+	}
+	if operation.GideonId != 0 && operation.GideonId != user.ID && !userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) {
+		return model.Operations{}, fmt.Errorf("only the Gideon assigned to this operation (or an admin) can update its summary")
 	}
 	operation.EventSummary = summary
 	if err := db.Save(&operation).Error; err != nil {

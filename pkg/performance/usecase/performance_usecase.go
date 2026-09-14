@@ -11,10 +11,33 @@ import (
 	userModel "github.com/ksf-service/pkg/users/model"
 )
 
-// GetMemberPerformance retrieves performance metrics for a specific unit member
-func GetMemberPerformance(userID uint, startDate, endDate time.Time) (*performanceModel.PerformanceMetrics, error) {
+// GetMemberPerformance retrieves performance metrics for a specific unit
+// member. Unlike its three sibling handlers in this package, this one had no
+// authorization check at all — any authenticated user could pull any other
+// user's full performance metrics.
+func GetMemberPerformance(userID uint, startDate, endDate time.Time, viewer userModel.Users) (*performanceModel.PerformanceMetrics, error) {
 	if userID == 0 {
 		return nil, fmt.Errorf("user ID is required")
+	}
+
+	if viewer.ID != userID {
+		authorized := false
+		for _, userRole := range viewer.Roles {
+			if userRole.Role != nil && (userRole.Role.Name == userModel.ROLE_GIDEON || userRole.Role.Name == userModel.ROLE_ADMIN || userRole.Role.Name == userModel.ROLE_MONITORING || userRole.Role.Name == userModel.ROLE_ACCESS_CONTROL) {
+				authorized = true
+				break
+			}
+		}
+		if !authorized {
+			isHead, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(viewer.ID, userID)
+			if err != nil {
+				return nil, err
+			}
+			authorized = isHead
+		}
+		if !authorized {
+			return nil, fmt.Errorf("unauthorized to view this member's performance data")
+		}
 	}
 
 	// Default to last 30 days if not specified

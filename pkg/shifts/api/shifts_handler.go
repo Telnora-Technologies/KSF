@@ -124,7 +124,7 @@ func AddSpecialDutyTag(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "tag is required", http.StatusBadRequest)
 		return
 	}
-	shift, err := usecase.AddSpecialDutyTag(uint(intID), b.Tag)
+	shift, err := usecase.AddSpecialDutyTag(uint(intID), b.Tag, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -202,7 +202,7 @@ func CompleteShift(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "Invalid shift ID", http.StatusBadRequest)
 		return
 	}
-	shift, err := usecase.CompleteShift(uint(intID))
+	shift, err := usecase.CompleteShift(uint(intID), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
