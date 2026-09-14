@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSelector } from 'react-redux';
 import { RootState } from '../state/store';
@@ -25,6 +25,13 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const { user } = useSelector((state: RootState) => state.auth);
   const [readNotificationIds, setReadNotificationIds] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
+  // markAsRead/markAllAsRead are memoized with an empty dep array (stable
+  // identity for consumers), so they can't close over `user` directly — a
+  // plain closure over `user` would freeze at whichever render first created
+  // them, silently going stale after login/logout. A ref always reads the
+  // current value regardless of when the callback was created.
+  const userIdRef = useRef<string | number | undefined>(user?.id);
+  userIdRef.current = user?.id;
 
   useEffect(() => {
     if (!user?.id) {
@@ -47,9 +54,10 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const saveReadNotifications = async (ids: Set<string>) => {
-    if (!user?.id) return;
+    const userId = userIdRef.current;
+    if (!userId) return;
     try {
-      await AsyncStorage.setItem(readNotificationsKey(user.id), JSON.stringify([...ids]));
+      await AsyncStorage.setItem(readNotificationsKey(userId), JSON.stringify([...ids]));
     } catch (error) {
       console.error('Error saving read notifications:', error);
     }
