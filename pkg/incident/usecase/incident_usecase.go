@@ -584,11 +584,18 @@ func AttachMediaToIncident(incidentID uint, mediaBase64 string, mediaType string
 
 	go func() {
 		log.Println("=============== uploading incident media to s3 ===========")
-		contentType := "image/jpeg"
-		if mediaType == "video" {
-			contentType = "video/mp4"
+		// mediaBase64 arrives as a "data:<mime>;base64,...." URI (matching
+		// every other base64 upload path in this codebase, e.g. VIP member
+		// photos) and must be decoded before upload — passing the base64
+		// TEXT itself as the file bytes (the prior behavior here) produced
+		// an S3 object containing the encoded string instead of a real
+		// image/video, unreadable by any viewer.
+		data, contentType, err := misc.ParseBase64Image(mediaBase64)
+		if err != nil {
+			fmt.Println("Error parsing base64 media for incident:", err)
+			return
 		}
-		link, err := misc.UploadItemToS3([]byte(mediaBase64), contentType, map[string]string{
+		link, err := misc.UploadItemToS3(data, contentType, map[string]string{
 			"path_prefix": "incident_media/",
 		})
 		if err != nil {

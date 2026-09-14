@@ -210,7 +210,10 @@ func MarkOnScene(w http.ResponseWriter, r *http.Request) {
 
 func CloseIncident(w http.ResponseWriter, r *http.Request) {
 	var reqBody CloseIncidentRequest
-	req.GetRequestBody(r, &reqBody)
+	if err := req.GetRequestBody(r, &reqBody); err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid request body", http.StatusBadRequest)
+		return
+	}
 	user := req.GetLoggedInUser(r)
 	item, _ := req.GetRequestParams(r, "incident_id")
 	intID, err := strconv.Atoi(item)
@@ -228,7 +231,10 @@ func CloseIncident(w http.ResponseWriter, r *http.Request) {
 
 func AddIncidentNote(w http.ResponseWriter, r *http.Request) {
 	var reqBody AddNoteRequest
-	req.GetRequestBody(r, &reqBody)
+	if err := req.GetRequestBody(r, &reqBody); err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid request body", http.StatusBadRequest)
+		return
+	}
 	item, _ := req.GetRequestParams(r, "incident_id")
 	intID, err := strconv.Atoi(item)
 	if err != nil {
@@ -245,7 +251,10 @@ func AddIncidentNote(w http.ResponseWriter, r *http.Request) {
 
 func AttachIncidentMedia(w http.ResponseWriter, r *http.Request) {
 	var reqBody AttachMediaRequest
-	req.GetRequestBody(r, &reqBody)
+	if err := req.GetRequestBody(r, &reqBody); err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid request body", http.StatusBadRequest)
+		return
+	}
 	item, _ := req.GetRequestParams(r, "incident_id")
 	intID, err := strconv.Atoi(item)
 	if err != nil {
