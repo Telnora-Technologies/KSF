@@ -28,12 +28,12 @@ func GetUser(id uint, actor userModel.Users) (userModel.Users, error) {
 		return userModel.Users{}, err
 	}
 	user, err := userrepo.GetUserById(id)
-	user.GetRoles()
-	user.AttachUnit()
-	user.AttachSubUnit()
 	if err != nil {
 		return userModel.Users{}, err
 	}
+	user.GetRoles()
+	user.AttachUnit()
+	user.AttachSubUnit()
 	return user, nil
 }
 
