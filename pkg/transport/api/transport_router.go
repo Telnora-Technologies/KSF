@@ -133,7 +133,12 @@ func Router(router *mux.Router) {
 	alertsRoute.HandleFunc("/program/{program_id:[0-9]+}/active-count", GetActiveAlertCountHandler).Methods("GET")
 
 	// ==================== OPERATIONS LOG ROUTES ====================
-	baseRoute.HandleFunc("/operations-log", GetOperationsLogsHandler).Methods("GET")
+	// Was reachable by any authenticated user (baseRoute's plain
+	// AuthMiddleware) despite the frontend only ever showing this screen to
+	// Transport Lead/Dispatcher/Admin/Gideon — the backend never enforced
+	// that restriction itself. AuthMiddlewareDispatcher already grants
+	// exactly that set (Lead/Admin/Gideon, or Dispatcher).
+	baseRoute.HandleFunc("/operations-log", AuthMiddlewareDispatcher(GetOperationsLogsHandler)).Methods("GET")
 
 	// ==================== SHIFT ROUTES ====================
 	shiftsRoute := baseRoute.PathPrefix("/shifts").Subrouter()
