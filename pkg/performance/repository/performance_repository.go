@@ -286,41 +286,55 @@ func calculatePerformanceScore(metrics *performanceModel.PerformanceMetrics) flo
 	// - Incidents resolved: 30%
 	// - Attendance rate: 30%
 	// - Response time: 20% (lower is better)
-	// - Tasks completed: 20%
+	// - Tasks completed: 20% — only counted when task data actually exists.
+	//   No task-tracking feature exists anywhere in this codebase yet, so
+	//   TasksCompleted/Pending/Overdue are always 0 in practice; scoring
+	//   that as 0/20 silently capped every real score at 80/100 regardless
+	//   of actual performance. Excluding an absent component from the
+	//   denominator (instead of assuming its whole weight, or scoring it as
+	//   0) keeps the score honest about what was actually measured.
 
-	var score float64
+	var earned, available float64
 
 	// Incidents resolved component (max 30 points)
 	if metrics.IncidentsReported > 0 {
 		resolvedRatio := float64(metrics.IncidentsResolved) / float64(metrics.IncidentsReported)
-		score += resolvedRatio * 30
+		earned += resolvedRatio * 30
+		available += 30
 	}
 
-	// Attendance rate component (max 30 points)
-	score += (metrics.AttendanceRate / 100) * 30
+	// Attendance rate component (max 30 points) — always measured
+	earned += (metrics.AttendanceRate / 100) * 30
+	available += 30
 
 	// Response time component (max 20 points) - lower is better
 	// Assume 60 minutes is excellent (20 points), 240+ minutes is poor (0 points)
 	if metrics.AverageResponseTime > 0 {
 		if metrics.AverageResponseTime <= 60 {
-			score += 20
+			earned += 20
 		} else if metrics.AverageResponseTime >= 240 {
-			score += 0
+			earned += 0
 		} else {
 			// Linear interpolation between 60 and 240 minutes
-			responseScore := 20 * (1 - (metrics.AverageResponseTime-60)/(240-60))
-			score += responseScore
+			earned += 20 * (1 - (metrics.AverageResponseTime-60)/(240-60))
 		}
 	} else {
-		score += 20 // No incidents = perfect response time
+		earned += 20 // No incidents = perfect response time
 	}
+	available += 20
 
-	// Tasks completed component (max 20 points)
+	// Tasks completed component (max 20 points) — only when there's data
 	totalTasks := metrics.TasksCompleted + metrics.TasksPending + metrics.TasksOverdue
 	if totalTasks > 0 {
 		completionRatio := float64(metrics.TasksCompleted) / float64(totalTasks)
-		score += completionRatio * 20
+		earned += completionRatio * 20
+		available += 20
 	}
+
+	if available == 0 {
+		return 0
+	}
+	score := (earned / available) * 100
 
 	// Ensure score is within 0-100 range
 	if score > 100 {
