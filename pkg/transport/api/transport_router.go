@@ -161,6 +161,18 @@ func Router(router *mux.Router) {
 	// Delete shift - requires transport lead role
 	shiftsRoute.HandleFunc("/{id:[0-9]+}", AuthMiddlewareTransportLead(DeleteShiftHandler)).Methods("DELETE")
 
+	// ==================== SHIFT HANDOVER ROUTES ====================
+	// Leave a handover note on a shift - any authenticated user (ownership
+	// checked in usecase: only the shift's own owner, or a lead/admin)
+	shiftsRoute.HandleFunc("/{id:[0-9]+}/handover", CreateShiftHandoverHandler).Methods("POST")
+	// Overview for a program - the lead/dispatcher command view
+	handoversRoute := baseRoute.PathPrefix("/shift-handovers").Subrouter()
+	handoversRoute.HandleFunc("/program/{program_id:[0-9]+}", GetShiftHandoversByProgramHandler).Methods("GET")
+	// Handovers addressed to the logged-in user - ?pending=true to filter to unread
+	handoversRoute.HandleFunc("/my-incoming", GetMyIncomingHandoversHandler).Methods("GET")
+	// Acknowledge a handover - any authenticated user (ownership checked in usecase)
+	handoversRoute.HandleFunc("/{id:[0-9]+}/acknowledge", AcknowledgeShiftHandoverHandler).Methods("POST")
+
 	// ==================== RETURN TRANSPORT ROUTES ====================
 	returnRoute := baseRoute.PathPrefix("/return").Subrouter()
 	// Submit return data - coordinator only

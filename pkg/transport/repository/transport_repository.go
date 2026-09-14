@@ -887,6 +887,75 @@ func DeleteShift(id uint) error {
 	return nil
 }
 
+// ==================== SHIFT HANDOVER REPOSITORY ====================
+
+// CreateShiftHandover creates a new handover note
+func CreateShiftHandover(handover *model.ShiftHandover) error {
+	db := database.GetDB()
+	if err := db.Create(handover).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// GetShiftHandoverByID retrieves a handover by ID
+func GetShiftHandoverByID(id uint) (*model.ShiftHandover, error) {
+	db := database.GetDB()
+	var handover model.ShiftHandover
+	if err := db.Preload(clause.Associations).First(&handover, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errors.New("handover not found")
+		}
+		return nil, exception.HandleDBError(err)
+	}
+	return &handover, nil
+}
+
+// GetShiftHandoversByProgram retrieves every handover for a program, newest
+// first — the overview a lead/dispatcher sees.
+func GetShiftHandoversByProgram(programID uint) ([]model.ShiftHandover, error) {
+	db := database.GetDB()
+	var handovers []model.ShiftHandover
+	if err := db.Preload(clause.Associations).
+		Where("program_id = ?", programID).
+		Order("created_at DESC").
+		Find(&handovers).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return handovers, nil
+}
+
+// GetIncomingShiftHandovers retrieves the handovers addressed to a specific
+// person — what they need to read when picking up a shift. onlyPending
+// restricts to the ones they haven't acknowledged yet.
+func GetIncomingShiftHandovers(userID uint, onlyPending bool) ([]model.ShiftHandover, error) {
+	db := database.GetDB()
+	var handovers []model.ShiftHandover
+	query := db.Preload(clause.Associations).Where("to_user_id = ?", userID)
+	if onlyPending {
+		query = query.Where("status = ?", model.SHIFT_HANDOVER_PENDING)
+	}
+	if err := query.Order("created_at DESC").Find(&handovers).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return handovers, nil
+}
+
+// AcknowledgeShiftHandover marks a handover as read by the incoming person.
+func AcknowledgeShiftHandover(id uint, acknowledgedBy uint) error {
+	db := database.GetDB()
+	now := time.Now()
+	updates := map[string]interface{}{
+		"status":          model.SHIFT_HANDOVER_ACKNOWLEDGED,
+		"acknowledged_at": &now,
+		"acknowledged_by": acknowledgedBy,
+	}
+	if err := db.Model(&model.ShiftHandover{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
 // ==================== RETURN TRANSPORT REPOSITORY ====================
 
 // CreateReturnTransport creates return transport data
