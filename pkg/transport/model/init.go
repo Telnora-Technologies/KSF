@@ -11,6 +11,13 @@ func Init() {
 	// Core transport tables
 	db.AutoMigrate(&TransportProgram{})
 	db.AutoMigrate(&TransportRoute{})
+	// AutoMigrate adds new columns (paused_from_status, pause_reason) but
+	// doesn't widen an existing enum column's allowed values — without this,
+	// the DB column stays enum('planned',...,'completed') and rejects
+	// 'paused' with a truncation error.
+	if db.Migrator().HasColumn(&TransportRoute{}, "Status") {
+		db.Migrator().AlterColumn(&TransportRoute{}, "Status")
+	}
 	db.AutoMigrate(&RouteCoordinator{})
 	db.AutoMigrate(&TransportVehicle{})
 	db.AutoMigrate(&VehicleAssignment{})

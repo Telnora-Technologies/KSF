@@ -313,6 +313,53 @@ func UpdateRouteStatusHandler(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, nil, "Route status updated successfully", http.StatusOK)
 }
 
+// PauseRouteHandler handles pausing an in-progress route
+func PauseRouteHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.ParseUint(vars["id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid route ID", http.StatusBadRequest)
+		return
+	}
+
+	var request model.PauseRouteRequest
+	if err := req.GetRequestBody(r, &request); err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if err := request.Validate(); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	user := req.GetLoggedInUser(r)
+	if err := usecase.PauseRoute(uint(id), request.Reason, user); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, nil, "Route paused", http.StatusOK)
+}
+
+// ResumeRouteHandler handles resuming a paused route
+func ResumeRouteHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.ParseUint(vars["id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid route ID", http.StatusBadRequest)
+		return
+	}
+
+	user := req.GetLoggedInUser(r)
+	if err := usecase.ResumeRoute(uint(id), user); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, nil, "Route resumed", http.StatusOK)
+}
+
 // SplitRouteHandler handles route splitting
 func SplitRouteHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
