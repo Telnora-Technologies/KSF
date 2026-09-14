@@ -9,6 +9,7 @@ import (
 	"github.com/ksf-service/config/database"
 	broadcastModel "github.com/ksf-service/pkg/Broadcast/model"
 	broadcastUsecase "github.com/ksf-service/pkg/Broadcast/usecase"
+	incidentModel "github.com/ksf-service/pkg/incident/model"
 	incidentUsecase "github.com/ksf-service/pkg/incident/usecase"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
@@ -315,6 +316,43 @@ func SearchOperations(name, venue, status string, from, to *time.Time, zoneId *u
 	return operations, nil
 }
 
+// authorizeOperationAccess enforces that only the Gideon assigned to an
+// operation, or Admin, may act on it. Both call sites previously wrote this
+// as "operation.GideonId != 0 && operation.GideonId != actor.ID && !isAdmin"
+// — when an operation has no Gideon assigned yet (GideonId == 0, the state
+// every operation starts in), that whole condition is false and the check
+// is skipped entirely, letting any caller (any Unit Head reachable by this
+// route's role gate) act on it during that unassigned window. An operation
+// having no assigned Gideon must mean Admin-only, not "anyone."
+func authorizeOperationAccess(operation model.Operations, actor userModel.Users) error {
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		return nil
+	}
+	if operation.GideonId == 0 || operation.GideonId != actor.ID {
+		return fmt.Errorf("only the Gideon assigned to this operation (or an admin) can access it")
+	}
+	return nil
+}
+
+// GetOperationIncidents returns every incident report filed during an
+// operation. Every sibling action on a specific operation (adding a
+// summary, sending its report) is scoped to the assigned Gideon or Admin —
+// this read had no such check at all, so any Gideon or Unit Head reachable
+// by this route's role gate could read another Gideon's operation's
+// incident reports (suspect names, vehicle plates, severities,
+// descriptions) with no relationship to that operation whatsoever.
+func GetOperationIncidents(operationId uint, unitFilter, typeFilter, sortBy string, actor userModel.Users) ([]incidentModel.Incident, error) {
+	db := database.GetDB()
+	var operation model.Operations
+	if err := db.First(&operation, operationId).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	if err := authorizeOperationAccess(operation, actor); err != nil {
+		return nil, err
+	}
+	return incidentUsecase.GetIncidentsByOperation(operationId, unitFilter, typeFilter, sortBy)
+}
+
 // SendOperationReport compiles everything on record for an operation — its
 // details, every incident logged against it (grouped by severity/status),
 // and Gideon's own narrative — into one report, saves it onto the operation's
@@ -327,12 +365,8 @@ func SendOperationReport(operationId uint, narrative string, gideon userModel.Us
 		return model.Operations{}, fmt.Errorf("operation not found")
 	}
 
-	// Had no check that the caller is the Gideon actually assigned to this
-	// operation — any Gideon could overwrite another Gideon's operation
-	// report, unlike GetAllOperationsByGideonById which correctly scopes
-	// reads by gideon_id.
-	if operation.GideonId != 0 && operation.GideonId != gideon.ID && !userUsecase.CallerHasRole(gideon, userModel.ROLE_ADMIN) {
-		return model.Operations{}, fmt.Errorf("only the Gideon assigned to this operation (or an admin) can send its report")
+	if err := authorizeOperationAccess(operation, gideon); err != nil {
+		return model.Operations{}, err
 	}
 
 	incidents, err := incidentUsecase.GetIncidentsByOperation(operationId, "", "", "desc")
@@ -414,8 +448,8 @@ func AddOperationSummary(operationId uint, summary map[string]interface{}, user 
 	if err := db.Preload(clause.Associations).First(&operation, operationId).Error; err != nil {
 		return model.Operations{}, exception.HandleDBError(err)
 	}
-	if operation.GideonId != 0 && operation.GideonId != user.ID && !userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) {
-		return model.Operations{}, fmt.Errorf("only the Gideon assigned to this operation (or an admin) can update its summary")
+	if err := authorizeOperationAccess(operation, user); err != nil {
+		return model.Operations{}, err
 	}
 	operation.EventSummary = summary
 	if err := db.Save(&operation).Error; err != nil {
