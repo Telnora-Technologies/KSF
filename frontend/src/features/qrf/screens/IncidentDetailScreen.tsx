@@ -13,6 +13,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, router } from 'expo-router';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system';
 import {
   useGetQRFAssignedIncidentsQuery,
   useGetClosedTodayIncidentsQuery,
@@ -21,6 +23,7 @@ import {
   useMarkOnSceneMutation,
   useCloseIncidentMutation,
   useAddIncidentNoteMutation,
+  useAttachIncidentMediaMutation,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import { Incident, QRFStatus, ResolutionType } from '../../../types';
@@ -45,6 +48,7 @@ const QRFIncidentDetailScreen = () => {
   const [markOnScene, { isLoading: onScening }] = useMarkOnSceneMutation();
   const [closeIncident, { isLoading: closing }] = useCloseIncidentMutation();
   const [addNote, { isLoading: addingNote }] = useAddIncidentNoteMutation();
+  const [attachMedia, { isLoading: attachingMedia }] = useAttachIncidentMediaMutation();
 
   const incident = incidents?.find(i => i.id === incidentId)
     ?? closedToday?.find(c => c.incident.id === incidentId)?.incident;
@@ -146,6 +150,38 @@ const QRFIncidentDetailScreen = () => {
       setNoteText('');
     } catch (error) {
       Alert.alert('Error', 'Failed to add note');
+    }
+  };
+
+  const attachFromPicker = async (mediaType: 'image' | 'video') => {
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission Required', 'Camera access is needed to capture evidence.');
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: mediaType === 'video' ? ['videos'] : ['images'],
+      quality: 0.8,
+      base64: mediaType === 'image',
+    });
+    if (result.canceled || !result.assets[0]) return;
+
+    const asset = result.assets[0];
+    let mediaBase64: string;
+    if (mediaType === 'image' && asset.base64) {
+      mediaBase64 = `data:image/jpeg;base64,${asset.base64}`;
+    } else {
+      // Video capture doesn't support the base64 option, so read the file
+      // from its local URI instead.
+      const fileBase64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.Base64 });
+      mediaBase64 = `data:video/mp4;base64,${fileBase64}`;
+    }
+
+    try {
+      await attachMedia({ incidentId, mediaBase64, mediaType }).unwrap();
+      Alert.alert('Success', 'Evidence attached');
+    } catch (error) {
+      Alert.alert('Error', 'Failed to attach media');
     }
   };
 
@@ -318,8 +354,37 @@ const QRFIncidentDetailScreen = () => {
           </View>
         )}
 
+        {incident.media_urls && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Evidence</Text>
+            <Text style={styles.notesText}>{incident.media_urls.split(',').length} file(s) attached</Text>
+          </View>
+        )}
+
         {!isClosed && (
           <>
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Attach Evidence</Text>
+              <View style={styles.buttonGrid}>
+                <TouchableOpacity
+                  style={[styles.workflowButton, { backgroundColor: '#3B82F6' }]}
+                  onPress={() => attachFromPicker('image')}
+                  disabled={attachingMedia}
+                >
+                  {attachingMedia ? <ActivityIndicator color="#fff" /> : <Ionicons name="camera" size={20} color="#fff" />}
+                  <Text style={styles.buttonLabel}>Photo</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.workflowButton, { backgroundColor: '#8B5CF6' }]}
+                  onPress={() => attachFromPicker('video')}
+                  disabled={attachingMedia}
+                >
+                  {attachingMedia ? <ActivityIndicator color="#fff" /> : <Ionicons name="videocam" size={20} color="#fff" />}
+                  <Text style={styles.buttonLabel}>Video</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
             <View style={styles.workflowSection}>
               <Text style={styles.sectionTitle}>Workflow Actions</Text>
               <View style={styles.buttonGrid}>
