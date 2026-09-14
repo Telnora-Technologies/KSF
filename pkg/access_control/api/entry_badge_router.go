@@ -7,25 +7,40 @@ import (
 
 // Router registers access control routes
 func Router(router *mux.Router) {
-	// Read routes: any authenticated user may look up badges/passes/vehicles.
-	readRoute := router.PathPrefix("/api/v1/access_control").Subrouter()
-	readRoute.Use(req.AuthMiddleware)
+	// Overview reads: the top-level lists only. Previously reachable by any
+	// authenticated user of any role; now Access Control's own tier, plus
+	// Admin/Gideon (org-wide by design everywhere else in the app) and
+	// Surveillance/Monitoring (their whole operational purpose is org-wide
+	// oversight — surveillance's dashboard already has a real, working
+	// dependency on the badge list). Crowd Control, Traffic Unit, and Quick
+	// Response have no demonstrated need for this data and are excluded.
+	overviewRoute := router.PathPrefix("/api/v1/access_control").Subrouter()
+	overviewRoute.Use(req.AuthMiddlewareAdminOrGideonOrAccessControlOrMonitoring)
+	overviewRoute.HandleFunc("/badges", GetAllEntryBadges).Methods("GET")
+	overviewRoute.HandleFunc("/vip-passes", GetAllVIPPasses).Methods("GET")
+	overviewRoute.HandleFunc("/vip-members", GetAllVipMembers).Methods("GET")
+	overviewRoute.HandleFunc("/vip-vehicles", GetAllVIPVehicles).Methods("GET")
 
-	readRoute.HandleFunc("/badges", GetAllEntryBadges).Methods("GET")
+	// Sensitive reads: individual lookups, activity/visit history, and
+	// anything else that exposes a specific person's detail rather than a
+	// summary list. Was reachable by any of the 10 roles — a Crowd Control
+	// officer could pull a VIP member's full visit history or org-wide
+	// badge scan logs with zero connection to their own role's domain.
+	// Access Control's own tier only, plus Admin/Gideon.
+	readRoute := router.PathPrefix("/api/v1/access_control").Subrouter()
+	readRoute.Use(req.AuthMiddlewareAdminOrGideonOrAccessControl)
+
 	readRoute.HandleFunc("/badges/{id:[0-9]+}", GetEntryBadgeByID).Methods("GET")
 	readRoute.HandleFunc("/badges/badge-number/{badge_number}", GetEntryBadgeByBadgeNumber).Methods("GET")
 	readRoute.HandleFunc("/badges/expired", GetExpiredBadges).Methods("GET")
 	readRoute.HandleFunc("/badges/activities", GetRecentBadgeActivities).Methods("GET")
 	readRoute.HandleFunc("/badges/{id:[0-9]+}/activities", GetBadgeActivitiesByBadgeID).Methods("GET")
-	readRoute.HandleFunc("/vip-passes", GetAllVIPPasses).Methods("GET")
 	readRoute.HandleFunc("/vip-passes/{id:[0-9]+}", GetVIPPassByID).Methods("GET")
 	readRoute.HandleFunc("/vip-passes/pass-number/{pass_number}", GetVIPPassByPassNumber).Methods("GET")
 	readRoute.HandleFunc("/vip-passes/expired", GetExpiredVIPPasses).Methods("GET")
 	readRoute.HandleFunc("/vip-passes/active", GetVIPPassesByAccessLevel).Methods("GET")
-	readRoute.HandleFunc("/vip-members", GetAllVipMembers).Methods("GET")
 	readRoute.HandleFunc("/vip-members/{id:[0-9]+}", GetVipMemberByID).Methods("GET")
 	readRoute.HandleFunc("/vip-members/{id:[0-9]+}/visits", GetVipVisitHistory).Methods("GET")
-	readRoute.HandleFunc("/vip-vehicles", GetAllVIPVehicles).Methods("GET")
 	readRoute.HandleFunc("/vip-vehicles/search", SearchVIPVehicles).Methods("GET")
 	readRoute.HandleFunc("/vip-vehicles/on-premises", GetVehiclesOnPremises).Methods("GET")
 	readRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}", GetVIPVehicleByID).Methods("GET")
