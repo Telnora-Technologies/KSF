@@ -683,16 +683,11 @@ func EscalateIncidentToAdmin(incidentID uint, escalatedBy userModel.Users) (mode
 	if escalatedBy.ID == incident.CreatorId {
 		return model.Incident{}, fmt.Errorf("you cannot escalate your own report — your unit head must escalate it")
 	}
-	isAuthorized := userUsecase.CallerHasRole(escalatedBy, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(escalatedBy, userModel.ROLE_GIDEON)
-	if !isAuthorized {
-		isHead, headErr := unitsUsecase.IsUserMemberOfUnitsHeadedBy(escalatedBy.ID, incident.CreatorId)
-		if headErr != nil {
-			return model.Incident{}, headErr
-		}
-		isAuthorized = isHead
-	}
-	if !isAuthorized {
-		return model.Incident{}, fmt.Errorf("only admin, gideon, or the reporter's unit head can escalate this incident")
+	// Same Admin/Gideon-bypass-else-unit-head-scope rule as everywhere else
+	// in the app — reuses the shared helper instead of re-inlining it a
+	// third time (this and EscalateIncidentToQRF used to each hand-roll it).
+	if err := userUsecase.AuthorizeActingOnUser(escalatedBy, incident.CreatorId); err != nil {
+		return model.Incident{}, err
 	}
 
 	incident.Severity = "critical"
@@ -762,16 +757,8 @@ func EscalateIncidentToQRF(incidentID uint, escalatedBy userModel.Users) (model.
 	if escalatedBy.ID == incident.CreatorId {
 		return model.Incident{}, fmt.Errorf("you cannot escalate your own report — your unit head must escalate it")
 	}
-	isAuthorized := userUsecase.CallerHasRole(escalatedBy, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(escalatedBy, userModel.ROLE_GIDEON)
-	if !isAuthorized {
-		isHead, headErr := unitsUsecase.IsUserMemberOfUnitsHeadedBy(escalatedBy.ID, incident.CreatorId)
-		if headErr != nil {
-			return model.Incident{}, headErr
-		}
-		isAuthorized = isHead
-	}
-	if !isAuthorized {
-		return model.Incident{}, fmt.Errorf("only the reporter's unit head, admin, or gideon can escalate this incident to QRF")
+	if err := userUsecase.AuthorizeActingOnUser(escalatedBy, incident.CreatorId); err != nil {
+		return model.Incident{}, err
 	}
 	if incident.EscalatedToQRF {
 		return model.Incident{}, fmt.Errorf("incident already escalated to QRF")

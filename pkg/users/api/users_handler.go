@@ -204,9 +204,13 @@ func AddOrUpdateUserLocation(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetAllUsersLocationsHandler(w http.ResponseWriter, r *http.Request) {
-	users, err := usecase.GetAllUsersLocations()
+	users, err := usecase.GetAllUsersLocations(req.GetLoggedInUser(r))
 	if err != nil {
-		req.SendErrorResponse(w, err.Error(), http.StatusInternalServerError)
+		status := http.StatusInternalServerError
+		if errors.Is(err, usecase.ErrForbidden) {
+			status = http.StatusForbidden
+		}
+		req.SendErrorResponse(w, err.Error(), status)
 		return
 	}
 	req.SendSuccessResponse(w, true, users, "Users locations retrieved successfully", http.StatusOK)
