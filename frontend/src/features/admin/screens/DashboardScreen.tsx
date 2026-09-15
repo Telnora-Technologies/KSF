@@ -23,16 +23,16 @@ import { ActionRow } from '../../shared/components/ActionRow'; // I'll create th
 const AdminDashboardScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const { token, user } = useSelector((state: RootState) => state.auth);
-  
+  const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
+
   const { data: stats, isLoading: loadingStats } = useGetDashboardStatsQuery(undefined, {
-    skip: !token
+    skip: !isAuthenticated
   });
   const { data: userCounts } = useGetUserCountsQuery(undefined, {
-    skip: !token
+    skip: !isAuthenticated
   });
   const { data: units = [] } = useGetUnitsQuery(undefined, {
-    skip: !token
+    skip: !isAuthenticated
   });
   const { data: broadcastsData } = useGetBroadcastsQuery();
   const { data: lockdownData } = useGetLockdownStatusQuery();

@@ -68,7 +68,7 @@ const OperationsScreen = () => {
   const [editZoneId, setEditZoneId] = useState<number | null>(null);
   const [editStatus, setEditStatus] = useState<'active' | 'pending'>('active');
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const { token, user } = useSelector((state: RootState) => state.auth);
+  const { user } = useSelector((state: RootState) => state.auth);
   
   const { data: units } = useGetUnitsQuery();
   const { data: incidents } = useGetIncidentsQuery();

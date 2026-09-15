@@ -134,7 +134,7 @@ const LoginScreen = () => {
       }
       
       // Lockdown check passed, now we can safely dispatch loginSuccess
-      dispatch(loginSuccess(response));
+      dispatch(loginSuccess({ ...response, remember: rememberMe }));
       
       // If PIN not set up, go to PIN setup, otherwise go to role selector
       if (pinEnabled !== 'true' || !hasPin) {
