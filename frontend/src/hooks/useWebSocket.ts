@@ -236,6 +236,11 @@ export function useWebSocket({
     return () => clearInterval(interval);
   }, [isConnected]);
 
+  // Callers should invoke this when switching to a different conversation —
+  // newMessages otherwise keeps accumulating across reconnects and would
+  // leak a previous conversation's live messages into the next one.
+  const clearMessages = useCallback(() => setNewMessages([]), []);
+
   return {
     isConnected,
     newMessages,
@@ -243,6 +248,7 @@ export function useWebSocket({
     onlineUsers,
     sendMessage,
     sendTypingIndicator,
+    clearMessages,
     disconnect,
   };
 }

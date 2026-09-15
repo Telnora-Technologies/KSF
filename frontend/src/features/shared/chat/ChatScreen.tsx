@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -30,6 +30,8 @@ import {
   useSendChatMessageMutation,
 } from '../../../state/features/apiSlice';
 import { ChatConversation, ChatParticipant } from '../../../types';
+import { useWebSocket } from '../../../hooks/useWebSocket';
+import apiClient, { getStoredAuthToken } from '../../../api';
 
 const GROUP_CHAT_ROLES = new Set(['admin', 'gideon', 'unit_head']);
 
@@ -87,6 +89,27 @@ export default function ChatScreen() {
   const [groupName, setGroupName] = useState('');
   const [selectedUsers, setSelectedUsers] = useState<number[]>([]);
   const [pendingConversation, setPendingConversation] = useState<ChatConversation | null>(null);
+  const [wsToken, setWsToken] = useState<string | undefined>(undefined);
+
+  // The token lives in SecureStore, not Redux (see src/api/index.ts) — fetch
+  // it once for the websocket connection, which authenticates the same way
+  // every other request does (an Authorization header, attached in
+  // useWebSocket via the connection's own options).
+  useEffect(() => {
+    getStoredAuthToken().then(setWsToken);
+  }, []);
+
+  const {
+    isConnected: isLiveConnected,
+    newMessages: liveMessages,
+    typingUsers: liveTypingUsers,
+    sendTypingIndicator,
+    clearMessages: clearLiveMessages,
+  } = useWebSocket({
+    conversationId: selectedConversationId,
+    token: wsToken,
+    baseUrl: apiClient.defaults.baseURL || '',
+  });
 
   const {
     data: conversations = [],
@@ -116,8 +139,33 @@ export default function ChatScreen() {
     refetch: refetchMessages,
   } = useGetChatMessagesQuery(selectedConversationId ?? 0, {
     skip: !selectedConversationId,
-    pollingInterval: selectedConversationId ? 10000 : 0, // Poll every 10 seconds when conversation selected
+    // The websocket delivers new messages live; REST polling only needs to
+    // run as a slower fallback while it's connected, and at the original
+    // faster interval when it isn't (e.g. still connecting, or the socket
+    // dropped and hasn't reconnected yet).
+    pollingInterval: !selectedConversationId ? 0 : isLiveConnected ? 30000 : 10000,
   });
+
+  // Merge REST history with live-delivered messages, de-duplicating by id —
+  // a message the current user just sent arrives back over the socket too.
+  const combinedMessages = useMemo(() => {
+    const byId = new Map<number, any>();
+    for (const m of messages) byId.set(m.id, m);
+    for (const m of liveMessages) {
+      if (m.conversation_id === selectedConversationId) byId.set(m.id, m);
+    }
+    return Array.from(byId.values()).sort(
+      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
+  }, [messages, liveMessages, selectedConversationId]);
+
+  // Live messages accumulate across reconnects (see useWebSocket) — clear
+  // them whenever the selected conversation changes so switching chats
+  // doesn't leak a previous conversation's live messages into the next one.
+  useEffect(() => {
+    clearLiveMessages();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedConversationId]);
 
   const [createDirectChat, { isLoading: creatingDirect }] = useCreateDirectChatMutation();
   const [createGroupChat, { isLoading: creatingGroup }] = useCreateGroupChatMutation();
@@ -239,6 +287,15 @@ export default function ChatScreen() {
     }
   };
 
+  const typingStopTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const handleComposerChange = (text: string) => {
+    setComposerText(text);
+    if (!selectedConversationId || !isLiveConnected) return;
+    sendTypingIndicator(true);
+    if (typingStopTimeout.current) clearTimeout(typingStopTimeout.current);
+    typingStopTimeout.current = setTimeout(() => sendTypingIndicator(false), 3000);
+  };
+
   const handleSendMessage = async () => {
     if (!selectedConversationId || !composerText.trim()) {
       return;
@@ -246,6 +303,8 @@ export default function ChatScreen() {
 
     const message = composerText.trim();
     setComposerText('');
+    if (typingStopTimeout.current) clearTimeout(typingStopTimeout.current);
+    if (isLiveConnected) sendTypingIndicator(false);
 
     try {
       // Send via HTTP
@@ -468,6 +527,15 @@ export default function ChatScreen() {
 
   const totalUnread = conversations.reduce((total, conversation) => total + conversation.unread_count, 0);
 
+  // Plain computation, not useMemo — this runs after the early returns
+  // above, and hooks can't be called conditionally.
+  const typingNames = !selectedConversation || liveTypingUsers.size === 0
+    ? ''
+    : selectedConversation.members
+        .filter((member) => member.id !== currentUserId && liveTypingUsers.has(member.id))
+        .map((member) => member.name.split(' ')[0])
+        .join(', ');
+
   return (
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView
@@ -485,7 +553,9 @@ export default function ChatScreen() {
                   {getConversationTitle(selectedConversation, currentUserId)}
                 </Text>
                 <Text style={styles.chatMeta} numberOfLines={1}>
-                  {selectedConversation.type === 'group'
+                  {typingNames
+                    ? `${typingNames} typing…`
+                    : selectedConversation.type === 'group'
                     ? `${selectedConversation.members.length} members`
                     : selectedConversation.members.find((member) => member.id !== currentUserId)?.user_name || 'Direct chat'}
                 </Text>
@@ -493,7 +563,7 @@ export default function ChatScreen() {
             </View>
 
             <FlatList
-              data={messages}
+              data={combinedMessages}
               keyExtractor={(item) => item.id.toString()}
               renderItem={renderMessageItem}
               contentContainerStyle={styles.messagesList}
@@ -520,7 +590,7 @@ export default function ChatScreen() {
             <View style={styles.composer}>
               <TextInput
                 value={composerText}
-                onChangeText={setComposerText}
+                onChangeText={handleComposerChange}
                 placeholder="Type a message"
                 placeholderTextColor={theme.colors.textSecondary}
                 style={styles.composerInput}
