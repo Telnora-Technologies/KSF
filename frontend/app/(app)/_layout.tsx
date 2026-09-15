@@ -399,7 +399,6 @@ export default function AppLayout() {
     transportVehicleDetail: { title: 'Vehicle', icon: 'bus-outline' },
     transportOperationsLog: { title: 'Operations Log', icon: 'document-text-outline' },
     transportShiftRoster: { title: 'Shifts', icon: 'calendar-outline' },
-    geofencing: { title: 'Geofencing', icon: 'location-outline' },
     manageZones: { title: 'Operational Zones', icon: 'map-outline' },
     emergencyPush: { title: 'Emergency Alerts', icon: 'alert-circle-outline' },
     unitHeadAssignment: { title: 'Unit Head Assignment', icon: 'person-add-outline' },

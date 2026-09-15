@@ -94,12 +94,6 @@ import {
   FulfillVehicleRequestPayload,
   AssignConductorPayload,
   ConductorReportPayload,
-  GeofenceZone,
-  CreateGeofencePayload,
-  UpdateGeofencePayload,
-  GeofenceAlert,
-  UserGeofenceStatus,
-  CheckGeofencePayload,
   ChatParticipant,
   ChatConversation,
   ChatMessage,
@@ -648,9 +642,6 @@ export const apiSlice = createApi({
     'ReturnTransport',
     'TransportDashboard',
     'Badge',
-    'GeofenceZone',
-    'GeofenceAlert',
-    'UserGeofenceStatus',
     'Performance',
     'LostPassRequest',
     'VipVehicle',
@@ -3161,119 +3152,6 @@ export const apiSlice = createApi({
       providesTags: [{ type: 'VehicleAssignment', id: 'MY_CONDUCTOR' }],
     }),
 
-    // GEOFENCING ---
-    createGeofenceZone: builder.mutation<GeofenceZone, CreateGeofencePayload>({
-      query: (payload) => ({
-        url: 'geofencing/zones',
-        method: 'POST',
-        data: payload,
-      }),
-      transformResponse: (response: { data: any }) => response.data,
-      invalidatesTags: [{ type: 'GeofenceZone', id: 'LIST' }],
-    }),
-
-    getGeofenceZones: builder.query<GeofenceZone[], void>({
-      query: () => 'geofencing/zones',
-      transformResponse: (response: { data: GeofenceZone[] }) => response.data || [],
-      providesTags: (result) =>
-        result
-          ? [...result.map(({ id }) => ({ type: 'GeofenceZone' as const, id })), { type: 'GeofenceZone', id: 'LIST' }]
-          : [{ type: 'GeofenceZone', id: 'LIST' }],
-    }),
-
-    getActiveGeofenceZones: builder.query<GeofenceZone[], void>({
-      query: () => 'geofencing/zones/active',
-      transformResponse: (response: { data: GeofenceZone[] }) => response.data || [],
-      providesTags: (result) =>
-        result
-          ? [...result.map(({ id }) => ({ type: 'GeofenceZone' as const, id })), { type: 'GeofenceZone', id: 'ACTIVE_LIST' }]
-          : [{ type: 'GeofenceZone', id: 'ACTIVE_LIST' }],
-    }),
-
-    getGeofenceZoneById: builder.query<GeofenceZone, number>({
-      query: (id) => `geofencing/zones/${id}`,
-      transformResponse: (response: { data: any }) => response.data,
-      providesTags: (result, error, id) => [{ type: 'GeofenceZone', id }],
-    }),
-
-    updateGeofenceZone: builder.mutation<GeofenceZone, { id: number; payload: UpdateGeofencePayload }>({
-      query: ({ id, payload }) => ({
-        url: `geofencing/zones/${id}`,
-        method: 'PUT',
-        data: payload,
-      }),
-      transformResponse: (response: { data: any }) => response.data,
-      invalidatesTags: (result, error, { id }) => [
-        { type: 'GeofenceZone', id },
-        { type: 'GeofenceZone', id: 'LIST' },
-        { type: 'GeofenceZone', id: 'ACTIVE_LIST' },
-      ],
-    }),
-
-    deleteGeofenceZone: builder.mutation<void, number>({
-      query: (id) => ({
-        url: `geofencing/zones/${id}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: [{ type: 'GeofenceZone', id: 'LIST' }, { type: 'GeofenceZone', id: 'ACTIVE_LIST' }],
-    }),
-
-    checkUserLocation: builder.mutation<GeofenceZone[], CheckGeofencePayload>({
-      query: (payload) => ({
-        url: 'geofencing/check',
-        method: 'POST',
-        data: payload,
-      }),
-      transformResponse: (response: { data: GeofenceZone[] }) => response.data || [],
-    }),
-
-    checkAndTriggerAlerts: builder.mutation<void, { user_id: number; latitude: number; longitude: number }>({
-      query: (payload) => ({
-        url: 'geofencing/check-alerts',
-        method: 'POST',
-        data: payload,
-      }),
-      invalidatesTags: [{ type: 'GeofenceAlert', id: 'LIST' }],
-    }),
-
-    getGeofenceAlertsByZone: builder.query<GeofenceAlert[], number>({
-      query: (geofenceId) => `geofencing/alerts/geofence/${geofenceId}`,
-      transformResponse: (response: { data: GeofenceAlert[] }) => response.data || [],
-      providesTags: (result, error, geofenceId) => [{ type: 'GeofenceAlert', id: `ZONE_${geofenceId}` }],
-    }),
-
-    getGeofenceAlertsByUser: builder.query<GeofenceAlert[], number>({
-      query: (userId) => `geofencing/alerts/user/${userId}`,
-      transformResponse: (response: { data: GeofenceAlert[] }) => response.data || [],
-      providesTags: (result, error, userId) => [{ type: 'GeofenceAlert', id: `USER_${userId}` }],
-    }),
-
-    getUnacknowledgedGeofenceAlerts: builder.query<GeofenceAlert[], void>({
-      query: () => 'geofencing/alerts/unacknowledged',
-      transformResponse: (response: { data: GeofenceAlert[] }) => response.data || [],
-      providesTags: [{ type: 'GeofenceAlert', id: 'UNACKNOWLEDGED' }],
-    }),
-
-    acknowledgeGeofenceAlert: builder.mutation<void, number>({
-      query: (alertId) => ({
-        url: `geofencing/alerts/${alertId}/acknowledge`,
-        method: 'PUT',
-      }),
-      invalidatesTags: [{ type: 'GeofenceAlert', id: 'UNACKNOWLEDGED' }, { type: 'GeofenceAlert', id: 'LIST' }],
-    }),
-
-    getUsersInGeofence: builder.query<UserGeofenceStatus[], number>({
-      query: (geofenceId) => `geofencing/zones/${geofenceId}/users`,
-      transformResponse: (response: { data: UserGeofenceStatus[] }) => response.data || [],
-      providesTags: (result, error, geofenceId) => [{ type: 'UserGeofenceStatus', id: `ZONE_${geofenceId}` }],
-    }),
-
-    getUserStatusesByGeofence: builder.query<UserGeofenceStatus[], number>({
-      query: (geofenceId) => `geofencing/zones/${geofenceId}/statuses`,
-      transformResponse: (response: { data: UserGeofenceStatus[] }) => response.data || [],
-      providesTags: (result, error, geofenceId) => [{ type: 'UserGeofenceStatus', id: `STATUSES_${geofenceId}` }],
-    }),
-
     // Performance Endpoints
     getMemberPerformance: builder.query<PerformanceMember, number>({
       query: (memberId) => `performance/members/${memberId}`,
@@ -3738,21 +3616,6 @@ export const {
   useCheckInVipMemberMutation,
   useCheckOutVipMemberMutation,
   useGetVipVisitHistoryQuery,
-  // Geofencing
-  useCreateGeofenceZoneMutation,
-  useGetGeofenceZonesQuery,
-  useGetActiveGeofenceZonesQuery,
-  useGetGeofenceZoneByIdQuery,
-  useUpdateGeofenceZoneMutation,
-  useDeleteGeofenceZoneMutation,
-  useCheckUserLocationMutation,
-  useCheckAndTriggerAlertsMutation,
-  useGetGeofenceAlertsByZoneQuery,
-  useGetGeofenceAlertsByUserQuery,
-  useGetUnacknowledgedGeofenceAlertsQuery,
-  useAcknowledgeGeofenceAlertMutation,
-  useGetUsersInGeofenceQuery,
-  useGetUserStatusesByGeofenceQuery,
   // Performance
   useGetMemberPerformanceQuery,
   useGetUnitPerformanceQuery,

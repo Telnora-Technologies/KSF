@@ -13,7 +13,7 @@ import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
-import { useGetUsersLocationsQuery, useGetUserInfoQuery, useGetGeofenceZonesQuery, useGetUnacknowledgedGeofenceAlertsQuery, useAcknowledgeGeofenceAlertMutation } from '../../../state/features/apiSlice';
+import { useGetUsersLocationsQuery, useGetUserInfoQuery } from '../../../state/features/apiSlice';
 import * as Location from 'expo-location';
 
 // Shared Components
@@ -32,19 +32,6 @@ const TrackingScreen = () => {
 
   const { data: usersData, isLoading: loading } = useGetUsersLocationsQuery(undefined, { pollingInterval: 10000 });
   const { data: userInfo } = useGetUserInfoQuery();
-  const { data: geofenceZones } = useGetGeofenceZonesQuery();
-  const { data: alerts } = useGetUnacknowledgedGeofenceAlertsQuery(undefined, { pollingInterval: 10000 });
-  const [acknowledgeGeofenceAlert, { isLoading: isAcknowledging }] = useAcknowledgeGeofenceAlertMutation();
-
-  const handleNotify = async () => {
-    if (!alerts || alerts.length === 0) return;
-    try {
-      await acknowledgeGeofenceAlert(alerts[0].id).unwrap();
-      Alert.alert('Acknowledged', 'This perimeter breach has been acknowledged and the unit notified.');
-    } catch (error) {
-      Alert.alert('Error', 'Failed to acknowledge alert. Please try again.');
-    }
-  };
 
   const [currentLocation, setCurrentLocation] = useState<{ latitude: number, longitude: number } | null>(null);
 
@@ -66,11 +53,10 @@ const TrackingScreen = () => {
       .map((u) => {
         const lastUpdate = new Date(u.current_location!.updated_at).getTime();
         const diff = (new Date().getTime() - lastUpdate) / (1000 * 60);
-        let status = diff > 15 ? 'Idle' : 'Active';
-        if (alerts?.some(a => a.user_id === Number(u.id))) status = 'Alert';
+        const status = diff > 15 ? 'Idle' : 'Active';
         return { ...u, status, lastSeen: diff < 1 ? 'Just now' : `${Math.floor(diff)}m ago` };
       });
-  }, [usersData, alerts]);
+  }, [usersData]);
 
   const initialRegion = useMemo(() => {
     if (currentLocation) return { ...currentLocation, latitudeDelta: 0.01, longitudeDelta: 0.01 };
@@ -97,26 +83,6 @@ const TrackingScreen = () => {
         </MapView>
       </View>
 
-      <DashboardSection title="Geofence Status">
-        {alerts && alerts.length > 0 ? (
-            <View style={styles.alertBox}>
-                <Ionicons name="warning" size={24} color="#FFFFFF" />
-                <View style={{ flex: 1 }}>
-                    <Text style={styles.alertTitle}>{alerts.length} Perimeter Breaches</Text>
-                    <Text style={styles.alertText}>{alerts[0].user?.firstname} {alerts[0].event_type} {alerts[0].geofence?.name}</Text>
-                </View>
-                <TouchableOpacity style={styles.notifyBtn} onPress={handleNotify} disabled={isAcknowledging}>
-                    <Text style={styles.notifyText}>{isAcknowledging ? '...' : 'NOTIFY'}</Text>
-                </TouchableOpacity>
-            </View>
-        ) : (
-            <View style={[styles.safeBox, { backgroundColor: theme.isDark ? 'rgba(16, 185, 129, 0.1)' : '#ECFDF5', borderColor: theme.colors.success }]}>
-                <Ionicons name="checkmark-circle" size={24} color={theme.colors.success} />
-                <Text style={[styles.safeText, { color: theme.isDark ? theme.colors.success : '#065F46' }]}>All units within assigned sectors</Text>
-            </View>
-        )}
-      </DashboardSection>
-
       <DashboardSection title="Active Personnel">
         {loading ? <ActivityIndicator color={theme.colors.primary} /> : 
          teamMembers.slice(0, 5).map(m => (
@@ -137,7 +103,6 @@ const TrackingScreen = () => {
             { icon: "reload", iconColor: "#3B82F6", title: "History", subtitle: "Replay path", href: "#", onPress: () => Alert.alert('Not Available Yet', 'Location history playback is not built yet — only current positions are tracked.') },
             { icon: "download", iconColor: "#10B981", title: "Export", subtitle: "CSV data", href: "#", onPress: () => Alert.alert('Not Available Yet', 'Data export is not built yet.') },
             { icon: "megaphone", iconColor: "#EF4444", title: "Alert Unit", subtitle: "Broadcast", href: "/(app)/broadcast" },
-            { icon: "settings", iconColor: "#6B7280", title: "Setup", subtitle: "Geofences", href: "/(app)/geofencing" },
         ]} />
       </DashboardSection>
 
@@ -152,13 +117,6 @@ const createStyles = (theme: any) => StyleSheet.create({
   mapCard: { height: 300, marginHorizontal: 20, borderRadius: 16, overflow: 'hidden', borderWidth: 1, marginBottom: 20 },
   map: { ...StyleSheet.absoluteFillObject },
   markerAvatar: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: '#FFFFFF' },
-  alertBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#EF4444', padding: 16, borderRadius: 12, gap: 12 },
-  alertTitle: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
-  alertText: { color: '#FFFFFF', fontSize: 12, opacity: 0.9 },
-  notifyBtn: { backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
-  notifyText: { color: '#FFFFFF', fontWeight: '800', fontSize: 11 },
-  safeBox: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 12, gap: 10, borderWidth: 1 },
-  safeText: { fontWeight: '700', fontSize: 13 },
   memberRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1 },
   avatar: { width: 44, height: 44, borderRadius: 22, marginRight: 12 },
   memberInfo: { flex: 1 },

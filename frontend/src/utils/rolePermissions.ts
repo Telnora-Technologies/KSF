@@ -27,13 +27,12 @@ export interface RolePermissions {
     vipView: boolean;
     vehicleControl: boolean;
     vehicleTracking: boolean;
-    
+
     cameraFeeds: boolean;
     surveillance: boolean;
     facialRecognition: boolean;
     scannerIdVerify: boolean;
-    
-    geofencing: boolean;
+
     zoneControl: boolean;
     
     liveGPS: boolean;
@@ -89,14 +88,14 @@ export interface RolePermissions {
 
 export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
-  // ADMIN - System authority. Keeps everything except CCTV, geofencing restrictions, facial recognition
+  // ADMIN - System authority. Keeps everything except CCTV, facial recognition
   // ═══════════════════════════════════════════════════
   admin: {
     allowedScreens: [
       'dashboard', 'users', 'operations', 'tracking', 'map', 'broadcast', 'reports',
       'addUser', 'addOperation', 'incidentHistory', 'operationHistory', 'operationRoster', 'eventSummary', 'addVip', 'assignGideon',
       'operationControl', 'operationReports', 'operationTemplates', 'specialRoles',
-      'geofencing', 'rule_engine/index', 'rule_engine/logs', 'verificationLogs', 'onboardingWizard',
+      'rule_engine/index', 'rule_engine/logs', 'verificationLogs', 'onboardingWizard',
       'exportData', 'exportPersonnel', 'exportIncidents',
       'shiftScheduler', 'team', 'status', 'badgePass',
       'vehicles', 'liveVehicleEntry', 'notifications', 'analytics', 'settings',
@@ -120,7 +119,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       viewAssignedIncidents: true,
       vipManagement: true, vipView: true, vehicleControl: true, vehicleTracking: true,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      geofencing: false, zoneControl: true,
+      zoneControl: true,
       liveGPS: true, gpsTrackOthers: true, gpsTrackSelf: true,
       broadcastSend: true, broadcastReceive: true,
       communication: true, commandChannel: true, qrfChannel: true, unitChat: false,
@@ -154,7 +153,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       viewAssignedIncidents: true,
       vipManagement: false, vipView: true, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      geofencing: false, zoneControl: false,
+      zoneControl: false,
       liveGPS: true, gpsTrackOthers: true, gpsTrackSelf: true,
       broadcastSend: true, broadcastReceive: true,
       communication: true, commandChannel: true, qrfChannel: true, unitChat: false,
@@ -187,7 +186,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       viewAssignedIncidents: true,
       vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      geofencing: false, zoneControl: false,
+      zoneControl: false,
       liveGPS: true, gpsTrackOthers: true, gpsTrackSelf: true,
       broadcastSend: true, broadcastReceive: true,
       communication: true, commandChannel: false, qrfChannel: false, unitChat: false,
@@ -219,7 +218,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       viewAssignedIncidents: false,
       vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      geofencing: false, zoneControl: false,
+      zoneControl: false,
       liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
       broadcastSend: false, broadcastReceive: true,
       communication: true, commandChannel: false, qrfChannel: false, unitChat: false,
@@ -251,7 +250,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       viewAssignedIncidents: false,
       vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      geofencing: false, zoneControl: false,
+      zoneControl: false,
       liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
       broadcastSend: true, broadcastReceive: true,
       communication: true, commandChannel: true, qrfChannel: true, unitChat: false,
@@ -284,7 +283,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       viewAssignedIncidents: false,
       vipManagement: true, vipView: true, vehicleControl: true, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      geofencing: false, zoneControl: false,
+      zoneControl: false,
       liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
       broadcastSend: false, broadcastReceive: true,
       communication: true, commandChannel: true, qrfChannel: true, unitChat: false,
@@ -317,7 +316,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       viewAssignedIncidents: true,
       vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      geofencing: false, zoneControl: false,
+      zoneControl: false,
       liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
       broadcastSend: false, broadcastReceive: true,
       communication: true, commandChannel: true, qrfChannel: true, unitChat: false,
@@ -349,7 +348,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       viewAssignedIncidents: false,
       vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      geofencing: false, zoneControl: false,
+      zoneControl: false,
       liveGPS: false, gpsTrackOthers: false, gpsTrackSelf: false,
       broadcastSend: false, broadcastReceive: true,
       communication: true, commandChannel: false, qrfChannel: false, unitChat: false,
@@ -382,7 +381,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       viewAssignedIncidents: false,
       vipManagement: true, vipView: false, vehicleControl: true, vehicleTracking: true,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      geofencing: false, zoneControl: false,
+      zoneControl: false,
       liveGPS: false, gpsTrackOthers: false, gpsTrackSelf: false,
       broadcastSend: false, broadcastReceive: true,
       communication: true, commandChannel: false, qrfChannel: false, unitChat: false,
@@ -417,7 +416,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       viewAssignedIncidents: false,
       vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      geofencing: false, zoneControl: false,
+      zoneControl: false,
       liveGPS: false, gpsTrackOthers: false, gpsTrackSelf: false,
       broadcastSend: false, broadcastReceive: true,
       communication: true, commandChannel: false, qrfChannel: false, unitChat: false,
@@ -448,7 +447,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       viewAssignedIncidents: false,
       vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      geofencing: false, zoneControl: false,
+      zoneControl: false,
       liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
       broadcastSend: false, broadcastReceive: true,
       communication: true, commandChannel: false, qrfChannel: false, unitChat: false,
@@ -479,7 +478,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       viewAssignedIncidents: false,
       vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      geofencing: false, zoneControl: false,
+      zoneControl: false,
       liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
       broadcastSend: false, broadcastReceive: true,
       communication: true, commandChannel: false, qrfChannel: false, unitChat: false,
@@ -506,7 +505,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       viewAssignedIncidents: false,
       vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      geofencing: false, zoneControl: false,
+      zoneControl: false,
       liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
       broadcastSend: false, broadcastReceive: true,
       communication: true, commandChannel: false, qrfChannel: false, unitChat: false,
@@ -537,7 +536,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       viewAssignedIncidents: false,
       vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      geofencing: false, zoneControl: false,
+      zoneControl: false,
       liveGPS: true, gpsTrackOthers: true, gpsTrackSelf: true,
       broadcastSend: true, broadcastReceive: true,
       communication: true, commandChannel: false, qrfChannel: false, unitChat: false,

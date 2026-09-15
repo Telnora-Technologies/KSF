@@ -210,10 +210,7 @@ export default function UnitDeploymentScreen() {
                 <Ionicons name="map-outline" size={36} color={theme.colors.primary} />
               </View>
               <Text style={styles.emptyTitle}>No zones configured</Text>
-              <Text style={styles.emptySub}>Create operational zones in the geofencing settings first.</Text>
-              <TouchableOpacity style={styles.goBtn} onPress={() => router.push('/(app)/geofencing')} activeOpacity={0.8}>
-                <Text style={styles.goBtnText}>Go to Geofencing →</Text>
-              </TouchableOpacity>
+              <Text style={styles.emptySub}>No operational zones exist yet.</Text>
             </View>
           ) : (
             <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -389,12 +386,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   emptyTitle: { fontSize: 17, fontWeight: '700', color: theme.colors.text, marginBottom: 6 },
   emptySub: { fontSize: 13, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: 16 },
-  goBtn: {
-    paddingHorizontal: 20, paddingVertical: 11, borderRadius: 10,
-    backgroundColor: `${theme.colors.primary}15`,
-    borderWidth: 1, borderColor: `${theme.colors.primary}40`,
-  },
-  goBtnText: { fontSize: 13, fontWeight: '700', color: theme.colors.primary },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalSheet: {

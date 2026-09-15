@@ -278,7 +278,6 @@ const OperationsScreen = () => {
       </DashboardSection>
 
       <DashboardSection title="Safety & Systems">
-          <ActionRow icon="location" iconColor="#8B5CF6" title="Geofencing" subtitle="Perimeter management" href="/(app)/geofencing" />
           <ActionRow icon="megaphone" iconColor="#EF4444" title="Emergency Push" subtitle="Instant force-wide alert" href="/(app)/emergencyPush" />
           <ActionRow icon="lock-closed" iconColor="#6B7280" title="System Lockdown" subtitle="Global access control" href="/(app)/lockdown" />
       </DashboardSection>

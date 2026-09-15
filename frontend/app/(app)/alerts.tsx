@@ -7,24 +7,20 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   FlatList,
-  Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import {
   useGetBroadcastsQuery,
-  useGetUnacknowledgedGeofenceAlertsQuery,
   useGetEscalationsQuery,
-  useAcknowledgeGeofenceAlertMutation
 } from '../../src/state/features/apiSlice';
 
-type AlertType = 'all' | 'broadcasts' | 'geofence' | 'escalations';
+type AlertType = 'all' | 'broadcasts' | 'escalations';
 
 const Header = ({ activeTab, setActiveTab }: { activeTab: AlertType; setActiveTab: (tab: AlertType) => void }) => {
   const tabs: { key: AlertType; label: string }[] = [
     { key: 'all', label: 'All' },
     { key: 'broadcasts', label: 'Broadcasts' },
-    { key: 'geofence', label: 'Geofence' },
     { key: 'escalations', label: 'Escalations' },
   ];
 
@@ -95,55 +91,6 @@ const BroadcastAlertItem = ({ item }: { item: any }) => {
   );
 };
 
-const GeofenceAlertItem = ({ item, onAcknowledge }: { item: any; onAcknowledge: (id: number) => void }) => {
-  const getSeverityColor = (severity: string) => {
-    switch (severity?.toLowerCase()) {
-      case 'high': return '#EF4444';
-      case 'medium': return '#F59E0B';
-      case 'low': return '#22C55E';
-      default: return '#6B7280';
-    }
-  };
-
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    return `${diffDays}d ago`;
-  };
-
-  return (
-    <View style={[styles.alertItem, styles.geofenceAlert]}>
-      <View style={[styles.alertIcon, { backgroundColor: getSeverityColor(item.severity) + '20' }]}>
-        <Ionicons name="location" size={20} color={getSeverityColor(item.severity)} />
-      </View>
-      <View style={styles.alertContent}>
-        <View style={styles.alertHeader}>
-          <Text style={styles.alertTitle}>{item.alert_type || 'Geofence Alert'}</Text>
-          <View style={[styles.severityBadge, { backgroundColor: getSeverityColor(item.severity) + '20' }]}>
-            <Text style={[styles.severityText, { color: getSeverityColor(item.severity) }]}>
-              {item.severity || 'Medium'}
-            </Text>
-          </View>
-        </View>
-        <Text style={styles.alertMessage} numberOfLines={2}>{item.message || 'Geofence boundary breach detected'}</Text>
-        <Text style={styles.alertTime}>{formatTime(item.created_at)}</Text>
-      </View>
-      {!item.acknowledged && (
-        <TouchableOpacity style={styles.acknowledgeButton} onPress={() => onAcknowledge(item.id)}>
-          <Text style={styles.acknowledgeText}>ACK</Text>
-        </TouchableOpacity>
-      )}
-    </View>
-  );
-};
-
 const EscalationItem = ({ item }: { item: any }) => {
   const getPriorityColor = (priority: string) => {
     switch (priority?.toLowerCase()) {
@@ -193,20 +140,9 @@ const AlertsScreen = () => {
   const [activeTab, setActiveTab] = useState<AlertType>('all');
   
   const { data: broadcastsData, isLoading: isLoadingBroadcasts } = useGetBroadcastsQuery();
-  const { data: geofenceAlerts, isLoading: isLoadingGeofence } = useGetUnacknowledgedGeofenceAlertsQuery();
   const { data: escalationsData, isLoading: isLoadingEscalations } = useGetEscalationsQuery();
-  const [acknowledgeAlert] = useAcknowledgeGeofenceAlertMutation();
 
-  const isLoading = isLoadingBroadcasts || isLoadingGeofence || isLoadingEscalations;
-
-  const handleAcknowledge = async (alertId: number) => {
-    try {
-      await acknowledgeAlert(alertId).unwrap();
-      Alert.alert('Success', 'Alert acknowledged successfully');
-    } catch {
-      Alert.alert('Error', 'Failed to acknowledge alert');
-    }
-  };
+  const isLoading = isLoadingBroadcasts || isLoadingEscalations;
 
   const allAlerts = useMemo(() => {
     const alerts: any[] = [];
@@ -217,12 +153,6 @@ const AlertsScreen = () => {
       });
     }
 
-    if (geofenceAlerts) {
-      geofenceAlerts.forEach((alert: any) => {
-        alerts.push({ ...alert, alertType: 'geofence' });
-      });
-    }
-
     if (escalationsData) {
       escalationsData.forEach((esc: any) => {
         alerts.push({ ...esc, alertType: 'escalation' });
@@ -230,12 +160,11 @@ const AlertsScreen = () => {
     }
 
     return alerts.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  }, [broadcastsData, geofenceAlerts, escalationsData]);
+  }, [broadcastsData, escalationsData]);
 
   const filteredAlerts = useMemo(() => {
     if (activeTab === 'all') return allAlerts;
     if (activeTab === 'broadcasts') return allAlerts.filter(a => a.alertType === 'broadcast');
-    if (activeTab === 'geofence') return allAlerts.filter(a => a.alertType === 'geofence');
     if (activeTab === 'escalations') return allAlerts.filter(a => a.alertType === 'escalation');
     return allAlerts;
   }, [allAlerts, activeTab]);
@@ -243,9 +172,6 @@ const AlertsScreen = () => {
   const renderItem = ({ item }: { item: any }) => {
     if (item.alertType === 'broadcast') {
       return <BroadcastAlertItem item={item} />;
-    }
-    if (item.alertType === 'geofence') {
-      return <GeofenceAlertItem item={item} onAcknowledge={handleAcknowledge} />;
     }
     if (item.alertType === 'escalation') {
       return <EscalationItem item={item} />;
@@ -272,11 +198,6 @@ const AlertsScreen = () => {
         <View style={styles.statItem}>
           <Text style={styles.statValue}>{broadcastsData?.length || 0}</Text>
           <Text style={styles.statLabel}>Broadcasts</Text>
-        </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text style={styles.statValue}>{geofenceAlerts?.length || 0}</Text>
-          <Text style={styles.statLabel}>Geofence</Text>
         </View>
         <View style={styles.statDivider} />
         <View style={styles.statItem}>
@@ -341,7 +262,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     marginBottom: 12,
   },
-  geofenceAlert: { borderLeftWidth: 4, borderLeftColor: '#EF4444' },
   alertIcon: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
   alertContent: { flex: 1 },
   alertHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -350,14 +270,6 @@ const styles = StyleSheet.create({
   alertTime: { fontSize: 11, color: '#9CA3AF', marginTop: 6 },
   severityBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
   severityText: { fontSize: 10, fontWeight: '600' },
-  acknowledgeButton: {
-    backgroundColor: '#3B82F6',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-    marginLeft: 8,
-  },
-  acknowledgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
   emptyState: { alignItems: 'center', paddingVertical: 60 },
   emptyTitle: { fontSize: 18, fontWeight: '600', color: '#1F2937', marginTop: 16 },
   emptyText: { fontSize: 14, color: '#6B7280', marginTop: 4 },
