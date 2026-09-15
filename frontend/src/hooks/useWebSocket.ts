@@ -70,19 +70,32 @@ export function useWebSocket({
     if (!url || !token) return;
 
     try {
-      const ws = new WebSocket(url);
+      // The backend authenticates the websocket at the HTTP upgrade request
+      // itself (AuthMiddleware reads the Authorization header, same as every
+      // other endpoint) — there is no post-connect "auth" message on the
+      // server side to receive one. A plain `new WebSocket(url)` never sends
+      // an Authorization header at all (browsers forbid custom handshake
+      // headers entirely), so every connection was rejected with 401 before
+      // this ever reached the chat logic. React Native's WebSocket extends
+      // the standard constructor with a third `options.headers` argument
+      // specifically for cases like this.
+      // TypeScript's ambient WebSocket type is the browser's 2-argument
+      // signature; React Native's runtime accepts a third options argument
+      // that isn't reflected in that type, hence the cast.
+      const WebSocketCtor = WebSocket as unknown as new (
+        url: string,
+        protocols: undefined,
+        options: { headers: Record<string, string> }
+      ) => WebSocket;
+      const ws = new WebSocketCtor(url, undefined, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
       ws.onopen = () => {
         console.log('WebSocket connected');
         setIsConnected(true);
         reconnectAttempts.current = 0;
         reconnectDelay.current = 1000;
-
-        // Send auth token
-        ws.send(JSON.stringify({
-          type: 'auth',
-          token,
-        }));
       };
 
       ws.onmessage = (event) => {
