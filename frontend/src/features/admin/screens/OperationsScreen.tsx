@@ -47,9 +47,32 @@ const OperationsScreen = () => {
   const [deleteOperation] = useDeleteOperationMutation();
   const [archiveOperation, { isLoading: isArchiving }] = useArchiveOperationMutation();
 
+  // The browsable operations list below is now server-searched and
+  // server-paginated (same pattern as the Admin Users list) — it no longer
+  // depends on the full useGetOperationsQuery() result, which is kept above
+  // only to feed the "Live Ops"/"Total Ops" stat cards.
+  const OPS_PAGE_SIZE = 20;
   const [searchTerm, setSearchTerm] = useState('');
-  const { data: searchResults } = useSearchOperationsQuery({ name: searchTerm }, { skip: !searchTerm.trim() });
-  const displayedOperations = searchTerm.trim() ? (searchResults || []) : operations;
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
+  const [opsPage, setOpsPage] = useState(1);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearchTerm(searchTerm.trim()), 350);
+    return () => clearTimeout(t);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    setOpsPage(1);
+  }, [debouncedSearchTerm]);
+
+  const { data: searchResult, isFetching: isFetchingOps } = useSearchOperationsQuery({
+    name: debouncedSearchTerm || undefined,
+    page: opsPage,
+    limit: OPS_PAGE_SIZE,
+  });
+  const displayedOperations = searchResult?.operations || [];
+  const opsTotalCount = searchResult?.total || 0;
+  const opsTotalPages = Math.max(1, Math.ceil(opsTotalCount / OPS_PAGE_SIZE));
 
   const [selectedOp, setSelectedOp] = useState<Operation | null>(null);
   const [showViewModal, setShowViewModal] = useState(false);
@@ -190,7 +213,7 @@ const OperationsScreen = () => {
             value={searchTerm}
             onChangeText={setSearchTerm}
           />
-          {loading ? (
+          {isFetchingOps ? (
               <ActivityIndicator color={theme.colors.primary} />
           ) : displayedOperations.length > 0 ? (
               displayedOperations.map(op => (
@@ -223,7 +246,22 @@ const OperationsScreen = () => {
                   </View>
               ))
           ) : (
-              <Text style={styles.emptyText}>No operations found</Text>
+              <Text style={styles.emptyText}>
+                {debouncedSearchTerm ? `No operations match "${debouncedSearchTerm}"` : 'No operations found'}
+              </Text>
+          )}
+          {opsTotalCount > 0 && (
+              <View style={styles.pageRow}>
+                  <TouchableOpacity style={[styles.pageBtn, opsPage <= 1 && styles.pageBtnDisabled]} onPress={() => setOpsPage(p => Math.max(1, p - 1))} disabled={opsPage <= 1}>
+                      <Text style={{ color: theme.colors.text }}>Prev</Text>
+                  </TouchableOpacity>
+                  <Text style={{ color: theme.colors.textSecondary }}>
+                      {isFetchingOps ? 'Loading…' : `Page ${opsPage} of ${opsTotalPages}`}
+                  </Text>
+                  <TouchableOpacity style={[styles.pageBtn, opsPage >= opsTotalPages && styles.pageBtnDisabled]} onPress={() => setOpsPage(p => Math.min(opsTotalPages, p + 1))} disabled={opsPage >= opsTotalPages}>
+                      <Text style={{ color: theme.colors.text }}>Next</Text>
+                  </TouchableOpacity>
+              </View>
           )}
       </DashboardSection>
 
@@ -372,6 +410,9 @@ const createStyles = (theme: any) => StyleSheet.create({
   deleteActionBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: '#EF4444' },
   deleteActionText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
   emptyText: { textAlign: 'center', color: theme.colors.textSecondary, padding: 20 },
+  pageRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 },
+  pageBtn: { padding: 8 },
+  pageBtnDisabled: { opacity: 0.5 },
   modalWrap: { flex: 1, backgroundColor: theme.colors.background },
   modalHeader: { padding: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   modalTitle: { fontSize: 18, fontWeight: '800', color: theme.colors.text },

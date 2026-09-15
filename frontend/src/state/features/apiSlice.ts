@@ -1091,6 +1091,26 @@ export const apiSlice = createApi({
           : [{ type: 'Badge', id: 'LIST' }],
     }),
 
+    searchVipMembers: builder.query<{ members: VipMember[]; total: number }, { page?: number; limit?: number; search?: string } | void>({
+      query: (params) => {
+        const p = params || {};
+        const qs = new URLSearchParams();
+        if (p.page) qs.set('page', String(p.page));
+        if (p.limit) qs.set('limit', String(p.limit));
+        if (p.search) qs.set('search', p.search);
+        const query = qs.toString();
+        return `access_control/vip-members/search${query ? `?${query}` : ''}`;
+      },
+      transformResponse: (response: { data: { vip_members: VipMember[]; total: number } }) => ({
+        members: response.data?.vip_members || [],
+        total: response.data?.total || 0,
+      }),
+      providesTags: (result) =>
+        result
+          ? [...result.members.map(({ id }) => ({ type: 'Badge' as const, id })), { type: 'Badge', id: 'LIST' }]
+          : [{ type: 'Badge', id: 'LIST' }],
+    }),
+
     updateVipMember: builder.mutation<VipMember, { id: number; payload: Partial<CreateVipMemberPayload> }>({
       query: ({ id, payload }) => ({
         url: `access_control/vip-members/${id}`,
@@ -1332,17 +1352,19 @@ export const apiSlice = createApi({
       ],
     }),
 
-    searchOperations: builder.query<Operation[], { name?: string; venue?: string; status?: string }>({
+    searchOperations: builder.query<{ operations: Operation[]; total: number }, { name?: string; venue?: string; status?: string; page?: number; limit?: number }>({
       query: (params) => {
         const q = new URLSearchParams();
         if (params.name) q.append('name', params.name);
         if (params.venue) q.append('venue', params.venue);
         if (params.status) q.append('status', params.status);
+        if (params.page) q.append('page', String(params.page));
+        if (params.limit) q.append('limit', String(params.limit));
         return `operations/search?${q.toString()}`;
       },
-      transformResponse: (response: { data: any[] }) => {
-        const apiOperations = response.data || [];
-        return apiOperations.map(
+      transformResponse: (response: { data: { operations: any[]; total: number } }) => {
+        const apiOperations = response.data?.operations || [];
+        const operations = apiOperations.map(
           (op: any): Operation => ({
             id: op.id.toString(),
             title: op.title || op.name,
@@ -1363,6 +1385,7 @@ export const apiSlice = createApi({
             event_summary: op.event_summary || null,
           })
         );
+        return { operations, total: response.data?.total || 0 };
       },
       providesTags: [{ type: 'Operation', id: 'LIST' }],
     }),
@@ -1613,6 +1636,22 @@ export const apiSlice = createApi({
       transformResponse: (response: { data: Workforce[] }) => response.data || [],
       providesTags: ['Workforce'],
     }),
+    searchWorkforce: builder.query<{ workforce: Workforce[]; total: number }, { page?: number; limit?: number; search?: string } | void>({
+      query: (params) => {
+        const p = params || {};
+        const qs = new URLSearchParams();
+        if (p.page) qs.set('page', String(p.page));
+        if (p.limit) qs.set('limit', String(p.limit));
+        if (p.search) qs.set('search', p.search);
+        const query = qs.toString();
+        return `workforce/search${query ? `?${query}` : ''}`;
+      },
+      transformResponse: (response: { data: { workforce: Workforce[]; total: number } }) => ({
+        workforce: response.data?.workforce || [],
+        total: response.data?.total || 0,
+      }),
+      providesTags: ['Workforce'],
+    }),
     createWorkforce: builder.mutation<Workforce, NewWorkforcePayload>({
       query: (newWorkforce) => ({
         url: 'workforce',
@@ -1639,6 +1678,22 @@ export const apiSlice = createApi({
     getDepartments: builder.query<Department[], void>({
       query: () => 'workforce/department',
       transformResponse: (response: { data: Department[] }) => response.data || [],
+      providesTags: ['Department'],
+    }),
+    searchDepartments: builder.query<{ departments: Department[]; total: number }, { page?: number; limit?: number; search?: string } | void>({
+      query: (params) => {
+        const p = params || {};
+        const qs = new URLSearchParams();
+        if (p.page) qs.set('page', String(p.page));
+        if (p.limit) qs.set('limit', String(p.limit));
+        if (p.search) qs.set('search', p.search);
+        const query = qs.toString();
+        return `workforce/department/search${query ? `?${query}` : ''}`;
+      },
+      transformResponse: (response: { data: { departments: Department[]; total: number } }) => ({
+        departments: response.data?.departments || [],
+        total: response.data?.total || 0,
+      }),
       providesTags: ['Department'],
     }),
     createDepartment: builder.mutation<Department, NewDepartmentPayload>({
@@ -1681,6 +1736,22 @@ export const apiSlice = createApi({
     getOrganizations: builder.query<Organization[], void>({
       query: () => 'workforce/organization',
       transformResponse: (response: { data: Organization[] }) => response.data || [],
+      providesTags: ['Organization'],
+    }),
+    searchOrganizations: builder.query<{ organizations: Organization[]; total: number }, { page?: number; limit?: number; search?: string } | void>({
+      query: (params) => {
+        const p = params || {};
+        const qs = new URLSearchParams();
+        if (p.page) qs.set('page', String(p.page));
+        if (p.limit) qs.set('limit', String(p.limit));
+        if (p.search) qs.set('search', p.search);
+        const query = qs.toString();
+        return `workforce/organization/search${query ? `?${query}` : ''}`;
+      },
+      transformResponse: (response: { data: { organizations: Organization[]; total: number } }) => ({
+        organizations: response.data?.organizations || [],
+        total: response.data?.total || 0,
+      }),
       providesTags: ['Organization'],
     }),
     createOrganization: builder.mutation<Organization, NewOrganizationPayload>({
@@ -3475,15 +3546,18 @@ export const {
   useDeleteSubUnitMutation,
   useAttachSubUnitToUserMutation,
   useGetWorkforceQuery,
+  useSearchWorkforceQuery,
   useCreateWorkforceMutation,
   useDeleteWorkforceMutation,
   useRevokeWorkforceIdMutation,
   useGetDepartmentsQuery,
+  useSearchDepartmentsQuery,
   useCreateDepartmentMutation,
   useGetRegionsQuery,
   useCreateRegionMutation,
   useUpdateRegionMutation,
   useGetOrganizationsQuery,
+  useSearchOrganizationsQuery,
   useCreateOrganizationMutation,
   useGetIdSlotsQuery,
   useGetIdSlotHistoryQuery,
@@ -3656,6 +3730,7 @@ export const {
   useDeleteVipPassMutation,
   useCreateVipMemberMutation,
   useGetVipMembersQuery,
+  useSearchVipMembersQuery,
   useUpdateVipMemberMutation,
   useDeleteVipMemberMutation,
   useFlagVipMemberMutation,

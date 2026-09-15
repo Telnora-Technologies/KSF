@@ -108,6 +108,42 @@ func GetAllOrganizations(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, work, "organizations retrieved successfully", http.StatusOK)
 }
 
+func SearchWorkforce(w http.ResponseWriter, r *http.Request) {
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	search := r.URL.Query().Get("search")
+	work, total, err := usecase.SearchWorkforce(page, limit, search)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, map[string]interface{}{"workforce": work, "total": total}, "workforce retrieved successfully", http.StatusOK)
+}
+
+func SearchDepartments(w http.ResponseWriter, r *http.Request) {
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	search := r.URL.Query().Get("search")
+	depts, total, err := usecase.SearchDepartments(page, limit, search)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, map[string]interface{}{"departments": depts, "total": total}, "departments retrieved successfully", http.StatusOK)
+}
+
+func SearchOrganizations(w http.ResponseWriter, r *http.Request) {
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	search := r.URL.Query().Get("search")
+	orgs, total, err := usecase.SearchOrganizations(page, limit, search)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, map[string]interface{}{"organizations": orgs, "total": total}, "organizations retrieved successfully", http.StatusOK)
+}
+
 func UpdateWorkforce(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	idStr := vars["id"]

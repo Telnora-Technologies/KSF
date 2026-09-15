@@ -292,12 +292,15 @@ func SearchOperations(w http.ResponseWriter, r *http.Request) {
 		to = &t
 	}
 
-	operations, err := usecase.SearchOperations(name, venue, status, from, to, zoneId)
+	page, _ := strconv.Atoi(query.Get("page"))
+	limit, _ := strconv.Atoi(query.Get("limit"))
+
+	operations, total, err := usecase.SearchOperations(name, venue, status, from, to, zoneId, page, limit)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	req.SendSuccessResponse(w, true, operations, "Operations retrieved successfully", http.StatusOK)
+	req.SendSuccessResponse(w, true, map[string]interface{}{"operations": operations, "total": total}, "Operations retrieved successfully", http.StatusOK)
 }
 
 // GetOperationIncidents returns every report submitted during an operation,

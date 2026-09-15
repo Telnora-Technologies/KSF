@@ -129,6 +129,93 @@ func GetAllOrganization() []workforceModel.Organization {
 	return orgs
 }
 
+// clampPage/clampLimit mirror the Users search reference (admin_usecase.go
+// SearchUsers): page defaults to 1, limit defaults to 25 and is capped at 100.
+func clampPage(page int) int {
+	if page <= 0 {
+		return 1
+	}
+	return page
+}
+
+func clampLimit(limit int) int {
+	if limit <= 0 || limit > 100 {
+		return 25
+	}
+	return limit
+}
+
+// SearchWorkforce is the paginated, server-side-searched counterpart to
+// GetAllWorkforce — same additive pattern as SearchUsers, added alongside
+// the existing unpaginated endpoint rather than changing it.
+func SearchWorkforce(page, limit int, search string) ([]workforceModel.Workforce, int64, error) {
+	db := database.GetDB()
+	page = clampPage(page)
+	limit = clampLimit(limit)
+
+	query := db.Model(&workforceModel.Workforce{})
+	if search != "" {
+		query = query.Where("label LIKE ?", "%"+search+"%")
+	}
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	var work []workforceModel.Workforce
+	err := query.Preload("Department").Preload("Location").Preload("User").
+		Order("created_at DESC").Limit(limit).Offset((page - 1) * limit).Find(&work).Error
+	return work, total, err
+}
+
+// SearchDepartments is the paginated, server-side-searched counterpart to
+// GetAllDept.
+func SearchDepartments(page, limit int, search string) ([]workforceModel.Departments, int64, error) {
+	db := database.GetDB()
+	page = clampPage(page)
+	limit = clampLimit(limit)
+
+	query := db.Model(&workforceModel.Departments{})
+	if search != "" {
+		like := "%" + search + "%"
+		query = query.Where("name LIKE ? OR expression LIKE ?", like, like)
+	}
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	var depts []workforceModel.Departments
+	err := query.Preload("Organization").Order("created_at DESC").
+		Limit(limit).Offset((page - 1) * limit).Find(&depts).Error
+	return depts, total, err
+}
+
+// SearchOrganizations is the paginated, server-side-searched counterpart to
+// GetAllOrganization.
+func SearchOrganizations(page, limit int, search string) ([]workforceModel.Organization, int64, error) {
+	db := database.GetDB()
+	page = clampPage(page)
+	limit = clampLimit(limit)
+
+	query := db.Model(&workforceModel.Organization{})
+	if search != "" {
+		like := "%" + search + "%"
+		query = query.Where("name LIKE ? OR code LIKE ?", like, like)
+	}
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	var orgs []workforceModel.Organization
+	err := query.Order("created_at DESC").Limit(limit).Offset((page - 1) * limit).Find(&orgs).Error
+	return orgs, total, err
+}
+
 // UpdateWorkforce intentionally has no editable fields. A Workforce record's
 // identity (User/Department/Location/Organization), its Label, and its
 // IsActive lifecycle state are never settable through a generic update:

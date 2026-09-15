@@ -50,6 +50,7 @@ func Router(router *mux.Router) {
 	vipReadRoute := router.PathPrefix("/api/v1/access_control").Subrouter()
 	vipReadRoute.Use(req.AuthMiddlewareAdminOrGideonOrAccessControl)
 	vipReadRoute.HandleFunc("/vip-members", GetAllVipMembers).Methods("GET")
+	vipReadRoute.HandleFunc("/vip-members/search", SearchVipMembers).Methods("GET")
 	vipReadRoute.HandleFunc("/vip-members/{id:[0-9]+}", GetVipMemberByID).Methods("GET")
 	vipReadRoute.HandleFunc("/vip-members/{id:[0-9]+}/visits", GetVipVisitHistory).Methods("GET")
 

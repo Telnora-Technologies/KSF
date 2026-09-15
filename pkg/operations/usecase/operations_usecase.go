@@ -292,9 +292,17 @@ func ArchiveOperation(operationId uint) (model.Operations, error) {
 }
 
 // SearchOperations filters operations by any combination of name, venue, status,
-// event-date range, and operational zone — only applied filters are used.
-func SearchOperations(name, venue, status string, from, to *time.Time, zoneId *uint) ([]model.Operations, error) {
-	db := database.GetDB().Preload(clause.Associations).Model(&model.Operations{})
+// event-date range, and operational zone — only applied filters are used —
+// then returns the requested page plus the total count of matching rows.
+func SearchOperations(name, venue, status string, from, to *time.Time, zoneId *uint, page, limit int) ([]model.Operations, int64, error) {
+	if page <= 0 {
+		page = 1
+	}
+	if limit <= 0 || limit > 100 {
+		limit = 25
+	}
+
+	db := database.GetDB().Model(&model.Operations{})
 
 	if name != "" {
 		db = db.Where("name LIKE ?", "%"+name+"%")
@@ -315,11 +323,18 @@ func SearchOperations(name, venue, status string, from, to *time.Time, zoneId *u
 		db = db.Where("event_date <= ?", to.Format("2006-01-02 15:04:05.000"))
 	}
 
-	var operations []model.Operations
-	if err := db.Find(&operations).Error; err != nil {
-		return nil, exception.HandleDBError(err)
+	var total int64
+	if err := db.Count(&total).Error; err != nil {
+		return nil, 0, exception.HandleDBError(err)
 	}
-	return operations, nil
+
+	var operations []model.Operations
+	err := db.Preload(clause.Associations).Order("created_at DESC").
+		Limit(limit).Offset((page - 1) * limit).Find(&operations).Error
+	if err != nil {
+		return nil, 0, exception.HandleDBError(err)
+	}
+	return operations, total, nil
 }
 
 // authorizeOperationAccess enforces that only the Gideon assigned to an

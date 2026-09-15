@@ -32,6 +32,18 @@ func GetAllVipMembers(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, members, "VIP members retrieved successfully", http.StatusOK)
 }
 
+func SearchVipMembers(w http.ResponseWriter, r *http.Request) {
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	search := r.URL.Query().Get("search")
+	members, total, err := usecase.SearchVipMembers(page, limit, search)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, map[string]interface{}{"vip_members": members, "total": total}, "VIP members retrieved successfully", http.StatusOK)
+}
+
 func GetVipMemberByID(w http.ResponseWriter, r *http.Request) {
 	idStr, err := req.GetRequestParams(r, "id")
 	if err != nil {

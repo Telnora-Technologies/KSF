@@ -1,22 +1,25 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
-  FlatList
+  FlatList,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import {
   useGetBroadcastsQuery,
-  useGetOrganizationsQuery,
   useGetRegionsQuery,
-  useGetDepartmentsQuery,
-  useGetWorkforceQuery
+  useSearchOrganizationsQuery,
+  useSearchDepartmentsQuery,
+  useSearchWorkforceQuery,
 } from '../../../state/features/apiSlice';
+
+const PAGE_SIZE = 20;
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -30,15 +33,60 @@ const ManageStructureScreen = () => {
     const [activeTab, setActiveTab] = useState('Organizations');
     const { data: broadcasts } = useGetBroadcastsQuery();
 
-    const { data: organizations, isLoading: loadingOrganizations } = useGetOrganizationsQuery(undefined, { skip: activeTab !== 'Organizations' });
+    // Organizations, Departments, and Members are searched and paginated
+    // server-side (same pattern as the Admin Users list). Locations stays on
+    // its existing full-fetch query — it renders as a parent/child tree, not
+    // a flat browsable list, and the reference-data hierarchy (countries →
+    // states → cities → operational regions) is bounded in size, so paging
+    // it would break the tree and buys nothing.
+    const [searchText, setSearchText] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [page, setPage] = useState(1);
+
+    useEffect(() => {
+        const t = setTimeout(() => setDebouncedSearch(searchText.trim()), 350);
+        return () => clearTimeout(t);
+    }, [searchText]);
+
+    useEffect(() => {
+        setPage(1);
+    }, [debouncedSearch, activeTab]);
+
     const { data: locations, isLoading: loadingLocations } = useGetRegionsQuery(undefined, { skip: activeTab !== 'Locations' });
-    const { data: departments, isLoading: loadingDepartments } = useGetDepartmentsQuery(undefined, { skip: activeTab !== 'Departments' });
-    const { data: workforce, isLoading: loadingWorkforce } = useGetWorkforceQuery(undefined, { skip: activeTab !== 'Members' });
+
+    const { data: orgResult, isLoading: loadingOrganizations, isFetching: fetchingOrganizations } = useSearchOrganizationsQuery(
+        { page, limit: PAGE_SIZE, search: debouncedSearch || undefined },
+        { skip: activeTab !== 'Organizations' }
+    );
+    const { data: deptResult, isLoading: loadingDepartments, isFetching: fetchingDepartments } = useSearchDepartmentsQuery(
+        { page, limit: PAGE_SIZE, search: debouncedSearch || undefined },
+        { skip: activeTab !== 'Departments' }
+    );
+    const { data: workforceResult, isLoading: loadingWorkforce, isFetching: fetchingWorkforce } = useSearchWorkforceQuery(
+        { page, limit: PAGE_SIZE, search: debouncedSearch || undefined },
+        { skip: activeTab !== 'Members' }
+    );
+
+    const organizations = orgResult?.organizations;
+    const departments = deptResult?.departments;
+    const workforce = workforceResult?.workforce;
+
+    const totalCount = activeTab === 'Organizations' ? (orgResult?.total || 0)
+        : activeTab === 'Departments' ? (deptResult?.total || 0)
+        : activeTab === 'Members' ? (workforceResult?.total || 0)
+        : 0;
+    const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+    const isFetchingPage = activeTab === 'Organizations' ? fetchingOrganizations
+        : activeTab === 'Departments' ? fetchingDepartments
+        : activeTab === 'Members' ? fetchingWorkforce
+        : false;
 
     const loading = activeTab === 'Organizations' ? loadingOrganizations
         : activeTab === 'Locations' ? loadingLocations
         : activeTab === 'Departments' ? loadingDepartments
         : loadingWorkforce;
+
+    const isSearchableTab = activeTab !== 'Locations';
 
     // Flatten COUNTRY -> STATE -> CITY -> OPERATIONAL_REGION into a
     // depth-first order with a `depth` on each row, so the flat FlatList
@@ -92,7 +140,7 @@ const ManageStructureScreen = () => {
 
             <View style={styles.tabBar}>
                 {['Organizations', 'Locations', 'Departments', 'Members'].map(tab => (
-                    <TouchableOpacity key={tab} style={[styles.tab, activeTab === tab && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }, { backgroundColor: activeTab === tab ? theme.colors.primary : theme.colors.card }]} onPress={() => setActiveTab(tab)}>
+                    <TouchableOpacity key={tab} style={[styles.tab, activeTab === tab && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }, { backgroundColor: activeTab === tab ? theme.colors.primary : theme.colors.card }]} onPress={() => { setActiveTab(tab); setSearchText(''); }}>
                         <Text style={[styles.tabText, activeTab === tab && { color: '#FFFFFF' }, { color: activeTab === tab ? '#FFFFFF' : theme.colors.textSecondary }]}>{tab}</Text>
                     </TouchableOpacity>
                 ))}
@@ -108,11 +156,37 @@ const ManageStructureScreen = () => {
                 </TouchableOpacity>
             </View>
 
+            {isSearchableTab && (
+                <View style={styles.searchSection}>
+                    <View style={[styles.searchBar, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
+                        <Ionicons name="search" size={18} color={theme.colors.textSecondary} />
+                        <TextInput
+                            style={[styles.searchInput, { color: theme.colors.text }]}
+                            placeholder={`Search ${activeTab.toLowerCase()}...`}
+                            placeholderTextColor={theme.colors.textSecondary}
+                            value={searchText}
+                            onChangeText={setSearchText}
+                            autoCapitalize="none"
+                        />
+                        {searchText.length > 0 && (
+                            <TouchableOpacity onPress={() => setSearchText('')}>
+                                <Ionicons name="close-circle" size={18} color={theme.colors.textSecondary} />
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                </View>
+            )}
+
             {loading ? <ActivityIndicator style={{ marginTop: 40 }} color={theme.colors.primary} /> :
                 <FlatList
                     data={displayData}
                     keyExtractor={(item, index) => index.toString()}
                     contentContainerStyle={styles.list}
+                    ListEmptyComponent={
+                        <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+                            {debouncedSearch ? `No ${activeTab.toLowerCase()} match "${debouncedSearch}"` : `No ${activeTab.toLowerCase()} found`}
+                        </Text>
+                    }
                     renderItem={({ item }: { item: any }) => (
                         <TouchableOpacity
                             style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border, marginLeft: activeTab === 'Locations' ? (item.depth || 0) * 20 : 0 }]}
@@ -143,6 +217,22 @@ const ManageStructureScreen = () => {
                     )}
                 />
             }
+
+            {isSearchableTab && totalCount > 0 && (
+                <View style={styles.pageRow}>
+                    <TouchableOpacity style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]} onPress={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}>
+                        <Ionicons name="chevron-back" size={16} color={theme.colors.text} />
+                        <Text style={{ color: theme.colors.text }}>Prev</Text>
+                    </TouchableOpacity>
+                    <Text style={{ color: theme.colors.textSecondary }}>
+                        {isFetchingPage ? 'Loading…' : `Page ${page} of ${totalPages}`}
+                    </Text>
+                    <TouchableOpacity style={[styles.pageBtn, page >= totalPages && styles.pageBtnDisabled]} onPress={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
+                        <Text style={{ color: theme.colors.text }}>Next</Text>
+                        <Ionicons name="chevron-forward" size={16} color={theme.colors.text} />
+                    </TouchableOpacity>
+                </View>
+            )}
         </ScreenContainer>
     );
 };
@@ -165,6 +255,13 @@ const styles = StyleSheet.create({
     itemInfo: { flex: 1 },
     itemTitle: { fontSize: 15, fontWeight: '700' },
     itemSub: { fontSize: 12, marginTop: 2 },
+    searchSection: { paddingHorizontal: 20, marginBottom: 12 },
+    searchBar: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
+    searchInput: { flex: 1, fontSize: 15, padding: 0 },
+    emptyText: { textAlign: 'center', fontSize: 14, marginTop: 40, fontStyle: 'italic' },
+    pageRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 20 },
+    pageBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 8 },
+    pageBtnDisabled: { opacity: 0.5 },
 });
 
 export default ManageStructureScreen;

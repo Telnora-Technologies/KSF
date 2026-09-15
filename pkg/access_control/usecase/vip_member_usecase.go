@@ -89,6 +89,39 @@ func attachPresence(members []acModel.VipMember) []acModel.VipMember {
 	return members
 }
 
+// SearchVipMembers is the paginated, server-side-searched counterpart to
+// GetAllVipMembers — added alongside the existing endpoint (same additive
+// pattern as SearchUsers) rather than changing it, since GetAllVipMembers'
+// response shape may still be relied on elsewhere.
+func SearchVipMembers(page, limit int, search string) ([]acModel.VipMember, int64, error) {
+	db := database.GetDB()
+	if page <= 0 {
+		page = 1
+	}
+	if limit <= 0 || limit > 100 {
+		limit = 25
+	}
+
+	query := db.Model(&acModel.VipMember{})
+	if search != "" {
+		like := "%" + search + "%"
+		query = query.Where("first_name LIKE ? OR last_name LIKE ? OR title LIKE ? OR contact LIKE ?", like, like, like, like)
+	}
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, exception.HandleDBError(err)
+	}
+
+	var members []acModel.VipMember
+	err := query.Preload("CreatedBy").Order("first_name ASC").
+		Limit(limit).Offset((page - 1) * limit).Find(&members).Error
+	if err != nil {
+		return nil, 0, exception.HandleDBError(err)
+	}
+	return attachPresence(members), total, nil
+}
+
 // GetAllVipMembers lists every VIP in the directory with their current
 // presence status attached.
 func GetAllVipMembers() ([]acModel.VipMember, error) {

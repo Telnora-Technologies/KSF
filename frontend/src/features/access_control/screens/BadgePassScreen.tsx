@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import {
   View,
   Text,
@@ -20,7 +20,7 @@ import { router } from 'expo-router'
 import * as ImagePicker from 'expo-image-picker'
 import {
   useCreateVipMemberMutation,
-  useGetVipMembersQuery,
+  useSearchVipMembersQuery,
   useUpdateVipMemberMutation,
   useDeleteVipMemberMutation,
   useFlagVipMemberMutation,
@@ -127,32 +127,51 @@ const BadgePassScreen = () => {
   const [unflagVipMember] = useUnflagVipMemberMutation()
   const [checkInVipMember, { isLoading: isCheckingIn }] = useCheckInVipMemberMutation()
   const [checkOutVipMember, { isLoading: isCheckingOut }] = useCheckOutVipMemberMutation()
-  const { data: vipMembers, isLoading: isLoadingMembers, refetch } = useGetVipMembersQuery()
 
   const isEditing = !!editingMember
 
+  // Search and pagination happen server-side (same pattern as the Admin
+  // Users list) — the directory is no longer downloaded in full just to be
+  // searched or paged through client-side.
+  const PAGE_SIZE = 20
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [presenceFilter, setPresenceFilter] = useState<'all' | 'present' | 'away'>('all')
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 350)
+    return () => clearTimeout(t)
+  }, [search])
+
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedSearch])
+
+  const { data: vipResult, isLoading: isLoadingMembers, isFetching: isFetchingMembers, refetch } = useSearchVipMembersQuery({
+    page,
+    limit: PAGE_SIZE,
+    search: debouncedSearch || undefined,
+  })
+  const vipMembers = vipResult?.members
+  const totalCount = vipResult?.total || 0
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+
+  // presenceFilter narrows only the current page's results — it's a view
+  // toggle over what's already on screen, not a new search field, so it
+  // stays client-side rather than becoming another server query param.
   const filteredMembers = useMemo(() => {
     const members = (vipMembers || []) as VipMember[]
-    const query = search.trim().toLowerCase()
-    const searched = query.length === 0
-      ? members
-      : members.filter((m) => {
-          const haystack = [m.first_name, m.last_name, m.title, m.contact].filter(Boolean).join(' ').toLowerCase()
-          return haystack.includes(query)
-        })
     const byPresence = presenceFilter === 'all'
-      ? searched
-      : searched.filter((m) => (presenceFilter === 'present' ? m.present : !m.present))
+      ? members
+      : members.filter((m) => (presenceFilter === 'present' ? m.present : !m.present))
     return [...byPresence].sort((a, b) => {
       if (a.present !== b.present) return a.present ? -1 : 1
       return a.first_name.localeCompare(b.first_name)
     })
-  }, [vipMembers, search, presenceFilter])
+  }, [vipMembers, presenceFilter])
 
-  const presentCount = (vipMembers || []).filter((m) => m.present).length
+  const presentOnPageCount = (vipMembers || []).filter((m: VipMember) => m.present).length
 
   const handleSaveVip = async () => {
     if (!vipFirstName.trim() || !vipLastName.trim()) {
@@ -331,7 +350,7 @@ const BadgePassScreen = () => {
     <>
       <View style={styles.presenceSummary}>
         <Ionicons name="people" size={18} color={theme.colors.success} />
-        <Text style={styles.presenceSummaryText}>{presentCount} on premises right now</Text>
+        <Text style={styles.presenceSummaryText}>{presentOnPageCount} on premises on this page</Text>
       </View>
 
       <View style={styles.searchSection}>
@@ -366,7 +385,9 @@ const BadgePassScreen = () => {
           ))}
         </View>
 
-        <Text style={styles.registryMeta}>{filteredMembers.length} VIP{filteredMembers.length !== 1 ? 's' : ''} found</Text>
+        <Text style={styles.registryMeta}>
+          {isFetchingMembers ? 'Loading…' : `${totalCount} VIP${totalCount !== 1 ? 's' : ''} found`}
+        </Text>
       </View>
 
       {isLoadingMembers ? (
@@ -376,8 +397,10 @@ const BadgePassScreen = () => {
       ) : filteredMembers.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Ionicons name="people-outline" size={64} color={theme.colors.textSecondary} />
-          <Text style={styles.emptyText}>No VIPs found</Text>
-          {canManageVip && <Text style={styles.emptySubtext}>Tap the + button to register a VIP</Text>}
+          <Text style={styles.emptyText}>
+            {debouncedSearch ? `No VIPs match "${debouncedSearch}"` : 'No VIPs found'}
+          </Text>
+          {canManageVip && !debouncedSearch && <Text style={styles.emptySubtext}>Tap the + button to register a VIP</Text>}
         </View>
       ) : (
         <ScrollView
@@ -462,6 +485,22 @@ const BadgePassScreen = () => {
             </View>
           ))}
         </ScrollView>
+      )}
+
+      {totalCount > 0 && (
+        <View style={styles.pageRow}>
+          <TouchableOpacity style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]} onPress={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>
+            <Ionicons name="chevron-back" size={16} color={theme.colors.text} />
+            <Text style={{ color: theme.colors.text }}>Prev</Text>
+          </TouchableOpacity>
+          <Text style={{ color: theme.colors.textSecondary }}>
+            {isFetchingMembers ? 'Loading…' : `Page ${page} of ${totalPages}`}
+          </Text>
+          <TouchableOpacity style={[styles.pageBtn, page >= totalPages && styles.pageBtnDisabled]} onPress={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
+            <Text style={{ color: theme.colors.text }}>Next</Text>
+            <Ionicons name="chevron-forward" size={16} color={theme.colors.text} />
+          </TouchableOpacity>
+        </View>
       )}
     </>
   )
@@ -575,6 +614,9 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   filterChipText: { color: theme.colors.textSecondary, fontWeight: '700', fontSize: 12 },
   filterChipTextSelected: { color: theme.colors.white },
   registryMeta: { color: theme.colors.textSecondary, fontSize: 12, marginBottom: 12, fontWeight: '600' },
+  pageRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16 },
+  pageBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 8 },
+  pageBtnDisabled: { opacity: 0.5 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 40 },
   emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingBottom: 100 },
   emptyText: { fontSize: 18, fontWeight: 'bold', color: theme.colors.text, marginTop: 16 },

@@ -15,6 +15,7 @@ func Router(router *mux.Router) {
 	baseRoute.Use(req.AuthMiddlewareAdmin)
 	baseRoute.HandleFunc("", GetAllWorkForce).Methods("GET")
 	baseRoute.HandleFunc("", CreateWorkForce).Methods("POST")
+	baseRoute.HandleFunc("/search", SearchWorkforce).Methods("GET")
 	baseRoute.HandleFunc("/{id}", UpdateWorkforce).Methods("PUT")
 	baseRoute.HandleFunc("/{id}", DeleteWorkforce).Methods("DELETE")
 	baseRoute.HandleFunc("/{id}/revoke", RevokeWorkforceId).Methods("POST")
@@ -22,6 +23,7 @@ func Router(router *mux.Router) {
 
 	baseRoute.HandleFunc("/department", GetAllDept).Methods("GET")
 	baseRoute.HandleFunc("/department", CreateDept).Methods("POST")
+	baseRoute.HandleFunc("/department/search", SearchDepartments).Methods("GET")
 	baseRoute.HandleFunc("/department/{id}", UpdateDepartment).Methods("PUT")
 
 	baseRoute.HandleFunc("/location", CreateLocation).Methods("POST")
@@ -30,6 +32,7 @@ func Router(router *mux.Router) {
 
 	baseRoute.HandleFunc("/organization", CreateOrganization).Methods("POST")
 	baseRoute.HandleFunc("/organization", GetAllOrganizations).Methods("GET")
+	baseRoute.HandleFunc("/organization/search", SearchOrganizations).Methods("GET")
 
 	baseRoute.HandleFunc("/id-slot", ListIdSlots).Methods("GET")
 	baseRoute.HandleFunc("/id-slot/{id}/history", GetIdSlotHistory).Methods("GET")
