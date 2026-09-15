@@ -8,7 +8,8 @@ import {
   ScrollView,
   TextInput,
   ActivityIndicator,
-  Alert
+  Alert,
+  Modal
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector, useDispatch } from 'react-redux';
@@ -126,6 +127,9 @@ const LostFoundScreen = () => {
 
   const { data: lostItems, isLoading, error } = useGetLostFoundItemsQuery();
   const [claimItem] = useClaimLostFoundItemMutation();
+  const [claimingItemId, setClaimingItemId] = useState<number | null>(null);
+  const [claimerName, setClaimerName] = useState('');
+  const [claimerPhone, setClaimerPhone] = useState('');
 
   const filteredItems = React.useMemo(() => {
     if (!lostItems) return [];
@@ -159,10 +163,14 @@ const LostFoundScreen = () => {
     return items;
   }, [lostItems, activeFilter, searchText]);
 
-  const handleClaimItem = async (itemId: number) => {
+  const handleClaimItem = async () => {
+    if (claimingItemId === null || !claimerName.trim() || !claimerPhone.trim()) return;
     try {
-      await claimItem(itemId).unwrap();
+      await claimItem({ id: claimingItemId, name: claimerName.trim(), phone: claimerPhone.trim() }).unwrap();
       Alert.alert('Success', 'Item marked as returned successfully');
+      setClaimingItemId(null);
+      setClaimerName('');
+      setClaimerPhone('');
     } catch (err) {
       Alert.alert('Error', 'Failed to update item status');
     }
@@ -275,13 +283,56 @@ const LostFoundScreen = () => {
                 key={item.id}
                 item={item}
                 onViewDetails={() => router.push({ pathname: '/(app)/lost_and_found/[id]', params: { id: item.id } } as any)}
-                onMarkReturned={() => handleClaimItem(item.id)}
+                onMarkReturned={() => setClaimingItemId(item.id)}
                 styles={styles}
               />
             ))
           )}
         </View>
       </ScrollView>
+
+      <Modal visible={claimingItemId !== null} transparent animationType="fade" onRequestClose={() => setClaimingItemId(null)}>
+        <View style={styles.claimModalOverlay}>
+          <View style={styles.claimModalCard}>
+            <Text style={styles.claimModalTitle}>Mark as Returned</Text>
+            <Text style={styles.claimModalSubtitle}>Who is claiming this item?</Text>
+            <TextInput
+              style={styles.claimModalInput}
+              placeholder="Claimant name"
+              placeholderTextColor="#9CA3AF"
+              value={claimerName}
+              onChangeText={setClaimerName}
+            />
+            <TextInput
+              style={styles.claimModalInput}
+              placeholder="Claimant phone"
+              placeholderTextColor="#9CA3AF"
+              value={claimerPhone}
+              onChangeText={setClaimerPhone}
+              keyboardType="phone-pad"
+            />
+            <View style={styles.claimModalActions}>
+              <TouchableOpacity
+                style={styles.claimModalCancel}
+                onPress={() => {
+                  setClaimingItemId(null);
+                  setClaimerName('');
+                  setClaimerPhone('');
+                }}
+              >
+                <Text style={styles.claimModalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.claimModalConfirm, (!claimerName.trim() || !claimerPhone.trim()) && { opacity: 0.5 }]}
+                disabled={!claimerName.trim() || !claimerPhone.trim()}
+                onPress={handleClaimItem}
+              >
+                <Text style={styles.claimModalConfirmText}>Confirm</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -572,6 +623,16 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     fontWeight: '600',
     color: '#DC3545',
   },
+  claimModalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  claimModalCard: { width: '100%', maxWidth: 420, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 20, gap: 10 },
+  claimModalTitle: { fontSize: 16, fontWeight: '700', color: '#1F2937' },
+  claimModalSubtitle: { fontSize: 13, color: '#6B7280', marginBottom: 4 },
+  claimModalInput: { borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, padding: 12, color: '#1F2937' },
+  claimModalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 8 },
+  claimModalCancel: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8 },
+  claimModalCancelText: { color: '#6B7280', fontWeight: '600', fontSize: 13 },
+  claimModalConfirm: { backgroundColor: '#2C3E50', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
+  claimModalConfirmText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
 });
 
 export default LostFoundScreen;

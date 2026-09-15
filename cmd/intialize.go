@@ -77,7 +77,7 @@ func InitializeLogger() {
 }
 
 // register middleare and default routing
-func RegisterMiddleware(router *mux.Router) *negroni.Negroni {
+func RegisterMiddleware(router *mux.Router) http.Handler {
 	n := negroni.Classic()
 	n.Use(sentrynegroni.New(sentrynegroni.Options{Repanic: true}))
 	n.Use(negroni.HandlerFunc(middleware.Secure().HandlerFuncWithNext))
@@ -87,15 +87,7 @@ func RegisterMiddleware(router *mux.Router) *negroni.Negroni {
 		// Adjust according to your needs.
 		return r.Method + " " + r.URL.Path
 	}))
-	// WebSockets require an http.Hijacker-capable ResponseWriter. Some middleware/instrumentation
-	// wrappers can break hijacking and cause Gorilla Upgrade() to return a 500.
-	n.UseHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if isWebSocketRequest(r) {
-			router.ServeHTTP(w, r)
-			return
-		}
-		otelWrappedRouter.ServeHTTP(w, r)
-	}))
+	n.UseHandler(otelWrappedRouter)
 	router.HandleFunc("/", func(writer http.ResponseWriter, request *http.Request) {
 		writer.Write([]byte("ksf service service is up and running..."))
 	})
@@ -104,7 +96,22 @@ func RegisterMiddleware(router *mux.Router) *negroni.Negroni {
 		writer.Write([]byte("Service is healthy"))
 	})
 
-	return n
+	// WebSockets require an http.Hijacker-capable ResponseWriter. This used
+	// to only bypass the OTel wrapper immediately before the router, but by
+	// then Sentry/Secure/negroni's own Logger middleware — all applied via
+	// n.Use() above — had already wrapped the ResponseWriter in a type that
+	// doesn't implement http.Hijacker, so gorilla/websocket's Upgrade()
+	// still failed with a 500 on every connection attempt. The bypass now
+	// wraps the entire chain instead of just the OTel layer, so a websocket
+	// upgrade reaches the router with the original, hijackable
+	// ResponseWriter untouched.
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isWebSocketRequest(r) {
+			router.ServeHTTP(w, r)
+			return
+		}
+		n.ServeHTTP(w, r)
+	})
 }
 
 func isWebSocketRequest(r *http.Request) bool {

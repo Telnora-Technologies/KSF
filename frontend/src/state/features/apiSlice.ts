@@ -2191,12 +2191,16 @@ export const apiSlice = createApi({
       providesTags: (result, error, id) => [{ type: 'LostFound', id }],
     }),
 
-    claimLostFoundItem: builder.mutation<any, number>({
-      query: (id) => ({
+    claimLostFoundItem: builder.mutation<any, { id: number; name: string; phone: string }>({
+      // The backend requires a claimant name and phone (both required) —
+      // sending no body at all, as this used to, fails every call with a
+      // raw "EOF" JSON-decode error.
+      query: ({ id, name, phone }) => ({
         url: `lost_and_found/${id}/claim`,
         method: 'POST',
+        body: { name, phone },
       }),
-      invalidatesTags: (result, error, id) => [{ type: 'LostFound', id }, { type: 'LostFound', id: 'LIST' }],
+      invalidatesTags: (result, error, { id }) => [{ type: 'LostFound', id }, { type: 'LostFound', id: 'LIST' }],
     }),
 
     // --- NEW Shift Endpoints ---
