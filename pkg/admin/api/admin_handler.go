@@ -50,6 +50,22 @@ func AdminGetAllUsers(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, users, "Users retrieved successfully", http.StatusOK)
 }
 
+// AdminSearchUsers is the paginated counterpart to AdminGetAllUsers — see
+// usecase.SearchUsers for why this is a separate endpoint rather than adding
+// params to the existing one.
+func AdminSearchUsers(w http.ResponseWriter, r *http.Request) {
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	search := r.URL.Query().Get("search")
+
+	users, total, err := usecase.SearchUsers(req.GetLoggedInUser(r), page, limit, search)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, map[string]interface{}{"users": users, "total": total}, "Users retrieved successfully", http.StatusOK)
+}
+
 func AdminCreateOtherUser(w http.ResponseWriter, r *http.Request) {
 	otherUser := userModel.OtherUsers{}
 	req.GetRequestBody(r, &otherUser)

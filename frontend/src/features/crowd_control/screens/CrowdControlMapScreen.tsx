@@ -13,7 +13,6 @@ import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import {
-    useGetZonesQuery,
     useGetIncidentsQuery,
     useGetUsersLocationsQuery,
     useGetUsersByUnitQuery,
@@ -30,9 +29,8 @@ const CrowdControlMapScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const { user } = useSelector((state: RootState) => state.auth);
-  const [selectedFilter, setSelectedFilter] = useState<'all' | 'incidents' | 'zones' | 'team'>('all');
-  
-  const { data: zonesData, isLoading: isLoadingZones, refetch: refetchZones } = useGetZonesQuery();
+  const [selectedFilter, setSelectedFilter] = useState<'all' | 'incidents' | 'team'>('all');
+
   const { data: incidentsData, isLoading: isLoadingIncidents, refetch: refetchIncidents } = useGetIncidentsQuery();
   const { data: unitUsers } = useGetUsersByUnitQuery(user?.unit?.id || 0);
   const { data: usersLocations } = useGetUsersLocationsQuery();
@@ -42,23 +40,6 @@ const CrowdControlMapScreen = () => {
     if (!incidentsData) return [];
     return incidentsData.filter(inc => inc.status !== 'Closed' && inc.report_type === 'crowd_control');
   }, [incidentsData]);
-
-  // Map zones with colors, using each zone's real coordinates — previously
-  // synthesized by offsetting the officer's own location, so the "zone"
-  // layer never reflected actual zone positions.
-  const mapZones = useMemo(() => {
-    if (!zonesData) return [];
-    const colors = ['#8B5CF6', '#3B82F6', '#10B981', '#F97316', '#EF4444'];
-    return zonesData
-      .filter(zone => zone.latitude && zone.longitude)
-      .map((zone, index) => ({
-        id: zone.id,
-        lat: zone.latitude,
-        lon: zone.longitude,
-        title: zone.name,
-        color: colors[index % colors.length],
-      }));
-  }, [zonesData]);
 
   // Team members with locations
   const teamOnMap = useMemo(() => {
@@ -108,14 +89,12 @@ const CrowdControlMapScreen = () => {
   };
 
   const handleRefresh = () => {
-    refetchZones();
     refetchIncidents();
   };
 
   const filters = [
     { key: 'all', label: 'All', icon: 'layers' },
     { key: 'incidents', label: 'Incidents', icon: 'warning' },
-    { key: 'zones', label: 'Zones', icon: 'location' },
     { key: 'team', label: 'Team', icon: 'people' },
   ] as const;
 
@@ -155,10 +134,6 @@ const CrowdControlMapScreen = () => {
           <Text style={styles.statLabel}>Active</Text>
         </View>
         <View style={styles.statItem}>
-          <Text style={styles.statValue}>{mapZones.length}</Text>
-          <Text style={styles.statLabel}>Zones</Text>
-        </View>
-        <View style={styles.statItem}>
           <Text style={styles.statValue}>{teamOnMap.length}</Text>
           <Text style={styles.statLabel}>On Map</Text>
         </View>
@@ -166,7 +141,7 @@ const CrowdControlMapScreen = () => {
 
       {/* Map */}
       <View style={styles.mapContainer}>
-        {(isLoadingZones || isLoadingIncidents) ? (
+        {isLoadingIncidents ? (
           <View style={styles.loadingOverlay}>
             <ActivityIndicator size="large" color={theme.colors.primary} />
             <Text style={styles.loadingText}>Loading map data...</Text>
@@ -178,16 +153,6 @@ const CrowdControlMapScreen = () => {
             initialRegion={initialRegion}
             mapType="hybrid"
           >
-            {/* Zone Markers */}
-            {(selectedFilter === 'all' || selectedFilter === 'zones') && mapZones.map(zone => (
-              <Marker
-                key={`zone-${zone.id}`}
-                coordinate={{ latitude: zone.lat, longitude: zone.lon }}
-                title={zone.title}
-                pinColor={zone.color}
-              />
-            ))}
-
             {/* Incident Markers */}
             {(selectedFilter === 'all' || selectedFilter === 'incidents') && incidentMarkers.map(inc => (
               <Marker
@@ -230,10 +195,6 @@ const CrowdControlMapScreen = () => {
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: '#3B82F6' }]} />
             <Text style={styles.legendText}>Team Member</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#8B5CF6' }]} />
-            <Text style={styles.legendText}>Zone Marker</Text>
           </View>
         </View>
       </DashboardSection>

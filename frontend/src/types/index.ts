@@ -1350,7 +1350,9 @@ export interface NewOperationPayload {
   name: string;
   venue: string;
   event_date: string;
-  operational_zone_id: number;
+  // Optional: APK 1's UI doesn't expose Zones. The field (and full Zone
+  // backend support) still exists for when it's reintroduced.
+  operational_zone_id?: number;
 }
 
 export interface UpdateOperationPayload extends Partial<NewOperationPayload> {

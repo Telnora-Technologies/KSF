@@ -7,16 +7,13 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
-  Modal,
-  FlatList
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { router } from 'expo-router';
-import { 
+import { router, useLocalSearchParams } from 'expo-router';
+import {
   useGetBroadcastsQuery,
-  useGetZonesQuery,
   useCreateOperationMutation
 } from '../../../state/features/apiSlice';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -30,33 +27,33 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 const AddOperationScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const [name, setName] = useState('');
-  const [venue, setVenue] = useState('');
+  const params = useLocalSearchParams<{ templateName?: string | string[]; templateVenue?: string | string[] }>();
+  const getStrParam = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v) || '';
+  const [name, setName] = useState(getStrParam(params.templateName));
+  const [venue, setVenue] = useState(getStrParam(params.templateVenue));
   const [eventDate, setEventDate] = useState<Date | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [operationalZoneId, setOperationalZoneId] = useState<number | null>(null);
-  const [selectedZoneName, setSelectedZoneName] = useState('');
-  const [showZoneModal, setShowZoneModal] = useState(false);
 
   const { user } = useSelector((state: RootState) => state.auth);
   const { data: broadcasts } = useGetBroadcastsQuery();
-  const { data: zones, isLoading: zonesLoading } = useGetZonesQuery();
   const [createOperation, { isLoading: isCreating }] = useCreateOperationMutation();
 
   const handleAddOperation = async () => {
-    if (!name || !venue || !eventDate || !operationalZoneId) return Alert.alert('Error', 'Please fill all fields.');
-    
+    if (!name || !venue || !eventDate) return Alert.alert('Error', 'Please fill all fields.');
+
     try {
-      await createOperation({ 
-        name, 
-        venue, 
-        event_date: eventDate.toISOString().split('T')[0], 
-        operational_zone_id: operationalZoneId 
+      // Zones are not part of the APK 1 operation workflow — operational_zone_id
+      // is intentionally omitted (the backend now accepts an operation with no
+      // zone; Zone support itself is unchanged and can be reintroduced later).
+      await createOperation({
+        name,
+        venue,
+        event_date: eventDate.toISOString().split('T')[0],
       }).unwrap();
       Alert.alert('Success', 'Operation activated.');
       router.back();
-    } catch (error) { 
-      Alert.alert('Error', (error as any)?.data?.message || (error as Error).message || 'Could not create operation'); 
+    } catch (error) {
+      Alert.alert('Error', (error as any)?.data?.message || (error as Error).message || 'Could not create operation');
     }
   };
 
@@ -67,11 +64,6 @@ const AddOperationScreen = () => {
       <DashboardSection title="Operation Details" containerStyle={{ marginTop: 8 }}>
         <Text style={styles.label}>Operation Title</Text>
         <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. VIP Security Summit" placeholderTextColor={theme.colors.textSecondary} />
-
-        <Text style={styles.label}>Assigned Zone</Text>
-        <TouchableOpacity style={styles.input} onPress={() => setShowZoneModal(true)}>
-            <Text style={{ color: selectedZoneName ? theme.colors.text : theme.colors.textSecondary }}>{selectedZoneName || 'Select Operational Area'}</Text>
-        </TouchableOpacity>
 
         <Text style={styles.label}>Primary Venue</Text>
         <TextInput style={styles.input} value={venue} onChangeText={setVenue} placeholder="e.g. Convention Center" placeholderTextColor={theme.colors.textSecondary} />
@@ -89,31 +81,6 @@ const AddOperationScreen = () => {
           </TouchableOpacity>
       </View>
 
-      <Modal visible={showZoneModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-                <Text style={styles.modalTitle}>Sector Selection</Text>
-                {zonesLoading ? <ActivityIndicator color={theme.colors.primary} /> :
-                    <FlatList
-                        data={zones}
-                        keyExtractor={z => z.id.toString()}
-                        renderItem={({ item }) => (
-                            <TouchableOpacity style={styles.zoneItem} onPress={() => { setOperationalZoneId(item.id); setSelectedZoneName(item.name); setShowZoneModal(false); }}>
-                                <Text style={styles.zoneName}>{item.name}</Text>
-                                <Text style={styles.zoneArea}>{item.zone}</Text>
-                            </TouchableOpacity>
-                        )}
-                    />
-                }
-                <TouchableOpacity style={styles.createZoneBtn} onPress={() => { setShowZoneModal(false); router.push('/(app)/manageZones'); }}>
-                  <Ionicons name="add-circle" size={18} color={theme.colors.primary} />
-                  <Text style={styles.createZoneBtnText}>Create New Zone</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.closeBtn} onPress={() => setShowZoneModal(false)}><Text style={styles.closeBtnText}>CANCEL</Text></TouchableOpacity>
-            </View>
-        </View>
-      </Modal>
-
       {showDatePicker && (
         <DateTimePicker value={eventDate ?? new Date()} mode="date" display="default" onChange={(e, d) => { setShowDatePicker(false); if (d) setEventDate(d); }} />
       )}
@@ -127,18 +94,6 @@ const createStyles = (theme: any) => StyleSheet.create({
   inputIcon: { marginLeft: 10 },
   submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.colors.primary, padding: 18, borderRadius: 16 },
   submitBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: theme.colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, height: '70%', padding: 24 },
-  modalTitle: { fontSize: 18, fontWeight: '800', marginBottom: 20, color: theme.colors.text },
-  zoneItem: { paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  zoneName: { fontSize: 16, fontWeight: '700', color: theme.colors.text },
-  zoneArea: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 4 },
-  createZoneBtn: { marginTop: 16, padding: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.primary, backgroundColor: theme.isDark ? 'rgba(59,130,246,0.1)' : '#EEF2FF' },
-  createZoneBtnText: { fontWeight: '800', color: theme.colors.primary, letterSpacing: 0.3 },
-  closeBtn: { marginTop: 20, padding: 16, alignItems: 'center', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6', borderRadius: 12 },
-  closeBtnText: { fontWeight: '700', color: theme.colors.textSecondary },
 });
-
-
 
 export default AddOperationScreen;

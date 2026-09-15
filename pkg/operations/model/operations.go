@@ -54,8 +54,13 @@ type Operations struct {
 	Venue             string            `gorm:"not null" bson:"venue" json:"venue"`
 	EventDate         string            `gorm:"not null" bson:"venue" json:"event_date"`
 	Status            string            `gorm:"type:enum('active','completed','archived','cancelled');default:active" json:"status"`
-	OperationalZone   *OperationalZones `gorm:"foreignKey:OperationalZoneId" bson:"operational_zone" json:"operational_zone"`
-	OperationalZoneId uint              `gorm:"not null" json:"operational_zone_id"`
+	// OperationalZoneId is nullable: APK 1's UI does not expose Zones, so an
+	// Operation must be able to exist without one. The Zone model, its CRUD
+	// endpoints, and this column are all kept intact — only the requirement
+	// that an operation have one was removed. Existing operations that
+	// already have a zone are unaffected either way.
+	OperationalZone   *OperationalZones `gorm:"foreignKey:OperationalZoneId" bson:"operational_zone" json:"operational_zone,omitempty"`
+	OperationalZoneId *uint             `json:"operational_zone_id,omitempty"`
 	Creator           *userModel.Users  `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
 	CreatorId         uint              `gorm:"not null" bson:"creator_id" json:"creator_id"`
 	//Gideon            *userModel.Users  `gorm:"foreignKey:GideonId" json:"gideon,omitempty"`
@@ -76,7 +81,6 @@ func (u *Operations) Validate() error {
 		validation.Field(&u.Name, validation.Required),
 		validation.Field(&u.Venue, validation.Required),
 		validation.Field(&u.EventDate, validation.Required),
-		validation.Field(&u.OperationalZoneId, validation.Required),
 		validation.Field(&u.Status, validation.In(
 			OperationStatusActive, OperationStatusCompleted, OperationStatusArchived, OperationStatusCancelled,
 		)),
@@ -103,9 +107,14 @@ func (u *OperationalZones) Validate() error {
 }
 
 func (u *Operations) BeforeCreate(tx *gorm.DB) (err error) {
-	//check that the unit id exists before creating the subunit
+	// A zone is optional now — only validate/attach one if the caller
+	// actually supplied an id. Nothing here runs at all for a zone-less
+	// operation, which is exactly what lets one be created without one.
+	if u.OperationalZoneId == nil {
+		return nil
+	}
 	var operations OperationalZones
-	if err := database.GetDB().Clauses(clause.Locking{Strength: "UPDATE"}).First(&operations, u.OperationalZoneId).Error; err != nil {
+	if err := database.GetDB().Clauses(clause.Locking{Strength: "UPDATE"}).First(&operations, *u.OperationalZoneId).Error; err != nil {
 		return fmt.Errorf("invalid operational zone id")
 	}
 	u.OperationalZone = &operations

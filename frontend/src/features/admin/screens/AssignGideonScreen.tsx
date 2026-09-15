@@ -10,7 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import {
     useGetUsersQuery,
     useGetOperationsQuery,
@@ -28,8 +28,11 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 const AssignGideonScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
+  const params = useLocalSearchParams<{ operationId?: string | string[]; operationTitle?: string | string[] }>();
+  const initialOperationId = (Array.isArray(params.operationId) ? params.operationId[0] : params.operationId) || null;
   const [selectedGideonId, setSelectedGideonId] = useState<string | null>(null);
-  const [selectedOperationId, setSelectedOperationId] = useState<string | null>(null);
+  const [selectedOperationId, setSelectedOperationId] = useState<string | null>(initialOperationId);
+  const lockOperation = initialOperationId !== null;
   const { user } = useSelector((state: RootState) => state.auth);
 
   const { data: usersData, isLoading: isLoadingUsers } = useGetUsersQuery();
@@ -48,7 +51,7 @@ const AssignGideonScreen = () => {
       await attachGideon({ operation_id: parseInt(selectedOperationId, 10), user_id: parseInt(selectedGideonId, 10) }).unwrap();
       Alert.alert('Success', 'Commander assigned.');
       router.back();
-    } catch (error) { Alert.alert('Error', 'Assignment failed'); }
+    } catch (error: any) { Alert.alert('Error', error?.data?.message || 'Assignment failed'); }
   };
 
   return (
@@ -68,7 +71,7 @@ const AssignGideonScreen = () => {
       <DashboardSection title="Operation Target">
         <Text style={styles.label}>Operational Command</Text>
         <View style={styles.pickerBox}>
-            <Picker selectedValue={selectedOperationId} onValueChange={setSelectedOperationId} mode="dropdown" dropdownIconColor={theme.colors.text} style={{ color: theme.colors.text, backgroundColor: theme.isDark ? '#2A2D32' : '#FFFFFF' }} itemStyle={{ color: theme.colors.text }}>
+            <Picker selectedValue={selectedOperationId} onValueChange={setSelectedOperationId} enabled={!lockOperation} mode="dropdown" dropdownIconColor={theme.colors.text} style={{ color: theme.colors.text, backgroundColor: theme.isDark ? '#2A2D32' : '#FFFFFF' }} itemStyle={{ color: theme.colors.text }}>
                 <Picker.Item label="-- Choose Operation --" value={null} color={theme.colors.text} />
                 {operationsData?.map(op => <Picker.Item key={op.id} label={op.title} value={op.id} color={theme.colors.text} />)}
             </Picker>

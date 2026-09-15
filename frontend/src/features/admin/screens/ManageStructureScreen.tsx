@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -39,8 +39,32 @@ const ManageStructureScreen = () => {
         : activeTab === 'Locations' ? loadingLocations
         : activeTab === 'Departments' ? loadingDepartments
         : loadingWorkforce;
+
+    // Flatten COUNTRY -> STATE -> CITY -> OPERATIONAL_REGION into a
+    // depth-first order with a `depth` on each row, so the flat FlatList
+    // below can render it as an indented tree instead of an unordered list.
+    const locationTree = useMemo(() => {
+        if (!locations) return [];
+        const byParent = new Map<number | null, typeof locations>();
+        for (const loc of locations) {
+            const key = loc.parent_id ?? null;
+            if (!byParent.has(key)) byParent.set(key, []);
+            byParent.get(key)!.push(loc);
+        }
+        const result: Array<(typeof locations)[number] & { depth: number }> = [];
+        const visit = (parentId: number | null, depth: number) => {
+            const children = byParent.get(parentId) || [];
+            for (const child of children) {
+                result.push({ ...child, depth });
+                visit(child.id, depth + 1);
+            }
+        };
+        visit(null, 0);
+        return result;
+    }, [locations]);
+
     const displayData = activeTab === 'Organizations' ? organizations
-        : activeTab === 'Locations' ? locations
+        : activeTab === 'Locations' ? locationTree
         : activeTab === 'Departments' ? departments
         : workforce;
 
@@ -91,16 +115,18 @@ const ManageStructureScreen = () => {
                     contentContainerStyle={styles.list}
                     renderItem={({ item }: { item: any }) => (
                         <TouchableOpacity
-                            style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
+                            style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border, marginLeft: activeTab === 'Locations' ? (item.depth || 0) * 20 : 0 }]}
                             onPress={() => handleOpenItem(item)}
                             activeOpacity={activeTab === 'Members' ? 1 : 0.85}
                             disabled={activeTab === 'Members'}
                         >
                             <View style={styles.itemMain}>
-                                <Ionicons name={activeTab === 'Members' ? "person" : "business"} size={22} color={theme.colors.textSecondary} />
+                                <Ionicons name={activeTab === 'Members' ? "person" : activeTab === 'Locations' ? "location" : "business"} size={22} color={theme.colors.textSecondary} />
                                 <View style={styles.itemInfo}>
                                     <Text style={[styles.itemTitle, { color: theme.colors.text }]}>{item.name || (item.user ? `${item.user.firstname} ${item.user.lastname}` : 'Unnamed')}</Text>
-                                    <Text style={[styles.itemSub, { color: theme.colors.textSecondary }]}>{item.expression || item.code || item.label || 'Standard force unit'}</Text>
+                                    <Text style={[styles.itemSub, { color: theme.colors.textSecondary }]}>
+                                        {activeTab === 'Locations' ? `${item.type?.replace('_', ' ') || ''} · ${item.expression}` : (item.expression || item.code || item.label || 'Standard force unit')}
+                                    </Text>
                                 </View>
                             </View>
                             <View style={{ flexDirection: 'row', gap: 10 }}>

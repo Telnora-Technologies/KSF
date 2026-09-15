@@ -20,6 +20,7 @@ import { RootState } from '../../../state/store';
 import { User, Role, Unit, SubUnit } from '../../../types';
 import {
   useGetUsersQuery,
+  useSearchUsersQuery,
   useGetRolesQuery,
   useGetUnitsQuery,
   useGetSubUnitsQuery,
@@ -242,9 +243,35 @@ const UnitRow = ({ unit, subUnits, theme, onPressUser, onEditUser, onDeleteUser 
 const UsersScreen = () => {
   const theme = useAppTheme();
   const [searchText, setSearchText] = useState('');
-  const [visibleUsers, setVisibleUsers] = useState(10);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const PAGE_SIZE = 20;
+  const [page, setPage] = useState(1);
   const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
 
+  // Debounce so typing doesn't fire a request per keystroke.
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchText.trim()), 350);
+    return () => clearTimeout(t);
+  }, [searchText]);
+
+  // A new search term always restarts at page 1 — otherwise a shorter
+  // result set could leave `page` pointing past its own last page.
+  useEffect(() => { setPage(1); }, [debouncedSearch]);
+
+  // Showing one page at a time (rather than accumulating "Load More" pages)
+  // keeps this correct across refetches: a mutation (delete/edit) invalidates
+  // the 'Users' tag and RTK Query re-fetches whatever `page` currently is —
+  // with a growing accumulated list, that refetch would re-append the same
+  // page's rows on top of what was already shown.
+  const { data: searchResult, isLoading: isLoadingSearch, isFetching: isFetchingSearch, error: searchError } = useSearchUsersQuery({ page, limit: PAGE_SIZE, search: debouncedSearch || undefined });
+
+  const pageUsers = searchResult?.users ?? [];
+  const totalUserCount = searchResult?.total ?? 0;
+  const totalUserPages = Math.max(1, Math.ceil(totalUserCount / PAGE_SIZE));
+
+  // getUsers (unpaginated, full list) is kept only for the roll-ups below
+  // (role counts, unit/sub-unit hierarchy) that genuinely need every user at
+  // once — the browsable/searchable list above uses the paginated endpoint.
   const { data: usersData, isLoading: isLoadingUsers, refetch: refetchUsers } = useGetUsersQuery();
   const { data: rolesData } = useGetRolesQuery();
   const { data: unitsData } = useGetUnitsQuery();
@@ -293,13 +320,6 @@ const UsersScreen = () => {
   const [isEditingUser, setIsEditingUser] = useState(false);
 
   const roles = useMemo(() => allRoles.filter(role => role.name !== 'admin'), [allRoles]);
-
-  const filteredUsers = useMemo(() => {
-    const usersToFilter = searchText
-      ? allUsers.filter((user: User) => user.name.toLowerCase().includes(searchText.toLowerCase()))
-      : allUsers;
-    return usersToFilter.slice(0, visibleUsers);
-  }, [allUsers, searchText, visibleUsers]);
 
   const roleCounts = useMemo(() => {
       const counts: { [key: string]: number } = {};
@@ -438,23 +458,39 @@ const UsersScreen = () => {
         ]} />
       </DashboardSection>
 
-       <DashboardSection title="Active Users" actionText={`${allUsers.length} total`}>
-         {isLoadingUsers ? <ActivityIndicator color={theme.colors.primary} /> : 
-          filteredUsers.map((user: User) => (
-             <UserListItem 
-               key={user.id} 
-               user={user} 
-               onPress={() => handleOpenModal(user)} 
-               onEdit={() => handleOpenEditModal(user)} 
-               onDelete={() => handleDeleteUser(user)} 
-               theme={theme} 
-             />
-          ))
+       <DashboardSection title="Active Users" actionText={`${totalUserCount} total`}>
+         {isLoadingSearch ? <ActivityIndicator color={theme.colors.primary} /> :
+          searchError ? (
+            <Text style={{ color: theme.colors.textSecondary, padding: 12 }}>Failed to load users. Pull down to retry.</Text>
+          ) : pageUsers.length === 0 ? (
+            <Text style={{ color: theme.colors.textSecondary, padding: 12 }}>
+              {debouncedSearch ? `No users match "${debouncedSearch}".` : 'No users yet.'}
+            </Text>
+          ) : (
+            pageUsers.map((user: User) => (
+               <UserListItem
+                 key={user.id}
+                 user={user}
+                 onPress={() => handleOpenModal(user)}
+                 onEdit={() => handleOpenEditModal(user)}
+                 onDelete={() => handleDeleteUser(user)}
+                 theme={theme}
+               />
+            ))
+          )
          }
-        {allUsers.length > visibleUsers && (
-            <TouchableOpacity style={styles.seeMoreButton} onPress={() => setVisibleUsers(allUsers.length)}>
-                <Text style={[styles.seeMoreText, { color: theme.colors.primary }]}>See More Users</Text>
-            </TouchableOpacity>
+        {totalUserCount > 0 && (
+            <View style={styles.pageRow}>
+                <TouchableOpacity style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]} onPress={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}>
+                    <Ionicons name="chevron-back" size={16} color={page <= 1 ? theme.colors.textSecondary : theme.colors.primary} />
+                    <Text style={[styles.seeMoreText, { color: page <= 1 ? theme.colors.textSecondary : theme.colors.primary }]}>Prev</Text>
+                </TouchableOpacity>
+                <Text style={{ color: theme.colors.textSecondary, fontSize: 12 }}>{isFetchingSearch ? 'Loading…' : `Page ${page} of ${totalUserPages}`}</Text>
+                <TouchableOpacity style={[styles.pageBtn, page >= totalUserPages && styles.pageBtnDisabled]} onPress={() => setPage(p => Math.min(totalUserPages, p + 1))} disabled={page >= totalUserPages}>
+                    <Text style={[styles.seeMoreText, { color: page >= totalUserPages ? theme.colors.textSecondary : theme.colors.primary }]}>Next</Text>
+                    <Ionicons name="chevron-forward" size={16} color={page >= totalUserPages ? theme.colors.textSecondary : theme.colors.primary} />
+                </TouchableOpacity>
+            </View>
         )}
       </DashboardSection>
 
@@ -642,6 +678,9 @@ const styles = StyleSheet.create({
   
   seeMoreButton: { padding: 12, alignItems: 'center' },
   seeMoreText: { fontWeight: '700', fontSize: 14 },
+  pageRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 4 },
+  pageBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 8 },
+  pageBtnDisabled: { opacity: 0.5 },
   
   expandableContainer: { borderRadius: 12, marginBottom: 12, overflow: 'hidden', borderWidth: 1 },
   expandableRow: { flexDirection: 'row', alignItems: 'center', padding: 16 },

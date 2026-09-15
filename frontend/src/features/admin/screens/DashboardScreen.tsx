@@ -63,6 +63,7 @@ const AdminDashboardScreen = () => {
       <DashboardSection title="Hierarchy Management">
         <ActionGrid items={[
           { icon: "person-add", iconColor: "#3B82F6", title: "Users", subtitle: "Accounts", href: "/(app)/users" },
+          { icon: "card", iconColor: "#EC4899", title: "VIP Registry", subtitle: "Members & Access", href: "/(app)/badgePass" },
           { icon: "ribbon", iconColor: "#8B5CF6", title: "Roles", subtitle: "Permissions", href: "/(app)/roleAssignment" },
           { icon: "shield-checkmark", iconColor: "#EF4444", title: "Unit Heads", subtitle: "Leadership", href: "/(app)/unitHeadAssignment" },
           { icon: "people", iconColor: "#10B981", title: "Units", subtitle: "Structure", href: "/(app)/addUnit" },
@@ -72,22 +73,13 @@ const AdminDashboardScreen = () => {
 
       <DashboardSection title="Operation Oversight">
         <ActionGrid items={[
-          { icon: "flag", iconColor: "#EF4444", title: "Manage Ops", subtitle: "Setup Zone", href: "/(app)/addOperation" },
+          { icon: "flag", iconColor: "#EF4444", title: "Manage Ops", subtitle: "Create & Schedule", href: "/(app)/addOperation" },
           { icon: "diamond", iconColor: "#F59E0B", title: "Gideon", subtitle: "Commanders", href: "/(app)/assignGideon" },
           { icon: "navigate", iconColor: "#3B82F6", title: "GPS Live", subtitle: "Tracking", href: "/(app)/tracking" },
           { icon: "business", iconColor: "#F59E0B", title: "Regional", subtitle: "Structure", href: "/(app)/manageStructure" },
           { icon: "id-card", iconColor: "#8A4A2F", title: "ID Management", subtitle: "Workforce IDs", href: "/(app)/idManagement" },
+          { icon: "rocket", iconColor: "#6366F1", title: "Setup Wizard", subtitle: "First-time Onboarding", href: "/(app)/onboardingWizard" },
         ]} />
-      </DashboardSection>
-
-      <DashboardSection title="Zone Control">
-        <ActionRow 
-          icon="map" 
-          iconColor="#3B82F6" 
-          title="Operational Zones" 
-          subtitle="Create & manage zones" 
-          href="/(app)/manageZones" 
-        />
       </DashboardSection>
 
       <DashboardSection title="Communication & Safety">

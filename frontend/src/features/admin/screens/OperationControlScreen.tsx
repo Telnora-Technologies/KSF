@@ -113,7 +113,7 @@ export default function OperationControlScreen() {
   const unassigned = operations.filter(o => o.gideon === 'Not Assigned');
 
   const handleAssign = (op: Operation) => {
-    router.push('/(app)/assignGideon');
+    router.push({ pathname: '/(app)/assignGideon', params: { operationId: String(op.id), operationTitle: op.title } });
   };
 
   const handleSummary = (op: Operation) => {

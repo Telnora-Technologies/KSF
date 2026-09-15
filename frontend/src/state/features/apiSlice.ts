@@ -558,6 +558,42 @@ const axiosBaseQuery = async (args: any, api: any, extraOptions: any) => {
   }
 };
 
+// Shared by getUsers and searchUsers so both endpoints map the raw API user
+// shape to the frontend `User` type identically — extracted rather than
+// duplicated when searchUsers was added.
+const mapApiUserToUser = (apiUser: any): User => {
+  const primaryRole =
+    apiUser.roles && apiUser.roles.length > 0
+      ? apiUser.roles[0].role.name.toLowerCase().replace(/\s+/g, '_')
+      : 'team_member';
+
+  const userUnit = apiUser.units && apiUser.units.length > 0
+    ? apiUser.units[0].unit
+    : undefined;
+
+  const userSubUnit = apiUser.sub_units && apiUser.sub_units.length > 0
+    ? apiUser.sub_units[0].sub_unit
+    : undefined;
+
+  return {
+    id: apiUser.id.toString(),
+    name: apiUser.name || `${apiUser.firstname} ${apiUser.lastname}`,
+    role: primaryRole as UserRole,
+    roles: (apiUser.roles || []).map((r: any) =>
+      r.role?.name?.toLowerCase().replace(/\s+/g, '_')
+    ).filter(Boolean) as UserRole[],
+    avatar: apiUser.avatar || apiUser.photo || `https://i.pravatar.cc/150?u=${apiUser.id}`,
+    details: apiUser.details || apiUser.user_name,
+    unit: userUnit,
+    subUnit: userSubUnit,
+    firstname: apiUser.firstname,
+    lastname: apiUser.lastname,
+    email: apiUser.email,
+    rank: apiUser.rank,
+    status: apiUser.status,
+  };
+};
+
 const baseQueryWithReauth = async (args: any, api: any, extraOptions: any) => {
   const result = await axiosBaseQuery(args, api, extraOptions);
   if (result.error && result.error.status === 401) {
@@ -671,47 +707,30 @@ export const apiSlice = createApi({
     // USERS ---
     getUsers: builder.query<User[], void>({
       query: () => 'admin/users',
-      transformResponse: (response: { data: any[] }) => {
-        const apiUsers = response.data || [];
-        return apiUsers.map(
-          (apiUser: any): User => {
-            const primaryRole =
-              apiUser.roles && apiUser.roles.length > 0
-                ? apiUser.roles[0].role.name.toLowerCase().replace(/\s+/g, '_')
-                : 'team_member';
-
-            const userUnit = apiUser.units && apiUser.units.length > 0
-              ? apiUser.units[0].unit
-              : undefined;
-
-            const userSubUnit = apiUser.sub_units && apiUser.sub_units.length > 0
-              ? apiUser.sub_units[0].sub_unit
-              : undefined;
-
-            return {
-              id: apiUser.id.toString(),
-              name: apiUser.name || `${apiUser.firstname} ${apiUser.lastname}`,
-              role: primaryRole as UserRole,
-              roles: (apiUser.roles || []).map((r: any) =>
-                r.role?.name?.toLowerCase().replace(/\s+/g, '_')
-              ).filter(Boolean) as UserRole[],
-              avatar: apiUser.avatar || apiUser.photo || `https://i.pravatar.cc/150?u=${apiUser.id}`,
-              details: apiUser.details || apiUser.user_name,
-              unit: userUnit,
-              subUnit: userSubUnit,
-              firstname: apiUser.firstname,
-              lastname: apiUser.lastname,
-              email: apiUser.email,
-              rank: apiUser.rank,
-              status: apiUser.status,
-            };
-          }
-        );
-      },
+      transformResponse: (response: { data: any[] }) => (response.data || []).map(mapApiUserToUser),
       providesTags: (result) =>
         result
           ? [...result.map(({ id }) => ({ type: 'Users' as const, id })), { type: 'Users', id: 'LIST' }]
           : [{ type: 'Users', id: 'LIST' }],
+    }),
+    // Paginated counterpart to getUsers — see the backend's SearchUsers
+    // usecase for why this is a separate endpoint rather than adding params
+    // to getUsers (which many pickers rely on returning a flat, full list).
+    searchUsers: builder.query<{ users: User[]; total: number }, { page?: number; limit?: number; search?: string } | void>({
+      query: (params) => {
+        const p = params || {};
+        const qs = new URLSearchParams();
+        if (p.page) qs.set('page', String(p.page));
+        if (p.limit) qs.set('limit', String(p.limit));
+        if (p.search) qs.set('search', p.search);
+        const query = qs.toString();
+        return `admin/users/search${query ? `?${query}` : ''}`;
+      },
+      transformResponse: (response: { data: { users: any[]; total: number } }) => ({
+        users: (response.data?.users || []).map(mapApiUserToUser),
+        total: response.data?.total || 0,
+      }),
+      providesTags: [{ type: 'Users', id: 'LIST' }],
     }),
 
     getUsersByUnit: builder.query<User[], number>({
@@ -3403,6 +3422,7 @@ export const {
   useGetUserCountsQuery,
   useGetUserActivityLogsQuery,
   useGetUsersQuery,
+  useSearchUsersQuery,
   useGetUsersByUnitQuery,
   useGetUsersBySubUnitQuery,
   useGetChatUsersQuery,

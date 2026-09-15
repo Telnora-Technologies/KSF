@@ -110,7 +110,7 @@ const HistoryCard = ({
           {canAssignGideon && op.gideon === 'Not Assigned' && (
             <TouchableOpacity
               style={s.assignBtn}
-              onPress={() => router.push('/(app)/assignGideon')}
+              onPress={() => router.push({ pathname: '/(app)/assignGideon', params: { operationId: String(op.id), operationTitle: op.title } })}
               activeOpacity={0.8}
             >
               <Ionicons name="person-add-outline" size={14} color="#fff" />

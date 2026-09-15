@@ -22,7 +22,6 @@ import {
     useGetIncidentsQuery,
     useReportIncidentMutation,
     useUpdateIncidentStatusMutation,
-    useGetZonesQuery,
     useEscalateIncidentToQRFMutation,
     useEscalateCrowdControlSeverityMutation,
     useAddCrowdControlNoteMutation,
@@ -281,9 +280,11 @@ const IncidentLoggingScreen = () => {
     const [priority, setPriority] = useState<'Low' | 'Medium' | 'High'>('Medium');
     const [selectedType, setSelectedType] = useState('');
     const [description, setDescription] = useState('');
-    const [selectedZone, setSelectedZone] = useState('');
+    // Zones are not part of APK 1's UI — the officer now types the location
+    // directly. It's still written into the exact same backend fields
+    // (incident_location.address / .region) a zone selection used to fill.
+    const [incidentLocation, setIncidentLocation] = useState('');
     const [showTypeDropdown, setShowTypeDropdown] = useState(false);
-    const [showZoneDropdown, setShowZoneDropdown] = useState(false);
     const [mediaFiles, setMediaFiles] = useState<string[]>([]);
 
     const capturePhoto = async () => {
@@ -312,7 +313,6 @@ const IncidentLoggingScreen = () => {
     
     // API hooks
     const { data: incidentsData, isLoading, error, refetch } = useGetIncidentsQuery();
-    const { data: zonesData } = useGetZonesQuery();
     const [reportIncident, { isLoading: isReporting }] = useReportIncidentMutation();
     const [updateIncidentStatus, { isLoading: isUpdating }] = useUpdateIncidentStatusMutation();
     const [addCrowdControlNote, { isLoading: isAddingNote }] = useAddCrowdControlNoteMutation();
@@ -368,6 +368,10 @@ const IncidentLoggingScreen = () => {
             Alert.alert('Error', 'Please provide a description');
             return;
         }
+        if (!incidentLocation.trim()) {
+            Alert.alert('Error', 'Please enter where the incident occurred');
+            return;
+        }
 
         const severityMap: Record<string, 'minor' | 'moderate' | 'critical'> = {
             'Low': 'minor',
@@ -384,8 +388,8 @@ const IncidentLoggingScreen = () => {
                 description: description.trim(),
                 severity: severityMap[priority],
                 incident_location: {
-                    address: selectedZone || 'Unknown location',
-                    region: selectedZone || 'Unknown'
+                    address: incidentLocation.trim(),
+                    region: incidentLocation.trim()
                 },
                 media_urls: uploadedMediaUrls.join(',')
             };
@@ -395,7 +399,7 @@ const IncidentLoggingScreen = () => {
             // Reset form
             setSelectedType('');
             setDescription('');
-            setSelectedZone('');
+            setIncidentLocation('');
             setMediaFiles([]);
             setPriority('Medium');
             refetch();
@@ -505,36 +509,14 @@ const IncidentLoggingScreen = () => {
                             </View>
                         )}
                         
-                        <Text style={styles.label}>Location</Text>
-                        <TouchableOpacity 
-                            style={styles.dropdown}
-                            onPress={() => setShowZoneDropdown(!showZoneDropdown)}
-                        >
-                            <Text style={selectedZone ? styles.dropdownTextSelected : styles.dropdownTextPlaceholder}>
-                                {selectedZone || 'Select location...'}
-                            </Text>
-                            <Ionicons name="chevron-down" size={20} />
-                        </TouchableOpacity>
-                        {showZoneDropdown && (
-                            <View style={styles.dropdownList}>
-                                {zonesData && zonesData.length > 0 ? (
-                                    zonesData.map((zone) => (
-                                        <TouchableOpacity 
-                                            key={zone.id}
-                                            style={styles.dropdownItem}
-                                            onPress={() => {
-                                                setSelectedZone(zone.name);
-                                                setShowZoneDropdown(false);
-                                            }}
-                                        >
-                                            <Text style={styles.dropdownItemText}>{zone.name}</Text>
-                                        </TouchableOpacity>
-                                    ))
-                                ) : (
-                                    <Text style={styles.dropdownItemText}>No zones available</Text>
-                                )}
-                            </View>
-                        )}
+                        <Text style={styles.label}>Incident Location</Text>
+                        <TextInput
+                            style={styles.input}
+                            placeholder="e.g. Main Gate, Wuse Market, Stadium Road"
+                            placeholderTextColor={theme.colors.textSecondary}
+                            value={incidentLocation}
+                            onChangeText={setIncidentLocation}
+                        />
                         
                         <Text style={styles.label}>Description</Text>
                         <TextInput 

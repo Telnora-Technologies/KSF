@@ -31,16 +31,55 @@ func CreateDepartment(dept workforceModel.Departments) (workforceModel.Departmen
 	return *dep, nil
 }
 
+// expectedParentType enforces the COUNTRY -> STATE -> CITY -> OPERATIONAL_REGION
+// hierarchy: each type may only ever nest under its one direct parent type, and
+// COUNTRY is always the root. Without this, ParentId's only prior check was
+// "does a location with this id exist" — a CITY could be filed directly under
+// another CITY, or under nothing, silently corrupting the hierarchy the whole
+// point of this model is to represent.
+func expectedParentType(t string) (string, bool) {
+	switch t {
+	case "COUNTRY":
+		return "", false // no parent allowed
+	case "STATE":
+		return "COUNTRY", true
+	case "CITY":
+		return "STATE", true
+	case "OPERATIONAL_REGION":
+		return "CITY", true
+	default:
+		return "", false
+	}
+}
+
+func validateLocationHierarchy(location *workforceModel.Location) error {
+	wantParentType, needsParent := expectedParentType(location.Type)
+	if !needsParent {
+		if location.ParentId != nil {
+			return fmt.Errorf("a %s location cannot have a parent location", location.Type)
+		}
+		return nil
+	}
+	if location.ParentId == nil {
+		return fmt.Errorf("a %s location requires a %s parent", location.Type, wantParentType)
+	}
+	var parent workforceModel.Location
+	if result := database.GetDB().First(&parent, *location.ParentId); result.Error != nil {
+		return fmt.Errorf("parent location not found")
+	}
+	if parent.Type != wantParentType {
+		return fmt.Errorf("a %s location's parent must be a %s, not a %s", location.Type, wantParentType, parent.Type)
+	}
+	return nil
+}
+
 func CreateLocation(location workforceModel.Location) (workforceModel.Location, error) {
 	err := location.ValidateCreateLocation()
 	if err != nil {
 		return workforceModel.Location{}, err
 	}
-	if location.ParentId != nil {
-		var parent workforceModel.Location
-		if result := database.GetDB().First(&parent, *location.ParentId); result.Error != nil {
-			return workforceModel.Location{}, fmt.Errorf("parent location not found")
-		}
+	if err := validateLocationHierarchy(&location); err != nil {
+		return workforceModel.Location{}, err
 	}
 
 	loc, err := workforceRepo.SaveOrUpdateLocation(&location)
@@ -139,6 +178,32 @@ func UpdateLocation(id uint, updates map[string]interface{}) (*workforceModel.Lo
 	if location.Name == "" || location.Expression == "" {
 		return nil, fmt.Errorf("name and expression are required")
 	}
+
+	// Type is only changeable if nothing already depends on this location's
+	// current position in the hierarchy — otherwise existing children would
+	// silently point at a parent whose type no longer matches what they
+	// require (e.g. a CITY with real OPERATIONAL_REGION children becoming a
+	// STATE, orphaning the hierarchy those children assume).
+	if newType, ok := updates["type"].(string); ok && newType != location.Type {
+		var childCount int64
+		database.GetDB().Model(&workforceModel.Location{}).Where("parent_id = ?", location.ID).Count(&childCount)
+		if childCount > 0 {
+			return nil, fmt.Errorf("cannot change type: %d location(s) already exist under this one", childCount)
+		}
+		location.Type = newType
+	}
+	if rawParentId, ok := updates["parent_id"]; ok {
+		if rawParentId == nil {
+			location.ParentId = nil
+		} else if parentIdFloat, ok := rawParentId.(float64); ok {
+			parentId := uint(parentIdFloat)
+			location.ParentId = &parentId
+		}
+	}
+	if err := validateLocationHierarchy(location); err != nil {
+		return nil, err
+	}
+
 	location.UpdatedAt = time.Now()
 	err = workforceRepo.UpdateLocation(location)
 	return location, err

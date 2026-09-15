@@ -184,17 +184,23 @@ func UpdateOperation(operationId uint, updates model.Operations) (model.Operatio
 		return model.Operations{}, exception.HandleDBError(err)
 	}
 
-	// validate zone exists
-	var zone model.OperationalZones
-	if err := db.First(&zone, updates.OperationalZoneId).Error; err != nil {
-		return model.Operations{}, fmt.Errorf("invalid operational zone id")
+	// Zone is optional (APK 1's UI doesn't expose it) — only touch the
+	// operation's zone if this update actually supplied one. An update
+	// that omits it leaves whatever zone (or lack of one) the operation
+	// already had untouched, rather than forcing every edit to re-pick or
+	// clear a zone.
+	if updates.OperationalZoneId != nil {
+		var zone model.OperationalZones
+		if err := db.First(&zone, *updates.OperationalZoneId).Error; err != nil {
+			return model.Operations{}, fmt.Errorf("invalid operational zone id")
+		}
+		operation.OperationalZoneId = updates.OperationalZoneId
+		operation.OperationalZone = &zone
 	}
 
 	operation.Name = updates.Name
 	operation.Venue = updates.Venue
 	operation.EventDate = updates.EventDate
-	operation.OperationalZoneId = updates.OperationalZoneId
-	operation.OperationalZone = &zone
 	operation.Status = updates.Status
 
 	if err := db.Save(&operation).Error; err != nil {

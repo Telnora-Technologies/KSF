@@ -5,19 +5,16 @@ import {
   StyleSheet,
   TouchableOpacity,
   Image,
-  Modal,
-  FlatList,
   ActivityIndicator,
   ScrollView,
-  Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { User, Unit, Zone } from '../../../types';
+import { User, Unit } from '../../../types';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
-import { useGetUsersLocationsQuery, useGetUserInfoQuery, useGetUnitsQuery, useGetZonesQuery, useUpdateZoneRestrictionMutation, useGetBroadcastsQuery, useGetUsersQuery } from '../../../state/features/apiSlice';
+import { useGetUsersLocationsQuery, useGetUserInfoQuery, useGetUnitsQuery, useGetBroadcastsQuery, useGetUsersQuery } from '../../../state/features/apiSlice';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -32,25 +29,12 @@ const GedeonMapScreen = () => {
   const styles = createStyles(theme);
   const { user } = useSelector((state: RootState) => state.auth);
   const [activeUnitFilter, setActiveUnitFilter] = useState<Unit | null>(null);
-  const [isZoneModalVisible, setZoneModalVisible] = useState(false);
 
   const { data: usersData, isLoading: isLoadingUsers } = useGetUsersLocationsQuery();
   const { data: userInfo } = useGetUserInfoQuery();
   const { data: unitsData } = useGetUnitsQuery();
-  const { data: zonesData } = useGetZonesQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
   const { data: allUsers } = useGetUsersQuery();
-  const [updateZoneRestriction, { isLoading: isUpdatingZone }] = useUpdateZoneRestrictionMutation();
-
-  const handleMarkZoneSafe = async (zoneId: number, zoneName: string) => {
-    try {
-      await updateZoneRestriction({ id: zoneId, restrict: false }).unwrap();
-      setZoneModalVisible(false);
-      Alert.alert('Zone Updated', `${zoneName} has been marked as safe.`);
-    } catch (e: any) {
-      Alert.alert('Error', e?.data?.message || 'Failed to update the zone. Please try again.');
-    }
-  };
 
   const initialRegion = useMemo(() => {
     const userLoc = userInfo?.current_location;
@@ -131,32 +115,10 @@ const GedeonMapScreen = () => {
       <DashboardSection title="Field Controls">
         <ActionGrid items={[
             { icon: "megaphone", iconColor: "#3B82F6", title: "Broadcast", subtitle: "Unit Orders", href: "/(app)/broadcast" },
-            { icon: "shield", iconColor: "#10B981", title: "Zones", subtitle: "Mark Safe", href: "#", onPress: () => setZoneModalVisible(true) },
             { icon: "warning", iconColor: "#EF4444", title: "Emergency", subtitle: "QRF Push", href: "/(app)/emergencyPush" },
             { icon: "list", iconColor: "#6B7280", title: "Events", subtitle: "Action Log", href: "/(app)/incidentHistory" },
         ]} />
       </DashboardSection>
-
-      <Modal visible={isZoneModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-                <Text style={styles.modalTitle}>Mark Zone Safe</Text>
-                {zonesData?.map(z => (
-                    <TouchableOpacity
-                      key={z.id}
-                      style={styles.modalItem}
-                      onPress={() => handleMarkZoneSafe(z.id, z.name)}
-                      disabled={isUpdatingZone}
-                    >
-                        <Text style={styles.modalItemText}>{z.name}</Text>
-                        {z.is_restricted === false && <Text style={styles.modalItemSafe}>Already safe</Text>}
-                    </TouchableOpacity>
-                ))}
-                {isUpdatingZone && <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 12 }} />}
-                <TouchableOpacity style={styles.closeBtn} onPress={() => setZoneModalVisible(false)}><Text style={styles.closeBtnText}>CLOSE</Text></TouchableOpacity>
-            </View>
-        </View>
-      </Modal>
 
     </ScreenContainer>
   );
@@ -177,14 +139,6 @@ const createStyles = (theme: any) => StyleSheet.create({
   personInfo: { flex: 1 },
   personName: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
   personUnit: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 30 },
-  modalContent: { backgroundColor: theme.colors.card, borderRadius: 24, padding: 24 },
-  modalTitle: { fontSize: 18, fontWeight: '800', marginBottom: 20, textAlign: 'center', color: theme.colors.text },
-  modalItem: { paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  modalItemText: { fontSize: 16, fontWeight: '600', color: theme.colors.text },
-  modalItemSafe: { fontSize: 12, color: theme.colors.success || '#16A34A', marginTop: 2 },
-  closeBtn: { marginTop: 20, padding: 16, alignItems: 'center', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6', borderRadius: 12 },
-  closeBtnText: { fontWeight: '700', color: theme.colors.textSecondary },
 });
 
 export default GedeonMapScreen;

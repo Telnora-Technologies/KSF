@@ -67,20 +67,31 @@ const AuditLogsScreen = () => {
     // only look up one user's history at a time.
     const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
     const [refreshing, setRefreshing] = useState(false);
+    const PAGE_SIZE = 25;
+    const [page, setPage] = useState(1);
 
     const { data: users = [], isLoading: isLoadingUsers } = useGetUsersQuery();
     const { data: userLogs = [], isLoading: isLoadingUserLogs, refetch: refetchUserLogs } = useGetAuditLogsQuery(selectedUserId!, {
       skip: selectedUserId === null,
     });
-    const { data: allLogsData, isLoading: isLoadingAllLogs, refetch: refetchAllLogs } = useGetAllAuditLogsQuery({ limit: 100 }, {
+    // "All Activity" is the only feed the backend can actually page through —
+    // per-user history (above) has no pagination endpoint, so it stays a
+    // single fetch. Resetting to page 1 whenever the selection changes keeps
+    // the page number from silently pointing past the end of a shorter,
+    // newly-selected result set.
+    const { data: allLogsData, isLoading: isLoadingAllLogs, refetch: refetchAllLogs } = useGetAllAuditLogsQuery({ page, limit: PAGE_SIZE }, {
       skip: selectedUserId !== null,
     });
 
     const logs = selectedUserId === null ? (allLogsData?.audits ?? []) : userLogs;
     const isLoadingLogs = selectedUserId === null ? isLoadingAllLogs : isLoadingUserLogs;
     const refetch = selectedUserId === null ? refetchAllLogs : refetchUserLogs;
+    const totalLogs = allLogsData?.total ?? 0;
+    const totalPages = Math.max(1, Math.ceil(totalLogs / PAGE_SIZE));
 
-    useFocusEffect(useCallback(() => { refetch(); }, [selectedUserId, refetch]));
+    useEffect(() => { setPage(1); }, [selectedUserId]);
+
+    useFocusEffect(useCallback(() => { refetch(); }, [selectedUserId, page, refetch]));
 
     const onRefresh = useCallback(() => {
         setRefreshing(true);
@@ -88,9 +99,9 @@ const AuditLogsScreen = () => {
     }, [refetch]);
 
     const stats = useMemo(() => ({
-        total: selectedUserId === null ? (allLogsData?.total ?? logs.length) : logs.length,
+        total: selectedUserId === null ? totalLogs : logs.length,
         failed: logs.filter((l: AuditLog) => l.action.includes('failed')).length,
-    }), [logs, allLogsData, selectedUserId]);
+    }), [logs, totalLogs, selectedUserId]);
 
     return (
         <ScreenContainer edges={['top']} scrollable={false}>
@@ -99,7 +110,7 @@ const AuditLogsScreen = () => {
             <View style={styles.statsContainer}>
                 <StatCard count={stats.total} label="Total Actions" color="#3B82F6" />
                 <StatCard count={stats.failed} label="Failures" color="#EF4444" />
-                <StatCard count="LIVE" label="Log Stream" color="#10B981" />
+                <StatCard count={logs.length} label="On This Page" color="#10B981" />
             </View>
 
             <View style={styles.userSelector}>
@@ -146,6 +157,28 @@ const AuditLogsScreen = () => {
                 )}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             />
+
+            {selectedUserId === null && totalLogs > 0 && (
+                <View style={styles.paginationRow}>
+                    <TouchableOpacity
+                        style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
+                        onPress={() => setPage(p => Math.max(1, p - 1))}
+                        disabled={page <= 1}
+                    >
+                        <Ionicons name="chevron-back" size={18} color={page <= 1 ? theme.colors.textSecondary : theme.colors.primary} />
+                        <Text style={[styles.pageBtnText, page <= 1 && { color: theme.colors.textSecondary }]}>Previous</Text>
+                    </TouchableOpacity>
+                    <Text style={styles.pageIndicator}>Page {page} of {totalPages} ({totalLogs} total)</Text>
+                    <TouchableOpacity
+                        style={[styles.pageBtn, page >= totalPages && styles.pageBtnDisabled]}
+                        onPress={() => setPage(p => Math.min(totalPages, p + 1))}
+                        disabled={page >= totalPages}
+                    >
+                        <Text style={[styles.pageBtnText, page >= totalPages && { color: theme.colors.textSecondary }]}>Next</Text>
+                        <Ionicons name="chevron-forward" size={18} color={page >= totalPages ? theme.colors.textSecondary : theme.colors.primary} />
+                    </TouchableOpacity>
+                </View>
+            )}
         </ScreenContainer>
     );
 };
@@ -170,5 +203,10 @@ const createStyles = (theme: any) => StyleSheet.create({
     detailBtn: { fontSize: 11, fontWeight: '800', color: theme.colors.primary, letterSpacing: 0.5 },
     empty: { alignItems: 'center', marginTop: 40, gap: 12 },
     emptyText: { color: theme.colors.textSecondary, fontWeight: '600' },
+    paginationRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: theme.colors.border },
+    pageBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 8 },
+    pageBtnDisabled: { opacity: 0.5 },
+    pageBtnText: { color: theme.colors.primary, fontWeight: '700', fontSize: 13 },
+    pageIndicator: { color: theme.colors.textSecondary, fontSize: 12, fontWeight: '600' },
 });
 export default AuditLogsScreen;

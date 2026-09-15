@@ -203,6 +203,7 @@ export default function GeofencingScreen() {
     setColor('#FF5733')
     setAlertOnEntry(true)
     setAlertOnExit(false)
+    setIsRestricted(false)
     setNotificationMsg('')
     setPolygonPoints([])
     setCircleCenter(null)
@@ -292,6 +293,7 @@ export default function GeofencingScreen() {
           color,
           alert_on_entry: alertOnEntry,
           alert_on_exit: alertOnExit,
+          is_restricted: isRestricted,
           notification_msg: notificationMsg.trim(),
         }
         if (type === 'circle' && circleCenter) {
@@ -311,6 +313,7 @@ export default function GeofencingScreen() {
           color,
           alert_on_entry: alertOnEntry,
           alert_on_exit: alertOnExit,
+          is_restricted: isRestricted,
           notification_msg: notificationMsg.trim(),
         }
         if (type === 'circle' && circleCenter) {
@@ -340,6 +343,7 @@ export default function GeofencingScreen() {
     setColor(geofence.color)
     setAlertOnEntry(geofence.alert_on_entry)
     setAlertOnExit(geofence.alert_on_exit)
+    setIsRestricted(geofence.is_restricted)
     setNotificationMsg(geofence.notification_msg || '')
     if (geofence.type === 'circle' && geofence.center_latitude && geofence.center_longitude) {
       setCircleCenter({ latitude: geofence.center_latitude, longitude: geofence.center_longitude })

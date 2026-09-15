@@ -13,6 +13,7 @@ import (
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -78,6 +79,66 @@ func GetAllUsers(user userModel.Users) ([]userModel.Users, error) {
 	}
 	userrepo.UpdateAuditLog(user, "view", "viewed all users")
 	return users, nil
+}
+
+// SearchUsers is the paginated counterpart to GetAllUsers, added so the admin
+// Users list can stop downloading every user just to search/page through
+// them client-side. GetAllUsers itself is left untouched (unpaginated, flat
+// array) since numerous other screens — role assignment, Gideon assignment,
+// unit pickers, etc. — depend on its existing response shape to populate
+// small in-memory pickers; adding params to it would have forced every one
+// of those callers to change in lockstep. This reuses the exact same
+// Unit-Head-vs-Admin/Gideon scoping rule as GetAllUsers, just with a search
+// filter and Count+Limit+Offset added on top of the same base query.
+func SearchUsers(user userModel.Users, page, limit int, search string) ([]userModel.Users, int64, error) {
+	db := database.GetDB()
+	var users []userModel.Users
+
+	if page <= 0 {
+		page = 1
+	}
+	if limit <= 0 || limit > 100 {
+		limit = 25
+	}
+
+	var query *gorm.DB
+	if userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) {
+		query = db.Model(&userModel.Users{})
+	} else {
+		headedUnits, err := unitsUsecase.GetUnitsHeadedByUser(user.ID)
+		if err != nil {
+			return nil, 0, err
+		}
+		unitIds := make([]uint, len(headedUnits))
+		for i, u := range headedUnits {
+			unitIds[i] = u.ID
+		}
+		query = db.Model(&userModel.Users{}).Where("id = ?", user.ID)
+		if len(unitIds) > 0 {
+			memberIds := db.Model(&unitModel.UserUnits{}).Select("user_id").Where("unit_id IN ?", unitIds)
+			query = db.Model(&userModel.Users{}).Where("id = ? OR id IN (?)", user.ID, memberIds)
+		}
+	}
+
+	if search != "" {
+		like := "%" + search + "%"
+		query = query.Where("firstname LIKE ? OR lastname LIKE ? OR user_name LIKE ?", like, like, like)
+	}
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	if err := query.Order("created_at DESC").Limit(limit).Offset((page - 1) * limit).Find(&users).Error; err != nil {
+		return nil, 0, err
+	}
+
+	for i := range users {
+		users[i].GetRoles()
+		users[i].AttachSubUnit()
+		users[i].AttachUnit()
+	}
+	return users, total, nil
 }
 
 func CreateOtherUser(otherUser userModel.OtherUsers, user userModel.Users) (person userModel.OtherUsers, err error) {

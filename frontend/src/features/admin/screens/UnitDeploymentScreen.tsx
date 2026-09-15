@@ -132,7 +132,9 @@ export default function UnitDeploymentScreen() {
       return { ...prev, [key]: [...existing, unit] };
     });
     setUnitModalVisible(false);
-    Alert.alert('Unit Deployed', `${unit.name} has been assigned to ${selectedZone.name}.`);
+    // There is no backend record of zone deployments today — this view is a
+    // planning aid only. Say so plainly rather than implying it was saved.
+    Alert.alert('Added to Plan', `${unit.name} added to the ${selectedZone.name} plan for this session. This is not saved to the server and will reset when you leave this screen.`);
   };
 
   const handleRemoveUnit = (zoneId: string | number, unitId: string | number) => {

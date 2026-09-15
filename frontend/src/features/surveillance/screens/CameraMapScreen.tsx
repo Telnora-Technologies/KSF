@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,13 +6,11 @@ import {
   SafeAreaView,
   TouchableOpacity,
   ScrollView,
-  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { router } from 'expo-router';
 
-import { useGetZonesQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import { theme as staticTheme, type AppTheme } from '../../../theme/theme';
 
@@ -27,20 +25,10 @@ const cameraStatuses = [
 const CameraMapScreen = () => {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { data: zones, isLoading: isLoadingZones } = useGetZonesQuery();
-  const [selectedZone, setSelectedZone] = useState<string | null>(null);
-
-  // TODO: Replace with real camera API filtered by selectedZone
+  // TODO: Replace with real camera API
   const cameras: { id: string; name: string; status: string; latitude: number; longitude: number }[] = [];
 
-  // Use the first zone as default selected if available
-  React.useEffect(() => {
-    if (!selectedZone && zones && zones.length > 0) {
-      setSelectedZone(zones[0].name);
-    }
-  }, [zones, selectedZone]);
-
-  // Default region (Abuja, Nigeria) — Zone type has no location field
+  // Default region (Abuja, Nigeria) — no real camera location data yet
   const initialRegion = React.useMemo(() => ({
     latitude: 9.0596301,
     longitude: 7.4855197,
@@ -78,31 +66,8 @@ const CameraMapScreen = () => {
 
       {/* Main Content Area */}
       <ScrollView contentContainerStyle={styles.container}>
-        {/* Zone Selector */}
         <View style={styles.zoneSection}>
-          <View style={styles.zoneSelector}>
-            {isLoadingZones ? (
-              <ActivityIndicator size="small" color="#2196F3" />
-            ) : (
-              zones?.map((zone) => (
-                <TouchableOpacity
-                  key={zone.id}
-                  style={[
-                    styles.zoneButton,
-                    selectedZone === zone.name && styles.zoneButtonActive,
-                  ]}
-                  onPress={() => setSelectedZone(zone.name)}
-                >
-                  <Text style={[
-                    styles.zoneButtonText,
-                    selectedZone === zone.name && styles.zoneButtonTextActive
-                  ]}>
-                    {zone.name}
-                  </Text>
-                </TouchableOpacity>
-              ))
-            )}
-          </View>
+          <Text style={styles.headerSubtitle}>Live Camera Layout</Text>
           <View style={styles.liveIndicator}>
             <View style={styles.liveDot} />
           </View>
@@ -222,31 +187,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     alignItems: 'center',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-  },
-  zoneSelector: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  zoneButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: theme.colors.card,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  zoneButtonActive: {
-    backgroundColor: '#2196F3',
-    borderColor: '#2196F3',
-  },
-  zoneButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#7F8C8D',
-  },
-  zoneButtonTextActive: {
-    color: '#FFFFFF',
   },
   liveIndicator: {
     width: 24,

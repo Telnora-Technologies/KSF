@@ -10,18 +10,16 @@ import {
   Modal,
   TextInput,
 } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { Operation, Zone } from '../../../types';
+import { Operation } from '../../../types';
 import {
   useGetUnitsQuery,
 
   useGetIncidentsQuery,
   useGetBroadcastsQuery,
   useGetOperationsQuery,
-  useGetZonesQuery,
   useUpdateOperationMutation,
   useDeleteOperationMutation,
   useSearchOperationsQuery,
@@ -44,7 +42,6 @@ const OperationsScreen = () => {
   const styles = createStyles(theme);
   
   const { data: operations = [], isLoading: loading, refetch: fetchOperations } = useGetOperationsQuery();
-  const { data: zones = [], isLoading: zonesLoading } = useGetZonesQuery();
 
   const [updateOperation, { isLoading: saving }] = useUpdateOperationMutation();
   const [deleteOperation] = useDeleteOperationMutation();
@@ -65,7 +62,6 @@ const OperationsScreen = () => {
   const [editName, setEditName] = useState('');
   const [editVenue, setEditVenue] = useState('');
   const [editDate, setEditDate] = useState<Date>(new Date());
-  const [editZoneId, setEditZoneId] = useState<number | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const { user } = useSelector((state: RootState) => state.auth);
   
@@ -109,7 +105,6 @@ const OperationsScreen = () => {
     setEditVenue(op.venue || op.location || '');
     const dateVal = op.event_date_raw ? new Date(op.event_date_raw) : new Date();
     setEditDate(dateVal);
-    setEditZoneId(op.operational_zone_id ?? null);
     setShowEditModal(true);
   };
 
@@ -133,7 +128,7 @@ const OperationsScreen = () => {
 
   const handleUpdate = async () => {
     if (!selectedOp) return;
-    if (!editName.trim() || !editVenue.trim() || !editZoneId) {
+    if (!editName.trim() || !editVenue.trim()) {
       Alert.alert('Missing Info', 'Please fill all fields.');
       return;
     }
@@ -145,10 +140,12 @@ const OperationsScreen = () => {
           // to send {title, date, status_raw: 'pending'|'active'}, none of
           // which the backend recognizes or accepts (its Status enum has no
           // "pending" value at all), so every save failed validation.
+          // operational_zone_id is intentionally omitted — Zones aren't part
+          // of the APK 1 UI; the backend leaves an operation's existing zone
+          // (if any) untouched when this field is absent from the update.
           name: editName.trim(),
           venue: editVenue.trim(),
           event_date: editDate.toISOString().split('T')[0],
-          operational_zone_id: editZoneId,
           status: selectedOp.status_raw,
         }
       }).unwrap();
@@ -231,16 +228,27 @@ const OperationsScreen = () => {
       </DashboardSection>
 
       <DashboardSection title="Resource Management">
-          <ActionRow icon="albums" iconColor="#3B82F6" title="Templates" subtitle="Pre-configured force setups" href="/(app)/bulkOperations" />
-          <ActionRow icon="people" iconColor="#10B981" title="Unit Deployment" subtitle="Assigned force zones" href="/(app)/manageStructure" />
-          <ActionRow icon="map" iconColor="#3B82F6" title="Zones" subtitle="Create & manage operational zones" href="/(app)/manageZones" />
-          <ActionRow icon="star" iconColor="#8B5CF6" title="Special Roles" subtitle="Expert assignments" href="/(app)/roleAssignment" />
+          <ActionRow icon="albums" iconColor="#3B82F6" title="Templates" subtitle="Pre-configured force setups" href="/(app)/operationTemplates" />
+          <ActionRow icon="star" iconColor="#8B5CF6" title="Special Roles" subtitle="Expert assignments" href="/(app)/specialRoles" />
+      </DashboardSection>
+
+      <DashboardSection title="Operations Center">
+          <ActionRow icon="list" iconColor="#3B82F6" title="Operation Control" subtitle="Unified command list" href="/(app)/operationControl" />
+          <ActionRow icon="time" iconColor="#F59E0B" title="Operation History" subtitle="Past operations & summaries" href="/(app)/operationHistory" />
+          <ActionRow icon="bar-chart" iconColor="#10B981" title="Operation Reports" subtitle="Analytics across all operations" href="/(app)/operationReports" />
+          <ActionRow icon="scan" iconColor="#8B5CF6" title="Verification Logs" subtitle="Blacklist scan history" href="/(app)/verificationLogs" />
       </DashboardSection>
 
       <DashboardSection title="Safety & Systems">
           <ActionRow icon="location" iconColor="#8B5CF6" title="Geofencing" subtitle="Perimeter management" href="/(app)/geofencing" />
           <ActionRow icon="megaphone" iconColor="#EF4444" title="Emergency Push" subtitle="Instant force-wide alert" href="/(app)/emergencyPush" />
           <ActionRow icon="lock-closed" iconColor="#6B7280" title="System Lockdown" subtitle="Global access control" href="/(app)/lockdown" />
+      </DashboardSection>
+
+      <DashboardSection title="Data Export">
+          <ActionRow icon="download" iconColor="#3B82F6" title="Export Operations" subtitle="CSV of operation data" href="/(app)/exportData" />
+          <ActionRow icon="download" iconColor="#10B981" title="Export Personnel" subtitle="CSV of user roster" href="/(app)/exportPersonnel" />
+          <ActionRow icon="download" iconColor="#EF4444" title="Export Incidents" subtitle="CSV of incident reports" href="/(app)/exportIncidents" />
       </DashboardSection>
 
       <Modal visible={showViewModal} animationType="slide">
@@ -264,11 +272,6 @@ const OperationsScreen = () => {
 
               <Text style={styles.detailLabel}>Status</Text>
               <Text style={styles.detailValue}>{selectedOp.status}</Text>
-
-              <Text style={styles.detailLabel}>Zone</Text>
-              <Text style={styles.detailValue}>
-                {zones.find(z => z.id === selectedOp.operational_zone_id)?.name || 'Unknown'}
-              </Text>
             </View>
           )}
         </View>
@@ -295,24 +298,6 @@ const OperationsScreen = () => {
                 {editDate ? editDate.toDateString() : 'Select date'}
               </Text>
             </TouchableOpacity>
-
-
-            <Text style={styles.detailLabel}>Zone</Text>
-            <View style={styles.pickerWrap}>
-              <Picker
-                selectedValue={editZoneId}
-                onValueChange={(v) => setEditZoneId(v)}
-                mode="dropdown"
-                dropdownIconColor={theme.colors.text}
-                style={{ color: theme.colors.text, backgroundColor: theme.isDark ? '#2A2D32' : '#FFFFFF' }}
-                itemStyle={{ color: theme.colors.text }}
-              >
-                <Picker.Item label={zonesLoading ? 'Loading zones…' : '-- Select Zone --'} value={null} color={theme.colors.textSecondary} />
-                {zones.map(z => (
-                  <Picker.Item key={z.id} label={z.name} value={z.id} color={theme.colors.text} />
-                ))}
-              </Picker>
-            </View>
 
             <TouchableOpacity style={[styles.saveBtn, saving && { opacity: 0.6 }]} onPress={handleUpdate} disabled={saving}>
               {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveBtnText}>SAVE CHANGES</Text>}
