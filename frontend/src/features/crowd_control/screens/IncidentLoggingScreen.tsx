@@ -200,20 +200,22 @@ const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEsca
                         <Ionicons name="create" size={16} color="#1E40AF" />
                         <Text style={[styles.actionButtonText, { color: '#1E40AF' }]}>Add Note</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity 
-                        style={[styles.actionButton, { backgroundColor: '#FEF3C7' }]}
-                        onPress={handleEscalate}
-                        disabled={isEscalating}
-                    >
-                        {isEscalating ? (
-                            <ActivityIndicator size="small" color="#D97706" />
-                        ) : (
-                            <>
-                                <Ionicons name="arrow-up" size={16} color="#D97706" />
-                                <Text style={[styles.actionButtonText, { color: '#D97706' }]}>Escalate</Text>
-                            </>
-                        )}
-                    </TouchableOpacity>
+                    {incident.severity !== 'critical' && (
+                        <TouchableOpacity
+                            style={[styles.actionButton, { backgroundColor: '#FEF3C7' }]}
+                            onPress={handleEscalate}
+                            disabled={isEscalating}
+                        >
+                            {isEscalating ? (
+                                <ActivityIndicator size="small" color="#D97706" />
+                            ) : (
+                                <>
+                                    <Ionicons name="arrow-up" size={16} color="#D97706" />
+                                    <Text style={[styles.actionButtonText, { color: '#D97706' }]}>Escalate</Text>
+                                </>
+                            )}
+                        </TouchableOpacity>
+                    )}
                     {!incident.escalated_to_qrf && (
                         <TouchableOpacity
                             style={[styles.actionButton, { backgroundColor: '#FEE2E2' }]}
@@ -437,7 +439,11 @@ const IncidentLoggingScreen = () => {
     const handleEscalate = async (incidentId: number) => {
         const incident = activeIncidents.find(i => i.id === incidentId);
         if (!incident) return;
-        
+        if (incident.severity === 'critical') {
+            Alert.alert('Already Critical', 'This incident is already at the highest severity.');
+            return;
+        }
+
         const newSeverity = incident.severity === 'minor' ? 'moderate' : 'critical';
         try {
             await escalateCrowdControlSeverity({ incidentId, severity: newSeverity }).unwrap();

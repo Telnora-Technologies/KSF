@@ -745,7 +745,13 @@ var vehicleStatusRank = map[model.VehicleAssignmentStatus]int{
 // assignment's status (dispatcher/lead updates, conductor reports, and the
 // return-vehicle-assignment path), so the rule can't be fixed on one door
 // and left open on another.
-func validateStatusSequence(oldStatus, newStatus model.VehicleAssignmentStatus) error {
+//
+// allowBackward lifts the forward-only restriction for a mis-tap correction.
+// It must only be set true for a Transport Lead/Admin/Gideon acting through
+// UpdateVehicleStatus or UpdateReturnVehicleStatus — never for a conductor's
+// own field report, where a "correction" indistinguishable from an accidental
+// rewind should still require going through someone with oversight.
+func validateStatusSequence(oldStatus, newStatus model.VehicleAssignmentStatus, allowBackward bool) error {
 	newRank, ok := vehicleStatusRank[newStatus]
 	if !ok {
 		return fmt.Errorf("invalid vehicle status: %s", newStatus)
@@ -756,7 +762,7 @@ func validateStatusSequence(oldStatus, newStatus model.VehicleAssignmentStatus) 
 		// don't block the update on something we can't compare.
 		return nil
 	}
-	if newRank < oldRank {
+	if newRank < oldRank && !allowBackward {
 		return fmt.Errorf("cannot change status from %q to %q — status can only move forward through the trip (assigned -> dispatched -> arrived at pickup -> loading -> departed pickup -> arrived at venue -> return loading -> return departed -> return completed)", oldStatus, newStatus)
 	}
 	// newRank == oldRank is allowed as a no-op — re-asserting the current
@@ -783,7 +789,10 @@ func UpdateVehicleStatus(assignmentID uint, req model.UpdateVehicleStatusRequest
 	oldStatus := assignment.Status
 	newStatus := model.VehicleAssignmentStatus(req.Status)
 
-	if err := validateStatusSequence(oldStatus, newStatus); err != nil {
+	canCorrectBackward := userUsecase.CallerHasRole(updatedBy, userModel.ROLE_ADMIN) ||
+		userUsecase.CallerHasRole(updatedBy, userModel.ROLE_GIDEON) ||
+		userUsecase.CallerHasRole(updatedBy, userModel.ROLE_TRANSPORT_LEAD)
+	if err := validateStatusSequence(oldStatus, newStatus, canCorrectBackward); err != nil {
 		return err
 	}
 
@@ -917,6 +926,9 @@ func EscalateAlert(id uint, user userModel.Users) error {
 	if alert.IsResolved {
 		return fmt.Errorf("cannot escalate a resolved alert")
 	}
+	if alert.Status == model.ALERT_STATUS_ESCALATED {
+		return fmt.Errorf("alert is already escalated")
+	}
 
 	if err := repository.EscalateAlert(id, user.ID); err != nil {
 		return err
@@ -940,6 +952,9 @@ func MarkAlertInProgress(id uint, user userModel.Users) error {
 
 	if alert.IsResolved {
 		return fmt.Errorf("cannot mark a resolved alert in progress")
+	}
+	if alert.Status == model.ALERT_STATUS_ESCALATED {
+		return fmt.Errorf("alert has already been escalated to the transport lead — it can no longer be silently reverted to in-progress")
 	}
 
 	if err := repository.MarkAlertInProgress(id, user.ID); err != nil {
@@ -1388,7 +1403,10 @@ func UpdateReturnVehicleStatus(assignmentID uint, status string, updatedBy userM
 		return fmt.Errorf("this route is paused — resume it before updating a return vehicle's status")
 	}
 
-	if err := validateStatusSequence(model.VehicleAssignmentStatus(assignment.Status), model.VehicleAssignmentStatus(status)); err != nil {
+	canCorrectBackward := userUsecase.CallerHasRole(updatedBy, userModel.ROLE_ADMIN) ||
+		userUsecase.CallerHasRole(updatedBy, userModel.ROLE_GIDEON) ||
+		userUsecase.CallerHasRole(updatedBy, userModel.ROLE_TRANSPORT_LEAD)
+	if err := validateStatusSequence(model.VehicleAssignmentStatus(assignment.Status), model.VehicleAssignmentStatus(status), canCorrectBackward); err != nil {
 		return err
 	}
 
@@ -1664,7 +1682,10 @@ func SubmitConductorReport(assignmentID uint, req model.ConductorReportRequest, 
 	oldStatus := assignment.Status
 	newStatus := model.VehicleAssignmentStatus(req.Status)
 
-	if err := validateStatusSequence(oldStatus, newStatus); err != nil {
+	// Never allowBackward here — a conductor's own field report shouldn't be
+	// able to rewind status; a genuine correction goes through a Transport
+	// Lead via UpdateVehicleStatus instead.
+	if err := validateStatusSequence(oldStatus, newStatus, false); err != nil {
 		return err
 	}
 

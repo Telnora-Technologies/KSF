@@ -65,7 +65,7 @@ const VehicleAssignmentScreen = () => {
   const confirmedCount = routeData?.latest_confirmed_count || 0
   // Positive = shortage (more confirmed riders than assigned seats),
   // negative = spare seats.
-  const capacityGap = confirmedCount - totalAssignedSeats
+  const seatShortfall = confirmedCount - totalAssignedSeats
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
@@ -123,11 +123,11 @@ const VehicleAssignmentScreen = () => {
     try {
       await createAlert({
         type: 'vehicle_delay',
-        severity: capacityGap > 0 ? 'high' : 'medium',
+        severity: seatShortfall > 0 ? 'high' : 'medium',
         title: `Dispatch support requested — ${route.name}`,
         description:
-          capacityGap > 0
-            ? `Route is ${capacityGap} seats short (${confirmedCount}/${totalAssignedSeats} riders).`
+          seatShortfall > 0
+            ? `Route is ${seatShortfall} seats short (${confirmedCount}/${totalAssignedSeats} riders).`
             : 'Coordinator flagged this route for dispatch support.',
         route_id: route.id,
         program_id: route.program_id,
@@ -137,7 +137,7 @@ const VehicleAssignmentScreen = () => {
       console.error('Failed to request dispatch help:', error)
       Alert.alert('Error', 'Failed to send the request. Please try again.')
     }
-  }, [capacityGap, confirmedCount, createAlert, route, totalAssignedSeats])
+  }, [seatShortfall, confirmedCount, createAlert, route, totalAssignedSeats])
 
   if (isLoadingRoute || isLoadingVehicles) {
     return (
@@ -171,9 +171,9 @@ const VehicleAssignmentScreen = () => {
       <View style={styles.shortageCard}>
         <View style={styles.shortageTopRow}>
           <Text style={styles.shortageText}>
-            {capacityGap > 0 ? `${capacityGap} Over Capacity` : `${Math.abs(capacityGap)} Spare Seats`} | {confirmedCount}/{totalAssignedSeats} Riders
+            {seatShortfall > 0 ? `${seatShortfall} Over Capacity` : `${Math.abs(seatShortfall)} Spare Seats`} | {confirmedCount}/{totalAssignedSeats} Riders
           </Text>
-          {capacityGap > 0 && (
+          {seatShortfall > 0 && (
             <View style={styles.shortageBadge}>
               <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
             </View>

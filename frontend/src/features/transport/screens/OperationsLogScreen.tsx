@@ -15,7 +15,7 @@ import { router } from 'expo-router'
 import { useGetTransportOperationsLogQuery } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
 
-type LogTab = 'all' | 'route' | 'vehicle' | 'program' | 'alert'
+type LogTab = 'all' | 'route' | 'vehicle' | 'program' | 'alert' | 'shift_handover'
 
 const formatTimeAgo = (iso?: string) => {
   if (!iso) return 'Now'
@@ -72,7 +72,7 @@ const OperationsLogScreen = () => {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
-        {(['all', 'route', 'vehicle', 'program', 'alert'] as LogTab[]).map((tab) => (
+        {(['all', 'route', 'vehicle', 'program', 'alert', 'shift_handover'] as LogTab[]).map((tab) => (
           <TouchableOpacity
             key={tab}
             style={[styles.tabButton, activeTab === tab && styles.tabButtonActive]}

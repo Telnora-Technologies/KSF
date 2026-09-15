@@ -1097,7 +1097,7 @@ export interface AssignReturnVehiclePayload {
 
 export interface TransportOperationsLog {
   id: number;
-  entity_type: 'program' | 'route' | 'vehicle' | 'alert';
+  entity_type: 'program' | 'route' | 'vehicle' | 'alert' | 'shift_handover';
   entity_id: number;
   entity_name?: string;
   action: string;

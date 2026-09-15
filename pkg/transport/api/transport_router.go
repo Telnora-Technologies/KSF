@@ -96,8 +96,11 @@ func Router(router *mux.Router) {
 	// Get vehicle assignments by route - coordinators can only view their assigned route
 	baseRoute.HandleFunc("/routes/{route_id:[0-9]+}/vehicles", AuthMiddlewareRouteAccess(GetVehicleAssignmentsByRouteHandler)).Methods("GET")
 	// Get every vehicle assignment across a program's routes - the real
-	// vehicle-to-route mapping for fleet-wide views
-	baseRoute.HandleFunc("/programs/{program_id:[0-9]+}/vehicle-assignments", GetVehicleAssignmentsByProgramHandler).Methods("GET")
+	// vehicle-to-route mapping for fleet-wide views. Fleet Overview/Vehicle
+	// Detail are lead/dispatcher/coordinator screens, not a per-route view,
+	// so this is gated the same as the coordinator-facing endpoints above
+	// rather than left open to any authenticated transport user.
+	baseRoute.HandleFunc("/programs/{program_id:[0-9]+}/vehicle-assignments", AuthMiddlewareCoordinatorOrDispatcher(GetVehicleAssignmentsByProgramHandler)).Methods("GET")
 	// Update vehicle status - requires transport lead or ops role
 	baseRoute.HandleFunc("/vehicle-assignments/{id:[0-9]+}/status", AuthMiddlewareTransportLeadOrOps(UpdateVehicleStatusHandler)).Methods("PUT")
 	// Remove vehicle assignment - requires transport lead role

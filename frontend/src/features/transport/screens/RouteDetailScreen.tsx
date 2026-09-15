@@ -131,7 +131,7 @@ const RouteDetailScreen = () => {
   // negative = spare seats. The old `Math.max(local, -local)` here always
   // returned a non-negative number regardless of which side it was on,
   // making every later ">0" shortage check unreliable.
-  const capacityGap = confirmedCount - totalAssignedSeats
+  const seatShortfall = confirmedCount - totalAssignedSeats
 
   // Route Log tabs: UNREAD/ALL use the real per-message is_read flag; SUMMARY
   // collapses to each sender's single most recent message.
@@ -327,17 +327,17 @@ const RouteDetailScreen = () => {
           <View style={styles.shortageCard}>
             <View style={styles.shortageHeader}>
               <View style={styles.shortageLabelRow}>
-                <Ionicons name={capacityGap > 0 ? 'warning' : 'checkmark-circle'} size={16} color={capacityGap > 0 ? '#D97706' : '#16A34A'} />
-                <Text style={styles.shortageTitle}>{capacityGap > 0 ? `${capacityGap} Over Capacity` : `${Math.abs(capacityGap)} Spare Seats`}</Text>
+                <Ionicons name={seatShortfall > 0 ? 'warning' : 'checkmark-circle'} size={16} color={seatShortfall > 0 ? '#D97706' : '#16A34A'} />
+                <Text style={styles.shortageTitle}>{seatShortfall > 0 ? `${seatShortfall} Over Capacity` : `${Math.abs(seatShortfall)} Spare Seats`}</Text>
               </View>
-              {capacityGap > 0 && (
+              {seatShortfall > 0 && (
                 <View style={styles.shortageBadge}>
                   <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
                 </View>
               )}
             </View>
             <Text style={styles.shortageBody}>
-              {confirmedCount}/{totalAssignedSeats} Riders{capacityGap > 0 ? ' · SHORTAGE' : ''}
+              {confirmedCount}/{totalAssignedSeats} Riders{seatShortfall > 0 ? ' · SHORTAGE' : ''}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={styles.metaText}>
@@ -407,17 +407,17 @@ const RouteDetailScreen = () => {
               <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
             </View>
             <View style={styles.checkRow}>
-              <Ionicons name={capacityGap > 0 ? 'close-circle' : 'checkmark-circle'} size={16} color={capacityGap > 0 ? '#DC2626' : '#16A34A'} />
+              <Ionicons name={seatShortfall > 0 ? 'close-circle' : 'checkmark-circle'} size={16} color={seatShortfall > 0 ? '#DC2626' : '#16A34A'} />
               <Text style={styles.checkRowText}>
-                {capacityGap > 0
-                  ? `Capacity exceeded — ${confirmedCount}/${route.expected_attendance} expected, ${capacityGap} short on seats`
-                  : `Capacity sufficient — ${confirmedCount}/${route.expected_attendance} expected, ${Math.abs(capacityGap)} spare seats`}
+                {seatShortfall > 0
+                  ? `Capacity exceeded — ${confirmedCount}/${route.expected_attendance} expected, ${seatShortfall} short on seats`
+                  : `Capacity sufficient — ${confirmedCount}/${route.expected_attendance} expected, ${Math.abs(seatShortfall)} spare seats`}
               </Text>
             </View>
             <View style={styles.checkRow}>
-              <Ionicons name={capacityGap > 0 ? 'warning' : 'square-outline'} size={16} color={capacityGap > 0 ? '#D97706' : theme.colors.textSecondary} />
+              <Ionicons name={seatShortfall > 0 ? 'warning' : 'square-outline'} size={16} color={seatShortfall > 0 ? '#D97706' : theme.colors.textSecondary} />
               <Text style={styles.checkRowText}>
-                {capacityGap > 0 ? 'Consider a route split — capacity gap detected' : 'No route split needed'}
+                {seatShortfall > 0 ? 'Capacity gap detected — request an additional vehicle or pause the route' : 'No capacity action needed'}
               </Text>
             </View>
             <View style={styles.checkRow}>
@@ -566,7 +566,7 @@ const RouteDetailScreen = () => {
           <Text style={styles.subtitle}>Program: {activeProgram?.name || 'Morning Shift'}</Text>
         </View>
 
-        {capacityGap > 0 && (
+        {seatShortfall > 0 && (
           <View style={styles.shortageCard}>
             <View style={styles.shortageHeader}>
               <View style={styles.shortageLabelRow}>
@@ -578,7 +578,7 @@ const RouteDetailScreen = () => {
               </View>
             </View>
             <Text style={styles.shortageBody}>
-              {capacityGap} Over Capacity | {confirmedCount}/{totalAssignedSeats} Riders
+              {seatShortfall} Over Capacity | {confirmedCount}/{totalAssignedSeats} Riders
             </Text>
             <View style={styles.shortageFooter}>
               <Text style={styles.metaText}>
