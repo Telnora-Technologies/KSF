@@ -102,6 +102,7 @@ type VehicleActivityRequest struct {
 	VehicleID    uint       `json:"vehicle_id"`
 	ActivityType string     `json:"activity_type"` // "entry" or "exit"
 	EntryTime    *time.Time `json:"entry_time,omitempty"`
+	ExitTime     *time.Time `json:"exit_time,omitempty"`
 	Location     string     `json:"location,omitempty"`
 	Notes        string     `json:"notes,omitempty"`
 }

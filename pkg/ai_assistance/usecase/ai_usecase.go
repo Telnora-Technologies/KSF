@@ -8,12 +8,50 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/ksf-service/pkg/ai_assistance/model"
 	"github.com/ksf-service/utils/logger"
 )
+
+// allowedEndpointPatterns mirrors exactly the endpoints listed in the
+// endpointPrompt below. The AI's chosen path is only ever validated against
+// this list, never trusted outright — a hallucinated or prompt-injected
+// response naming some other internal GET route (one not intended to be
+// reachable "conversationally," and possibly gated more loosely than these
+// 18) would otherwise be fetched with the user's forwarded token with no
+// independent check at this boundary.
+var allowedEndpointPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`^/api/v1/user$`),
+	regexp.MustCompile(`^/api/v1/admin/users$`),
+	regexp.MustCompile(`^/api/v1/auth/roles$`),
+	regexp.MustCompile(`^/api/v1/admin/audit-logs/\d+$`),
+	regexp.MustCompile(`^/api/v1/admin/analytics$`),
+	regexp.MustCompile(`^/api/v1/units$`),
+	regexp.MustCompile(`^/api/v1/operations$`),
+	regexp.MustCompile(`^/api/v1/incident$`),
+	regexp.MustCompile(`^/api/v1/admin/other-user$`),
+	regexp.MustCompile(`^/api/v1/performance/all-units$`),
+	regexp.MustCompile(`^/api/v1/shifts/user/\d+$`),
+	regexp.MustCompile(`^/api/v1/blacklist$`),
+	regexp.MustCompile(`^/api/v1/training$`),
+	regexp.MustCompile(`^/api/v1/broadcast$`),
+	regexp.MustCompile(`^/api/v1/transport/programs$`),
+	regexp.MustCompile(`^/api/v1/transport/routes$`),
+	regexp.MustCompile(`^/api/v1/access_control/badges$`),
+	regexp.MustCompile(`^/api/v1/lost_and_found$`),
+}
+
+func isAllowedAIEndpoint(path string) bool {
+	for _, pattern := range allowedEndpointPatterns {
+		if pattern.MatchString(path) {
+			return true
+		}
+	}
+	return false
+}
 
 type AIUsecase struct {
 	httpClient *http.Client
@@ -134,6 +172,17 @@ Provide a helpful response based on general knowledge about KSF and security ope
 
 	method := parts[0]
 	path := parts[1]
+
+	if !isAllowedAIEndpoint(path) {
+		logger.SendLog(fmt.Sprintf("AI proposed a non-whitelisted endpoint, refusing to call it: %s %s", method, path), nil)
+		return &model.QueryResponse{
+			Question:       query,
+			Answer:         "I don't have access to that data.",
+			EndpointUsed:   "none",
+			Timestamp:      time.Now(),
+			ProcessingTime: time.Since(startTime).String(),
+		}, nil
+	}
 
 	logger.SendLog(fmt.Sprintf("Calling internal endpoint: %s %s", method, path), nil)
 

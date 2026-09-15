@@ -126,28 +126,39 @@ func CreateOtherUser(otherUser userModel.OtherUsers, user userModel.Users) (pers
 	return otherUser, nil
 }
 
-func EditOtherUser(otherUser userModel.OtherUsers, user_id uint) (userModel.OtherUsers, error) {
+func EditOtherUser(otherUser userModel.OtherUsers, user_id uint, editor userModel.Users) (userModel.OtherUsers, error) {
 	db := database.GetDB()
 	log.Println("Updating user with ID:", otherUser)
 	save := db.Save(&otherUser)
 	if save.Error != nil {
 		return userModel.OtherUsers{}, save.Error
 	}
+	// Unlike every other admin mutation here, this path never recorded who
+	// made the change — edits to a security-relevant personnel record
+	// (identity, contact, plate number) left no trace in the audit log.
+	userrepo.UpdateAuditLog(editor, "edit_other_user", "edited other user record with ID "+strconv.Itoa(int(user_id)))
 	return otherUser, nil
 }
 
-func GetAllOtherUsers(query string, lim int) (map[string]interface{}, error) {
+func GetAllOtherUsers(tag string, page int, limit int) (map[string]interface{}, error) {
 	var otherUsers []userModel.OtherUsers
 	var count int64
-	limit := lim
-	offset, _ := strconv.Atoi(query)
-	offset = offset * limit
+	offset := page * limit
 
-	// Logic to retrieve all users
-	if query == "" {
-		database.GetDB().Preload(clause.Associations).Order("created_at DESC").Limit(limit).Offset(0).Find(&otherUsers).Count(&count)
-	} else {
-		database.GetDB().Preload(clause.Associations).Order("created_at DESC").Where("tag = ?", query).Limit(limit).Offset(offset).Find(&otherUsers).Count(&count)
+	db := database.GetDB()
+	query := db.Model(&userModel.OtherUsers{})
+	if tag != "" {
+		query = query.Where("tag = ?", tag)
+	}
+	// Count on its own query, before Limit/Offset are applied — chaining
+	// Count() after Find() with Limit/Offset already applied is a known GORM
+	// pitfall that returns the size of the paged result set (e.g. capped at
+	// `limit`) rather than the true total matching the filter.
+	if err := query.Count(&count).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	if err := query.Preload(clause.Associations).Order("created_at DESC").Limit(limit).Offset(offset).Find(&otherUsers).Error; err != nil {
+		return nil, exception.HandleDBError(err)
 	}
 	result := map[string]interface{}{
 		"total": count,
@@ -159,10 +170,14 @@ func GetAllOtherUsers(query string, lim int) (map[string]interface{}, error) {
 func AdminUploadUsersFromCSV(file multipart.File, user userModel.Users) ([]userModel.OtherUsers, error) {
 	db := database.GetDB()
 	otherUsers, err := misc.ReadCSVFile(file, user)
-	//save the array to db
-	db.Save(&otherUsers)
 	if err != nil {
 		return otherUsers, err
+	}
+	// The save's own error used to be discarded, so a failed batch insert
+	// (e.g. a duplicate unique field on one row) still returned success —
+	// the admin saw "users created" while zero rows actually landed.
+	if err := db.Save(&otherUsers).Error; err != nil {
+		return nil, exception.HandleDBError(err)
 	}
 	userrepo.UpdateAuditLog(user, "upload", "uploaded "+strconv.Itoa(len(otherUsers))+" users from CSV")
 	return otherUsers, nil

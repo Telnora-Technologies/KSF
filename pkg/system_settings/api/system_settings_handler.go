@@ -56,7 +56,10 @@ func (h *SystemSettingsHandler) SetLockdown(w http.ResponseWriter, r *http.Reque
 func Router(router *mux.Router, db *gorm.DB) {
 	handler := NewSystemSettingsHandler(db)
 
-	// Open route for everyone to check the status (still goes through standard AuthMiddleware)
+	// Deliberately unauthenticated: the login screen needs to know whether
+	// the system is locked down before the user has a token, to block login
+	// attempts up front for non-elevated roles. Only leaks a boolean plus
+	// timestamps (see SystemSettings) — no PII.
 	baseRoute := router.PathPrefix("/api/v1/system").Subrouter()
 	baseRoute.HandleFunc("/lockdown", handler.GetLockdownStatus).Methods("GET")
 

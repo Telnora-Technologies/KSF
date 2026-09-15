@@ -316,6 +316,17 @@ func ActivateVIPPass(id uint, activator userModel.Users) (acModel.VIPPass, error
 		return acModel.VIPPass{}, exception.HandleDBError(err)
 	}
 
+	// A pass revoked because its holder was later blacklisted could be
+	// reactivated with no recheck at all — same fix already applied to
+	// ActivateEntryBadge, since reactivation is how a previously-cut-off
+	// person gets their access back.
+	reactivatedName := strings.TrimSpace(fmt.Sprintf("%s %s %s %s %s", vipPass.Prefix, vipPass.FirstName, vipPass.MiddleName, vipPass.LastName, vipPass.Suffix))
+	if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(reactivatedName, vipPass.PhoneNumber); err != nil {
+		return acModel.VIPPass{}, err
+	} else if blacklisted {
+		return acModel.VIPPass{}, fmt.Errorf("this individual is on the blacklist and cannot be reactivated")
+	}
+
 	vipPass.Status = "active"
 	if err := db.Save(&vipPass).Error; err != nil {
 		return acModel.VIPPass{}, exception.HandleDBError(err)
@@ -369,20 +380,23 @@ func GetExpiredVIPPasses() ([]acModel.VIPPass, error) {
 	db := database.GetDB()
 	var passes []acModel.VIPPass
 
+	// Only sweep passes that are currently "active" and lapsed — matching
+	// GetExpiredBadges. Without the status filter, this also matched
+	// revoked/suspended passes whose ExpiresAt happened to be in the past,
+	// and unconditionally overwrote their status to "expired," erasing the
+	// actual revocation/suspension reason on the next routine read.
 	now := time.Now()
 	if err := db.Preload("IssuedBy").
-		Where("expires_at IS NOT NULL AND expires_at < ?", now).
+		Where("expires_at IS NOT NULL AND expires_at < ? AND status = ?", now, "active").
 		Order("expires_at DESC").
 		Find(&passes).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
 
-	// Update status to expired if not already expired
+	// Update status to expired
 	for i := range passes {
-		if passes[i].Status != "expired" {
-			passes[i].Status = "expired"
-			db.Save(&passes[i])
-		}
+		passes[i].Status = "expired"
+		db.Save(&passes[i])
 	}
 
 	return passes, nil

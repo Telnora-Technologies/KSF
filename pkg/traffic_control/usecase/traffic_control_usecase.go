@@ -105,8 +105,22 @@ func CreateAssignment(req tcModel.CreateAssignmentRequest) (tcModel.ParkingZoneA
 	db := database.GetDB()
 	// validate vehicle exists
 	var vehicle tcModel.Vehicle
-	if err := db.First(&vehicle, req.VehicleID).Error; err != nil {
+	if err := db.Preload("Owner").First(&vehicle, req.VehicleID).Error; err != nil {
 		return tcModel.ParkingZoneAssignment{}, errors.New("vehicle not found")
+	}
+	// CheckNumberPlate already rejects a blocked/blacklisted vehicle at the
+	// checkpoint, but this separate "grant it a parking-zone entry" path had
+	// no equivalent gate — the same blacklist-recheck rule already applied
+	// throughout access_control applies here too.
+	if vehicle.Status == tcModel.VehicleStatusBlocked {
+		return tcModel.ParkingZoneAssignment{}, fmt.Errorf("this vehicle is blocked and cannot be assigned to a parking zone")
+	}
+	if vehicle.Owner != nil {
+		if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(vehicle.Owner.Name, vehicle.Owner.Contact); err != nil {
+			return tcModel.ParkingZoneAssignment{}, err
+		} else if blacklisted {
+			return tcModel.ParkingZoneAssignment{}, fmt.Errorf("this vehicle's owner is on the blacklist and cannot be granted parking access")
+		}
 	}
 	entry := time.Now()
 	if req.EntryTime != nil && !req.EntryTime.IsZero() {
@@ -350,11 +364,14 @@ func RecordVehicleActivity(req tcModel.VehicleActivityRequest) (tcModel.VehicleA
 
 	// Verify vehicle exists
 	var vehicle tcModel.Vehicle
-	if err := db.First(&vehicle, req.VehicleID).Error; err != nil {
+	if err := db.Preload("Owner").First(&vehicle, req.VehicleID).Error; err != nil {
 		return tcModel.VehicleActivity{}, errors.New("vehicle not found")
 	}
 
-	// For entry: check if vehicle is already inside (has entry without exit)
+	// For entry: check if vehicle is already inside (has entry without exit),
+	// and — same blacklist-recheck rule as everywhere else the app grants
+	// physical access — that the vehicle isn't blocked or its owner
+	// blacklisted since it was registered.
 	if req.ActivityType == "entry" {
 		var lastActivity tcModel.VehicleActivity
 		if err := db.Where("vehicle_id = ?", req.VehicleID).
@@ -362,6 +379,16 @@ func RecordVehicleActivity(req tcModel.VehicleActivityRequest) (tcModel.VehicleA
 			First(&lastActivity).Error; err == nil {
 			if lastActivity.ExitTime == nil {
 				return tcModel.VehicleActivity{}, errors.New("vehicle already has an active entry (no exit recorded)")
+			}
+		}
+		if vehicle.Status == tcModel.VehicleStatusBlocked {
+			return tcModel.VehicleActivity{}, fmt.Errorf("this vehicle is blocked and cannot be recorded entering")
+		}
+		if vehicle.Owner != nil {
+			if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(vehicle.Owner.Name, vehicle.Owner.Contact); err != nil {
+				return tcModel.VehicleActivity{}, err
+			} else if blacklisted {
+				return tcModel.VehicleActivity{}, fmt.Errorf("this vehicle's owner is on the blacklist and cannot be recorded entering")
 			}
 		}
 	}
@@ -374,10 +401,13 @@ func RecordVehicleActivity(req tcModel.VehicleActivityRequest) (tcModel.VehicleA
 			First(&lastEntry).Error; err != nil {
 			return tcModel.VehicleActivity{}, errors.New("no active entry found for this vehicle")
 		}
-		// Update the existing entry with exit time
+		// Update the existing entry with exit time. Uses its own ExitTime
+		// field now — this used to repurpose req.EntryTime (a field named
+		// for the opposite event) to backdate an exit, which was confusing
+		// and easy for a caller to get wrong.
 		now := time.Now()
-		if req.EntryTime != nil && !req.EntryTime.IsZero() {
-			now = *req.EntryTime
+		if req.ExitTime != nil && !req.ExitTime.IsZero() {
+			now = *req.ExitTime
 		}
 		lastEntry.ExitTime = &now
 		if req.Location != "" {
