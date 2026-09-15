@@ -161,14 +161,20 @@ func (h *Hub) Run() {
 
 // BroadcastMessage sends a message only to clients connected to this
 // specific conversation — never to clients connected to a different one.
-func (h *Hub) BroadcastMessage(conversationID uint, msg interface{}) {
-	payload := map[string]interface{}{
-		"type":              "chat_message",
-		"conversation_id":   conversationID,
-		"data":              msg,
-		"timestamp":         time.Now(),
+//
+// The caller (BroadcastNewMessage) already builds a fully-shaped envelope
+// with its own top-level "type" (e.g. "new_message") — this used to wrap
+// that again in a second envelope with "type": "chat_message", so the
+// frontend's switch on the top-level message type never matched
+// "new_message" and live message delivery over the socket was dead;
+// clients only ever saw new messages after a manual refetch. Passed
+// through flat instead, with a timestamp filled in only if the caller
+// didn't already set one.
+func (h *Hub) BroadcastMessage(conversationID uint, msg map[string]interface{}) {
+	if _, ok := msg["timestamp"]; !ok {
+		msg["timestamp"] = time.Now()
 	}
-	h.broadcast <- broadcastEnvelope{conversationID: conversationID, payload: payload}
+	h.broadcast <- broadcastEnvelope{conversationID: conversationID, payload: msg}
 }
 
 // BroadcastTypingIndicator sends a typing indicator only to clients
