@@ -27,6 +27,8 @@ import {
   useUpdateUserMutation,
   useAssignUnitsToUserMutation,
   useAssignSubUnitsToUserMutation,
+  useRemoveUserFromUnitMutation,
+  useRemoveUserFromSubUnitMutation,
   useGetUsersByUnitQuery,
   useGetUsersBySubUnitQuery
 } from '../../../state/features/apiSlice';
@@ -252,6 +254,8 @@ const UsersScreen = () => {
   const [updateUser, { isLoading: isUpdatingUser }] = useUpdateUserMutation();
   const [assignUnitsToUser, { isLoading: isAssigningUnits }] = useAssignUnitsToUserMutation();
   const [assignSubUnitsToUser, { isLoading: isAssigningSubUnits }] = useAssignSubUnitsToUserMutation();
+  const [removeUserFromUnit] = useRemoveUserFromUnitMutation();
+  const [removeUserFromSubUnit] = useRemoveUserFromSubUnitMutation();
 
   const allUsers = useMemo((): User[] => {
     if (!usersData) return [];
@@ -316,17 +320,28 @@ const UsersScreen = () => {
 
   const handleAssign = async () => {
       if (!selectedUser || !isAuthenticated) return;
+      const userId = parseInt(selectedUser.id, 10);
+      const currentUnitId = selectedUser.unit?.id ?? null;
+      const currentSubUnitId = selectedUser.subUnit?.id ?? null;
       try {
-          if (selectedUnitId !== null && selectedUnitId !== selectedUser.unit?.id) {
-              await assignUnitsToUser({ user_id: parseInt(selectedUser.id, 10), units: [selectedUnitId] }).unwrap();
+          if (selectedUnitId !== currentUnitId) {
+              if (selectedUnitId !== null) {
+                  await assignUnitsToUser({ user_id: userId, units: [selectedUnitId] }).unwrap();
+              } else if (currentUnitId !== null) {
+                  await removeUserFromUnit({ userId, unitId: currentUnitId }).unwrap();
+              }
           }
-          if (selectedSubUnitId !== null && selectedSubUnitId !== selectedUser.subUnit?.id) {
-              await assignSubUnitsToUser({ user_id: parseInt(selectedUser.id, 10), units: [selectedSubUnitId] }).unwrap();
+          if (selectedSubUnitId !== currentSubUnitId) {
+              if (selectedSubUnitId !== null) {
+                  await assignSubUnitsToUser({ user_id: userId, units: [selectedSubUnitId] }).unwrap();
+              } else if (currentSubUnitId !== null) {
+                  await removeUserFromSubUnit({ userId, subUnitId: currentSubUnitId }).unwrap();
+              }
           }
           Alert.alert("Success", "Units updated.");
           setModalVisible(false);
-      } catch (error) {
-          Alert.alert("Error", "Failed to update units.");
+      } catch (error: any) {
+          Alert.alert("Error", error?.data?.message || "Failed to update units.");
       }
   };
 
@@ -360,7 +375,6 @@ const UsersScreen = () => {
                   email: editEmail || undefined,
                   rank: editRank || undefined,
                   status: editStatus,
-                  roles: [],
               }
           }).unwrap();
           Alert.alert("Success", "User updated successfully.");

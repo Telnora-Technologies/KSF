@@ -10,8 +10,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
-import { 
+import {
   useGetBroadcastsQuery,
+  useGetOrganizationsQuery,
   useGetRegionsQuery,
   useGetDepartmentsQuery,
   useGetWorkforceQuery
@@ -26,27 +27,38 @@ import { StatusBadge } from '../../shared/components/StatusBadge';
 
 const ManageStructureScreen = () => {
     const theme = useAppTheme();
-    const [activeTab, setActiveTab] = useState('Regions');
+    const [activeTab, setActiveTab] = useState('Organizations');
     const { data: broadcasts } = useGetBroadcastsQuery();
-    
-    const { data: regions, isLoading: loadingRegions } = useGetRegionsQuery(undefined, { skip: activeTab !== 'Regions' });
+
+    const { data: organizations, isLoading: loadingOrganizations } = useGetOrganizationsQuery(undefined, { skip: activeTab !== 'Organizations' });
+    const { data: locations, isLoading: loadingLocations } = useGetRegionsQuery(undefined, { skip: activeTab !== 'Locations' });
     const { data: departments, isLoading: loadingDepartments } = useGetDepartmentsQuery(undefined, { skip: activeTab !== 'Departments' });
     const { data: workforce, isLoading: loadingWorkforce } = useGetWorkforceQuery(undefined, { skip: activeTab !== 'Members' });
 
-    const loading = activeTab === 'Regions' ? loadingRegions : activeTab === 'Departments' ? loadingDepartments : loadingWorkforce;
-    const displayData = activeTab === 'Regions' ? regions : activeTab === 'Departments' ? departments : workforce;
+    const loading = activeTab === 'Organizations' ? loadingOrganizations
+        : activeTab === 'Locations' ? loadingLocations
+        : activeTab === 'Departments' ? loadingDepartments
+        : loadingWorkforce;
+    const displayData = activeTab === 'Organizations' ? organizations
+        : activeTab === 'Locations' ? locations
+        : activeTab === 'Departments' ? departments
+        : workforce;
 
     const handleAddPress = () => {
-        if (activeTab === 'Regions') router.push('/(app)/addRegion');
+        if (activeTab === 'Organizations') router.push('/(app)/addOrganization');
+        else if (activeTab === 'Locations') router.push('/(app)/addRegion');
         else if (activeTab === 'Departments') router.push('/(app)/addDepartment');
         else router.push('/(app)/addWorkforce');
     };
 
     const handleOpenItem = (item: any) => {
-        if (activeTab === 'Regions') {
-            router.push({ pathname: '/(app)/regionDepartments', params: { regionId: String(item.id), regionName: item.name } });
+        if (activeTab === 'Organizations') {
+            // Route file is still named "regionDepartments" (kept to avoid a
+            // wider expo-router file rename) but now lists departments by
+            // organization instead of by region.
+            router.push({ pathname: '/(app)/regionDepartments', params: { organizationId: String(item.id), organizationName: item.name } });
         } else if (activeTab === 'Departments') {
-            router.push({ pathname: '/(app)/departmentMembers', params: { departmentId: String(item.id), departmentName: item.name, regionId: String(item.region_id) } });
+            router.push({ pathname: '/(app)/departmentMembers', params: { departmentId: String(item.id), departmentName: item.name } });
         }
     };
 
@@ -55,7 +67,7 @@ const ManageStructureScreen = () => {
             <AppHeader title="Force Structure" subtitle="Regional & Dept Control" icon="business" showBackButton userAvatar={undefined} notificationCount={broadcasts?.length} />
 
             <View style={styles.tabBar}>
-                {['Regions', 'Departments', 'Members'].map(tab => (
+                {['Organizations', 'Locations', 'Departments', 'Members'].map(tab => (
                     <TouchableOpacity key={tab} style={[styles.tab, activeTab === tab && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }, { backgroundColor: activeTab === tab ? theme.colors.primary : theme.colors.card }]} onPress={() => setActiveTab(tab)}>
                         <Text style={[styles.tabText, activeTab === tab && { color: '#FFFFFF' }, { color: activeTab === tab ? '#FFFFFF' : theme.colors.textSecondary }]}>{tab}</Text>
                     </TouchableOpacity>
@@ -88,14 +100,14 @@ const ManageStructureScreen = () => {
                                 <Ionicons name={activeTab === 'Members' ? "person" : "business"} size={22} color={theme.colors.textSecondary} />
                                 <View style={styles.itemInfo}>
                                     <Text style={[styles.itemTitle, { color: theme.colors.text }]}>{item.name || (item.user ? `${item.user.firstname} ${item.user.lastname}` : 'Unnamed')}</Text>
-                                    <Text style={[styles.itemSub, { color: theme.colors.textSecondary }]}>{item.expression || item.label || 'Standard force unit'}</Text>
+                                    <Text style={[styles.itemSub, { color: theme.colors.textSecondary }]}>{item.expression || item.code || item.label || 'Standard force unit'}</Text>
                                 </View>
                             </View>
                             <View style={{ flexDirection: 'row', gap: 10 }}>
                                 <TouchableOpacity onPress={() => {
-                                    if (activeTab === 'Regions') router.push({ pathname: '/editRegion', params: { id: String(item.id), title: item.name, subtitle: item.expression } });
+                                    if (activeTab === 'Locations') router.push({ pathname: '/editRegion', params: { id: String(item.id), title: item.name, subtitle: item.expression } });
                                     else if (activeTab === 'Departments') router.push({ pathname: '/editDepartment', params: { id: String(item.id), title: item.name, subtitle: item.label } });
-                                    else router.push({ pathname: '/editWorkforce', params: { id: String(item.id), name: item.user ? `${item.user.firstname} ${item.user.lastname}` : 'Unnamed' } });
+                                    else if (activeTab === 'Members') router.push({ pathname: '/editWorkforce', params: { id: String(item.id), name: item.user ? `${item.user.firstname} ${item.user.lastname}` : 'Unnamed' } });
                                 }}>
                                     <Ionicons name="create" size={20} color={theme.colors.primary} />
                                 </TouchableOpacity>

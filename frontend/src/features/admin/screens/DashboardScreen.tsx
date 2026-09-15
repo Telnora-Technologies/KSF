@@ -76,6 +76,7 @@ const AdminDashboardScreen = () => {
           { icon: "diamond", iconColor: "#F59E0B", title: "Gideon", subtitle: "Commanders", href: "/(app)/assignGideon" },
           { icon: "navigate", iconColor: "#3B82F6", title: "GPS Live", subtitle: "Tracking", href: "/(app)/tracking" },
           { icon: "business", iconColor: "#F59E0B", title: "Regional", subtitle: "Structure", href: "/(app)/manageStructure" },
+          { icon: "id-card", iconColor: "#8A4A2F", title: "ID Management", subtitle: "Workforce IDs", href: "/(app)/idManagement" },
         ]} />
       </DashboardSection>
 

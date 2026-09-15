@@ -10,21 +10,27 @@ import (
 // AdminHandler handles routing
 func Router(router *mux.Router) {
 	baseRoute := router.PathPrefix("/api/v1/workforce").Subrouter()
-	//add auth middleware
+	//add auth middleware — admin-only for this entire subrouter, including
+	//ID Management: gideon and every other role are intentionally excluded.
 	baseRoute.Use(req.AuthMiddlewareAdmin)
 	baseRoute.HandleFunc("", GetAllWorkForce).Methods("GET")
 	baseRoute.HandleFunc("", CreateWorkForce).Methods("POST")
 	baseRoute.HandleFunc("/{id}", UpdateWorkforce).Methods("PUT")
 	baseRoute.HandleFunc("/{id}", DeleteWorkforce).Methods("DELETE")
+	baseRoute.HandleFunc("/{id}/revoke", RevokeWorkforceId).Methods("POST")
 	baseRoute.HandleFunc("/upload", UploadWorkforceCSV).Methods("POST")
 
 	baseRoute.HandleFunc("/department", GetAllDept).Methods("GET")
 	baseRoute.HandleFunc("/department", CreateDept).Methods("POST")
 	baseRoute.HandleFunc("/department/{id}", UpdateDepartment).Methods("PUT")
 
-	baseRoute.HandleFunc("/region", CreateRegion).Methods("POST")
-	baseRoute.HandleFunc("/region", GetAAllWorkforceRegion).Methods("GET")
-	baseRoute.HandleFunc("/region/{id}", UpdateRegion).Methods("PUT")
+	baseRoute.HandleFunc("/location", CreateLocation).Methods("POST")
+	baseRoute.HandleFunc("/location", GetAllLocations).Methods("GET")
+	baseRoute.HandleFunc("/location/{id}", UpdateLocation).Methods("PUT")
 
-	baseRoute.HandleFunc("/region/{regionId}/departments", GetDepartmentsByRegion).Methods("GET")
+	baseRoute.HandleFunc("/organization", CreateOrganization).Methods("POST")
+	baseRoute.HandleFunc("/organization", GetAllOrganizations).Methods("GET")
+
+	baseRoute.HandleFunc("/id-slot", ListIdSlots).Methods("GET")
+	baseRoute.HandleFunc("/id-slot/{id}/history", GetIdSlotHistory).Methods("GET")
 }

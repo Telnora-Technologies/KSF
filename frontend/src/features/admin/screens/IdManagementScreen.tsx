@@ -1,23 +1,35 @@
-import React, { useMemo } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  SafeAreaView, 
-  TouchableOpacity, 
-  ScrollView,
-  Image
+import React, { useMemo, useState } from 'react';
+import {
+    View,
+    Text,
+    StyleSheet,
+    SafeAreaView,
+    TouchableOpacity,
+    ScrollView,
+    ActivityIndicator,
+    Alert,
+    Modal,
+    TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
-
-
-// --- Reusable Components for this Screen ---
+import {
+    useGetOrganizationsQuery,
+    useGetIdSlotsQuery,
+    useGetIdSlotHistoryQuery,
+    useRevokeWorkforceIdMutation,
+} from '../../../state/features/apiSlice';
+import type { WorkforceIdSlot } from '../../../types';
 
 type Styles = ReturnType<typeof createStyles>;
+
+const STATUS_COLORS: Record<string, { color: string; bg: string }> = {
+    ACTIVE: { color: '#065F46', bg: '#D1FAE5' },
+    AVAILABLE: { color: '#1E40AF', bg: '#DBEAFE' },
+    REVOKED: { color: '#991B1B', bg: '#FEE2E2' },
+};
 
 const Header = ({ styles }: { styles: Styles }) => (
     <View style={styles.header}>
@@ -25,127 +37,157 @@ const Header = ({ styles }: { styles: Styles }) => (
             <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>ID Management</Text>
-        <TouchableOpacity style={styles.menuButton}>
-            <Ionicons name="ellipsis-vertical" size={24} color="#FFFFFF" />
-        </TouchableOpacity>
+        <View style={{ width: 32 }} />
     </View>
 );
 
-const WorkerIdSystemCard = ({ styles }: { styles: Styles }) => (
-    <LinearGradient
-        colors={['#8A2BE2', '#4B0082']}
-        style={styles.mainCard}
-    >
-        <View style={styles.mainCardHeader}>
-            <Text style={styles.mainCardTitle}>Worker ID System</Text>
-            <TouchableOpacity style={styles.calendarIcon}>
-                <Ionicons name="calendar-outline" size={20} color="#FFFFFF" />
+const SlotRow = ({ slot, styles, onRevoke, onHistory }: { slot: WorkforceIdSlot; styles: Styles; onRevoke: () => void; onHistory: () => void }) => {
+    const badge = STATUS_COLORS[slot.status] || STATUS_COLORS.AVAILABLE;
+    return (
+        <View style={styles.slotRow}>
+            <View style={styles.slotInfo}>
+                <Text style={styles.slotLabel}>{slot.label}</Text>
+                <Text style={styles.slotSub}>
+                    {slot.status === 'ACTIVE' && slot.current_holder_id ? `Held by workforce #${slot.current_holder_id}` : null}
+                    {slot.status === 'REVOKED' && slot.available_at ? `Eligible for reuse ${new Date(slot.available_at).toLocaleString()}` : null}
+                    {slot.status === 'AVAILABLE' ? 'Ready to assign' : null}
+                </Text>
+            </View>
+            <View style={[styles.statusBadge, { backgroundColor: badge.bg }]}>
+                <Text style={[styles.statusBadgeText, { color: badge.color }]}>{slot.status}</Text>
+            </View>
+            <TouchableOpacity style={styles.iconButton} onPress={onHistory}>
+                <Ionicons name="time-outline" size={20} color={STATUS_COLORS.AVAILABLE.color} />
             </TouchableOpacity>
+            {slot.status === 'ACTIVE' && (
+                <TouchableOpacity style={styles.iconButton} onPress={onRevoke}>
+                    <Ionicons name="close-circle-outline" size={20} color="#B91C1C" />
+                </TouchableOpacity>
+            )}
         </View>
-        <Text style={styles.mainCardSubtitle}>Auto-generation & Management</Text>
-        <View style={styles.mainCardStats}>
-            <View style={styles.statItem}>
-                <Text style={styles.statValue}>1,247</Text>
-                <Text style={styles.statLabel}>Total IDs Generated</Text>
-            </View>
-            <View style={styles.statItem}>
-                <Text style={styles.statValue}>15</Text>
-                <Text style={styles.statLabel}>Overrides This Month</Text>
-            </View>
-        </View>
-    </LinearGradient>
-);
-
-const CounterRow = ({ item, styles }: { item: any; styles: Styles }) => (
-    <View style={styles.counterRow}>
-        <View style={[styles.iconContainer, { backgroundColor: item.bgColor }]}>
-            <Ionicons name={item.icon} size={24} color={item.color} />
-        </View>
-        <View style={styles.counterInfo}>
-            <Text style={styles.counterTitle}>{item.title}</Text>
-            <Text style={styles.counterSubtitle}>Next: {item.nextId}</Text>
-        </View>
-        <View style={styles.counterValueContainer}>
-            <Text style={styles.counterValue}>{item.current}</Text>
-            <Text style={styles.counterLabel}>Current</Text>
-        </View>
-    </View>
-);
-
-const QuickActionRow = ({ item, styles }: { item: any; styles: Styles }) => (
-    <TouchableOpacity style={[styles.quickActionRow, { backgroundColor: item.bgColor }]}>
-        <Ionicons name={item.icon} size={24} color={item.color} />
-        <View style={styles.quickActionInfo}>
-            <Text style={[styles.quickActionTitle, { color: item.color }]}>{item.title}</Text>
-            <Text style={styles.quickActionSubtitle}>{item.subtitle}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={24} color={item.color} />
-    </TouchableOpacity>
-);
-
-const RecentActivityRow = ({ item, styles }: { item: any; styles: Styles }) => (
-    <View style={[styles.activityRow, { backgroundColor: item.bgColor }]}>
-        <View style={[styles.activityIconContainer, { backgroundColor: item.iconBgColor }]}>
-            <Ionicons name={item.icon} size={20} color={item.color} />
-        </View>
-        <View style={styles.activityInfo}>
-            <Text style={[styles.activityTitle, { color: item.color }]}>{item.title}</Text>
-            <Text style={styles.activitySubtitle}>{item.subtitle}</Text>
-        </View>
-        <Text style={styles.activityTime}>{item.time}</Text>
-    </View>
-);
+    );
+};
 
 const IdManagementScreen = () => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-    const counters = [
-        { title: 'Security', nextId: 'SEC-00046', current: 45, icon: 'shield-checkmark-outline', color: '#3B82F6', bgColor: '#DBEAFE' },
-        { title: 'Media', nextId: 'MED-00029', current: 28, icon: 'mic-outline', color: '#8B5CF6', bgColor: '#F3E8FF' },
-        { title: 'Ushering', nextId: 'USH-00063', current: 62, icon: 'leaf-outline', color: '#10B981', bgColor: '#D1FAE5' },
-        { title: 'Welfare', nextId: 'WEL-00035', current: 34, icon: 'heart-outline', color: '#EF4444', bgColor: '#FEE2E2' },
-    ];
+    const theme = useAppTheme();
+    const styles = useMemo(() => createStyles(theme), [theme]);
 
-    const quickActions = [
-        { title: 'Generate New ID', subtitle: 'Auto-assign next available ID', icon: 'sparkles-outline', color: '#3B82F6', bgColor: '#FFFFFF' },
-        { title: 'Override Counter', subtitle: 'Manually set counter value', icon: 'create-outline', color: '#B45309', bgColor: '#FFFBEB' },
-        { title: 'Reset Counter', subtitle: 'Reset department counter to 1', icon: 'refresh-outline', color: '#B91C1C', bgColor: '#FEE2E2' },
-    ];
+    const { data: organizations = [], isLoading: loadingOrgs } = useGetOrganizationsQuery();
+    const [organizationId, setOrganizationId] = useState<number | null>(null);
+    const activeOrgId = organizationId ?? organizations[0]?.id ?? null;
 
-    const recentActivities = [
-        { title: 'New ID Generated', subtitle: 'SEC-00045 assigned to John Doe', time: '2 minutes ago', icon: 'add-outline', color: '#065F46', bgColor: '#ECFDF5', iconBgColor: '#A7F3D0' },
-        { title: 'Counter Override', subtitle: 'Media counter set to 25 by Admin', time: '1 hour ago', icon: 'create-outline', color: '#92400E', bgColor: '#FEF3C7', iconBgColor: '#FDE68A' },
-        { title: 'Bulk ID Generation', subtitle: '15 IDs generated for Ushering dept', time: '3 hours ago', icon: 'documents-outline', color: '#1E40AF', bgColor: '#EFF6FF', iconBgColor: '#BFDBFE' },
-        { title: 'Counter Reset', subtitle: 'Sanitation counter reset to 1', time: 'Yesterday', icon: 'refresh-outline', color: '#991B1B', bgColor: '#FEF2F2', iconBgColor: '#FECACA' },
-    ];
-    
+    const { data: slots = [], isLoading: loadingSlots } = useGetIdSlotsQuery(activeOrgId as number, { skip: !activeOrgId });
+    const [revokeWorkforceId] = useRevokeWorkforceIdMutation();
+
+    const [historySlotId, setHistorySlotId] = useState<number | null>(null);
+    const { data: history = [] } = useGetIdSlotHistoryQuery(historySlotId as number, { skip: !historySlotId });
+
+    const [revokeTarget, setRevokeTarget] = useState<WorkforceIdSlot | null>(null);
+    const [reason, setReason] = useState('');
+
+    const handleRevoke = async () => {
+        if (!revokeTarget?.current_holder_id || !reason.trim()) {
+            Alert.alert('Reason required', 'Please enter a reason for revoking this ID.');
+            return;
+        }
+        try {
+            await revokeWorkforceId({ id: revokeTarget.current_holder_id, reason: reason.trim() }).unwrap();
+            setRevokeTarget(null);
+            setReason('');
+        } catch (err: any) {
+            Alert.alert('Error', err?.data?.message || 'Failed to revoke ID.');
+        }
+    };
+
     return (
         <SafeAreaView style={styles.safeArea}>
             <Header styles={styles} />
             <ScrollView contentContainerStyle={styles.container}>
-                <WorkerIdSystemCard styles={styles} />
-
-                <View style={styles.section}>
-                    <View style={styles.sectionHeader}>
-                        <Text style={styles.sectionTitle}>Current ID Counters</Text>
-                        <TouchableOpacity><Ionicons name="refresh" size={24} color={theme.colors.textSecondary} /></TouchableOpacity>
-                    </View>
-                    {counters.map((item, index) => <CounterRow key={index} item={item} styles={styles} />)}
-                </View>
-
-                <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Quick Actions</Text>
-                    {quickActions.map((item, index) => <QuickActionRow key={index} item={item} styles={styles} />)}
+                <View style={styles.orgTabBar}>
+                    {loadingOrgs ? <ActivityIndicator color={theme.colors.primary} /> : organizations.map(org => (
+                        <TouchableOpacity
+                            key={org.id}
+                            style={[styles.orgTab, activeOrgId === org.id && { backgroundColor: theme.colors.primary }]}
+                            onPress={() => setOrganizationId(org.id)}
+                        >
+                            <Text style={[styles.orgTabText, activeOrgId === org.id && { color: '#FFFFFF' }]}>{org.code}</Text>
+                        </TouchableOpacity>
+                    ))}
                 </View>
 
                 <View style={styles.section}>
                     <View style={styles.sectionHeader}>
-                        <Text style={styles.sectionTitle}>Recent ID Activity</Text>
-                        <TouchableOpacity><Text style={styles.viewAllText}>View All</Text></TouchableOpacity>
+                        <Text style={styles.sectionTitle}>ID Slots — {organizations.find(o => o.id === activeOrgId)?.name || 'No organization selected'}</Text>
                     </View>
-                    {recentActivities.map((item, index) => <RecentActivityRow key={index} item={item} styles={styles} />)}
+                    <Text style={styles.helperText}>
+                        Each ID's status moves through AVAILABLE → ACTIVE → REVOKED → AVAILABLE. Revoked IDs
+                        automatically become reassignable 72 hours after revocation — the lowest eligible ID is
+                        always reused before a new one is created.
+                    </Text>
+                    {loadingSlots ? <ActivityIndicator style={{ marginTop: 20 }} color={theme.colors.primary} /> : (
+                        slots.length === 0 ? (
+                            <Text style={styles.emptyText}>No IDs have been assigned in this organization yet.</Text>
+                        ) : slots.map(slot => (
+                            <SlotRow
+                                key={slot.id}
+                                slot={slot}
+                                styles={styles}
+                                onHistory={() => setHistorySlotId(slot.id)}
+                                onRevoke={() => setRevokeTarget(slot)}
+                            />
+                        ))
+                    )}
                 </View>
             </ScrollView>
+
+            <Modal visible={!!revokeTarget} transparent animationType="fade" onRequestClose={() => setRevokeTarget(null)}>
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalCard}>
+                        <Text style={styles.modalTitle}>Revoke {revokeTarget?.label}</Text>
+                        <Text style={styles.helperText}>This starts a 72-hour cooling-off period before the ID can be reassigned.</Text>
+                        <TextInput
+                            style={styles.modalInput}
+                            placeholder="Reason for revocation"
+                            placeholderTextColor={theme.colors.textSecondary}
+                            value={reason}
+                            onChangeText={setReason}
+                            multiline
+                        />
+                        <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
+                            <TouchableOpacity style={styles.modalCancelBtn} onPress={() => { setRevokeTarget(null); setReason(''); }}>
+                                <Text style={{ color: theme.colors.text, fontWeight: '700' }}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.modalRevokeBtn} onPress={handleRevoke}>
+                                <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Revoke</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
+
+            <Modal visible={!!historySlotId} transparent animationType="fade" onRequestClose={() => setHistorySlotId(null)}>
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalCard}>
+                        <Text style={styles.modalTitle}>ID History</Text>
+                        <ScrollView style={{ maxHeight: 320 }}>
+                            {history.length === 0 ? <Text style={styles.helperText}>No assignments yet.</Text> : history.map(h => (
+                                <View key={h.id} style={styles.historyRow}>
+                                    <Text style={styles.historyMain}>User #{h.user_id}</Text>
+                                    <Text style={styles.historySub}>Assigned {new Date(h.assigned_at).toLocaleString()}</Text>
+                                    {h.revoked_at ? (
+                                        <Text style={styles.historySub}>Revoked {new Date(h.revoked_at).toLocaleString()} — {h.revocation_reason}</Text>
+                                    ) : (
+                                        <Text style={[styles.historySub, { color: '#065F46', fontWeight: '700' }]}>Current holder</Text>
+                                    )}
+                                </View>
+                            ))}
+                        </ScrollView>
+                        <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setHistorySlotId(null)}>
+                            <Text style={{ color: theme.colors.text, fontWeight: '700' }}>Close</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 };
@@ -157,38 +199,30 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: theme.colors.background },
     backButton: { padding: 4 },
     headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#FFFFFF' },
-    menuButton: { padding: 4 },
-    mainCard: { borderRadius: 16, padding: 20, margin: 16 },
-    mainCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    mainCardTitle: { fontSize: 16, fontWeight: '600', color: 'rgba(255,255,255,0.8)' },
-    calendarIcon: { backgroundColor: 'rgba(255,255,255,0.2)', padding: 8, borderRadius: 16 },
-    mainCardSubtitle: { fontSize: 14, color: 'rgba(255,255,255,0.7)', marginTop: 4 },
-    mainCardStats: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 24 },
-    statItem: {},
-    statValue: { fontSize: 32, fontWeight: 'bold', color: '#FFFFFF' },
-    statLabel: { fontSize: 14, color: 'rgba(255,255,255,0.8)' },
+    orgTabBar: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 8, flexWrap: 'wrap' },
+    orgTab: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 10, backgroundColor: theme.colors.card },
+    orgTabText: { fontWeight: '700', color: theme.colors.text },
     section: { marginHorizontal: 16, marginTop: 24 },
-    sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-    sectionTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.text },
-    viewAllText: { color: '#3B82F6', fontWeight: '600' },
-    counterRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.card, padding: 12, borderRadius: 12, marginBottom: 8 },
-    iconContainer: { width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-    counterInfo: { flex: 1 },
-    counterTitle: { fontSize: 16, fontWeight: '600', color: theme.colors.text },
-    counterSubtitle: { color: theme.colors.textSecondary },
-    counterValueContainer: { alignItems: 'center' },
-    counterValue: { fontSize: 24, fontWeight: 'bold', color: theme.colors.text },
-    counterLabel: { color: theme.colors.textSecondary, fontSize: 12 },
-    quickActionRow: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 12, marginBottom: 8, borderWidth: 1, borderColor: theme.colors.border },
-    quickActionInfo: { flex: 1, marginLeft: 16 },
-    quickActionTitle: { fontSize: 16, fontWeight: 'bold' },
-    quickActionSubtitle: { color: theme.colors.textSecondary, marginTop: 2 },
-    activityRow: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 12, marginBottom: 8 },
-    activityIconContainer: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-    activityInfo: { flex: 1 },
-    activityTitle: { fontSize: 16, fontWeight: 'bold' },
-    activitySubtitle: { color: theme.colors.textSecondary },
-    activityTime: { fontSize: 12, color: theme.colors.textSecondary },
+    sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+    sectionTitle: { fontSize: 16, fontWeight: 'bold', color: theme.colors.text, flexShrink: 1 },
+    helperText: { color: theme.colors.textSecondary, fontSize: 12, marginBottom: 12, lineHeight: 18 },
+    emptyText: { color: theme.colors.textSecondary, textAlign: 'center', marginTop: 20 },
+    slotRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.card, padding: 12, borderRadius: 12, marginBottom: 8, gap: 8 },
+    slotInfo: { flex: 1 },
+    slotLabel: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
+    slotSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
+    statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+    statusBadgeText: { fontSize: 11, fontWeight: '800' },
+    iconButton: { padding: 6 },
+    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
+    modalCard: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 20 },
+    modalTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.text, marginBottom: 8 },
+    modalInput: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, padding: 12, minHeight: 60, color: theme.colors.text, textAlignVertical: 'top', marginTop: 8 },
+    modalCancelBtn: { flex: 1, padding: 14, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border },
+    modalRevokeBtn: { flex: 1, padding: 14, borderRadius: 10, alignItems: 'center', backgroundColor: '#B91C1C' },
+    historyRow: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+    historyMain: { fontWeight: '700', color: theme.colors.text },
+    historySub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
 });
 
 export default IdManagementScreen;

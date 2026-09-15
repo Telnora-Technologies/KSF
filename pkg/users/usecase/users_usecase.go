@@ -696,6 +696,10 @@ func GetAllUsersLocations(actor userModel.Users) ([]userModel.Users, error) {
 	for i := range users {
 		db.Preload("Unit").Where(&unitModel.UserUnits{UserId: users[i].ID}).Find(&users[i].Units)
 		db.Preload("SubUnit").Where(&unitModel.UserSubUnits{UserId: users[i].ID}).Find(&users[i].SubUnits)
+		// Roles is gorm:"-" (not a real column) and was never populated here,
+		// so every user on the live tracking map showed up client-side as a
+		// hardcoded "team_member" regardless of their actual role.
+		users[i].GetRoles()
 	}
 
 	return users, nil

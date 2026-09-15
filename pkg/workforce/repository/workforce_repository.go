@@ -23,29 +23,25 @@ func SaveOrUpdateDepartment(dept *workforceModel.Departments) (*workforceModel.D
 	return dept, nil
 }
 
-func SaveOrUpdateWorkforceRegion(region *workforceModel.WorkForceRegion) (*workforceModel.WorkForceRegion, error) {
-	save := database.GetDB().Save(region)
+func SaveOrUpdateLocation(location *workforceModel.Location) (*workforceModel.Location, error) {
+	save := database.GetDB().Save(location)
 	if save.Error != nil {
 		return nil, exception.HandleDBError(save.Error)
 	}
-	return region, nil
+	return location, nil
 }
 
-func GetDepartmentsByRegion(regionId uint) ([]workforceModel.Departments, error) {
-	var depts []workforceModel.Departments
-	result := database.GetDB().Where("region_id = ?", regionId).Find(&depts)
-	return depts, result.Error
-}
-
-func GetWorkforceCountByDeptAndRegion(deptId, regionId uint) (int64, error) {
-	var count int64
-	result := database.GetDB().Model(&workforceModel.Workforce{}).Where("department_id = ? AND workforce_region_id = ?", deptId, regionId).Count(&count)
-	return count, result.Error
+func SaveOrUpdateOrganization(org *workforceModel.Organization) (*workforceModel.Organization, error) {
+	save := database.GetDB().Save(org)
+	if save.Error != nil {
+		return nil, exception.HandleDBError(save.Error)
+	}
+	return org, nil
 }
 
 func GetWorkforceById(id uint) (*workforceModel.Workforce, error) {
 	var work workforceModel.Workforce
-	result := database.GetDB().Preload("Department").Preload("WorkForceRegion").Preload("User").First(&work, id)
+	result := database.GetDB().Preload("Department").Preload("Location").Preload("User").First(&work, id)
 	if result.Error != nil {
 		return nil, result.Error
 	}
@@ -58,7 +54,7 @@ func UpdateWorkforce(workforce *workforceModel.Workforce) error {
 
 func GetDepartmentById(id uint) (*workforceModel.Departments, error) {
 	var dept workforceModel.Departments
-	result := database.GetDB().Preload("Region").First(&dept, id)
+	result := database.GetDB().Preload("Organization").First(&dept, id)
 	return &dept, result.Error
 }
 
@@ -66,14 +62,20 @@ func UpdateDepartment(dept *workforceModel.Departments) error {
 	return database.GetDB().Save(dept).Error
 }
 
-func GetRegionById(id uint) (*workforceModel.WorkForceRegion, error) {
-	var region workforceModel.WorkForceRegion
-	result := database.GetDB().First(&region, id)
-	return &region, result.Error
+func GetLocationById(id uint) (*workforceModel.Location, error) {
+	var location workforceModel.Location
+	result := database.GetDB().First(&location, id)
+	return &location, result.Error
 }
 
-func UpdateRegion(region *workforceModel.WorkForceRegion) error {
-	return database.GetDB().Save(region).Error
+func UpdateLocation(location *workforceModel.Location) error {
+	return database.GetDB().Save(location).Error
+}
+
+func GetOrganizationById(id uint) (*workforceModel.Organization, error) {
+	var org workforceModel.Organization
+	result := database.GetDB().First(&org, id)
+	return &org, result.Error
 }
 
 func DeleteWorkforceById(id uint) error {

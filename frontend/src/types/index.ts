@@ -194,12 +194,43 @@ export interface AttachSubUnitPayload {
 
 // department and workforce types
 
+export interface Organization {
+  id: number;
+  name: string;
+  code: string;
+  created_at: string;
+  updated_at: string;
+  creator_id: number;
+}
+
+export interface NewOrganizationPayload {
+  name: string;
+  code: string;
+}
+
+// Location replaces the old flat "Region" — same {name, expression} shape,
+// plus an optional hierarchy (COUNTRY -> STATE -> CITY -> OPERATIONAL_REGION).
+export interface Location {
+  id: number;
+  name: string;
+  expression: string;
+  type: 'COUNTRY' | 'STATE' | 'CITY' | 'OPERATIONAL_REGION';
+  parent_id?: number | null;
+  created_at: string;
+  updated_at: string;
+  creator_id: number;
+}
+
+// Deprecated alias kept only so any lingering `Region` references still
+// resolve during the rename — new code should use `Location`.
+export type Region = Location;
+
 export interface Department {
   id: number;
   name: string;
   expression: string;
-  region_id: number;
-  region?: Region;
+  organization_id: number;
+  organization?: Organization;
   created_at: string;
   updated_at: string;
   creator_id: number;
@@ -232,10 +263,10 @@ export interface Workforce {
     creator_id: number;
     name: string;
     expression: string;
-    region_id: number;
+    organization_id: number;
   };
   department_id: number;
-  WorkForceRegion: {
+  location: {
     id: number;
     created_at: string;
     updated_at: string;
@@ -243,23 +274,44 @@ export interface Workforce {
     name: string;
     expression: string;
   };
-  workforce_region_id: number;
+  location_id: number;
+  organization_id: number;
+  slot_id: number;
   is_active: boolean;
 }
 
-export interface Region {
+export interface WorkforceIdSlot {
   id: number;
-  name: string;
-  expression: string;
+  organization_id: number;
+  department_id: number;
+  location_id: number;
+  sequence: number;
+  label: string;
+  status: 'AVAILABLE' | 'ACTIVE' | 'REVOKED';
+  available_at?: string | null;
+  current_holder_id?: number | null;
   created_at: string;
   updated_at: string;
-  creator_id: number;
+}
+
+export interface WorkforceIdAssignment {
+  id: number;
+  organization_id: number;
+  slot_id: number;
+  workforce_id: number;
+  user_id: number;
+  assigned_at: string;
+  assigned_by: number;
+  revoked_at?: string | null;
+  revoked_by?: number | null;
+  revocation_reason?: string;
+  created_at: string;
 }
 
 export interface NewWorkforcePayload {
   user_id: number;
   department_id: number;
-  workforce_region_id: number;
+  location_id: number;
 }
 
 export interface UpdateWorkforcePayload {
@@ -268,27 +320,35 @@ export interface UpdateWorkforcePayload {
   name?: string;
   user_id?: number;
   department_id?: number;
-  workforce_region_id?: number;
-  is_active?: boolean;
+  location_id?: number;
+}
+
+export interface RevokeWorkforceIdPayload {
+  id: number;
+  reason: string;
 }
 
 export interface NewDepartmentPayload {
   name: string;
   expression: string;
-  region_id: number;
+  organization_id: number;
 }
 
 export interface UpdateDepartmentPayload {
   id: number;
   name?: string;
   expression?: string;
-  region_id?: number;
 }
 
-export interface NewRegionPayload {
+export interface NewLocationPayload {
   name: string;
   expression: string;
+  type?: 'COUNTRY' | 'STATE' | 'CITY' | 'OPERATIONAL_REGION';
+  parent_id?: number;
 }
+
+// Deprecated alias — see `Region` above.
+export type NewRegionPayload = NewLocationPayload;
 // traoning material types
 
 export interface TrainingMaterial {
@@ -1266,7 +1326,11 @@ export interface Operation {
   incidents: number;
   checkins: number;
   status: 'Active' | 'Standby' | 'Completed' | 'Archived' | 'Cancelled';
-  status_raw?: 'active' | 'pending' | 'completed' | 'archived' | 'cancelled';
+  // 'pending' is not a real value here — the Go model's Status column is a
+  // MySQL enum of exactly active/completed/archived/cancelled, so an
+  // operation can never actually come back as 'pending' no matter what the
+  // 'Standby' display case above implies.
+  status_raw?: 'active' | 'completed' | 'archived' | 'cancelled';
   operational_zone_id?: number;
   incidentCount?: number;
 }
@@ -1290,7 +1354,10 @@ export interface NewOperationPayload {
 }
 
 export interface UpdateOperationPayload extends Partial<NewOperationPayload> {
-  status_raw?: 'active' | 'pending';
+  // Matches the Go model's real enum (json:"status") — 'pending' was never a
+  // valid value on the backend (its Status column is a MySQL enum of just
+  // these four), so a save that sent it always failed validation.
+  status?: 'active' | 'completed' | 'archived' | 'cancelled';
 }
 
 export interface Zone {

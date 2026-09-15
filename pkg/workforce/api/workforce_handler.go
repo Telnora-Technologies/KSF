@@ -13,16 +13,14 @@ import (
 
 // WorkforceHandler handles HTTP requests
 func CreateWorkForce(w http.ResponseWriter, r *http.Request) {
-	workforce := workforceModel.Workforce{}
-	req.GetRequestBody(r, &workforce)
-	err := workforce.ValidateCreateWorkforce()
-	user := req.GetLoggedInUser(r)
-	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
-		return
+	var body struct {
+		UserId       uint `json:"user_id"`
+		DepartmentId uint `json:"department_id"`
+		LocationId   uint `json:"location_id"`
 	}
-	workforce.Creator = &user
-	work, err := usecase.CreateWorkForce(workforce)
+	req.GetRequestBody(r, &body)
+	user := req.GetLoggedInUser(r)
+	work, err := usecase.AssignWorkforceID(body.DepartmentId, body.LocationId, body.UserId, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -40,6 +38,7 @@ func CreateDept(w http.ResponseWriter, r *http.Request) {
 	}
 	user := req.GetLoggedInUser(r)
 	dept.Creator = &user
+	dept.CreatorId = user.ID
 	work, err := usecase.CreateDepartment(dept)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -48,22 +47,45 @@ func CreateDept(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, work, "department created successfully", http.StatusCreated)
 }
 
-func CreateRegion(w http.ResponseWriter, r *http.Request) {
-	region := workforceModel.WorkForceRegion{}
-	req.GetRequestBody(r, &region)
-	err := region.ValidateCreateRegion()
+func CreateLocation(w http.ResponseWriter, r *http.Request) {
+	location := workforceModel.Location{}
+	req.GetRequestBody(r, &location)
+	if location.Type == "" {
+		location.Type = "OPERATIONAL_REGION"
+	}
+	err := location.ValidateCreateLocation()
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
 	user := req.GetLoggedInUser(r)
-	region.Creator = &user
-	work, err := usecase.CreateWorkforceRegion(region)
+	location.Creator = &user
+	location.CreatorId = user.ID
+	loc, err := usecase.CreateLocation(location)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	req.SendSuccessResponse(w, true, work, "region created successfully", http.StatusCreated)
+	req.SendSuccessResponse(w, true, loc, "location created successfully", http.StatusCreated)
+}
+
+func CreateOrganization(w http.ResponseWriter, r *http.Request) {
+	org := workforceModel.Organization{}
+	req.GetRequestBody(r, &org)
+	err := org.ValidateCreateOrganization()
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	user := req.GetLoggedInUser(r)
+	org.Creator = &user
+	org.CreatorId = user.ID
+	saved, err := usecase.CreateOrganization(org)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, saved, "organization created successfully", http.StatusCreated)
 }
 
 func GetAllWorkForce(w http.ResponseWriter, r *http.Request) {
@@ -76,25 +98,14 @@ func GetAllDept(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, work, "department retrieved successfully", http.StatusCreated)
 }
 
-func GetAAllWorkforceRegion(w http.ResponseWriter, r *http.Request) {
-	work := usecase.GetAllRegion()
-	req.SendSuccessResponse(w, true, work, "regions retrieved successfully", http.StatusOK)
+func GetAllLocations(w http.ResponseWriter, r *http.Request) {
+	work := usecase.GetAllLocation()
+	req.SendSuccessResponse(w, true, work, "locations retrieved successfully", http.StatusOK)
 }
 
-func GetDepartmentsByRegion(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	regionIdStr := vars["regionId"]
-	regionId, err := strconv.ParseUint(regionIdStr, 10, 32)
-	if err != nil {
-		req.SendSuccessResponse(w, false, nil, "invalid region id", http.StatusBadRequest)
-		return
-	}
-	depts, err := usecase.GetDepartmentsByRegion(uint(regionId))
-	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
-		return
-	}
-	req.SendSuccessResponse(w, true, depts, "departments retrieved successfully", http.StatusOK)
+func GetAllOrganizations(w http.ResponseWriter, r *http.Request) {
+	work := usecase.GetAllOrganization()
+	req.SendSuccessResponse(w, true, work, "organizations retrieved successfully", http.StatusOK)
 }
 
 func UpdateWorkforce(w http.ResponseWriter, r *http.Request) {
@@ -133,7 +144,7 @@ func UpdateDepartment(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, dept, "department updated successfully", http.StatusOK)
 }
 
-func UpdateRegion(w http.ResponseWriter, r *http.Request) {
+func UpdateLocation(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	idStr := vars["id"]
 	id, err := strconv.ParseUint(idStr, 10, 32)
@@ -143,14 +154,16 @@ func UpdateRegion(w http.ResponseWriter, r *http.Request) {
 	}
 	var updates map[string]interface{}
 	req.GetRequestBody(r, &updates)
-	region, err := usecase.UpdateRegion(uint(id), updates)
+	location, err := usecase.UpdateLocation(uint(id), updates)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	req.SendSuccessResponse(w, true, region, "region updated successfully", http.StatusOK)
+	req.SendSuccessResponse(w, true, location, "location updated successfully", http.StatusOK)
 }
 
+// DeleteWorkforce is "remove this person" — it revokes their ID (72h
+// cooling-off, full history preserved) rather than deleting any row.
 func DeleteWorkforce(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	idStr := vars["id"]
@@ -159,12 +172,73 @@ func DeleteWorkforce(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid id", http.StatusBadRequest)
 		return
 	}
-	work, err := usecase.DeleteWorkforce(uint(id))
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	req.GetRequestBody(r, &body)
+	user := req.GetLoggedInUser(r)
+	work, err := usecase.DeleteWorkforce(uint(id), user, body.Reason)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	req.SendSuccessResponse(w, true, work, "workforce deleted successfully", http.StatusOK)
+	req.SendSuccessResponse(w, true, work, "workforce id revoked successfully", http.StatusOK)
+}
+
+func RevokeWorkforceId(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	idStr := vars["id"]
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid id", http.StatusBadRequest)
+		return
+	}
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	req.GetRequestBody(r, &body)
+	if body.Reason == "" {
+		req.SendSuccessResponse(w, false, nil, "a revocation reason is required", http.StatusBadRequest)
+		return
+	}
+	user := req.GetLoggedInUser(r)
+	work, err := usecase.RevokeWorkforceID(uint(id), body.Reason, user)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, work, "id revoked successfully", http.StatusOK)
+}
+
+func ListIdSlots(w http.ResponseWriter, r *http.Request) {
+	orgIdStr := r.URL.Query().Get("organization_id")
+	orgId, err := strconv.ParseUint(orgIdStr, 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "organization_id is required", http.StatusBadRequest)
+		return
+	}
+	slots, err := usecase.ListSlotsByOrganization(uint(orgId))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, slots, "id slots retrieved successfully", http.StatusOK)
+}
+
+func GetIdSlotHistory(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	idStr := vars["id"]
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid id", http.StatusBadRequest)
+		return
+	}
+	history, err := usecase.GetSlotHistory(uint(id))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, history, "id history retrieved successfully", http.StatusOK)
 }
 
 func UploadWorkforceCSV(w http.ResponseWriter, r *http.Request) {
@@ -174,9 +248,9 @@ func UploadWorkforceCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	departmentIDStr := r.FormValue("department_id")
-	regionIDStr := r.FormValue("workforce_region_id")
-	if departmentIDStr == "" || regionIDStr == "" {
-		req.SendSuccessResponse(w, false, nil, "department_id and workforce_region_id are required", http.StatusBadRequest)
+	locationIDStr := r.FormValue("location_id")
+	if departmentIDStr == "" || locationIDStr == "" {
+		req.SendSuccessResponse(w, false, nil, "department_id and location_id are required", http.StatusBadRequest)
 		return
 	}
 	departmentID, err := strconv.ParseUint(departmentIDStr, 10, 32)
@@ -184,9 +258,9 @@ func UploadWorkforceCSV(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid department_id", http.StatusBadRequest)
 		return
 	}
-	regionID, err := strconv.ParseUint(regionIDStr, 10, 32)
+	locationID, err := strconv.ParseUint(locationIDStr, 10, 32)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, "invalid workforce_region_id", http.StatusBadRequest)
+		req.SendSuccessResponse(w, false, nil, "invalid location_id", http.StatusBadRequest)
 		return
 	}
 	user := req.GetLoggedInUser(r)
@@ -204,7 +278,7 @@ func UploadWorkforceCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := usecase.CreateWorkforceFromCSV(userIDs, uint(departmentID), uint(regionID), user)
+	result, err := usecase.CreateWorkforceFromCSV(userIDs, uint(departmentID), uint(locationID), user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

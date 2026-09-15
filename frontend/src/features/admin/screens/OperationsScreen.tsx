@@ -66,7 +66,6 @@ const OperationsScreen = () => {
   const [editVenue, setEditVenue] = useState('');
   const [editDate, setEditDate] = useState<Date>(new Date());
   const [editZoneId, setEditZoneId] = useState<number | null>(null);
-  const [editStatus, setEditStatus] = useState<'active' | 'pending'>('active');
   const [showDatePicker, setShowDatePicker] = useState(false);
   const { user } = useSelector((state: RootState) => state.auth);
   
@@ -111,7 +110,6 @@ const OperationsScreen = () => {
     const dateVal = op.event_date_raw ? new Date(op.event_date_raw) : new Date();
     setEditDate(dateVal);
     setEditZoneId(op.operational_zone_id ?? null);
-    setEditStatus(op.status_raw === 'pending' ? 'pending' : 'active');
     setShowEditModal(true);
   };
 
@@ -143,12 +141,16 @@ const OperationsScreen = () => {
       await updateOperation({
         id: parseInt(selectedOp.id, 10),
         data: {
-          title: editName.trim(),
+          // Field names match the Go model's json tags exactly — this used
+          // to send {title, date, status_raw: 'pending'|'active'}, none of
+          // which the backend recognizes or accepts (its Status enum has no
+          // "pending" value at all), so every save failed validation.
+          name: editName.trim(),
           venue: editVenue.trim(),
-          date: editDate.toISOString().split('T')[0],
+          event_date: editDate.toISOString().split('T')[0],
           operational_zone_id: editZoneId,
-          status_raw: (editStatus.toLowerCase() === 'active' ? 'active' : 'pending') as any,
-        } as any
+          status: selectedOp.status_raw,
+        }
       }).unwrap();
       setShowEditModal(false);
       Alert.alert('Updated', 'Operation updated successfully.');
@@ -294,13 +296,6 @@ const OperationsScreen = () => {
               </Text>
             </TouchableOpacity>
 
-            <Text style={styles.detailLabel}>Status</Text>
-            <View style={styles.pickerWrap}>
-              <Picker selectedValue={editStatus} onValueChange={(v) => setEditStatus(v)} mode="dropdown" dropdownIconColor={theme.colors.text} style={{ color: theme.colors.text, backgroundColor: theme.isDark ? '#2A2D32' : '#FFFFFF' }} itemStyle={{ color: theme.colors.text }}>
-                <Picker.Item label="Active" value="active" color={theme.colors.text} />
-                <Picker.Item label="Standby" value="pending" color={theme.colors.text} />
-              </Picker>
-            </View>
 
             <Text style={styles.detailLabel}>Zone</Text>
             <View style={styles.pickerWrap}>

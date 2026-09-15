@@ -286,12 +286,15 @@ func (u UserRequest) ValidateCreateUser() error {
 // Unlike self-registration, Photo is NOT required here — the user uploads
 // their own profile photo after first login (PATCH /api/v1/user/photo).
 func (u UserRequest) ValidateAdminCreateUser() error {
+	// Contact is intentionally not required here — AddUserScreen labels phone
+	// "(Optional)" and omits it from the request entirely when blank; this
+	// used to require it anyway, so every admin-created account without a
+	// phone number failed with no client-side warning.
 	return validation.ValidateStruct(&u,
 		validation.Field(&u.Firstname, validation.Required),
 		validation.Field(&u.Lastname, validation.Required),
 		validation.Field(&u.Roles, validation.Required),
 		validation.Field(&u.Password, validation.Required),
-		validation.Field(&u.Contact, validation.Required),
 		validation.Field(&u.UserName, validation.Required, validation.Length(3, 50)),
 	)
 }

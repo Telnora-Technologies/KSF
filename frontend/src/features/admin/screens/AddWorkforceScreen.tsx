@@ -49,7 +49,7 @@ const AddWorkforceScreen = () => {
   const handleAddWorkforce = async () => {
     if (!userId || !departmentId || !workforceRegionId) return Alert.alert('Error', 'Please select all fields.');
     try {
-      await createWorkforce({ user_id: userId, department_id: departmentId, workforce_region_id: workforceRegionId }).unwrap();
+      await createWorkforce({ user_id: userId, department_id: departmentId, location_id: workforceRegionId }).unwrap();
       Alert.alert('Success', 'Member registered.');
       router.back();
     } catch (error) { Alert.alert('Error', 'Registration failed'); }
@@ -76,7 +76,7 @@ const AddWorkforceScreen = () => {
             </Picker>
         </View>
 
-        <Text style={styles.label}>Strategic Sector / Region</Text>
+        <Text style={styles.label}>Location</Text>
         <View style={styles.pickerBox}>
             <Picker
               selectedValue={workforceRegionId}

@@ -10,7 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
-import { useGetDepartmentsQuery, useGetRegionsQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
+import { useGetDepartmentsQuery, useGetOrganizationsQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -20,43 +20,42 @@ import { StatusBadge } from '../../shared/components/StatusBadge';
 const RegionDepartmentsScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const params = useLocalSearchParams<{ regionId?: string | string[]; regionName?: string | string[] }>();
+  const params = useLocalSearchParams<{ organizationId?: string | string[]; organizationName?: string | string[] }>();
   const parseNumberParam = (value?: string | string[]) => {
     if (!value) return null;
     const rawValue = Array.isArray(value) ? value[0] : value;
     const parsed = parseInt(rawValue, 10);
     return Number.isNaN(parsed) ? null : parsed;
   };
-  const regionId = parseNumberParam(params.regionId);
-  const regionNameParam = Array.isArray(params.regionName) ? params.regionName[0] : params.regionName;
+  const organizationId = parseNumberParam(params.organizationId);
+  const organizationNameParam = Array.isArray(params.organizationName) ? params.organizationName[0] : params.organizationName;
 
   const { data: departmentsData = [], isLoading } = useGetDepartmentsQuery();
-  const { data: regionsData = [] } = useGetRegionsQuery();
+  const { data: organizationsData = [] } = useGetOrganizationsQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
 
-  const regionName = useMemo(() => {
-    if (regionNameParam) return regionNameParam;
-    const match = regionsData.find(r => r.id === regionId);
-    return match?.name || 'Region';
-  }, [regionNameParam, regionsData, regionId]);
+  const organizationName = useMemo(() => {
+    if (organizationNameParam) return organizationNameParam;
+    const match = organizationsData.find(o => o.id === organizationId);
+    return match?.name || 'Organization';
+  }, [organizationNameParam, organizationsData, organizationId]);
 
   const departments = useMemo(() => {
-    if (!regionId) return [];
-    return departmentsData.filter(d => d.region_id === regionId);
-  }, [departmentsData, regionId]);
+    if (!organizationId) return [];
+    return departmentsData.filter(d => d.organization_id === organizationId);
+  }, [departmentsData, organizationId]);
 
   const handleAddDepartment = () => {
-    if (!regionId) return;
-    router.push({ pathname: '/(app)/addDepartment', params: { regionId: String(regionId) } });
+    if (!organizationId) return;
+    router.push({ pathname: '/(app)/addDepartment', params: { organizationId: String(organizationId) } });
   };
 
-  const handleOpenDepartment = (department: { id: number; name: string; region_id: number; expression: string }) => {
+  const handleOpenDepartment = (department: { id: number; name: string; expression: string }) => {
     router.push({
       pathname: '/(app)/departmentMembers',
       params: {
         departmentId: String(department.id),
         departmentName: department.name,
-        regionId: String(department.region_id),
       },
     });
   };
@@ -64,7 +63,7 @@ const RegionDepartmentsScreen = () => {
   return (
     <ScreenContainer edges={['top']} scrollable={false}>
       <AppHeader
-        title={regionName}
+        title={organizationName}
         subtitle="Departments"
         icon="business"
         showBackButton
@@ -76,7 +75,7 @@ const RegionDepartmentsScreen = () => {
         <TouchableOpacity style={[styles.addCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]} onPress={handleAddDepartment}>
           <View style={styles.addInfo}>
             <Text style={[styles.addTitle, { color: theme.colors.text }]}>Register New Department</Text>
-            <Text style={[styles.addSubtitle, { color: theme.colors.textSecondary }]}>Add units under this region</Text>
+            <Text style={[styles.addSubtitle, { color: theme.colors.textSecondary }]}>Add units under this organization</Text>
           </View>
           <View style={[styles.addIcon, { backgroundColor: theme.colors.primary }]}><Ionicons name="add" size={24} color="#FFFFFF" /></View>
         </TouchableOpacity>

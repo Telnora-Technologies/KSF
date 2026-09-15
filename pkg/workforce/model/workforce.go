@@ -8,53 +8,140 @@ import (
 	userModel "github.com/ksf-service/pkg/users/model"
 )
 
+// Organization is the top-level tenant boundary for the platform (KSF,
+// KMEDIA, and any future organization). Code is the short, admin-defined
+// segment used as the first part of every ID label, e.g. "KSF" in
+// "KSF/SEC/LAG/0001" — never hardcoded in application code.
+type Organization struct {
+	ID        uint             `bson:"_id,omitempty" json:"id,omitempty"`
+	CreatedAt time.Time        `bson:"created_at" json:"created_at"`
+	UpdatedAt time.Time        `bson:"updated_at" json:"updated_at"`
+	Creator   *userModel.Users `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
+	CreatorId uint             `gorm:"not null" bson:"creator_id" json:"creator_id"`
+	Name      string           `gorm:"not null" bson:"name" json:"name"`
+	Code      string           `gorm:"unique; not null" bson:"code" json:"code"`
+}
+
+// Location replaces the old flat WorkForceRegion with a simple hierarchy
+// (COUNTRY -> STATE -> CITY -> OPERATIONAL_REGION) via ParentId, so the
+// platform isn't limited to a single country's worth of places. Locations
+// are shared reference data across all organizations — two organizations
+// both operating in "Lagos" point at the same row.
+type Location struct {
+	ID        uint             `bson:"_id,omitempty" json:"id,omitempty"`
+	CreatedAt time.Time        `bson:"created_at" json:"created_at"`
+	UpdatedAt time.Time        `bson:"updated_at" json:"updated_at"`
+	Creator   *userModel.Users `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
+	CreatorId uint             `gorm:"not null" bson:"creator_id" json:"creator_id"`
+	Name      string           `gorm:"not null" bson:"name" json:"name"`
+	Expression string          `gorm:"not null;index:idx_parent_expr,unique" bson:"expression" json:"expression"`
+	Type      string           `gorm:"type:enum('COUNTRY','STATE','CITY','OPERATIONAL_REGION');not null;default:'OPERATIONAL_REGION'" bson:"type" json:"type"`
+	ParentId  *uint            `gorm:"index:idx_parent_expr,unique" bson:"parent_id" json:"parent_id,omitempty"`
+	Parent    *Location        `gorm:"foreignKey:ParentId" json:"parent,omitempty"`
+}
+
+// Departments belong to exactly one Organization. A department can operate
+// in many Locations — the Location is chosen per Workforce assignment /
+// per ID slot, not fixed on the department itself.
+type Departments struct {
+	ID             uint          `bson:"_id,omitempty" json:"id,omitempty"`
+	CreatedAt      time.Time     `bson:"created_at" json:"created_at"`
+	UpdatedAt      time.Time     `bson:"updated_at" json:"updated_at"`
+	Creator        *userModel.Users `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
+	CreatorId      uint          `gorm:"not null" bson:"creator_id" json:"creator_id"`
+	Name           string        `gorm:"not null" bson:"name" json:"name"`
+	Expression     string        `gorm:"not null;index:idx_org_expr,unique" bson:"expression" json:"expression"`
+	OrganizationId uint          `gorm:"not null;index:idx_org_expr,unique" bson:"organization_id" json:"organization_id"`
+	Organization   *Organization `gorm:"foreignKey:OrganizationId" json:"organization,omitempty"`
+}
+
+// Workforce is a person's assignment record. Label/OrganizationId are
+// copied from the WorkforceIDSlot at assignment time (see
+// workforce_id_usecase.go) rather than computed here.
 type Workforce struct {
 	ID                uint             `bson:"_id,omitempty" json:"id,omitempty"`
 	CreatedAt         time.Time        `bson:"created_at" json:"created_at"`
 	UpdatedAt         time.Time        `bson:"updated_at" json:"updated_at"`
 	Creator           *userModel.Users `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
 	CreatorId         uint             `gorm:"not null" bson:"creator_id" json:"creator_id"`
-	Label             string           `gorm:"unique; not null" bson:"label" json:"label"`
+	// Not unique: the same label is expected to appear on more than one
+	// Workforce row over the ID's lifetime (one row per past/current
+	// holder) — "only one active holder at a time" is enforced by
+	// WorkforceIDAssignment.IsCurrentFlag's unique index, not here.
+	Label             string           `gorm:"index;not null" bson:"label" json:"label"`
 	User              *userModel.Users `gorm:"foreignKey:UserId" json:"user,omitempty"`
 	UserId            uint             `gorm:"not null" bson:"user_id" json:"user_id"`
 	Department        *Departments     `gorm:"foreignKey:DepartmentId" json:"department,omitempty"`
 	DepartmentId      uint             `gorm:"not null" bson:"department_id" json:"department_id"`
-	WorkForceRegion   *WorkForceRegion `gorm:"foreignKey:WorkforceRegionId" json:",omitempty"`
-	WorkforceRegionId uint             `gorm:"not null" bson:"workforce_region_id" json:"workforce_region_id"`
+	Location          *Location        `gorm:"foreignKey:LocationId" json:",omitempty"`
+	LocationId        uint             `gorm:"not null" bson:"location_id" json:"location_id"`
+	OrganizationId    uint             `gorm:"not null" bson:"organization_id" json:"organization_id"`
+	SlotId            uint             `gorm:"not null" bson:"slot_id" json:"slot_id"`
 	IsActive          bool             `gorm:"default:true" bson:"is_active" json:"is_active"`
 }
 
-type Departments struct {
-	ID         uint             `bson:"_id,omitempty" json:"id,omitempty"`
-	CreatedAt  time.Time        `bson:"created_at" json:"created_at"`
-	UpdatedAt  time.Time        `bson:"updated_at" json:"updated_at"`
-	Creator    *userModel.Users `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
-	CreatorId  uint             `gorm:"not null" bson:"creator_id" json:"creator_id"`
-	Name       string           `gorm:"not null" bson:"name" json:"name"`
-	Expression string           `gorm:"unique; not null" bson:"expression" json:"expression"`
-	RegionId   uint             `gorm:"not null" bson:"region_id" json:"region_id"`
-	Region     *WorkForceRegion `gorm:"foreignKey:RegionId" json:"region,omitempty"`
+// WorkforceIDSlot is the durable ID identity ("KSF/SEC/LAG/0001") —
+// separate from Workforce, which represents a person's current or past
+// occupancy of that identity. Uniqueness/allocation are scoped by
+// (OrganizationId, DepartmentId, LocationId, Sequence): the same department
+// can hand out an independent 0001..N sequence per location.
+type WorkforceIDSlot struct {
+	ID              uint       `bson:"_id,omitempty" json:"id,omitempty"`
+	CreatedAt       time.Time  `bson:"created_at" json:"created_at"`
+	UpdatedAt       time.Time  `bson:"updated_at" json:"updated_at"`
+	OrganizationId  uint       `gorm:"not null;index:idx_slot_scope,unique" bson:"organization_id" json:"organization_id"`
+	DepartmentId    uint       `gorm:"not null;index:idx_slot_scope,unique" bson:"department_id" json:"department_id"`
+	LocationId      uint       `gorm:"not null;index:idx_slot_scope,unique" bson:"location_id" json:"location_id"`
+	Sequence        uint       `gorm:"not null;index:idx_slot_scope,unique" bson:"sequence" json:"sequence"`
+	Label           string     `gorm:"unique;not null" bson:"label" json:"label"`
+	Status          string     `gorm:"type:enum('AVAILABLE','ACTIVE','REVOKED');not null;default:'AVAILABLE'" bson:"status" json:"status"`
+	AvailableAt     *time.Time `bson:"available_at" json:"available_at,omitempty"`
+	CurrentHolderId *uint      `bson:"current_holder_id" json:"current_holder_id,omitempty"`
 }
 
-type WorkForceRegion struct {
-	ID         uint             `bson:"_id,omitempty" json:"id,omitempty"`
-	CreatedAt  time.Time        `bson:"created_at" json:"created_at"`
-	UpdatedAt  time.Time        `bson:"updated_at" json:"updated_at"`
-	Creator    *userModel.Users `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
-	CreatorId  uint             `gorm:"not null" bson:"creator_id" json:"creator_id"`
-	Name       string           `gorm:"unique; not null" bson:"name" json:"name"`
-	Expression string           `gorm:"unique; not null" bson:"expression" json:"expression"`
+// WorkforceIDAssignment is the append-only history of who has held a given
+// slot. IsCurrentFlag is the mechanism that makes "at most one active
+// holder per slot" a database guarantee rather than an application-level
+// promise: MySQL unique indexes treat every NULL as distinct, so storing
+// SlotId here only while the assignment is open (and NULL once revoked)
+// gives a real unique constraint on "one open assignment per slot".
+type WorkforceIDAssignment struct {
+	ID               uint       `bson:"_id,omitempty" json:"id,omitempty"`
+	CreatedAt        time.Time  `bson:"created_at" json:"created_at"`
+	OrganizationId   uint       `gorm:"not null;index" bson:"organization_id" json:"organization_id"`
+	SlotId           uint       `gorm:"not null;index" bson:"slot_id" json:"slot_id"`
+	WorkforceId      uint       `gorm:"not null" bson:"workforce_id" json:"workforce_id"`
+	UserId           uint       `gorm:"not null" bson:"user_id" json:"user_id"`
+	AssignedAt       time.Time  `gorm:"not null" bson:"assigned_at" json:"assigned_at"`
+	AssignedBy       uint       `gorm:"not null" bson:"assigned_by" json:"assigned_by"`
+	RevokedAt        *time.Time `bson:"revoked_at" json:"revoked_at,omitempty"`
+	RevokedBy        *uint      `bson:"revoked_by" json:"revoked_by,omitempty"`
+	RevocationReason string     `bson:"revocation_reason" json:"revocation_reason,omitempty"`
+	IsCurrentFlag    *uint      `gorm:"index:idx_slot_current,unique" bson:"is_current_flag" json:"-"`
+}
+
+// IsCurrent reports whether this assignment is the slot's open occupancy —
+// exposed to API consumers as a plain bool rather than the raw nullable flag.
+func (a WorkforceIDAssignment) IsCurrent() bool {
+	return a.IsCurrentFlag != nil
 }
 
 func Init() {
-	database.GetDB().AutoMigrate(&Workforce{}, &Departments{}, &WorkForceRegion{})
+	database.GetDB().AutoMigrate(
+		&Organization{},
+		&Location{},
+		&Workforce{},
+		&Departments{},
+		&WorkforceIDSlot{},
+		&WorkforceIDAssignment{},
+	)
 }
 
 func (u Workforce) ValidateCreateWorkforce() error {
 	return validation.ValidateStruct(&u,
 		validation.Field(&u.UserId, validation.Required),
 		validation.Field(&u.DepartmentId, validation.Required),
-		validation.Field(&u.WorkforceRegionId, validation.Required),
+		validation.Field(&u.LocationId, validation.Required),
 	)
 }
 
@@ -62,13 +149,21 @@ func (d Departments) ValidateCreateDepartment() error {
 	return validation.ValidateStruct(&d,
 		validation.Field(&d.Name, validation.Required),
 		validation.Field(&d.Expression, validation.Required),
-		validation.Field(&d.RegionId, validation.Required),
+		validation.Field(&d.OrganizationId, validation.Required),
 	)
 }
 
-func (r WorkForceRegion) ValidateCreateRegion() error {
-	return validation.ValidateStruct(&r,
-		validation.Field(&r.Name, validation.Required),
-		validation.Field(&r.Expression, validation.Required),
+func (l Location) ValidateCreateLocation() error {
+	return validation.ValidateStruct(&l,
+		validation.Field(&l.Name, validation.Required),
+		validation.Field(&l.Expression, validation.Required),
+		validation.Field(&l.Type, validation.Required),
+	)
+}
+
+func (o Organization) ValidateCreateOrganization() error {
+	return validation.ValidateStruct(&o,
+		validation.Field(&o.Name, validation.Required),
+		validation.Field(&o.Code, validation.Required),
 	)
 }

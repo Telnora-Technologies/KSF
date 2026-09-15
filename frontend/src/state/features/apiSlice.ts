@@ -16,11 +16,18 @@ import {
   Workforce,
   Department,
   Region,
+  Location,
+  Organization,
+  NewOrganizationPayload,
+  WorkforceIdSlot,
+  WorkforceIdAssignment,
+  RevokeWorkforceIdPayload,
   NewWorkforcePayload,
   UpdateWorkforcePayload,
   NewDepartmentPayload,
   UpdateDepartmentPayload,
   NewRegionPayload,
+  NewLocationPayload,
   TrainingMaterial,
   CreateTrainingMaterialRequest,
   AuditLog,
@@ -582,6 +589,8 @@ export const apiSlice = createApi({
     'Workforce',
     'Department',
     'Region',
+    'Organization',
+    'WorkforceIdSlot',
     'Trainings',
     'AuditLogs',
     'ParkingZone',
@@ -630,11 +639,11 @@ export const apiSlice = createApi({
     }),
     uploadWorkforceCsv: builder.mutation<any, FormData>({
       query: (formData) => ({
-        url: 'admin/other-user/upload',
+        url: 'workforce/upload',
         method: 'POST',
         body: formData,
       }),
-      invalidatesTags: ['Workforce'],
+      invalidatesTags: ['Workforce', 'WorkforceIdSlot'],
     }),
     // --- USER COUNTERS & ACTIVITY LOGS ---
         getUserCounts: builder.query<{
@@ -966,6 +975,20 @@ export const apiSlice = createApi({
         url: 'units/subunits',
         method: 'PATCH',
         body,
+      }),
+      invalidatesTags: [{ type: 'Users', id: 'LIST' }],
+    }),
+    removeUserFromUnit: builder.mutation<{ success: boolean; message: string }, { userId: number; unitId: number }>({
+      query: ({ userId, unitId }) => ({
+        url: `units/user/${userId}/${unitId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: [{ type: 'Users', id: 'LIST' }],
+    }),
+    removeUserFromSubUnit: builder.mutation<{ success: boolean; message: string }, { userId: number; subUnitId: number }>({
+      query: ({ userId, subUnitId }) => ({
+        url: `units/subunit-user/${userId}/${subUnitId}`,
+        method: 'DELETE',
       }),
       invalidatesTags: [{ type: 'Users', id: 'LIST' }],
     }),
@@ -1352,7 +1375,7 @@ export const apiSlice = createApi({
       invalidatesTags: [{ type: 'Operation', id: 'LIST' }],
     }),
 
-    updateOperation: builder.mutation<any, { id: number; data: Partial<NewOperationPayload> }>({
+    updateOperation: builder.mutation<any, { id: number; data: UpdateOperationPayload }>({
       query: ({ id, data }) => ({
         url: `operations/${id}`,
         method: 'PUT',
@@ -1615,18 +1638,56 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: (result, error, { id }) => [{ type: 'Department', id }, { type: 'Department', id: 'LIST' }],
     }),
-    getRegions: builder.query<Region[], void>({
-      query: () => 'workforce/region',
-      transformResponse: (response: { data: Region[] }) => response.data || [],
+    getRegions: builder.query<Location[], void>({
+      query: () => 'workforce/location',
+      transformResponse: (response: { data: Location[] }) => response.data || [],
       providesTags: ['Region'],
     }),
-    createRegion: builder.mutation<Region, NewRegionPayload>({
-      query: (newRegion) => ({
-        url: 'workforce/region',
+    createRegion: builder.mutation<Location, NewLocationPayload>({
+      query: (newLocation) => ({
+        url: 'workforce/location',
         method: 'POST',
-        body: newRegion,
+        body: newLocation,
       }),
       invalidatesTags: ['Region'],
+    }),
+    updateRegion: builder.mutation<Location, { id: number; name?: string; expression?: string }>({
+      query: ({ id, ...body }) => ({
+        url: `workforce/location/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: (result, error, { id }) => [{ type: 'Region', id }, { type: 'Region', id: 'LIST' }, 'Region'],
+    }),
+    getOrganizations: builder.query<Organization[], void>({
+      query: () => 'workforce/organization',
+      transformResponse: (response: { data: Organization[] }) => response.data || [],
+      providesTags: ['Organization'],
+    }),
+    createOrganization: builder.mutation<Organization, NewOrganizationPayload>({
+      query: (newOrg) => ({
+        url: 'workforce/organization',
+        method: 'POST',
+        body: newOrg,
+      }),
+      invalidatesTags: ['Organization'],
+    }),
+    getIdSlots: builder.query<WorkforceIdSlot[], number>({
+      query: (organizationId) => `workforce/id-slot?organization_id=${organizationId}`,
+      transformResponse: (response: { data: WorkforceIdSlot[] }) => response.data || [],
+      providesTags: ['WorkforceIdSlot'],
+    }),
+    getIdSlotHistory: builder.query<WorkforceIdAssignment[], number>({
+      query: (slotId) => `workforce/id-slot/${slotId}/history`,
+      transformResponse: (response: { data: WorkforceIdAssignment[] }) => response.data || [],
+    }),
+    revokeWorkforceId: builder.mutation<Workforce, RevokeWorkforceIdPayload>({
+      query: ({ id, reason }) => ({
+        url: `workforce/${id}/revoke`,
+        method: 'POST',
+        body: { reason },
+      }),
+      invalidatesTags: ['Workforce', 'WorkforceIdSlot'],
     }),
 
     // --- NOTIFICATIONS & BROADCASTS ---
@@ -1710,13 +1771,17 @@ export const apiSlice = createApi({
             ? apiUser.sub_units[0].sub_unit
             : null;
           
+          const primaryRole = (apiUser.roles && apiUser.roles.length > 0)
+            ? apiUser.roles[0].role?.name?.toLowerCase().replace(/\s+/g, '_')
+            : 'team_member';
+
           return {
             id: apiUser.id.toString(),
             name: fullName,
             firstname: apiUser.firstname,
             lastname: apiUser.lastname,
-            role: 'team_member' as UserRole,
-            roles: [] as UserRole[],
+            role: primaryRole as UserRole,
+            roles: (apiUser.roles || []).map((r: any) => r.role?.name?.toLowerCase().replace(/\s+/g, '_')).filter(Boolean) as UserRole[],
             avatar: apiUser.photo || `https://i.pravatar.cc/150?u=${apiUser.id}`,
             details: apiUser.user_name,
             unit: userUnit ? {
@@ -3356,6 +3421,8 @@ export const {
   useDeleteZoneMutation,
   useAssignUnitsToUserMutation,
   useAssignSubUnitsToUserMutation,
+  useRemoveUserFromUnitMutation,
+  useRemoveUserFromSubUnitMutation,
   useUploadUsersCsvMutation,
   // Operations
   useGetOperationsQuery,
@@ -3390,10 +3457,16 @@ export const {
   useGetWorkforceQuery,
   useCreateWorkforceMutation,
   useDeleteWorkforceMutation,
+  useRevokeWorkforceIdMutation,
   useGetDepartmentsQuery,
   useCreateDepartmentMutation,
   useGetRegionsQuery,
   useCreateRegionMutation,
+  useUpdateRegionMutation,
+  useGetOrganizationsQuery,
+  useCreateOrganizationMutation,
+  useGetIdSlotsQuery,
+  useGetIdSlotHistoryQuery,
   useGetUsersLocationsQuery,
   useUpdateUserLocationMutation,
   useUpdateUserPhotoMutation,
