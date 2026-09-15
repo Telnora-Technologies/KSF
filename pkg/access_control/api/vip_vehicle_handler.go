@@ -111,6 +111,10 @@ func UpdateVIPVehicle(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
+	if err := body.Validate(); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
 
 	updater := req.GetLoggedInUser(r)
 	vehicle, err := usecase.UpdateVIPVehicle(uint(id), body, updater)

@@ -28,9 +28,12 @@ func SendLog(logTitle string, dat any) {
 		}
 		_, err := helper.MakeRequest2(url, "POST", data, header)
 		if err != nil {
-			//log.Println("Error making request to logger:", err)
+			// This was previously commented out, so a misconfigured/down log
+			// sink silently dropped every background log call with no trace
+			// anywhere — violating this app's own rule that a background
+			// task must never discard an error silently.
+			log.Println("Error making request to logger:", err)
 			return
 		}
-		//log.Println("Logger response:", response)
 	}()
 }

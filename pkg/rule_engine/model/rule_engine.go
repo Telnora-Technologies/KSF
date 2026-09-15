@@ -1,6 +1,7 @@
 package model
 
 import (
+	"fmt"
 	"time"
 
 	userModel "github.com/ksf-service/pkg/users/model"
@@ -14,6 +15,17 @@ const (
 	CONDITION_INCIDENT_FREQUENCY ConditionType = "incident_frequency"
 	CONDITION_MISSED_CHECKIN     ConditionType = "missed_checkin"
 )
+
+var validConditionTypes = map[ConditionType]bool{
+	CONDITION_BLACKLIST_MATCH:    true,
+	CONDITION_GPS_ANOMALY:        true,
+	CONDITION_INCIDENT_FREQUENCY: true,
+	CONDITION_MISSED_CHECKIN:     true,
+}
+
+func IsValidConditionType(c ConditionType) bool {
+	return validConditionTypes[c]
+}
 
 type Trigger struct {
 	ID               uint             `gorm:"primaryKey" json:"id"`
@@ -44,4 +56,18 @@ type CreateTriggerRequest struct {
 	ThresholdValue   string        `json:"threshold_value"`
 	EscalationTarget string        `json:"escalation_target"`
 	IsActive         *bool         `json:"is_active,omitempty"`
+}
+
+// Validate rejects an unrecognized ConditionType. Without this, ProcessRules'
+// switch on ConditionType silently no-ops on any value it doesn't recognize
+// — a typo'd condition type used to save successfully as an apparently-live
+// trigger that would then never fire on anything, with no error anywhere.
+func (r CreateTriggerRequest) Validate() error {
+	if r.Name == "" {
+		return fmt.Errorf("name is required")
+	}
+	if !IsValidConditionType(r.ConditionType) {
+		return fmt.Errorf("condition_type must be one of: blacklist_match, gps_anomaly, incident_frequency, missed_checkin")
+	}
+	return nil
 }

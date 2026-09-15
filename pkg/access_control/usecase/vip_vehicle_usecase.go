@@ -424,6 +424,16 @@ func UnblockVIPVehicle(id uint, unblocker userModel.Users) (acModel.VIPVehicle, 
 		return acModel.VIPVehicle{}, exception.HandleDBError(err)
 	}
 
+	// A vehicle blocked because its owner was later blacklisted could be
+	// unblocked with no recheck at all — same fix already applied to
+	// ActivateEntryBadge, since unblocking is how a previously-cut-off
+	// owner's vehicle gets its access back.
+	if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(vehicle.OwnerName, vehicle.OwnerPhone); err != nil {
+		return acModel.VIPVehicle{}, err
+	} else if blacklisted {
+		return acModel.VIPVehicle{}, fmt.Errorf("this vehicle's owner is on the blacklist and cannot be unblocked")
+	}
+
 	vehicle.Status = "active"
 
 	if err := db.Save(&vehicle).Error; err != nil {

@@ -88,10 +88,22 @@ func (c *Client) closeSend() {
 	}
 }
 
+// broadcastEnvelope carries a payload destined either for every connected
+// client (toAll — used only for global presence updates) or, for anything
+// conversation-scoped like a chat message or typing indicator, only the
+// clients whose Client.conversationID matches conversationID. Without this,
+// Hub.Run's broadcast loop had no way to avoid pushing every message to
+// every connected client regardless of which conversation it belonged to.
+type broadcastEnvelope struct {
+	toAll          bool
+	conversationID uint
+	payload        interface{}
+}
+
 // Hub manages WebSocket connections and broadcasts messages
 type Hub struct {
 	clients    map[*Client]bool
-	broadcast  chan interface{}
+	broadcast  chan broadcastEnvelope
 	register   chan *Client
 	unregister chan *Client
 	mu         sync.RWMutex
@@ -101,7 +113,7 @@ type Hub struct {
 func NewHub() *Hub {
 	return &Hub{
 		clients:    make(map[*Client]bool),
-		broadcast:  make(chan interface{}, 256),
+		broadcast:  make(chan broadcastEnvelope, 256),
 		register:   make(chan *Client),
 		unregister: make(chan *Client),
 	}
@@ -128,10 +140,13 @@ func (h *Hub) Run() {
 				h.mu.Unlock()
 			}
 
-		case message := <-h.broadcast:
+		case envelope := <-h.broadcast:
 			h.mu.RLock()
 			for client := range h.clients {
-				sent, closed := client.trySend(message)
+				if !envelope.toAll && client.conversationID != envelope.conversationID {
+					continue
+				}
+				sent, closed := client.trySend(envelope.payload)
 				if !sent && !closed {
 					// Client's send channel is full, skip this message
 					go func(c *Client) {
@@ -144,7 +159,8 @@ func (h *Hub) Run() {
 	}
 }
 
-// BroadcastMessage sends a message to all connected clients for a conversation
+// BroadcastMessage sends a message only to clients connected to this
+// specific conversation — never to clients connected to a different one.
 func (h *Hub) BroadcastMessage(conversationID uint, msg interface{}) {
 	payload := map[string]interface{}{
 		"type":              "chat_message",
@@ -152,10 +168,11 @@ func (h *Hub) BroadcastMessage(conversationID uint, msg interface{}) {
 		"data":              msg,
 		"timestamp":         time.Now(),
 	}
-	h.broadcast <- payload
+	h.broadcast <- broadcastEnvelope{conversationID: conversationID, payload: payload}
 }
 
-// BroadcastTypingIndicator sends typing indicator
+// BroadcastTypingIndicator sends a typing indicator only to clients
+// connected to this specific conversation.
 func (h *Hub) BroadcastTypingIndicator(conversationID, userID uint, isTyping bool) {
 	payload := map[string]interface{}{
 		"type":              "typing_indicator",
@@ -164,10 +181,12 @@ func (h *Hub) BroadcastTypingIndicator(conversationID, userID uint, isTyping boo
 		"is_typing":         isTyping,
 		"timestamp":         time.Now(),
 	}
-	h.broadcast <- payload
+	h.broadcast <- broadcastEnvelope{conversationID: conversationID, payload: payload}
 }
 
-// BroadcastUserOnline broadcasts user online status
+// BroadcastUserOnline broadcasts user online/offline presence to every
+// connected client — unlike chat messages and typing indicators, presence
+// is intentionally global rather than scoped to one conversation.
 func (h *Hub) BroadcastUserOnline(userID uint, isOnline bool) {
 	payload := map[string]interface{}{
 		"type":       "user_online_status",
@@ -175,7 +194,7 @@ func (h *Hub) BroadcastUserOnline(userID uint, isOnline bool) {
 		"is_online":  isOnline,
 		"timestamp":  time.Now(),
 	}
-	h.broadcast <- payload
+	h.broadcast <- broadcastEnvelope{toAll: true, payload: payload}
 }
 
 // GetClientCount returns current connected clients count

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ksf-service/config/database"
@@ -19,6 +20,9 @@ import (
 )
 
 func CreateTrigger(req model.CreateTriggerRequest, creatorId uint) (model.Trigger, error) {
+	if err := req.Validate(); err != nil {
+		return model.Trigger{}, err
+	}
 	db := database.GetDB()
 	isActive := true
 	if req.IsActive != nil {
@@ -58,6 +62,9 @@ func UpdateTrigger(id uint, req model.CreateTriggerRequest) (model.Trigger, erro
 		trigger.Name = req.Name
 	}
 	if req.ConditionType != "" {
+		if !model.IsValidConditionType(req.ConditionType) {
+			return model.Trigger{}, fmt.Errorf("condition_type must be one of: blacklist_match, gps_anomaly, incident_frequency, missed_checkin")
+		}
 		trigger.ConditionType = req.ConditionType
 	}
 	if req.ThresholdValue != "" {
@@ -108,6 +115,14 @@ func ProcessRules(incident incidentModel.Incident) {
 	}
 }
 
+// escapeLikeWildcards escapes MySQL LIKE's own wildcard characters so a
+// value that merely CONTAINS "%" or "_" is matched literally instead of as
+// a pattern.
+func escapeLikeWildcards(s string) string {
+	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return replacer.Replace(s)
+}
+
 func evaluateBlacklistMatch(trigger model.Trigger, incident incidentModel.Incident) {
 	isBlacklisted := false
 	var reason string
@@ -127,10 +142,15 @@ func evaluateBlacklistMatch(trigger model.Trigger, incident incidentModel.Incide
 		var count int64
 		// This is a simplified name/plate match as per M&E.md
 		if incident.SuspectName != "" {
+			// Escape LIKE's own wildcard characters in attacker/user-controlled
+			// input — otherwise a suspect name containing a bare "%" or "_"
+			// (e.g. from a copy-pasted report) matches far more broadly than
+			// intended and can fire a blacklist escalation for the wrong person.
+			namePattern := "%" + escapeLikeWildcards(incident.SuspectName) + "%"
 			db.Table("blacklist_entries").
 				Joins("LEFT JOIN other_users ON blacklist_entries.other_user_id = other_users.id").
 				Joins("LEFT JOIN users ON blacklist_entries.user_id = users.id").
-				Where("other_users.name LIKE ? OR users.firstname LIKE ? OR users.lastname LIKE ?", "%"+incident.SuspectName+"%", "%"+incident.SuspectName+"%", "%"+incident.SuspectName+"%").
+				Where("other_users.name LIKE ? ESCAPE '\\\\' OR users.firstname LIKE ? ESCAPE '\\\\' OR users.lastname LIKE ? ESCAPE '\\\\'", namePattern, namePattern, namePattern).
 				Count(&count)
 			if count > 0 {
 				isBlacklisted = true
@@ -282,7 +302,9 @@ func fireTrigger(trigger model.Trigger, incidentID *int, userID *uint, details s
 		RelatedUserID:     userID,
 		Details:           details,
 	}
-	db.Create(&logEntry)
+	if err := db.Create(&logEntry).Error; err != nil {
+		log.Printf("TRIGGER FIRED but failed to persist its TriggerLog: [%s] %s -> %v", trigger.Name, details, err)
+	}
 	log.Printf("TRIGGER FIRED: [%s] %s -> Escalating to %s", trigger.Name, details, trigger.EscalationTarget)
 
 	// Escalate to exactly the role the trigger names — never system-wide.

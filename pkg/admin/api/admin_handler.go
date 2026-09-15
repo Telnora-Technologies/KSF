@@ -74,7 +74,14 @@ func AdminGetAllOtherUsers(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		limit = 10
 	}
-	otherUsers, err := usecase.GetAllOtherUsers(query, limit)
+	// A separate "page" param — GetAllOtherUsers used to (incorrectly) parse
+	// the tag string itself as a numeric page offset, which meant pagination
+	// silently never advanced past page 0 for any tag-filtered query.
+	page, err := strconv.Atoi(req.GetRequestQueryItem(r, "page"))
+	if err != nil || page < 0 {
+		page = 0
+	}
+	otherUsers, err := usecase.GetAllOtherUsers(query, page, limit)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
 		return
@@ -108,7 +115,8 @@ func AdminEditOtherUser(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	otherUser, err := usecase.EditOtherUser(user, uint(intID))
+	editor := req.GetLoggedInUser(r)
+	otherUser, err := usecase.EditOtherUser(user, uint(intID), editor)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

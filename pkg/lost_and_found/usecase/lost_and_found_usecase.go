@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"strings"
 
 	"github.com/ksf-service/config/database"
 	lfModel "github.com/ksf-service/pkg/lost_and_found/model"
@@ -63,7 +64,11 @@ func GetLostFoundList(filters map[string]string) ([]lfModel.LostFound, int64, er
 		q = q.Where("type = ?", t)
 	}
 	if name, ok := filters["address_name"]; ok && name != "" {
-		q = q.Where("address_name ILIKE ?", "%"+name+"%")
+		// The Address struct is embedded with no column prefix, so its Name
+		// field is just the "name" column, not "address_name" — and this is
+		// MySQL, which has no ILIKE operator at all, so this filter 500'd on
+		// every use. LOWER()+LIKE gives the same case-insensitive match.
+		q = q.Where("LOWER(name) LIKE ?", "%"+strings.ToLower(name)+"%")
 	}
 	// pagination
 	limit := 10
@@ -107,13 +112,20 @@ func ClaimLostFound(id uint, claim lfModel.ClaimRequest) (lfModel.LostFound, err
 	if err := db.First(&item, id).Error; err != nil {
 		return lfModel.LostFound{}, err
 	}
-	if item.ClaimerName != "" || item.ClaimerPhone != "" {
+	// Atomic conditional update instead of a read-then-write check: two
+	// concurrent claims on the same item used to both pass the "not yet
+	// claimed" read before either write landed, so the second claim silently
+	// overwrote the first claimant's name/phone.
+	result := db.Model(&lfModel.LostFound{}).
+		Where("id = ? AND claimer_name = '' AND claimer_phone = ''", id).
+		Updates(map[string]interface{}{"claimer_name": claim.Name, "claimer_phone": claim.Phone})
+	if result.Error != nil {
+		return lfModel.LostFound{}, result.Error
+	}
+	if result.RowsAffected == 0 {
 		return lfModel.LostFound{}, fmt.Errorf("item already claimed")
 	}
 	item.ClaimerName = claim.Name
 	item.ClaimerPhone = claim.Phone
-	if err := db.Save(&item).Error; err != nil {
-		return lfModel.LostFound{}, err
-	}
 	return item, nil
 }
