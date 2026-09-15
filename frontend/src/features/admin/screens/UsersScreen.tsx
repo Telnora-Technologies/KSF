@@ -241,7 +241,7 @@ const UsersScreen = () => {
   const theme = useAppTheme();
   const [searchText, setSearchText] = useState('');
   const [visibleUsers, setVisibleUsers] = useState(10);
-  const { token, user } = useSelector((state: RootState) => state.auth);
+  const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
 
   const { data: usersData, isLoading: isLoadingUsers, refetch: refetchUsers } = useGetUsersQuery();
   const { data: rolesData } = useGetRolesQuery();
@@ -315,7 +315,7 @@ const UsersScreen = () => {
   };
 
   const handleAssign = async () => {
-      if (!selectedUser || !token) return;
+      if (!selectedUser || !isAuthenticated) return;
       try {
           if (selectedUnitId !== null && selectedUnitId !== selectedUser.unit?.id) {
               await assignUnitsToUser({ user_id: parseInt(selectedUser.id, 10), units: [selectedUnitId] }).unwrap();
@@ -348,7 +348,7 @@ const UsersScreen = () => {
   };
 
   const handleEditUser = async () => {
-      if (!editingUser || !token) return;
+      if (!editingUser || !isAuthenticated) return;
       try {
           await updateUser({
               id: parseInt(editingUser.id, 10),

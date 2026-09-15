@@ -78,10 +78,10 @@ const BulkOperationsScreen = () => {
   const [uploadUsersCsv, { isLoading: isUploadingCsv }] = useUploadUsersCsvMutation();
   const [lastUpload, setLastUpload] = useState<{ name: string; time: string } | null>(null);
   const [lastResults, setLastResults] = useState<BulkImportRowResult[] | null>(null);
-  const { token, user } = useSelector((state: RootState) => state.auth);
+  const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
 
   const handleFilePick = async () => {
-    if (!token) {
+    if (!isAuthenticated) {
       Alert.alert('Authentication Required', 'You must be logged in to upload files.');
       return;
     }

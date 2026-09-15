@@ -1,5 +1,6 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LoginResponse } from '../types';
 
 // Create an Axios instance with the base URL
@@ -19,6 +20,12 @@ export default apiClient;
 // plaintext on disk.
 const TOKEN_KEY = 'authToken';
 let cachedToken: string | undefined = undefined;
+
+// One-time migration cleanup: installs from before the SecureStore switch
+// left the real JWT sitting in plaintext AsyncStorage under this same key.
+// That code path is never read from again, so without this the stale token
+// would otherwise linger in plaintext indefinitely.
+AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
 
 // `remember` controls whether the token survives an app cold start. When
 // false (the "Remember me" checkbox is unchecked), the token is kept only

@@ -73,7 +73,7 @@ const DrawerItem = ({ title, icon, onPress, isActive, badgeCount, colors }: Draw
 export default function AppLayout() {
   const pathname = usePathname();
   const appTheme = useAppTheme();
-  const { user, isAuthenticated, selectedRole, token } = useSelector((state: RootState) => state.auth);
+  const { user, isAuthenticated, selectedRole } = useSelector((state: RootState) => state.auth);
   const dispatch = useDispatch();
   const [updateUserLocation] = useUpdateUserLocationMutation();
   const [logoutUser] = useLogoutUserMutation();
@@ -84,23 +84,26 @@ export default function AppLayout() {
   const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const overlayAnim = useRef(new Animated.Value(0)).current;
 
-  const handleLogout = React.useCallback(() => {
+  const handleLogout = React.useCallback(async () => {
     // Invalidate the token server-side (Redis allow-list) before clearing it
     // locally — best-effort: local logout must still proceed even if this
     // request fails (e.g. the token already expired or there's no network).
-    logoutUser().catch(() => {});
+    // Must be awaited: clearAuthToken() wipes the cached/SecureStore token
+    // this request needs to authenticate itself; firing them concurrently
+    // can send the logout request with no Authorization header.
+    await logoutUser().catch(() => {});
     dispatch(logout());
-    clearAuthToken();
+    await clearAuthToken();
     router.replace('/(auth)/login');
   }, [dispatch, logoutUser]);
 
   const { data: lockdownData } = useGetLockdownStatusQuery(undefined, {
-    pollingInterval: token ? LOCKDOWN_POLLING_INTERVAL : 0,
-    skip: !token,
+    pollingInterval: isAuthenticated ? LOCKDOWN_POLLING_INTERVAL : 0,
+    skip: !isAuthenticated,
   });
   const { data: chatConversations = [] } = useGetChatConversationsQuery(undefined, {
-    pollingInterval: token ? 15000 : 0,
-    skip: !token,
+    pollingInterval: isAuthenticated ? 15000 : 0,
+    skip: !isAuthenticated,
   });
 
   // A Unit Head should see the same dashboard/screens as a regular member of
@@ -136,7 +139,7 @@ export default function AppLayout() {
     let locationInterval: any;
 
     const startLocationTracking = async () => {
-      if (!token) return;
+      if (!isAuthenticated) return;
 
       let { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
@@ -189,7 +192,7 @@ export default function AppLayout() {
         clearInterval(locationInterval);
       }
     };
-  }, [token, updateUserLocation]);
+  }, [isAuthenticated, updateUserLocation]);
 
   useEffect(() => {
     if (!isAuthenticated) {

@@ -7,6 +7,9 @@ export interface AuthState {
   token: string | null;
   isAuthenticated: boolean;
   selectedRole: UserRole | null; // Add selectedRole
+  // Whether the user opted to stay logged in across app restarts. Drives
+  // whether store.ts persists this slice at all — see stripTokenTransform.
+  remember: boolean;
 }
 
 const initialState: AuthState = {
@@ -14,17 +17,19 @@ const initialState: AuthState = {
   token: null,
   isAuthenticated: false,
   selectedRole: null, // Initialize selectedRole
+  remember: true,
 };
 
 const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    loginSuccess: (state, action: PayloadAction<{ user: User; token: string }>) => {
+    loginSuccess: (state, action: PayloadAction<{ user: User; token: string; remember?: boolean }>) => {
       state.user = action.payload.user;
       state.token = action.payload.token;
       state.isAuthenticated = true;
       state.selectedRole = null; // Reset role on new login
+      state.remember = action.payload.remember ?? true;
     },
     setSelectedRole: (state, action: PayloadAction<UserRole>) => {
       state.selectedRole = action.payload;

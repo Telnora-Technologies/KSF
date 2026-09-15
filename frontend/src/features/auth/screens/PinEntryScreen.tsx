@@ -93,7 +93,7 @@ export default function PinEntryScreen() {
     // best-effort, local logout proceeds regardless of the result.
     await logoutUser().catch(() => {})
     dispatch(logout())
-    clearAuthToken()
+    await clearAuthToken()
     router.replace('/(auth)/login')
   }
 

@@ -539,7 +539,15 @@ func LoginUser(user userModel.Users) (userModel.Users, string, error) {
 		// Same generic message and a dummy hash comparison as a wrong
 		// password, below — a distinct "user not found" message (or a
 		// suspiciously fast response) lets an attacker enumerate valid
-		// usernames straight from the login form.
+		// usernames straight from the login form. The role/unit/sub-unit
+		// lookups below (run on a zero-value user, which is safe — they're
+		// read-only and simply return empty) exist so this path costs the
+		// same number of DB round trips as a real user's, closing the
+		// smaller timing gap those extra queries would otherwise reopen.
+		var dummyUser userModel.Users
+		dummyUser.GetRoles()
+		dummyUser.AttachUnit()
+		dummyUser.AttachSubUnit()
 		crypt.CheckTextHash(user.Password, dummyPasswordHash)
 		return userModel.Users{}, "", fmt.Errorf("invalid username or password")
 	}

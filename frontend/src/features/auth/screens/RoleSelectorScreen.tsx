@@ -43,12 +43,15 @@ const RoleSelectorScreen = () => {
     router.replace('/(app)/dashboard');
   };
 
-  const handleBackToLogin = () => {
+  const handleBackToLogin = async () => {
     // Invalidate the token server-side before clearing it locally —
-    // best-effort, local logout proceeds regardless of the result.
-    logoutUser().catch(() => {});
+    // best-effort, local logout proceeds regardless of the result. Must be
+    // awaited: clearAuthToken() wipes the token this request needs to
+    // authenticate itself, so firing them concurrently can send the logout
+    // request with no Authorization header.
+    await logoutUser().catch(() => {});
     dispatch(logout());
-    clearAuthToken();
+    await clearAuthToken();
     router.replace('/(auth)/login');
   };
 
