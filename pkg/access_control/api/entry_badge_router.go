@@ -22,7 +22,17 @@ func Router(router *mux.Router) {
 	overviewRoute.Use(req.AuthMiddlewareAdminOrGideonOrAccessControlOrMonitoring)
 	overviewRoute.HandleFunc("/badges", GetAllEntryBadges).Methods("GET")
 	overviewRoute.HandleFunc("/vip-passes", GetAllVIPPasses).Methods("GET")
-	overviewRoute.HandleFunc("/vip-vehicles", GetAllVIPVehicles).Methods("GET")
+
+	// VIP Vehicle reads: same overview/detail split as badges/vip-passes
+	// above, plus Traffic Unit — Traffic Unit's own VIPVehiclesScreen calls
+	// these endpoints but traffic_unit was never included in any tier of the
+	// shared middleware, so every call 403'd; live-tested and confirmed, and
+	// fixed by adding a dedicated Traffic-Unit-inclusive middleware here
+	// rather than adding traffic_unit to the badges/vip-pass tiers it has no
+	// need for.
+	vehicleOverviewRoute := router.PathPrefix("/api/v1/access_control").Subrouter()
+	vehicleOverviewRoute.Use(req.AuthMiddlewareAdminOrGideonOrAccessControlOrMonitoringOrTrafficUnit)
+	vehicleOverviewRoute.HandleFunc("/vip-vehicles", GetAllVIPVehicles).Methods("GET")
 
 	// Sensitive reads: individual lookups, activity/visit history, and
 	// anything else that exposes a specific person's detail rather than a
@@ -54,11 +64,13 @@ func Router(router *mux.Router) {
 	vipReadRoute.HandleFunc("/vip-members/{id:[0-9]+}", GetVipMemberByID).Methods("GET")
 	vipReadRoute.HandleFunc("/vip-members/{id:[0-9]+}/visits", GetVipVisitHistory).Methods("GET")
 
-	readRoute.HandleFunc("/vip-vehicles/search", SearchVIPVehicles).Methods("GET")
-	readRoute.HandleFunc("/vip-vehicles/on-premises", GetVehiclesOnPremises).Methods("GET")
-	readRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}", GetVIPVehicleByID).Methods("GET")
-	readRoute.HandleFunc("/vip-vehicles/plate/{plate_number}", GetVIPVehicleByPlate).Methods("GET")
-	readRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}/activities", GetVehicleActivities).Methods("GET")
+	vehicleReadRoute := router.PathPrefix("/api/v1/access_control").Subrouter()
+	vehicleReadRoute.Use(req.AuthMiddlewareAdminOrGideonOrAccessControlOrTrafficUnit)
+	vehicleReadRoute.HandleFunc("/vip-vehicles/search", SearchVIPVehicles).Methods("GET")
+	vehicleReadRoute.HandleFunc("/vip-vehicles/on-premises", GetVehiclesOnPremises).Methods("GET")
+	vehicleReadRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}", GetVIPVehicleByID).Methods("GET")
+	vehicleReadRoute.HandleFunc("/vip-vehicles/plate/{plate_number}", GetVIPVehicleByPlate).Methods("GET")
+	vehicleReadRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}/activities", GetVehicleActivities).Methods("GET")
 
 	// Write routes: creating, editing, revoking, or otherwise changing a
 	// badge/pass/vehicle's access status is restricted to Admin or Access
@@ -93,11 +105,17 @@ func Router(router *mux.Router) {
 	writeRoute.HandleFunc("/vip-members/{id:[0-9]+}/check-in", CheckInVipMember).Methods("POST")
 	writeRoute.HandleFunc("/vip-members/{id:[0-9]+}/check-out", CheckOutVipMember).Methods("POST")
 
-	writeRoute.HandleFunc("/vip-vehicles", CreateVIPVehicle).Methods("POST")
-	writeRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}", UpdateVIPVehicle).Methods("PUT")
-	writeRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}", DeleteVIPVehicle).Methods("DELETE")
-	writeRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}/entry", MarkVehicleEntry).Methods("POST")
-	writeRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}/exit", MarkVehicleExit).Methods("POST")
-	writeRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}/block", BlockVIPVehicle).Methods("POST")
-	writeRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}/unblock", UnblockVIPVehicle).Methods("POST")
+	// VIP Vehicle writes: Admin/Access Control, plus Traffic Unit (same
+	// reasoning as the read tiers above) — reuses the existing
+	// Admin-or-TrafficUnit-or-AccessControl middleware already established
+	// for the parking package.
+	vehicleWriteRoute := router.PathPrefix("/api/v1/access_control").Subrouter()
+	vehicleWriteRoute.Use(req.AuthMiddlewareAdminOrTrafficUnitOrAccessControl)
+	vehicleWriteRoute.HandleFunc("/vip-vehicles", CreateVIPVehicle).Methods("POST")
+	vehicleWriteRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}", UpdateVIPVehicle).Methods("PUT")
+	vehicleWriteRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}", DeleteVIPVehicle).Methods("DELETE")
+	vehicleWriteRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}/entry", MarkVehicleEntry).Methods("POST")
+	vehicleWriteRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}/exit", MarkVehicleExit).Methods("POST")
+	vehicleWriteRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}/block", BlockVIPVehicle).Methods("POST")
+	vehicleWriteRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}/unblock", UnblockVIPVehicle).Methods("POST")
 }

@@ -298,6 +298,18 @@ func MarkVehicleEntry(vehicleID uint, req acModel.MarkEntryRequest, recorder use
 		return acModel.VIPVehicleActivity{}, fmt.Errorf("this vehicle is blocked and cannot be granted entry")
 	}
 
+	// Status is only ever set to "blacklisted" by BlockVIPVehicle — it does
+	// not get synced if the owner is later added to the blacklist by name/
+	// contact through a separate path. Every other create/edit/unblock path
+	// on this model live-checks the blacklist directly; entry (the actual
+	// moment of physical access) previously didn't, so a VIP vehicle whose
+	// owner was blacklisted after registration could still be waved through.
+	if blacklisted, err := blacklistUsecase.IsBlacklistedByNameOrContact(vehicle.OwnerName, vehicle.OwnerPhone); err != nil {
+		return acModel.VIPVehicleActivity{}, err
+	} else if blacklisted {
+		return acModel.VIPVehicleActivity{}, fmt.Errorf("this vehicle's owner is on the blacklist and cannot be granted entry")
+	}
+
 	// Update vehicle status
 	now := time.Now()
 	vehicle.IsOnPremises = true

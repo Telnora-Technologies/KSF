@@ -305,17 +305,18 @@ func ReportIncident(incident model.Incident, user userModel.Users) (model.Incide
 	return incident, nil
 }
 
+// GetIncidents returns incidents assigned to the caller, plus every
+// still-unassigned incident. Previously compared `assigned_to` (a user id)
+// against `role.ID` — the user_roles junction row's own primary key, not
+// the caller's user id or a role-type id — so the "assigned to me" half of
+// this query never matched anything real; live-tested and confirmed a QRF
+// user's own accepted incident did not appear in their "my incidents" list.
 func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 	db := database.GetDB()
-	var role_ids []interface{}
 	var incidents []model.Incident
 
-	log.Println("========== no of role ids ===========", len(user.Units))
-	for _, role := range user.Roles {
-		role_ids = append(role_ids, role.ID)
-	}
 	err := db.Preload(clause.Associations).
-		Where("assigned_to IN ? OR assigned_to = 0", role_ids).
+		Where("assigned_to = ? OR assigned_to = 0", user.ID).
 		Find(&incidents).Error
 	if err != nil {
 		return nil, exception.HandleDBError(err)
@@ -349,36 +350,36 @@ func GetIncidentsByUserID(userID uint, actor userModel.Users) ([]model.Incident,
 }
 
 // authorizeCloseIncident enforces that an incident can only be closed by the
-// reporter's own Unit Head, or by Admin/Gideon/Quick Response — never by
-// anyone else who filed it. Admin/Gideon/QRF bypass unconditionally,
-// including on a report they filed themselves: QRF is the org's dedicated
-// incident-response role (and Admin/Gideon are already the top of the
-// escalation chain), so the "needs a second set of eyes" rule that protects
-// everyone else's self-filed reports doesn't apply to them — requiring a
-// QRF member to find another QRF member/Gideon/Admin/their own unit head
-// just to close a report they personally filed and resolved themselves
-// (e.g. something spotted on patrol, never escalated from another unit)
-// added friction with no real oversight benefit, since QRF already has
-// full closing authority over every other unit's escalated reports.
-func authorizeCloseIncident(creatorId uint, actor userModel.Users) error {
-	for _, ur := range actor.Roles {
-		if ur.Role == nil {
-			continue
-		}
-		switch ur.Role.Name {
-		case userModel.ROLE_ADMIN, userModel.ROLE_GIDEON, userModel.ROLE_QUICK_RESPONSE:
-			return nil
-		}
+// reporter's own Unit Head, by Admin/Gideon unconditionally, or by the QRF
+// officer it is actually assigned to. Admin/Gideon bypass unconditionally,
+// including on a report they filed themselves, since they're already the
+// top of the escalation chain. Quick Response does NOT get an unconditional
+// bypass: a QRF member must be the incident's own AssignedTo responder (the
+// same rule authorizeQRFAssignee applies to En Route/On Scene/Note/Media) —
+// otherwise any quick_response account could close any other responder's
+// active incident, including one they never accepted, purely by holding the
+// role. This previously granted QRF an unconditional bypass identical to
+// Admin/Gideon's; live-tested and confirmed an unassigned QRF account could
+// close an incident assigned to a different QRF account.
+func authorizeCloseIncident(incident model.Incident, actor userModel.Users) error {
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		return nil
 	}
-	if actor.ID == creatorId {
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_QUICK_RESPONSE) {
+		if incident.AssignedTo == 0 || incident.AssignedTo != actor.ID {
+			return fmt.Errorf("you can only close an incident assigned to you")
+		}
+		return nil
+	}
+	if actor.ID == incident.CreatorId {
 		return fmt.Errorf("you cannot close your own report — your unit head or the team it was escalated to must close it")
 	}
-	isHead, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(actor.ID, creatorId)
+	isHead, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(actor.ID, incident.CreatorId)
 	if err != nil {
 		return err
 	}
 	if !isHead {
-		return fmt.Errorf("only the reporter's unit head, admin, gideon, or quick response can close this incident")
+		return fmt.Errorf("only the reporter's unit head, admin, gideon, or the assigned quick response responder can close this incident")
 	}
 	return nil
 }
@@ -400,7 +401,7 @@ func UpdateIncidentStatus(id uint, status string, actor userModel.Users) error {
 	// closing their own report. Applies to every type now.
 	closing := status == "Closed" || status == "Resolved"
 	if closing && incident.CreatorId != 0 {
-		if err := authorizeCloseIncident(incident.CreatorId, actor); err != nil {
+		if err := authorizeCloseIncident(incident, actor); err != nil {
 			return err
 		}
 	}
@@ -592,7 +593,7 @@ func CloseIncident(incidentID uint, resolutionType string, notes string, actionT
 	// calling this endpoint instead. Applies to every report type, not just
 	// access_control.
 	if incident.CreatorId != 0 {
-		if err := authorizeCloseIncident(incident.CreatorId, user); err != nil {
+		if err := authorizeCloseIncident(incident, user); err != nil {
 			return model.Incident{}, err
 		}
 	}

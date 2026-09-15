@@ -348,6 +348,88 @@ func AuthMiddlewareAdminOrGideonOrAccessControlOrMonitoring(next http.Handler) h
 	})
 }
 
+// AuthMiddlewareAdminOrGideonOrAccessControlOrMonitoringOrTrafficUnit gates
+// the VIP Vehicle overview list only — same role set as the badges/vip-pass
+// overview above, plus Traffic Unit. Traffic Unit's own VIPVehiclesScreen
+// frontend calls this endpoint but traffic_unit was never included in any
+// tier of the shared badge/pass/vehicle middleware, so every call 403'd;
+// live-tested and confirmed. Kept as its own function (rather than adding
+// traffic_unit to the shared badges/vip-pass overview) since Traffic Unit
+// has no need for badge/VIP-pass data, only vehicles.
+func AuthMiddlewareAdminOrGideonOrAccessControlOrMonitoringOrTrafficUnit(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _, err := fetchUserFromToken(r)
+		if err != nil {
+			log.Println("error fetching user from token:", err)
+			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		err = user.GetRoles()
+		if err != nil {
+			log.Println("error getting user roles", err)
+			SendSuccessResponse(w, false, nil, "Invalid user", 405)
+			return
+		}
+		if len(user.Roles) == 0 {
+			log.Println("user does not have required role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+		isAuthorized := false
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON || role.Role.Name == userModel.ROLE_ACCESS_CONTROL || role.Role.Name == userModel.ROLE_SURVEILLANCE || role.Role.Name == userModel.ROLE_MONITORING || role.Role.Name == userModel.ROLE_TRAFFIC_UNIT) {
+				isAuthorized = true
+				break
+			}
+		}
+		if !isAuthorized {
+			log.Println("user does not have admin, gideon, access_control, surveillance, monitoring, or traffic_unit role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, withLoggedInUser(r, user))
+	})
+}
+
+// AuthMiddlewareAdminOrGideonOrAccessControlOrTrafficUnit gates VIP Vehicle
+// detail/search reads only — same reasoning as the function above.
+func AuthMiddlewareAdminOrGideonOrAccessControlOrTrafficUnit(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _, err := fetchUserFromToken(r)
+		if err != nil {
+			log.Println("error fetching user from token:", err)
+			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			return
+		}
+		err = user.GetRoles()
+		if err != nil {
+			log.Println("error getting user roles", err)
+			SendSuccessResponse(w, false, nil, "Invalid user", 405)
+			return
+		}
+		if len(user.Roles) == 0 {
+			log.Println("user does not have required role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+		isAuthorized := false
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON || role.Role.Name == userModel.ROLE_ACCESS_CONTROL || role.Role.Name == userModel.ROLE_TRAFFIC_UNIT) {
+				isAuthorized = true
+				break
+			}
+		}
+		if !isAuthorized {
+			log.Println("user does not have admin, gideon, access_control, or traffic_unit role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, withLoggedInUser(r, user))
+	})
+}
+
 // AuthMiddlewareAdminOrTrafficUnitOrAccessControl gates the parking
 // package's mutation routes — that package previously used plain
 // AuthMiddleware for everything, letting any authenticated user of any role
