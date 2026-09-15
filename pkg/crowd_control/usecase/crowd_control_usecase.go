@@ -32,6 +32,9 @@ func authorizeCrowdControlIncidentAction(incident incidentModel.Incident, actor 
 	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
 		return nil
 	}
+	if incident.ReportType != incidentModel.ReportTypeCrowdControl {
+		return fmt.Errorf("this action is only available on a crowd control report")
+	}
 	if incident.AssignedTo != 0 && incident.AssignedTo == actor.ID {
 		return nil
 	}
@@ -64,8 +67,11 @@ func EscalateSeverity(incidentID uint, newSeverity string, actor userModel.Users
 		return incidentModel.Incident{}, authErr
 	}
 
-	currentRank, ok := severityRank[incident.Severity]
-	if ok && rank <= currentRank {
+	// An unrecognized current severity (blank, or a legacy/foreign value) must
+	// not silently skip the upward-only check — treat it as the lowest rank
+	// so any recognized target severity still counts as "upward."
+	currentRank := severityRank[incident.Severity]
+	if rank <= currentRank {
 		return incidentModel.Incident{}, fmt.Errorf("severity must escalate upward from the current level (%s)", incident.Severity)
 	}
 

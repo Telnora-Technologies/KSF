@@ -284,25 +284,25 @@ const DispatcherDashboardScreen = () => {
     const isDark = theme.isDark
     // 1. Identify routes that need immediate attention
     const routesNeedingAttention: QueueItem[] = routes
-      .filter(r => r.capacity_gap > 0 || r.status === 'loading')
+      .filter(r => r.capacity_gap < 0 || r.status === 'loading')
       .map(r => ({
         id: `route-attention-${r.id}`,
         kind: 'alert' as const,
         timestamp: new Date().toISOString(), // Current priority
         routeId: r.id,
-        title: r.capacity_gap > 0 ? 'Capacity Shortage' : 'Loading in Progress',
-        subtitle: r.capacity_gap > 0 ? `Needs +${r.capacity_gap} seats | ${r.name}` : `Currently loading at ${r.meeting_point_address}`,
-        badge: r.capacity_gap > 0 ? 'CRITICAL' : 'MONITOR',
-        badgeType: (r.capacity_gap > 0 ? 'error' : 'warning') as QueueItem['badgeType'],
+        title: r.capacity_gap < 0 ? 'Capacity Shortage' : 'Loading in Progress',
+        subtitle: r.capacity_gap < 0 ? `Needs +${Math.abs(r.capacity_gap)} seats | ${r.name}` : `Currently loading at ${r.meeting_point_address}`,
+        badge: r.capacity_gap < 0 ? 'CRITICAL' : 'MONITOR',
+        badgeType: (r.capacity_gap < 0 ? 'error' : 'warning') as QueueItem['badgeType'],
         primaryAction: 'progress' as const,
         secondaryAction: undefined,
-        icon: (r.capacity_gap > 0 ? 'car' : 'time') as keyof typeof Ionicons.glyphMap,
-        iconColor: r.capacity_gap > 0 ? theme.colors.error : theme.colors.warning,
-        surface: r.capacity_gap > 0 
-          ? (isDark ? 'rgba(220, 38, 38, 0.15)' : '#FEF2F2') 
+        icon: (r.capacity_gap < 0 ? 'car' : 'time') as keyof typeof Ionicons.glyphMap,
+        iconColor: r.capacity_gap < 0 ? theme.colors.error : theme.colors.warning,
+        surface: r.capacity_gap < 0
+          ? (isDark ? 'rgba(220, 38, 38, 0.15)' : '#FEF2F2')
           : (isDark ? 'rgba(217, 119, 6, 0.15)' : '#FFFBEB'),
-        border: r.capacity_gap > 0 
-          ? (isDark ? 'rgba(220, 38, 38, 0.3)' : 'rgba(220, 38, 38, 0.2)') 
+        border: r.capacity_gap < 0
+          ? (isDark ? 'rgba(220, 38, 38, 0.3)' : 'rgba(220, 38, 38, 0.2)')
           : (isDark ? 'rgba(217, 119, 6, 0.3)' : 'rgba(217, 119, 6, 0.2)'),
       }))
 
@@ -611,7 +611,7 @@ const DispatcherDashboardScreen = () => {
         {activeRoutes.length ? (
           activeRoutes.map((route) => {
             const routeBadge = getRouteStatusBadge(route, dashboardData)
-            const assignedSeats = Math.max(route.expected_attendance - route.capacity_gap, 0)
+            const assignedSeats = Math.max(route.expected_attendance + route.capacity_gap, 0)
             const routeMessages = [
               ...primaryRouteMessages,
               ...secondaryRouteMessages,
@@ -660,8 +660,8 @@ const DispatcherDashboardScreen = () => {
 
                 <View style={styles.routeFooter}>
                   <Text style={styles.routeHint}>
-                    {route.capacity_gap > 0
-                      ? `+${route.capacity_gap} capacity gap`
+                    {route.capacity_gap < 0
+                      ? `${Math.abs(route.capacity_gap)} seat capacity gap`
                       : route.pickup_time_window || 'Operational'}
                   </Text>
                   <View style={styles.routeActionButtons}>

@@ -1,10 +1,12 @@
 import React, { useCallback, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
+  Modal,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native'
@@ -17,6 +19,7 @@ import {
   useGetTransportAlertsQuery,
   useGetTransportProgramsQuery,
   useMarkTransportAlertInProgressMutation,
+  useResolveTransportAlertMutation,
 } from '../../../state/features/apiSlice'
 import { RootState } from '../../../state/store'
 import type { TransportAlert } from '../../../types'
@@ -48,6 +51,8 @@ const AlertsTasksScreen = () => {
   const [activeTab, setActiveTab] = useState<AlertTab>('pending')
   const [leadFilter, setLeadFilter] = useState<LeadFilter>('critical')
   const [refreshing, setRefreshing] = useState(false)
+  const [resolvingAlertId, setResolvingAlertId] = useState<number | null>(null)
+  const [resolveNote, setResolveNote] = useState('')
 
   const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
   const activeProgram = programs[0]
@@ -64,6 +69,7 @@ const AlertsTasksScreen = () => {
 
   const [markInProgress] = useMarkTransportAlertInProgressMutation()
   const [escalateAlert] = useEscalateTransportAlertMutation()
+  const [resolveAlert] = useResolveTransportAlertMutation()
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
@@ -102,6 +108,17 @@ const AlertsTasksScreen = () => {
     },
     [escalateAlert]
   )
+
+  const handleResolve = useCallback(async () => {
+    if (resolvingAlertId === null || !resolveNote.trim()) return
+    try {
+      await resolveAlert({ alertId: resolvingAlertId, payload: { resolution_notes: resolveNote.trim() } }).unwrap()
+      setResolvingAlertId(null)
+      setResolveNote('')
+    } catch (error) {
+      console.error('Failed to resolve alert:', error)
+    }
+  }, [resolveAlert, resolvingAlertId, resolveNote])
 
   if (isLoading && !alerts.length) {
     return (
@@ -268,6 +285,12 @@ const AlertsTasksScreen = () => {
                       <Text style={styles.actionButtonText}>Escalate</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
+                      style={[styles.actionButton, styles.progressButton]}
+                      onPress={() => setResolvingAlertId(alert.id)}
+                    >
+                      <Text style={styles.actionButtonText}>Resolve</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
                       style={[styles.actionButton, styles.linkButton]}
                       onPress={() =>
                         router.push({
@@ -332,6 +355,40 @@ const AlertsTasksScreen = () => {
           )}
         </View>
       )}
+
+      <Modal visible={resolvingAlertId !== null} transparent animationType="fade" onRequestClose={() => setResolvingAlertId(null)}>
+        <View style={styles.resolveModalOverlay}>
+          <View style={styles.resolveModalCard}>
+            <Text style={styles.resolveModalTitle}>Resolve Alert</Text>
+            <TextInput
+              style={styles.resolveModalInput}
+              placeholder="Resolution note (required)..."
+              placeholderTextColor={theme.colors.textSecondary}
+              value={resolveNote}
+              onChangeText={setResolveNote}
+              multiline
+            />
+            <View style={styles.resolveModalActions}>
+              <TouchableOpacity
+                style={styles.resolveModalCancel}
+                onPress={() => {
+                  setResolvingAlertId(null)
+                  setResolveNote('')
+                }}
+              >
+                <Text style={styles.resolveModalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.resolveModalConfirm, !resolveNote.trim() && { opacity: 0.5 }]}
+                disabled={!resolveNote.trim()}
+                onPress={handleResolve}
+              >
+                <Text style={styles.resolveModalConfirmText}>Resolve</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   )
 }
@@ -399,6 +456,15 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) => StyleSheet.creat
   routeActionButtonText: { color: '#065F46', fontSize: 11, fontWeight: '700' },
   resolvedCard: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.colors.border, gap: 4 },
   emptyText: { fontSize: 13, color: theme.colors.textSecondary },
+  resolveModalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  resolveModalCard: { width: '100%', maxWidth: 420, backgroundColor: theme.colors.card, borderRadius: 16, padding: 20, gap: 12 },
+  resolveModalTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.text },
+  resolveModalInput: { minHeight: 80, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, padding: 12, color: theme.colors.text, textAlignVertical: 'top' },
+  resolveModalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
+  resolveModalCancel: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8 },
+  resolveModalCancelText: { color: theme.colors.textSecondary, fontWeight: '600', fontSize: 13 },
+  resolveModalConfirm: { backgroundColor: '#065F46', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
+  resolveModalConfirmText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
 })
 
 export default AlertsTasksScreen
