@@ -32,6 +32,7 @@ import {
 import { useAppTheme } from '../../../theme/useAppTheme'
 import type { AppTheme } from '../../../theme/theme'
 import type { VipMember } from '../../../state/features/apiSlice'
+import { hasFeature } from '../../../utils/rolePermissions'
 
 type TabType = 'list' | 'add'
 
@@ -104,6 +105,10 @@ const BadgePassScreen = () => {
   )
 
   const { user } = useSelector((state: RootState) => state.auth)
+  // Gideon has read-only VIP access (list, detail, visit history) — every
+  // create/edit/delete/flag/check-in/out action below is hidden for them,
+  // since the backend rejects those calls for the gideon role outright.
+  const canManageVip = user?.role ? hasFeature(user.role, 'vipManagement') : false
 
   const [vipFirstName, setVipFirstName] = useState('')
   const [vipLastName, setVipLastName] = useState('')
@@ -372,7 +377,7 @@ const BadgePassScreen = () => {
         <View style={styles.emptyContainer}>
           <Ionicons name="people-outline" size={64} color={theme.colors.textSecondary} />
           <Text style={styles.emptyText}>No VIPs found</Text>
-          <Text style={styles.emptySubtext}>Tap the + button to register a VIP</Text>
+          {canManageVip && <Text style={styles.emptySubtext}>Tap the + button to register a VIP</Text>}
         </View>
       ) : (
         <ScrollView
@@ -412,41 +417,47 @@ const BadgePassScreen = () => {
               )}
 
               <View style={styles.vipCardActions}>
-                {member.present ? (
-                  <TouchableOpacity
-                    style={[styles.checkBtn, styles.checkOutBtn]}
-                    onPress={() => handleCheckOut(member)}
-                    disabled={isCheckingOut}
-                  >
-                    <Text style={styles.checkOutBtnText}>Check Out</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    style={[styles.checkBtn, styles.checkInBtn]}
-                    onPress={() => handleCheckIn(member)}
-                    disabled={isCheckingIn}
-                  >
-                    <Text style={styles.checkInBtnText}>Check In</Text>
-                  </TouchableOpacity>
+                {canManageVip && (
+                  member.present ? (
+                    <TouchableOpacity
+                      style={[styles.checkBtn, styles.checkOutBtn]}
+                      onPress={() => handleCheckOut(member)}
+                      disabled={isCheckingOut}
+                    >
+                      <Text style={styles.checkOutBtnText}>Check Out</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity
+                      style={[styles.checkBtn, styles.checkInBtn]}
+                      onPress={() => handleCheckIn(member)}
+                      disabled={isCheckingIn}
+                    >
+                      <Text style={styles.checkInBtnText}>Check In</Text>
+                    </TouchableOpacity>
+                  )
                 )}
                 <TouchableOpacity style={styles.actionBtn} onPress={() => setHistoryTarget(member)}>
                   <Ionicons name="time-outline" size={20} color={theme.colors.textSecondary} />
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.actionBtn} onPress={() => startEdit(member)}>
-                  <Ionicons name="create-outline" size={20} color={theme.colors.primary} />
-                </TouchableOpacity>
-                {member.flagged ? (
-                  <TouchableOpacity style={styles.actionBtn} onPress={() => handleUnflag(member)}>
-                    <Ionicons name="flag" size={20} color="#B45309" />
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity style={styles.actionBtn} onPress={() => setFlagTarget(member)}>
-                    <Ionicons name="flag-outline" size={20} color={theme.colors.textSecondary} />
-                  </TouchableOpacity>
+                {canManageVip && (
+                  <>
+                    <TouchableOpacity style={styles.actionBtn} onPress={() => startEdit(member)}>
+                      <Ionicons name="create-outline" size={20} color={theme.colors.primary} />
+                    </TouchableOpacity>
+                    {member.flagged ? (
+                      <TouchableOpacity style={styles.actionBtn} onPress={() => handleUnflag(member)}>
+                        <Ionicons name="flag" size={20} color="#B45309" />
+                      </TouchableOpacity>
+                    ) : (
+                      <TouchableOpacity style={styles.actionBtn} onPress={() => setFlagTarget(member)}>
+                        <Ionicons name="flag-outline" size={20} color={theme.colors.textSecondary} />
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity style={styles.actionBtn} onPress={() => handleRemove(member)}>
+                      <Ionicons name="trash-outline" size={20} color={theme.colors.error} />
+                    </TouchableOpacity>
+                  </>
                 )}
-                <TouchableOpacity style={styles.actionBtn} onPress={() => handleRemove(member)}>
-                  <Ionicons name="trash-outline" size={20} color={theme.colors.error} />
-                </TouchableOpacity>
               </View>
             </View>
           ))}
@@ -502,14 +513,16 @@ const BadgePassScreen = () => {
 
       <View style={styles.tabContainer}>
         {renderTabButton('list', 'VIP Directory', 'people-outline')}
-        {renderTabButton('add', 'Register VIP', 'person-add-outline')}
+        {canManageVip && renderTabButton('add', 'Register VIP', 'person-add-outline')}
       </View>
 
-      {activeTab === 'list' ? renderVIPList() : renderAddVIP()}
+      {activeTab === 'list' || !canManageVip ? renderVIPList() : renderAddVIP()}
 
-      <TouchableOpacity style={styles.fab} onPress={() => setActiveTab('add')}>
-        <Ionicons name="add" size={28} color={theme.colors.white} />
-      </TouchableOpacity>
+      {canManageVip && (
+        <TouchableOpacity style={styles.fab} onPress={() => setActiveTab('add')}>
+          <Ionicons name="add" size={28} color={theme.colors.white} />
+        </TouchableOpacity>
+      )}
 
       <Modal visible={!!flagTarget} transparent animationType="fade" onRequestClose={() => setFlagTarget(null)}>
         <View style={styles.modalOverlay}>

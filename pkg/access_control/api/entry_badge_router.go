@@ -14,11 +14,14 @@ func Router(router *mux.Router) {
 	// oversight — surveillance's dashboard already has a real, working
 	// dependency on the badge list). Crowd Control, Traffic Unit, and Quick
 	// Response have no demonstrated need for this data and are excluded.
+	//
+	// VIP members are handled separately below: the final APK 1 access model
+	// restricts VipMember visibility to Admin, Access Control, and Gideon
+	// only — Surveillance and Monitoring & Evaluation no longer see VIPs.
 	overviewRoute := router.PathPrefix("/api/v1/access_control").Subrouter()
 	overviewRoute.Use(req.AuthMiddlewareAdminOrGideonOrAccessControlOrMonitoring)
 	overviewRoute.HandleFunc("/badges", GetAllEntryBadges).Methods("GET")
 	overviewRoute.HandleFunc("/vip-passes", GetAllVIPPasses).Methods("GET")
-	overviewRoute.HandleFunc("/vip-members", GetAllVipMembers).Methods("GET")
 	overviewRoute.HandleFunc("/vip-vehicles", GetAllVIPVehicles).Methods("GET")
 
 	// Sensitive reads: individual lookups, activity/visit history, and
@@ -39,8 +42,17 @@ func Router(router *mux.Router) {
 	readRoute.HandleFunc("/vip-passes/pass-number/{pass_number}", GetVIPPassByPassNumber).Methods("GET")
 	readRoute.HandleFunc("/vip-passes/expired", GetExpiredVIPPasses).Methods("GET")
 	readRoute.HandleFunc("/vip-passes/active", GetVIPPassesByAccessLevel).Methods("GET")
-	readRoute.HandleFunc("/vip-members/{id:[0-9]+}", GetVipMemberByID).Methods("GET")
-	readRoute.HandleFunc("/vip-members/{id:[0-9]+}/visits", GetVipVisitHistory).Methods("GET")
+
+	// VIP member reads (list, detail, visit history): Admin, Access Control,
+	// and Gideon only — the final APK 1 decision is that no other role has
+	// any VIP visibility at all, including the org-wide Surveillance/
+	// Monitoring read access the overview tier grants for badges/passes.
+	vipReadRoute := router.PathPrefix("/api/v1/access_control").Subrouter()
+	vipReadRoute.Use(req.AuthMiddlewareAdminOrGideonOrAccessControl)
+	vipReadRoute.HandleFunc("/vip-members", GetAllVipMembers).Methods("GET")
+	vipReadRoute.HandleFunc("/vip-members/{id:[0-9]+}", GetVipMemberByID).Methods("GET")
+	vipReadRoute.HandleFunc("/vip-members/{id:[0-9]+}/visits", GetVipVisitHistory).Methods("GET")
+
 	readRoute.HandleFunc("/vip-vehicles/search", SearchVIPVehicles).Methods("GET")
 	readRoute.HandleFunc("/vip-vehicles/on-premises", GetVehiclesOnPremises).Methods("GET")
 	readRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}", GetVIPVehicleByID).Methods("GET")

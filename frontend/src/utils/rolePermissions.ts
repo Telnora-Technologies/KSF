@@ -24,6 +24,7 @@ export interface RolePermissions {
     viewAssignedIncidents: boolean;
     
     vipManagement: boolean;
+    vipView: boolean;
     vehicleControl: boolean;
     vehicleTracking: boolean;
     
@@ -117,7 +118,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       incidentEscalate: true, incidentReassign: true, incidentDelete: true,
       incidentReopenClosed: true, viewOwnIncidents: true, viewAllIncidents: true,
       viewAssignedIncidents: true,
-      vipManagement: true, vehicleControl: true, vehicleTracking: true,
+      vipManagement: true, vipView: true, vehicleControl: true, vehicleTracking: true,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
       geofencing: false, zoneControl: true,
       liveGPS: true, gpsTrackOthers: true, gpsTrackSelf: true,
@@ -144,13 +145,14 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'tracking', 'incidentHistory', 'team', 'emergencyPush',
       'notifications', 'unitPerformance', 'dailySummary', 'alerts',
       'analytics', 'trainingCenter', 'centralMap', 'sendOperationReport',
+      'badgePass',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: false,
       incidentEscalate: true, incidentReassign: true, incidentDelete: false,
       incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: true,
       viewAssignedIncidents: true,
-      vipManagement: false, vehicleControl: false, vehicleTracking: false,
+      vipManagement: false, vipView: true, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
       geofencing: false, zoneControl: false,
       liveGPS: true, gpsTrackOthers: true, gpsTrackSelf: true,
@@ -183,7 +185,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       incidentEscalate: true, incidentReassign: false, incidentDelete: false,
       incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: false,
       viewAssignedIncidents: true,
-      vipManagement: false, vehicleControl: false, vehicleTracking: false,
+      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
       geofencing: false, zoneControl: false,
       liveGPS: true, gpsTrackOthers: true, gpsTrackSelf: true,
@@ -215,7 +217,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       incidentEscalate: true, incidentReassign: false, incidentDelete: false,
       incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: false,
       viewAssignedIncidents: false,
-      vipManagement: false, vehicleControl: false, vehicleTracking: false,
+      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
       geofencing: false, zoneControl: false,
       liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
@@ -247,7 +249,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       incidentEscalate: true, incidentReassign: false, incidentDelete: false,
       incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: false,
       viewAssignedIncidents: false,
-      vipManagement: false, vehicleControl: false, vehicleTracking: false,
+      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
       geofencing: false, zoneControl: false,
       liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
@@ -280,7 +282,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       incidentEscalate: true, incidentReassign: false, incidentDelete: false,
       incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: false,
       viewAssignedIncidents: false,
-      vipManagement: true, vehicleControl: true, vehicleTracking: false,
+      vipManagement: true, vipView: true, vehicleControl: true, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
       geofencing: false, zoneControl: false,
       liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
@@ -313,7 +315,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       incidentEscalate: true, incidentReassign: false, incidentDelete: false,
       incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: false,
       viewAssignedIncidents: true,
-      vipManagement: false, vehicleControl: false, vehicleTracking: false,
+      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
       geofencing: false, zoneControl: false,
       liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
@@ -345,7 +347,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       incidentEscalate: true, incidentReassign: false, incidentDelete: false,
       incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: false,
       viewAssignedIncidents: false,
-      vipManagement: false, vehicleControl: false, vehicleTracking: false,
+      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
       geofencing: false, zoneControl: false,
       liveGPS: false, gpsTrackOthers: false, gpsTrackSelf: false,
@@ -378,7 +380,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       incidentEscalate: true, incidentReassign: false, incidentDelete: false,
       incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: false,
       viewAssignedIncidents: false,
-      vipManagement: true, vehicleControl: true, vehicleTracking: true,
+      vipManagement: true, vipView: false, vehicleControl: true, vehicleTracking: true,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
       geofencing: false, zoneControl: false,
       liveGPS: false, gpsTrackOthers: false, gpsTrackSelf: false,
@@ -413,7 +415,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       incidentEscalate: false, incidentReassign: false, incidentDelete: false,
       incidentReopenClosed: false, viewOwnIncidents: false, viewAllIncidents: true,
       viewAssignedIncidents: false,
-      vipManagement: false, vehicleControl: false, vehicleTracking: false,
+      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
       geofencing: false, zoneControl: false,
       liveGPS: false, gpsTrackOthers: false, gpsTrackSelf: false,
@@ -444,7 +446,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       incidentEscalate: true, incidentReassign: false, incidentDelete: false,
       incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: false,
       viewAssignedIncidents: false,
-      vipManagement: false, vehicleControl: false, vehicleTracking: false,
+      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
       geofencing: false, zoneControl: false,
       liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
@@ -475,7 +477,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       incidentEscalate: true, incidentReassign: false, incidentDelete: false,
       incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: false,
       viewAssignedIncidents: false,
-      vipManagement: false, vehicleControl: false, vehicleTracking: false,
+      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
       geofencing: false, zoneControl: false,
       liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
@@ -502,7 +504,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       incidentEscalate: true, incidentReassign: false, incidentDelete: false,
       incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: false,
       viewAssignedIncidents: false,
-      vipManagement: false, vehicleControl: false, vehicleTracking: false,
+      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
       geofencing: false, zoneControl: false,
       liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
@@ -533,7 +535,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       incidentEscalate: true, incidentReassign: false, incidentDelete: false,
       incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: false,
       viewAssignedIncidents: false,
-      vipManagement: false, vehicleControl: false, vehicleTracking: false,
+      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
       cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
       geofencing: false, zoneControl: false,
       liveGPS: true, gpsTrackOthers: true, gpsTrackSelf: true,
@@ -553,6 +555,15 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
 };
 
 /**
+ * Screens explicitly excluded from Unit Head's functional-role inheritance
+ * below, regardless of what the headed unit type's own allowedScreens
+ * contains. VIP access is restricted to Admin, Access Control, and Gideon
+ * only — a Unit Head must not gain it just by heading an access_control-type
+ * unit.
+ */
+const UNIT_HEAD_INHERITANCE_BLOCKLIST = ['badgePass', 'addVip'];
+
+/**
  * Screens available to whatever functional role(s) a Unit Head actually
  * heads (looked up by their unit's `unit_type`, e.g. "access_control") — so
  * heading a unit unlocks the same operational screens a regular member of
@@ -560,7 +571,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
  */
 export const getFunctionalScreensForUnitTypes = (unitTypes: string[]): string[] => {
   const screens = unitTypes.flatMap((type) => rolePermissions[type as UserRole]?.allowedScreens || []);
-  return Array.from(new Set(screens));
+  return Array.from(new Set(screens)).filter((screen) => !UNIT_HEAD_INHERITANCE_BLOCKLIST.includes(screen));
 };
 
 /**

@@ -124,6 +124,13 @@ const GideonCommandScreen = () => {
           subtitle="Compile incidents + summary, send to Admin"
           href="/(app)/sendOperationReport"
         />
+        <ActionRow
+          icon="star"
+          iconColor="#8B5CF6"
+          title="VIP Directory"
+          subtitle="View VIPs, presence, and visit history (read-only)"
+          href="/(app)/badgePass"
+        />
       </DashboardSection>
 
       <DashboardSection title="Live Operations Map">
