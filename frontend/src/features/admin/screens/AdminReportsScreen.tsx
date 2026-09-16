@@ -1,0 +1,435 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ActivityIndicator,
+  TouchableOpacity,
+  TextInput,
+  Modal,
+  ScrollView,
+  RefreshControl,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../../state/store';
+import { Operation } from '../../../types';
+import {
+  useGetOperationsQuery,
+  useSearchOperationsQuery,
+  useGetOperationReportsQuery,
+} from '../../../state/features/apiSlice';
+import { useAppTheme } from '../../../theme/useAppTheme';
+import type { AppTheme } from '../../../theme/theme';
+
+// Shared components — same design system as the rest of Admin
+import { ScreenContainer } from '../../shared/components/ScreenContainer';
+import { AppHeader } from '../../shared/components/AppHeader';
+import { DashboardSection } from '../../shared/components/DashboardSection';
+import { StatusBadge } from '../../shared/components/StatusBadge';
+
+const PAGE_SIZE = 20;
+
+type StatusFilter = 'all' | 'active' | 'completed' | 'archived' | 'cancelled';
+
+// A date-range filter was deliberately NOT built here despite the backend
+// accepting from/to params: live-tested and confirmed the endpoint requires
+// a strict "2006-01-02 15:04:05.000" timestamp and compares it as a plain
+// string against Operations.event_date — but every operation in this app
+// (AddOperationScreen) always stores event_date as a bare "YYYY-MM-DD" with
+// no time component. A full-precision from/to string never matches that via
+// string comparison, and a bare-date from/to is rejected outright by the
+// handler's own format validation (confirmed: returns 400 "Invalid from
+// date"). The filter is real on paper but non-functional against this app's
+// actual data, so shipping it would be exactly the "fake filter" this task
+// said not to add.
+
+const MetricTile = ({
+  label, value, color, theme,
+}: { label: string; value: number; color: string; theme: AppTheme }) => {
+  const s = useMemo(() => styles(theme), [theme]);
+  return (
+    <View style={[s.metricTile, { borderTopColor: color }]}>
+      <Text style={[s.metricValue, { color }]}>{value}</Text>
+      <Text style={s.metricLabel}>{label}</Text>
+    </View>
+  );
+};
+
+const AdminReportsScreen = () => {
+  const theme = useAppTheme();
+  const s = useMemo(() => styles(theme), [theme]);
+  const { user } = useSelector((state: RootState) => state.auth);
+
+  // Aggregate summary counts — one full fetch, same convention already used
+  // by OperationReportsScreen for its own KPI cards. The browsable list
+  // below does NOT use this data; it uses the paginated search endpoint.
+  const { data: allOperations = [], isLoading: loadingStats, refetch: refetchStats } = useGetOperationsQuery();
+  const stats = useMemo(() => ({
+    total: allOperations.length,
+    active: allOperations.filter(o => o.status_raw === 'active').length,
+    completed: allOperations.filter(o => o.status_raw === 'completed').length,
+    archived: allOperations.filter(o => o.status_raw === 'archived').length,
+    cancelled: allOperations.filter(o => o.status_raw === 'cancelled').length,
+  }), [allOperations]);
+
+  // Search, filter, and pagination — server-side, same pattern as the
+  // Admin Users / Workforce / Organizations lists built earlier.
+  const [searchText, setSearchText] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchText.trim()), 350);
+    return () => clearTimeout(t);
+  }, [searchText]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, statusFilter]);
+
+  const { data: searchResult, isFetching: isFetchingList, refetch: refetchList } = useSearchOperationsQuery({
+    name: debouncedSearch || undefined,
+    status: statusFilter === 'all' ? undefined : statusFilter,
+    page,
+    limit: PAGE_SIZE,
+  });
+  const operations = searchResult?.operations || [];
+  const totalCount = searchResult?.total || 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+
+  const [refreshing, setRefreshing] = useState(false);
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([refetchStats(), refetchList()]);
+    setRefreshing(false);
+  };
+
+  // Detail modal — real per-operation incident data, not the placeholder
+  // incidentCount/checkinCount fields the older Operation Reports screen
+  // relies on (those are never populated by the backend and always read 0).
+  const [selectedOp, setSelectedOp] = useState<Operation | null>(null);
+  const { data: incidentReports, isLoading: loadingIncidents, isError: incidentsError } = useGetOperationReportsQuery(
+    { operationId: selectedOp ? parseInt(selectedOp.id, 10) : 0 },
+    { skip: !selectedOp }
+  );
+
+  const incidentSummary = useMemo(() => {
+    const list = incidentReports || [];
+    const byStatus: Record<string, number> = {};
+    const bySeverity: Record<string, number> = {};
+    let escalatedToQRF = 0;
+    const byQRFStatus: Record<string, number> = {};
+    for (const inc of list) {
+      byStatus[inc.status] = (byStatus[inc.status] || 0) + 1;
+      bySeverity[inc.severity] = (bySeverity[inc.severity] || 0) + 1;
+      if (inc.escalated_to_qrf) escalatedToQRF += 1;
+      if (inc.qrf_status) byQRFStatus[inc.qrf_status] = (byQRFStatus[inc.qrf_status] || 0) + 1;
+    }
+    return { total: list.length, byStatus, bySeverity, escalatedToQRF, byQRFStatus };
+  }, [incidentReports]);
+
+  const statusChips: { key: StatusFilter; label: string }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'active', label: 'Active' },
+    { key: 'completed', label: 'Completed' },
+    { key: 'archived', label: 'Archived' },
+    { key: 'cancelled', label: 'Cancelled' },
+  ];
+
+  return (
+    <ScreenContainer edges={['top']} scrollable={false}>
+      <AppHeader title="Reports" subtitle="Operations overview" icon="bar-chart" showBackButton userAvatar={user?.avatar} />
+
+      <ScrollView
+        style={s.scroll}
+        contentContainerStyle={s.scrollContent}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.colors.primary} />}
+      >
+        {/* Summary */}
+        <Text style={s.sectionTitle}>Operation Summary</Text>
+        {loadingStats ? (
+          <ActivityIndicator color={theme.colors.primary} style={{ marginVertical: 16 }} />
+        ) : (
+          <View style={s.metricGrid}>
+            <MetricTile label="Total" value={stats.total} color={theme.colors.primary} theme={theme} />
+            <MetricTile label="Active" value={stats.active} color={theme.colors.success} theme={theme} />
+            <MetricTile label="Completed" value={stats.completed} color="#06B6D4" theme={theme} />
+            <MetricTile label="Archived" value={stats.archived} color={theme.colors.textSecondary} theme={theme} />
+            <MetricTile label="Cancelled" value={stats.cancelled} color={theme.colors.error} theme={theme} />
+          </View>
+        )}
+
+        {/* Search & filters */}
+        <Text style={s.sectionTitle}>Find an Operation</Text>
+        <View style={s.searchBar}>
+          <Ionicons name="search" size={18} color={theme.colors.textSecondary} />
+          <TextInput
+            style={s.searchInput}
+            placeholder="Search by operation name..."
+            placeholderTextColor={theme.colors.textSecondary}
+            value={searchText}
+            onChangeText={setSearchText}
+            autoCapitalize="none"
+          />
+          {searchText.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchText('')}>
+              <Ionicons name="close-circle" size={18} color={theme.colors.textSecondary} />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipRow}>
+          {statusChips.map(c => (
+            <TouchableOpacity
+              key={c.key}
+              style={[s.chip, statusFilter === c.key && s.chipActive]}
+              onPress={() => setStatusFilter(c.key)}
+            >
+              <Text style={[s.chipText, statusFilter === c.key && s.chipTextActive]}>{c.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        {/* List */}
+        <Text style={s.sectionTitle}>
+          {isFetchingList ? 'Loading…' : `${totalCount} Operation${totalCount !== 1 ? 's' : ''}`}
+        </Text>
+
+        {isFetchingList && operations.length === 0 ? (
+          <ActivityIndicator color={theme.colors.primary} style={{ marginVertical: 24 }} />
+        ) : operations.length === 0 ? (
+          <View style={s.emptyState}>
+            <Ionicons name="document-text-outline" size={40} color={theme.colors.textSecondary} />
+            <Text style={s.emptyText}>
+              {debouncedSearch || statusFilter !== 'all'
+                ? 'No operations match your search or filters.'
+                : 'No operations found.'}
+            </Text>
+          </View>
+        ) : (
+          operations.map(op => (
+            <TouchableOpacity key={op.id} style={s.opCard} onPress={() => setSelectedOp(op)} activeOpacity={0.85}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.opTitle} numberOfLines={1}>{op.title}</Text>
+                <Text style={s.opSub} numberOfLines={1}>{op.venue || op.location} · {op.date}</Text>
+                <Text style={s.opSub} numberOfLines={1}>{op.gideon}</Text>
+              </View>
+              <StatusBadge label={op.status.toUpperCase()} type={op.status_raw === 'active' ? 'success' : op.status_raw === 'cancelled' ? 'error' : 'info'} />
+            </TouchableOpacity>
+          ))
+        )}
+
+        {totalCount > 0 && (
+          <View style={s.pageRow}>
+            <TouchableOpacity style={[s.pageBtn, page <= 1 && s.pageBtnDisabled]} onPress={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}>
+              <Ionicons name="chevron-back" size={16} color={theme.colors.text} />
+              <Text style={{ color: theme.colors.text }}>Prev</Text>
+            </TouchableOpacity>
+            <Text style={{ color: theme.colors.textSecondary }}>
+              {isFetchingList ? 'Loading…' : `Page ${page} of ${totalPages}`}
+            </Text>
+            <TouchableOpacity style={[s.pageBtn, page >= totalPages && s.pageBtnDisabled]} onPress={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
+              <Text style={{ color: theme.colors.text }}>Next</Text>
+              <Ionicons name="chevron-forward" size={16} color={theme.colors.text} />
+            </TouchableOpacity>
+          </View>
+        )}
+      </ScrollView>
+
+      {/* Detail modal */}
+      <Modal visible={!!selectedOp} animationType="slide">
+        <View style={s.modalWrap}>
+          <View style={s.modalHeader}>
+            <Text style={s.modalTitle} numberOfLines={1}>{selectedOp?.title}</Text>
+            <TouchableOpacity onPress={() => setSelectedOp(null)}>
+              <Text style={s.modalClose}>Close</Text>
+            </TouchableOpacity>
+          </View>
+          <ScrollView style={s.modalBody} contentContainerStyle={{ paddingBottom: 32 }}>
+            {selectedOp && (
+              <>
+                <DashboardSection title="Operation Details">
+                  <Text style={s.detailLabel}>Venue</Text>
+                  <Text style={s.detailValue}>{selectedOp.venue || selectedOp.location}</Text>
+                  <Text style={s.detailLabel}>Event Date</Text>
+                  <Text style={s.detailValue}>{selectedOp.date}</Text>
+                  <Text style={s.detailLabel}>Status</Text>
+                  <Text style={s.detailValue}>{selectedOp.status}</Text>
+                  <Text style={s.detailLabel}>Assigned Gideon</Text>
+                  <Text style={s.detailValue}>{selectedOp.gideon}</Text>
+                  <Text style={s.detailLabel}>Created</Text>
+                  <Text style={s.detailValue}>
+                    {selectedOp.created_at ? new Date(selectedOp.created_at).toLocaleString() : 'Not available'}
+                  </Text>
+                </DashboardSection>
+
+                <DashboardSection title="Incident Summary">
+                  {loadingIncidents ? (
+                    <ActivityIndicator color={theme.colors.primary} style={{ marginVertical: 16 }} />
+                  ) : incidentsError ? (
+                    <Text style={s.emptyText}>Could not load incidents for this operation.</Text>
+                  ) : incidentSummary.total === 0 ? (
+                    <Text style={s.emptyText}>No incidents recorded for this operation.</Text>
+                  ) : (
+                    <>
+                      <View style={s.summaryRow}>
+                        <View style={s.summaryTile}>
+                          <Text style={[s.summaryNum, { color: theme.colors.primary }]}>{incidentSummary.total}</Text>
+                          <Text style={s.summaryLabel}>Total Incidents</Text>
+                        </View>
+                        <View style={s.summaryTile}>
+                          <Text style={[s.summaryNum, { color: theme.colors.warning }]}>{incidentSummary.escalatedToQRF}</Text>
+                          <Text style={s.summaryLabel}>Escalated to QRF</Text>
+                        </View>
+                      </View>
+
+                      <Text style={s.detailLabel}>By Status</Text>
+                      {Object.entries(incidentSummary.byStatus).map(([k, v]) => (
+                        <View key={k} style={s.breakdownRow}>
+                          <Text style={s.breakdownLabel}>{k}</Text>
+                          <Text style={s.breakdownValue}>{v}</Text>
+                        </View>
+                      ))}
+
+                      <Text style={s.detailLabel}>By Severity</Text>
+                      {Object.entries(incidentSummary.bySeverity).map(([k, v]) => (
+                        <View key={k} style={s.breakdownRow}>
+                          <Text style={s.breakdownLabel}>{k}</Text>
+                          <Text style={s.breakdownValue}>{v}</Text>
+                        </View>
+                      ))}
+
+                      {Object.keys(incidentSummary.byQRFStatus).length > 0 && (
+                        <>
+                          <Text style={s.detailLabel}>QRF Status</Text>
+                          {Object.entries(incidentSummary.byQRFStatus).map(([k, v]) => (
+                            <View key={k} style={s.breakdownRow}>
+                              <Text style={s.breakdownLabel}>{k}</Text>
+                              <Text style={s.breakdownValue}>{v}</Text>
+                            </View>
+                          ))}
+                        </>
+                      )}
+                    </>
+                  )}
+                </DashboardSection>
+
+                {incidentReports && incidentReports.length > 0 && (
+                  <DashboardSection title="Incidents">
+                    {incidentReports.map(report => (
+                      <View key={report.id} style={s.reportCard}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                          <Text style={s.opTitle}>{report.type}</Text>
+                          {(() => {
+                            // Real runtime values are 'minor'/'moderate'/'critical' (the
+                            // backend Incident.Severity enum) — OperationReport's own
+                            // 'critical'|'high'|'medium'|'low' typing is inaccurate and
+                            // intentionally left alone (see the type's own comment), so
+                            // this reads the raw string rather than trusting that union.
+                            const sev = String(report.severity);
+                            return (
+                              <StatusBadge
+                                label={sev.toUpperCase()}
+                                type={sev === 'critical' ? 'error' : sev === 'moderate' ? 'warning' : 'neutral'}
+                              />
+                            );
+                          })()}
+                        </View>
+                        <Text style={s.opSub}>
+                          {report.creator?.firstname} {report.creator?.lastname} · {new Date(report.created_at).toLocaleString()}
+                        </Text>
+                        <Text style={[s.detailValue, { marginTop: 6 }]}>{report.description}</Text>
+                        <Text style={[s.opSub, { marginTop: 6 }]}>Status: {report.status}</Text>
+                      </View>
+                    ))}
+                  </DashboardSection>
+                )}
+              </>
+            )}
+          </ScrollView>
+        </View>
+      </Modal>
+    </ScreenContainer>
+  );
+};
+
+const styles = (theme: AppTheme) => StyleSheet.create({
+  scroll: { flex: 1 },
+  scrollContent: { paddingHorizontal: 20, paddingBottom: 40 },
+  sectionTitle: {
+    fontSize: 13, fontWeight: '700', color: theme.colors.text,
+    textTransform: 'uppercase', letterSpacing: 0.6,
+    marginBottom: 12, marginTop: 16,
+  },
+
+  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  metricTile: {
+    flex: 1, minWidth: '30%', backgroundColor: theme.colors.card,
+    borderRadius: 12, padding: 14, borderWidth: 1, borderColor: theme.colors.border,
+    borderTopWidth: 3, alignItems: 'flex-start',
+  },
+  metricValue: { fontSize: 24, fontWeight: '800' },
+  metricLabel: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '600', marginTop: 2 },
+
+  searchBar: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: theme.colors.card, borderRadius: 12,
+    paddingHorizontal: 12, paddingVertical: 10,
+    borderWidth: 1, borderColor: theme.colors.border, marginBottom: 10,
+  },
+  searchInput: { flex: 1, fontSize: 14, color: theme.colors.text },
+
+  chipRow: { gap: 8, paddingBottom: 10 },
+  chip: {
+    paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20,
+    backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border,
+  },
+  chipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+  chipText: { fontSize: 12, fontWeight: '600', color: theme.colors.textSecondary },
+  chipTextActive: { color: '#FFFFFF' },
+
+  emptyState: { alignItems: 'center', paddingVertical: 40, gap: 10 },
+  emptyText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center' },
+
+  opCard: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: theme.colors.card, borderRadius: 12, padding: 14, marginBottom: 10,
+    borderWidth: 1, borderColor: theme.colors.border,
+  },
+  opTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
+  opSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
+
+  pageRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 },
+  pageBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 8 },
+  pageBtnDisabled: { opacity: 0.5 },
+
+  modalWrap: { flex: 1, backgroundColor: theme.colors.background },
+  modalHeader: { padding: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  modalTitle: { fontSize: 18, fontWeight: '800', color: theme.colors.text, flex: 1, marginRight: 12 },
+  modalClose: { color: theme.colors.primary, fontWeight: '700' },
+  modalBody: { paddingHorizontal: 20 },
+
+  detailLabel: { fontSize: 12, fontWeight: '800', color: theme.colors.textSecondary, marginTop: 14, textTransform: 'uppercase', letterSpacing: 0.6 },
+  detailValue: { fontSize: 15, color: theme.colors.text, marginTop: 6 },
+
+  summaryRow: { flexDirection: 'row', gap: 10, marginBottom: 10 },
+  summaryTile: {
+    flex: 1, backgroundColor: theme.colors.card, borderRadius: 12, padding: 14,
+    borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center',
+  },
+  summaryNum: { fontSize: 22, fontWeight: '800' },
+  summaryLabel: { fontSize: 11, color: theme.colors.textSecondary, fontWeight: '600', marginTop: 4, textAlign: 'center' },
+
+  breakdownRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.colors.border,
+  },
+  breakdownLabel: { fontSize: 13, color: theme.colors.text, textTransform: 'capitalize' },
+  breakdownValue: { fontSize: 13, fontWeight: '700', color: theme.colors.text },
+
+  reportCard: { backgroundColor: theme.colors.card, padding: 14, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: theme.colors.border },
+});
+
+export default AdminReportsScreen;

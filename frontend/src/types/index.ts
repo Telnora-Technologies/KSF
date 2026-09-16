@@ -1233,6 +1233,11 @@ export interface Operation {
   status_raw?: 'active' | 'completed' | 'archived' | 'cancelled';
   operational_zone_id?: number;
   incidentCount?: number;
+  // Real field from the backend response — was never mapped by either
+  // getOperations or searchOperations' transformResponse until the Admin
+  // Reports screen needed a genuine "created date" distinct from the
+  // event/deployment date.
+  created_at?: string;
 }
 
 export interface OperationReport {
@@ -1240,8 +1245,18 @@ export interface OperationReport {
   incident_code: string;
   type: string;
   description: string;
+  // Kept as the existing (imprecise) union rather than narrowed to the
+  // real backend enum ('minor'|'moderate'|'critical') — OperationsScreen's
+  // existing reports modal already compares against 'high'/'medium'/'low'
+  // literals, and narrowing this would turn those into new TS errors in a
+  // file this task isn't meant to touch. AdminReportsScreen handles the
+  // real values defensively instead of relying on this literal union.
   severity: 'critical' | 'high' | 'medium' | 'low';
   status: string;
+  // Real fields already present in the API response (GetOperationIncidents
+  // returns full Incident rows) but never previously typed.
+  qrf_status?: 'Pending' | 'Accepted' | 'EnRoute' | 'OnScene' | 'Completed';
+  escalated_to_qrf?: boolean;
   created_at: string;
   creator?: { firstname?: string; lastname?: string };
 }

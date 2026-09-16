@@ -1280,6 +1280,7 @@ export const apiSlice = createApi({
             incidents: op.incidentCount || 0,
             checkins: op.checkinCount || 0,
             event_summary: op.event_summary || null,
+            created_at: op.created_at,
           })
         );
       },
@@ -1343,12 +1344,17 @@ export const apiSlice = createApi({
       ],
     }),
 
-    searchOperations: builder.query<{ operations: Operation[]; total: number }, { name?: string; venue?: string; status?: string; page?: number; limit?: number }>({
+    searchOperations: builder.query<{ operations: Operation[]; total: number }, { name?: string; venue?: string; status?: string; from?: string; to?: string; page?: number; limit?: number }>({
       query: (params) => {
         const q = new URLSearchParams();
         if (params.name) q.append('name', params.name);
         if (params.venue) q.append('venue', params.venue);
         if (params.status) q.append('status', params.status);
+        // Backend expects "2006-01-02 15:04:05.000" — callers pass an
+        // already-formatted string (see AdminReportsScreen's date range
+        // filter) rather than this hook reformatting a Date itself.
+        if (params.from) q.append('from', params.from);
+        if (params.to) q.append('to', params.to);
         if (params.page) q.append('page', String(params.page));
         if (params.limit) q.append('limit', String(params.limit));
         return `operations/search?${q.toString()}`;
@@ -1374,6 +1380,7 @@ export const apiSlice = createApi({
             incidents: op.incidentCount || 0,
             checkins: op.checkinCount || 0,
             event_summary: op.event_summary || null,
+            created_at: op.created_at,
           })
         );
         return { operations, total: response.data?.total || 0 };

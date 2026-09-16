@@ -9,11 +9,14 @@ import TrafficIncidentScreen from '../../src/features/traffic_unit/screens/Traff
 import CrowdControlReportScreen from '../../src/features/crowd_control/screens/ReportIncidentScreen';
 import PlaceholderScreen from '../../src/features/shared/placeholder/PlaceholderScreen';
 import IncidentTaggingScreen from '../../src/features/access_control/screens/IncidentTaggingScreen';
+import AdminReportsScreen from '../../src/features/admin/screens/AdminReportsScreen';
 
 export default function ReportsScreen() {
   const selectedRole = useSelector((state: RootState) => state.auth.selectedRole);
 
   switch (selectedRole) {
+    case 'admin':
+      return <AdminReportsScreen />;
     case 'gideon':
       return <GideonIncidentScreen />;
     case 'unit_head':
