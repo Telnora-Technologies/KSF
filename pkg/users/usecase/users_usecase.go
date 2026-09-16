@@ -65,6 +65,30 @@ func AuthorizeActingOnUser(actor userModel.Users, targetUserId uint) error {
 	return fmt.Errorf("unauthorized: %w", ErrForbidden)
 }
 
+// AuthorizeAccountChange is the narrower sibling of AuthorizeActingOnUser,
+// used specifically by UpdateUser/DeleteUser: editing or deleting an
+// account is deliberately NOT something a Team Lead's per-operation
+// authority extends to — only Admin, Gideon, or a permanent Unit Head may
+// do it (or the account's own owner, editing themselves).
+func AuthorizeAccountChange(actor userModel.Users, targetUserId uint) error {
+	if CallerHasRole(actor, userModel.ROLE_ADMIN) || CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		return nil
+	}
+	if actor.ID == targetUserId {
+		return nil
+	}
+	if CallerHasRole(actor, userModel.ROLE_UNIT_HEAD) {
+		inScope, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(actor.ID, targetUserId)
+		if err != nil {
+			return err
+		}
+		if inScope {
+			return nil
+		}
+	}
+	return fmt.Errorf("unauthorized: %w", ErrForbidden)
+}
+
 // VisibleUserIds returns the set of user IDs actor may see on a list-style
 // endpoint (GetAllUsers, GetAllUsersLocations, GetUserCounts). Admin/Gideon
 // get unrestricted=true (no ID filtering — they see everyone). Everyone
@@ -821,8 +845,11 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 	return nil
 }
 
+// UpdateUser deliberately uses AuthorizeAccountChange, not
+// AuthorizeActingOnUser — a Team Lead's per-operation authority doesn't
+// extend to editing a group member's account.
 func UpdateUser(userID uint, request userModel.UserRequest, admin userModel.Users) (userModel.Users, error) {
-	if err := AuthorizeActingOnUser(admin, userID); err != nil {
+	if err := AuthorizeAccountChange(admin, userID); err != nil {
 		return userModel.Users{}, err
 	}
 
@@ -867,8 +894,11 @@ func UpdateUser(userID uint, request userModel.UserRequest, admin userModel.User
 	return user, nil
 }
 
+// DeleteUser deliberately uses AuthorizeAccountChange, not
+// AuthorizeActingOnUser — a Team Lead's per-operation authority doesn't
+// extend to deleting a group member's account.
 func DeleteUser(userID uint, admin userModel.Users) error {
-	if err := AuthorizeActingOnUser(admin, userID); err != nil {
+	if err := AuthorizeAccountChange(admin, userID); err != nil {
 		return err
 	}
 
