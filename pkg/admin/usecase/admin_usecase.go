@@ -302,7 +302,7 @@ func GetAnalytics() (Analytics, error) {
 	if err := db.Model(&userModel.Audit{}).Count(&totalAudits).Error; err != nil {
 		return Analytics{}, err
 	}
-	if err := db.Model(&userModel.Audit{}).Where("created_at >= NOW() - INTERVAL '7 days'").Count(&audits7).Error; err != nil {
+	if err := db.Model(&userModel.Audit{}).Where("created_at >= NOW() - INTERVAL 7 DAY").Count(&audits7).Error; err != nil {
 		return Analytics{}, err
 	}
 

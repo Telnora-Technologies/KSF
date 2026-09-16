@@ -932,7 +932,10 @@ export const apiSlice = createApi({
         method: 'POST',
         body: newUser,
       }),
-      invalidatesTags: [{ type: 'User', id: 'LIST' }],
+      // getUsers/searchUsers provide 'Users' (plural) tags — this used to
+      // invalidate the singular 'User' tag, a distinct tag type that never
+      // matched, so the Users list never refetched after a create.
+      invalidatesTags: [{ type: 'Users', id: 'LIST' }],
     }),
 
     deleteUser: builder.mutation<{ success: boolean; message: string }, number | string>({
@@ -1141,7 +1144,15 @@ export const apiSlice = createApi({
         url: `access_control/vip-members/${id}/check-in`,
         method: 'POST',
       }),
-      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+      // Also invalidate this member's own detail tag and visit-history tag
+      // (getVipVisitHistory provides `Badge/VISITS_${id}`) — previously only
+      // the list tag was invalidated, so an already-open visit-history view
+      // for this VIP never refetched after checking them in.
+      invalidatesTags: (result, error, id) => [
+        { type: 'Badge', id: 'LIST' },
+        { type: 'Badge', id },
+        { type: 'Badge', id: `VISITS_${id}` },
+      ],
     }),
 
     checkOutVipMember: builder.mutation<VipVisit, number>({
@@ -1149,7 +1160,11 @@ export const apiSlice = createApi({
         url: `access_control/vip-members/${id}/check-out`,
         method: 'POST',
       }),
-      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+      invalidatesTags: (result, error, id) => [
+        { type: 'Badge', id: 'LIST' },
+        { type: 'Badge', id },
+        { type: 'Badge', id: `VISITS_${id}` },
+      ],
     }),
 
     getVipVisitHistory: builder.query<VipVisit[], number>({
@@ -1392,7 +1407,15 @@ export const apiSlice = createApi({
         url: `operations/${id}/archive`,
         method: 'PATCH',
       }),
-      invalidatesTags: (result, error, id) => [{ type: 'Operation', id }, { type: 'Operation', id: 'LIST' }],
+      // Also invalidate GIDEON_LIST (getGideonOperations' tag) — previously
+      // only the Admin list was invalidated, so a Gideon's own operations
+      // screen wouldn't reflect an Admin archiving one of their operations
+      // without a manual refresh.
+      invalidatesTags: (result, error, id) => [
+        { type: 'Operation', id },
+        { type: 'Operation', id: 'LIST' },
+        { type: 'Operation', id: 'GIDEON_LIST' },
+      ],
     }),
     getOperationReports: builder.query<OperationReport[], { operationId: number; unit?: string; type?: string; sort?: 'asc' | 'desc' }>({
       query: ({ operationId, unit, type, sort }) => {
@@ -1412,7 +1435,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: newOperation,
       }),
-      invalidatesTags: [{ type: 'Operation', id: 'LIST' }],
+      invalidatesTags: [{ type: 'Operation', id: 'LIST' }, { type: 'Operation', id: 'GIDEON_LIST' }],
     }),
 
     updateOperation: builder.mutation<any, { id: number; data: UpdateOperationPayload }>({
@@ -1421,7 +1444,11 @@ export const apiSlice = createApi({
         method: 'PUT',
         body: data,
       }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'Operation', id }, { type: 'Operation', id: 'LIST' }],
+      invalidatesTags: (result, error, { id }) => [
+        { type: 'Operation', id },
+        { type: 'Operation', id: 'LIST' },
+        { type: 'Operation', id: 'GIDEON_LIST' },
+      ],
     }),
 
     deleteOperation: builder.mutation<void, number>({
@@ -1429,7 +1456,7 @@ export const apiSlice = createApi({
         url: `operations/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: [{ type: 'Operation', id: 'LIST' }],
+      invalidatesTags: [{ type: 'Operation', id: 'LIST' }, { type: 'Operation', id: 'GIDEON_LIST' }],
     }),
 
     addEventSummary: builder.mutation<any, { operationId: number; summary: Record<string, any> }>({
@@ -1448,7 +1475,10 @@ export const apiSlice = createApi({
             method: 'PATCH',
             body,
         }),
-        invalidatesTags: [{ type: 'Operation', id: 'LIST' }],
+        // Also invalidate GIDEON_LIST — assigning a Gideon to an operation
+        // should make it show up in that Gideon's own operations list
+        // without a manual refresh.
+        invalidatesTags: [{ type: 'Operation', id: 'LIST' }, { type: 'Operation', id: 'GIDEON_LIST' }],
     }),
 
     getZones: builder.query<Zone[], void>({
@@ -1632,7 +1662,15 @@ export const apiSlice = createApi({
     getWorkforce: builder.query<Workforce[], void>({
       query: () => 'workforce',
       transformResponse: (response: { data: Workforce[] }) => response.data || [],
-      providesTags: ['Workforce'],
+      // Object-form {type,id:'LIST'} + per-row tags, matching what
+      // updateWorkforce/deleteWorkforce already invalidate below — the
+      // previous bare 'Workforce' string tag is a distinct cache key from
+      // {type:'Workforce', id:'LIST'} and never matched those invalidations,
+      // so an edit or removal never refreshed this list.
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Workforce' as const, id })), { type: 'Workforce', id: 'LIST' }]
+          : [{ type: 'Workforce', id: 'LIST' }],
     }),
     searchWorkforce: builder.query<{ workforce: Workforce[]; total: number }, { page?: number; limit?: number; search?: string } | void>({
       query: (params) => {
@@ -1648,7 +1686,10 @@ export const apiSlice = createApi({
         workforce: response.data?.workforce || [],
         total: response.data?.total || 0,
       }),
-      providesTags: ['Workforce'],
+      providesTags: (result) =>
+        result
+          ? [...result.workforce.map(({ id }) => ({ type: 'Workforce' as const, id })), { type: 'Workforce', id: 'LIST' }]
+          : [{ type: 'Workforce', id: 'LIST' }],
     }),
     createWorkforce: builder.mutation<Workforce, NewWorkforcePayload>({
       query: (newWorkforce) => ({
@@ -1656,7 +1697,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: newWorkforce,
       }),
-      invalidatesTags: ['Workforce'],
+      invalidatesTags: [{ type: 'Workforce', id: 'LIST' }],
     }),
     updateWorkforce: builder.mutation<Workforce, UpdateWorkforcePayload>({
       query: ({ id, ...body }) => ({
@@ -1676,7 +1717,15 @@ export const apiSlice = createApi({
     getDepartments: builder.query<Department[], void>({
       query: () => 'workforce/department',
       transformResponse: (response: { data: Department[] }) => response.data || [],
-      providesTags: ['Department'],
+      // Object-form {type,id:'LIST'} + per-row tags, matching what
+      // updateDepartment already invalidates below — the previous bare
+      // 'Department' string tag never matched updateDepartment's
+      // {type:'Department', id:'LIST'} invalidation, so an edit never
+      // refreshed this list.
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Department' as const, id })), { type: 'Department', id: 'LIST' }]
+          : [{ type: 'Department', id: 'LIST' }],
     }),
     searchDepartments: builder.query<{ departments: Department[]; total: number }, { page?: number; limit?: number; search?: string } | void>({
       query: (params) => {
@@ -1692,7 +1741,10 @@ export const apiSlice = createApi({
         departments: response.data?.departments || [],
         total: response.data?.total || 0,
       }),
-      providesTags: ['Department'],
+      providesTags: (result) =>
+        result
+          ? [...result.departments.map(({ id }) => ({ type: 'Department' as const, id })), { type: 'Department', id: 'LIST' }]
+          : [{ type: 'Department', id: 'LIST' }],
     }),
     createDepartment: builder.mutation<Department, NewDepartmentPayload>({
       query: (newDepartment) => ({
@@ -1700,7 +1752,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: newDepartment,
       }),
-      invalidatesTags: ['Department'],
+      invalidatesTags: [{ type: 'Department', id: 'LIST' }],
     }),
     updateDepartment: builder.mutation<Department, UpdateDepartmentPayload>({
       query: ({ id, ...body }) => ({

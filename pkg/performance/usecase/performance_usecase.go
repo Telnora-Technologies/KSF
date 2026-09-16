@@ -23,7 +23,7 @@ func GetMemberPerformance(userID uint, startDate, endDate time.Time, viewer user
 	if viewer.ID != userID {
 		authorized := false
 		for _, userRole := range viewer.Roles {
-			if userRole.Role != nil && (userRole.Role.Name == userModel.ROLE_GIDEON || userRole.Role.Name == userModel.ROLE_ADMIN || userRole.Role.Name == userModel.ROLE_MONITORING || userRole.Role.Name == userModel.ROLE_ACCESS_CONTROL) {
+			if userRole.Role != nil && (userRole.Role.Name == userModel.ROLE_GIDEON || userRole.Role.Name == userModel.ROLE_ADMIN || userRole.Role.Name == userModel.ROLE_MONITORING) {
 				authorized = true
 				break
 			}
@@ -124,9 +124,15 @@ func GetUserPerformanceByUnit(unitID, userID uint, startDate, endDate time.Time)
 
 // AuthorizePerformanceAccess checks if the user has permission to view performance data
 func AuthorizePerformanceAccess(viewer userModel.Users, targetUnitID uint) bool {
-	// Gideon, Admin, Monitoring, and Access Control can view performance data
+	// Gideon, Admin, and Monitoring can view performance data org-wide.
+	// Access Control is deliberately excluded here — the frontend permission
+	// model (performanceMetrics/performanceOwnUnit/performanceGlobal) has
+	// always marked Access Control as having zero performance visibility,
+	// but this function previously granted it anyway, letting any Access
+	// Control account pull every unit's/member's performance data directly
+	// via the API regardless of what the UI showed them.
 	for _, userRole := range viewer.Roles {
-		if userRole.Role != nil && (userRole.Role.Name == userModel.ROLE_GIDEON || userRole.Role.Name == userModel.ROLE_ADMIN || userRole.Role.Name == userModel.ROLE_MONITORING || userRole.Role.Name == userModel.ROLE_ACCESS_CONTROL) {
+		if userRole.Role != nil && (userRole.Role.Name == userModel.ROLE_GIDEON || userRole.Role.Name == userModel.ROLE_ADMIN || userRole.Role.Name == userModel.ROLE_MONITORING) {
 			return true
 		}
 	}

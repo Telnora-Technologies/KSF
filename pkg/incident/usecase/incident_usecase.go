@@ -476,23 +476,38 @@ func GetClosedTodayIncidents(userID uint) ([]model.Incident, error) {
 	return incidents, nil
 }
 
-// AcceptIncident claims a shared QRF-queue incident for userID. Uses a
-// conditional UPDATE (WHERE assigned_to = 0) instead of read-then-write, so
-// two QRF members accepting the same incident at nearly the same time can't
-// both succeed — whichever UPDATE actually flips assigned_to away from 0
-// wins, and the loser gets a clear "already claimed" error instead of
-// silently overwriting the winner's claim.
-func AcceptIncident(incidentID uint, userID uint) (model.Incident, error) {
+// AcceptIncident claims a shared QRF-queue incident for actor. Uses a
+// conditional UPDATE (WHERE assigned_to = 0, plus escalated_to_qrf = 1 for
+// non-Admin/Gideon actors) instead of read-then-write, so two QRF members
+// accepting the same incident at nearly the same time can't both succeed —
+// whichever UPDATE actually flips assigned_to away from 0 wins, and the
+// loser gets a clear "already claimed" error instead of silently
+// overwriting the winner's claim.
+//
+// A QRF member could previously accept ANY unassigned incident, escalated
+// or not — bypassing EscalateIncidentToQRF's own role restriction on who
+// may push a report into the QRF queue in the first place. The
+// escalated_to_qrf condition below is evaluated by the database as part of
+// the same atomic UPDATE, not as a separate read beforehand, so it can't be
+// raced or bypassed by a client-supplied flag. Admin/Gideon keep their
+// existing unconditional ability to assign any unassigned incident,
+// consistent with their override in authorizeCloseIncident/
+// authorizeQRFAssignee elsewhere in this file.
+func AcceptIncident(incidentID uint, actor userModel.Users) (model.Incident, error) {
 	db := database.GetDB()
 	now := time.Now()
-	result := db.Model(&model.Incident{}).
-		Where("id = ? AND assigned_to = 0", incidentID).
-		Updates(map[string]interface{}{
-			"qrf_status":    "Accepted",
-			"time_accepted": now,
-			"assigned_by":   userID,
-			"assigned_to":   userID,
-		})
+
+	query := db.Model(&model.Incident{}).Where("id = ? AND assigned_to = 0", incidentID)
+	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) && !userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		query = query.Where("escalated_to_qrf = ?", true)
+	}
+
+	result := query.Updates(map[string]interface{}{
+		"qrf_status":    "Accepted",
+		"time_accepted": now,
+		"assigned_by":   actor.ID,
+		"assigned_to":   actor.ID,
+	})
 	if result.Error != nil {
 		return model.Incident{}, exception.HandleDBError(result.Error)
 	}
@@ -501,7 +516,10 @@ func AcceptIncident(incidentID uint, userID uint) (model.Incident, error) {
 		if err := db.First(&incident, incidentID).Error; err != nil {
 			return model.Incident{}, fmt.Errorf("incident not found")
 		}
-		return model.Incident{}, fmt.Errorf("incident already claimed by another responder")
+		if incident.AssignedTo != 0 {
+			return model.Incident{}, fmt.Errorf("incident already claimed by another responder")
+		}
+		return model.Incident{}, fmt.Errorf("incident has not been escalated to QRF")
 	}
 
 	var incident model.Incident

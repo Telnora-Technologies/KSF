@@ -206,7 +206,7 @@ const ManageStructureScreen = () => {
                             <View style={{ flexDirection: 'row', gap: 10 }}>
                                 <TouchableOpacity onPress={() => {
                                     if (activeTab === 'Locations') router.push({ pathname: '/editRegion', params: { id: String(item.id), title: item.name, subtitle: item.expression } });
-                                    else if (activeTab === 'Departments') router.push({ pathname: '/editDepartment', params: { id: String(item.id), title: item.name, subtitle: item.label } });
+                                    else if (activeTab === 'Departments') router.push({ pathname: '/editDepartment', params: { id: String(item.id), title: item.name, subtitle: item.expression } });
                                     else if (activeTab === 'Members') router.push({ pathname: '/editWorkforce', params: { id: String(item.id), name: item.user ? `${item.user.firstname} ${item.user.lastname}` : 'Unnamed' } });
                                 }}>
                                     <Ionicons name="create" size={20} color={theme.colors.primary} />

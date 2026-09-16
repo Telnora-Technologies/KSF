@@ -5,8 +5,55 @@ import (
 	"time"
 
 	performanceModel "github.com/ksf-service/pkg/performance/model"
+	"github.com/ksf-service/pkg/performance/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 )
+
+func actorWithRole(role userModel.Role) userModel.Users {
+	return userModel.Users{
+		ID:    1,
+		Roles: []userModel.UserRoles{{Role: &userModel.Roles{Name: role}}},
+	}
+}
+
+// TestAuthorizePerformanceAccess_AccessControlDenied exercises the real,
+// exported usecase.AuthorizePerformanceAccess directly (unlike
+// TestAuthorizationCheck below, which only tests a local mock copy of the
+// logic) — this guards against the audit-confirmed gap where Access Control
+// could pull org-wide performance data via /performance/all-units and
+// /performance/units/{id} despite the frontend's performanceMetrics/
+// performanceOwnUnit/performanceGlobal all being false for that role.
+func TestAuthorizePerformanceAccess_AccessControlDenied(t *testing.T) {
+	if usecase.AuthorizePerformanceAccess(actorWithRole(userModel.ROLE_ACCESS_CONTROL), 0) {
+		t.Error("Access Control must not have org-wide performance access")
+	}
+	if usecase.AuthorizePerformanceAccess(actorWithRole(userModel.ROLE_ACCESS_CONTROL), 42) {
+		t.Error("Access Control must not have access to an arbitrary unit's performance data")
+	}
+}
+
+// TestAuthorizePerformanceAccess_UnrestrictedRolesAllowed preserves existing
+// intended access for Admin, Gideon, and Monitoring.
+func TestAuthorizePerformanceAccess_UnrestrictedRolesAllowed(t *testing.T) {
+	for _, role := range []userModel.Role{userModel.ROLE_ADMIN, userModel.ROLE_GIDEON, userModel.ROLE_MONITORING} {
+		if !usecase.AuthorizePerformanceAccess(actorWithRole(role), 0) {
+			t.Errorf("role %s must retain org-wide performance access", role)
+		}
+	}
+}
+
+// TestAuthorizePerformanceAccess_OtherRolesDenied confirms roles that never
+// had access still don't.
+func TestAuthorizePerformanceAccess_OtherRolesDenied(t *testing.T) {
+	for _, role := range []userModel.Role{
+		userModel.ROLE_TEAM_MEMBER, userModel.ROLE_SURVEILLANCE,
+		userModel.ROLE_TRAFFIC_UNIT, userModel.ROLE_CROWD_CONTROL, userModel.ROLE_QUICK_RESPONSE,
+	} {
+		if usecase.AuthorizePerformanceAccess(actorWithRole(role), 0) {
+			t.Errorf("role %s must not have performance access", role)
+		}
+	}
+}
 
 // TestPerformanceScoreCalculation tests the performance score calculation
 func TestPerformanceScoreCalculation(t *testing.T) {
