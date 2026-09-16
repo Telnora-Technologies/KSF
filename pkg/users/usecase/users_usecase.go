@@ -186,12 +186,11 @@ func GetAllRoles() ([]userModel.Roles, error) {
 func AssignRoleHead(roleId uint, userId uint, admin userModel.Users) (userModel.Roles, error) {
 	db := database.GetDB()
 
-	// This route is reachable by Admin, Gideon, or Unit Head alike — without
-	// this, a Unit Head could designate the head of any functional role for
-	// any user in the system, not just members of a unit they actually head
-	// (the same gap UpdateUserRole/UpdateUser/DeleteUser were fixed for).
-	// Checked before any other validation so an unauthorized caller can't
-	// learn anything about the role or target user from the error returned.
+	// The route is now Admin-only (see adminOnlyRoute in users_router.go), so
+	// this always passes for the actual caller — kept as defense-in-depth
+	// since AuthorizeActingOnUser is also relied on elsewhere, and checked
+	// before any other validation so an unauthorized caller couldn't learn
+	// anything about the role or target user from the error returned.
 	if err := AuthorizeActingOnUser(admin, userId); err != nil {
 		return userModel.Roles{}, err
 	}

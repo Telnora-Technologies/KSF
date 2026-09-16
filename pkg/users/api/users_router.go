@@ -25,13 +25,15 @@ func Router(router *mux.Router) {
 	userRoute.HandleFunc("/photo", UpdateUserPhotoHandler).Methods("PATCH")
 	userRoute.HandleFunc("/password", ChangePasswordHandler).Methods("PATCH")
 
-	// User-creation routes are Admin-only: Admin is the sole role permitted
-	// to create new accounts, so Gideon/Unit Head must not reach these even
+	// Admin-only routes: creating users and designating who leads each role
+	// are both Admin-exclusive — Gideon/Unit Head must not reach these even
 	// though they share the rest of the /admin subrouter below.
-	adminCreateRoute := router.PathPrefix("/api/v1/admin").Subrouter()
-	adminCreateRoute.Use(req.AuthMiddlewareAdmin)
-	adminCreateRoute.HandleFunc("/register", AdminCreateUser).Methods("POST")
-	adminCreateRoute.HandleFunc("/register/bulk", BulkCreateUsers).Methods("POST")
+	adminOnlyRoute := router.PathPrefix("/api/v1/admin").Subrouter()
+	adminOnlyRoute.Use(req.AuthMiddlewareAdmin)
+	adminOnlyRoute.HandleFunc("/register", AdminCreateUser).Methods("POST")
+	adminOnlyRoute.HandleFunc("/register/bulk", BulkCreateUsers).Methods("POST")
+	adminOnlyRoute.HandleFunc("/roles/assign-head", AssignRoleHead).Methods("POST")
+	adminOnlyRoute.HandleFunc("/roles/{roleId:[0-9]+}/head", RemoveRoleHead).Methods("DELETE")
 
 	// Admin routes (admin authentication required)
 	adminRoute := router.PathPrefix("/api/v1/admin").Subrouter()
@@ -43,6 +45,4 @@ func Router(router *mux.Router) {
 	adminRoute.HandleFunc("/users/{user_id}", DeleteUserHandler).Methods("DELETE")
 	adminRoute.HandleFunc("/users/count", GetUserCountHandler).Methods("GET")
 	adminRoute.HandleFunc("/users/activity-logs", GetUserActivityLogsHandler).Methods("GET")
-	adminRoute.HandleFunc("/roles/assign-head", AssignRoleHead).Methods("POST")
-	adminRoute.HandleFunc("/roles/{roleId:[0-9]+}/head", RemoveRoleHead).Methods("DELETE")
 }
