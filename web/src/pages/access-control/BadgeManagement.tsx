@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Search, Plus, RotateCcw, User,
-  X, Printer, AlertTriangle,
+  X, Printer,
   Loader2, Save, Eye, Calendar, Phone, FileText,
   Hash, ChevronDown, ChevronUp
 } from 'lucide-react';
@@ -152,7 +152,6 @@ const BadgeManagement: React.FC = () => {
     setIsSubmitting(true);
     try {
       let res;
-      if (action === 'reportLost') res = await accessControlApi.reportLostBadge(badgeId);
       if (action === 'reprint') res = await accessControlApi.recordBadgeReprint(badgeId);
       if (action === 'markPrinted') res = await accessControlApi.markBadgePrinted(badgeId);
       
@@ -570,17 +569,6 @@ const BadgeManagement: React.FC = () => {
                       </Button>
                     )}
 
-                    {/* Danger Zone */}
-                    {!selectedBadge.is_lost && (
-                      <Button 
-                        variant="outline" 
-                        onClick={() => handleAction('reportLost', selectedBadge.id)}
-                        disabled={isSubmitting}
-                        className="justify-center border-red-200 text-red-700"
-                      >
-                        <AlertTriangle className="w-4 h-4 mr-2" /> Report Lost
-                      </Button>
-                    )}
                   </div>
                 </div>
               )}

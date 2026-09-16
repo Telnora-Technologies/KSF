@@ -34,7 +34,7 @@ const VipPassManagement: React.FC = () => {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   // Added 'edit' and 'detail' to modal types
-  const [modalType, setModalType] = useState<'create' | 'edit' | 'detail' | 'reportLost' | 'suspend' | null>(null);
+  const [modalType, setModalType] = useState<'create' | 'edit' | 'detail' | 'suspend' | null>(null);
   const [selectedPass, setSelectedPass] = useState<ApiVipPass | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -45,7 +45,6 @@ const VipPassManagement: React.FC = () => {
   };
   const [passFormData, setPassFormData] = useState({ ...initialPassFormData });
   const [suspendReason, setSuspendReason] = useState('');
-  const [lostDescription, setLostDescription] = useState('');
 
   const fetchPasses = async () => {
     setLoading(true);
@@ -162,26 +161,6 @@ const VipPassManagement: React.FC = () => {
     }
   };
 
-  const handleReportLostSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedPass) return;
-    setIsSubmitting(true);
-    try {
-      await accessControlApi.reportLostVipPass(selectedPass.id);
-      await accessControlApi.createLostPassRequest({
-        pass_number: selectedPass.pass_number,
-        pass_type: 'VIP',
-        description: lostDescription
-      });
-      closeModal();
-      fetchPasses();
-    } catch (err: any) {
-      alert(err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   // --- Modal Management ---
 
   const openCreateModal = () => {
@@ -213,11 +192,10 @@ const VipPassManagement: React.FC = () => {
     setIsModalOpen(true); // Re-opens if switching from detail
   };
 
-  const openActionModal = (type: 'suspend' | 'reportLost', pass: ApiVipPass) => {
+  const openActionModal = (type: 'suspend', pass: ApiVipPass) => {
     setSelectedPass(pass);
     setModalType(type);
     setSuspendReason('');
-    setLostDescription('');
     setIsModalOpen(true);
   };
 
@@ -376,10 +354,9 @@ const VipPassManagement: React.FC = () => {
             {/* Modal Header */}
             <div className="flex justify-between items-center px-6 py-4 border-b border-gray-100">
               <h3 className="text-xl font-bold text-gray-900">
-                {modalType === 'create' ? 'Issue New VIP Pass' : 
-                 modalType === 'edit' ? 'Update VIP Pass' : 
-                 modalType === 'detail' ? 'VIP Pass Details' :
-                 modalType === 'suspend' ? 'Suspend Pass' : 'Report Lost Pass'}
+                {modalType === 'create' ? 'Issue New VIP Pass' :
+                 modalType === 'edit' ? 'Update VIP Pass' :
+                 modalType === 'detail' ? 'VIP Pass Details' : 'Suspend Pass'}
               </h3>
               <button onClick={closeModal} className="p-2 hover:bg-gray-100 rounded-full text-gray-500 transition-colors">
                 <X className="w-5 h-5" />
@@ -447,26 +424,6 @@ const VipPassManagement: React.FC = () => {
                 </form>
               )}
 
-              {/* REPORT LOST FORM */}
-              {modalType === 'reportLost' && selectedPass && (
-                <form onSubmit={handleReportLostSubmit} className="space-y-4">
-                  <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start space-x-3">
-                    <AlertTriangle className="w-5 h-5 text-red-600 mt-0.5" />
-                    <div>
-                      <h4 className="text-sm font-semibold text-red-800">Reporting Lost Pass: {selectedPass.pass_number}</h4>
-                      <p className="text-sm text-red-700 mt-1">This will invalidate the current pass permanently.</p>
-                    </div>
-                  </div>
-                  <Input label="Incident Description" value={lostDescription} onChange={e => setLostDescription(e.target.value)} required placeholder="Where was it last seen?" />
-                  <div className="flex justify-end pt-4 space-x-3">
-                    <Button type="button" variant="outline" onClick={closeModal} className="border-gray-300 text-gray-700">Cancel</Button>
-                    <Button type="submit" disabled={isSubmitting} className="bg-red-600 text-white hover:bg-red-700">
-                      Report Lost
-                    </Button>
-                  </div>
-                </form>
-              )}
-
               {/* DETAIL VIEW */}
               {modalType === 'detail' && selectedPass && (
                 <div className="space-y-6">
@@ -529,14 +486,9 @@ const VipPassManagement: React.FC = () => {
 
                     {/* Status Based Actions */}
                     {selectedPass.status === 'active' && (
-                      <>
-                        <Button variant="outline" className="border-yellow-300 text-yellow-700 hover:bg-yellow-50" onClick={() => openActionModal('suspend', selectedPass)}>
-                          <Ban className="w-4 h-4 mr-2" /> Suspend
-                        </Button>
-                        <Button variant="outline" className="border-red-300 text-red-700 hover:bg-red-50" onClick={() => openActionModal('reportLost', selectedPass)}>
-                          <AlertTriangle className="w-4 h-4 mr-2" /> Report Lost
-                        </Button>
-                      </>
+                      <Button variant="outline" className="border-yellow-300 text-yellow-700 hover:bg-yellow-50" onClick={() => openActionModal('suspend', selectedPass)}>
+                        <Ban className="w-4 h-4 mr-2" /> Suspend
+                      </Button>
                     )}
 
                     {(selectedPass.status === 'suspended' || selectedPass.status === 'inactive') && (
