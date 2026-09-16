@@ -99,6 +99,95 @@ func authorizeRosterOperationAccess(operationId uint, actor userModel.Users) err
 	return nil
 }
 
+// SetRosterLead marks assignmentId as the team lead for its (operation_id,
+// role) group — e.g. the Access Control lead for this specific operation —
+// and un-marks any previous lead for that same group in the same
+// transaction, since only one person can lead a given role on a given
+// operation at a time. This is deliberately separate from, and unrelated to,
+// the permanent Unit Head: a person can be this operation's Access Control
+// lead today and someone else entirely can hold it on the next operation.
+func SetRosterLead(assignmentId uint, actor userModel.Users) (model.SpecialRoleAssignment, error) {
+	db := database.GetDB()
+	var assignment model.SpecialRoleAssignment
+	if err := db.First(&assignment, assignmentId).Error; err != nil {
+		return model.SpecialRoleAssignment{}, exception.HandleDBError(err)
+	}
+	if err := authorizeRosterOperationAccess(assignment.OperationID, actor); err != nil {
+		return model.SpecialRoleAssignment{}, err
+	}
+
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&model.SpecialRoleAssignment{}).
+			Where("operation_id = ? AND role = ? AND id != ?", assignment.OperationID, assignment.Role, assignment.ID).
+			Update("is_lead", false).Error; err != nil {
+			return err
+		}
+		return tx.Model(&assignment).Update("is_lead", true).Error
+	})
+	if txErr != nil {
+		return model.SpecialRoleAssignment{}, exception.HandleDBError(txErr)
+	}
+
+	db.Preload("User").Preload("Operation").Preload("AssignedBy").First(&assignment, assignment.ID)
+	return assignment, nil
+}
+
+// UnsetRosterLead clears the lead marker from a roster entry without
+// designating a replacement — leaving that role's group on that operation
+// with no lead until someone is explicitly set again.
+func UnsetRosterLead(assignmentId uint, actor userModel.Users) error {
+	db := database.GetDB()
+	var assignment model.SpecialRoleAssignment
+	if err := db.First(&assignment, assignmentId).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	if err := authorizeRosterOperationAccess(assignment.OperationID, actor); err != nil {
+		return err
+	}
+	if err := db.Model(&assignment).Update("is_lead", false).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// IsRosterLeadOfReporter reports whether actorId is the designated team lead,
+// on operationId, of any role that reporterId is themselves assigned to on
+// that same operation — used by incident authorization (EscalateIncidentToQRF,
+// authorizeCloseIncident) so this operation's Access Control lead, for
+// example, can act on an incident filed by one of their own group's members
+// for that operation, the same way a permanent Unit Head can for their unit.
+//
+// Deliberately joins through the reporter's own roster roles rather than the
+// incident's ReportType field: ReportType uses its own shorter enum spelling
+// ("traffic", "me") that doesn't match the real role names roster entries are
+// recorded under ("traffic_unit", "monitoring_evaluation" — see
+// rosterRoleFor in pkg/incident/usecase), and a reporter can hold more than
+// one role on the same operation, so "the role this report belongs to" isn't
+// necessarily a single fixed value anyway — the correct question is simply
+// "does the actor lead a role the reporter actually holds on this operation."
+func IsRosterLeadOfReporter(operationId uint, actorId uint, reporterId uint) (bool, error) {
+	if operationId == 0 || actorId == 0 || reporterId == 0 {
+		return false, nil
+	}
+	db := database.GetDB()
+	var reporterRoles []model.SpecialRole
+	if err := db.Model(&model.SpecialRoleAssignment{}).
+		Where("operation_id = ? AND user_id = ?", operationId, reporterId).
+		Pluck("role", &reporterRoles).Error; err != nil {
+		return false, exception.HandleDBError(err)
+	}
+	if len(reporterRoles) == 0 {
+		return false, nil
+	}
+	var count int64
+	if err := db.Model(&model.SpecialRoleAssignment{}).
+		Where("operation_id = ? AND user_id = ? AND is_lead = ? AND role IN ?", operationId, actorId, true, reporterRoles).
+		Count(&count).Error; err != nil {
+		return false, exception.HandleDBError(err)
+	}
+	return count > 0, nil
+}
+
 // EnsureOperationRosterEntry records that a user contributed to an operation
 // under a given role, if it isn't already on record — this is what lets the
 // roster reflect everyone who actually showed up and worked an operation

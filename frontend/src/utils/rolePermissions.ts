@@ -100,7 +100,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'shiftScheduler', 'team', 'status', 'badgePass',
       'vehicles', 'liveVehicleEntry', 'notifications', 'analytics', 'settings',
       'bulkOperations', 'auditLogs', 'idManagement', 'roleSelector', 'manageStructure',
-      'addUnit', 'addRegion', 'addWorkforce', 'addDepartment', 'roleAssignment',
+      'addRegion', 'addWorkforce', 'addDepartment', 'roleAssignment',
       'regionDepartments', 'departmentMembers',
       'createShift', 'emergencyPush', 'unitHeadAssignment', 'roleHeadAssignment', 'lockdown',
       'unitPerformance', 'dailySummary', 'alerts', 'sops', 'trainingCenter', 'addSubUnit',

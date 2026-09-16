@@ -408,10 +408,23 @@ func authorizeCloseIncident(incident model.Incident, actor userModel.Users) erro
 	if err != nil {
 		return err
 	}
-	if !isHead {
-		return fmt.Errorf("only the reporter's unit head, admin, gideon, or the assigned quick response responder can close this incident")
+	if isHead {
+		return nil
 	}
-	return nil
+	// This operation's team lead for whatever role the reporter is actually
+	// serving under on this operation — separate from, and independent of,
+	// the permanent Unit Head check above (a different person can hold this
+	// per operation). An incident with no linked operation has no such lead.
+	if incident.OperationId != nil {
+		isOperationLead, err := specialRolesUsecase.IsRosterLeadOfReporter(*incident.OperationId, actor.ID, incident.CreatorId)
+		if err != nil {
+			return err
+		}
+		if isOperationLead {
+			return nil
+		}
+	}
+	return fmt.Errorf("only the reporter's unit head or team lead for this operation, admin, gideon, or the assigned quick response responder can close this incident")
 }
 
 func UpdateIncidentStatus(id uint, status string, actor userModel.Users) error {
@@ -941,8 +954,21 @@ func EscalateIncidentToQRF(incidentID uint, escalatedBy userModel.Users) (model.
 	if escalatedBy.ID == incident.CreatorId {
 		return model.Incident{}, fmt.Errorf("you cannot escalate your own report — your unit head must escalate it")
 	}
+	// Either the reporter's permanent Unit Head, or this operation's team
+	// lead for whatever role the reporter is serving under on this
+	// operation — the two are independent (see IsRosterLeadOfReporter).
 	if err := userUsecase.AuthorizeActingOnUser(escalatedBy, incident.CreatorId); err != nil {
-		return model.Incident{}, err
+		allowed := false
+		if incident.OperationId != nil {
+			isOperationLead, leadErr := specialRolesUsecase.IsRosterLeadOfReporter(*incident.OperationId, escalatedBy.ID, incident.CreatorId)
+			if leadErr != nil {
+				return model.Incident{}, leadErr
+			}
+			allowed = isOperationLead
+		}
+		if !allowed {
+			return model.Incident{}, err
+		}
 	}
 	// Atomic conditional UPDATE (WHERE escalated_to_qrf = 0) instead of the
 	// read-then-write this used to do — two concurrent escalate calls from

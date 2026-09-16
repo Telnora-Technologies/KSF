@@ -43,6 +43,15 @@ type SpecialRoleAssignment struct {
 	Operation    *operationsModel.Operations `gorm:"foreignKey:OperationID" json:"operation,omitempty"`
 	AssignedByID uint                        `gorm:"not null" json:"assigned_by_id"`
 	AssignedBy   *userModel.Users            `gorm:"foreignKey:AssignedByID" json:"assigned_by,omitempty"`
+	// IsLead marks this person as the team lead for this specific role, on
+	// this specific operation — e.g. the Access Control lead for Operation 1
+	// can be a different person from the Access Control lead for Operation 2,
+	// and neither is the same thing as the permanent, operation-independent
+	// Unit Head. At most one row can be the lead per (operation_id, role) —
+	// enforced in SetRosterLead, not by a DB constraint (MySQL has no
+	// partial/conditional unique index), the same way AssignUnitHead
+	// auto-replaces the prior holder instead of relying on a constraint.
+	IsLead bool `gorm:"not null;default:false" json:"is_lead"`
 }
 
 type CreateSpecialRoleAssignmentRequest struct {

@@ -2706,6 +2706,25 @@ export const apiSlice = createApi({
       invalidatesTags: ['SpecialRole'],
     }),
 
+    // Designates a roster entry as the team lead for its role on its
+    // operation (e.g. Access Control lead for this operation) — replaces
+    // whoever previously held that lead for the same operation+role.
+    setRosterLead: builder.mutation<any, number>({
+      query: (id) => ({
+        url: `special-roles/assignments/${id}/lead`,
+        method: 'PATCH',
+      }),
+      invalidatesTags: ['SpecialRole'],
+    }),
+
+    unsetRosterLead: builder.mutation<any, number>({
+      query: (id) => ({
+        url: `special-roles/assignments/${id}/lead`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['SpecialRole'],
+    }),
+
     // --- TRANSPORT UNIT ENDPOINTS ---
     // Dashboard
     getTransportDashboardOverview: builder.query<DashboardOverview, number>({
@@ -3784,6 +3803,8 @@ export const {
   useGetSpecialRoleAssignmentsQuery,
   useCreateSpecialRoleAssignmentMutation,
   useDeleteSpecialRoleAssignmentMutation,
+  useSetRosterLeadMutation,
+  useUnsetRosterLeadMutation,
   // VIP Vehicles
   useGetVipVehiclesQuery,
   useGetVipVehicleByIdQuery,

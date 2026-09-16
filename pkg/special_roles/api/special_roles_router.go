@@ -12,6 +12,8 @@ func Router(router *mux.Router) {
 	writeRoute.Use(req.AuthMiddlewareAdminOrGideon)
 	writeRoute.HandleFunc("/assignments", CreateSpecialRoleAssignment).Methods("POST")
 	writeRoute.HandleFunc("/assignments/{id:[0-9]+}", DeleteSpecialRoleAssignment).Methods("DELETE")
+	writeRoute.HandleFunc("/assignments/{id:[0-9]+}/lead", SetSpecialRoleAssignmentLead).Methods("PATCH")
+	writeRoute.HandleFunc("/assignments/{id:[0-9]+}/lead", UnsetSpecialRoleAssignmentLead).Methods("DELETE")
 
 	// Reading the roster (who served on an operation, and as what) is also
 	// needed by M&E for assessment — they don't manage assignments, only

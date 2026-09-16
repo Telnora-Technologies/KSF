@@ -12,6 +12,8 @@ import {
   useGetSpecialRoleAssignmentsQuery,
   useCreateSpecialRoleAssignmentMutation,
   useDeleteSpecialRoleAssignmentMutation,
+  useSetRosterLeadMutation,
+  useUnsetRosterLeadMutation,
 } from '../../../state/features/apiSlice';
 import { RootState } from '../../../state/store';
 import { User } from '../../../types';
@@ -54,6 +56,7 @@ interface RosterEntry {
   user_id: number;
   user?: { firstname?: string; lastname?: string; user_name?: string };
   assigned_by_id: number;
+  is_lead: boolean;
 }
 
 export default function OperationRosterScreen() {
@@ -72,6 +75,8 @@ export default function OperationRosterScreen() {
   const { data: users = [] } = useGetUsersQuery(undefined, { skip: !canManage });
   const [createAssignment, { isLoading: isCreating }] = useCreateSpecialRoleAssignmentMutation();
   const [deleteAssignment] = useDeleteSpecialRoleAssignmentMutation();
+  const [setLead] = useSetRosterLeadMutation();
+  const [unsetLead] = useUnsetRosterLeadMutation();
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
@@ -128,6 +133,18 @@ export default function OperationRosterScreen() {
     ]);
   };
 
+  const handleToggleLead = async (entry: RosterEntry) => {
+    try {
+      if (entry.is_lead) {
+        await unsetLead(entry.id).unwrap();
+      } else {
+        await setLead(entry.id).unwrap();
+      }
+    } catch (e: any) {
+      Alert.alert('Error', e?.data?.message || 'Failed to update team lead.');
+    }
+  };
+
   const renderEntry = (entry: RosterEntry) => {
     const userName = entry.user
       ? `${entry.user.firstname ?? ''} ${entry.user.lastname ?? ''}`.trim() || entry.user.user_name
@@ -139,8 +156,20 @@ export default function OperationRosterScreen() {
         </View>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.entryName}>{userName}</Text>
-          <Text style={styles.entryRole}>{roleLabel(entry.role)}</Text>
+          <Text style={styles.entryRole}>
+            {roleLabel(entry.role)}
+            {entry.is_lead ? ' · Team lead' : ''}
+          </Text>
         </View>
+        {canManage && (
+          <TouchableOpacity onPress={() => handleToggleLead(entry)} style={styles.removeBtn}>
+            <Ionicons
+              name={entry.is_lead ? 'star' : 'star-outline'}
+              size={20}
+              color={entry.is_lead ? theme.colors.warning : theme.colors.textSecondary}
+            />
+          </TouchableOpacity>
+        )}
         {canManage && (
           <TouchableOpacity onPress={() => handleRemove(entry)} style={styles.removeBtn}>
             <Ionicons name="close-circle" size={20} color={theme.colors.error} />
