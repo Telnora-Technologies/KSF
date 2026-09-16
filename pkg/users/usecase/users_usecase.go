@@ -724,11 +724,13 @@ func CallerHasRole(caller userModel.Users, name userModel.Role) bool {
 	return false
 }
 
-// ValidatePrivilegedRoleGrant rejects granting Admin or Gideon unless caller
-// already holds Admin — used everywhere a non-admin caller (Gideon or Unit
-// Head, both permitted through AuthMiddlewareAdminOrGideonOrUnitHead) could
-// otherwise hand out or take the top of the privilege hierarchy: updating an
-// existing user's roles, or creating a brand-new user with roles attached.
+// ValidatePrivilegedRoleGrant rejects granting Admin, Gideon, or Unit Head
+// unless caller already holds Admin — used wherever a non-admin caller
+// (Gideon or Unit Head, both still permitted through
+// AuthMiddlewareAdminOrGideonOrUnitHead to update an *existing* user's roles)
+// could otherwise hand out or take a top-of-hierarchy role. New-user creation
+// (AdminCreateUser) is now Admin-only at the route level, but this check
+// stays here too since it also guards UpdateUserRole for existing users.
 func ValidatePrivilegedRoleGrant(caller userModel.Users, roleIDs []uint) error {
 	if CallerHasRole(caller, userModel.ROLE_ADMIN) {
 		return nil
@@ -738,7 +740,7 @@ func ValidatePrivilegedRoleGrant(caller userModel.Users, roleIDs []uint) error {
 		return exception.HandleDBError(err)
 	}
 	for _, r := range roles {
-		if r.Name == userModel.ROLE_ADMIN || r.Name == userModel.ROLE_GIDEON {
+		if r.Name == userModel.ROLE_ADMIN || r.Name == userModel.ROLE_GIDEON || r.Name == userModel.ROLE_UNIT_HEAD {
 			return fmt.Errorf("only an admin can assign the %q role", r.Name)
 		}
 	}

@@ -25,11 +25,17 @@ func Router(router *mux.Router) {
 	userRoute.HandleFunc("/photo", UpdateUserPhotoHandler).Methods("PATCH")
 	userRoute.HandleFunc("/password", ChangePasswordHandler).Methods("PATCH")
 
+	// User-creation routes are Admin-only: Admin is the sole role permitted
+	// to create new accounts, so Gideon/Unit Head must not reach these even
+	// though they share the rest of the /admin subrouter below.
+	adminCreateRoute := router.PathPrefix("/api/v1/admin").Subrouter()
+	adminCreateRoute.Use(req.AuthMiddlewareAdmin)
+	adminCreateRoute.HandleFunc("/register", AdminCreateUser).Methods("POST")
+	adminCreateRoute.HandleFunc("/register/bulk", BulkCreateUsers).Methods("POST")
+
 	// Admin routes (admin authentication required)
 	adminRoute := router.PathPrefix("/api/v1/admin").Subrouter()
 	adminRoute.Use(req.AuthMiddlewareAdminOrGideonOrUnitHead)
-	adminRoute.HandleFunc("/register", AdminCreateUser).Methods("POST")
-	adminRoute.HandleFunc("/register/bulk", BulkCreateUsers).Methods("POST")
 	adminRoute.HandleFunc("/users/locations", GetAllUsersLocationsHandler).Methods("GET")
 	adminRoute.HandleFunc("/users/{user_id}/location-history", GetUserLocationHistoryHandler).Methods("GET")
 	adminRoute.HandleFunc("/users/{user_id}/roles", UpdateUserRoleHandler).Methods("PATCH")

@@ -106,9 +106,10 @@ func CreatUsers(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, user, "User created successfully", http.StatusCreated)
 }
 
-// AdminCreateUser creates a user account on behalf of an Admin/Gideon/Unit
-// Head — unlike self-registration (CreatUsers), a photo isn't required here;
-// the user uploads their own after first login (PATCH /api/v1/user/photo).
+// AdminCreateUser creates a user account — Admin-only (see the dedicated
+// adminCreateRoute in users_router.go): unlike self-registration
+// (CreatUsers), a photo isn't required here; the user uploads their own
+// after first login (PATCH /api/v1/user/photo).
 func AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 	user := userModel.Users{}
 	request := userModel.UserRequest{}
@@ -118,10 +119,9 @@ func AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	// This route is reachable by Admin, Gideon, or Unit Head alike — without
-	// this check, a Gideon or Unit Head could create a brand-new user and
-	// hand them the admin/gideon role directly, sidestepping the same
-	// restriction UpdateUserRole enforces for existing users.
+	// Belt-and-braces: the route is already Admin-only, but this also keeps
+	// non-admin callers of ValidatePrivilegedRoleGrant's other entry point
+	// (UpdateUserRole, for existing users) from granting admin/gideon/unit_head.
 	if err := usecase.ValidatePrivilegedRoleGrant(req.GetLoggedInUser(r), request.Roles); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
 		return
