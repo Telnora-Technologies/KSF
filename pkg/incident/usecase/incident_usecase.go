@@ -49,6 +49,57 @@ func rosterRoleFor(user userModel.Users) specialRolesModel.SpecialRole {
 	return ""
 }
 
+// fieldRosterRoles are the field/operational roles whose authority to file a
+// report is tied to an actual roster assignment on a live operation — not a
+// permanent, system-wide label. Deliberately excludes Gideon (already
+// scoped separately to the operation they command), Unit Head (permanent,
+// unit-based, out of scope here), and Monitoring/M&E (exempt like Admin —
+// M&E needs to see and evaluate across every operation, not just one it's
+// rostered to).
+var fieldRosterRoles = []userModel.Role{
+	userModel.ROLE_ACCESS_CONTROL,
+	userModel.ROLE_SURVEILLANCE,
+	userModel.ROLE_CROWD_CONTROL,
+	userModel.ROLE_QUICK_RESPONSE,
+	userModel.ROLE_TRAFFIC_UNIT,
+	userModel.ROLE_TRANSPORT_LEAD,
+	userModel.ROLE_TRANSPORT_DISPATCHER,
+	userModel.ROLE_TRANSPORT_COORDINATOR,
+	userModel.ROLE_TRANSPORT_CONDUCTOR,
+}
+
+// isFieldRosterRole reports whether user holds one of fieldRosterRoles.
+func isFieldRosterRole(user userModel.Users) bool {
+	for _, ur := range user.Roles {
+		if ur.Role == nil {
+			continue
+		}
+		for _, r := range fieldRosterRoles {
+			if ur.Role.Name == r {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// fieldRosterActiveOperationIds returns the ids of every active operation
+// userId is currently rostered to (via any special_role_assignment row,
+// whether auto-recorded from a past report or manually assigned by Admin) —
+// the set a field officer's own report is allowed to attach to.
+func fieldRosterActiveOperationIds(userId uint) ([]uint, error) {
+	var ids []uint
+	if err := database.GetDB().
+		Table("special_role_assignments").
+		Joins("JOIN operations ON operations.id = special_role_assignments.operation_id").
+		Where("special_role_assignments.user_id = ? AND operations.status = ?", userId, operationsModel.OperationStatusActive).
+		Distinct().
+		Pluck("special_role_assignments.operation_id", &ids).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return ids, nil
+}
+
 // attachActiveOperation auto-detects which live Operation an incoming report
 // belongs to, so Gideon's per-operation report compilation (SendOperationReport)
 // actually has incidents to show instead of always coming back empty, and so
@@ -58,6 +109,13 @@ func rosterRoleFor(user userModel.Users) specialRolesModel.SpecialRole {
 // than one, it narrows by distance between the incident's reported location
 // and each operation's zone — and if it still can't tell them apart
 // confidently, it leaves the report unlinked rather than guessing wrong.
+//
+// For a field-roster role (access control, surveillance, crowd control,
+// QRF, traffic, transport), the candidate set is narrowed to only the
+// operation(s) they're actually rostered to right now — ReportIncident
+// already refuses to file their report at all if that set is empty, so this
+// never falls back to matching against every active operation system-wide
+// the way it does for everyone else.
 func attachActiveOperation(incident *model.Incident, user userModel.Users) {
 	if incident.OperationId != nil {
 		return
@@ -65,7 +123,18 @@ func attachActiveOperation(incident *model.Incident, user userModel.Users) {
 
 	db := database.GetDB()
 	var activeOps []operationsModel.Operations
-	if err := db.Preload("OperationalZone").
+
+	if isFieldRosterRole(user) {
+		rosterOpIds, err := fieldRosterActiveOperationIds(user.ID)
+		if err != nil || len(rosterOpIds) == 0 {
+			return
+		}
+		if err := db.Preload("OperationalZone").
+			Where("id IN ? AND status = ?", rosterOpIds, operationsModel.OperationStatusActive).
+			Find(&activeOps).Error; err != nil || len(activeOps) == 0 {
+			return
+		}
+	} else if err := db.Preload("OperationalZone").
 		Where("status = ?", operationsModel.OperationStatusActive).
 		Find(&activeOps).Error; err != nil || len(activeOps) == 0 {
 		return
@@ -264,6 +333,21 @@ func ReportIncident(incident model.Incident, user userModel.Users) (model.Incide
 	}
 	if incident.Title == "" {
 		incident.Title = incident.Type
+	}
+
+	// A field-roster role's authority to file at all is tied to actually
+	// being rostered to a live operation right now — not just holding the
+	// permanent role label. Only enforced when the client didn't already
+	// pin an explicit operation_id (an operation-scoped screen that already
+	// knows which operation it's filing against skips this check).
+	if incident.OperationId == nil && isFieldRosterRole(user) {
+		rosterOpIds, err := fieldRosterActiveOperationIds(user.ID)
+		if err != nil {
+			return model.Incident{}, err
+		}
+		if len(rosterOpIds) == 0 {
+			return model.Incident{}, fmt.Errorf("you are not currently rostered to an active operation — contact your administrator before filing a report")
+		}
 	}
 
 	attachActiveOperation(&incident, user)
