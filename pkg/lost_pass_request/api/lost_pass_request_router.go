@@ -19,12 +19,15 @@ func Router(router *mux.Router) {
 	// Get a specific lost pass request by ID
 	baseRoute.HandleFunc("/{id}", GetLostPassRequest).Methods("GET")
 
-	// Gideon-only routes (approve, reject, resolve, and the org-wide list —
-	// previously on baseRoute with plain AuthMiddleware, so any of the 10
-	// roles could browse every unit's lost-pass requests, not just the
-	// reviewer tier that can actually act on them).
+	// Review routes (approve, reject, resolve, list) — open to any
+	// authenticated user at the route level, but scoped inside the usecase
+	// (GetLostPassRequestList/authorizeLostPassAction, both via
+	// userUsecase.VisibleUserIds/AuthorizeActingOnUser) to Admin/Gideon
+	// (unrestricted), a Unit Head's own unit, or a Team Lead's own
+	// currently-led team. Previously plain AuthMiddleware with no usecase
+	// scoping at all let any of the 10 roles browse every unit's requests.
 	gideonRoute := baseRoute.PathPrefix("").Subrouter()
-	gideonRoute.Use(req.AuthMiddlewareAdminOrGideonOrUnitHead)
+	gideonRoute.Use(req.AuthMiddleware)
 	gideonRoute.HandleFunc("", ListLostPassRequests).Methods("GET")
 	gideonRoute.HandleFunc("/{id}/approve", ApproveLostPassRequest).Methods("POST")
 	gideonRoute.HandleFunc("/{id}/reject", RejectLostPassRequest).Methods("POST")

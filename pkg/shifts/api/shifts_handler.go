@@ -295,7 +295,7 @@ func EndShift(w http.ResponseWriter, r *http.Request) {
 // GetOnDutyPersonnel returns all currently active shifts, optionally filtered by unit
 func GetOnDutyPersonnel(w http.ResponseWriter, r *http.Request) {
 	unit := r.URL.Query().Get("unit")
-	shifts, err := usecase.GetOnDutyPersonnel(unit)
+	shifts, err := usecase.GetOnDutyPersonnel(unit, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

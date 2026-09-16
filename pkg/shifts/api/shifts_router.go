@@ -16,9 +16,12 @@ func Router(router *mux.Router) {
 	selfRoute.HandleFunc("/{shift_id:[0-9]+}/start", StartShift).Methods("PATCH")
 	selfRoute.HandleFunc("/{shift_id:[0-9]+}/end", EndShift).Methods("PATCH")
 
-	// admin-only for managing shifts
+	// Shift management: any authenticated user may reach these, but every
+	// handler is scoped inside the usecase (validateAssigneeInScope /
+	// onDutyScopeIds) to Admin/Gideon (unrestricted), a Unit Head's own
+	// unit, or a Team Lead's own currently-led team.
 	adminRoute := baseRoute.PathPrefix("").Subrouter()
-	adminRoute.Use(req.AuthMiddlewareAdminOrGideonOrUnitHead)
+	adminRoute.Use(req.AuthMiddleware)
 	adminRoute.HandleFunc("", CreateShift).Methods("POST")
 	adminRoute.HandleFunc("/{shift_id:[0-9]+}", ModifyShiftTime).Methods("PUT")
 	adminRoute.HandleFunc("/{shift_id:[0-9]+}/assign", AssignShiftToPersonnel).Methods("PATCH")

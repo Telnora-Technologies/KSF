@@ -35,9 +35,16 @@ func Router(router *mux.Router) {
 	adminOnlyRoute.HandleFunc("/roles/assign-head", AssignRoleHead).Methods("POST")
 	adminOnlyRoute.HandleFunc("/roles/{roleId:[0-9]+}/head", RemoveRoleHead).Methods("DELETE")
 
-	// Admin routes (admin authentication required)
+	// Scoped user-management routes: any authenticated user may reach these,
+	// but each handler's usecase (AuthorizeActingOnUser / VisibleUserIds)
+	// restricts what they actually see or touch to themselves, members of a
+	// unit they permanently head, or members of an operation+role group
+	// they currently lead as Team Lead — Admin/Gideon remain unrestricted.
+	// Previously gated by AuthMiddlewareAdminOrGideonOrUnitHead, which could
+	// only ever admit a Team Lead if they also separately held the Unit
+	// Head role, defeating the point of a per-operation-scoped lead.
 	adminRoute := router.PathPrefix("/api/v1/admin").Subrouter()
-	adminRoute.Use(req.AuthMiddlewareAdminOrGideonOrUnitHead)
+	adminRoute.Use(req.AuthMiddleware)
 	adminRoute.HandleFunc("/users/locations", GetAllUsersLocationsHandler).Methods("GET")
 	adminRoute.HandleFunc("/users/{user_id}/location-history", GetUserLocationHistoryHandler).Methods("GET")
 	adminRoute.HandleFunc("/users/{user_id}/roles", UpdateUserRoleHandler).Methods("PATCH")

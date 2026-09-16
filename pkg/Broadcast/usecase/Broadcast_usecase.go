@@ -8,6 +8,7 @@ import (
 	"github.com/ksf-service/pkg/Broadcast/model"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
+	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	unitModel "github.com/ksf-service/pkg/units/model"
 	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
@@ -22,11 +23,21 @@ import (
 // CanCreateBroadcast reports whether user is allowed to send a broadcast at
 // all — the route itself only required generic authentication, so any
 // authenticated user (regardless of role) could previously reach
-// resolveRecipientUserIds' "everyone" or "every admin/gideon" paths.
+// resolveRecipientUserIds' "everyone" or "every admin/gideon" paths. A Team
+// Lead gets the same broadcast privilege a permanent Unit Head has, scoped
+// down to their own team the same way (see validateUnitHeadBroadcastScope).
 func CanCreateBroadcast(user userModel.Users) bool {
-	return userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) ||
+	if userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) ||
 		userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) ||
-		userUsecase.CallerHasRole(user, userModel.ROLE_UNIT_HEAD)
+		userUsecase.CallerHasRole(user, userModel.ROLE_UNIT_HEAD) {
+		return true
+	}
+	isLead, err := specialRolesUsecase.IsCurrentlyATeamLead(user.ID)
+	if err != nil {
+		log.Println("CanCreateBroadcast: error checking team-lead status:", err)
+		return false
+	}
+	return isLead
 }
 
 // fieldResponseRoles are the "boots on the ground" roles that need to be
@@ -91,38 +102,36 @@ func ValidateFieldAlert(item model.Broadcast) error {
 	return nil
 }
 
-// isUnitHeadOnly reports whether user holds the Unit Head role and neither
-// Admin nor Gideon — those two broadcast across all units, so only a "plain"
-// Unit Head needs their broadcast targets scoped to units they actually head.
-func isUnitHeadOnly(user userModel.Users) bool {
-	isUnitHead := false
+// isBroadcastUnrestricted reports whether user bypasses all broadcast-target
+// scoping — Admin and Gideon broadcast across everyone by design; a plain
+// Unit Head or Team Lead must have their targets scoped (see
+// validateUnitHeadBroadcastScope).
+func isBroadcastUnrestricted(user userModel.Users) bool {
 	for _, r := range user.Roles {
-		if r.Role == nil {
-			continue
-		}
-		if r.Role.Name == userModel.ROLE_ADMIN || r.Role.Name == userModel.ROLE_GIDEON {
-			return false
-		}
-		if r.Role.Name == userModel.ROLE_UNIT_HEAD {
-			isUnitHead = true
+		if r.Role != nil && (r.Role.Name == userModel.ROLE_ADMIN || r.Role.Name == userModel.ROLE_GIDEON) {
+			return true
 		}
 	}
-	return isUnitHead
+	return false
 }
 
-// validateUnitHeadBroadcastScope ensures a plain Unit Head can only target
-// units they actually head with a broadcast. Every target shape
+// validateUnitHeadBroadcastScope ensures a plain Unit Head, or a Team Lead,
+// can only target units/teams they actually head/lead with a broadcast —
+// the two are independent (a caller only needs one). Every target shape
 // resolveRecipientUserIds understands must be checked here — UnitId=0 with no
 // Targets is the legacy "broadcast to everyone" case, and Targets[].UserId /
-// Targets[].RoleName are just as capable of reaching users outside any unit
-// the caller heads as Targets[].UnitId is, so all of them need scoping, not
-// just the one that happened to be checked originally.
+// Targets[].RoleName are just as capable of reaching users outside the
+// caller's scope as Targets[].UnitId is, so all of them need checking, not
+// just the one that happened to be checked originally. There's no
+// operation-scoped equivalent of UnitId targeting, so a Team Lead reaches
+// their team via one Targets[].UserId entry per member, same mechanism a
+// Unit Head uses for a single member outside a whole-unit broadcast.
 func validateUnitHeadBroadcastScope(item model.Broadcast, user userModel.Users) error {
-	if !isUnitHeadOnly(user) {
+	if isBroadcastUnrestricted(user) {
 		return nil
 	}
 	if item.UnitId == 0 && len(item.Targets) == 0 {
-		return fmt.Errorf("you can only broadcast to a unit you head")
+		return fmt.Errorf("you can only broadcast to a unit you head or a team you lead")
 	}
 	checkUnit := func(unitId uint) error {
 		headed, err := unitsUsecase.IsUnitHeadOf(user.ID, unitId)
@@ -151,14 +160,21 @@ func validateUnitHeadBroadcastScope(item model.Broadcast, user userModel.Users) 
 				return err
 			}
 			if !inScope {
-				return fmt.Errorf("you can only broadcast to members of a unit you head")
+				isLed, err := specialRolesUsecase.IsUserMemberOfGroupsLedBy(user.ID, *t.UserId)
+				if err != nil {
+					return err
+				}
+				if !isLed {
+					return fmt.Errorf("you can only broadcast to members of a unit you head or a team you lead")
+				}
 			}
 		}
 		if t.RoleName != nil && *t.RoleName != "" {
 			// Role-based targeting matches every holder of that role across
-			// the whole system, regardless of unit — there's no unit-scoped
-			// version of "everyone with role X" for a plain Unit Head to use.
-			return fmt.Errorf("you cannot broadcast to a role — only to units you head or their members")
+			// the whole system, regardless of unit/team — there's no scoped
+			// version of "everyone with role X" for a plain Unit Head or
+			// Team Lead to use.
+			return fmt.Errorf("you cannot broadcast to a role — only to units/teams you lead or their members")
 		}
 	}
 	return nil

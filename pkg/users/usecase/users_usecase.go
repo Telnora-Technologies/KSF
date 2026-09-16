@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ksf-service/config/database"
+	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	unitModel "github.com/ksf-service/pkg/units/model"
 	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
@@ -30,63 +31,106 @@ import (
 var ErrForbidden = errors.New("forbidden")
 
 // AuthorizeActingOnUser reports whether actor is allowed to view/modify
-// targetUserId's account. Admin and Gideon act system-wide; a Unit Head is
-// scoped to only the members of the unit(s) they actually head — the routes
-// this guards (AuthMiddlewareAdminOrGideonOrUnitHead) only check that the
-// caller holds ONE of those three roles, not which one, so without this a
-// Unit Head could read, edit, or delete any user in the system.
+// targetUserId's account. Admin and Gideon act system-wide. A Unit Head is
+// scoped to members of the unit(s) they actually head — permanent, applies
+// regardless of any operation. A Team Lead gets the same kind of scoping,
+// but per-operation instead of permanent: they may act on anyone who shares
+// an (operation, role) group they currently lead (see
+// IsUserMemberOfGroupsLedBy). The two checks are independent — a caller
+// only needs to satisfy one of them, not both, and neither requires the
+// other role to also be held.
 func AuthorizeActingOnUser(actor userModel.Users, targetUserId uint) error {
 	if CallerHasRole(actor, userModel.ROLE_ADMIN) || CallerHasRole(actor, userModel.ROLE_GIDEON) {
 		return nil
 	}
+	if actor.ID == targetUserId {
+		return nil
+	}
 	if CallerHasRole(actor, userModel.ROLE_UNIT_HEAD) {
-		if actor.ID == targetUserId {
-			return nil
-		}
 		inScope, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(actor.ID, targetUserId)
 		if err != nil {
 			return err
 		}
-		if !inScope {
-			return fmt.Errorf("you can only act on members of a unit you head: %w", ErrForbidden)
+		if inScope {
+			return nil
 		}
+	}
+	isLead, err := specialRolesUsecase.IsUserMemberOfGroupsLedBy(actor.ID, targetUserId)
+	if err != nil {
+		return err
+	}
+	if isLead {
 		return nil
 	}
 	return fmt.Errorf("unauthorized: %w", ErrForbidden)
 }
 
+// VisibleUserIds returns the set of user IDs actor may see on a list-style
+// endpoint (GetAllUsers, GetAllUsersLocations, GetUserCounts). Admin/Gideon
+// get unrestricted=true (no ID filtering — they see everyone). Everyone
+// else always sees themselves, plus members of any unit they permanently
+// head, plus members of any (operation, role) group they currently lead as
+// Team Lead — the two scoping mechanisms are independent and additive, so a
+// caller with neither still sees just themselves rather than erroring.
+func VisibleUserIds(actor userModel.Users) (ids []uint, unrestricted bool, err error) {
+	if CallerHasRole(actor, userModel.ROLE_ADMIN) || CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		return nil, true, nil
+	}
+
+	idSet := map[uint]bool{actor.ID: true}
+
+	headedUnits, hErr := unitsUsecase.GetUnitsHeadedByUser(actor.ID)
+	if hErr != nil {
+		return nil, false, hErr
+	}
+	if len(headedUnits) > 0 {
+		unitIds := make([]uint, len(headedUnits))
+		for i, u := range headedUnits {
+			unitIds[i] = u.ID
+		}
+		var memberIds []uint
+		if err := database.GetDB().Model(&unitModel.UserUnits{}).
+			Where("unit_id IN ?", unitIds).
+			Pluck("user_id", &memberIds).Error; err != nil {
+			return nil, false, err
+		}
+		for _, id := range memberIds {
+			idSet[id] = true
+		}
+	}
+
+	ledIds, lErr := specialRolesUsecase.GetUserIdsLedBy(actor.ID)
+	if lErr != nil {
+		return nil, false, lErr
+	}
+	for _, id := range ledIds {
+		idSet[id] = true
+	}
+
+	ids = make([]uint, 0, len(idSet))
+	for id := range idSet {
+		ids = append(ids, id)
+	}
+	return ids, false, nil
+}
+
 // GetUserCounts returns total user count, by role, and by department, scoped
 // the same way GetAllUsers/GetAllUsersLocations are: Admin/Gideon see the
-// org-wide totals, a plain Unit Head only sees counts for members of unit(s)
-// they actually head. This route is reachable by
-// AuthMiddlewareAdminOrGideonOrUnitHead (role membership, not which role),
-// so without this a Unit Head got the whole organization's headcount.
+// org-wide totals; anyone else sees counts for VisibleUserIds (their own
+// unit's members if they head one, their own team's members if they
+// currently lead an operation's role, or just themselves otherwise). This
+// route is reachable by AuthMiddlewareAdminOrGideonOrUnitHead today (role
+// membership, not which role), so without this a Unit Head got the whole
+// organization's headcount — now also loosened to plain AuthMiddleware
+// elsewhere so a Team Lead can reach it, safely, because of this scoping.
 func GetUserCounts(actor userModel.Users) (total int64, byRole map[string]int64, byDept map[string]int64, err error) {
 	db := database.GetDB()
 	byRole = make(map[string]int64)
 	byDept = make(map[string]int64)
 
-	var scopedUserIds []uint
-	unrestricted := CallerHasRole(actor, userModel.ROLE_ADMIN) || CallerHasRole(actor, userModel.ROLE_GIDEON)
-	if !unrestricted {
-		headedUnits, hErr := unitsUsecase.GetUnitsHeadedByUser(actor.ID)
-		if hErr != nil {
-			return 0, nil, nil, hErr
-		}
-		unitIds := make([]uint, len(headedUnits))
-		for i, u := range headedUnits {
-			unitIds[i] = u.ID
-		}
-		scoped := db.Model(&userModel.Users{})
-		if len(unitIds) > 0 {
-			memberIds := db.Model(&unitModel.UserUnits{}).Select("user_id").Where("unit_id IN ?", unitIds)
-			scoped = scoped.Where("id = ? OR id IN (?)", actor.ID, memberIds)
-		} else {
-			scoped = scoped.Where("id = ?", actor.ID)
-		}
-		if err := scoped.Pluck("id", &scopedUserIds).Error; err != nil {
-			return 0, nil, nil, err
-		}
+	scopedUserIds, unrestricted, vErr := VisibleUserIds(actor)
+	if vErr != nil {
+		return 0, nil, nil, vErr
 	}
 
 	// Total users
@@ -667,32 +711,24 @@ func UpdateUserLogoutAudit(user userModel.Users) {
 	userrepo.UpdateAuditLog(user, "logout", "User logged out")
 }
 
-// GetAllUsersLocations returns every user's current location, scoped the
-// same way GetAllUsers is: Admin/Gideon see everyone, a plain Unit Head only
-// sees members of unit(s) they actually head. Without this, this endpoint
-// (reachable by AuthMiddlewareAdminOrGideonOrUnitHead, which only checks
-// role membership, not which role) let any Unit Head see every user's live
-// location system-wide.
+// GetAllUsersLocations returns every user's current location, scoped via
+// VisibleUserIds: Admin/Gideon see everyone, everyone else sees only
+// themselves plus their unit's members (if they head one) and their team's
+// members (if they currently lead an operation's role). Without this, this
+// endpoint (reachable by AuthMiddlewareAdminOrGideonOrUnitHead, which only
+// checks role membership, not which role) let any Unit Head see every
+// user's live location system-wide.
 func GetAllUsersLocations(actor userModel.Users) ([]userModel.Users, error) {
 	var users []userModel.Users
 	db := database.GetDB()
 
 	query := db.Preload("CurrentLocation")
-	if !CallerHasRole(actor, userModel.ROLE_ADMIN) && !CallerHasRole(actor, userModel.ROLE_GIDEON) {
-		headedUnits, err := unitsUsecase.GetUnitsHeadedByUser(actor.ID)
-		if err != nil {
-			return nil, err
-		}
-		unitIds := make([]uint, len(headedUnits))
-		for i, u := range headedUnits {
-			unitIds[i] = u.ID
-		}
-		if len(unitIds) > 0 {
-			memberIds := db.Model(&unitModel.UserUnits{}).Select("user_id").Where("unit_id IN ?", unitIds)
-			query = query.Where("id = ? OR id IN (?)", actor.ID, memberIds)
-		} else {
-			query = query.Where("id = ?", actor.ID)
-		}
+	scopedUserIds, unrestricted, err := VisibleUserIds(actor)
+	if err != nil {
+		return nil, err
+	}
+	if !unrestricted {
+		query = query.Where("id IN ?", scopedUserIds)
 	}
 
 	result := query.Find(&users)

@@ -8,6 +8,7 @@ import (
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	"github.com/ksf-service/pkg/shifts/model"
+	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
@@ -28,7 +29,9 @@ func isAdminOrGideon(u userModel.Users) bool {
 }
 
 // validateAssigneeInScope enforces that a Unit Head can only schedule shifts
-// for members of a unit they actually head. Admin and Gideon are exempt.
+// for members of a unit they actually head, or a Team Lead only for members
+// of an operation+role group they currently lead — the two are independent
+// (a caller only needs one). Admin and Gideon are exempt.
 func validateAssigneeInScope(creator userModel.Users, assigneeId uint) error {
 	if creator.ID == 0 || isAdminOrGideon(creator) {
 		return nil
@@ -37,8 +40,15 @@ func validateAssigneeInScope(creator userModel.Users, assigneeId uint) error {
 	if err != nil {
 		return err
 	}
-	if !inScope {
-		return fmt.Errorf("you can only schedule shifts for members of a unit you head")
+	if inScope {
+		return nil
+	}
+	isLead, err := specialRolesUsecase.IsUserMemberOfGroupsLedBy(creator.ID, assigneeId)
+	if err != nil {
+		return err
+	}
+	if !isLead {
+		return fmt.Errorf("you can only schedule shifts for members of a unit you head or a team you lead")
 	}
 	return nil
 }
@@ -525,17 +535,46 @@ func GetUpcomingShiftsNeedingReminder(within time.Duration) ([]model.Shift, erro
 }
 
 // GetOnDutyPersonnel returns all currently active (checked-in) shifts, optionally filtered by unit.
-func GetOnDutyPersonnel(unit string) ([]model.Shift, error) {
+// GetOnDutyPersonnel had no actor-based scoping at all — it relied entirely
+// on the route's role gate for protection, so loosening that gate to let a
+// Team Lead reach it would otherwise have exposed the whole org's on-duty
+// roster to them. Now scoped the same way GetAllShifts is: Admin/Gideon see
+// everyone, everyone else sees only shifts assigned to (or created by,
+// when unassigned) themselves, their unit's members, or their team's
+// members.
+func GetOnDutyPersonnel(unit string, actor userModel.Users) ([]model.Shift, error) {
 	db := database.GetDB()
 	var shifts []model.Shift
 	q := db.Preload(clause.Associations).Where("status = ?", model.ShiftStatusActive)
 	if unit != "" {
 		q = q.Where("unit = ?", unit)
 	}
+	if !isAdminOrGideon(actor) {
+		scopeIds, err := onDutyScopeIds(actor)
+		if err != nil {
+			return nil, err
+		}
+		q = q.Where("assigned_personnel_id IN ? OR (assigned_personnel_id IS NULL AND creator_id IN ?)", scopeIds, scopeIds)
+	}
 	if err := q.Find(&shifts).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
 	return shifts, nil
+}
+
+// onDutyScopeIds is the shared "self + unit I head + team I lead" ID set
+// used by GetAllShifts and GetOnDutyPersonnel.
+func onDutyScopeIds(actor userModel.Users) ([]uint, error) {
+	memberIds, err := unitsUsecase.GetMemberIDsOfUnitsHeadedBy(actor.ID)
+	if err != nil {
+		return nil, err
+	}
+	ledIds, err := specialRolesUsecase.GetUserIdsLedBy(actor.ID)
+	if err != nil {
+		return nil, err
+	}
+	scopeIds := append(memberIds, ledIds...)
+	return append(scopeIds, actor.ID), nil
 }
 
 // scopeTargetOf returns the user ID a shift is scoped by for Unit Head
@@ -613,11 +652,10 @@ func GetAllShifts(actor userModel.Users) ([]model.Shift, error) {
 	var shifts []model.Shift
 	q := db.Preload(clause.Associations)
 	if !isAdminOrGideon(actor) {
-		memberIds, err := unitsUsecase.GetMemberIDsOfUnitsHeadedBy(actor.ID)
+		scopeIds, err := onDutyScopeIds(actor)
 		if err != nil {
 			return nil, err
 		}
-		scopeIds := append(memberIds, actor.ID)
 		q = q.Where("assigned_personnel_id IN ? OR (assigned_personnel_id IS NULL AND creator_id IN ?)", scopeIds, scopeIds)
 	}
 	err := q.Find(&shifts).Error

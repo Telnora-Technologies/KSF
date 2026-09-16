@@ -7,6 +7,7 @@ import (
 
 	performanceModel "github.com/ksf-service/pkg/performance/model"
 	performanceRepo "github.com/ksf-service/pkg/performance/repository"
+	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 )
@@ -34,6 +35,15 @@ func GetMemberPerformance(userID uint, startDate, endDate time.Time, viewer user
 				return nil, err
 			}
 			authorized = isHead
+		}
+		if !authorized {
+			// Team Lead parity: same as a permanent Unit Head, but scoped to
+			// whichever operation+role group the viewer currently leads.
+			isLead, err := specialRolesUsecase.IsUserMemberOfGroupsLedBy(viewer.ID, userID)
+			if err != nil {
+				return nil, err
+			}
+			authorized = isLead
 		}
 		if !authorized {
 			return nil, fmt.Errorf("unauthorized to view this member's performance data")

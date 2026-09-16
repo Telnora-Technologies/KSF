@@ -10,10 +10,22 @@ import (
 	operationsModel "github.com/ksf-service/pkg/operations/model"
 	"github.com/ksf-service/pkg/special_roles/model"
 	userModel "github.com/ksf-service/pkg/users/model"
-	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"gorm.io/gorm"
 )
+
+// callerHasRole is a local copy of userUsecase.CallerHasRole — inlined
+// (rather than importing pkg/users/usecase) because pkg/users/usecase needs
+// to import THIS package for Team Lead parity in AuthorizeActingOnUser,
+// and Go doesn't allow the reverse import to also exist.
+func callerHasRole(caller userModel.Users, name userModel.Role) bool {
+	for _, ur := range caller.Roles {
+		if ur.Role != nil && ur.Role.Name == name {
+			return true
+		}
+	}
+	return false
+}
 
 func CreateSpecialRoleAssignment(req model.CreateSpecialRoleAssignmentRequest, assignedById uint) (model.SpecialRoleAssignment, error) {
 	db := database.GetDB()
@@ -86,7 +98,7 @@ func DeleteSpecialRoleAssignment(id uint, actor userModel.Users) error {
 // operation with no Gideon assigned yet (GideonId == 0) is Admin-only, not
 // "any Gideon" — same reasoning as the operations package's own check.
 func authorizeRosterOperationAccess(operationId uint, actor userModel.Users) error {
-	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+	if callerHasRole(actor, userModel.ROLE_ADMIN) {
 		return nil
 	}
 	var operation operationsModel.Operations
@@ -188,6 +200,33 @@ func IsRosterLeadOfReporter(operationId uint, actorId uint, reporterId uint) (bo
 	return count > 0, nil
 }
 
+// IsUserMemberOfGroupsLedBy is the operation-agnostic sibling of
+// IsRosterLeadOfReporter: it reports whether targetUserId shares ANY
+// (operation, role) with leaderId where leaderId is currently the team lead
+// — i.e. "is targetUserId one of leaderId's people, on some operation."
+// This is what gives a Team Lead parity with a permanent Unit Head for
+// general user-management actions (viewing a profile, scheduling a shift,
+// etc.) that aren't themselves tied to one specific operation the way an
+// incident is — the caller doesn't have an operationId to pass in, so this
+// checks across every group leaderId leads.
+func IsUserMemberOfGroupsLedBy(leaderId uint, targetUserId uint) (bool, error) {
+	if leaderId == 0 || targetUserId == 0 {
+		return false, nil
+	}
+	// "lead" is reserved in MySQL 8 (window function) and cannot be used as a
+	// bare table alias — hence "ld"/"mb" rather than the more readable name.
+	var count int64
+	err := database.GetDB().
+		Table("special_role_assignments AS ld").
+		Joins("JOIN special_role_assignments AS mb ON mb.operation_id = ld.operation_id AND mb.role = ld.role").
+		Where("ld.user_id = ? AND ld.is_lead = ? AND mb.user_id = ?", leaderId, true, targetUserId).
+		Count(&count).Error
+	if err != nil {
+		return false, exception.HandleDBError(err)
+	}
+	return count > 0, nil
+}
+
 // GetMyLeadershipGroups returns every (operation, role) roster entry where
 // userId is currently the designated team lead — the entry point for a
 // "what am I leading right now" dashboard. Any authenticated user can call
@@ -217,6 +256,48 @@ func GetGroupMembers(operationId uint, role model.SpecialRole) ([]model.SpecialR
 		return nil, exception.HandleDBError(err)
 	}
 	return members, nil
+}
+
+// GetUserIdsLedBy returns the distinct set of user IDs who share ANY
+// (operation, role) group with leaderId where leaderId currently leads it —
+// i.e. everyone across every team leaderId leads, on any operation. Used to
+// extend list-style Unit-Head-scoped endpoints (GetAllUsers,
+// GetAllUsersLocations, GetUserCounts) to also include a Team Lead's people.
+func GetUserIdsLedBy(leaderId uint) ([]uint, error) {
+	if leaderId == 0 {
+		return nil, nil
+	}
+	// "lead" is reserved in MySQL 8 and cannot be used as a bare table alias.
+	var memberIds []uint
+	err := database.GetDB().
+		Table("special_role_assignments AS ld").
+		Joins("JOIN special_role_assignments AS mb ON mb.operation_id = ld.operation_id AND mb.role = ld.role").
+		Where("ld.user_id = ? AND ld.is_lead = ?", leaderId, true).
+		Distinct("mb.user_id").
+		Pluck("mb.user_id", &memberIds).Error
+	if err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return memberIds, nil
+}
+
+// IsCurrentlyATeamLead reports whether userId is the designated lead of ANY
+// (operation, role) group right now — used where a caller needs a coarse
+// "does this person have team-lead standing at all" check (e.g. deciding
+// whether they get the broader broadcast privilege a permanent Unit Head
+// has), as opposed to checking a specific target relationship.
+func IsCurrentlyATeamLead(userId uint) (bool, error) {
+	if userId == 0 {
+		return false, nil
+	}
+	var count int64
+	if err := database.GetDB().Model(&model.SpecialRoleAssignment{}).
+		Where("user_id = ? AND is_lead = ?", userId, true).
+		Limit(1).
+		Count(&count).Error; err != nil {
+		return false, exception.HandleDBError(err)
+	}
+	return count > 0, nil
 }
 
 // EnsureOperationRosterEntry records that a user contributed to an operation

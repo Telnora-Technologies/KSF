@@ -20,9 +20,13 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/audit-logs", AdminGetAllAuditLogs).Methods("GET")
 	baseRoute.HandleFunc("/analytics", AdminAnalytics).Methods("GET")
 
-	// User endpoints accessible by both Admin and Gideon roles
+	// User endpoints: any authenticated user may reach these, but each is
+	// scoped by AuthorizeActingOnUser/VisibleUserIds to Admin/Gideon
+	// (unrestricted), a Unit Head's own unit, or a Team Lead's own
+	// currently-led team — see the equivalent comment in
+	// pkg/users/api/users_router.go for why this isn't Unit-Head-role-gated.
 	userRoute := router.PathPrefix("/api/v1/admin").Subrouter()
-	userRoute.Use(req.AuthMiddlewareAdminOrGideonOrUnitHead)
+	userRoute.Use(req.AuthMiddleware)
 	userRoute.HandleFunc("/user/{user_id}", AdminGetUser).Methods("GET")
 	userRoute.HandleFunc("/users", AdminGetAllUsers).Methods("GET")
 	userRoute.HandleFunc("/users/search", AdminSearchUsers).Methods("GET")

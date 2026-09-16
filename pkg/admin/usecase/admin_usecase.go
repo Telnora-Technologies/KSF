@@ -6,14 +6,11 @@ import (
 	"strconv"
 
 	"github.com/ksf-service/config/database"
-	unitModel "github.com/ksf-service/pkg/units/model"
-	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
-	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -39,37 +36,25 @@ func GetUser(id uint, actor userModel.Users) (userModel.Users, error) {
 	return user, nil
 }
 
+// GetAllUsers scopes via userUsecase.VisibleUserIds: Admin/Gideon see
+// everyone; anyone else sees themselves plus members of any unit they
+// permanently head plus members of any (operation, role) group they
+// currently lead as Team Lead. Without this, any Unit Head could list every
+// user in the system via this same endpoint.
 func GetAllUsers(user userModel.Users) ([]userModel.Users, error) {
 	db := database.GetDB()
 	var users []userModel.Users
 
-	// A Unit Head only sees members of the unit(s) they actually head —
-	// Admin/Gideon still see everyone. Without this, any Unit Head could
-	// list every user in the system via this same endpoint. Scoped in SQL
-	// (one query for the headed unit IDs, one for the members) rather than
-	// fetching every user and filtering in a per-row loop, which cost one
-	// extra DB round-trip per user in the whole system.
-	if userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) {
-		if err := db.Find(&users).Error; err != nil {
-			return nil, err
-		}
-	} else {
-		headedUnits, err := unitsUsecase.GetUnitsHeadedByUser(user.ID)
-		if err != nil {
-			return nil, err
-		}
-		unitIds := make([]uint, len(headedUnits))
-		for i, u := range headedUnits {
-			unitIds[i] = u.ID
-		}
-		query := db.Where("id = ?", user.ID)
-		if len(unitIds) > 0 {
-			memberIds := db.Model(&unitModel.UserUnits{}).Select("user_id").Where("unit_id IN ?", unitIds)
-			query = db.Where("id = ? OR id IN (?)", user.ID, memberIds)
-		}
-		if err := query.Find(&users).Error; err != nil {
-			return nil, err
-		}
+	scopedUserIds, unrestricted, err := userUsecase.VisibleUserIds(user)
+	if err != nil {
+		return nil, err
+	}
+	query := db.Model(&userModel.Users{})
+	if !unrestricted {
+		query = query.Where("id IN ?", scopedUserIds)
+	}
+	if err := query.Find(&users).Error; err != nil {
+		return nil, err
 	}
 
 	for i := range users {
@@ -101,23 +86,13 @@ func SearchUsers(user userModel.Users, page, limit int, search string) ([]userMo
 		limit = 25
 	}
 
-	var query *gorm.DB
-	if userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) {
-		query = db.Model(&userModel.Users{})
-	} else {
-		headedUnits, err := unitsUsecase.GetUnitsHeadedByUser(user.ID)
-		if err != nil {
-			return nil, 0, err
-		}
-		unitIds := make([]uint, len(headedUnits))
-		for i, u := range headedUnits {
-			unitIds[i] = u.ID
-		}
-		query = db.Model(&userModel.Users{}).Where("id = ?", user.ID)
-		if len(unitIds) > 0 {
-			memberIds := db.Model(&unitModel.UserUnits{}).Select("user_id").Where("unit_id IN ?", unitIds)
-			query = db.Model(&userModel.Users{}).Where("id = ? OR id IN (?)", user.ID, memberIds)
-		}
+	scopedUserIds, unrestricted, err := userUsecase.VisibleUserIds(user)
+	if err != nil {
+		return nil, 0, err
+	}
+	query := db.Model(&userModel.Users{})
+	if !unrestricted {
+		query = query.Where("id IN ?", scopedUserIds)
 	}
 
 	if search != "" {
