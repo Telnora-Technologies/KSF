@@ -312,9 +312,11 @@ func GetAnalytics() (Analytics, error) {
 	}
 	var rows []RoleCount
 	// join user_roles with roles to get counts per role name
-	db.Table("user_roles ur").Select("r.name as name, COUNT(*) as cnt").
+	if err := db.Table("user_roles ur").Select("r.name as name, COUNT(*) as cnt").
 		Joins("LEFT JOIN roles r ON r.id = ur.role_id").
-		Group("r.name").Scan(&rows)
+		Group("r.name").Scan(&rows).Error; err != nil {
+		return Analytics{}, err
+	}
 	byRole := map[string]int64{}
 	for _, r := range rows {
 		byRole[r.Name] = r.Cnt

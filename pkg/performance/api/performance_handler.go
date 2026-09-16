@@ -49,7 +49,17 @@ func GetMemberPerformance(w http.ResponseWriter, r *http.Request) {
 
 	metrics, err := performanceUsecase.GetMemberPerformance(uint(memberIDUint), startDate, endDate, req.GetLoggedInUser(r))
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		// GetMemberPerformance is the only one of the four performance
+		// handlers whose authorization check lives inside the usecase
+		// rather than an explicit AuthorizePerformanceAccess call here, so
+		// its denial otherwise fell through to the generic 400 branch below
+		// instead of the 403 every other performance endpoint returns for
+		// the same kind of denial.
+		status := http.StatusBadRequest
+		if err.Error() == "unauthorized to view this member's performance data" {
+			status = http.StatusForbidden
+		}
+		req.SendSuccessResponse(w, false, nil, err.Error(), status)
 		return
 	}
 

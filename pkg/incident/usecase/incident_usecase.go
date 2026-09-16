@@ -885,16 +885,29 @@ func EscalateIncidentToQRF(incidentID uint, escalatedBy userModel.Users) (model.
 	if err := userUsecase.AuthorizeActingOnUser(escalatedBy, incident.CreatorId); err != nil {
 		return model.Incident{}, err
 	}
-	if incident.EscalatedToQRF {
+	// Atomic conditional UPDATE (WHERE escalated_to_qrf = 0) instead of the
+	// read-then-write this used to do — two concurrent escalate calls from
+	// different, both-authorized unit heads could otherwise both pass the
+	// EscalatedToQRF check above and both write, producing a duplicate
+	// [ESCALATED TO QRF] note and a duplicate QRF-wide broadcast. Same
+	// pattern AcceptIncident already uses in this file for the equivalent
+	// claim race.
+	newNotes := incident.Notes + "\n[ESCALATED TO QRF] " + time.Now().Format("2006-01-02 15:04:05")
+	result := db.Model(&model.Incident{}).
+		Where("id = ? AND escalated_to_qrf = ?", incidentID, false).
+		Updates(map[string]interface{}{
+			"escalated_to_qrf": true,
+			"notes":            newNotes,
+		})
+	if result.Error != nil {
+		return model.Incident{}, exception.HandleDBError(result.Error)
+	}
+	if result.RowsAffected == 0 {
 		return model.Incident{}, fmt.Errorf("incident already escalated to QRF")
 	}
 
-	incident.EscalatedToQRF = true
-	incident.Notes = incident.Notes + "\n[ESCALATED TO QRF] " + time.Now().Format("2006-01-02 15:04:05")
-
-	saveErr := db.Save(&incident)
-	if saveErr.Error != nil {
-		return model.Incident{}, exception.HandleDBError(saveErr.Error)
+	if err := db.First(&incident, incidentID).Error; err != nil {
+		return model.Incident{}, exception.HandleDBError(err)
 	}
 
 	// Notify every Quick Response member — scoped to that role only, not
