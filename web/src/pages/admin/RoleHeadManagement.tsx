@@ -3,10 +3,21 @@ import { Ribbon, Loader2, X, Search } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { authApi, adminApi, ApiRole, ApiUser } from '../../services/api';
 
-// Org-wide roles aren't tied to a single operational function the way
-// Access Control / Traffic Unit / etc. are, so "head of Admin" isn't a
-// meaningful per-role headship — mirrors backend's FunctionalRoles list.
-const NON_FUNCTIONAL_ROLES = ['gideon', 'admin', 'unit_head', 'team_member'];
+// Must match pkg/users/model/users.go's FunctionalRoles exactly — an
+// exclude-list here previously let transport_dispatcher/coordinator/
+// conductor through as headable cards even though the backend rejects them.
+// Transport is a single unit with Transport Lead at its head; dispatcher,
+// coordinator, and conductor are positions within that one unit, not
+// separate headable functions of their own.
+const FUNCTIONAL_ROLES = [
+  'monitoring_evaluation',
+  'surveillance',
+  'access_control',
+  'traffic_unit',
+  'crowd_control',
+  'quick_response',
+  'transport_lead',
+];
 
 const displayName = (name: string) =>
   name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -42,7 +53,7 @@ const RoleHeadManagement: React.FC = () => {
   }, []);
 
   const functionalRoles = useMemo(
-    () => roles.filter((r) => !NON_FUNCTIONAL_ROLES.includes(r.name)),
+    () => roles.filter((r) => FUNCTIONAL_ROLES.includes(r.name)),
     [roles]
   );
 
