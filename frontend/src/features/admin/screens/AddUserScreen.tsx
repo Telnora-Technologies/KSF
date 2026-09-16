@@ -57,7 +57,6 @@ const AddUserScreen = () => {
   const [contact, setContact] = useState('');
   const [email, setEmail] = useState('');
   const [rank, setRank] = useState('');
-  const [status, setStatus] = useState<'active' | 'inactive' | 'suspended'>('active');
   const [selectedRoles, setSelectedRoles] = useState<number[]>([]);
 
   const handleAddUser = async () => {
@@ -73,7 +72,6 @@ const AddUserScreen = () => {
         contact: contact || undefined,
         email: email || undefined,
         rank: rank || undefined,
-        status,
         roles: selectedRoles,
       }).unwrap();
       Alert.alert('Success', 'User created successfully.');
@@ -117,20 +115,6 @@ const AddUserScreen = () => {
                 <Text style={[styles.label, { color: theme.colors.text }]}>Rank / Position (Optional)</Text>
                 <TextInput style={[styles.input, { backgroundColor: theme.colors.card, color: theme.colors.text, borderColor: theme.colors.border }]} value={rank} onChangeText={setRank} placeholder="e.g. Sergeant, Team Lead" placeholderTextColor={theme.colors.textSecondary} />
             </View>
-        </View>
-
-        <Text style={[styles.label, { color: theme.colors.text }]}>Status</Text>
-        <View style={styles.roleGrid}>
-            {(['active', 'inactive', 'suspended'] as const).map(s => (
-                <TouchableOpacity
-                    key={s}
-                    style={[styles.roleChip, { backgroundColor: status === s ? theme.colors.primary : theme.colors.card, borderColor: status === s ? theme.colors.primary : theme.colors.border }]}
-                    onPress={() => setStatus(s)}
-                >
-                    <Ionicons name={status === s ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={status === s ? '#FFFFFF' : theme.colors.textSecondary} />
-                    <Text style={[styles.roleText, { color: status === s ? '#FFFFFF' : theme.colors.textSecondary }]}>{s}</Text>
-                </TouchableOpacity>
-            ))}
         </View>
       </DashboardSection>
 

@@ -166,11 +166,6 @@ const UnitHeadAssignmentScreen: React.FC = () => {
     <ScreenContainer edges={['top']} scrollable={false}>
       <AppHeader title="Force Hierarchy" subtitle="Unit Head Assignments" icon="shield-checkmark" showBackButton userAvatar={currentUser?.avatar} notificationCount={broadcasts?.length} />
 
-      <View style={styles.searchBar}>
-        <Ionicons name="search" size={20} color="#9CA3AF" />
-        <TextInput style={styles.searchInput} placeholder="Search units..." placeholderTextColor="#9CA3AF" />
-      </View>
-
       <FlatList
         data={units}
         keyExtractor={(item) => item.id.toString()}

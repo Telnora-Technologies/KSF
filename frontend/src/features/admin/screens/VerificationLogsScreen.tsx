@@ -6,7 +6,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { CameraView, useCameraPermissions } from 'expo-camera';
 import {
   useGetUsersQuery,
   useCheckBlacklistQuery,
@@ -88,11 +87,9 @@ export default function VerificationLogsScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const [permission, requestPermission] = useCameraPermissions();
   const { data: usersData, isLoading: loadingUsers } = useGetUsersQuery();
 
   // UI state
-  const [facing, setFacing] = useState<'front' | 'back'>('front');
   const [showPicker, setShowPicker] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -105,10 +102,6 @@ export default function VerificationLogsScreen() {
     { user_id: selectedUser ? parseInt(selectedUser.id, 10) : undefined },
     { skip: !selectedUser || !isScanning },
   );
-
-  useEffect(() => {
-    if (!permission) requestPermission();
-  }, [permission]);
 
   // When check resolves, process result
   useEffect(() => {
@@ -157,8 +150,6 @@ export default function VerificationLogsScreen() {
     flagged: sessionLog.filter(e => e.result === 'blacklisted').length,
   }), [sessionLog]);
 
-  const cameraGranted = permission?.granted;
-
   return (
     <SafeAreaView style={styles.container}>
       {/* Header */}
@@ -168,57 +159,22 @@ export default function VerificationLogsScreen() {
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.title}>Verification Logs</Text>
-          <Text style={styles.subtitle}>Scan & verify personnel status</Text>
+          <Text style={styles.subtitle}>Check personnel blacklist status</Text>
         </View>
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
 
-        {/* Camera Feed */}
+        {/* Verification panel */}
         <View style={styles.cameraCard}>
-          <View style={styles.cameraContainer}>
-            {!cameraGranted ? (
-              <View style={styles.cameraPlaceholder}>
-                <Ionicons name="camera-outline" size={40} color="rgba(255,255,255,0.5)" />
-                <Text style={styles.cameraPlaceholderText}>Camera access required</Text>
-                <TouchableOpacity style={styles.permBtn} onPress={requestPermission}>
-                  <Text style={styles.permBtnText}>Grant Permission</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <CameraView style={styles.camera} facing={facing}>
-                {/* Face frame overlay */}
-                <View style={styles.faceOverlay}>
-                  <View style={[styles.corner, styles.cornerTL]} />
-                  <View style={[styles.corner, styles.cornerTR]} />
-                  <View style={[styles.corner, styles.cornerBL]} />
-                  <View style={[styles.corner, styles.cornerBR]} />
-                </View>
-                {/* Flip camera button */}
-                <TouchableOpacity
-                  style={styles.flipBtn}
-                  onPress={() => setFacing(f => f === 'front' ? 'back' : 'front')}
-                >
-                  <Ionicons name="camera-reverse-outline" size={26} color="#fff" />
-                </TouchableOpacity>
-                {/* Scan status badge */}
-                {isScanning && (
-                  <View style={styles.scanningBadge}>
-                    <ActivityIndicator size="small" color="#fff" />
-                    <Text style={styles.scanningText}>Verifying...</Text>
-                  </View>
-                )}
-                {scanResult !== null && !isScanning && (
-                  <View style={[styles.resultOverlay, { backgroundColor: scanResult === 'clear' ? 'rgba(16,185,129,0.85)' : 'rgba(239,68,68,0.85)' }]}>
-                    <Ionicons name={scanResult === 'clear' ? 'checkmark-circle' : 'ban'} size={36} color="#fff" />
-                    <Text style={styles.resultOverlayText}>
-                      {scanResult === 'clear' ? 'ACCESS CLEAR' : 'BLACKLISTED'}
-                    </Text>
-                  </View>
-                )}
-              </CameraView>
-            )}
-          </View>
+          {scanResult !== null && !isScanning && (
+            <View style={[styles.resultBanner, { backgroundColor: scanResult === 'clear' ? `${theme.colors.success}18` : `${theme.colors.error}18` }]}>
+              <Ionicons name={scanResult === 'clear' ? 'checkmark-circle' : 'ban'} size={28} color={scanResult === 'clear' ? theme.colors.success : theme.colors.error} />
+              <Text style={[styles.resultBannerText, { color: scanResult === 'clear' ? theme.colors.success : theme.colors.error }]}>
+                {scanResult === 'clear' ? 'ACCESS CLEAR' : 'BLACKLISTED'}
+              </Text>
+            </View>
+          )}
 
           {/* Selected user chip */}
           {selectedUser ? (
@@ -250,9 +206,9 @@ export default function VerificationLogsScreen() {
           >
             {isScanning
               ? <ActivityIndicator size="small" color="#fff" />
-              : <Ionicons name="scan-circle-outline" size={22} color="#fff" />
+              : <Ionicons name="shield-checkmark-outline" size={22} color="#fff" />
             }
-            <Text style={styles.scanBtnText}>{isScanning ? 'Verifying...' : 'Run Verification'}</Text>
+            <Text style={styles.scanBtnText}>{isScanning ? 'Checking...' : 'Check Status'}</Text>
           </TouchableOpacity>
         </View>
 
@@ -371,38 +327,11 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     backgroundColor: theme.colors.card, borderRadius: 16, overflow: 'hidden',
     borderWidth: 1, borderColor: theme.colors.border, marginBottom: 16,
   },
-  cameraContainer: { height: 280, backgroundColor: '#000' },
-  camera: { flex: 1 },
-  cameraPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  flipBtn: {
-    position: 'absolute', top: 12, right: 12,
-    backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 22,
-    width: 44, height: 44, alignItems: 'center', justifyContent: 'center',
+  resultBanner: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+    paddingVertical: 18,
   },
-  cameraPlaceholderText: { color: 'rgba(255,255,255,0.6)', fontSize: 15, fontWeight: '600' },
-  permBtn: { backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
-  permBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
-
-  // Face overlay corners
-  faceOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  corner: { position: 'absolute', width: 28, height: 28, borderColor: '#fff', opacity: 0.85 },
-  cornerTL: { top: 60, left: '28%', borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 6 },
-  cornerTR: { top: 60, right: '28%', borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 6 },
-  cornerBL: { bottom: 60, left: '28%', borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 6 },
-  cornerBR: { bottom: 60, right: '28%', borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 6 },
-
-  scanningBadge: {
-    position: 'absolute', bottom: 16, alignSelf: 'center',
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 20,
-    paddingHorizontal: 18, paddingVertical: 9,
-  },
-  scanningText: { color: '#fff', fontSize: 13, fontWeight: '700' },
-  resultOverlay: {
-    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-    alignItems: 'center', justifyContent: 'center', gap: 10,
-  },
-  resultOverlayText: { color: '#fff', fontSize: 22, fontWeight: '900', letterSpacing: 1.5 },
+  resultBannerText: { fontSize: 17, fontWeight: '900', letterSpacing: 1 },
 
   selectedUserRow: {
     flexDirection: 'row', alignItems: 'center',

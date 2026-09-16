@@ -6,6 +6,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import type { Operation } from '../../../types';
 import { useGetOperationsQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
@@ -110,10 +112,15 @@ export default function ExportDataScreen() {
     }
     setExporting(true);
     try {
-      await Share.share({
-        title: `operations-export-${activeFilter}.csv`,
-        message: csvContent,
-      });
+      const filename = `operations-export-${activeFilter}.csv`;
+      const fileUri = `${FileSystem.documentDirectory}${filename}`;
+      await FileSystem.writeAsStringAsync(fileUri, csvContent, { encoding: FileSystem.EncodingType.UTF8 });
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(fileUri, { mimeType: 'text/csv', dialogTitle: filename, UTI: 'public.comma-separated-values-text' });
+      } else {
+        await Share.share({ title: filename, message: csvContent });
+      }
     } catch (e: any) {
       if (e.message !== 'The user did not share') {
         Alert.alert('Share failed', e.message);
