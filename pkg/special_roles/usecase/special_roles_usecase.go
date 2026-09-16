@@ -7,7 +7,10 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/ksf-service/config/database"
+	operationsModel "github.com/ksf-service/pkg/operations/model"
 	"github.com/ksf-service/pkg/special_roles/model"
+	userModel "github.com/ksf-service/pkg/users/model"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"gorm.io/gorm"
 )
@@ -57,10 +60,41 @@ func ListSpecialRoleAssignments(operationId uint) ([]model.SpecialRoleAssignment
 	return assignments, nil
 }
 
-func DeleteSpecialRoleAssignment(id uint) error {
+// DeleteSpecialRoleAssignment only allows Admin, or the Gideon actually
+// assigned to the roster entry's own operation, to remove it. Previously any
+// caller who could reach this route (Admin or *any* Gideon, system-wide) could
+// delete any roster row by ID — a Gideon commanding operation A could delete
+// a roster entry belonging to operation B, which they have no relationship to.
+func DeleteSpecialRoleAssignment(id uint, actor userModel.Users) error {
 	db := database.GetDB()
+	var assignment model.SpecialRoleAssignment
+	if err := db.First(&assignment, id).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	if err := authorizeRosterOperationAccess(assignment.OperationID, actor); err != nil {
+		return err
+	}
 	if err := db.Delete(&model.SpecialRoleAssignment{}, id).Error; err != nil {
 		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// authorizeRosterOperationAccess mirrors operations' own
+// authorizeOperationAccess rule (unexported there): only Admin, or the Gideon
+// actually assigned to this specific operation, may act on its roster. An
+// operation with no Gideon assigned yet (GideonId == 0) is Admin-only, not
+// "any Gideon" — same reasoning as the operations package's own check.
+func authorizeRosterOperationAccess(operationId uint, actor userModel.Users) error {
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		return nil
+	}
+	var operation operationsModel.Operations
+	if err := database.GetDB().First(&operation, operationId).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	if operation.GideonId == 0 || operation.GideonId != actor.ID {
+		return fmt.Errorf("only the Gideon assigned to this operation (or an admin) can manage its roster")
 	}
 	return nil
 }

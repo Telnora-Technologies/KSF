@@ -51,7 +51,7 @@ func DeleteSpecialRoleAssignment(w http.ResponseWriter, r *http.Request) {
 	}
 	id, _ := strconv.ParseUint(idStr, 10, 32)
 
-	if err := usecase.DeleteSpecialRoleAssignment(uint(id)); err != nil {
+	if err := usecase.DeleteSpecialRoleAssignment(uint(id), req.GetLoggedInUser(r)); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}

@@ -289,7 +289,11 @@ func GetAllOperationsByGideonById(gideonId uint, operationId uint) (model.Operat
 		return model.Operations{}, exception.HandleDBError(err)
 	}
 	//check the event data if its not passed the current date
-	layout := "2006-01-02 15:04:05.000"
+	// EventDate is stored as a bare "YYYY-MM-DD" string (see SearchOperations'
+	// identical layout) — the previous timestamp-with-milliseconds layout
+	// here never matched real data, so this parse failed for every
+	// operation and every detail view was rejected as "already expired".
+	layout := "2006-01-02"
 
 	parsedTime, err := time.Parse(layout, operations.EventDate)
 	if err != nil {
@@ -297,11 +301,15 @@ func GetAllOperationsByGideonById(gideonId uint, operationId uint) (model.Operat
 		return model.Operations{}, exception.HandleDBError(err)
 	}
 
-	// Get the current time
-	now := time.Now()
+	// Compare by calendar day, not instant: parsedTime (from time.Parse with
+	// no zone) is always UTC midnight, so comparing it against the exact
+	// current instant would mark today's own operation "expired" the moment
+	// any second passed midnight. Build today's UTC midnight the same way.
+	now := time.Now().UTC()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 
-	// Check if the given date is after today
-	if !parsedTime.After(now) {
+	// Check if the given date is today or in the future
+	if parsedTime.Before(today) {
 		log.Println("Event date is already expired", operations.EventDate)
 		return model.Operations{}, fmt.Errorf("event date is already expired")
 	}

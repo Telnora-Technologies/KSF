@@ -424,6 +424,13 @@ func UpdateIncidentStatus(id uint, status string, actor userModel.Users) error {
 	if err.RowsAffected == 0 {
 		return fmt.Errorf("invalid incident id found")
 	}
+	// A Closed incident is a closed record — without this, any authenticated
+	// caller could reopen it by setting a non-closing status (the closing-only
+	// authorization check below never applies to that case) since nothing
+	// checked the incident's current status, only the requested one.
+	if incident.Status == "Closed" {
+		return fmt.Errorf("incident is already closed")
+	}
 
 	// Was scoped to ReportTypeAccessControl only — every other report type
 	// could be closed/resolved by any authenticated caller (this route has
@@ -527,7 +534,12 @@ func AcceptIncident(incidentID uint, actor userModel.Users) (model.Incident, err
 	db := database.GetDB()
 	now := time.Now()
 
-	query := db.Model(&model.Incident{}).Where("id = ? AND assigned_to = 0", incidentID)
+	// status != 'Closed' closes the one gap the assigned_to=0 condition alone
+	// didn't cover: an incident closed directly (e.g. by the reporter's Unit
+	// Head) without ever going through Escalate/Accept still has
+	// assigned_to = 0, so Admin/Gideon's unconditional bypass below could
+	// otherwise "accept" an already-closed record.
+	query := db.Model(&model.Incident{}).Where("id = ? AND assigned_to = 0 AND status != ?", incidentID, "Closed")
 	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) && !userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
 		query = query.Where("escalated_to_qrf = ?", true)
 	}
@@ -549,6 +561,9 @@ func AcceptIncident(incidentID uint, actor userModel.Users) (model.Incident, err
 		if incident.AssignedTo != 0 {
 			return model.Incident{}, fmt.Errorf("incident already claimed by another responder")
 		}
+		if incident.Status == "Closed" {
+			return model.Incident{}, fmt.Errorf("incident is already closed")
+		}
 		return model.Incident{}, fmt.Errorf("incident has not been escalated to QRF")
 	}
 
@@ -565,6 +580,14 @@ func AcceptIncident(incidentID uint, actor userModel.Users) (model.Incident, err
 // it, could mark a different officer's active incident en route/on scene,
 // append notes, or attach media to it.
 func authorizeQRFAssignee(incident model.Incident, actor userModel.Users) error {
+	// A Closed incident is a closed record — this applies even to Admin/Gideon,
+	// since it's a state-validity check, not a who's-allowed-to-act check.
+	// Previously nothing here checked status at all, so en-route/on-scene/
+	// note/media actions could still be posted onto an incident after it was
+	// already resolved.
+	if incident.Status == "Closed" {
+		return fmt.Errorf("incident is already closed")
+	}
 	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
 		return nil
 	}
@@ -633,6 +656,9 @@ func CloseIncident(incidentID uint, resolutionType string, notes string, actionT
 	}
 	if err.RowsAffected == 0 {
 		return model.Incident{}, fmt.Errorf("incident not found")
+	}
+	if incident.Status == "Closed" {
+		return model.Incident{}, fmt.Errorf("incident is already closed")
 	}
 
 	// This was a second, fully-functional close path that bypassed the
@@ -896,6 +922,9 @@ func EscalateIncidentToQRF(incidentID uint, escalatedBy userModel.Users) (model.
 	}
 	if err.RowsAffected == 0 {
 		return model.Incident{}, fmt.Errorf("incident not found")
+	}
+	if incident.Status == "Closed" {
+		return model.Incident{}, fmt.Errorf("incident is already closed")
 	}
 
 	isValidReportType := false

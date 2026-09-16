@@ -466,26 +466,34 @@ func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err
 	user.Password = password
 	photo := user.Photo
 	user.Photo = ""
-	save := db.Save(&user)
-	if save.Error != nil {
-		log.Println("Error saving user:", save.Error)
-		return userModel.Users{}, exception.HandleDBError(save.Error)
-	}
-	var userroles []userModel.UserRoles
-	//save the roles
-	for _, roleID := range role {
-		item := userModel.UserRoles{
-			UserId: user.ID,
-			RoleID: &roleID,
+	// The user row and its user_roles rows must land together: without this
+	// transaction, a failure creating the roles (e.g. a bad role ID) left a
+	// real, loginable, roleless account committed from the user-row insert
+	// alone, while the caller was told the whole operation failed.
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&user).Error; err != nil {
+			log.Println("Error saving user:", err)
+			return err
 		}
-		//push to userroles
-		userroles = append(userroles, item)
-	}
-	//insert the useroles
-	save = db.Create(&userroles)
-	if save.Error != nil {
-		log.Println("Error saving user:", save.Error)
-		return userModel.Users{}, exception.HandleDBError(save.Error)
+		var userroles []userModel.UserRoles
+		for _, roleID := range role {
+			item := userModel.UserRoles{
+				UserId: user.ID,
+				RoleID: &roleID,
+			}
+			userroles = append(userroles, item)
+		}
+		if len(userroles) == 0 {
+			return nil
+		}
+		if err := tx.Create(&userroles).Error; err != nil {
+			log.Println("Error saving user roles:", err)
+			return err
+		}
+		return nil
+	})
+	if txErr != nil {
+		return userModel.Users{}, exception.HandleDBError(txErr)
 	}
 	user.GetRoles()
 	log.Println("User saved successfully:", user.UserName)
