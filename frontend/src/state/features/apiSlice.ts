@@ -110,6 +110,7 @@ import {
   Zone,
   Operation,
   OperationReport,
+  LocationHistoryEntry,
 } from '../../types';
 
 import { logout } from './authSlice';
@@ -2005,6 +2006,15 @@ export const apiSlice = createApi({
       // newly created/removed user.
       providesTags: [{ type: 'Users', id: 'LIST' }],
     }),
+    // Backs the Tracking screen's per-person "History" view — a real,
+    // already-existing backend endpoint (GetUserLocationHistory) that no
+    // screen previously called; the frontend button was a stub Alert
+    // instead of being wired to it.
+    getUserLocationHistory: builder.query<LocationHistoryEntry[], { userId: number; limit?: number }>({
+      query: ({ userId, limit }) => `admin/users/${userId}/location-history${limit ? `?limit=${limit}` : ''}`,
+      transformResponse: (response: { data: LocationHistoryEntry[] }) => response.data || [],
+      providesTags: (result, error, { userId }) => [{ type: 'Users', id: `LOCATION_HISTORY_${userId}` }],
+    }),
     updateUserLocation: builder.mutation<any, { address: string; latitude: number; longitude: number }>({
       query: (location) => ({
         url: 'user/location',
@@ -2175,6 +2185,27 @@ export const apiSlice = createApi({
 
     getIncidents: builder.query<Incident[], void>({
       query: () => 'incident', // Corrected endpoint
+      transformResponse: (response: { data: Incident[] }) => response.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Incident' as const, id })), { type: 'Incident', id: 'LIST' }]
+          : [{ type: 'Incident', id: 'LIST' }],
+    }),
+    // Admin-wide incident export — deliberately NOT the same as getIncidents
+    // above, which is scoped to "assigned to me or unassigned" (correct for
+    // a personal incident feed, wrong for an org-wide export). Backend route
+    // is Admin/Gideon/Monitoring-only.
+    getAllIncidentsForExport: builder.query<Incident[], { status?: string; severity?: string; from?: string; to?: string } | void>({
+      query: (params) => {
+        const p = params || {};
+        const qs = new URLSearchParams();
+        if (p.status) qs.set('status', p.status);
+        if (p.severity) qs.set('severity', p.severity);
+        if (p.from) qs.set('from', p.from);
+        if (p.to) qs.set('to', p.to);
+        const query = qs.toString();
+        return `incident/export${query ? `?${query}` : ''}`;
+      },
       transformResponse: (response: { data: Incident[] }) => response.data || [],
       providesTags: (result) =>
         result
@@ -3554,6 +3585,7 @@ export const {
   useGetIdSlotsQuery,
   useGetIdSlotHistoryQuery,
   useGetUsersLocationsQuery,
+  useGetUserLocationHistoryQuery,
   useUpdateUserLocationMutation,
   useUpdateUserPhotoMutation,
   useUploadWorkforceCsvMutation,
@@ -3580,6 +3612,7 @@ export const {
   // Incidents
   useReportIncidentMutation,
   useGetIncidentsQuery,
+  useGetAllIncidentsForExportQuery,
   useGetRecurringRiskPatternsQuery,
   useGetIncidentsByUserQuery,
   useGetAssignedIncidentsQuery,

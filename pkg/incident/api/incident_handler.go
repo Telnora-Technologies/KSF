@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/ksf-service/pkg/incident/model"
 	"github.com/ksf-service/pkg/incident/usecase"
@@ -368,6 +369,41 @@ func ReassignIncident(w http.ResponseWriter, r *http.Request) {
 // GetRecurringRiskPatterns returns rising-incident zones and repeat
 // person/vehicle subjects computed from real incident history — the
 // pattern-detection view M&E/Admin use for risk assessment.
+// GetAllIncidentsForExport backs the Admin-wide Export Incidents screen.
+// Unlike GetUserIncidents (self/unassigned-scoped), this returns the full
+// authorized dataset — access is gated by the route's
+// AuthMiddlewareAdminOrGideonOrMonitoring, not a per-row owner filter.
+func GetAllIncidentsForExport(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	status := query.Get("status")
+	severity := query.Get("severity")
+
+	var from, to *time.Time
+	if fromStr := query.Get("from"); fromStr != "" {
+		t, err := time.Parse("2006-01-02", fromStr)
+		if err != nil {
+			req.SendSuccessResponse(w, false, nil, "Invalid from date; use format YYYY-MM-DD", http.StatusBadRequest)
+			return
+		}
+		from = &t
+	}
+	if toStr := query.Get("to"); toStr != "" {
+		t, err := time.Parse("2006-01-02", toStr)
+		if err != nil {
+			req.SendSuccessResponse(w, false, nil, "Invalid to date; use format YYYY-MM-DD", http.StatusBadRequest)
+			return
+		}
+		to = &t
+	}
+
+	incidents, err := usecase.GetAllIncidentsForExport(status, severity, from, to)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, incidents, "Incidents retrieved", http.StatusOK)
+}
+
 func GetRecurringRiskPatterns(w http.ResponseWriter, r *http.Request) {
 	report, err := usecase.GetRecurringRiskPatterns()
 	if err != nil {

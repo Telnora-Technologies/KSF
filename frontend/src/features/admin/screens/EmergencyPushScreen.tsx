@@ -52,7 +52,10 @@ const EmergencyPushScreen = () => {
 
     try {
       await createBroadcast(payload).unwrap();
-      Alert.alert('SUCCESS', 'Emergency alert has been sent to all units.', [
+      // In-app notification records were created for every recipient — this
+      // system has no APNs/FCM device push, so "sent to devices" would
+      // overclaim what actually happened.
+      Alert.alert('SUCCESS', 'Emergency alert created and notifications recorded for all units.', [
         { text: 'OK', onPress: () => router.back() },
       ]);
       setMessage('');

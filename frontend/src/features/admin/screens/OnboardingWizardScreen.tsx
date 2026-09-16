@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -61,6 +61,14 @@ const OnboardingWizardScreen = () => {
   const [selectedExistingId, setSelectedExistingId] = useState<number | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
 
+  // Location-specific: which level of COUNTRY -> STATE -> CITY ->
+  // OPERATIONAL_REGION the admin is creating, and (when that level needs one)
+  // which existing location of the correct parent type to attach it under.
+  // Defaults to OPERATIONAL_REGION to match the wizard's original behavior
+  // for orgs that already have the upper hierarchy in place.
+  const [newLocationType, setNewLocationType] = useState<'COUNTRY' | 'STATE' | 'CITY' | 'OPERATIONAL_REGION'>('OPERATIONAL_REGION');
+  const [selectedParentId, setSelectedParentId] = useState<number | null>(null);
+
   const { data: organizations = [], isLoading: loadingOrgs, refetch: refetchOrgs } = useGetOrganizationsQuery();
   const [createOrganization, { isLoading: creatingOrg }] = useCreateOrganizationMutation();
 
@@ -80,7 +88,24 @@ const OnboardingWizardScreen = () => {
     setCreatingNew(false);
     setSelectedExistingId(null);
     setSelectedUserId(null);
+    setNewLocationType('OPERATIONAL_REGION');
+    setSelectedParentId(null);
   };
+
+  // Mirrors the backend's own hierarchy rule (validateLocationHierarchy) so
+  // the wizard can require the right parent before ever submitting, instead
+  // of discovering the requirement only after a rejected API call.
+  const PARENT_TYPE: Record<typeof newLocationType, 'COUNTRY' | 'STATE' | 'CITY' | null> = {
+    COUNTRY: null,
+    STATE: 'COUNTRY',
+    CITY: 'STATE',
+    OPERATIONAL_REGION: 'CITY',
+  };
+  const requiredParentType = PARENT_TYPE[newLocationType];
+  const eligibleParents = useMemo(
+    () => (requiredParentType ? locations.filter(l => l.type === requiredParentType) : []),
+    [locations, requiredParentType]
+  );
 
   const goToStep = (index: number) => {
     resetStepForm();
@@ -134,8 +159,26 @@ const OnboardingWizardScreen = () => {
   const handleLocationNext = async () => {
     if (creatingNew || locations.length === 0) {
       if (!newName.trim() || !newCode.trim()) return Alert.alert('Required', 'Location name and code are required.');
+      // Mirrors the backend's validateLocationHierarchy rule client-side, so
+      // a missing parent is caught before submitting rather than after a
+      // rejected API call — the backend still re-validates this itself
+      // regardless (see CreateLocation's own hierarchy check), this is only
+      // a UX improvement, not a replacement for that server-side rule.
+      if (requiredParentType && !selectedParentId) {
+        return Alert.alert(
+          'Parent Required',
+          eligibleParents.length === 0
+            ? `No ${requiredParentType} exists yet. Change "Level" above to ${requiredParentType} and create that first, then come back to create a ${newLocationType}.`
+            : `Select the ${requiredParentType} this ${newLocationType} belongs under.`
+        );
+      }
       try {
-        const result = await createRegion({ name: newName.trim(), expression: newCode.trim().toUpperCase(), type: 'OPERATIONAL_REGION' }).unwrap();
+        const result = await createRegion({
+          name: newName.trim(),
+          expression: newCode.trim().toUpperCase(),
+          type: newLocationType,
+          ...(selectedParentId ? { parent_id: selectedParentId } : {}),
+        }).unwrap();
         setLocationId(result.id);
         setLocationLabel(`${result.name} (${result.expression})`);
         goToStep(3);
@@ -166,7 +209,8 @@ const OnboardingWizardScreen = () => {
   const renderPickOrCreate = (
     existing: { id: number; name: string; expression?: string; code?: string }[],
     loading: boolean,
-    placeholder: string
+    placeholder: string,
+    renderExtraFields?: () => React.ReactNode
   ) => (
     <>
       {existing.length > 0 && !creatingNew && (
@@ -189,11 +233,54 @@ const OnboardingWizardScreen = () => {
               <Text style={styles.linkText}>← Pick an existing one instead</Text>
             </TouchableOpacity>
           )}
+          {renderExtraFields?.()}
           <TextInput style={styles.input} value={newName} onChangeText={setNewName} placeholder="Name" placeholderTextColor={theme.colors.textSecondary} />
           <TextInput style={styles.input} value={newCode} onChangeText={setNewCode} placeholder="Code (e.g. SEC, LAG)" placeholderTextColor={theme.colors.textSecondary} autoCapitalize="characters" />
         </>
       )}
       {loading && <ActivityIndicator color={theme.colors.primary} />}
+    </>
+  );
+
+  // Step 3 only: which hierarchy level to create, and (when that level needs
+  // a parent) which existing location of the right type to attach it to.
+  // This is what actually fixes Step 3 — the wizard previously always sent
+  // type: 'OPERATIONAL_REGION' with no parent_id, which the backend's
+  // hierarchy validation unconditionally rejects.
+  const renderLocationTypeFields = () => (
+    <>
+      <Text style={styles.label}>Level</Text>
+      <View style={styles.pickerBox}>
+        <Picker
+          selectedValue={newLocationType}
+          onValueChange={(v) => { setNewLocationType(v); setSelectedParentId(null); }}
+          mode="dropdown"
+        >
+          <Picker.Item label="Country" value="COUNTRY" />
+          <Picker.Item label="State / Province" value="STATE" />
+          <Picker.Item label="City" value="CITY" />
+          <Picker.Item label="Operational Region" value="OPERATIONAL_REGION" />
+        </Picker>
+      </View>
+      {requiredParentType && (
+        eligibleParents.length > 0 ? (
+          <>
+            <Text style={styles.label}>Parent {requiredParentType}</Text>
+            <View style={styles.pickerBox}>
+              <Picker selectedValue={selectedParentId} onValueChange={setSelectedParentId} mode="dropdown">
+                <Picker.Item label={`-- Select ${requiredParentType} --`} value={null} />
+                {eligibleParents.map(p => (
+                  <Picker.Item key={p.id} label={`${p.name} (${p.expression})`} value={p.id} />
+                ))}
+              </Picker>
+            </View>
+          </>
+        ) : (
+          <Text style={styles.warningText}>
+            No {requiredParentType} exists yet. Change "Level" above to {requiredParentType} and create that first — then come back and create this {newLocationType.replace('_', ' ').toLowerCase()}.
+          </Text>
+        )
+      )}
     </>
   );
 
@@ -215,7 +302,7 @@ const OnboardingWizardScreen = () => {
 
           {step === 'Organization' && renderPickOrCreate(organizations, loadingOrgs, '-- Select Organization --')}
           {step === 'Department' && renderPickOrCreate(departmentsInOrg, loadingDepts, '-- Select Department --')}
-          {step === 'Location' && renderPickOrCreate(locations, loadingLocations, '-- Select Location --')}
+          {step === 'Location' && renderPickOrCreate(locations, loadingLocations, '-- Select Location --', renderLocationTypeFields)}
 
           {step === 'Workforce' && (
             <>
@@ -281,6 +368,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   label: { fontSize: 13, fontWeight: '800', color: theme.colors.text, marginBottom: 8, textTransform: 'uppercase' },
   summaryText: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 6 },
   linkText: { color: theme.colors.primary, fontWeight: '700', marginBottom: 16 },
+  warningText: { color: theme.colors.warning || '#F59E0B', fontSize: 13, marginBottom: 16, lineHeight: 18 },
   input: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 12, fontSize: 15, color: theme.colors.text },
   pickerBox: { backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 8, overflow: 'hidden' },
   footer: { flexDirection: 'row', gap: 12, padding: 20 },

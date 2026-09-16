@@ -21,15 +21,25 @@ const (
 	SPECIAL_ROLE_LOGISTICS  SpecialRole = "logistics"
 )
 
-// SpecialRoleAssignment assigns a user to a specialist role (QRF, Medical, K9, etc.) for an operation
+// SpecialRoleAssignment assigns a user to a specialist role (QRF, Medical, K9, etc.) for an operation.
+// The (user_id, operation_id, role) unique index is the real duplicate guard —
+// the same person can't be recorded twice for the same role on the same
+// operation, but can hold different roles on one operation or the same role
+// across different operations. Deliberately has no timing/status check on
+// Operation: pre-assigning personnel to a future operation is intentional
+// and allowed, not a bug to fix.
 type SpecialRoleAssignment struct {
 	ID           uint                        `gorm:"primaryKey" json:"id"`
 	CreatedAt    time.Time                   `json:"created_at"`
 	UpdatedAt    time.Time                   `json:"updated_at"`
-	Role         SpecialRole                 `gorm:"not null" json:"role"`
-	UserID       uint                        `gorm:"not null" json:"user_id"`
+	// SpecialRole is a defined Go type (not a plain string), so GORM doesn't
+	// apply its usual default varchar(255) mapping and instead generates a
+	// TEXT column — which MySQL refuses to use in a key/index without an
+	// explicit prefix length. size:50 gives it a real, indexable column type.
+	Role         SpecialRole                 `gorm:"not null;size:50;uniqueIndex:idx_user_op_role" json:"role"`
+	UserID       uint                        `gorm:"not null;uniqueIndex:idx_user_op_role" json:"user_id"`
 	User         *userModel.Users            `gorm:"foreignKey:UserID" json:"user,omitempty"`
-	OperationID  uint                        `gorm:"not null" json:"operation_id"`
+	OperationID  uint                        `gorm:"not null;uniqueIndex:idx_user_op_role" json:"operation_id"`
 	Operation    *operationsModel.Operations `gorm:"foreignKey:OperationID" json:"operation,omitempty"`
 	AssignedByID uint                        `gorm:"not null" json:"assigned_by_id"`
 	AssignedBy   *userModel.Users            `gorm:"foreignKey:AssignedByID" json:"assigned_by,omitempty"`

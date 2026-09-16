@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import type { Incident } from '../../../types';
-import { useGetIncidentsQuery } from '../../../state/features/apiSlice';
+import { useGetAllIncidentsForExportQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 import { toCSV } from '../../../utils/csv';
@@ -50,7 +50,9 @@ export default function ExportIncidentsScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { data: incidents = [], isLoading: loading } = useGetIncidentsQuery();
+  // Admin-wide export (every incident this admin is authorized to see),
+  // not the "assigned to me or unassigned" feed used elsewhere in the app.
+  const { data: incidents = [], isLoading: loading } = useGetAllIncidentsForExportQuery();
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [exporting, setExporting] = useState(false);
   const [copied, setCopied] = useState(false);

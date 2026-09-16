@@ -176,7 +176,10 @@ const AdminHubScreen = () => {
 
         try {
             await createBroadcast(payload).unwrap();
-            Alert.alert("Success", "Broadcast has been sent successfully.");
+            // In-app notification records were created for recipients — this
+            // system has no APNs/FCM device push, so "sent"/"delivered" would
+            // overclaim what actually happened.
+            Alert.alert("Success", "Broadcast created and notifications recorded for recipients.");
             setTitle('');
             setMessage('');
             setRecordedUri(null);

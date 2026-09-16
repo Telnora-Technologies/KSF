@@ -324,6 +324,36 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 	return incidents, nil
 }
 
+// GetAllIncidentsForExport returns every incident in the system, optionally
+// narrowed by status/severity/date-range — for Admin-wide reporting (the
+// Export Incidents screen), not the "my incidents" feed GetIncidents backs.
+// GetIncidents' `assigned_to = caller OR assigned_to = 0` filter is correct
+// for "what's in my queue" but wrong for an admin-wide export: it silently
+// drops every incident assigned to someone else, understating the real
+// dataset. This has no such filter — authorization (who may call it at all)
+// is enforced by the route's AuthMiddlewareAdminOrGideonOrMonitoring, not by
+// scoping rows to the caller, since an org-wide export is the whole point.
+func GetAllIncidentsForExport(status, severity string, from, to *time.Time) ([]model.Incident, error) {
+	db := database.GetDB().Model(&model.Incident{})
+	if status != "" {
+		db = db.Where("status = ?", status)
+	}
+	if severity != "" {
+		db = db.Where("severity = ?", severity)
+	}
+	if from != nil {
+		db = db.Where("created_at >= ?", from)
+	}
+	if to != nil {
+		db = db.Where("created_at <= ?", to)
+	}
+	var incidents []model.Incident
+	if err := db.Preload(clause.Associations).Order("created_at DESC").Find(&incidents).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return incidents, nil
+}
+
 // GetIncidentsByUserID returns incidents created by a specific user id.
 // Had no ownership check at all — any authenticated user could read any
 // other user's incident reports by iterating IDs. AuthorizeActingOnUser's

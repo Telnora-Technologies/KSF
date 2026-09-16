@@ -43,6 +43,17 @@ export interface UserLocation {
   updated_at: string;
 }
 
+// One past location ping, backing the Tracking screen's per-person History
+// view — distinct from UserLocation, which only ever holds the latest ping.
+export interface LocationHistoryEntry {
+  id: number;
+  created_at: string;
+  user_id: number;
+  longitude: number;
+  latitude: number;
+  address: string;
+}
+
 
 export interface Notification {
   id: string;

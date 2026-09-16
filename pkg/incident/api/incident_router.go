@@ -49,4 +49,7 @@ func Router(router *mux.Router) {
 	riskRoute := router.PathPrefix("/api/v1/incident").Subrouter()
 	riskRoute.Use(req.AuthMiddlewareAdminOrGideonOrMonitoring)
 	riskRoute.HandleFunc("/risk-patterns", GetRecurringRiskPatterns).Methods("GET")
+	// Admin-wide export — same tier as risk-patterns, deliberately distinct
+	// from the self/unassigned-scoped "" GET above (GetUserIncidents).
+	riskRoute.HandleFunc("/export", GetAllIncidentsForExport).Methods("GET")
 }

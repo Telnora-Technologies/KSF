@@ -38,15 +38,22 @@ func CreateBroadCast(w http.ResponseWriter, r *http.Request) {
 
 	item := req.GetRequestQueryItem(r, "unit_id")
 
+	// BroadCastMessage now creates the broadcast row, its targets, and every
+	// recipient's notification row inside one transaction — an error here
+	// means none of it was committed, so "Broadcast created" below only ever
+	// fires when notifications were genuinely recorded too. This is still an
+	// in-app notification record, not a confirmed device push (no APNs/FCM
+	// delivery exists in this system), so the message says "created", never
+	// "sent"/"delivered to devices".
 	intID, err := strconv.Atoi(item)
 	if err != nil {
 		log.Println("============= no unit id was passed ===========")
 		bd, err := usecase.BroadCastMessage(Broadcast, user)
 		if err != nil {
-			req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+			req.SendSuccessResponse(w, false, nil, "Broadcast failed: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
-		req.SendSuccessResponse(w, true, bd, "Broadcast created", 201)
+		req.SendSuccessResponse(w, true, bd, "Broadcast created and notifications recorded", 201)
 		return
 	}
 	Broadcast.UnitId = uint(intID)
@@ -54,10 +61,10 @@ func CreateBroadCast(w http.ResponseWriter, r *http.Request) {
 	bd, err := usecase.BroadCastMessage(Broadcast, user)
 
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		req.SendSuccessResponse(w, false, nil, "Broadcast failed: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	req.SendSuccessResponse(w, true, bd, "Broadcast created", 201)
+	req.SendSuccessResponse(w, true, bd, "Broadcast created and notifications recorded", 201)
 }
 
 func GetUserBroadCasts(w http.ResponseWriter, r *http.Request) {

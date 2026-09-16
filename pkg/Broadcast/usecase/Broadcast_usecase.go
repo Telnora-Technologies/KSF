@@ -15,6 +15,7 @@ import (
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -269,9 +270,46 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 	// Preserve targets separately — GORM would otherwise try to save them before item.ID exists
 	targets := item.Targets
 	item.Targets = nil
-	if err := db.Save(&item).Error; err != nil {
-		return model.Broadcast{}, exception.HandleDBError(err)
+
+	// The broadcast row, its target rows, and the notification rows for every
+	// resolved recipient are now one transaction: if notification creation
+	// fails, the broadcast and its targets are rolled back too, instead of
+	// leaving a "successful" broadcast in the database with nobody actually
+	// notified. This closes the gap where BroadCastMessage always returned
+	// success regardless of whether CreateNotificationsBulk's error was ever
+	// checked (it wasn't) — a delivery failure now fails the whole call.
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&item).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+
+		if len(targets) > 0 {
+			for i := range targets {
+				targets[i].ID = 0
+				targets[i].BroadcastId = item.ID
+			}
+			if err := tx.Create(&targets).Error; err != nil {
+				return exception.HandleDBError(err)
+			}
+			item.Targets = targets
+		}
+
+		recipientIds := resolveRecipientUserIds(item)
+		broadcastId := item.ID
+		if err := notificationsUsecase.CreateNotificationsBulkTx(tx, recipientIds, notificationsModel.NotifBroadcast, item.Title, item.Message, "broadcast", &broadcastId); err != nil {
+			log.Printf("broadcast %q: notification creation failed, rolling back: %v", item.Title, err)
+			return fmt.Errorf("broadcast could not be delivered: %w", err)
+		}
+
+		return nil
+	})
+	if err != nil {
+		return model.Broadcast{}, err
 	}
+
+	// Audit-logged only after the transaction actually commits — a rolled-back
+	// attempt never happened as far as the record is concerned.
+	userrepo.UpdateAuditLog(user, "broadcast", "admin created a broadcast message: "+item.Title)
 
 	if pendingAudio != "" {
 		broadcastID := item.ID
@@ -303,23 +341,6 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 			}
 		}()
 	}
-
-	if len(targets) > 0 {
-		for i := range targets {
-			targets[i].ID = 0
-			targets[i].BroadcastId = item.ID
-		}
-		if err := db.Create(&targets).Error; err != nil {
-			return model.Broadcast{}, exception.HandleDBError(err)
-		}
-		item.Targets = targets
-	}
-
-	userrepo.UpdateAuditLog(user, "broadcast", "admin created a broadcast message: "+item.Title)
-
-	recipientIds := resolveRecipientUserIds(item)
-	broadcastId := item.ID
-	notificationsUsecase.CreateNotificationsBulk(recipientIds, notificationsModel.NotifBroadcast, item.Title, item.Message, "broadcast", &broadcastId)
 
 	return item, nil
 }

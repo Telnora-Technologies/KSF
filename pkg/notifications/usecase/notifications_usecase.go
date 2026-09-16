@@ -6,6 +6,7 @@ import (
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/notifications/model"
 	"github.com/ksf-service/utils/exception"
+	"gorm.io/gorm"
 )
 
 // CreateNotification creates a single notification for one user.
@@ -27,6 +28,15 @@ func CreateNotification(userId uint, nType model.NotificationType, title, body, 
 // CreateNotificationsBulk creates the same notification for many users at once
 // (e.g. every recipient of a broadcast).
 func CreateNotificationsBulk(userIds []uint, nType model.NotificationType, title, body, refType string, refId *uint) error {
+	return CreateNotificationsBulkTx(database.GetDB(), userIds, nType, title, body, refType, refId)
+}
+
+// CreateNotificationsBulkTx is CreateNotificationsBulk against a caller-supplied
+// *gorm.DB instead of a fresh database.GetDB() handle — pass a transaction
+// here (as BroadCastMessage does) so a failure to create the notification
+// rows rolls back everything else written in the same transaction, instead
+// of leaving a Broadcast row committed with no notifications behind it.
+func CreateNotificationsBulkTx(tx *gorm.DB, userIds []uint, nType model.NotificationType, title, body, refType string, refId *uint) error {
 	if len(userIds) == 0 {
 		return nil
 	}
@@ -41,7 +51,7 @@ func CreateNotificationsBulk(userIds []uint, nType model.NotificationType, title
 			ReferenceId:   refId,
 		})
 	}
-	if err := database.GetDB().Create(&notifications).Error; err != nil {
+	if err := tx.Create(&notifications).Error; err != nil {
 		return exception.HandleDBError(err)
 	}
 	return nil
