@@ -435,13 +435,25 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 	db := database.GetDB()
 	var incidents []model.Incident
 
+	// Admin and Monitoring/M&E see every incident system-wide, unfiltered —
+	// unlike every other role, neither is tied to a single operation:
+	// Admin has org-wide authority by design, and M&E's whole job is
+	// cross-operation performance/quality evaluation, which requires seeing
+	// completed and in-progress reports from every operation, not just one.
+	if userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(user, userModel.ROLE_MONITORING) {
+		if err := db.Preload(clause.Associations).Find(&incidents).Error; err != nil {
+			return nil, exception.HandleDBError(err)
+		}
+		return incidents, nil
+	}
+
 	// A Gideon commands one operation (or a small few) at a time and needs
 	// oversight of everything happening on it, not just reports personally
 	// assigned to them — the general "assigned to me or unassigned" feed
 	// below understated their own command dashboard. Plus anything actually
 	// assigned to them directly, in case it hasn't been linked to an
 	// operation yet.
-	if userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) && !userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) {
+	if userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) {
 		opIds, err := gideonOperationIds(user)
 		if err != nil {
 			return nil, err

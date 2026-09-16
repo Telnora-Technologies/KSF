@@ -58,9 +58,10 @@ func Router(router *mux.Router) {
 
 	// Escalated (critical-severity) incidents — previously sat on baseRoute
 	// with no role restriction at all, so any authenticated user of any role
-	// could see every critical incident system-wide. Admin/Gideon only now;
-	// the usecase further scopes a Gideon's view to their own operation(s).
+	// could see every critical incident system-wide. Admin/Gideon/M&E only
+	// now; the usecase further scopes a Gideon's view to their own
+	// operation(s), while Admin/M&E see every critical incident system-wide.
 	escalationRoute := router.PathPrefix("/api/v1/incident").Subrouter()
-	escalationRoute.Use(req.AuthMiddlewareAdminOrGideon)
+	escalationRoute.Use(req.AuthMiddlewareAdminOrGideonOrMonitoring)
 	escalationRoute.HandleFunc("/escalations", GetEscalations).Methods("GET")
 }
