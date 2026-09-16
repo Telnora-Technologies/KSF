@@ -339,6 +339,60 @@ func ArchiveOperation(operationId uint) (model.Operations, error) {
 	return operation, nil
 }
 
+// CompleteExpiredOperations transitions every still-`active` operation whose
+// EventDate has fully passed to `completed`. Nothing previously moved an
+// operation out of `active` on its own — Admin had to remember to Archive it
+// manually, and `completed`/`cancelled` had no code path setting them at all.
+// Runs periodically from the in-process scheduler (cmd/scheduler.go), the
+// same ticker pattern already used for shift reminders — no separate cron
+// infrastructure exists in this codebase.
+//
+// EventDate is a bare "YYYY-MM-DD" string (see SearchOperations' identical
+// handling), so a plain string comparison against today's date is safe and
+// avoids the timestamp-format mismatch that broke a similar comparison in
+// GetAllOperationsByGideonById. "Passed" means strictly before today — an
+// operation happening today is still active, matching the boundary already
+// used for the "is this operation expired" check on the Gideon detail view.
+// Only `active` operations are touched: an operation already `archived` or
+// `cancelled` must not be silently overwritten back to `completed`.
+func CompleteExpiredOperations() ([]model.Operations, error) {
+	db := database.GetDB()
+	today := time.Now().UTC().Format("2006-01-02")
+
+	var operations []model.Operations
+	if err := db.Preload(clause.Associations).
+		Where("status = ? AND event_date < ?", model.OperationStatusActive, today).
+		Find(&operations).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	if len(operations) == 0 {
+		return nil, nil
+	}
+
+	ids := make([]uint, len(operations))
+	for i, op := range operations {
+		ids[i] = op.ID
+	}
+	if err := db.Model(&model.Operations{}).
+		Where("id IN ?", ids).
+		Update("status", model.OperationStatusCompleted).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+
+	for _, operation := range operations {
+		if operation.Creator != nil {
+			userrepo.UpdateAuditLog(*operation.Creator, "operation",
+				"system marked operation completed (event date passed): "+operation.Name)
+		}
+		if operation.GideonId != 0 {
+			opId := operation.ID
+			notificationsUsecase.CreateNotification(operation.GideonId, notificationsModel.NotifOperationalUpdate,
+				"Operation completed", "Operation \""+operation.Name+"\" has been marked completed — its event date has passed.", "operation", &opId)
+		}
+	}
+	return operations, nil
+}
+
 // SearchOperations filters operations by any combination of name, venue, status,
 // event-date range, and operational zone — only applied filters are used —
 // then returns the requested page plus the total count of matching rows.

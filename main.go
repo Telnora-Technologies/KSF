@@ -31,6 +31,8 @@ func main() {
 	cmd.RegisterServices(router)
 	//start the in-process shift-reminder notification scheduler
 	cmd.StartShiftReminderScheduler()
+	//start the in-process operation-completion scheduler
+	cmd.StartOperationCompletionScheduler()
 	//start application
 	numWorkers := runtime.NumCPU()
 	environment := os.Getenv("ENVIRONMENT")
