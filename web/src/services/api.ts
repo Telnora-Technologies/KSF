@@ -142,6 +142,19 @@ export interface ApiOperation {
   event_summary?: Record<string, unknown>;
 }
 
+export interface ApiSpecialRoleAssignment {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  role: string;
+  user_id: number;
+  user?: { id: number; firstname?: string; lastname?: string; user_name?: string };
+  operation_id: number;
+  assigned_by_id: number;
+  assigned_by?: { id: number; firstname?: string; lastname?: string };
+  is_lead: boolean;
+}
+
 export interface ApiZone {
   id: number;
   created_at: string;
@@ -1215,6 +1228,43 @@ class ApiClient {
     return this.request(`/gideon/operations/${operationId}/incidents${queryString ? `?${queryString}` : ''}`);
   }
 
+  // --- Operation Roster / Special Role Assignments ---
+  async getSpecialRoleAssignments(operationId: number): Promise<{ success: boolean; data: ApiSpecialRoleAssignment[] }> {
+    return this.request(`/special-roles/assignments?operation_id=${operationId}`);
+  }
+
+  async createSpecialRoleAssignment(data: {
+    role: string;
+    user_id: number;
+    operation_id: number;
+  }): Promise<{ success: boolean; data: ApiSpecialRoleAssignment; message: string }> {
+    return this.request('/special-roles/assignments', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteSpecialRoleAssignment(id: number): Promise<{ success: boolean; message: string }> {
+    return this.request(`/special-roles/assignments/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // Designates a roster entry as the team lead for its role on its
+  // operation. A different person can hold this on the next operation —
+  // it is unrelated to, and does not replace, the permanent Unit Head.
+  async setRosterLead(id: number): Promise<{ success: boolean; data: ApiSpecialRoleAssignment; message: string }> {
+    return this.request(`/special-roles/assignments/${id}/lead`, {
+      method: 'PATCH',
+    });
+  }
+
+  async unsetRosterLead(id: number): Promise<{ success: boolean; message: string }> {
+    return this.request(`/special-roles/assignments/${id}/lead`, {
+      method: 'DELETE',
+    });
+  }
+
   // --- User Profile ---
   async getUserProfile(): Promise<{ success: boolean; data: ApiUser }> {
     return this.request('/user');
@@ -1721,6 +1771,15 @@ export const operationsApi = {
   deleteOperation: (operationId: number) => apiClient.deleteOperation(operationId),
   getOperationIncidents: (operationId: number, params?: Parameters<ApiClient['getOperationIncidents']>[1]) =>
     apiClient.getOperationIncidents(operationId, params),
+};
+
+export const specialRolesApi = {
+  getAssignments: (operationId: number) => apiClient.getSpecialRoleAssignments(operationId),
+  createAssignment: (data: Parameters<ApiClient['createSpecialRoleAssignment']>[0]) =>
+    apiClient.createSpecialRoleAssignment(data),
+  deleteAssignment: (id: number) => apiClient.deleteSpecialRoleAssignment(id),
+  setLead: (id: number) => apiClient.setRosterLead(id),
+  unsetLead: (id: number) => apiClient.unsetRosterLead(id),
 };
 
 export const userApi = {

@@ -984,9 +984,6 @@ const UnitManagement: React.FC = () => {
            <h2 className="text-xl font-bold text-gray-900">Organizational Hierarchy</h2>
            <p className="text-sm text-gray-500">Manage units, sub-units, and view personnel distribution</p>
         </div>
-        <Button className="bg-gray-500 text-white hover:bg-gray-900" onClick={() => openModal('createUnit')}>
-          <Plus className="w-4 h-4 mr-2" /> New Unit
-        </Button>
       </div>
 
       <div className="space-y-4">

@@ -13,17 +13,46 @@ import {
   Search,
   Shield,
   CheckCircle,
-  Clock
+  Clock,
+  ClipboardList,
+  Star,
+  Trash2,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import {
   adminApi,
   operationsApi,
+  specialRolesApi,
   ApiZone,
   ApiIncident,
+  ApiUser,
+  ApiSpecialRoleAssignment,
 } from '../../services/api';
 import { exportToCsv } from '../../utils/exportCsv';
+
+// Roster role options — mirrors the mobile app's ROLE_LABELS so the same
+// role names are used consistently across both clients.
+const ROSTER_ROLE_LABELS: Record<string, string> = {
+  monitoring_evaluation: 'M&E',
+  surveillance: 'Surveillance',
+  access_control: 'Access Control',
+  traffic_unit: 'Traffic Unit',
+  crowd_control: 'Crowd Control',
+  quick_response: 'Quick Response (QRF)',
+  transport_lead: 'Transport Lead',
+  transport_dispatcher: 'Transport Dispatcher',
+  transport_coordinator: 'Transport Coordinator',
+  transport_conductor: 'Transport Conductor',
+  qrf: 'QRF (Specialist)',
+  medical: 'Medical',
+  k9: 'K9 Unit',
+  vip_detail: 'VIP Detail',
+  intel: 'Intelligence',
+  crowd: 'Crowd Control (Specialist)',
+  comms: 'Comms Officer',
+  logistics: 'Logistics',
+};
 
 // Helper to format date
 const formatDate = (dateString: string) => {
@@ -69,6 +98,19 @@ const LiveOperations: React.FC = () => {
   const [newOperationVenue, setNewOperationVenue] = useState('');
   const [newOperationDate, setNewOperationDate] = useState('');
   const [selectedZoneId, setSelectedZoneId] = useState<number | null>(null);
+
+  // Modal State: Roster / Team Lead
+  const [isRosterModalOpen, setIsRosterModalOpen] = useState(false);
+  const [rosterOperationId, setRosterOperationId] = useState<number | null>(null);
+  const [rosterOperationTitle, setRosterOperationTitle] = useState('');
+  const [rosterEntries, setRosterEntries] = useState<ApiSpecialRoleAssignment[]>([]);
+  const [loadingRoster, setLoadingRoster] = useState(false);
+  const [allUsers, setAllUsers] = useState<ApiUser[]>([]);
+  const [newRosterRole, setNewRosterRole] = useState('');
+  const [newRosterUserId, setNewRosterUserId] = useState<number | null>(null);
+  const [isAddingRoster, setIsAddingRoster] = useState(false);
+  const [togglingLeadId, setTogglingLeadId] = useState<number | null>(null);
+  const [removingRosterId, setRemovingRosterId] = useState<number | null>(null);
 
   // Mock Data (Static)
   const systemStatus = [
@@ -179,6 +221,86 @@ const LiveOperations: React.FC = () => {
       setSelectedOperationReports([]);
     } finally {
       setLoadingOperationReports(false);
+    }
+  };
+
+  const handleOpenRoster = async (operationId: number, title: string) => {
+    setRosterOperationId(operationId);
+    setRosterOperationTitle(title);
+    setIsRosterModalOpen(true);
+    setNewRosterRole('');
+    setNewRosterUserId(null);
+    setLoadingRoster(true);
+    try {
+      const [rosterRes, usersRes] = await Promise.all([
+        specialRolesApi.getAssignments(operationId),
+        allUsers.length > 0 ? Promise.resolve({ success: true, data: allUsers }) : adminApi.getAllUsers(),
+      ]);
+      setRosterEntries(rosterRes.success && Array.isArray(rosterRes.data) ? rosterRes.data : []);
+      if (usersRes.success && Array.isArray(usersRes.data)) setAllUsers(usersRes.data);
+    } catch (error) {
+      console.error('Failed to fetch roster:', error);
+      setRosterEntries([]);
+    } finally {
+      setLoadingRoster(false);
+    }
+  };
+
+  const refreshRoster = async () => {
+    if (!rosterOperationId) return;
+    const res = await specialRolesApi.getAssignments(rosterOperationId);
+    setRosterEntries(res.success && Array.isArray(res.data) ? res.data : []);
+  };
+
+  const handleAddRosterEntry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rosterOperationId || !newRosterRole || !newRosterUserId) return;
+    setIsAddingRoster(true);
+    try {
+      await specialRolesApi.createAssignment({
+        role: newRosterRole,
+        user_id: newRosterUserId,
+        operation_id: rosterOperationId,
+      });
+      setNewRosterRole('');
+      setNewRosterUserId(null);
+      await refreshRoster();
+    } catch (error: any) {
+      alert(`Failed to add to roster: ${error.message}`);
+    } finally {
+      setIsAddingRoster(false);
+    }
+  };
+
+  const handleRemoveRosterEntry = async (id: number) => {
+    if (!window.confirm('Remove this person from the roster?')) return;
+    setRemovingRosterId(id);
+    try {
+      await specialRolesApi.deleteAssignment(id);
+      await refreshRoster();
+    } catch (error: any) {
+      alert(`Failed to remove roster entry: ${error.message}`);
+    } finally {
+      setRemovingRosterId(null);
+    }
+  };
+
+  // Toggles whether this entry is the team lead for its role on this
+  // operation — separate from, and unrelated to, the permanent Unit Head.
+  // A different person can hold this on the next operation.
+  const handleToggleLead = async (entry: ApiSpecialRoleAssignment) => {
+    setTogglingLeadId(entry.id);
+    try {
+      if (entry.is_lead) {
+        await specialRolesApi.unsetLead(entry.id);
+      } else {
+        await specialRolesApi.setLead(entry.id);
+      }
+      await refreshRoster();
+    } catch (error: any) {
+      alert(`Failed to update team lead: ${error.message}`);
+    } finally {
+      setTogglingLeadId(null);
     }
   };
 
@@ -354,6 +476,14 @@ const LiveOperations: React.FC = () => {
                       >
                         Reports
                       </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-purple-600 hover:bg-purple-50"
+                        onClick={() => handleOpenRoster(operation.id, operation.title)}
+                      >
+                        <ClipboardList className="w-3.5 h-3.5 mr-1" /> Roster
+                      </Button>
                       {!isArchived && (
                         <Button
                           size="sm"
@@ -469,6 +599,104 @@ const LiveOperations: React.FC = () => {
                   )}
               </div>
           </div>
+      )}
+
+      {isRosterModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[85vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-1 border-b pb-2">
+              <h3 className="text-lg font-bold">Roster — {rosterOperationTitle}</h3>
+              <button onClick={() => setIsRosterModalOpen(false)}><X className="text-gray-500" /></button>
+            </div>
+            <p className="text-xs text-gray-500 mb-4">
+              The star marks this operation's team lead for that role — a different person
+              from this operation's group can hold that lead on the next operation.
+              Unrelated to the standing Unit Head.
+            </p>
+
+            <form onSubmit={handleAddRosterEntry} className="flex flex-wrap gap-2 items-end mb-4 bg-gray-50 p-3 rounded-lg border border-gray-200">
+              <div className="flex-1 min-w-[160px]">
+                <label className="block text-xs font-medium text-gray-700 mb-1">Role</label>
+                <select
+                  value={newRosterRole}
+                  onChange={(e) => setNewRosterRole(e.target.value)}
+                  required
+                  className="w-full px-2 py-2 bg-white border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="" disabled>Select a role</option>
+                  {Object.entries(ROSTER_ROLE_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex-1 min-w-[180px]">
+                <label className="block text-xs font-medium text-gray-700 mb-1">Person</label>
+                <select
+                  value={newRosterUserId || ''}
+                  onChange={(e) => setNewRosterUserId(Number(e.target.value))}
+                  required
+                  className="w-full px-2 py-2 bg-white border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="" disabled>Select a person</option>
+                  {allUsers.map((u) => (
+                    <option key={u.id} value={u.id}>{u.firstname} {u.lastname} ({u.user_name})</option>
+                  ))}
+                </select>
+              </div>
+              <Button type="submit" size="sm" className="bg-gray-900 hover:bg-gray-800 text-white" disabled={isAddingRoster}>
+                {isAddingRoster ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+              </Button>
+            </form>
+
+            {loadingRoster ? (
+              <div className="flex justify-center p-8"><Loader2 className="animate-spin h-8 w-8 text-blue-600" /></div>
+            ) : rosterEntries.length === 0 ? (
+              <p className="text-center text-gray-500 py-6">No one has been assigned a role for this operation yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {rosterEntries.map((entry) => (
+                  <div key={entry.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 border border-gray-200">
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">
+                        {entry.user ? `${entry.user.firstname ?? ''} ${entry.user.lastname ?? ''}`.trim() || entry.user.user_name : `User #${entry.user_id}`}
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        {ROSTER_ROLE_LABELS[entry.role] || entry.role}
+                        {entry.is_lead ? ' · Team lead for this operation' : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        title={entry.is_lead ? 'Unset as team lead' : 'Set as team lead for this operation'}
+                        onClick={() => handleToggleLead(entry)}
+                        disabled={togglingLeadId === entry.id}
+                        className="p-2 rounded hover:bg-gray-200"
+                      >
+                        {togglingLeadId === entry.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-gray-500" />
+                        ) : (
+                          <Star className={`w-4 h-4 ${entry.is_lead ? 'text-amber-500 fill-amber-500' : 'text-gray-400'}`} />
+                        )}
+                      </button>
+                      <button
+                        title="Remove from roster"
+                        onClick={() => handleRemoveRosterEntry(entry.id)}
+                        disabled={removingRosterId === entry.id}
+                        className="p-2 rounded hover:bg-red-50"
+                      >
+                        {removingRosterId === entry.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-red-500" />
+                        ) : (
+                          <Trash2 className="w-4 h-4 text-red-500" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
