@@ -198,10 +198,6 @@ export default function OperationControlScreen() {
           <Ionicons name="ribbon-outline" size={16} color={theme.colors.primary} />
           <Text style={[styles.toolBtnText, { color: theme.colors.primary }]}>Assign Gideon</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.toolBtn, styles.toolBtnOutline]} onPress={() => router.push('/(app)/operationReports')} activeOpacity={0.8}>
-          <Ionicons name="analytics-outline" size={16} color={theme.colors.primary} />
-          <Text style={[styles.toolBtnText, { color: theme.colors.primary }]}>Reports</Text>
-        </TouchableOpacity>
       </View>
 
       {/* List */}

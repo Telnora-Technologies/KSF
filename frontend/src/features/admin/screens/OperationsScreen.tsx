@@ -272,7 +272,6 @@ const OperationsScreen = () => {
       <DashboardSection title="Operations Center">
           <ActionRow icon="list" iconColor="#3B82F6" title="Operation Control" subtitle="Unified command list" href="/(app)/operationControl" />
           <ActionRow icon="time" iconColor="#F59E0B" title="Operation History" subtitle="Past operations & summaries" href="/(app)/operationHistory" />
-          <ActionRow icon="bar-chart" iconColor="#10B981" title="Operation Reports" subtitle="Analytics across all operations" href="/(app)/operationReports" />
           <ActionRow icon="document-text" iconColor="#06B6D4" title="Reports" subtitle="Search & review operation reports" href="/(app)/reports" />
           <ActionRow icon="scan" iconColor="#8B5CF6" title="Verification Logs" subtitle="Blacklist scan history" href="/(app)/verificationLogs" />
       </DashboardSection>

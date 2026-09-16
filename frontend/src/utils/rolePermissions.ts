@@ -94,7 +94,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
     allowedScreens: [
       'dashboard', 'users', 'operations', 'tracking', 'map', 'broadcast', 'reports',
       'addUser', 'addOperation', 'incidentHistory', 'operationHistory', 'operationRoster', 'eventSummary', 'addVip', 'assignGideon',
-      'operationControl', 'operationReports', 'specialRoles',
+      'operationControl', 'specialRoles',
       'rule_engine/index', 'rule_engine/logs', 'verificationLogs', 'onboardingWizard',
       'exportData', 'exportPersonnel', 'exportIncidents',
       'shiftScheduler', 'team', 'status', 'badgePass',
