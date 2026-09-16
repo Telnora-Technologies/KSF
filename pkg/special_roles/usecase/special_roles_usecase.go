@@ -272,6 +272,24 @@ func GetUserIdsLedBy(leaderId uint) ([]uint, error) {
 	return memberIds, nil
 }
 
+// GetUserIdsOnOperations returns the distinct set of user ids rostered (via
+// a special role assignment) to any of operationIds — used to scope a
+// Gideon's authority (broadcast targeting, incident visibility) to the
+// personnel actually serving on the operation(s) they command.
+func GetUserIdsOnOperations(operationIds []uint) ([]uint, error) {
+	if len(operationIds) == 0 {
+		return nil, nil
+	}
+	var ids []uint
+	if err := database.GetDB().Model(&model.SpecialRoleAssignment{}).
+		Where("operation_id IN ?", operationIds).
+		Distinct("user_id").
+		Pluck("user_id", &ids).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return ids, nil
+}
+
 // IsCurrentlyATeamLead reports whether userId is the designated lead of ANY
 // (operation, role) group right now — used where a caller needs a coarse
 // "does this person have team-lead standing at all" check (e.g. deciding

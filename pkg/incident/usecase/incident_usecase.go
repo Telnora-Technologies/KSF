@@ -119,6 +119,42 @@ func attachActiveOperation(incident *model.Incident, user userModel.Users) {
 	}
 }
 
+// gideonOperationIds returns the ids of every operation actor commands as
+// Gideon — used to scope a Gideon's incident authority (visibility, closing,
+// escalating, reassigning) to the operation(s) they're actually assigned to,
+// instead of system-wide. A Gideon previously bypassed every one of these
+// checks unconditionally, identical to Admin, with no link back to which
+// operation they actually command.
+func gideonOperationIds(actor userModel.Users) ([]uint, error) {
+	var ids []uint
+	if err := database.GetDB().Model(&operationsModel.Operations{}).
+		Where("gideon_id = ?", actor.ID).
+		Pluck("id", &ids).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return ids, nil
+}
+
+// isIncidentInGideonScope reports whether incident belongs to an operation
+// actor commands as Gideon. An incident with no linked operation is never in
+// scope — Gideon's authority here is per-operation, not a fallback for
+// unlinked reports.
+func isIncidentInGideonScope(incident model.Incident, actor userModel.Users) (bool, error) {
+	if incident.OperationId == nil {
+		return false, nil
+	}
+	opIds, err := gideonOperationIds(actor)
+	if err != nil {
+		return false, err
+	}
+	for _, id := range opIds {
+		if id == *incident.OperationId {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // notifyNewReport alerts the relevant unit head(s) of the submitting user's unit(s)
 // plus every Gideon, since Gideon receives reports from every unit.
 func notifyNewReport(incident model.Incident, creator userModel.Users) {
@@ -315,6 +351,29 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 	db := database.GetDB()
 	var incidents []model.Incident
 
+	// A Gideon commands one operation (or a small few) at a time and needs
+	// oversight of everything happening on it, not just reports personally
+	// assigned to them — the general "assigned to me or unassigned" feed
+	// below understated their own command dashboard. Plus anything actually
+	// assigned to them directly, in case it hasn't been linked to an
+	// operation yet.
+	if userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) && !userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) {
+		opIds, err := gideonOperationIds(user)
+		if err != nil {
+			return nil, err
+		}
+		q := db.Preload(clause.Associations)
+		if len(opIds) > 0 {
+			q = q.Where("assigned_to = ? OR operation_id IN ?", user.ID, opIds)
+		} else {
+			q = q.Where("assigned_to = ?", user.ID)
+		}
+		if err := q.Find(&incidents).Error; err != nil {
+			return nil, exception.HandleDBError(err)
+		}
+		return incidents, nil
+	}
+
 	err := db.Preload(clause.Associations).
 		Where("assigned_to = ? OR assigned_to = 0", user.ID).
 		Find(&incidents).Error
@@ -399,10 +458,15 @@ func GetIncidentsByUserID(userID uint, actor userModel.Users) ([]model.Incident,
 }
 
 // authorizeCloseIncident enforces that an incident can only be closed by the
-// reporter's own Unit Head, by Admin/Gideon unconditionally, or by the QRF
-// officer it is actually assigned to. Admin/Gideon bypass unconditionally,
-// including on a report they filed themselves, since they're already the
-// top of the escalation chain. Quick Response does NOT get an unconditional
+// reporter's own Unit Head, by Admin unconditionally, by the Gideon who
+// commands the operation the incident belongs to, or by the QRF officer it
+// is actually assigned to. Admin bypasses unconditionally, including on a
+// report they filed themselves, since they're already the top of the
+// escalation chain; Gideon gets the same bypass but only within their own
+// operation (see isIncidentInGideonScope) — Gideon previously bypassed this
+// unconditionally too, identical to Admin, letting any Gideon close any
+// incident anywhere in the system regardless of which operation it belonged
+// to. Quick Response does NOT get an unconditional
 // bypass: a QRF member must be the incident's own AssignedTo responder (the
 // same rule authorizeQRFAssignee applies to En Route/On Scene/Note/Media) —
 // otherwise any quick_response account could close any other responder's
@@ -411,8 +475,17 @@ func GetIncidentsByUserID(userID uint, actor userModel.Users) ([]model.Incident,
 // Admin/Gideon's; live-tested and confirmed an unassigned QRF account could
 // close an incident assigned to a different QRF account.
 func authorizeCloseIncident(incident model.Incident, actor userModel.Users) error {
-	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		return nil
+	}
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		inScope, err := isIncidentInGideonScope(incident, actor)
+		if err != nil {
+			return err
+		}
+		if inScope {
+			return nil
+		}
 	}
 	if userUsecase.CallerHasRole(actor, userModel.ROLE_QUICK_RESPONSE) {
 		if incident.AssignedTo == 0 || incident.AssignedTo != actor.ID {
@@ -558,10 +631,12 @@ func GetClosedTodayIncidents(userID uint) ([]model.Incident, error) {
 // may push a report into the QRF queue in the first place. The
 // escalated_to_qrf condition below is evaluated by the database as part of
 // the same atomic UPDATE, not as a separate read beforehand, so it can't be
-// raced or bypassed by a client-supplied flag. Admin/Gideon keep their
-// existing unconditional ability to assign any unassigned incident,
-// consistent with their override in authorizeCloseIncident/
-// authorizeQRFAssignee elsewhere in this file.
+// raced or bypassed by a client-supplied flag. Admin keeps its existing
+// unconditional ability to assign any unassigned incident; Gideon's bypass
+// is scoped to incidents on an operation they command (or, like everyone
+// else, anything already in the shared QRF queue) — Gideon previously had
+// the same unconditional bypass as Admin here too, letting any Gideon claim
+// any unassigned incident anywhere, not just their own operation's.
 func AcceptIncident(incidentID uint, actor userModel.Users) (model.Incident, error) {
 	db := database.GetDB()
 	now := time.Now()
@@ -569,10 +644,22 @@ func AcceptIncident(incidentID uint, actor userModel.Users) (model.Incident, err
 	// status != 'Closed' closes the one gap the assigned_to=0 condition alone
 	// didn't cover: an incident closed directly (e.g. by the reporter's Unit
 	// Head) without ever going through Escalate/Accept still has
-	// assigned_to = 0, so Admin/Gideon's unconditional bypass below could
-	// otherwise "accept" an already-closed record.
+	// assigned_to = 0, so Admin's unconditional bypass below could otherwise
+	// "accept" an already-closed record.
 	query := db.Model(&model.Incident{}).Where("id = ? AND assigned_to = 0 AND status != ?", incidentID, "Closed")
-	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) && !userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		// unconditional
+	} else if userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		opIds, err := gideonOperationIds(actor)
+		if err != nil {
+			return model.Incident{}, err
+		}
+		if len(opIds) > 0 {
+			query = query.Where("escalated_to_qrf = ? OR operation_id IN ?", true, opIds)
+		} else {
+			query = query.Where("escalated_to_qrf = ?", true)
+		}
+	} else {
 		query = query.Where("escalated_to_qrf = ?", true)
 	}
 
@@ -620,8 +707,17 @@ func authorizeQRFAssignee(incident model.Incident, actor userModel.Users) error 
 	if incident.Status == "Closed" {
 		return fmt.Errorf("incident is already closed")
 	}
-	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		return nil
+	}
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		inScope, err := isIncidentInGideonScope(incident, actor)
+		if err != nil {
+			return err
+		}
+		if inScope {
+			return nil
+		}
 	}
 	if incident.AssignedTo == 0 || incident.AssignedTo != actor.ID {
 		return fmt.Errorf("you can only act on an incident assigned to you")
@@ -894,11 +990,25 @@ func EscalateIncidentToAdmin(incidentID uint, escalatedBy userModel.Users) (mode
 	if escalatedBy.ID == incident.CreatorId {
 		return model.Incident{}, fmt.Errorf("you cannot escalate your own report — your unit head must escalate it")
 	}
-	// Same Admin/Gideon-bypass-else-unit-head-scope rule as everywhere else
-	// in the app — reuses the shared helper instead of re-inlining it a
-	// third time (this and EscalateIncidentToQRF used to each hand-roll it).
-	if err := userUsecase.AuthorizeActingOnUser(escalatedBy, incident.CreatorId); err != nil {
-		return model.Incident{}, err
+	// Admin bypasses unconditionally; Gideon is scoped to incidents on an
+	// operation they command (Gideon previously got the same unconditional
+	// bypass as Admin, letting any Gideon escalate any incident anywhere);
+	// everyone else falls back to the shared Unit-Head/Team-Lead scope rule
+	// used everywhere else in the app.
+	switch {
+	case userUsecase.CallerHasRole(escalatedBy, userModel.ROLE_ADMIN):
+	case userUsecase.CallerHasRole(escalatedBy, userModel.ROLE_GIDEON):
+		inScope, scopeErr := isIncidentInGideonScope(incident, escalatedBy)
+		if scopeErr != nil {
+			return model.Incident{}, scopeErr
+		}
+		if !inScope {
+			return model.Incident{}, fmt.Errorf("you can only escalate incidents on an operation you command")
+		}
+	default:
+		if err := userUsecase.AuthorizeActingOnUser(escalatedBy, incident.CreatorId); err != nil {
+			return model.Incident{}, err
+		}
 	}
 
 	incident.Severity = "critical"
@@ -973,20 +1083,35 @@ func EscalateIncidentToQRF(incidentID uint, escalatedBy userModel.Users) (model.
 	if escalatedBy.ID == incident.CreatorId {
 		return model.Incident{}, fmt.Errorf("you cannot escalate your own report — your unit head must escalate it")
 	}
-	// Either the reporter's permanent Unit Head, or this operation's team
-	// lead for whatever role the reporter is serving under on this
-	// operation — the two are independent (see IsRosterLeadOfReporter).
-	if err := userUsecase.AuthorizeActingOnUser(escalatedBy, incident.CreatorId); err != nil {
-		allowed := false
-		if incident.OperationId != nil {
-			isOperationLead, leadErr := specialRolesUsecase.IsRosterLeadOfReporter(*incident.OperationId, escalatedBy.ID, incident.CreatorId)
-			if leadErr != nil {
-				return model.Incident{}, leadErr
-			}
-			allowed = isOperationLead
+	// Admin bypasses unconditionally; Gideon is scoped to incidents on an
+	// operation they command (previously an unconditional bypass identical
+	// to Admin's); everyone else falls back to either the reporter's
+	// permanent Unit Head, or this operation's team lead for whatever role
+	// the reporter is serving under on this operation — the two are
+	// independent (see IsRosterLeadOfReporter).
+	switch {
+	case userUsecase.CallerHasRole(escalatedBy, userModel.ROLE_ADMIN):
+	case userUsecase.CallerHasRole(escalatedBy, userModel.ROLE_GIDEON):
+		inScope, scopeErr := isIncidentInGideonScope(incident, escalatedBy)
+		if scopeErr != nil {
+			return model.Incident{}, scopeErr
 		}
-		if !allowed {
-			return model.Incident{}, err
+		if !inScope {
+			return model.Incident{}, fmt.Errorf("you can only escalate incidents on an operation you command")
+		}
+	default:
+		if err := userUsecase.AuthorizeActingOnUser(escalatedBy, incident.CreatorId); err != nil {
+			allowed := false
+			if incident.OperationId != nil {
+				isOperationLead, leadErr := specialRolesUsecase.IsRosterLeadOfReporter(*incident.OperationId, escalatedBy.ID, incident.CreatorId)
+				if leadErr != nil {
+					return model.Incident{}, leadErr
+				}
+				allowed = isOperationLead
+			}
+			if !allowed {
+				return model.Incident{}, err
+			}
 		}
 	}
 	// Atomic conditional UPDATE (WHERE escalated_to_qrf = 0) instead of the
@@ -1051,15 +1176,27 @@ func GetQRFEscalationQueue() ([]model.Incident, error) {
 	return incidents, nil
 }
 
-// GetEscalatedIncidents returns incidents that have been escalated (severity = critical)
-func GetEscalatedIncidents() ([]model.Incident, error) {
-	db := database.GetDB()
+// GetEscalatedIncidents returns incidents that have been escalated (severity
+// = critical). Admin sees every critical incident system-wide; a Gideon sees
+// only critical incidents on an operation they command — this endpoint
+// previously had no authorization or scoping at all (any authenticated user
+// of any role could see every critical incident in the system).
+func GetEscalatedIncidents(actor userModel.Users) ([]model.Incident, error) {
+	db := database.GetDB().Preload(clause.Associations).Where("severity = ?", "critical")
+
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) && !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		opIds, err := gideonOperationIds(actor)
+		if err != nil {
+			return nil, err
+		}
+		if len(opIds) == 0 {
+			return []model.Incident{}, nil
+		}
+		db = db.Where("operation_id IN ?", opIds)
+	}
+
 	var incidents []model.Incident
-	err := db.Preload(clause.Associations).
-		Where("severity = ?", "critical").
-		Order("created_at DESC").
-		Find(&incidents).Error
-	if err != nil {
+	if err := db.Order("created_at DESC").Find(&incidents).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
 	return incidents, nil
@@ -1067,8 +1204,9 @@ func GetEscalatedIncidents() ([]model.Incident, error) {
 
 // ReassignIncidentToUnit reassigns an incident to a different unit. Had no
 // authorization check at all — any authenticated user could hand any
-// incident to any unit — so this now uses the same Admin/Gideon-bypass,
-// else-reporter's-unit-head rule as escalation.
+// incident to any unit — so this now uses the same Admin-unconditional,
+// Gideon-scoped-to-their-operation, else-reporter's-unit-head rule as
+// escalation.
 func ReassignIncidentToUnit(incidentID uint, newUnitID uint, reassignedBy userModel.Users) (model.Incident, error) {
 	db := database.GetDB()
 	var incident model.Incident
@@ -1088,8 +1226,20 @@ func ReassignIncidentToUnit(incidentID uint, newUnitID uint, reassignedBy userMo
 	if reassignedBy.ID == incident.CreatorId {
 		return model.Incident{}, fmt.Errorf("you cannot reassign your own report — your unit head must reassign it")
 	}
-	if err := userUsecase.AuthorizeActingOnUser(reassignedBy, incident.CreatorId); err != nil {
-		return model.Incident{}, err
+	switch {
+	case userUsecase.CallerHasRole(reassignedBy, userModel.ROLE_ADMIN):
+	case userUsecase.CallerHasRole(reassignedBy, userModel.ROLE_GIDEON):
+		inScope, scopeErr := isIncidentInGideonScope(incident, reassignedBy)
+		if scopeErr != nil {
+			return model.Incident{}, scopeErr
+		}
+		if !inScope {
+			return model.Incident{}, fmt.Errorf("you can only reassign incidents on an operation you command")
+		}
+	default:
+		if err := userUsecase.AuthorizeActingOnUser(reassignedBy, incident.CreatorId); err != nil {
+			return model.Incident{}, err
+		}
 	}
 
 	// Find the unit head of the new unit to assign the incident

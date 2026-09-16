@@ -36,6 +36,12 @@ const ShiftSchedulerScreen = () => {
     const styles = createStyles(theme)
     const { user: authUser } = useSelector((state: RootState) => state.auth)
     const [activeTab, setActiveTab] = useState<'current' | 'upcoming' | 'availability'>('current')
+    // This screen is shared with Unit Head (who reaches it from their own
+    // Command/Schedule screens and does manage shifts). Gideon can view it
+    // but no longer creates or reassigns shifts — shifts aren't linked to an
+    // operation, so there's no way to scope a Gideon's shift authority to
+    // just their own operation the way incidents/broadcasts are scoped.
+    const canManageShifts = !authUser?.roles?.includes('gideon') || authUser?.roles?.includes('admin')
     
     // API Queries
     const { data: broadcasts } = useGetBroadcastsQuery()
@@ -114,16 +120,18 @@ const ShiftSchedulerScreen = () => {
                 )}
             </View>
             <View style={styles.rightAction}>
-                <StatusBadge 
-                    label={(item.status || 'Scheduled').toUpperCase()} 
-                    type={item.status === 'Active' ? 'success' : 'info'} 
+                <StatusBadge
+                    label={(item.status || 'Scheduled').toUpperCase()}
+                    type={item.status === 'Active' ? 'success' : 'info'}
                 />
-                <TouchableOpacity 
-                    style={styles.reassignBtn} 
-                    onPress={() => handleReassign(item)}
-                >
-                    <Ionicons name="person-add-outline" size={18} color={theme.colors.primary} />
-                </TouchableOpacity>
+                {canManageShifts && (
+                    <TouchableOpacity
+                        style={styles.reassignBtn}
+                        onPress={() => handleReassign(item)}
+                    >
+                        <Ionicons name="person-add-outline" size={18} color={theme.colors.primary} />
+                    </TouchableOpacity>
+                )}
             </View>
         </View>
     )
@@ -184,13 +192,15 @@ const ShiftSchedulerScreen = () => {
 
                 {activeTab === 'upcoming' && (
                     <View style={{ flex: 1 }}>
-                        <TouchableOpacity 
-                            style={styles.createBtn}
-                            onPress={() => router.push('/(app)/createShift')}
-                        >
-                            <Ionicons name="add-circle" size={20} color="#FFF" />
-                            <Text style={styles.createBtnText}>Schedule New Shift</Text>
-                        </TouchableOpacity>
+                        {canManageShifts && (
+                            <TouchableOpacity
+                                style={styles.createBtn}
+                                onPress={() => router.push('/(app)/createShift')}
+                            >
+                                <Ionicons name="add-circle" size={20} color="#FFF" />
+                                <Text style={styles.createBtnText}>Schedule New Shift</Text>
+                            </TouchableOpacity>
+                        )}
                         <FlatList
                             data={upcomingShifts}
                             renderItem={renderShiftItem}

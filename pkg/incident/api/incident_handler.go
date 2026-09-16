@@ -274,7 +274,8 @@ func AttachIncidentMedia(w http.ResponseWriter, r *http.Request) {
 
 // GetEscalations retrieves all escalated incidents (severity=critical)
 func GetEscalations(w http.ResponseWriter, r *http.Request) {
-	incidents, err := usecase.GetEscalatedIncidents()
+	user := req.GetLoggedInUser(r)
+	incidents, err := usecase.GetEscalatedIncidents(user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

@@ -18,7 +18,9 @@ import (
 )
 
 // isAdminOrGideon reports whether u holds a role exempt from unit-scoping —
-// Admin and Gideon operate across all units, unlike a Unit Head.
+// Admin and Gideon see across all units, unlike a Unit Head. Used only for
+// shift *visibility* (GetOnDutyPersonnel/GetAllShifts) — shift *management*
+// (validateAssigneeInScope, below) is Admin-only.
 func isAdminOrGideon(u userModel.Users) bool {
 	for _, r := range u.Roles {
 		if r.Role != nil && (r.Role.Name == userModel.ROLE_ADMIN || r.Role.Name == userModel.ROLE_GIDEON) {
@@ -28,12 +30,27 @@ func isAdminOrGideon(u userModel.Users) bool {
 	return false
 }
 
+// isAdmin reports whether u holds the Admin role.
+func isAdmin(u userModel.Users) bool {
+	for _, r := range u.Roles {
+		if r.Role != nil && r.Role.Name == userModel.ROLE_ADMIN {
+			return true
+		}
+	}
+	return false
+}
+
 // validateAssigneeInScope enforces that a Unit Head can only schedule shifts
 // for members of a unit they actually head, or a Team Lead only for members
 // of an operation+role group they currently lead — the two are independent
-// (a caller only needs one). Admin and Gideon are exempt.
+// (a caller only needs one). Only Admin is exempt. Gideon used to be exempt
+// here too (via isAdminOrGideon), letting a Gideon create or reassign a
+// shift for any personnel in the system — shifts aren't linked to an
+// operation at all (no OperationId field on the model), so there's no way to
+// scope a Gideon's shift authority to "their operation" the way incidents
+// and broadcasts are scoped; Gideon simply doesn't manage shifts for now.
 func validateAssigneeInScope(creator userModel.Users, assigneeId uint) error {
-	if creator.ID == 0 || isAdminOrGideon(creator) {
+	if creator.ID == 0 || isAdmin(creator) {
 		return nil
 	}
 	inScope, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(creator.ID, assigneeId)

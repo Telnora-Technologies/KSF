@@ -8,6 +8,7 @@ import (
 	"github.com/ksf-service/pkg/Broadcast/model"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
+	operationsModel "github.com/ksf-service/pkg/operations/model"
 	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	unitModel "github.com/ksf-service/pkg/units/model"
 	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
@@ -103,16 +104,88 @@ func ValidateFieldAlert(item model.Broadcast) error {
 }
 
 // isBroadcastUnrestricted reports whether user bypasses all broadcast-target
-// scoping — Admin and Gideon broadcast across everyone by design; a plain
-// Unit Head or Team Lead must have their targets scoped (see
+// scoping — only Admin broadcasts across everyone by design. Gideon used to
+// be unconditionally unrestricted too, but a Gideon is assigned to one
+// operation at a time and should only be able to reach that operation's own
+// personnel (see validateGideonBroadcastScope); a plain Unit Head or Team
+// Lead must have their targets scoped the same way (see
 // validateUnitHeadBroadcastScope).
 func isBroadcastUnrestricted(user userModel.Users) bool {
 	for _, r := range user.Roles {
-		if r.Role != nil && (r.Role.Name == userModel.ROLE_ADMIN || r.Role.Name == userModel.ROLE_GIDEON) {
+		if r.Role != nil && r.Role.Name == userModel.ROLE_ADMIN {
 			return true
 		}
 	}
 	return false
+}
+
+// gideonOperationIds returns the ids of every operation user commands as
+// Gideon.
+func gideonOperationIds(user userModel.Users) ([]uint, error) {
+	var ids []uint
+	if err := database.GetDB().Model(&operationsModel.Operations{}).
+		Where("gideon_id = ?", user.ID).
+		Pluck("id", &ids).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return ids, nil
+}
+
+// validateGideonBroadcastScope restricts a Gideon-composed broadcast to the
+// personnel actually rostered to an operation they command. A Gideon
+// previously bypassed all target scoping like Admin, so selecting "Everyone"
+// or an arbitrary unit/user on the Broadcast screen reached the whole
+// organization, with no link back to the one operation they're actually
+// assigned to. Pure role-name targeting is left alone: that shape is how the
+// app's own internal notifications (escalate-to-admin, escalate-to-qrf,
+// operation report) reach a small, fixed command tier, regardless of which
+// specific Gideon triggered them — the Broadcast screen itself never exposes
+// a raw role picker to a human Gideon, only Everyone/Units/Unit Heads/Users.
+func validateGideonBroadcastScope(item model.Broadcast, user userModel.Users) error {
+	hasUnitTarget := item.UnitId != 0
+	hasUserTarget := false
+	onlyRoleTargets := len(item.Targets) > 0
+	for _, t := range item.Targets {
+		if t.UnitId != nil {
+			hasUnitTarget = true
+			onlyRoleTargets = false
+		}
+		if t.UserId != nil {
+			hasUserTarget = true
+			onlyRoleTargets = false
+		}
+	}
+	if onlyRoleTargets {
+		return nil
+	}
+	if hasUnitTarget {
+		return fmt.Errorf("you can only broadcast to specific personnel on the operation you command, not by unit")
+	}
+	if item.UnitId == 0 && len(item.Targets) == 0 {
+		return fmt.Errorf("you can only broadcast to personnel on the operation you command, not the whole organization")
+	}
+	if !hasUserTarget {
+		return nil
+	}
+
+	opIds, err := gideonOperationIds(user)
+	if err != nil {
+		return err
+	}
+	rosterIds, err := specialRolesUsecase.GetUserIdsOnOperations(opIds)
+	if err != nil {
+		return err
+	}
+	rosterSet := make(map[uint]bool, len(rosterIds))
+	for _, id := range rosterIds {
+		rosterSet[id] = true
+	}
+	for _, t := range item.Targets {
+		if t.UserId != nil && !rosterSet[*t.UserId] {
+			return fmt.Errorf("you can only broadcast to personnel on the operation you command")
+		}
+	}
+	return nil
 }
 
 // validateUnitHeadBroadcastScope ensures a plain Unit Head, or a Team Lead,
@@ -256,7 +329,11 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 		}
 	}
 
-	if err := validateUnitHeadBroadcastScope(item, user); err != nil {
+	if userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) && !userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) {
+		if err := validateGideonBroadcastScope(item, user); err != nil {
+			return model.Broadcast{}, err
+		}
+	} else if err := validateUnitHeadBroadcastScope(item, user); err != nil {
 		return model.Broadcast{}, err
 	}
 	if !CanCreateBroadcast(user) {

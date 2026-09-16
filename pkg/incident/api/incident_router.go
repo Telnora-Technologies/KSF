@@ -23,8 +23,6 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/unit/{unit_id:[0-9]+}", GetIncidentsByUnitID).Methods("GET")
 	baseRoute.HandleFunc("/status/{incident_id:[0-9]+}", UpdateIncidentStatus).Methods("PUT")
 	baseRoute.HandleFunc("/details/{incident_id:[0-9]+}", UpdateIncidentDetails).Methods("PUT")
-	// get escalated incidents
-	baseRoute.HandleFunc("/escalations", GetEscalations).Methods("GET")
 	// escalate incident to admin
 	baseRoute.HandleFunc("/{incident_id:[0-9]+}/escalate-admin", EscalateIncidentToAdmin).Methods("POST")
 	// escalate incident to QRF
@@ -57,4 +55,12 @@ func Router(router *mux.Router) {
 	// Admin-wide export — same tier as risk-patterns, deliberately distinct
 	// from the self/unassigned-scoped "" GET above (GetUserIncidents).
 	riskRoute.HandleFunc("/export", GetAllIncidentsForExport).Methods("GET")
+
+	// Escalated (critical-severity) incidents — previously sat on baseRoute
+	// with no role restriction at all, so any authenticated user of any role
+	// could see every critical incident system-wide. Admin/Gideon only now;
+	// the usecase further scopes a Gideon's view to their own operation(s).
+	escalationRoute := router.PathPrefix("/api/v1/incident").Subrouter()
+	escalationRoute.Use(req.AuthMiddlewareAdminOrGideon)
+	escalationRoute.HandleFunc("/escalations", GetEscalations).Methods("GET")
 }
