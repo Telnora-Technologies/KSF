@@ -61,6 +61,14 @@ const UserManagement: React.FC = () => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [allUsers, setAllUsers] = useState<ApiUser[]>([]); // Store all fetched users
   const [roles, setRoles] = useState<ApiRole[]>([]); // Store available roles
+  // Admin and Monitoring/M&E are the only two roles that are genuinely
+  // permanent and organization-wide, not tied to a specific operation, so
+  // they're the only ones grantable from this generic role editor. Every
+  // other operational role (access_control, surveillance, crowd_control,
+  // quick_response, traffic_unit, transport, gideon, unit_head) is now
+  // granted only through an operation's roster / its own dedicated
+  // assignment screen, not by checking a box here.
+  const assignableRoles = roles.filter(r => r.name === 'admin' || r.name === 'monitoring_evaluation');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -260,10 +268,6 @@ const UserManagement: React.FC = () => {
   // Handle Add User form submission
   const handleAddUserSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedRoles.length === 0) {
-        alert("Please select at least one role.");
-        return;
-    }
     setIsSubmitting(true);
     setError(null);
     try {
@@ -276,7 +280,11 @@ const UserManagement: React.FC = () => {
         email: email || undefined,
         rank: rank || undefined,
         status: status,
-        roles: selectedRoles,
+        // A new account starts with no role at all — access_control,
+        // surveillance, etc. only ever get granted by putting the person on
+        // an operation's roster; Admin/M&E get granted afterward from the
+        // Edit User screen.
+        roles: [],
         // No photo: admin-created users no longer require one — the new
         // user uploads their own after their first login.
       });
@@ -310,10 +318,6 @@ const UserManagement: React.FC = () => {
     e.preventDefault();
     if (!editingUser) {
         setError("No user selected for editing.");
-        return;
-    }
-     if (selectedRoles.length === 0) {
-        alert("Please select at least one role.");
         return;
     }
     setIsSubmitting(true);
@@ -693,24 +697,12 @@ const UserManagement: React.FC = () => {
                             </div>
                          </div>
 
-                         <div>
-                             <label className="block text-sm font-medium text-gray-700 mb-1">Roles</label>
-                             <div className="space-y-2 p-3 border border-gray-200 rounded-md max-h-40 overflow-y-auto">
-                                 {roles.length > 0 ? roles.map(role => (
-                                     <label key={role.id} className="flex items-center">
-                                         <input
-                                             type="checkbox"
-                                             value={role.id}
-                                             checked={selectedRoles.includes(role.id)}
-                                             onChange={() => handleRoleCheckboxChange(role.id)}
-                                             className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                                         />
-                                         <span className="ml-2 text-sm text-gray-700">{role.name}</span>
-                                     </label>
-                                 )) : <p className="text-sm text-gray-500">No roles available.</p>}
-                             </div>
-                              {selectedRoles.length === 0 && <p className="text-xs text-red-600 mt-1">At least one role must be selected.</p>}
-                         </div>
+                         <p className="text-xs text-gray-500">
+                             No role is assigned here — this account starts bare. Personnel
+                             roles (access control, surveillance, etc.) are granted by putting
+                             this person on an operation's roster; Admin or M&amp;E standing can
+                             be granted afterward from Edit User.
+                         </p>
 
                          <div className="flex justify-end pt-4">
                              <Button type="submit" disabled={isSubmitting} className="bg-gray-900 hover:bg-gray-800 text-white">
@@ -722,7 +714,7 @@ const UserManagement: React.FC = () => {
                  </div>
             </>
         );
-        
+
     case 'Edit User':
         if (isFetchingEditUser || !editingUser) {
              return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-gray-500" /></div>;
@@ -769,9 +761,13 @@ const UserManagement: React.FC = () => {
                          </div>
 
                          <div>
-                             <label className="block text-sm font-medium text-gray-700 mb-1">Roles</label>
-                             <div className="space-y-2 p-3 border border-gray-200 rounded-md max-h-40 overflow-y-auto">
-                                 {roles.length > 0 ? roles.map(role => (
+                             <label className="block text-sm font-medium text-gray-700 mb-1">System Role</label>
+                             <p className="text-xs text-gray-500 mb-2">
+                                 Only Admin and Monitoring/M&amp;E are granted here — every other
+                                 role comes from an operation's roster instead.
+                             </p>
+                             <div className="space-y-2 p-3 border border-gray-200 rounded-md">
+                                 {assignableRoles.length > 0 ? assignableRoles.map(role => (
                                      <label key={role.id} className="flex items-center">
                                          <input
                                              type="checkbox"
@@ -784,7 +780,6 @@ const UserManagement: React.FC = () => {
                                      </label>
                                  )) : <p className="text-sm text-gray-500">No roles available.</p>}
                              </div>
-                              {selectedRoles.length === 0 && <p className="text-xs text-red-600 mt-1">At least one role must be selected.</p>}
                          </div>
 
                          <div className="flex justify-end pt-4">

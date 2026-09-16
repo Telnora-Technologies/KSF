@@ -28,6 +28,15 @@ const RoleAssignment: React.FC = () => {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { data: users = [], isLoading: usersLoading, refetch: refetchUsers } = useGetUsersQuery()
   const { data: roles = [], isLoading: rolesLoading } = useGetRolesQuery()
+  // Admin and Monitoring/M&E are the only two permanent, organization-wide
+  // roles left — every operational role (access_control, surveillance,
+  // crowd_control, quick_response, traffic_unit, transport, gideon,
+  // unit_head) is granted only through an operation's roster or its own
+  // dedicated assignment screen now, not from this generic picker.
+  const assignableRoles = useMemo(
+    () => roles.filter(r => r.name === 'admin' || r.name === 'monitoring_evaluation'),
+    [roles]
+  );
   const [updateUserRoles] = useUpdateUserRolesMutation()
   const loading = usersLoading || rolesLoading
   const [selectedUser, setSelectedUser] = useState<User | null>(null)
@@ -175,8 +184,12 @@ const RoleAssignment: React.FC = () => {
             <Text style={styles.modalTitle}>
               Manage Roles for {selectedUser?.name}
             </Text>
+            <Text style={styles.modalSubtitle}>
+              Only Admin and Monitoring/M&E are granted here — every other role comes from an
+              operation's roster instead.
+            </Text>
             <ScrollView style={styles.modalScroll}>
-              {roles.map(role => (
+              {assignableRoles.map(role => (
                 <TouchableOpacity
                   key={role.id}
                   style={[
@@ -316,6 +329,11 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     fontSize: 20,
     fontWeight: 'bold',
     color: theme.colors.text,
+    marginBottom: theme.spacing.xs,
+  },
+  modalSubtitle: {
+    fontSize: 13,
+    color: theme.colors.textSecondary,
     marginBottom: theme.spacing.m,
   },
   modalScroll: {

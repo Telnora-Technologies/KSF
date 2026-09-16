@@ -12,10 +12,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { Role } from '../../../types';
 import {
   useGetBroadcastsQuery,
-  useGetRolesQuery,
   useCreateUserMutation
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
@@ -25,31 +23,13 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 
-const RoleSelector = ({ roles, selectedRoles, onSelect, theme, styles }: { roles: Role[], selectedRoles: number[], onSelect: (id: number) => void, theme: any, styles: any }) => {
-    if (!roles || roles.length === 0) return <ActivityIndicator />;
-    return (
-        <View style={styles.roleGrid}>
-            {roles.map(role => {
-                const isSelected = selectedRoles.includes(role.id);
-                return (
-                    <TouchableOpacity key={role.id} style={[styles.roleChip, { backgroundColor: isSelected ? theme.colors.primary : theme.colors.card, borderColor: isSelected ? theme.colors.primary : theme.colors.border }]} onPress={() => onSelect(role.id)}>
-                        <Ionicons name={isSelected ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={isSelected ? '#FFFFFF' : theme.colors.textSecondary} />
-                        <Text style={[styles.roleText, { color: isSelected ? '#FFFFFF' : theme.colors.textSecondary }]}>{role.name.replace(/_/g, ' ')}</Text>
-                    </TouchableOpacity>
-                );
-            })}
-        </View>
-    );
-};
-
 const AddUserScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const { user: currentUser } = useSelector((state: RootState) => state.auth);
   const { data: broadcasts } = useGetBroadcastsQuery();
-  const { data: roles } = useGetRolesQuery();
   const [createUser, { isLoading: isCreatingUser }] = useCreateUserMutation();
-  
+
   const [firstname, setFirstname] = useState('');
   const [lastname, setLastname] = useState('');
   const [user_name, setUser_name] = useState('');
@@ -57,10 +37,9 @@ const AddUserScreen = () => {
   const [contact, setContact] = useState('');
   const [email, setEmail] = useState('');
   const [rank, setRank] = useState('');
-  const [selectedRoles, setSelectedRoles] = useState<number[]>([]);
 
   const handleAddUser = async () => {
-    if (!firstname || !lastname || !user_name || !password || selectedRoles.length === 0) {
+    if (!firstname || !lastname || !user_name || !password) {
       return Alert.alert('Error', 'Please fill all required fields.');
     }
     try {
@@ -72,7 +51,10 @@ const AddUserScreen = () => {
         contact: contact || undefined,
         email: email || undefined,
         rank: rank || undefined,
-        roles: selectedRoles,
+        // A new account starts with no role — personnel roles are granted
+        // by putting this person on an operation's roster; Admin/M&E
+        // standing is granted afterward from that user's profile.
+        roles: [],
       }).unwrap();
       Alert.alert('Success', 'User created successfully.');
       router.back();
@@ -118,9 +100,13 @@ const AddUserScreen = () => {
         </View>
       </DashboardSection>
 
-      <DashboardSection title="Assign Roles">
-        <RoleSelector roles={roles || []} selectedRoles={selectedRoles} onSelect={(id) => setSelectedRoles(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id])} theme={theme} styles={styles} />
-      </DashboardSection>
+      <View style={{ paddingHorizontal: 20 }}>
+        <Text style={{ fontSize: 13, color: theme.colors.textSecondary }}>
+          No role is assigned here — this account starts bare. Personnel roles (access control,
+          surveillance, etc.) are granted by putting this person on an operation's roster; Admin
+          or M&E standing can be granted afterward from that user's profile.
+        </Text>
+      </View>
 
       <View style={{ padding: 20 }}>
           <TouchableOpacity style={[styles.createBtn, isCreatingUser && { opacity: 0.6 }, { backgroundColor: theme.colors.primary }]} onPress={handleAddUser} disabled={isCreatingUser}>

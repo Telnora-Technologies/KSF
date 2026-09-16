@@ -290,10 +290,15 @@ func (u UserRequest) ValidateAdminCreateUser() error {
 	// "(Optional)" and omits it from the request entirely when blank; this
 	// used to require it anyway, so every admin-created account without a
 	// phone number failed with no client-side warning.
+	//
+	// Roles is intentionally NOT required either, and deliberately not
+	// checked here at all: a new account now starts with no role. Access
+	// control, surveillance, and every other operational role only ever get
+	// granted by rostering the person onto an operation; Admin/M&E get
+	// granted afterward, separately, via UpdateUserRole.
 	return validation.ValidateStruct(&u,
 		validation.Field(&u.Firstname, validation.Required),
 		validation.Field(&u.Lastname, validation.Required),
-		validation.Field(&u.Roles, validation.Required),
 		validation.Field(&u.Password, validation.Required),
 		validation.Field(&u.UserName, validation.Required, validation.Length(3, 50)),
 	)
