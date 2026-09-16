@@ -274,19 +274,23 @@ func SearchOperations(w http.ResponseWriter, r *http.Request) {
 		zoneId = &z
 	}
 
+	// Operations.event_date is stored as a bare "YYYY-MM-DD" date (no time
+	// component), so from/to are parsed and compared at day precision to
+	// match — a stricter timestamp format here would reject every date a
+	// real Operation actually has.
 	var from, to *time.Time
 	if fromStr := query.Get("from"); fromStr != "" {
-		t, err := time.Parse("2006-01-02 15:04:05.000", fromStr)
+		t, err := time.Parse("2006-01-02", fromStr)
 		if err != nil {
-			req.SendSuccessResponse(w, false, nil, "Invalid from date; use format 2006-01-02 15:04:05.000", http.StatusBadRequest)
+			req.SendSuccessResponse(w, false, nil, "Invalid from date; use format YYYY-MM-DD", http.StatusBadRequest)
 			return
 		}
 		from = &t
 	}
 	if toStr := query.Get("to"); toStr != "" {
-		t, err := time.Parse("2006-01-02 15:04:05.000", toStr)
+		t, err := time.Parse("2006-01-02", toStr)
 		if err != nil {
-			req.SendSuccessResponse(w, false, nil, "Invalid to date; use format 2006-01-02 15:04:05.000", http.StatusBadRequest)
+			req.SendSuccessResponse(w, false, nil, "Invalid to date; use format YYYY-MM-DD", http.StatusBadRequest)
 			return
 		}
 		to = &t

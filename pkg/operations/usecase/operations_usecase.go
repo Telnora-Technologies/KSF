@@ -174,7 +174,47 @@ func GetAllOperations() ([]model.Operations, error) {
 	if err != nil {
 		return nil, exception.HandleDBError(err)
 	}
-	return operations, nil
+	return attachGideonNames(operations), nil
+}
+
+// attachGideonNames resolves each operation's GideonId to a real display
+// name with one batch query (WHERE id IN (...)), not a query per operation.
+func attachGideonNames(operations []model.Operations) []model.Operations {
+	idSet := make(map[uint]struct{})
+	for _, op := range operations {
+		if op.GideonId != 0 {
+			idSet[op.GideonId] = struct{}{}
+		}
+	}
+	if len(idSet) == 0 {
+		return operations
+	}
+
+	ids := make([]uint, 0, len(idSet))
+	for id := range idSet {
+		ids = append(ids, id)
+	}
+
+	users, err := userrepo.GetUsersByIds(ids)
+	if err != nil {
+		log.Println("attachGideonNames: failed to resolve gideon users:", err)
+		return operations
+	}
+
+	byId := make(map[uint]userModel.Users, len(users))
+	for _, u := range users {
+		byId[u.ID] = u
+	}
+
+	for i := range operations {
+		if operations[i].GideonId == 0 {
+			continue
+		}
+		if u, ok := byId[operations[i].GideonId]; ok {
+			operations[i].Gideon = &model.GideonSummary{ID: u.ID, Firstname: u.Firstname, Lastname: u.Lastname}
+		}
+	}
+	return operations
 }
 
 func UpdateOperation(operationId uint, updates model.Operations) (model.Operations, error) {
@@ -316,11 +356,19 @@ func SearchOperations(name, venue, status string, from, to *time.Time, zoneId *u
 	if zoneId != nil {
 		db = db.Where("operational_zone_id = ?", *zoneId)
 	}
+	// event_date is stored as a bare "YYYY-MM-DD" string (see model.Operations),
+	// not a timestamp. Comparing it against a formatted "YYYY-MM-DD" string is
+	// a correct, collation-safe range check because that format sorts
+	// lexicographically identically to chronological order, and both sides
+	// are now the same length, so an exact boundary match (e.g. event_date
+	// equals `from`) compares equal instead of being treated as "less than" a
+	// longer, time-suffixed string. This matches the existing data model with
+	// no migration: only the comparison value's formatting changed.
 	if from != nil {
-		db = db.Where("event_date >= ?", from.Format("2006-01-02 15:04:05.000"))
+		db = db.Where("event_date >= ?", from.Format("2006-01-02"))
 	}
 	if to != nil {
-		db = db.Where("event_date <= ?", to.Format("2006-01-02 15:04:05.000"))
+		db = db.Where("event_date <= ?", to.Format("2006-01-02"))
 	}
 
 	var total int64
@@ -334,7 +382,7 @@ func SearchOperations(name, venue, status string, from, to *time.Time, zoneId *u
 	if err != nil {
 		return nil, 0, exception.HandleDBError(err)
 	}
-	return operations, total, nil
+	return attachGideonNames(operations), total, nil
 }
 
 // authorizeOperationAccess enforces that only the Gideon assigned to an

@@ -10,6 +10,7 @@ import {
   ScrollView,
   RefreshControl,
 } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
@@ -32,17 +33,14 @@ const PAGE_SIZE = 20;
 
 type StatusFilter = 'all' | 'active' | 'completed' | 'archived' | 'cancelled';
 
-// A date-range filter was deliberately NOT built here despite the backend
-// accepting from/to params: live-tested and confirmed the endpoint requires
-// a strict "2006-01-02 15:04:05.000" timestamp and compares it as a plain
-// string against Operations.event_date — but every operation in this app
-// (AddOperationScreen) always stores event_date as a bare "YYYY-MM-DD" with
-// no time component. A full-precision from/to string never matches that via
-// string comparison, and a bare-date from/to is rejected outright by the
-// handler's own format validation (confirmed: returns 400 "Invalid from
-// date"). The filter is real on paper but non-functional against this app's
-// actual data, so shipping it would be exactly the "fake filter" this task
-// said not to add.
+// Date-range filter: the backend previously required a strict
+// "2006-01-02 15:04:05.000" timestamp and compared it as a plain string
+// against Operations.event_date (a bare "YYYY-MM-DD"), so a real date could
+// return zero matches or reject valid input outright. The backend now parses
+// and compares from/to at day precision (same "YYYY-MM-DD" format
+// event_date is actually stored in), so this screen formats dates the same
+// way AddOperationScreen does when creating an operation.
+const toBackendDate = (d: Date) => d.toISOString().split('T')[0];
 
 const MetricTile = ({
   label, value, color, theme,
@@ -78,6 +76,10 @@ const AdminReportsScreen = () => {
   const [searchText, setSearchText] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [fromDate, setFromDate] = useState<Date | null>(null);
+  const [toDate, setToDate] = useState<Date | null>(null);
+  const [showFromPicker, setShowFromPicker] = useState(false);
+  const [showToPicker, setShowToPicker] = useState(false);
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -87,11 +89,13 @@ const AdminReportsScreen = () => {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, statusFilter]);
+  }, [debouncedSearch, statusFilter, fromDate, toDate]);
 
   const { data: searchResult, isFetching: isFetchingList, refetch: refetchList } = useSearchOperationsQuery({
     name: debouncedSearch || undefined,
     status: statusFilter === 'all' ? undefined : statusFilter,
+    from: fromDate ? toBackendDate(fromDate) : undefined,
+    to: toDate ? toBackendDate(toDate) : undefined,
     page,
     limit: PAGE_SIZE,
   });
@@ -129,6 +133,16 @@ const AdminReportsScreen = () => {
     }
     return { total: list.length, byStatus, bySeverity, escalatedToQRF, byQRFStatus };
   }, [incidentReports]);
+
+  // Operation.gideon is a shared field also compared literally as
+  // 'Not Assigned' by OperationControlScreen/OperationHistoryScreen — that
+  // string can't change without breaking those screens, so this is a
+  // display-only relabel scoped to this screen, not a change to the shared
+  // field's value.
+  const gideonDisplay = (gideon: string) => (gideon === 'Not Assigned' ? 'Unassigned' : gideon);
+
+  const hasDateFilter = !!fromDate || !!toDate;
+  const clearDateFilter = () => { setFromDate(null); setToDate(null); };
 
   const statusChips: { key: StatusFilter; label: string }[] = [
     { key: 'all', label: 'All' },
@@ -192,6 +206,39 @@ const AdminReportsScreen = () => {
           ))}
         </ScrollView>
 
+        <View style={s.dateRow}>
+          <TouchableOpacity style={s.dateBtn} onPress={() => setShowFromPicker(true)}>
+            <Ionicons name="calendar-outline" size={15} color={theme.colors.textSecondary} />
+            <Text style={s.dateBtnText}>{fromDate ? toBackendDate(fromDate) : 'From Date'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={s.dateBtn} onPress={() => setShowToPicker(true)}>
+            <Ionicons name="calendar-outline" size={15} color={theme.colors.textSecondary} />
+            <Text style={s.dateBtnText}>{toDate ? toBackendDate(toDate) : 'To Date'}</Text>
+          </TouchableOpacity>
+          {hasDateFilter && (
+            <TouchableOpacity style={s.dateClearBtn} onPress={clearDateFilter}>
+              <Ionicons name="close-circle" size={15} color={theme.colors.error} />
+              <Text style={s.dateClearText}>Clear</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+        {showFromPicker && (
+          <DateTimePicker
+            value={fromDate ?? new Date()}
+            mode="date"
+            display="default"
+            onChange={(e, d) => { setShowFromPicker(false); if (d) setFromDate(d); }}
+          />
+        )}
+        {showToPicker && (
+          <DateTimePicker
+            value={toDate ?? new Date()}
+            mode="date"
+            display="default"
+            onChange={(e, d) => { setShowToPicker(false); if (d) setToDate(d); }}
+          />
+        )}
+
         {/* List */}
         <Text style={s.sectionTitle}>
           {isFetchingList ? 'Loading…' : `${totalCount} Operation${totalCount !== 1 ? 's' : ''}`}
@@ -214,7 +261,7 @@ const AdminReportsScreen = () => {
               <View style={{ flex: 1 }}>
                 <Text style={s.opTitle} numberOfLines={1}>{op.title}</Text>
                 <Text style={s.opSub} numberOfLines={1}>{op.venue || op.location} · {op.date}</Text>
-                <Text style={s.opSub} numberOfLines={1}>{op.gideon}</Text>
+                <Text style={s.opSub} numberOfLines={1}>{gideonDisplay(op.gideon)}</Text>
               </View>
               <StatusBadge label={op.status.toUpperCase()} type={op.status_raw === 'active' ? 'success' : op.status_raw === 'cancelled' ? 'error' : 'info'} />
             </TouchableOpacity>
@@ -258,7 +305,7 @@ const AdminReportsScreen = () => {
                   <Text style={s.detailLabel}>Status</Text>
                   <Text style={s.detailValue}>{selectedOp.status}</Text>
                   <Text style={s.detailLabel}>Assigned Gideon</Text>
-                  <Text style={s.detailValue}>{selectedOp.gideon}</Text>
+                  <Text style={s.detailValue}>{gideonDisplay(selectedOp.gideon)}</Text>
                   <Text style={s.detailLabel}>Created</Text>
                   <Text style={s.detailValue}>
                     {selectedOp.created_at ? new Date(selectedOp.created_at).toLocaleString() : 'Not available'}
@@ -389,6 +436,17 @@ const styles = (theme: AppTheme) => StyleSheet.create({
   chipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   chipText: { fontSize: 12, fontWeight: '600', color: theme.colors.textSecondary },
   chipTextActive: { color: '#FFFFFF' },
+
+  dateRow: { flexDirection: 'row', gap: 8, marginBottom: 10, flexWrap: 'wrap' },
+  dateBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: theme.colors.card, borderRadius: 10,
+    paddingHorizontal: 12, paddingVertical: 9,
+    borderWidth: 1, borderColor: theme.colors.border,
+  },
+  dateBtnText: { fontSize: 12, fontWeight: '600', color: theme.colors.text },
+  dateClearBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8 },
+  dateClearText: { fontSize: 12, fontWeight: '700', color: theme.colors.error },
 
   emptyState: { alignItems: 'center', paddingVertical: 40, gap: 10 },
   emptyText: { fontSize: 14, color: theme.colors.textSecondary, textAlign: 'center' },

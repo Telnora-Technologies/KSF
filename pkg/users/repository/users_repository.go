@@ -29,6 +29,20 @@ func GetUserById(id uint) (userModel.Users, error) {
 	return user, nil
 }
 
+// GetUsersByIds batch-fetches users for a set of ids in a single query, so
+// callers resolving a name for each row in a list (e.g. Operations by
+// GideonId) don't issue one lookup per row.
+func GetUsersByIds(ids []uint) ([]userModel.Users, error) {
+	var users []userModel.Users
+	if len(ids) == 0 {
+		return users, nil
+	}
+	if err := database.GetDB().Where("id IN ?", ids).Find(&users).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return users, nil
+}
+
 func GetUserByUsername(username string) (userModel.Users, error) {
 	var user userModel.Users
 	res := database.GetDB().Preload(clause.Associations).Where(&userModel.Users{UserName: username}).First(&user)

@@ -1350,9 +1350,9 @@ export const apiSlice = createApi({
         if (params.name) q.append('name', params.name);
         if (params.venue) q.append('venue', params.venue);
         if (params.status) q.append('status', params.status);
-        // Backend expects "2006-01-02 15:04:05.000" — callers pass an
-        // already-formatted string (see AdminReportsScreen's date range
-        // filter) rather than this hook reformatting a Date itself.
+        // Backend expects a bare "YYYY-MM-DD" date (matches how event_date
+        // is stored and how AddOperationScreen submits it) — callers pass an
+        // already-formatted string rather than this hook reformatting a Date.
         if (params.from) q.append('from', params.from);
         if (params.to) q.append('to', params.to);
         if (params.page) q.append('page', String(params.page));

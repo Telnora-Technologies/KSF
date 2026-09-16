@@ -63,9 +63,25 @@ type Operations struct {
 	OperationalZoneId *uint             `json:"operational_zone_id,omitempty"`
 	Creator           *userModel.Users  `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
 	CreatorId         uint              `gorm:"not null" bson:"creator_id" json:"creator_id"`
-	//Gideon            *userModel.Users  `gorm:"foreignKey:GideonId" json:"gideon,omitempty"`
-	GideonId     uint  `gorm:"omitempty" bson:"creator_id" json:"gideon_id,omitempty"`
-	EventSummary JSONB `gorm:"type:json" bson:"event_summary" json:"event_summary,omitempty"`
+	// Gideon is intentionally not a GORM belongs-to association: GideonId is
+	// 0 (not null) for every unassigned operation, and turning this into a
+	// real foreign key would make AutoMigrate try to add a
+	// gideon_id -> users(id) constraint that every zero-value row violates.
+	// It's populated instead by a batch lookup (see usecase.attachGideonNames)
+	// so callers still get a real name with a single extra query, no schema
+	// change, and no per-operation user request.
+	Gideon       *GideonSummary `gorm:"-" json:"gideon,omitempty"`
+	GideonId     uint           `gorm:"omitempty" bson:"creator_id" json:"gideon_id,omitempty"`
+	EventSummary JSONB          `gorm:"type:json" bson:"event_summary" json:"event_summary,omitempty"`
+}
+
+// GideonSummary is the minimal, non-sensitive projection of a Gideon user
+// shown on an Operation — just enough to render a real name, not the full
+// Users record (avoids leaking contact info, rank, etc. via this endpoint).
+type GideonSummary struct {
+	ID        uint   `json:"id"`
+	Firstname string `json:"firstname"`
+	Lastname  string `json:"lastname"`
 }
 
 const (
