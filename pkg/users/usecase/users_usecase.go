@@ -790,6 +790,12 @@ func ValidatePrivilegedRoleGrant(caller userModel.Users, roleIDs []uint) error {
 	return nil
 }
 
+// UpdateUserRole's route is Admin-only (see adminOnlyRoute in
+// users_router.go) — Gideon, Unit Head, and Team Lead can no longer change
+// what role a user holds at all. AuthorizeActingOnUser/
+// ValidatePrivilegedRoleGrant below always pass for the actual caller now;
+// kept as defense-in-depth, matching the pattern already used for
+// AssignRoleHead.
 func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 	if err := AuthorizeActingOnUser(admin, userID); err != nil {
 		return err

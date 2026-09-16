@@ -7,7 +7,6 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/ksf-service/config/database"
-	operationsModel "github.com/ksf-service/pkg/operations/model"
 	"github.com/ksf-service/pkg/special_roles/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/exception"
@@ -72,11 +71,10 @@ func ListSpecialRoleAssignments(operationId uint) ([]model.SpecialRoleAssignment
 	return assignments, nil
 }
 
-// DeleteSpecialRoleAssignment only allows Admin, or the Gideon actually
-// assigned to the roster entry's own operation, to remove it. Previously any
-// caller who could reach this route (Admin or *any* Gideon, system-wide) could
-// delete any roster row by ID — a Gideon commanding operation A could delete
-// a roster entry belonging to operation B, which they have no relationship to.
+// DeleteSpecialRoleAssignment is Admin-only. Previously any Gideon,
+// system-wide, could delete any roster row by ID (or, briefly, any Gideon
+// assigned to that specific operation) — roster management is now Admin
+// exclusive, matching role-head and unit-head assignment.
 func DeleteSpecialRoleAssignment(id uint, actor userModel.Users) error {
 	db := database.GetDB()
 	var assignment model.SpecialRoleAssignment
@@ -92,23 +90,16 @@ func DeleteSpecialRoleAssignment(id uint, actor userModel.Users) error {
 	return nil
 }
 
-// authorizeRosterOperationAccess mirrors operations' own
-// authorizeOperationAccess rule (unexported there): only Admin, or the Gideon
-// actually assigned to this specific operation, may act on its roster. An
-// operation with no Gideon assigned yet (GideonId == 0) is Admin-only, not
-// "any Gideon" — same reasoning as the operations package's own check.
+// authorizeRosterOperationAccess is Admin-only — Gideon no longer manages
+// roster assignments or team-lead designations, even for operations they're
+// assigned to. The route itself is already Admin-only (AuthMiddlewareAdmin),
+// so this always passes for the actual caller; kept as defense-in-depth,
+// matching the same belt-and-braces pattern used for role-head assignment.
 func authorizeRosterOperationAccess(operationId uint, actor userModel.Users) error {
 	if callerHasRole(actor, userModel.ROLE_ADMIN) {
 		return nil
 	}
-	var operation operationsModel.Operations
-	if err := database.GetDB().First(&operation, operationId).Error; err != nil {
-		return exception.HandleDBError(err)
-	}
-	if operation.GideonId == 0 || operation.GideonId != actor.ID {
-		return fmt.Errorf("only the Gideon assigned to this operation (or an admin) can manage its roster")
-	}
-	return nil
+	return fmt.Errorf("only an admin can manage this operation's roster")
 }
 
 // SetRosterLead marks assignmentId as the team lead for its (operation_id,

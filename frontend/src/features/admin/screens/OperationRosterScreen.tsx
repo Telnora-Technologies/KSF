@@ -65,7 +65,10 @@ export default function OperationRosterScreen() {
   const { opId, opTitle } = useLocalSearchParams<{ opId: string; opTitle: string }>();
   const parsedOpId = Number(opId || 0);
   const { selectedRole } = useSelector((state: RootState) => state.auth);
-  const canManage = selectedRole === 'admin' || selectedRole === 'gideon';
+  // Roster management (add/remove/set lead) is Admin-only — Gideon can view
+  // the roster but no longer manages it, even for operations they're
+  // assigned to.
+  const canManage = selectedRole === 'admin';
 
   const {
     data: assignments = [],

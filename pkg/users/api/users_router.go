@@ -25,15 +25,17 @@ func Router(router *mux.Router) {
 	userRoute.HandleFunc("/photo", UpdateUserPhotoHandler).Methods("PATCH")
 	userRoute.HandleFunc("/password", ChangePasswordHandler).Methods("PATCH")
 
-	// Admin-only routes: creating users and designating who leads each role
-	// are both Admin-exclusive — Gideon/Unit Head must not reach these even
-	// though they share the rest of the /admin subrouter below.
+	// Admin-only routes: creating users, designating who leads each role,
+	// and changing what role a user holds are all Admin-exclusive — Gideon/
+	// Unit Head/Team Lead must not reach these even though some of them
+	// share the rest of the /admin subrouter below.
 	adminOnlyRoute := router.PathPrefix("/api/v1/admin").Subrouter()
 	adminOnlyRoute.Use(req.AuthMiddlewareAdmin)
 	adminOnlyRoute.HandleFunc("/register", AdminCreateUser).Methods("POST")
 	adminOnlyRoute.HandleFunc("/register/bulk", BulkCreateUsers).Methods("POST")
 	adminOnlyRoute.HandleFunc("/roles/assign-head", AssignRoleHead).Methods("POST")
 	adminOnlyRoute.HandleFunc("/roles/{roleId:[0-9]+}/head", RemoveRoleHead).Methods("DELETE")
+	adminOnlyRoute.HandleFunc("/users/{user_id}/roles", UpdateUserRoleHandler).Methods("PATCH")
 
 	// Scoped user-management routes: any authenticated user may reach these,
 	// but each handler's usecase (AuthorizeActingOnUser / VisibleUserIds)
@@ -47,7 +49,6 @@ func Router(router *mux.Router) {
 	adminRoute.Use(req.AuthMiddleware)
 	adminRoute.HandleFunc("/users/locations", GetAllUsersLocationsHandler).Methods("GET")
 	adminRoute.HandleFunc("/users/{user_id}/location-history", GetUserLocationHistoryHandler).Methods("GET")
-	adminRoute.HandleFunc("/users/{user_id}/roles", UpdateUserRoleHandler).Methods("PATCH")
 	adminRoute.HandleFunc("/users/{user_id}", UpdateUserHandler).Methods("PATCH")
 	adminRoute.HandleFunc("/users/{user_id}", DeleteUserHandler).Methods("DELETE")
 	adminRoute.HandleFunc("/users/count", GetUserCountHandler).Methods("GET")
