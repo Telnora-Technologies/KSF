@@ -12,6 +12,11 @@ func Router(router *mux.Router) {
 	baseRoute.Use(req.AuthMiddleware)
 	baseRoute.HandleFunc("", CreateIncident).Methods("POST")
 	baseRoute.HandleFunc("", GetUserIncidents).Methods("GET")
+	// "what am I leading right now" dashboard — every operation+role group
+	// the caller is currently the team lead of, with membership and
+	// incidents. Open to any authenticated user; only ever returns their
+	// own leaderships.
+	baseRoute.HandleFunc("/my-leadership", GetMyLeadershipDashboard).Methods("GET")
 	// fetch incidents by creator user id
 	baseRoute.HandleFunc("/{user_id:[0-9]+}", GetIncidentsByUserID).Methods("GET")
 	// fetch incidents by unit id

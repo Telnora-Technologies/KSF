@@ -9,6 +9,7 @@ import (
 
 	"github.com/ksf-service/pkg/incident/model"
 	"github.com/ksf-service/pkg/incident/usecase"
+	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	req "github.com/ksf-service/utils/http"
 )
 
@@ -402,6 +403,80 @@ func GetAllIncidentsForExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.SendSuccessResponse(w, true, incidents, "Incidents retrieved", http.StatusOK)
+}
+
+// LeadershipGroupMember is one member of a team-lead's group, for display.
+type LeadershipGroupMember struct {
+	UserID uint   `json:"user_id"`
+	Name   string `json:"name"`
+	IsLead bool   `json:"is_lead"`
+}
+
+// LeadershipGroup is one (operation, role) group the caller currently leads,
+// with its full membership and every incident filed by that membership on
+// that operation — the data behind a "what's happening in my group" screen.
+type LeadershipGroup struct {
+	OperationID   uint                    `json:"operation_id"`
+	OperationName string                  `json:"operation_name"`
+	Role          string                  `json:"role"`
+	Members       []LeadershipGroupMember `json:"members"`
+	Incidents     []model.Incident        `json:"incidents"`
+}
+
+// GetMyLeadershipDashboard returns every operation+role group the logged-in
+// user currently leads (see SetRosterLead), along with that group's members
+// and every incident any of them filed on that operation. Open to any
+// authenticated user — it only ever returns the caller's own leaderships,
+// so no elevated role is needed to call it.
+func GetMyLeadershipDashboard(w http.ResponseWriter, r *http.Request) {
+	actor := req.GetLoggedInUser(r)
+
+	leaderships, err := specialRolesUsecase.GetMyLeadershipGroups(actor.ID)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	groups := make([]LeadershipGroup, 0, len(leaderships))
+	for _, lead := range leaderships {
+		operationName := ""
+		if lead.Operation != nil {
+			operationName = lead.Operation.Name
+		}
+
+		memberRows, err := specialRolesUsecase.GetGroupMembers(lead.OperationID, lead.Role)
+		if err != nil {
+			req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		members := make([]LeadershipGroupMember, 0, len(memberRows))
+		memberIds := make([]uint, 0, len(memberRows))
+		for _, m := range memberRows {
+			name := ""
+			if m.User != nil {
+				name = m.User.Firstname + " " + m.User.Lastname
+			}
+			members = append(members, LeadershipGroupMember{UserID: m.UserID, Name: name, IsLead: m.IsLead})
+			memberIds = append(memberIds, m.UserID)
+		}
+
+		incidents, err := usecase.GetIncidentsByOperationAndCreators(lead.OperationID, memberIds)
+		if err != nil {
+			req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		groups = append(groups, LeadershipGroup{
+			OperationID:   lead.OperationID,
+			OperationName: operationName,
+			Role:          string(lead.Role),
+			Members:       members,
+			Incidents:     incidents,
+		})
+	}
+
+	req.SendSuccessResponse(w, true, groups, "leadership groups retrieved", http.StatusOK)
 }
 
 func GetRecurringRiskPatterns(w http.ResponseWriter, r *http.Request) {

@@ -55,6 +55,23 @@ export interface LocationHistoryEntry {
 }
 
 
+// One operation+role group the current user currently leads as Team Lead
+// (see the Roster's per-operation lead feature) — distinct from the
+// permanent, org-wide Unit Head/Role Head: this resets per operation.
+export interface LeadershipGroupMember {
+  user_id: number;
+  name: string;
+  is_lead: boolean;
+}
+
+export interface LeadershipGroup {
+  operation_id: number;
+  operation_name: string;
+  role: string;
+  members: LeadershipGroupMember[];
+  incidents: Incident[];
+}
+
 export interface Notification {
   id: string;
   title: string;

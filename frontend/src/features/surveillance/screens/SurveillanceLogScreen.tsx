@@ -58,6 +58,7 @@ const SurveillanceLogScreen = () => {
                     { icon: "alert-circle", iconColor: "#EF4444", title: "Alert QRF", subtitle: "Escalate Now", href: "/(app)/emergencyPush" },
                     { icon: "time", iconColor: "#8B5CF6", title: "My Reports", subtitle: "Track Status", href: "/(app)/incidentHistory" },
                     { icon: "notifications", iconColor: "#F59E0B", title: "Broadcasts", subtitle: "Updates", href: "/(app)/notifications" },
+                    { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
                 ]} />
             </DashboardSection>
 

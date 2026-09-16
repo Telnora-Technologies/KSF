@@ -78,6 +78,7 @@ const DashboardScreen = () => {
           { icon: "document-text", iconColor: "#3B82F6", title: "Report Incident", subtitle: "Create New", href: "/(app)/reports" },
           { icon: "alert-circle", iconColor: "#EF4444", title: "Escalate", subtitle: "Alert QRF", href: "/(app)/emergencyPush" },
           { icon: "list", iconColor: "#8B5CF6", title: "Incident History", subtitle: "View Logs", href: "/(app)/accessControlIncidents" },
+          { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
         ]} />
       </DashboardSection>
 

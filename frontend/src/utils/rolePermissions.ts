@@ -242,6 +242,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
     allowedScreens: [
       'dashboard', 'reports', 'logging', 'map', 'incidentHistory',
       'notifications', 'settings', 'alerts', 'emergencyPush', 'gps_checkin', 'team', 'broadcast',
+      'myLeadership',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,
@@ -274,7 +275,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
     allowedScreens: [
       'dashboard', 'vehicles', 'badgePass', 'reports', 'incidentHistory',
       'accessControlIncidents', 'notifications', 'settings', 'emergencyPush', 'addVip', 'gps_checkin',
-      
+      'myLeadership',
     ],
     features: {
       incidentReporting: true, incidentManagement: false, incidentClose: false,
@@ -307,7 +308,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
     allowedScreens: [
       'dashboard', 'map', 'incidentHistory', 'settings', 'reports',
       'centralMap', 'emergencyPush', 'notifications', 'gps_checkin',
-      'qrfIncidentDetail', 'qrfIncidentHistory',
+      'qrfIncidentDetail', 'qrfIncidentHistory', 'myLeadership',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,
@@ -339,7 +340,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   surveillance: {
     allowedScreens: [
       'dashboard', 'reports', 'incidentHistory', 'settings',
-      'notifications', 'emergencyPush',
+      'notifications', 'emergencyPush', 'myLeadership',
     ],
     features: {
       incidentReporting: true, incidentManagement: false, incidentClose: false,
@@ -372,7 +373,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
     allowedScreens: [
       'dashboard', 'liveVehicleEntry', 'reports', 'settings', 'map',
       'incidentHistory', 'vehicles', 'notifications', 'addVipVehicle',
-      'vipVehicles',
+      'vipVehicles', 'myLeadership',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,
@@ -407,7 +408,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'compliance/index', 'notifications', 'settings', 'reports',
       'incidentHistory',
       'transportReports',
-      'operationHistory', 'operationRoster', 'eventSummary',
+      'operationHistory', 'operationRoster', 'eventSummary', 'myLeadership',
     ],
     features: {
       incidentReporting: false, incidentManagement: false, incidentClose: false,
@@ -527,7 +528,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'transportVehicleAssignment', 'transportVehicleDetail', 'transportOperationsLog',
       'transportShiftRoster', 'transportRouteDetail', 'analytics', 'trainingCenter',
       'centralMap', 'broadcast', 'notifications', 'settings', 'reports',
-      'transportAICommand', 'transportCreateProgram',
+      'transportAICommand', 'transportCreateProgram', 'myLeadership',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,

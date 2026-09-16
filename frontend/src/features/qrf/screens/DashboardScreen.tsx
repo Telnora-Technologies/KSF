@@ -242,6 +242,7 @@ const QRFDashboardScreen = () => {
           { icon: "document-text", iconColor: "#10B981", title: "Report", subtitle: "Field Entry", href: "/(app)/reports" },
           { icon: "notifications", iconColor: "#F59E0B", title: "Broadcasts", subtitle: "Alerts Feed", href: "/(app)/notifications" },
           { icon: "settings", iconColor: "#6B7280", title: "Config", subtitle: "App settings", href: "/(app)/settings" },
+          { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
         ]} />
       </DashboardSection>
 

@@ -111,6 +111,7 @@ import {
   Operation,
   OperationReport,
   LocationHistoryEntry,
+  LeadershipGroup,
 } from '../../types';
 
 import { logout } from './authSlice';
@@ -2191,6 +2192,17 @@ export const apiSlice = createApi({
           ? [...result.map(({ id }) => ({ type: 'Incident' as const, id })), { type: 'Incident', id: 'LIST' }]
           : [{ type: 'Incident', id: 'LIST' }],
     }),
+    // "What am I leading right now" — every operation+role group the
+    // caller currently leads (see the roster Team Lead feature), with that
+    // group's members and every incident any of them filed. Open to any
+    // authenticated user; only ever returns their own leaderships, so an
+    // empty array is the normal result for most people.
+    getMyLeadershipDashboard: builder.query<LeadershipGroup[], void>({
+      query: () => 'incident/my-leadership',
+      transformResponse: (response: { data: LeadershipGroup[] }) => response.data || [],
+      providesTags: ['SpecialRole', { type: 'Incident', id: 'LIST' }],
+    }),
+
     // Admin-wide incident export — deliberately NOT the same as getIncidents
     // above, which is scoped to "assigned to me or unassigned" (correct for
     // a personal incident feed, wrong for an org-wide export). Backend route
@@ -3631,6 +3643,7 @@ export const {
   // Incidents
   useReportIncidentMutation,
   useGetIncidentsQuery,
+  useGetMyLeadershipDashboardQuery,
   useGetAllIncidentsForExportQuery,
   useGetRecurringRiskPatternsQuery,
   useGetIncidentsByUserQuery,

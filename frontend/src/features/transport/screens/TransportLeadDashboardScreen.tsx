@@ -151,6 +151,17 @@ const TransportLeadDashboardScreen = () => {
             <Text style={styles.actionCardTitle}>Add Route</Text>
             <Text style={styles.actionCardDesc}>Create a new route for a program</Text>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            onPress={() => router.push('/(app)/myLeadership')}
+          >
+            <View style={styles.actionCardIcon}>
+              <Ionicons name="star" size={24} color="#2563EB" />
+            </View>
+            <Text style={styles.actionCardTitle}>My Team</Text>
+            <Text style={styles.actionCardDesc}>Lead duties for this operation</Text>
+          </TouchableOpacity>
         </View>
       </View>
 

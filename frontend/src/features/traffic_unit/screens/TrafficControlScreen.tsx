@@ -67,6 +67,7 @@ const TrafficControlScreen = () => {
                     { icon: "map", iconColor: "#10B981", title: "Live Map", subtitle: "Parking Zones", href: "/(app)/map" },
                     { icon: "warning", iconColor: "#EF4444", title: "Incidents", subtitle: "Report Traffic", href: "/(app)/reports" },
                     { icon: "list", iconColor: "#F59E0B", title: "History", subtitle: "Traffic Logs", href: "/(app)/incidentHistory" },
+                    { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
                 ]} />
             </DashboardSection>
 

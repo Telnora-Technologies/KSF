@@ -324,6 +324,25 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 	return incidents, nil
 }
 
+// GetIncidentsByOperationAndCreators returns every incident filed on
+// operationId by any of creatorIds — the incident feed behind a team lead's
+// "what's happening in my group" dashboard. Authorization (that the caller
+// is actually entitled to see this specific group) is enforced by the
+// handler, not here: this is a plain data query once that's established.
+func GetIncidentsByOperationAndCreators(operationId uint, creatorIds []uint) ([]model.Incident, error) {
+	if operationId == 0 || len(creatorIds) == 0 {
+		return nil, nil
+	}
+	var incidents []model.Incident
+	if err := database.GetDB().Preload(clause.Associations).
+		Where("operation_id = ? AND creator_id IN ?", operationId, creatorIds).
+		Order("created_at DESC").
+		Find(&incidents).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return incidents, nil
+}
+
 // GetAllIncidentsForExport returns every incident in the system, optionally
 // narrowed by status/severity/date-range — for Admin-wide reporting (the
 // Export Incidents screen), not the "my incidents" feed GetIncidents backs.

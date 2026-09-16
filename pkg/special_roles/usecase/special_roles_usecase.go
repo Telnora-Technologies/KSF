@@ -188,6 +188,37 @@ func IsRosterLeadOfReporter(operationId uint, actorId uint, reporterId uint) (bo
 	return count > 0, nil
 }
 
+// GetMyLeadershipGroups returns every (operation, role) roster entry where
+// userId is currently the designated team lead — the entry point for a
+// "what am I leading right now" dashboard. Any authenticated user can call
+// this for themselves; it only ever returns their own leaderships.
+func GetMyLeadershipGroups(userId uint) ([]model.SpecialRoleAssignment, error) {
+	if userId == 0 {
+		return nil, nil
+	}
+	var leaderships []model.SpecialRoleAssignment
+	if err := database.GetDB().Preload("Operation").
+		Where("user_id = ? AND is_lead = ?", userId, true).
+		Order("created_at DESC").
+		Find(&leaderships).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return leaderships, nil
+}
+
+// GetGroupMembers returns everyone assigned role on operationId — the full
+// roster group a team lead is responsible for, including themselves.
+func GetGroupMembers(operationId uint, role model.SpecialRole) ([]model.SpecialRoleAssignment, error) {
+	var members []model.SpecialRoleAssignment
+	if err := database.GetDB().Preload("User").
+		Where("operation_id = ? AND role = ?", operationId, role).
+		Order("is_lead DESC, created_at ASC").
+		Find(&members).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return members, nil
+}
+
 // EnsureOperationRosterEntry records that a user contributed to an operation
 // under a given role, if it isn't already on record — this is what lets the
 // roster reflect everyone who actually showed up and worked an operation
