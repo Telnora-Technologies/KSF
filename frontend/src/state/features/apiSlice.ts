@@ -653,7 +653,16 @@ export const apiSlice = createApi({
         getDashboardStats: builder.query<{ total_users: number; total_other_users: number; total_audits: number; audits_last_7_days: number; users_by_role: Record<string, number> }, void>({
       query: () => 'admin/analytics',
       transformResponse: (response: { data: any }) => response.data,
-      providesTags: ['Users', 'Operation', 'Incident'],
+      // Object-form {type,id:'LIST'} tags, matching what Users/Operation/
+      // Incident create/update/delete mutations actually invalidate — the
+      // previous bare string tags never matched those, so the dashboard's
+      // counts never refreshed after creating/closing an incident or
+      // operation.
+      providesTags: [
+        { type: 'Users', id: 'LIST' },
+        { type: 'Operation', id: 'LIST' },
+        { type: 'Incident', id: 'LIST' },
+      ],
     }),
     
     updateUserPhoto: builder.mutation<any, string>({
@@ -680,7 +689,11 @@ export const apiSlice = createApi({
         }, void>({
           query: () => 'admin/users/count',
           transformResponse: (response: { success: boolean; data: any }) => response.data,
-          providesTags: ['Users'],
+          // Matches the {type,id:'LIST'} tag Users mutations invalidate —
+          // the bare tag never matched, so this fallback count (used by
+          // DashboardScreen when getDashboardStats hasn't loaded yet) never
+          // refreshed after a user was created/updated/deleted.
+          providesTags: [{ type: 'Users', id: 'LIST' }],
         }),
 
         getUserActivityLogs: builder.query<AuditLog[], { user_id?: number; action?: string; from?: string; to?: string }>({
@@ -1192,7 +1205,11 @@ export const apiSlice = createApi({
 
     getBadgeByNumber: builder.query<Badge, string>({
       query: (badgeNumber) => `access_control/badges/badge-number/${badgeNumber}`,
-      providesTags: ['Badge'],
+      // Bare 'Badge' never matched the per-id/LIST tags the mutations below
+      // invalidate — tag by this badge's own id (once known) plus LIST so
+      // both a targeted change and a list-level one refetch it.
+      providesTags: (result) =>
+        result ? [{ type: 'Badge', id: result.id }, { type: 'Badge', id: 'LIST' }] : [{ type: 'Badge', id: 'LIST' }],
     }),
 
     updateBadge: builder.mutation<Badge, UpdateBadgePayload>({
@@ -1201,7 +1218,7 @@ export const apiSlice = createApi({
         method: 'PUT',
         body: payload,
       }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'Badge', id }],
+      invalidatesTags: (result, error, { id }) => [{ type: 'Badge', id }, { type: 'Badge', id: 'LIST' }],
     }),
 
     revokeBadge: builder.mutation<void, number>({
@@ -1209,7 +1226,7 @@ export const apiSlice = createApi({
         url: `access_control/badges/${id}/revoke`,
         method: 'POST',
       }),
-      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }],
+      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }, { type: 'Badge', id: 'LIST' }],
     }),
 
     activateBadge: builder.mutation<void, number>({
@@ -1217,7 +1234,7 @@ export const apiSlice = createApi({
         url: `access_control/badges/${id}/activate`,
         method: 'POST',
       }),
-      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }],
+      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }, { type: 'Badge', id: 'LIST' }],
     }),
 
     reportLostBadge: builder.mutation<void, number>({
@@ -1225,7 +1242,7 @@ export const apiSlice = createApi({
         url: `access_control/badges/${id}/report-lost`,
         method: 'POST',
       }),
-      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }],
+      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }, { type: 'Badge', id: 'LIST' }],
     }),
 
     reprintBadge: builder.mutation<void, number>({
@@ -1233,7 +1250,7 @@ export const apiSlice = createApi({
         url: `access_control/badges/${id}/reprint`,
         method: 'POST',
       }),
-      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }],
+      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }, { type: 'Badge', id: 'LIST' }],
     }),
 
     markBadgePrinted: builder.mutation<void, number>({
@@ -1241,19 +1258,25 @@ export const apiSlice = createApi({
         url: `access_control/badges/${id}/mark-printed`,
         method: 'POST',
       }),
-      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }],
+      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }, { type: 'Badge', id: 'LIST' }],
     }),
 
     getExpiredBadges: builder.query<Badge[], void>({
       query: () => 'access_control/badges/expired',
       transformResponse: (response: { data: Badge[] }) => response.data || [],
-      providesTags: ['Badge'],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Badge' as const, id })), { type: 'Badge', id: 'LIST' }]
+          : [{ type: 'Badge', id: 'LIST' }],
     }),
 
     getBadgeActivities: builder.query<BadgeActivity[], void>({
       query: () => 'access_control/badges/activities',
       transformResponse: (response: { data: BadgeActivity[] }) => response.data || [],
-      providesTags: ['Badge'],
+      // An activity log, not a list of badges — no per-row badge id to tag
+      // by, so LIST is the whole fix: it refetches whenever any badge
+      // mutation above invalidates {type:'Badge', id:'LIST'}.
+      providesTags: [{ type: 'Badge', id: 'LIST' }],
     }),
 
     getBadgeActivitiesById: builder.query<BadgeActivity[], number>({
@@ -1484,7 +1507,13 @@ export const apiSlice = createApi({
     getZones: builder.query<Zone[], void>({
       query: () => 'operations/zone',
       transformResponse: (response: { data: Zone[] }) => response.data || [],
-      providesTags: ['Zone'],
+      // Object-form per-row + {type,id:'LIST'} tags, matching update/delete
+      // below — the previous bare 'Zone' tag matched only createZone's own
+      // bare invalidation, so the list went stale after an edit or delete.
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Zone' as const, id })), { type: 'Zone', id: 'LIST' }]
+          : [{ type: 'Zone', id: 'LIST' }],
     }),
 
     updateZoneRestriction: builder.mutation<Zone, { id: number; restrict: boolean }>({
@@ -1519,7 +1548,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: newZone,
       }),
-      invalidatesTags: ['Zone'],
+      invalidatesTags: [{ type: 'Zone', id: 'LIST' }],
     }),
     getRoles: builder.query<Role[], void>({
       query: () => 'admin/roles',
@@ -1970,7 +1999,11 @@ export const apiSlice = createApi({
           };
         });
       },
-      providesTags: ['Users'],
+      // Matches the {type,id:'LIST'} tag Users create/update/delete
+      // mutations invalidate — bare 'Users' only matched updateUserLocation's
+      // own bare invalidation, so this tracking list never reflected a
+      // newly created/removed user.
+      providesTags: [{ type: 'Users', id: 'LIST' }],
     }),
     updateUserLocation: builder.mutation<any, { address: string; latitude: number; longitude: number }>({
       query: (location) => ({
@@ -1978,7 +2011,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: location,
       }),
-      invalidatesTags: ['Users', 'User'],
+      invalidatesTags: [{ type: 'Users', id: 'LIST' }, 'User'],
     }),
     getUserInfo: builder.query<User, void>({
       query: () => 'user',
@@ -2794,7 +2827,15 @@ export const apiSlice = createApi({
     getMyAssignedRoute: builder.query<CoordinatorAssignedRoute, void>({
       query: () => 'transport/coordinator/my-route',
       transformResponse: (response: { data: CoordinatorAssignedRoute }) => response.data,
-      providesTags: ['TransportRoute'],
+      // Tag by this route's own id (route_id) plus LIST — the previous bare
+      // 'TransportRoute' tag matched neither the per-id invalidations
+      // (update/status/pause/resume) nor the LIST ones (create/delete), so
+      // a coordinator's "my route" view never reflected a pause/resume/
+      // status change.
+      providesTags: (result) =>
+        result
+          ? [{ type: 'TransportRoute', id: result.route_id }, { type: 'TransportRoute', id: 'LIST' }]
+          : [{ type: 'TransportRoute', id: 'LIST' }],
     }),
 
     submitCoordinatorData: builder.mutation<void, { routeId: number; payload: SubmitCoordinatorDataPayload }>({
@@ -3008,7 +3049,10 @@ export const apiSlice = createApi({
     getActiveAlertCount: builder.query<number, number>({
       query: (programId) => `transport/alerts/program/${programId}/active-count`,
       transformResponse: (response: { data: number }) => response.data,
-      providesTags: ['TransportAlert'],
+      // Matches the {type,id:'LIST'} tag every TransportAlert mutation
+      // invalidates — the previous bare tag never matched, so this count
+      // never updated after an alert was created or resolved.
+      providesTags: [{ type: 'TransportAlert', id: 'LIST' }],
     }),
 
     // Shifts
@@ -3030,7 +3074,14 @@ export const apiSlice = createApi({
     getMyTransportShifts: builder.query<TransportShift[], void>({
       query: () => 'transport/shifts/my-shifts',
       transformResponse: (response: { data: TransportShift[] }) => response.data || [],
-      providesTags: ['TransportShift'],
+      // Object-form per-row + {type,id:'LIST'} tags, matching create/update/
+      // checkInOut/delete below — the previous bare 'TransportShift' tag
+      // matched none of them, so a user's own-shifts view never refreshed
+      // after a check-in/out or edit.
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'TransportShift' as const, id })), { type: 'TransportShift', id: 'LIST' }]
+          : [{ type: 'TransportShift', id: 'LIST' }],
     }),
 
     createTransportShift: builder.mutation<TransportShift, CreateTransportShiftPayload>({
@@ -3344,7 +3395,11 @@ export const apiSlice = createApi({
     getVipVehicleByPlate: builder.query<VipVehicle, string>({
       query: (plateNumber) => `access_control/vip-vehicles/plate/${plateNumber}`,
       transformResponse: (response: { data: VipVehicle }) => response.data,
-      providesTags: ['VipVehicle'],
+      // Bare tag never matched the object-shape {type,id}/{type,id:'LIST'}
+      // tags every VipVehicle mutation invalidates — tag by this vehicle's
+      // own id plus LIST.
+      providesTags: (result) =>
+        result ? [{ type: 'VipVehicle', id: result.id }, { type: 'VipVehicle', id: 'LIST' }] : [{ type: 'VipVehicle', id: 'LIST' }],
     }),
 
     createVipVehicle: builder.mutation<VipVehicle, CreateVipVehiclePayload>({
