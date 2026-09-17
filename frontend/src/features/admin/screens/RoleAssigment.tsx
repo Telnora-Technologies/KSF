@@ -71,45 +71,8 @@ const RoleAssignment: React.FC = () => {
     setRefreshing(false);
   }, [refetchUsers]);
 
-  // Find user with gideon role
-  const currentGideonUser = useMemo(() => {
-    return users.find(user => user.roles.includes('gideon'));
-  }, [users]);
-
-  // Find gideon role id
-  const gideonRoleId = useMemo(() => {
-    const gideonRole = roles.find(r => r.name.toLowerCase() === 'gideon');
-    return gideonRole?.id;
-  }, [roles]);
-
-  const saveRoles = async () => {
-    if (!selectedUser) return;
-
-    // Check if Gideon role is being assigned
-    const isAssigningGideon = gideonRoleId && userRoles.includes(gideonRoleId);
-    const isCurrentUserGideon = selectedUser.roles.includes('gideon');
-
-    if (isAssigningGideon && !isCurrentUserGideon && currentGideonUser) {
-      // Show warning about Gideon transfer
-      Alert.alert(
-        'Transfer Gideon Role?',
-        `This will transfer the Gideon role from ${currentGideonUser.name} to ${selectedUser.name}.\n\n` +
-        `Only one person can hold the Gideon role at a time. ${currentGideonUser.name} will automatically lose this role.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Transfer',
-            style: 'default',
-            onPress: async () => await performSave(),
-          },
-        ]
-      );
-    } else {
-      await performSave();
-    }
-  };
-
   const performSave = async () => {
+    if (!selectedUser) return;
     try {
       await updateUserRoles({ userId: parseInt(selectedUser!.id), roles: userRoles }).unwrap()
       Alert.alert('Success', 'Roles updated successfully');
@@ -154,15 +117,6 @@ const RoleAssignment: React.FC = () => {
   return (
     <SafeAreaView style={styles.container}>
       <Text style={styles.title}>Role Assignment</Text>
-      
-      {currentGideonUser && (
-        <View style={styles.gideonBanner}>
-          <Ionicons name="shield-checkmark" size={20} color={theme.colors.warning} />
-          <Text style={styles.gideonBannerText}>
-            Current Gideon: {currentGideonUser.name}
-          </Text>
-        </View>
-      )}
       <FlatList
         data={users}
         keyExtractor={(item) => item.id}
@@ -211,7 +165,7 @@ const RoleAssignment: React.FC = () => {
               ))}
             </ScrollView>
             <View style={styles.modalButtons}>
-              <TouchableOpacity style={[styles.button, styles.saveButton]} onPress={saveRoles}>
+              <TouchableOpacity style={[styles.button, styles.saveButton]} onPress={performSave}>
                 <Text style={styles.buttonText}>Save</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.button, styles.cancelButton]} onPress={closeModal}>
@@ -230,22 +184,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     flex: 1,
     backgroundColor: theme.colors.background,
     padding: theme.spacing.m,
-  },
-  gideonBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.warning + '20',
-    borderRadius: theme.borderRadius.s,
-    padding: theme.spacing.m,
-    marginBottom: theme.spacing.m,
-    borderWidth: 1,
-    borderColor: theme.colors.warning,
-  },
-  gideonBannerText: {
-    fontSize: theme.textVariants.body.fontSize,
-    color: theme.colors.text,
-    marginLeft: theme.spacing.s,
-    fontWeight: '600',
   },
   title: {
     fontSize: theme.textVariants.header.fontSize,
