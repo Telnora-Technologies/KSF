@@ -135,6 +135,16 @@ func CreateOperations(operation model.Operations) (model.Operations, error) {
 }
 
 // create attach to user, get all zones and edit
+//
+// Assigning someone to command an operation no longer requires them to
+// already hold the permanent "gideon" role — Admin used to have to grant
+// that separately first, which stopped working entirely once the generic
+// role editor stopped offering it (Gideon is meant to be tied to actually
+// commanding an operation, not a label Admin ticks by hand). Now: any user
+// can be picked, and syncGideonRoleGrant/syncGideonRoleRevoke below manage
+// the "gideon" label as a side effect of this assignment, so every existing
+// piece of code that still reads that label (route access, notification
+// targeting, report categorization) keeps working unchanged.
 func AttachOperationToUser(userId uint, operationId uint) (model.Operations, error) {
 	db := database.GetDB()
 	var operation model.Operations
@@ -146,25 +156,73 @@ func AttachOperationToUser(userId uint, operationId uint) (model.Operations, err
 	if err != nil {
 		return model.Operations{}, err
 	}
-	us.GetRoles()
 
-	for _, role := range us.Roles {
-		if role.Role.Name == userModel.ROLE_GIDEON {
-			goto AttachOperation
-		}
-	}
-
-	return model.Operations{}, fmt.Errorf("user is not a gideon")
-
-AttachOperation:
-	// Attach the operation to the user
+	previousGideonId := operation.GideonId
 	operation.GideonId = us.ID
-	db.Save(&operation)
+	if err := db.Save(&operation).Error; err != nil {
+		return model.Operations{}, exception.HandleDBError(err)
+	}
 	if operation.Creator != nil {
 		userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin assigned operation: "+operation.Name+" to gideon: "+us.Firstname+" "+us.Lastname)
 	}
+
+	syncGideonRoleGrant(us.ID)
+	// If this operation is being handed to someone new, the previous holder
+	// may no longer command anything at all — only revoke if that's true;
+	// they could still be commanding a different active operation.
+	if previousGideonId != 0 && previousGideonId != us.ID {
+		syncGideonRoleRevoke(previousGideonId)
+	}
 	//send email to gideon and in app notification
 	return operation, nil
+}
+
+// syncGideonRoleGrant gives userId the permanent "gideon" role if they don't
+// already have it — a side effect of being assigned to command an
+// operation, not something Admin grants separately anymore.
+func syncGideonRoleGrant(userId uint) {
+	db := database.GetDB()
+	var gideonRole userModel.Roles
+	if err := db.Where("name = ?", userModel.ROLE_GIDEON).First(&gideonRole).Error; err != nil {
+		log.Println("syncGideonRoleGrant: gideon role lookup failed:", err)
+		return
+	}
+	var existing userModel.UserRoles
+	if err := db.Where("user_id = ? AND role_id = ?", userId, gideonRole.ID).First(&existing).Error; err == nil {
+		return
+	}
+	if err := db.Create(&userModel.UserRoles{UserId: userId, RoleID: &gideonRole.ID}).Error; err != nil {
+		log.Println("syncGideonRoleGrant: failed to grant gideon role to user", userId, ":", err)
+	}
+}
+
+// syncGideonRoleRevoke takes the "gideon" role back off userId once they no
+// longer command any ACTIVE operation. Multiple operations can each have
+// their own Gideon running at once, so this only revokes once every one of
+// them has ended — finishing one operation must not cut off someone still
+// actively commanding a different one.
+func syncGideonRoleRevoke(userId uint) {
+	if userId == 0 {
+		return
+	}
+	db := database.GetDB()
+	var stillCommanding int64
+	if err := db.Model(&model.Operations{}).
+		Where("gideon_id = ? AND status = ?", userId, model.OperationStatusActive).
+		Count(&stillCommanding).Error; err != nil {
+		log.Println("syncGideonRoleRevoke: lookup failed:", err)
+		return
+	}
+	if stillCommanding > 0 {
+		return
+	}
+	var gideonRole userModel.Roles
+	if err := db.Where("name = ?", userModel.ROLE_GIDEON).First(&gideonRole).Error; err != nil {
+		return
+	}
+	if err := db.Where("user_id = ? AND role_id = ?", userId, gideonRole.ID).Delete(&userModel.UserRoles{}).Error; err != nil {
+		log.Println("syncGideonRoleRevoke: failed to revoke gideon role from user", userId, ":", err)
+	}
 }
 
 func GetAllOperations() ([]model.Operations, error) {
@@ -238,6 +296,8 @@ func UpdateOperation(operationId uint, updates model.Operations) (model.Operatio
 		operation.OperationalZone = &zone
 	}
 
+	wasActive := operation.Status == model.OperationStatusActive
+
 	operation.Name = updates.Name
 	operation.Venue = updates.Venue
 	operation.EventDate = updates.EventDate
@@ -248,6 +308,12 @@ func UpdateOperation(operationId uint, updates model.Operations) (model.Operatio
 	}
 	if operation.Creator != nil {
 		userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin updated operation: "+operation.Name)
+	}
+	// A direct edit can also be how an operation gets ended (e.g. setting
+	// status to cancelled) — not just the dedicated Archive action — so the
+	// same "no longer commanding this one" check has to run here too.
+	if wasActive && operation.Status != model.OperationStatusActive && operation.GideonId != 0 {
+		syncGideonRoleRevoke(operation.GideonId)
 	}
 	return operation, nil
 }
@@ -267,6 +333,9 @@ func DeleteOperation(operationId uint) error {
 
 	if operation.Creator != nil {
 		userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin deleted operation: "+operation.Name)
+	}
+	if operation.GideonId != 0 {
+		syncGideonRoleRevoke(operation.GideonId)
 	}
 	return nil
 }
@@ -335,6 +404,7 @@ func ArchiveOperation(operationId uint) (model.Operations, error) {
 		opId := operation.ID
 		notificationsUsecase.CreateNotification(operation.GideonId, notificationsModel.NotifOperationalUpdate,
 			"Operation archived", "Operation \""+operation.Name+"\" has been archived", "operation", &opId)
+		syncGideonRoleRevoke(operation.GideonId)
 	}
 	return operation, nil
 }
@@ -388,6 +458,7 @@ func CompleteExpiredOperations() ([]model.Operations, error) {
 			opId := operation.ID
 			notificationsUsecase.CreateNotification(operation.GideonId, notificationsModel.NotifOperationalUpdate,
 				"Operation completed", "Operation \""+operation.Name+"\" has been marked completed — its event date has passed.", "operation", &opId)
+			syncGideonRoleRevoke(operation.GideonId)
 		}
 	}
 	return operations, nil

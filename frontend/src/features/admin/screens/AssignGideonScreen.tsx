@@ -40,10 +40,11 @@ const AssignGideonScreen = () => {
   const { data: broadcasts } = useGetBroadcastsQuery();
   const [attachGideon, { isLoading: isAssigning }] = useAttachGideonToOperationMutation();
 
-  const gideonUsers = useMemo(() => {
-    if (!usersData) return [];
-    return usersData.filter(u => u.roles.includes('gideon'));
-  }, [usersData]);
+  // Any user can be picked to command an operation — the "gideon" role is no
+  // longer something Admin grants separately beforehand, it's granted
+  // automatically the moment someone is assigned here (and taken back once
+  // they're no longer commanding any active operation).
+  const eligibleUsers = useMemo(() => usersData || [], [usersData]);
 
   const handleAssignGideon = async () => {
     if (!selectedGideonId || !selectedOperationId) return Alert.alert('Error', 'Selection required');
@@ -63,7 +64,7 @@ const AssignGideonScreen = () => {
         <View style={styles.pickerBox}>
             <Picker selectedValue={selectedGideonId} onValueChange={setSelectedGideonId} mode="dropdown" dropdownIconColor={theme.colors.text} style={{ color: theme.colors.text, backgroundColor: theme.isDark ? '#2A2D32' : '#FFFFFF' }} itemStyle={{ color: theme.colors.text }}>
                 <Picker.Item label="-- Choose Leader --" value={null} color={theme.colors.text} />
-                {gideonUsers.map(u => <Picker.Item key={u.id} label={u.name} value={u.id} color={theme.colors.text} />)}
+                {eligibleUsers.map(u => <Picker.Item key={u.id} label={u.name} value={u.id} color={theme.colors.text} />)}
             </Picker>
         </View>
       </DashboardSection>

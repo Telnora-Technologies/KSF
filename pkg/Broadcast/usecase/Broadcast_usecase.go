@@ -119,12 +119,13 @@ func isBroadcastUnrestricted(user userModel.Users) bool {
 	return false
 }
 
-// gideonOperationIds returns the ids of every operation user commands as
-// Gideon.
+// gideonOperationIds returns the ids of every ACTIVE operation user commands
+// as Gideon — an ended operation (completed/archived/cancelled) drops out of
+// scope immediately, even if the user still commands a different active one.
 func gideonOperationIds(user userModel.Users) ([]uint, error) {
 	var ids []uint
 	if err := database.GetDB().Model(&operationsModel.Operations{}).
-		Where("gideon_id = ?", user.ID).
+		Where("gideon_id = ? AND status = ?", user.ID, operationsModel.OperationStatusActive).
 		Pluck("id", &ids).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}

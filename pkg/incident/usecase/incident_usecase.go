@@ -193,11 +193,16 @@ func attachActiveOperation(incident *model.Incident, user userModel.Users) {
 // escalating, reassigning) to the operation(s) they're actually assigned to,
 // instead of system-wide. A Gideon previously bypassed every one of these
 // checks unconditionally, identical to Admin, with no link back to which
-// operation they actually command.
+// operation they actually command. Only counts ACTIVE operations — the
+// moment an operation ends (completed/archived/cancelled), a Gideon's
+// authority over it ends immediately too, even if they're still commanding
+// a different, still-active operation. Previously counted every operation
+// ever assigned to them regardless of status, so a Gideon kept authority
+// over an operation's incidents/escalations forever, even after it ended.
 func gideonOperationIds(actor userModel.Users) ([]uint, error) {
 	var ids []uint
 	if err := database.GetDB().Model(&operationsModel.Operations{}).
-		Where("gideon_id = ?", actor.ID).
+		Where("gideon_id = ? AND status = ?", actor.ID, operationsModel.OperationStatusActive).
 		Pluck("id", &ids).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
