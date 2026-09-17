@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"fmt"
 	"log"
 
 	"github.com/ksf-service/config/database"
@@ -80,6 +79,17 @@ func UpdateAuditLogWithTx(tx *gorm.DB, user userModel.Users, action string, deta
 	return nil
 }
 
+// UpdateUserRole replaces userID's full set of roles with roleIDs. Used to
+// be given the plain role picker's Gideon checkbox as an input and, on
+// seeing it, would forcibly evict the role from whoever else held it —
+// hand-rolling a "there is exactly one Gideon system-wide" invariant. That
+// stopped being true once Gideon became per-operation (multiple people can
+// each command their own different active operation at once), and the
+// generic role picker no longer offers Gideon as a selectable role at all —
+// it's granted and revoked automatically by AttachOperationToUser /
+// syncGideonRoleGrant / syncGideonRoleRevoke as a side effect of commanding
+// an operation. This function no longer does anything Gideon-specific; it's
+// a plain "replace this user's roles" operation.
 func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 	db := database.GetDB()
 
@@ -90,56 +100,6 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 			tx.Rollback()
 		}
 	}()
-
-	// Check if Gideon role is being assigned
-	var gideonRole userModel.Roles
-	if err := db.Where("name = ?", userModel.ROLE_GIDEON).First(&gideonRole).Error; err != nil {
-		tx.Rollback()
-		return exception.HandleDBError(err)
-	}
-
-	// Helper function to check if slice contains an item
-	contains := func(slice []uint, item uint) bool {
-		for _, s := range slice {
-			if s == item {
-				return true
-			}
-		}
-		return false
-	}
-
-	// If Gideon role is being assigned to this user
-	if contains(roleIDs, gideonRole.ID) {
-		// Find current Gideon holder — locked within tx (not read via the
-		// plain db handle) so two concurrent Gideon-role transfers can't both
-		// read the same prior holder and both proceed independently,
-		// leaving an inconsistent state or an incomplete transfer audit.
-		var currentGideon userModel.UserRoles
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("role_id = ?", gideonRole.ID).First(&currentGideon).Error; err == nil {
-			// If different user currently has Gideon role, remove it
-			if currentGideon.UserId != userID {
-				// Get previous Gideon user details for audit
-				var prevGideon userModel.Users
-				if err := db.First(&prevGideon, currentGideon.UserId).Error; err == nil {
-					// Remove Gideon role from previous holder within transaction
-					if err := tx.Where("user_id = ? AND role_id = ?", currentGideon.UserId, gideonRole.ID).Delete(&userModel.UserRoles{}).Error; err != nil {
-						tx.Rollback()
-						return exception.HandleDBError(err)
-					}
-
-					// Log the Gideon transfer within transaction
-					audit := &userModel.Audit{
-						Action:  "gideon_role_transferred",
-						Details: fmt.Sprintf("Gideon role transferred from %s %s (ID: %d) to user ID: %d by %s %s (ID: %d)", prevGideon.Firstname, prevGideon.Lastname, prevGideon.ID, userID, admin.Firstname, admin.Lastname, admin.ID),
-						User:    &prevGideon,
-					}
-					if err := tx.Save(&audit).Error; err != nil {
-						log.Println("Error saving audit trail", err)
-					}
-				}
-			}
-		}
-	}
 
 	// Delete existing user roles
 	if err := tx.Where(&userModel.UserRoles{UserId: userID}).Delete(&userModel.UserRoles{}).Error; err != nil {
