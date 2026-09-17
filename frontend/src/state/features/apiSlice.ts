@@ -2341,15 +2341,26 @@ export const apiSlice = createApi({
         invalidatesTags: [{ type: 'Incident', id: 'LIST' }],
     }),
 
-    // Reassign incident to another unit (for Gideon)
-    reassignIncident: builder.mutation<Incident, { incidentId: number; unitId: number }>({
-        query: ({ incidentId, unitId }) => ({
+    // Reassign incident to a role's shared queue (qrf, access_control,
+    // crowd_control, surveillance, traffic) — for Gideon. Not a permanent
+    // organizational Unit; Admin no longer creates those for this purpose.
+    reassignIncident: builder.mutation<Incident, { incidentId: number; role: string }>({
+        query: ({ incidentId, role }) => ({
             url: `incident/${incidentId}/reassign`,
             method: 'POST',
-            body: { unit_id: unitId },
+            body: { role },
         }),
         transformResponse: (response: { data: Incident }) => response.data,
-        invalidatesTags: [{ type: 'Incident', id: 'LIST' }],
+        invalidatesTags: [{ type: 'Incident', id: 'LIST' }, { type: 'Incident', id: 'ROLE_QUEUE' }],
+    }),
+
+    // Unclaimed incidents reassigned to one of the 4 non-QRF field-response
+    // roles — visible to every holder of that role until one of them accepts
+    // it via acceptIncident. Mirrors getQRFEscalationQueue.
+    getRoleEscalationQueue: builder.query<Incident[], string>({
+        query: (role) => `qrf/incidents/queue/${role}`,
+        transformResponse: (response: { data: Incident[] }) => response.data || [],
+        providesTags: [{ type: 'Incident', id: 'ROLE_QUEUE' }],
     }),
 
     updateIncidentStatus: builder.mutation<void, { id: number; payload: UpdateIncidentStatusPayload }>({
@@ -2396,7 +2407,7 @@ export const apiSlice = createApi({
         method: 'POST',
       }),
       transformResponse: (response: { data: Incident }) => response.data,
-      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }, { type: 'Incident', id: 'QRF_QUEUE' }],
+      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }, { type: 'Incident', id: 'QRF_QUEUE' }, { type: 'Incident', id: 'ROLE_QUEUE' }],
     }),
 
     markEnRoute: builder.mutation<Incident, number>({
@@ -3662,6 +3673,7 @@ export const {
   // QRF
   useGetQRFAssignedIncidentsQuery,
   useGetQRFEscalationQueueQuery,
+  useGetRoleEscalationQueueQuery,
   useGetClosedTodayIncidentsQuery,
   useAcceptIncidentMutation,
   useMarkEnRouteMutation,

@@ -30,16 +30,12 @@ func userHasRole(userId uint, roleName string) bool {
 }
 
 // UnitsUseCase handles business logic
+//
+// CreateUnit is disabled — Admin no longer creates Units. Existing Units,
+// and everything built on top of them (Unit Head, unit membership), are
+// untouched; this only blocks minting new ones going forward.
 func CreateUnit(unit unitModel.Units, user userModel.Users) (units unitModel.Units, err error) {
-	if !unitModel.IsValidUnitType(unit.UnitType) {
-		return unitModel.Units{}, fmt.Errorf("invalid unit_type: %s", unit.UnitType)
-	}
-	_, err = unitRepo.CreateOrUpdateUnit(&unit)
-	userrepo.UpdateAuditLog(user, "create_unit", fmt.Sprintf("Admin user created unit: %s", unit.Name))
-	if err != nil {
-		return unitModel.Units{}, err
-	}
-	return unit, nil
+	return unitModel.Units{}, fmt.Errorf("creating new units is disabled")
 }
 
 func EditUnit(unit unitModel.Units, user userModel.Users) (units unitModel.Units, err error) {

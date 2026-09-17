@@ -578,6 +578,9 @@ export interface Incident {
   // QRF-specific fields (optional for regular incidents)
   qrf_status?: QRFStatus;
   escalated_to_qrf?: boolean;
+  // Set when Gideon reassigns to one of the other 4 field-response roles'
+  // shared queues (access_control, surveillance, crowd_control, traffic).
+  escalated_role?: string;
   time_accepted?: string;
   time_en_route?: string;
   time_on_scene?: string;

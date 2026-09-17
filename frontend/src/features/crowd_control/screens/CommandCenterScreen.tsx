@@ -20,6 +20,7 @@ import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatCard } from '../../shared/components/StatCard';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
+import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
 
 const CommandCenterScreen = () => {
   const theme = useAppTheme();
@@ -109,6 +110,8 @@ const CommandCenterScreen = () => {
             <Text style={styles.micText}>Hold to Talk - Unit Channel</Text>
         </View>
       </DashboardSection>
+
+      <RoleEscalationQueueSection role="crowd_control" />
 
       <DashboardSection title="Personnel Status">
         {isLoadingUsers ? (

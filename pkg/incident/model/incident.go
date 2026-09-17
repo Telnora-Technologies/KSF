@@ -89,9 +89,16 @@ type Incident struct {
 	// EscalatedToQRF marks that a Unit Head deliberately pushed this incident
 	// into the shared QRF queue — QRFStatus alone can't signal that, since it
 	// defaults to "Pending" on every incident regardless of QRF involvement.
-	EscalatedToQRF bool                        `json:"escalated_to_qrf" gorm:"default:false"`
-	Operation      *operationsModel.Operations `gorm:"foreignKey:OperationId" json:"operation,omitempty"`
-	OperationId    *uint                       `json:"operation_id,omitempty"`
+	EscalatedToQRF bool `json:"escalated_to_qrf" gorm:"default:false"`
+	// EscalatedRole is the shared-queue equivalent of EscalatedToQRF for the
+	// other 4 field-response roles a Gideon can reassign an incident to
+	// (access_control, surveillance, crowd_control, traffic) — nil means the
+	// incident isn't currently queued for any of them. QRF keeps its own
+	// dedicated boolean rather than sharing this field, since that queue
+	// predates this one and other code already depends on its exact shape.
+	EscalatedRole *string                     `json:"escalated_role,omitempty" gorm:"type:enum('access_control','surveillance','crowd_control','traffic')"`
+	Operation     *operationsModel.Operations `gorm:"foreignKey:OperationId" json:"operation,omitempty"`
+	OperationId   *uint                       `json:"operation_id,omitempty"`
 	ReviewedBy     *userModel.Users            `gorm:"foreignKey:ReviewedById" json:"reviewed_by,omitempty"`
 	ReviewedById   *uint                       `json:"reviewed_by_id,omitempty"`
 	Remarks        string                      `json:"remarks"`

@@ -377,7 +377,6 @@ export default function AppLayout() {
     idManagement: { title: 'ID Management', icon: 'id-card-outline' },
     roleSelector: { title: 'Role Selector', icon: 'swap-horizontal-outline' },
     manageStructure: { title: 'Manage Structure', icon: 'business-outline' },
-    addUnit: { title: 'Add Unit', icon: 'add-circle-outline' },
     addRegion: { title: 'Add Location', icon: 'add-circle-outline' },
     addOrganization: { title: 'Add Organization', icon: 'add-circle-outline' },
     addWorkforce: { title: 'Add Workforce', icon: 'people-add-outline' },

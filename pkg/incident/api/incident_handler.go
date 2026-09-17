@@ -30,7 +30,10 @@ type AttachMediaRequest struct {
 }
 
 type ReassignIncidentRequest struct {
-	UnitID uint `json:"unit_id"`
+	// Role is one of qrf, access_control, crowd_control, surveillance,
+	// traffic — the function taking over the incident, not a permanent
+	// organizational Unit.
+	Role string `json:"role"`
 }
 
 func CreateIncident(w http.ResponseWriter, r *http.Request) {
@@ -345,7 +348,9 @@ func GetQRFEscalationQueue(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, incidents, "QRF escalation queue retrieved", 200)
 }
 
-// ReassignIncident reassigns an incident to a different unit
+// ReassignIncident puts an incident into a role's shared queue (qrf,
+// access_control, crowd_control, surveillance, traffic) — a function, not a
+// permanent organizational Unit.
 func ReassignIncident(w http.ResponseWriter, r *http.Request) {
 	var reqBody ReassignIncidentRequest
 	req.GetRequestBody(r, &reqBody)
@@ -356,16 +361,28 @@ func ReassignIncident(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
 		return
 	}
-	if reqBody.UnitID == 0 {
-		req.SendSuccessResponse(w, false, nil, "unit_id is required", http.StatusBadRequest)
+	if reqBody.Role == "" {
+		req.SendSuccessResponse(w, false, nil, "role is required", http.StatusBadRequest)
 		return
 	}
-	inc, err := usecase.ReassignIncidentToUnit(uint(intID), reqBody.UnitID, user)
+	inc, err := usecase.ReassignIncidentToRole(uint(intID), reqBody.Role, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
 	req.SendSuccessResponse(w, true, inc, "Incident reassigned", 200)
+}
+
+// GetRoleEscalationQueue returns the shared, unclaimed queue for one of the
+// 4 non-QRF field-response roles a Gideon can now reassign into.
+func GetRoleEscalationQueue(w http.ResponseWriter, r *http.Request) {
+	role, _ := req.GetRequestParams(r, "role")
+	incidents, err := usecase.GetRoleEscalationQueue(role)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, incidents, "Role escalation queue retrieved", 200)
 }
 
 // GetRecurringRiskPatterns returns rising-incident zones and repeat

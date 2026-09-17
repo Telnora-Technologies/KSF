@@ -21,6 +21,7 @@ import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ActionRow } from '../../shared/components/ActionRow';
 import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
+import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
 
 const SurveillanceLogScreen = () => {
     const theme = useAppTheme();
@@ -61,6 +62,8 @@ const SurveillanceLogScreen = () => {
                     { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
                 ]} />
             </DashboardSection>
+
+            <RoleEscalationQueueSection role="surveillance" />
 
             <DashboardSection title="Recent Observations">
                 {isLoading ? <ActivityIndicator color={theme.colors.primary} /> : 

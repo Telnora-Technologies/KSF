@@ -27,16 +27,23 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/{incident_id:[0-9]+}/escalate-admin", EscalateIncidentToAdmin).Methods("POST")
 	// escalate incident to QRF
 	baseRoute.HandleFunc("/{incident_id:[0-9]+}/escalate-qrf", EscalateIncidentToQRF).Methods("POST")
-	// reassign incident to another unit
+	// reassign incident to a role's shared queue (qrf, access_control,
+	// crowd_control, surveillance, traffic) — not a permanent Unit. Gideon
+	// hands an incident to a function, not an organizational structure.
 	baseRoute.HandleFunc("/{incident_id:[0-9]+}/reassign", ReassignIncident).Methods("POST")
 
-	// QRF Routes — restricted to Admin/Gideon/QRF members (any QRF member may
-	// act on any incident in the shared queue, not just the one who accepted
-	// it), not every authenticated user regardless of role.
+	// Field-response routes — restricted to Admin/Gideon/QRF/access_control/
+	// surveillance/crowd_control/traffic_unit (any holder of that role may
+	// act on any incident in their shared queue, not just the one who
+	// accepted it), not every authenticated user regardless of role. This
+	// used to be QRF-only; extended to the other 4 roles once Gideon could
+	// reassign an incident into any of their queues, not just QRF's.
 	qrfRoute := router.PathPrefix("/api/v1/qrf").Subrouter()
-	qrfRoute.Use(req.AuthMiddlewareAdminOrGideonOrQRF)
+	qrfRoute.Use(req.AuthMiddlewareAdminOrGideonOrFieldResponse)
 	qrfRoute.HandleFunc("/incidents/assigned", GetQRFAssignedIncidents).Methods("GET")
 	qrfRoute.HandleFunc("/incidents/queue", GetQRFEscalationQueue).Methods("GET")
+	// per-role queue, e.g. /api/v1/qrf/incidents/queue/access_control
+	qrfRoute.HandleFunc("/incidents/queue/{role}", GetRoleEscalationQueue).Methods("GET")
 	qrfRoute.HandleFunc("/incidents/closed-today", GetClosedTodayIncidents).Methods("GET")
 	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/accept", AcceptIncident).Methods("POST")
 	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/enroute", MarkEnRoute).Methods("POST")

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/ksf-service/config/database"
@@ -760,6 +761,11 @@ func AcceptIncident(incidentID uint, actor userModel.Users) (model.Incident, err
 		} else {
 			query = query.Where("escalated_to_qrf = ?", true)
 		}
+	} else if categories := actorRoleCategories(actor); len(categories) > 0 {
+		// A field-response role (access_control, surveillance, crowd_control,
+		// traffic) may claim an incident reassigned into their own role's
+		// queue, the same way a QRF member claims from escalated_to_qrf.
+		query = query.Where("escalated_to_qrf = ? OR escalated_role IN ?", true, categories)
 	} else {
 		query = query.Where("escalated_to_qrf = ?", true)
 	}
@@ -784,7 +790,7 @@ func AcceptIncident(incidentID uint, actor userModel.Users) (model.Incident, err
 		if incident.Status == "Closed" {
 			return model.Incident{}, fmt.Errorf("incident is already closed")
 		}
-		return model.Incident{}, fmt.Errorf("incident has not been escalated to QRF")
+		return model.Incident{}, fmt.Errorf("incident is not in your role's queue")
 	}
 
 	var incident model.Incident
@@ -1263,12 +1269,19 @@ func EscalateIncidentToQRF(incidentID uint, escalatedBy userModel.Users) (model.
 // GetQRFEscalationQueue returns incidents escalated to QRF that no specific
 // responder has claimed yet (assigned_to = 0) — the shared pool every Quick
 // Response member sees until one of them accepts it.
+// The report_type IN (...) filter this used to carry is gone: it matched
+// the 4 categories EscalateIncidentToQRF itself validates a report against
+// before setting escalated_to_qrf, but Gideon's ReassignIncidentToRole can
+// now push ANY incident (including a plain "general" report) into the QRF
+// queue directly, without going through that type check first — with the
+// old filter still in place, such an incident would have escalated_to_qrf
+// = true yet never actually show up in this queue. escalated_to_qrf itself
+// is already the authoritative "belongs in this queue" signal.
 func GetQRFEscalationQueue() ([]model.Incident, error) {
 	db := database.GetDB()
 	var incidents []model.Incident
 	err := db.Preload(clause.Associations).
-		Where("escalated_to_qrf = ? AND assigned_to = 0 AND status != ? AND report_type IN ?",
-			true, "Closed", qrfEscalatableReportTypes).
+		Where("escalated_to_qrf = ? AND assigned_to = 0 AND status != ?", true, "Closed").
 		Order("created_at DESC").
 		Find(&incidents).Error
 	if err != nil {
@@ -1308,7 +1321,55 @@ func GetEscalatedIncidents(actor userModel.Users) ([]model.Incident, error) {
 // incident to any unit — so this now uses the same Admin-unconditional,
 // Gideon-scoped-to-their-operation, else-reporter's-unit-head rule as
 // escalation.
-func ReassignIncidentToUnit(incidentID uint, newUnitID uint, reassignedBy userModel.Users) (model.Incident, error) {
+// reassignableRoleFunctions maps a reassignment target (the category an
+// incident gets queued under) to the actual account role whose holders may
+// claim it out of that queue. The two don't always share the same spelling:
+// Quick Response's account role is "quick_response" but its queue category
+// is "qrf", and Traffic Unit's account role is "traffic_unit" versus its
+// category "traffic".
+var reassignableRoleFunctions = map[string]userModel.Role{
+	model.ReportTypeQRF:           userModel.ROLE_QUICK_RESPONSE,
+	model.ReportTypeAccessControl: userModel.ROLE_ACCESS_CONTROL,
+	model.ReportTypeCrowdControl:  userModel.ROLE_CROWD_CONTROL,
+	model.ReportTypeSurveillance:  userModel.ROLE_SURVEILLANCE,
+	model.ReportTypeTraffic:       userModel.ROLE_TRAFFIC_UNIT,
+}
+
+// actorRoleCategories returns the queue category (see
+// reassignableRoleFunctions) for every non-QRF field-response role actor
+// holds — used by AcceptIncident to let e.g. an access_control officer claim
+// an incident reassigned into their own role's queue.
+func actorRoleCategories(actor userModel.Users) []string {
+	roleToCategory := map[userModel.Role]string{
+		userModel.ROLE_ACCESS_CONTROL: model.ReportTypeAccessControl,
+		userModel.ROLE_SURVEILLANCE:   model.ReportTypeSurveillance,
+		userModel.ROLE_CROWD_CONTROL:  model.ReportTypeCrowdControl,
+		userModel.ROLE_TRAFFIC_UNIT:   model.ReportTypeTraffic,
+	}
+	var categories []string
+	for _, ur := range actor.Roles {
+		if ur.Role == nil {
+			continue
+		}
+		if cat, ok := roleToCategory[ur.Role.Name]; ok {
+			categories = append(categories, cat)
+		}
+	}
+	return categories
+}
+
+// ReassignIncidentToRole puts an incident into the shared queue for a
+// specific operational function — qrf, access_control, crowd_control,
+// surveillance, or traffic — unassigned, visible to every holder of that
+// role until one of them claims it via AcceptIncident. This replaces the
+// old unit-based reassignment: Gideon hands an incident off to a function
+// that should be working it, not a permanent organizational Unit (Admin no
+// longer creates Units for this purpose at all).
+func ReassignIncidentToRole(incidentID uint, role string, reassignedBy userModel.Users) (model.Incident, error) {
+	if _, ok := reassignableRoleFunctions[role]; !ok {
+		return model.Incident{}, fmt.Errorf("invalid role: must be one of qrf, access_control, crowd_control, surveillance, traffic")
+	}
+
 	db := database.GetDB()
 	var incident model.Incident
 	err := db.First(&incident, incidentID)
@@ -1318,12 +1379,12 @@ func ReassignIncidentToUnit(incidentID uint, newUnitID uint, reassignedBy userMo
 	if err.RowsAffected == 0 {
 		return model.Incident{}, fmt.Errorf("incident not found")
 	}
+	if incident.Status == "Closed" {
+		return model.Incident{}, fmt.Errorf("incident is already closed")
+	}
 
-	// AuthorizeActingOnUser alone isn't enough here: it lets a Unit Head act
-	// on themselves (for self-service profile management elsewhere), which
-	// would let a Unit Head reassign their own filed incident to any unit —
-	// the same self-serve bypass the escalation functions explicitly guard
-	// against.
+	// Mirrors the escalation functions' self-serve guard: a reporter's own
+	// unit head/team lead must reassign it, not the reporter themselves.
 	if reassignedBy.ID == incident.CreatorId {
 		return model.Incident{}, fmt.Errorf("you cannot reassign your own report — your unit head must reassign it")
 	}
@@ -1343,33 +1404,63 @@ func ReassignIncidentToUnit(incidentID uint, newUnitID uint, reassignedBy userMo
 		}
 	}
 
-	// Find the unit head of the new unit to assign the incident
-	var unit struct {
-		UnitHeadId *uint
+	newNotes := incident.Notes + "\n[REASSIGNED TO " + strings.ToUpper(role) + "] " + time.Now().Format("2006-01-02 15:04:05")
+	updates := map[string]interface{}{
+		"assigned_to": 0,
+		"assigned_by": reassignedBy.ID,
+		"notes":       newNotes,
 	}
-	unitErr := db.Table("units").Select("unit_head_id").Where("id = ?", newUnitID).First(&unit).Error
-	if unitErr != nil {
-		return model.Incident{}, fmt.Errorf("unit not found")
+	if role == model.ReportTypeQRF {
+		updates["escalated_to_qrf"] = true
+		updates["escalated_role"] = nil
+	} else {
+		updates["escalated_role"] = role
+	}
+	if err := db.Model(&model.Incident{}).Where("id = ?", incidentID).Updates(updates).Error; err != nil {
+		return model.Incident{}, exception.HandleDBError(err)
+	}
+	if err := db.First(&incident, incidentID).Error; err != nil {
+		return model.Incident{}, exception.HandleDBError(err)
 	}
 
-	if unit.UnitHeadId != nil {
-		incident.AssignedTo = *unit.UnitHeadId
-	}
-	incident.AssignedBy = reassignedBy.ID
-	incident.Notes = incident.Notes + "\n[REASSIGNED TO UNIT " + fmt.Sprintf("%d", newUnitID) + "] " + time.Now().Format("2006-01-02 15:04:05")
-
-	saveErr := db.Save(&incident)
-	if saveErr.Error != nil {
-		return model.Incident{}, exception.HandleDBError(saveErr.Error)
-	}
-
-	if unit.UnitHeadId != nil {
-		incidentId := uint(incident.ID)
-		notificationsUsecase.CreateNotification(*unit.UnitHeadId, notificationsModel.NotifNewAssignment,
-			"Report reassigned to your unit", fmt.Sprintf("A %s report has been reassigned to your unit", incident.Type), "incident", &incidentId)
-	}
+	// Notify every holder of that role — scoped by role name, not
+	// system-wide, same targeting mechanism used for escalate-to-QRF.
+	go func() {
+		roleName := string(reassignableRoleFunctions[role])
+		broadcast := broadcastModel.Broadcast{
+			Title:   "Incident Reassigned",
+			Message: fmt.Sprintf("Incident %s has been reassigned to %s by %s %s.", incident.IncidentCode, role, reassignedBy.Firstname, reassignedBy.Lastname),
+			Type:    "text",
+			Targets: []broadcastModel.BroadcastTarget{{RoleName: &roleName}},
+		}
+		if _, err := broadcastUsecase.BroadCastMessage(broadcast, reassignedBy); err != nil {
+			log.Printf("Incident %s: reassign-to-role broadcast failed: %v", incident.IncidentCode, err)
+		}
+	}()
 
 	return incident, nil
+}
+
+// GetRoleEscalationQueue returns the shared, unclaimed queue for one of the
+// 4 non-QRF field-response roles (access_control, surveillance,
+// crowd_control, traffic) — mirrors GetQRFEscalationQueue's shape.
+func GetRoleEscalationQueue(role string) ([]model.Incident, error) {
+	if role == model.ReportTypeQRF {
+		return GetQRFEscalationQueue()
+	}
+	if _, ok := reassignableRoleFunctions[role]; !ok {
+		return nil, fmt.Errorf("invalid role: must be one of qrf, access_control, crowd_control, surveillance, traffic")
+	}
+	db := database.GetDB()
+	var incidents []model.Incident
+	err := db.Preload(clause.Associations).
+		Where("escalated_role = ? AND assigned_to = 0 AND status != ?", role, "Closed").
+		Order("created_at DESC").
+		Find(&incidents).Error
+	if err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return incidents, nil
 }
 
 // GetIncidentsByOperation returns every report submitted during an operation,

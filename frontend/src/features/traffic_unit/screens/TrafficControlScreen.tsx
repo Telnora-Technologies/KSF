@@ -34,6 +34,7 @@ import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
+import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
 
 const TrafficControlScreen = () => {
     const theme = useAppTheme();
@@ -70,6 +71,8 @@ const TrafficControlScreen = () => {
                     { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
                 ]} />
             </DashboardSection>
+
+            <RoleEscalationQueueSection role="traffic" />
 
             <DashboardSection title="Parking Zones">
                 {parkingZonesData?.map((z, i) => (

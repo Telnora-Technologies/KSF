@@ -27,6 +27,7 @@ import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ActionRow } from '../../shared/components/ActionRow';
 import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
+import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
 
 const DashboardScreen = () => {
   const theme = useAppTheme();
@@ -81,6 +82,8 @@ const DashboardScreen = () => {
           { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
         ]} />
       </DashboardSection>
+
+      <RoleEscalationQueueSection role="access_control" />
 
       <DashboardSection title="Entry Guidelines">
         <View style={styles.guidelineCard}>

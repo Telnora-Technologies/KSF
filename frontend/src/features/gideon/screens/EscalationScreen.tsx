@@ -14,13 +14,22 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import {
   useGetEscalationsQuery,
-  useGetUnitsQuery,
   useEscalateIncidentToAdminMutation,
   useReassignIncidentMutation
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
-import { Unit } from '../../../types';
+
+// Reassigning hands an incident to a function that should work it, not a
+// permanent organizational Unit — the same 5 shared queues the rest of the
+// app already supports (QRF's queue, plus the 4 field-response roles).
+const REASSIGN_ROLES: { role: string; label: string }[] = [
+  { role: 'qrf', label: 'Quick Response (QRF)' },
+  { role: 'access_control', label: 'Access Control' },
+  { role: 'surveillance', label: 'Surveillance' },
+  { role: 'crowd_control', label: 'Crowd Control' },
+  { role: 'traffic', label: 'Traffic Unit' },
+];
 
 type Styles = ReturnType<typeof createStyles>;
 
@@ -160,7 +169,6 @@ const GideonEscalationScreen = () => {
   const filters = ['All', 'Open', 'In Progress', 'Resolved'];
 
   const { data: escalationsData, isLoading, refetch } = useGetEscalationsQuery();
-  const { data: units } = useGetUnitsQuery();
   const [escalateToAdmin, { isLoading: isEscalating }] = useEscalateIncidentToAdminMutation();
   const [reassignIncident, { isLoading: isReassigning }] = useReassignIncidentMutation();
 
@@ -192,17 +200,17 @@ const GideonEscalationScreen = () => {
     setReassignModalVisible(true);
   };
 
-  const handleReassignToUnit = async (unitId: number, unitName: string) => {
+  const handleReassignToRole = async (role: string, roleLabel: string) => {
     if (!selectedIncidentId) return;
-    
+
     try {
-      await reassignIncident({ incidentId: selectedIncidentId, unitId }).unwrap();
-      Alert.alert('Success', `Incident has been reassigned to ${unitName}.`);
+      await reassignIncident({ incidentId: selectedIncidentId, role }).unwrap();
+      Alert.alert('Success', `Incident has been reassigned to ${roleLabel}.`);
       setReassignModalVisible(false);
       setSelectedIncidentId(null);
       refetch();
-    } catch (error) {
-      Alert.alert('Error', 'Failed to reassign incident. Please try again.');
+    } catch (error: any) {
+      Alert.alert('Error', error?.data?.message || 'Failed to reassign incident. Please try again.');
     }
   };
 
@@ -339,22 +347,22 @@ const GideonEscalationScreen = () => {
                 <Ionicons name="close" size={24} color="#2C3E50" />
               </TouchableOpacity>
             </View>
-            <Text style={styles.modalSubtitle}>Select a unit to reassign this incident to:</Text>
-            
+            <Text style={styles.modalSubtitle}>Select the role that should work this incident:</Text>
+
             <ScrollView style={styles.unitList}>
-              {units?.map((unit: Unit) => (
-                <TouchableOpacity 
-                  key={unit.id}
+              {REASSIGN_ROLES.map(({ role, label }) => (
+                <TouchableOpacity
+                  key={role}
                   style={styles.unitItem}
-                  onPress={() => handleReassignToUnit(unit.id, unit.name)}
+                  onPress={() => handleReassignToRole(role, label)}
                   disabled={isReassigning}
                 >
                   <View style={styles.unitIcon}>
                     <Ionicons name="people" size={20} color="#4285F4" />
                   </View>
                   <View style={styles.unitInfo}>
-                    <Text style={styles.unitName}>{unit.name}</Text>
-                    <Text style={styles.unitDescription} numberOfLines={1}>{unit.description || 'No description'}</Text>
+                    <Text style={styles.unitName}>{label}</Text>
+                    <Text style={styles.unitDescription} numberOfLines={1}>Shared queue — anyone in this role can claim it</Text>
                   </View>
                   <Ionicons name="chevron-forward" size={20} color="#BDC3C7" />
                 </TouchableOpacity>
