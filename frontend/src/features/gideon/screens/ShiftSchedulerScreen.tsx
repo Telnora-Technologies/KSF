@@ -16,11 +16,13 @@ import { router, useFocusEffect } from 'expo-router'
 import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
 import { User, Shift } from '../../../types'
-import { 
-    useGetBroadcastsQuery, 
-    useGetShiftsQuery, 
+import {
+    useGetBroadcastsQuery,
+    useGetShiftsQuery,
     useGetUsersQuery,
-    useAssignShiftMutation 
+    useGetUsersByUnitQuery,
+    useGetMyLeadershipDashboardQuery,
+    useAssignShiftMutation
 } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
 
@@ -42,12 +44,34 @@ const ShiftSchedulerScreen = () => {
     // operation, so there's no way to scope a Gideon's shift authority to
     // just their own operation the way incidents/broadcasts are scoped.
     const canManageShifts = !authUser?.roles?.includes('gideon') || authUser?.roles?.includes('admin')
-    
+    const isUnitHead = authUser?.roles?.includes('unit_head')
+    const isAdmin = authUser?.roles?.includes('admin')
+    const unitId = authUser?.unit?.id
+
     // API Queries
     const { data: broadcasts } = useGetBroadcastsQuery()
     const { data: shifts = [], isLoading: isLoadingShifts, refetch: refetchShifts } = useGetShiftsQuery()
     const { data: users = [], isLoading: isLoadingUsers } = useGetUsersQuery()
+    const { data: unitUsers = [] } = useGetUsersByUnitQuery(unitId as number, { skip: !isUnitHead || !unitId })
+    const { data: leadershipGroups = [] } = useGetMyLeadershipDashboardQuery(undefined, { skip: isUnitHead || isAdmin })
     const [assignShift, { isLoading: isAssigning }] = useAssignShiftMutation()
+
+    // Same fix as CreateShiftScreen's picker: reassignment candidates are
+    // scoped to who the caller can actually reassign TO, per
+    // validateAssigneeInScope on the backend — Unit Head sees their unit,
+    // Team Lead sees their own (operation, role) team, Admin sees everyone.
+    // Previously this hardcoded a "team_member" role filter regardless of
+    // who was reassigning, showing every team member in the organization.
+    const reassignCandidates = useMemo(() => {
+        if (isUnitHead) return unitUsers
+        if (isAdmin) return users
+        if (leadershipGroups.length > 0) {
+            const ledIds = new Set<number>()
+            leadershipGroups.forEach((g) => g.members.forEach((m) => ledIds.add(m.user_id)))
+            return users.filter((u) => ledIds.has(parseInt(u.id, 10)))
+        }
+        return users.filter((u) => u.role === 'team_member')
+    }, [isUnitHead, isAdmin, unitUsers, users, leadershipGroups])
 
     // Reassignment Modal State
     const [selectedShift, setSelectedShift] = useState<Shift | null>(null)
@@ -240,10 +264,11 @@ const ShiftSchedulerScreen = () => {
                             </TouchableOpacity>
                         </View>
                         <FlatList
-                            data={users.filter(u => u.role === 'team_member')}
+                            data={reassignCandidates}
                             renderItem={renderUserItem}
                             keyExtractor={(item) => item.id}
                             style={{ padding: 20 }}
+                            ListEmptyComponent={<Text style={styles.empty}>No one available to reassign to</Text>}
                         />
                     </View>
                 </View>
