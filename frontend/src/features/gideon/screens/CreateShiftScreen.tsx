@@ -18,7 +18,7 @@ import { router } from 'expo-router';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { User } from '../../../types';
-import { useBatchCreateShiftsMutation, useGetUsersByUnitQuery, useGetUsersQuery, useGetShiftsQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
+import { useBatchCreateShiftsMutation, useGetUsersByUnitQuery, useGetUsersQuery, useGetShiftsQuery, useGetBroadcastsQuery, useGetMyLeadershipDashboardQuery } from '../../../state/features/apiSlice';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
@@ -70,15 +70,36 @@ const CreateShiftScreen = () => {
   const { user } = useSelector((state: RootState) => state.auth);
   const [batchCreateShifts, { isLoading }] = useBatchCreateShiftsMutation();
 
-  // If user is unit head, only get users for their unit. Otherwise get all users.
+  // If user is unit head, only get users for their unit. Otherwise get all
+  // users, then — for a Team Lead — narrow that full list down to just the
+  // people they actually lead (same operation + role on the roster).
+  // Without this, a Team Lead saw every user in the organization here and
+  // only found out who they could actually schedule when the backend
+  // rejected anyone outside their team at submit time.
   const isUnitHead = user?.roles?.includes('unit_head');
+  const isAdmin = user?.roles?.includes('admin');
   const unitId = user?.unit?.id;
 
   const { data: allUsers = [], isLoading: isLoadingAll } = useGetUsersQuery(undefined, { skip: isUnitHead });
   const { data: unitUsers = [], isLoading: isLoadingUnit } = useGetUsersByUnitQuery(unitId as number, { skip: !isUnitHead || !unitId });
+  const { data: leadershipGroups = [], isLoading: isLoadingLeadership } = useGetMyLeadershipDashboardQuery(undefined, { skip: isUnitHead || isAdmin });
   const { data: allShifts = [] } = useGetShiftsQuery();
 
-  const usersData = isUnitHead ? unitUsers : allUsers;
+  // null means "no team-lead restriction applies" (Admin, Unit Head, or
+  // someone who isn't currently a team lead for anything) — falls back to
+  // the full user list, same as before.
+  const ledUserIds = useMemo(() => {
+    if (isUnitHead || isAdmin || leadershipGroups.length === 0) return null;
+    const ids = new Set<number>();
+    leadershipGroups.forEach((g) => g.members.forEach((m) => ids.add(m.user_id)));
+    return ids;
+  }, [leadershipGroups, isUnitHead, isAdmin]);
+
+  const usersData = isUnitHead
+    ? unitUsers
+    : ledUserIds
+      ? allUsers.filter((u) => ledUserIds.has(parseInt(u.id, 10)))
+      : allUsers;
 
   const conflicts = useMemo(() => {
     if (!startTime || !endTime || !allShifts.length) return new Set<number>();
@@ -97,7 +118,7 @@ const CreateShiftScreen = () => {
     });
     return conflictSet;
   }, [startTime, endTime, allShifts]);
-  const isLoadingUsers = isUnitHead ? isLoadingUnit : isLoadingAll;
+  const isLoadingUsers = isUnitHead ? isLoadingUnit : (isLoadingAll || isLoadingLeadership);
 
   const { data: broadcasts } = useGetBroadcastsQuery();
   const broadcastCount = broadcasts?.length || 0;
