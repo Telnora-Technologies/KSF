@@ -13,7 +13,8 @@ import { Picker } from '@react-native-picker/picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAppTheme } from '../../../theme/useAppTheme';
-import { useDeleteWorkforceMutation, useGetWorkforceQuery, useGetBroadcastsQuery, useGetRegionsQuery, useUploadWorkforceCsvMutation, useGetWorkforceUploadJobQuery } from '../../../state/features/apiSlice';
+import { useDispatch } from 'react-redux';
+import { apiSlice, useDeleteWorkforceMutation, useGetWorkforceQuery, useGetBroadcastsQuery, useGetRegionsQuery, useUploadWorkforceCsvMutation, useGetWorkforceUploadJobQuery } from '../../../state/features/apiSlice';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -53,6 +54,7 @@ const DepartmentMembersScreen = () => {
   }, [workforceData, departmentId]);
 
   const [uploadWorkforceCsv, { isLoading: isUploadingCsv }] = useUploadWorkforceCsvMutation();
+  const dispatch = useDispatch();
   const [activeJobId, setActiveJobId] = useState<number | null>(null);
   const [jobDone, setJobDone] = useState(false);
 
@@ -60,16 +62,24 @@ const DepartmentMembersScreen = () => {
   // a large CSV that's too slow to do inside one HTTP request, so the
   // upload just starts a background job and this polls it every 2s until
   // it's done.
-  const { data: uploadJob } = useGetWorkforceUploadJobQuery(activeJobId as number, {
+  const { data: uploadJob, isError: jobLookupFailed } = useGetWorkforceUploadJobQuery(activeJobId as number, {
     skip: activeJobId === null,
     pollingInterval: jobDone ? 0 : 2000,
   });
+
+  useEffect(() => {
+    if (jobLookupFailed && !jobDone) {
+      setJobDone(true);
+      Alert.alert('Lost Contact', 'Could not check on the upload. It may still be running — refresh this list before uploading again.');
+    }
+  }, [jobLookupFailed]);
 
   useEffect(() => {
     if (!uploadJob || uploadJob.status === 'processing') return;
     setJobDone(true);
     if (uploadJob.status === 'completed') {
       refetchWorkforce();
+      dispatch(apiSlice.util.invalidateTags(['Workforce', 'WorkforceIdSlot']));
       const createdCount = uploadJob.success_count;
       const failedCount = uploadJob.failed_count;
       if (failedCount > 0) {

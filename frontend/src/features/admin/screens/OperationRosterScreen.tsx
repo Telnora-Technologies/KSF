@@ -20,9 +20,9 @@ import { User } from '../../../types';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
-// Standard operational roles (auto-recorded when someone's report links to
-// this operation) plus the older ad-hoc specialist tags — both live in the
-// same roster now.
+// Labels for every role that can appear on a roster row. Only ROSTER_ROLES can
+// be added by Admin; the rest are shown when they already exist (roles
+// recorded from reports, and the retired specialist tags).
 const ROLE_LABELS: Record<string, string> = {
   gideon: 'Gideon',
   unit_head: 'Unit Head',
@@ -46,7 +46,16 @@ const ROLE_LABELS: Record<string, string> = {
   logistics: 'Logistics',
 };
 
-const SPECIALIST_TAGS = ['qrf', 'medical', 'k9', 'vip_detail', 'intel', 'crowd', 'comms', 'logistics'];
+// The main roles Admin can put someone in. While this operation is active the
+// person holds the role in the app; it ends with the operation.
+const ROSTER_ROLES = [
+  'surveillance', 'access_control', 'traffic_unit', 'crowd_control', 'quick_response',
+  'transport_lead', 'transport_dispatcher', 'transport_coordinator', 'transport_conductor',
+];
+
+// Retired specialist tags — no longer addable and they give no role; existing
+// rows are still listed so Admin can remove them.
+const RETIRED_TAGS = ['qrf', 'medical', 'k9', 'vip_detail', 'intel', 'crowd', 'comms', 'logistics'];
 
 const roleLabel = (role: string) => ROLE_LABELS[role] || role;
 
@@ -90,9 +99,10 @@ export default function OperationRosterScreen() {
   const roster = assignments as RosterEntry[];
 
   const grouped = useMemo(() => {
-    const auto = roster.filter((a) => !SPECIALIST_TAGS.includes(a.role));
-    const specialist = roster.filter((a) => SPECIALIST_TAGS.includes(a.role));
-    return { auto, specialist };
+    const onRoster = roster.filter((a) => ROSTER_ROLES.includes(a.role));
+    const retired = roster.filter((a) => RETIRED_TAGS.includes(a.role));
+    const other = roster.filter((a) => !ROSTER_ROLES.includes(a.role) && !RETIRED_TAGS.includes(a.role));
+    return { onRoster, retired, other };
   }, [roster]);
 
   const filteredUsers = useMemo(() => {
@@ -203,28 +213,33 @@ export default function OperationRosterScreen() {
         </View>
       ) : (
         <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-          <Text style={styles.sectionTitle}>Who Served · {grouped.auto.length}</Text>
+          <Text style={styles.sectionTitle}>On the Roster · {grouped.onRoster.length}</Text>
           <Text style={styles.sectionHint}>
-            Recorded automatically from reports filed during this operation.
+            These people hold their role in the app while this operation is active. Tap the star to make someone the team lead for their role.
           </Text>
-          {grouped.auto.length === 0 ? (
+          {grouped.onRoster.length === 0 ? (
             <View style={styles.emptyCard}>
               <Ionicons name="people-outline" size={28} color={theme.colors.textSecondary} />
-              <Text style={styles.emptyText}>No one has filed a report linked to this operation yet.</Text>
+              <Text style={styles.emptyText}>No one is on the roster for this operation yet.</Text>
             </View>
           ) : (
-            grouped.auto.map(renderEntry)
+            grouped.onRoster.map(renderEntry)
           )}
 
-          <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Specialist Tags · {grouped.specialist.length}</Text>
-          <Text style={styles.sectionHint}>QRF, Medical, K9 and other specialist assignments.</Text>
-          {grouped.specialist.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Ionicons name="star-outline" size={28} color={theme.colors.textSecondary} />
-              <Text style={styles.emptyText}>No specialist tags assigned for this operation.</Text>
-            </View>
-          ) : (
-            grouped.specialist.map(renderEntry)
+          {grouped.other.length > 0 && (
+            <>
+              <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Recorded from Reports · {grouped.other.length}</Text>
+              <Text style={styles.sectionHint}>Added automatically when someone's report was linked to this operation.</Text>
+              {grouped.other.map(renderEntry)}
+            </>
+          )}
+
+          {grouped.retired.length > 0 && (
+            <>
+              <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Old Specialist Tags · {grouped.retired.length}</Text>
+              <Text style={styles.sectionHint}>These tags are retired and give no role. Remove them.</Text>
+              {grouped.retired.map(renderEntry)}
+            </>
           )}
         </ScrollView>
       )}
@@ -236,7 +251,7 @@ export default function OperationRosterScreen() {
           activeOpacity={0.85}
         >
           <Ionicons name="add" size={22} color="#fff" />
-          <Text style={styles.fabText}>Add Specialist</Text>
+          <Text style={styles.fabText}>Add to Roster</Text>
         </TouchableOpacity>
       )}
 
@@ -246,13 +261,13 @@ export default function OperationRosterScreen() {
             <TouchableOpacity onPress={() => { setShowAddModal(false); resetModal(); }}>
               <Ionicons name="close" size={22} color={theme.colors.text} />
             </TouchableOpacity>
-            <Text style={styles.modalTitle}>{step === 1 ? 'Select Specialist Role' : 'Select Personnel'}</Text>
+            <Text style={styles.modalTitle}>{step === 1 ? 'Select Role' : 'Select Personnel'}</Text>
             <Text style={styles.modalStep}>Step {step}/2</Text>
           </View>
 
           {step === 1 && (
             <ScrollView contentContainerStyle={{ padding: 16 }}>
-              {SPECIALIST_TAGS.map((tag) => (
+              {ROSTER_ROLES.map((tag) => (
                 <TouchableOpacity
                   key={tag}
                   style={[styles.roleRow, selRole === tag && styles.roleRowSelected]}

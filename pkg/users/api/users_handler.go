@@ -73,39 +73,12 @@ func RemoveRoleHead(w http.ResponseWriter, r *http.Request) {
 
 // UsersHandler handles HTTP requests
 func CreatUsers(w http.ResponseWriter, r *http.Request) {
-	user := userModel.Users{}
-	request := userModel.UserRequest{}
-	req.GetRequestBody(r, &request)
-	err := request.ValidateCreateUser()
-	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
-		return
-	}
-	// This is the public, unauthenticated registration endpoint — unlike
-	// AdminCreateUser, there's no admin/gideon/unit_head caller vouching for
-	// the requested roles, so privileged roles must be blocked here.
-	if err := usecase.ValidateSelfRegistrationRoles(request.Roles); err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
-		return
-	}
-	user.Firstname = request.Firstname
-	user.Lastname = request.Lastname
-	user.Othername = request.Othername
-	user.UserName = request.UserName
-	user.Password = request.Password
-	user.Contact = request.Contact
-	user.Photo = request.Photo
-	if request.Email != "" {
-		user.Email = &request.Email
-	}
-	user.Rank = request.Rank
-	user, err = usecase.RegisterUser(user, request.Roles)
-	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
-		return
-	}
-	// Send success response
-	req.SendSuccessResponse(w, true, user, "User created successfully", http.StatusCreated)
+	// Public self-registration is disabled: this route needs no login, and it
+	// let anyone create an account with any role except admin/gideon/unit_head
+	// (including monitoring_evaluation and the physical-security roles).
+	// Accounts are created only by an Admin (POST /admin/register or the bulk
+	// import); no app uses this endpoint.
+	req.SendSuccessResponse(w, false, nil, "Self-registration is disabled — accounts are created by an Admin", http.StatusForbidden)
 }
 
 // AdminCreateUser creates a user account — Admin-only (see the dedicated
@@ -182,7 +155,7 @@ func GetBulkImportJobStatus(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid job_id", http.StatusBadRequest)
 		return
 	}
-	job, err := bulkjobUsecase.GetJob(uint(jobId))
+	job, err := bulkjobUsecase.GetJob(uint(jobId), "user_register", req.GetLoggedInUser(r).ID)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, "job not found", http.StatusNotFound)
 		return
@@ -388,11 +361,8 @@ func UpdateUserRoleHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	req.GetRequestBody(r, &request)
 
-	// Validate roles
-	if len(request.Roles) == 0 {
-		req.SendErrorResponse(w, "At least one role is required", http.StatusBadRequest)
-		return
-	}
+	// An empty list is valid: it clears the user's Admin/M&E roles (the only
+	// ones this editor manages) and leaves everything else as it is.
 
 	// Get admin user for audit logging
 	admin := req.GetLoggedInUser(r)

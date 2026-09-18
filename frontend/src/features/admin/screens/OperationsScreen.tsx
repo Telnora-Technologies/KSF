@@ -266,7 +266,7 @@ const OperationsScreen = () => {
       </DashboardSection>
 
       <DashboardSection title="Resource Management">
-          <ActionRow icon="star" iconColor="#8B5CF6" title="Special Roles" subtitle="Expert assignments" href="/(app)/specialRoles" />
+          <ActionRow icon="star" iconColor="#8B5CF6" title="Special Roles" subtitle="Roles for an operation" href="/(app)/specialRoles" />
       </DashboardSection>
 
       <DashboardSection title="Operations Center">

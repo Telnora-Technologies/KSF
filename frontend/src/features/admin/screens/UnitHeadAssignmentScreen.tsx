@@ -95,13 +95,7 @@ const UnitHeadAssignmentScreen: React.FC = () => {
   const confirmAssignUnitHead = async () => {
     if (!selectedUnit || !selectedUser) return
     try {
-      if (grantRoleFirst) {
-        const unitHeadRoleId = findRoleIdByName(roles, 'unit_head')
-        if (unitHeadRoleId) {
-          const currentRoleIds = getRoleIdsFromUserRoles(selectedUser.roles, roles)
-          await updateUserRoles({ userId: parseInt(selectedUser.id), roles: [...new Set([...currentRoleIds, unitHeadRoleId])] }).unwrap()
-        }
-      }
+      // The server grants the unit_head role itself as part of assigning the head.
       await assignUnitHead({ unit_id: selectedUnit.id, user_id: parseInt(selectedUser.id) }).unwrap()
       Alert.alert('Success', 'Unit head assigned');
       setConfirmModalVisible(false); setSelectedUnit(null); setSelectedUser(null);

@@ -194,6 +194,23 @@ var OperationalRoles = []Role{
 	ROLE_TRANSPORT_CONDUCTOR,
 }
 
+// RosterGrantedRoles are the roles a person holds only while they are
+// rostered on an ACTIVE operation with that role (see addRosterRoles). They
+// are never stored as permanent user_roles rows. Gideon, Unit Head and
+// Monitoring/M&E are deliberately absent — those are handled another way
+// (auto-granted on commanding an operation / heading a unit, or set by Admin).
+var RosterGrantedRoles = []Role{
+	ROLE_SURVEILLANCE,
+	ROLE_ACCESS_CONTROL,
+	ROLE_TRAFFIC_UNIT,
+	ROLE_CROWD_CONTROL,
+	ROLE_QUICK_RESPONSE,
+	ROLE_TRANSPORT_LEAD,
+	ROLE_TRANSPORT_DISPATCHER,
+	ROLE_TRANSPORT_COORDINATOR,
+	ROLE_TRANSPORT_CONDUCTOR,
+}
+
 func IsOperationalRole(name Role) bool {
 	for _, r := range OperationalRoles {
 		if r == name {
@@ -247,7 +264,49 @@ func (u *Users) GetRoles() error {
 	if roles := database.GetDB().Preload(clause.Associations).Where(&UserRoles{UserId: u.ID}).Find(&u.Roles); roles.Error != nil {
 		return exception.HandleDBError(roles.Error)
 	}
+	u.addRosterRoles()
 	return nil
+}
+
+// addRosterRoles adds, in memory only, every role the user holds through the
+// operation roster: a roster row whose role is in RosterGrantedRoles counts as
+// that role for as long as its operation is still "active". Nothing is
+// written to user_roles, so the role disappears on its own the moment the
+// operation is archived, completed or deleted. Raw table names are used
+// because pkg/special_roles imports this package (an import here would loop).
+// A failure here just means no roster roles this time — it never blocks login.
+func (u *Users) addRosterRoles() {
+	db := database.GetDB()
+	granted := make([]string, len(RosterGrantedRoles))
+	for i, r := range RosterGrantedRoles {
+		granted[i] = string(r)
+	}
+	var names []string
+	err := db.Table("special_role_assignments AS sra").
+		Joins("JOIN operations AS o ON o.id = sra.operation_id").
+		Where("sra.user_id = ? AND o.status = ? AND sra.role IN ?", u.ID, "active", granted).
+		Distinct().Pluck("sra.role", &names).Error
+	if err != nil {
+		log.Println("addRosterRoles: could not read the roster:", err)
+		return
+	}
+	held := map[Role]bool{}
+	for _, ur := range u.Roles {
+		if ur.Role != nil {
+			held[ur.Role.Name] = true
+		}
+	}
+	for _, name := range names {
+		if held[Role(name)] {
+			continue
+		}
+		var role Roles
+		if err := db.Where("name = ?", name).First(&role).Error; err != nil {
+			continue
+		}
+		roleID := role.ID
+		u.Roles = append(u.Roles, UserRoles{UserId: u.ID, RoleID: &roleID, Role: &role})
+	}
 }
 
 func (u *Users) AttachUnit() error {

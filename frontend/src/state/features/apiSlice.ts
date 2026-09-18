@@ -1745,7 +1745,8 @@ export const apiSlice = createApi({
         method: 'POST',
         body: newWorkforce,
       }),
-      invalidatesTags: [{ type: 'Workforce', id: 'LIST' }],
+      transformResponse: (response: { data: Workforce }) => response.data,
+      invalidatesTags: [{ type: 'Workforce', id: 'LIST' }, 'WorkforceIdSlot'],
     }),
     updateWorkforce: builder.mutation<Workforce, UpdateWorkforcePayload>({
       query: ({ id, ...body }) => ({
@@ -1800,6 +1801,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: newDepartment,
       }),
+      transformResponse: (response: { data: Department }) => response.data,
       invalidatesTags: [{ type: 'Department', id: 'LIST' }],
     }),
     updateDepartment: builder.mutation<Department, UpdateDepartmentPayload>({
@@ -1821,6 +1823,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: newLocation,
       }),
+      transformResponse: (response: { data: Location }) => response.data,
       invalidatesTags: ['Region'],
     }),
     updateRegion: builder.mutation<Location, { id: number; name?: string; expression?: string }>({
@@ -1858,6 +1861,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: newOrg,
       }),
+      transformResponse: (response: { data: Organization }) => response.data,
       invalidatesTags: ['Organization'],
     }),
     getIdSlots: builder.query<WorkforceIdSlot[], number>({
@@ -2643,7 +2647,7 @@ export const apiSlice = createApi({
     }),
 
     getEscalations: builder.query<any[], void>({
-        query: () => 'escalations',
+        query: () => 'incident/escalations',
         transformResponse: (response: { data: any[] }) => response.data || [],
         providesTags: ['Escalation'],
     }),

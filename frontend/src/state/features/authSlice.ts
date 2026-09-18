@@ -34,6 +34,23 @@ const authSlice = createSlice({
     setSelectedRole: (state, action: PayloadAction<UserRole>) => {
       state.selectedRole = action.payload;
     },
+    // The server re-reads a person's roles on every request, but the app only
+    // got them at login. This applies a fresh list (roster roles come and go
+    // as operations start and end). If the role currently being used is gone,
+    // fall back to another one; with none left, selectedRole becomes null and
+    // the app layout sends the user back to the role selector.
+    rolesRefreshed: (state, action: PayloadAction<UserRole[]>) => {
+      if (!state.user) return;
+      const next = action.payload;
+      const current = state.user.roles || [];
+      const same = next.length === current.length && next.every(r => current.includes(r));
+      if (same) return;
+      state.user.roles = next;
+      state.user.role = (next[0] ?? 'team_member') as UserRole;
+      if (state.selectedRole && !next.includes(state.selectedRole)) {
+        state.selectedRole = next.length > 0 ? next[0] : null;
+      }
+    },
     setActiveUnit: (state, action: PayloadAction<number>) => {
       if (state.user) {
         state.user.activeUnitId = action.payload;
@@ -48,5 +65,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { loginSuccess, setSelectedRole, setActiveUnit, logout } = authSlice.actions;
+export const { loginSuccess, setSelectedRole, rolesRefreshed, setActiveUnit, logout } = authSlice.actions;
 export default authSlice.reducer;

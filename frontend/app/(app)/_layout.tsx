@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ActivityIndicator, TouchableOpacity, Modal, ScrollView, StyleSheet, Animated, Dimensions, Pressable, Text, AppState, AppStateStatus } from 'react-native';
+import { View, ActivityIndicator, TouchableOpacity, Modal, ScrollView, StyleSheet, Animated, Dimensions, Pressable, Text, AppState, AppStateStatus, Alert } from 'react-native';
 import { Tabs, router, Redirect, usePathname } from 'expo-router';
 import { useSelector, useDispatch } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RootState } from '../../src/state/store';
 import { useAppTheme } from '../../src/theme/useAppTheme';
-import { logout, setSelectedRole } from '../../src/state/features/authSlice';
+import { logout, setSelectedRole, rolesRefreshed } from '../../src/state/features/authSlice';
 import { roleDetails } from '../../src/features/auth/screens/RoleSelectorScreen';
 import * as Location from 'expo-location';
 import { useUpdateUserLocationMutation, useGetLockdownStatusQuery, useGetChatConversationsQuery, useGetUnitsQuery, useLogoutUserMutation } from '../../src/state/features/apiSlice';
@@ -14,7 +14,7 @@ import { canAccessScreen, getFunctionalScreensForUnitTypes } from '../../src/uti
 import { UserRole } from '../../src/types';
 import LockdownBlockScreen from '../../src/features/shared/components/LockdownBlockScreen';
 import { usePinLock } from '../../hooks/usePinLock';
-import { clearAuthToken } from '../../src/api';
+import { clearAuthToken, apiClient } from '../../src/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const DRAWER_WIDTH = SCREEN_WIDTH * 0.75;
@@ -134,6 +134,43 @@ export default function AppLayout() {
   }, [lockdownData]);
 
   usePinLock();
+
+  // Keep the role list fresh. The server re-reads roles on every request, but
+  // the app only received them at login — so someone added to (or removed from)
+  // an operation's roster kept a stale dashboard until they logged out and in.
+  // Re-check when the app returns to the foreground and once a minute.
+  const currentRolesRef = useRef<string[]>([]);
+  currentRolesRef.current = user?.roles || [];
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    const refreshRoles = async () => {
+      try {
+        const res = await apiClient.get('/user');
+        const raw = res.data?.data || res.data;
+        if (cancelled || !raw || !Array.isArray(raw.roles)) return;
+        const next: UserRole[] = raw.roles
+          .map((r: any) => r.role?.name?.toLowerCase().replace(/\s+/g, '_'))
+          .filter(Boolean);
+        const current = currentRolesRef.current;
+        const same = next.length === current.length && next.every((r) => current.includes(r));
+        if (same) return;
+        dispatch(rolesRefreshed(next));
+        Alert.alert('Your access changed', 'Your role was updated. Your screens have been refreshed.');
+      } catch {
+        // Offline or a transient error — try again on the next tick.
+      }
+    };
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshRoles();
+    });
+    const interval = setInterval(refreshRoles, 60000);
+    return () => {
+      cancelled = true;
+      subscription.remove();
+      clearInterval(interval);
+    };
+  }, [isAuthenticated, dispatch]);
 
   useEffect(() => {
     let locationInterval: any;

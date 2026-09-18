@@ -17,16 +17,20 @@ import { User } from '../../../types';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
-// ─── Special role definitions ────────────────────────────────────────────────
+// ─── Roster role definitions ─────────────────────────────────────────────────
+// The main roles Admin can put someone in for an operation. While that
+// operation is active, the person holds this role in the app; it ends with the
+// operation. (The old specialist tags — QRF, Medical, K9, ... — were retired.)
 const SPECIAL_ROLES = [
-  { id: 'qrf', label: 'QRF', fullName: 'Quick Reaction Force', icon: 'flash-outline' as const, color: '#EF4444', description: 'Rapid response unit for critical incidents' },
-  { id: 'medical', label: 'Medical', fullName: 'Medical Response Team', icon: 'medkit-outline' as const, color: '#10B981', description: 'First aid and medical emergency response' },
-  { id: 'k9', label: 'K9 Unit', fullName: 'Canine Deployment', icon: 'paw-outline' as const, color: '#F59E0B', description: 'Search and detection canine units' },
-  { id: 'vip_detail', label: 'VIP Detail', fullName: 'VIP Protection Officers', icon: 'star-outline' as const, color: '#8B5CF6', description: 'Close protection for VIPs and dignitaries' },
-  { id: 'intel', label: 'Intelligence', fullName: 'Intelligence & Surveillance', icon: 'eye-outline' as const, color: '#06B6D4', description: 'On-ground intelligence and monitoring' },
-  { id: 'crowd', label: 'Crowd Control', fullName: 'Crowd Control Team', icon: 'people-outline' as const, color: '#F97316', description: 'Crowd management and barrier control' },
-  { id: 'comms', label: 'Comms Officer', fullName: 'Communications Coordinator', icon: 'radio-outline' as const, color: '#3B82F6', description: 'Radio and communications management' },
-  { id: 'logistics', label: 'Logistics', fullName: 'Logistics Coordinator', icon: 'cube-outline' as const, color: '#84CC16', description: 'Equipment and supply chain management' },
+  { id: 'surveillance', label: 'Surveillance', fullName: 'Surveillance', icon: 'eye-outline' as const, color: '#06B6D4', description: 'Camera monitoring and surveillance logging' },
+  { id: 'access_control', label: 'Access Control', fullName: 'Access Control', icon: 'shield-checkmark-outline' as const, color: '#8B5CF6', description: 'Gates, badges, VIP passes and visitor entry' },
+  { id: 'traffic_unit', label: 'Traffic Unit', fullName: 'Traffic Unit', icon: 'car-outline' as const, color: '#F59E0B', description: 'Vehicle entry, parking and traffic control' },
+  { id: 'crowd_control', label: 'Crowd Control', fullName: 'Crowd Control', icon: 'people-outline' as const, color: '#F97316', description: 'Crowd management and barrier control' },
+  { id: 'quick_response', label: 'Quick Response', fullName: 'Quick Response (QRF)', icon: 'flash-outline' as const, color: '#EF4444', description: 'Rapid response to critical incidents' },
+  { id: 'transport_lead', label: 'Transport Lead', fullName: 'Transport Lead', icon: 'bus-outline' as const, color: '#3B82F6', description: 'Runs the transport programme' },
+  { id: 'transport_dispatcher', label: 'Transport Dispatcher', fullName: 'Transport Dispatcher', icon: 'radio-outline' as const, color: '#0EA5E9', description: 'Dispatches vehicles and routes' },
+  { id: 'transport_coordinator', label: 'Transport Coordinator', fullName: 'Transport Coordinator', icon: 'map-outline' as const, color: '#10B981', description: 'Coordinates routes and schedules' },
+  { id: 'transport_conductor', label: 'Transport Conductor', fullName: 'Transport Conductor', icon: 'person-outline' as const, color: '#84CC16', description: 'On the vehicle, reports its status' },
 ] as const;
 
 type SpecialRoleId = typeof SPECIAL_ROLES[number]['id'];
@@ -163,7 +167,7 @@ export default function SpecialRolesScreen() {
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.title}>Special Roles</Text>
-          <Text style={styles.subtitle}>QRF, Medical, Intel & specialist assignments</Text>
+          <Text style={styles.subtitle}>Put people in a role for an operation</Text>
         </View>
         <TouchableOpacity
           style={styles.addBtn}
@@ -205,7 +209,7 @@ export default function SpecialRolesScreen() {
             <View style={styles.emptyCard}>
               <Ionicons name="shield-outline" size={36} color={theme.colors.textSecondary} />
               <Text style={styles.emptyTitle}>No special role assignments yet</Text>
-              <Text style={styles.emptySub}>Tap &quot;Assign&quot; to assign personnel to specialist roles for an operation.</Text>
+              <Text style={styles.emptySub}>Tap &quot;Assign&quot; to put someone in a role for an operation. They hold that role while the operation is active.</Text>
             </View>
           ) : (
             assignments.map((a: RoleAssignment) => (
@@ -239,7 +243,7 @@ export default function SpecialRolesScreen() {
           {/* Step 1: Choose role */}
           {step === 1 && (
             <ScrollView contentContainerStyle={styles.modalContent}>
-              <Text style={styles.modalInstruction}>Choose the special role for this assignment:</Text>
+              <Text style={styles.modalInstruction}>Choose the role for this assignment:</Text>
               {SPECIAL_ROLES.map(role => (
                 <TouchableOpacity
                   key={role.id}

@@ -10,18 +10,10 @@ import (
 
 type SpecialRole string
 
-const (
-	SPECIAL_ROLE_QRF        SpecialRole = "qrf"
-	SPECIAL_ROLE_MEDICAL    SpecialRole = "medical"
-	SPECIAL_ROLE_K9         SpecialRole = "k9"
-	SPECIAL_ROLE_VIP_DETAIL SpecialRole = "vip_detail"
-	SPECIAL_ROLE_INTEL      SpecialRole = "intel"
-	SPECIAL_ROLE_CROWD      SpecialRole = "crowd"
-	SPECIAL_ROLE_COMMS      SpecialRole = "comms"
-	SPECIAL_ROLE_LOGISTICS  SpecialRole = "logistics"
-)
-
-// SpecialRoleAssignment assigns a user to a specialist role (QRF, Medical, K9, etc.) for an operation.
+// SpecialRoleAssignment puts a user on an operation's roster in one of the
+// main roles (userModel.RosterGrantedRoles). While the operation is active the
+// user holds that role (see Users.addRosterRoles). Older rows may still carry
+// a retired specialist tag (qrf, medical, k9, ...); those grant nothing.
 // The (user_id, operation_id, role) unique index is the real duplicate guard —
 // the same person can't be recorded twice for the same role on the same
 // operation, but can hold different roles on one operation or the same role
@@ -60,33 +52,16 @@ type CreateSpecialRoleAssignmentRequest struct {
 	OperationID uint        `json:"operation_id"`
 }
 
-// standardRoleOptions lets a roster entry also record someone's actual
-// operational role (e.g. "crowd_control"), not just the ad-hoc specialist
-// tags above — this is what makes this table double as "who served in this
-// operation, and as what" rather than only tracking QRF/Medical/K9-style
-// one-off specialist assignments. Built from userModel.OperationalRoles (the
-// single canonical list) rather than retyped here, so this can't drift out
-// of sync with the role set incident_usecase.go's roster-recording logic uses.
-func standardRoleOptions() []interface{} {
-	options := make([]interface{}, len(userModel.OperationalRoles))
-	for i, r := range userModel.OperationalRoles {
+// validRoleOptions is what Admin may put on a roster: only the main roles
+// (userModel.RosterGrantedRoles). The old specialist tags (qrf, medical, k9,
+// ...) can no longer be added — rows that already exist are left alone so
+// Admin can still see and delete them, but they grant nothing.
+func validRoleOptions() []interface{} {
+	options := make([]interface{}, len(userModel.RosterGrantedRoles))
+	for i, r := range userModel.RosterGrantedRoles {
 		options[i] = SpecialRole(r)
 	}
 	return options
-}
-
-func validRoleOptions() []interface{} {
-	options := []interface{}{
-		SPECIAL_ROLE_QRF,
-		SPECIAL_ROLE_MEDICAL,
-		SPECIAL_ROLE_K9,
-		SPECIAL_ROLE_VIP_DETAIL,
-		SPECIAL_ROLE_INTEL,
-		SPECIAL_ROLE_CROWD,
-		SPECIAL_ROLE_COMMS,
-		SPECIAL_ROLE_LOGISTICS,
-	}
-	return append(options, standardRoleOptions()...)
 }
 
 func (r CreateSpecialRoleAssignmentRequest) Validate() error {

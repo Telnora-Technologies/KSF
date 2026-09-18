@@ -288,36 +288,6 @@ func RemoveRoleHead(roleId uint, admin userModel.Users) (userModel.Roles, error)
 }
 
 // UsersUseCase handles business logic
-// privilegedSelfRegistrationRoles are roles nobody should be able to grant
-// themselves through the public, unauthenticated /auth/register endpoint —
-// only through the admin-tier AdminCreateUser path (AuthMiddlewareAdminOrGideonOrUnitHead)
-// or an explicit role update by someone already holding one of these roles.
-var privilegedSelfRegistrationRoles = map[userModel.Role]bool{
-	userModel.ROLE_ADMIN:     true,
-	userModel.ROLE_GIDEON:    true,
-	userModel.ROLE_UNIT_HEAD: true,
-}
-
-// ValidateSelfRegistrationRoles rejects a public self-registration request
-// that asks for admin/gideon/unit_head — those role IDs used to be trusted
-// blindly, which meant anyone could look up a privileged role's ID via the
-// public GET /auth/roles endpoint and register themselves as an admin.
-func ValidateSelfRegistrationRoles(roleIDs []uint) error {
-	if len(roleIDs) == 0 {
-		return nil
-	}
-	var roles []userModel.Roles
-	if err := database.GetDB().Where("id IN ?", roleIDs).Find(&roles).Error; err != nil {
-		return exception.HandleDBError(err)
-	}
-	for _, r := range roles {
-		if privilegedSelfRegistrationRoles[r.Name] {
-			return fmt.Errorf("role %q cannot be self-assigned during registration", r.Name)
-		}
-	}
-	return nil
-}
-
 // BulkImportRowResult reports the outcome of one CSV row during a bulk user
 // import — a bad row (unknown role, duplicate data, etc.) doesn't abort the
 // whole batch, so the caller needs a per-row result to show what succeeded.
@@ -334,8 +304,11 @@ type BulkImportRowResult struct {
 }
 
 // bulkImportRequiredColumns are the CSV columns BulkCreateUsersFromCSV needs
-// to create an account; "email" and "unit" are read if present but optional.
-var bulkImportRequiredColumns = []string{"firstname", "lastname", "phone", "role"}
+// to create an account; "email", "unit" and "role" are read if present but
+// optional. A blank role creates a roleless account, exactly like Add User —
+// operational roles come from the operation roster, and only Admin or
+// Monitoring/M&E can be set here.
+var bulkImportRequiredColumns = []string{"firstname", "lastname", "phone"}
 
 // BulkCreateUsersFromCSV reads and validates the CSV synchronously (cheap —
 // it's just parsing text), creates a bulkjob record, then hands the actual
@@ -357,6 +330,9 @@ func BulkCreateUsersFromCSV(file multipart.File, admin userModel.Users) (bulkjob
 	}
 	colIndex := map[string]int{}
 	for i, h := range headers {
+		// Excel's "CSV UTF-8" puts an invisible byte-order mark in front of
+		// the first header, which TrimSpace doesn't remove.
+		h = strings.TrimPrefix(h, "\xef\xbb\xbf")
 		colIndex[strings.ToLower(strings.TrimSpace(h))] = i
 	}
 	for _, col := range bulkImportRequiredColumns {
@@ -384,12 +360,13 @@ func BulkCreateUsersFromCSV(file multipart.File, admin userModel.Users) (bulkjob
 // unchanged in behavior, just run off the request goroutine against the
 // records already parsed by the caller.
 func runBulkUserImport(jobId uint, colIndex map[string]int, records [][]string, admin userModel.Users) {
+	defer bulkjobUsecase.RecoverJob(jobId)
 	db := database.GetDB()
 	var results []BulkImportRowResult
 	rowNum := 1 // header is row 1
 	for _, record := range records {
 		rowNum++
-		bulkjobUsecase.UpdateProgress(jobId, rowNum-1)
+		bulkjobUsecase.UpdateProgress(jobId, rowNum-2) // rows finished so far
 		get := func(col string) string {
 			if i, ok := colIndex[col]; ok && i < len(record) {
 				return strings.TrimSpace(record[i])
@@ -401,24 +378,28 @@ func runBulkUserImport(jobId uint, colIndex map[string]int, records [][]string, 
 		roleName, unitName := get("role"), get("unit")
 
 		result := BulkImportRowResult{Row: rowNum, Firstname: firstname, Lastname: lastname}
-		if firstname == "" || lastname == "" || phone == "" || roleName == "" {
-			result.Error = "firstname, lastname, phone, and role are required"
+		if firstname == "" || lastname == "" || phone == "" {
+			result.Error = "firstname, lastname, and phone are required"
 			results = append(results, result)
 			continue
 		}
 
-		var role userModel.Roles
-		if err := db.Where("LOWER(name) = LOWER(?)", roleName).First(&role).Error; err != nil {
-			result.Error = fmt.Sprintf("unknown role: %q", roleName)
-			results = append(results, result)
-			continue
-		}
-		// Same rule AdminCreateUser enforces — a bulk import shouldn't be a
-		// side door for handing out admin/gideon to whoever runs the CSV.
-		if err := ValidatePrivilegedRoleGrant(admin, []uint{role.ID}); err != nil {
-			result.Error = err.Error()
-			results = append(results, result)
-			continue
+		roleIDs := []uint{}
+		if roleName != "" {
+			var role userModel.Roles
+			if err := db.Where("LOWER(name) = LOWER(?)", roleName).First(&role).Error; err != nil {
+				result.Error = fmt.Sprintf("unknown role: %q", roleName)
+				results = append(results, result)
+				continue
+			}
+			// Same rule AdminCreateUser enforces — a bulk import shouldn't be a
+			// side door for handing out anything but Admin / Monitoring-M&E.
+			if err := ValidatePrivilegedRoleGrant(admin, []uint{role.ID}); err != nil {
+				result.Error = err.Error()
+				results = append(results, result)
+				continue
+			}
+			roleIDs = append(roleIDs, role.ID)
 		}
 
 		tempPassword, err := generateTempPassword()
@@ -439,7 +420,7 @@ func runBulkUserImport(jobId uint, colIndex map[string]int, records [][]string, 
 			newUser.Email = &email
 		}
 
-		created, err := RegisterUser(newUser, []uint{role.ID})
+		created, err := RegisterUser(newUser, roleIDs)
 		if err != nil {
 			result.Error = fmt.Sprintf("failed to create user: %v", err)
 			results = append(results, result)
@@ -797,17 +778,15 @@ func ValidatePrivilegedRoleGrant(caller userModel.Users, roleIDs []uint) error {
 	return nil
 }
 
-// UpdateUserRole's route is Admin-only (see adminOnlyRoute in
-// users_router.go) — Gideon, Unit Head, and Team Lead can no longer change
-// what role a user holds at all. AuthorizeActingOnUser/
-// ValidatePrivilegedRoleGrant below always pass for the actual caller now;
-// kept as defense-in-depth, matching the pattern already used for
-// AssignRoleHead.
+// UpdateUserRole edits only the account-level roles this editor manages
+// (Admin and Monitoring/M&E). Any other role the user already holds — gideon
+// and unit_head (granted automatically), or a legacy operational role — is
+// left exactly as it is, so the client can send the user's full role list
+// without the editor stripping or rejecting the roles it can't manage.
+// Asking for a non-managed role the user does NOT already hold is rejected.
+// The route is Admin-only (see adminOnlyRoute in users_router.go).
 func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 	if err := AuthorizeActingOnUser(admin, userID); err != nil {
-		return err
-	}
-	if err := ValidatePrivilegedRoleGrant(admin, roleIDs); err != nil {
 		return err
 	}
 
@@ -817,13 +796,65 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 		return err
 	}
 
-	// Update user roles with admin for Gideon transfer audit logging
-	if err := userrepo.UpdateUserRole(userID, roleIDs, admin); err != nil {
+	db := database.GetDB()
+	var managedRoles []userModel.Roles
+	if err := db.Where("name IN ?", []userModel.Role{userModel.ROLE_ADMIN, userModel.ROLE_MONITORING}).Find(&managedRoles).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	managedIDs := make([]uint, 0, len(managedRoles))
+	managedSet := map[uint]bool{}
+	var adminRoleID uint
+	for _, r := range managedRoles {
+		managedIDs = append(managedIDs, r.ID)
+		managedSet[r.ID] = true
+		if r.Name == userModel.ROLE_ADMIN {
+			adminRoleID = r.ID
+		}
+	}
+
+	// Roles the user effectively holds right now — permanent rows plus any
+	// they hold through an active roster assignment. The client sends the
+	// user's whole list back, so those must count as "already held" (and are
+	// left alone), not be rejected as if Admin were trying to grant them.
+	if err := user.GetRoles(); err != nil {
+		return err
+	}
+	heldSet := map[uint]bool{}
+	for _, ur := range user.Roles {
+		if ur.RoleID != nil {
+			heldSet[*ur.RoleID] = true
+		}
+	}
+
+	requested := []uint{}
+	requestedSet := map[uint]bool{}
+	for _, id := range roleIDs {
+		if managedSet[id] {
+			requested = append(requested, id)
+			requestedSet[id] = true
+			continue
+		}
+		if !heldSet[id] {
+			return fmt.Errorf("that role can't be assigned here — operational roles come from the operation roster, and gideon/unit_head are granted automatically")
+		}
+	}
+
+	if heldSet[adminRoleID] && !requestedSet[adminRoleID] {
+		var otherAdmins int64
+		db.Model(&userModel.UserRoles{}).
+			Joins("JOIN users ON users.id = user_roles.user_id AND users.deleted_at IS NULL").
+			Where("user_roles.role_id = ? AND user_roles.user_id <> ?", adminRoleID, userID).
+			Count(&otherAdmins)
+		if otherAdmins == 0 {
+			return fmt.Errorf("can't remove the last Admin — make someone else an Admin first")
+		}
+	}
+
+	if err := userrepo.UpdateManagedRoles(userID, managedIDs, requested); err != nil {
 		return err
 	}
 
-	// Update audit log
-	userrepo.UpdateAuditLog(user, "update_roles", fmt.Sprintf("User roles updated to %v", roleIDs))
+	userrepo.UpdateAuditLog(user, "update_roles", fmt.Sprintf("Admin/M&E roles updated to %v", requested))
 
 	return nil
 }

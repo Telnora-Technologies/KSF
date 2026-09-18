@@ -13,9 +13,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
-import { useSelector } from 'react-redux';
+import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { useUploadUsersCsvMutation, useGetBulkUserImportJobQuery, useGetBroadcastsQuery, BulkImportRowResult } from '../../../state/features/apiSlice';
+import { apiSlice, useUploadUsersCsvMutation, useGetBulkUserImportJobQuery, useGetBroadcastsQuery, BulkImportRowResult } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
 type AppTheme = ReturnType<typeof useAppTheme>;
@@ -85,15 +85,24 @@ const BulkOperationsScreen = () => {
   // every 2s until it leaves "processing" instead of waiting on one long
   // request, so a large CSV doesn't tie up the upload call or risk timing
   // out before the last row is done.
-  const { data: job } = useGetBulkUserImportJobQuery(activeJobId as number, {
+  const { data: job, isError: jobLookupFailed } = useGetBulkUserImportJobQuery(activeJobId as number, {
     skip: activeJobId === null,
     pollingInterval: jobDone ? 0 : 2000,
   });
+  const dispatch = useDispatch();
+
+  useEffect(() => {
+    if (jobLookupFailed && !jobDone) {
+      setJobDone(true);
+      Alert.alert('Lost Contact', 'Could not check on the import. It may still be running — check the Users list before uploading again.');
+    }
+  }, [jobLookupFailed]);
 
   useEffect(() => {
     if (job && job.status !== 'processing') {
       setJobDone(true);
       if (job.status === 'completed') {
+        dispatch(apiSlice.util.invalidateTags([{ type: 'Users', id: 'LIST' }]));
         Alert.alert(
           job.success_count === job.total ? 'Success' : 'Partially Completed',
           `${job.success_count} of ${job.total} row(s) imported. See the results below for details and temporary passwords.`
@@ -113,7 +122,7 @@ const BulkOperationsScreen = () => {
     }
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: ['text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        type: ['text/csv', 'text/comma-separated-values', 'application/csv'],
       });
       if (!result.canceled && result.assets?.[0]) {
         try {
@@ -154,7 +163,7 @@ const BulkOperationsScreen = () => {
       <TouchableOpacity style={styles.heroCard} onPress={handleFilePick} activeOpacity={0.88}>
         <View style={styles.heroLeft}>
           <Text style={styles.heroTitle}>Upload Members</Text>
-          <Text style={styles.heroSubtitle}>Import CSV or XLSX files up to 10 MB</Text>
+          <Text style={styles.heroSubtitle}>Import CSV files up to 10 MB</Text>
           <View style={styles.heroBadge}>
             <Text style={styles.heroBadgeText}>+ Add Users in Bulk</Text>
           </View>
@@ -170,7 +179,7 @@ const BulkOperationsScreen = () => {
           <Ionicons name="document-text-outline" size={36} color={theme.colors.textSecondary} />
         </View>
         <Text style={styles.dropzoneHeading}>Drop files here or tap to browse</Text>
-        <Text style={styles.dropzoneSub}>Supports CSV · XLSX · up to 10 MB</Text>
+        <Text style={styles.dropzoneSub}>CSV only · up to 10 MB</Text>
         <View style={styles.dropzoneCta}>
           <Ionicons name="folder-open-outline" size={16} color={theme.colors.primary} />
           <Text style={styles.dropzoneCtaText}>{isUploadingCsv ? 'Uploading…' : 'Choose File'}</Text>
@@ -197,14 +206,14 @@ const BulkOperationsScreen = () => {
           <Ionicons name="information-circle-outline" size={18} color={theme.colors.primary} />
           <Text style={styles.guideTitle}>Required Columns</Text>
         </View>
-        {['firstname', 'lastname', 'phone', 'role'].map(col => (
+        {['firstname', 'lastname', 'phone'].map(col => (
           <View key={col} style={styles.guideRow}>
             <View style={styles.guideDot} />
             <Text style={styles.guideCol}>{col}</Text>
             <Text style={styles.guideRequired}>required</Text>
           </View>
         ))}
-        {['email', 'unit'].map(col => (
+        {['email', 'unit', 'role'].map(col => (
           <View key={col} style={styles.guideRow}>
             <View style={[styles.guideDot, { backgroundColor: theme.colors.textSecondary }]} />
             <Text style={styles.guideCol}>{col}</Text>
@@ -212,9 +221,12 @@ const BulkOperationsScreen = () => {
           </View>
         ))}
         <Text style={styles.guideNote}>
-          Each row creates a new account. Role and unit are matched by name.
-          A temporary password is generated per account and shown after upload —
-          share it with the new user securely; they should change it on first login.
+          Each row creates a new account. Leave role blank for a normal account
+          (jobs are assigned per operation on the roster); role can only be
+          admin or monitoring_evaluation. Unit is matched by name.
+          A temporary password is generated per account and shown after the
+          import finishes — share it with the new user securely. Keep this
+          screen open until then; the results are only kept for 24 hours.
         </Text>
       </View>
 

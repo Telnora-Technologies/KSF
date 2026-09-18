@@ -325,6 +325,7 @@ func CreateWorkforceFromCSV(userIDs []uint, departmentId uint, locationId uint, 
 }
 
 func runWorkforceCSVImport(jobId uint, userIDs []uint, departmentId uint, locationId uint, creator userModel.Users) {
+	defer bulkjobUsecase.RecoverJob(jobId)
 	created := []workforceModel.Workforce{}
 	failed := []map[string]string{}
 	for i, userID := range userIDs {

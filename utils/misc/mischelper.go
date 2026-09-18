@@ -184,6 +184,11 @@ func ReadWorkforceCSVUserIDs(file multipart.File) ([]uint, error) {
 	if err != nil {
 		return []uint{}, fmt.Errorf("failed to read headers: %w", err)
 	}
+	// Strip the invisible byte-order mark Excel's "CSV UTF-8" adds to the
+	// first header, which would otherwise hide the user_id column.
+	if len(headers) > 0 {
+		headers[0] = strings.TrimPrefix(headers[0], "\xef\xbb\xbf")
+	}
 	validHeaders := []string{"user_id"}
 	for i := range validHeaders {
 		field := validHeaders[i]

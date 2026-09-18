@@ -331,7 +331,7 @@ func GetWorkforceUploadJobStatus(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid job_id", http.StatusBadRequest)
 		return
 	}
-	job, err := bulkjobUsecase.GetJob(uint(jobId))
+	job, err := bulkjobUsecase.GetJob(uint(jobId), "workforce_assign", req.GetLoggedInUser(r).ID)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, "job not found", http.StatusNotFound)
 		return

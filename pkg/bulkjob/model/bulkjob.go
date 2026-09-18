@@ -33,5 +33,14 @@ const (
 )
 
 func Init() {
-	database.GetDB().AutoMigrate(&BulkImportJob{})
+	db := database.GetDB()
+	db.AutoMigrate(&BulkImportJob{})
+	// A job still "processing" at startup belonged to a process that has
+	// since died (its goroutine is gone), so it can never finish — fail it
+	// instead of leaving the client polling forever.
+	db.Model(&BulkImportJob{}).Where("status = ?", StatusProcessing).
+		Updates(map[string]interface{}{
+			"status": StatusFailed,
+			"error":  "Interrupted by a server restart. Rows processed before the restart were saved; check the list before uploading again.",
+		})
 }

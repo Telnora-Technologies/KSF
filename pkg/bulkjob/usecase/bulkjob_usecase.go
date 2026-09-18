@@ -2,14 +2,24 @@ package usecase
 
 import (
 	"encoding/json"
+	"fmt"
+	"log"
+	"time"
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/bulkjob/model"
 )
 
+// resultsRetention is how long a finished job (and the per-row results it
+// holds — for user imports that includes one-time temp passwords) is kept.
+const resultsRetention = 24 * time.Hour
+
 // CreateJob records a new bulk import as "processing" before the caller
-// hands the row-by-row work off to a goroutine.
+// hands the row-by-row work off to a goroutine. It also drops jobs older
+// than resultsRetention so temp passwords don't sit in the table forever.
 func CreateJob(jobType string, createdBy uint, total int) (model.BulkImportJob, error) {
+	database.GetDB().Where("created_at < ?", time.Now().Add(-resultsRetention)).Delete(&model.BulkImportJob{})
+
 	job := model.BulkImportJob{
 		JobType:   jobType,
 		CreatedBy: createdBy,
@@ -41,8 +51,8 @@ func CompleteJob(jobId uint, successCount, failedCount int, results interface{})
 		})
 }
 
-// FailJob is for failures that stop the whole import (e.g. the CSV became
-// unreadable partway through) rather than a single row failing.
+// FailJob is for failures that stop the whole import (e.g. the worker
+// panicked) rather than a single row failing.
 func FailJob(jobId uint, errMsg string) {
 	database.GetDB().Model(&model.BulkImportJob{}).Where("id = ?", jobId).
 		Updates(map[string]interface{}{
@@ -51,9 +61,22 @@ func FailJob(jobId uint, errMsg string) {
 		})
 }
 
-func GetJob(jobId uint) (model.BulkImportJob, error) {
+// RecoverJob is deferred by every background worker: a panic in the import
+// loop marks the job failed instead of crashing the whole server (a goroutine
+// panic is fatal to the process) or leaving the client polling forever.
+func RecoverJob(jobId uint) {
+	if r := recover(); r != nil {
+		log.Printf("bulk import job %d panicked: %v", jobId, r)
+		FailJob(jobId, fmt.Sprintf("The import stopped unexpectedly: %v", r))
+	}
+}
+
+// GetJob returns a job only if it is of the expected type and was started by
+// requesterId — results can contain temp passwords, so one admin can't read
+// another's job, and a workforce route can't be used to read a user import.
+func GetJob(jobId uint, jobType string, requesterId uint) (model.BulkImportJob, error) {
 	var job model.BulkImportJob
-	err := database.GetDB().First(&job, jobId).Error
+	err := database.GetDB().Where("id = ? AND job_type = ? AND created_by = ?", jobId, jobType, requesterId).First(&job).Error
 	return job, err
 }
 

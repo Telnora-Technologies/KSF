@@ -79,18 +79,12 @@ func UpdateAuditLogWithTx(tx *gorm.DB, user userModel.Users, action string, deta
 	return nil
 }
 
-// UpdateUserRole replaces userID's full set of roles with roleIDs. Used to
-// be given the plain role picker's Gideon checkbox as an input and, on
-// seeing it, would forcibly evict the role from whoever else held it —
-// hand-rolling a "there is exactly one Gideon system-wide" invariant. That
-// stopped being true once Gideon became per-operation (multiple people can
-// each command their own different active operation at once), and the
-// generic role picker no longer offers Gideon as a selectable role at all —
-// it's granted and revoked automatically by AttachOperationToUser /
-// syncGideonRoleGrant / syncGideonRoleRevoke as a side effect of commanding
-// an operation. This function no longer does anything Gideon-specific; it's
-// a plain "replace this user's roles" operation.
-func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
+// UpdateManagedRoles replaces only the roles in managedRoleIDs (Admin and
+// Monitoring/M&E) with roleIDs, leaving every other role the user holds
+// alone. Gideon and Unit Head are granted and revoked automatically as side
+// effects of commanding an operation / heading a unit, so a role edit must
+// never strip them.
+func UpdateManagedRoles(userID uint, managedRoleIDs []uint, roleIDs []uint) error {
 	db := database.GetDB()
 
 	// Start transaction
@@ -101,14 +95,16 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 		}
 	}()
 
-	// Delete existing user roles
-	if err := tx.Where(&userModel.UserRoles{UserId: userID}).Delete(&userModel.UserRoles{}).Error; err != nil {
+	// Delete only the roles this editor manages — every other role the user
+	// holds (gideon, unit_head, ...) is left untouched.
+	if err := tx.Where("user_id = ? AND role_id IN ?", userID, managedRoleIDs).Delete(&userModel.UserRoles{}).Error; err != nil {
 		tx.Rollback()
 		return exception.HandleDBError(err)
 	}
 
 	// Add new roles
 	for _, roleID := range roleIDs {
+		roleID := roleID
 		userRole := &userModel.UserRoles{
 			UserId: userID,
 			RoleID: &roleID,
