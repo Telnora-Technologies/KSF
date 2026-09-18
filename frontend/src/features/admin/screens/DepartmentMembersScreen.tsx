@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,7 @@ import { Picker } from '@react-native-picker/picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAppTheme } from '../../../theme/useAppTheme';
-import { useDeleteWorkforceMutation, useGetWorkforceQuery, useGetBroadcastsQuery, useGetRegionsQuery, useUploadWorkforceCsvMutation } from '../../../state/features/apiSlice';
+import { useDeleteWorkforceMutation, useGetWorkforceQuery, useGetBroadcastsQuery, useGetRegionsQuery, useUploadWorkforceCsvMutation, useGetWorkforceUploadJobQuery } from '../../../state/features/apiSlice';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -34,7 +34,7 @@ const DepartmentMembersScreen = () => {
   const regionId = parseNumberParam(params.regionId);
   const departmentName = Array.isArray(params.departmentName) ? params.departmentName[0] : params.departmentName;
 
-  const { data: workforceData = [], isLoading } = useGetWorkforceQuery();
+  const { data: workforceData = [], isLoading, refetch: refetchWorkforce } = useGetWorkforceQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
   const { data: locations = [] } = useGetRegionsQuery();
   const [deleteWorkforce, { isLoading: isDeleting }] = useDeleteWorkforceMutation();
@@ -47,10 +47,46 @@ const DepartmentMembersScreen = () => {
 
   const members = useMemo(() => {
     if (!departmentId) return [];
-    return workforceData.filter(member => member.department_id === departmentId);
+    // Revoked (inactive) people are kept on the server for ID history but
+    // aren't current members, so they don't belong in this list.
+    return workforceData.filter(member => member.department_id === departmentId && member.is_active);
   }, [workforceData, departmentId]);
 
   const [uploadWorkforceCsv, { isLoading: isUploadingCsv }] = useUploadWorkforceCsvMutation();
+  const [activeJobId, setActiveJobId] = useState<number | null>(null);
+  const [jobDone, setJobDone] = useState(false);
+
+  // Assigning IDs is a per-row DB transaction (see AssignWorkforceID) — for
+  // a large CSV that's too slow to do inside one HTTP request, so the
+  // upload just starts a background job and this polls it every 2s until
+  // it's done.
+  const { data: uploadJob } = useGetWorkforceUploadJobQuery(activeJobId as number, {
+    skip: activeJobId === null,
+    pollingInterval: jobDone ? 0 : 2000,
+  });
+
+  useEffect(() => {
+    if (!uploadJob || uploadJob.status === 'processing') return;
+    setJobDone(true);
+    if (uploadJob.status === 'completed') {
+      refetchWorkforce();
+      const createdCount = uploadJob.success_count;
+      const failedCount = uploadJob.failed_count;
+      if (failedCount > 0) {
+        const failedDetail = ((uploadJob.results?.failed || []) as any[])
+          .map((f) => `user ${f.user_id}: ${f.error}`)
+          .join('\n');
+        Alert.alert(
+          'Upload Completed With Errors',
+          `${createdCount} ID(s) assigned, ${failedCount} row(s) failed.\n\n${failedDetail}`
+        );
+      } else {
+        Alert.alert('Success', `${createdCount} workforce ID(s) assigned successfully.`);
+      }
+    } else {
+      Alert.alert('Upload Failed', uploadJob.error || 'The import job failed.');
+    }
+  }, [uploadJob]);
 
   const handleAddMember = () => {
 
@@ -92,20 +128,9 @@ const DepartmentMembersScreen = () => {
           formData.append('department_id', String(departmentId));
           formData.append('location_id', String(locationId));
 
-          const uploadResult: any = await uploadWorkforceCsv(formData).unwrap();
-          const createdCount = uploadResult?.data?.created_count ?? 0;
-          const failedCount = uploadResult?.data?.failed_count ?? 0;
-          if (failedCount > 0) {
-            const failedDetail = (uploadResult?.data?.failed || [])
-              .map((f: any) => `user ${f.user_id}: ${f.error}`)
-              .join('\n');
-            Alert.alert(
-              'Upload Completed With Errors',
-              `${createdCount} ID(s) assigned, ${failedCount} row(s) failed.\n\n${failedDetail}`
-            );
-          } else {
-            Alert.alert('Success', `${createdCount} workforce ID(s) assigned successfully.`);
-          }
+          const startedJob = await uploadWorkforceCsv(formData).unwrap();
+          setJobDone(false);
+          setActiveJobId(startedJob.id);
         } catch (err: any) {
           Alert.alert('Upload Failed', err?.data?.message || 'Could not upload the file. Please try again.');
         }
@@ -126,18 +151,18 @@ const DepartmentMembersScreen = () => {
 
   const handleDeleteMember = (memberId: number, memberName: string) => {
     Alert.alert(
-      'Remove Member',
-      `Remove ${memberName} from this department?`,
+      'Revoke ID Badge',
+      `Revoke ${memberName}'s ID badge and remove them from this list? Their badge number stays locked for 72 hours before it can be reissued.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Remove',
+          text: 'Revoke',
           style: 'destructive',
           onPress: async () => {
             try {
               await deleteWorkforce(memberId).unwrap();
             } catch {
-              Alert.alert('Error', 'Failed to remove member.');
+              Alert.alert('Error', 'Failed to revoke the ID badge.');
             }
           },
         },
@@ -193,6 +218,17 @@ const DepartmentMembersScreen = () => {
         </TouchableOpacity>
       </View>
 
+      {uploadJob && uploadJob.status === 'processing' && (
+        <View style={styles.locationPickerRow}>
+          <Text style={[styles.actionText, { color: theme.colors.text, marginBottom: 6 }]}>
+            Assigning IDs… {uploadJob.processed} of {uploadJob.total}
+          </Text>
+          <View style={[styles.progressTrack, { backgroundColor: theme.colors.border }]}>
+            <View style={[styles.progressFill, { backgroundColor: theme.colors.primary, width: `${uploadJob.total ? Math.round((uploadJob.processed / uploadJob.total) * 100) : 0}%` }]} />
+          </View>
+        </View>
+      )}
+
       {showLocationPicker && (
         <View style={styles.locationPickerRow}>
           <Text style={[styles.actionText, { color: theme.colors.text, marginBottom: 6 }]}>Upload members to which location?</Text>
@@ -239,6 +275,8 @@ const createStyles = (theme: any) => StyleSheet.create({
   actionCard: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, borderRadius: 14, borderWidth: 1 },
   actionText: { fontSize: 13, fontWeight: '700' },
   locationPickerRow: { paddingHorizontal: 20, marginBottom: 12 },
+  progressTrack: { height: 5, borderRadius: 3, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 3 },
   pickerBox: { borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
   pickerConfirmBtn: { flex: 1, backgroundColor: '#111827', padding: 12, borderRadius: 10, alignItems: 'center' },
   pickerConfirmText: { color: '#FFFFFF', fontWeight: '700' },

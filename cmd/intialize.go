@@ -18,6 +18,7 @@ import (
 	adminInit "github.com/ksf-service/pkg/admin/init"
 	aiAssistanceInit "github.com/ksf-service/pkg/ai_assistance/init"
 	blacklistInit "github.com/ksf-service/pkg/blacklist/init"
+	bulkJobInit "github.com/ksf-service/pkg/bulkjob/init"
 	chatInit "github.com/ksf-service/pkg/chat/init"
 	crowdControlInit "github.com/ksf-service/pkg/crowd_control/init"
 	geofencingInit "github.com/ksf-service/pkg/geofencing/init"
@@ -126,6 +127,7 @@ func isWebSocketRequest(r *http.Request) bool {
 // register services
 func RegisterServices(router *mux.Router) {
 	// register services here
+	bulkJobInit.InitBulkJob()
 	userInit.InitUsers(router)
 	adminInit.InitUsers(router)
 	unitsInit.Initunits(router)

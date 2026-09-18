@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/gorilla/mux"
+	bulkjobUsecase "github.com/ksf-service/pkg/bulkjob/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/pkg/users/usecase"
 	req "github.com/ksf-service/utils/http"
@@ -148,6 +150,11 @@ func AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 // BulkCreateUsers creates one account per row of an uploaded CSV
 // (firstname, lastname, email, phone, role, unit columns) — Admin-only,
 // since this is a bulk version of AdminCreateUser's privileged-role check.
+// The CSV is validated and parsed synchronously, but the actual per-row
+// account creation runs in the background (each row hashes a password and
+// hits the DB, which is too slow to hold one HTTP request open for a large
+// file) — this returns a job id immediately; poll it via
+// GetBulkImportJobStatus.
 func BulkCreateUsers(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10 MB
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -159,12 +166,28 @@ func BulkCreateUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer file.Close()
-	results, err := usecase.BulkCreateUsersFromCSV(file, req.GetLoggedInUser(r))
+	job, err := usecase.BulkCreateUsersFromCSV(file, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	req.SendSuccessResponse(w, true, results, "Bulk import processed", http.StatusCreated)
+	req.SendSuccessResponse(w, true, bulkjobUsecase.ToResponse(job), "Bulk import started", http.StatusAccepted)
+}
+
+// GetBulkImportJobStatus lets the client poll progress/results for a job
+// started by BulkCreateUsers.
+func GetBulkImportJobStatus(w http.ResponseWriter, r *http.Request) {
+	jobId, err := strconv.ParseUint(mux.Vars(r)["job_id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid job_id", http.StatusBadRequest)
+		return
+	}
+	job, err := bulkjobUsecase.GetJob(uint(jobId))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "job not found", http.StatusNotFound)
+		return
+	}
+	req.SendSuccessResponse(w, true, bulkjobUsecase.ToResponse(job), "job status retrieved", http.StatusOK)
 }
 
 func Login(w http.ResponseWriter, r *http.Request) {

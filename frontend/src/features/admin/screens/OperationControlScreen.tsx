@@ -143,7 +143,7 @@ export default function OperationControlScreen() {
           <Text style={styles.alertText}>
             {unassigned.length} operation{unassigned.length > 1 ? 's' : ''} without a Gideon assigned
           </Text>
-          <TouchableOpacity onPress={() => router.push('/(app)/assignGideon')}>
+          <TouchableOpacity onPress={() => unassigned.length === 1 ? handleAssign(unassigned[0]) : router.push('/(app)/assignGideon')}>
             <Text style={styles.alertAction}>Fix →</Text>
           </TouchableOpacity>
         </View>
@@ -194,7 +194,7 @@ export default function OperationControlScreen() {
           <Ionicons name="add-circle" size={16} color="#fff" />
           <Text style={styles.toolBtnText}>New Op</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.toolBtn, styles.toolBtnOutline]} onPress={() => router.push('/(app)/assignGideon')} activeOpacity={0.8}>
+        <TouchableOpacity style={[styles.toolBtn, styles.toolBtnOutline]} onPress={() => unassigned.length === 1 ? handleAssign(unassigned[0]) : router.push('/(app)/assignGideon')} activeOpacity={0.8}>
           <Ionicons name="ribbon-outline" size={16} color={theme.colors.primary} />
           <Text style={[styles.toolBtnText, { color: theme.colors.primary }]}>Assign Gideon</Text>
         </TouchableOpacity>

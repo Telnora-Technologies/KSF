@@ -66,7 +66,6 @@ const AdminDashboardScreen = () => {
           { icon: "card", iconColor: "#EC4899", title: "VIP Registry", subtitle: "Members & Access", href: "/(app)/badgePass" },
           { icon: "ribbon", iconColor: "#8B5CF6", title: "Roles", subtitle: "Permissions", href: "/(app)/roleAssignment" },
           { icon: "shield-checkmark", iconColor: "#EF4444", title: "Unit Heads", subtitle: "Leadership", href: "/(app)/unitHeadAssignment" },
-          { icon: "ribbon", iconColor: "#8B5CF6", title: "Role Heads", subtitle: "Function Leads", href: "/(app)/roleHeadAssignment" },
         ]} />
       </DashboardSection>
 

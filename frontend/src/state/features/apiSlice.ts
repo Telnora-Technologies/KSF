@@ -129,6 +129,21 @@ export interface BulkImportRowResult {
   temp_password?: string;
 }
 
+// A CSV upload (user import or workforce/ID assignment) runs in the
+// background on the server — the upload call just returns this job
+// immediately, and the screen polls it until status leaves "processing".
+export interface BulkImportJob {
+  id: number;
+  job_type: string;
+  status: 'processing' | 'completed' | 'failed';
+  total: number;
+  processed: number;
+  success_count: number;
+  failed_count: number;
+  error?: string;
+  results?: any;
+}
+
 // Badge Types
 export interface Badge {
   id: number;
@@ -675,13 +690,23 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['Users'],
     }),
-    uploadWorkforceCsv: builder.mutation<any, FormData>({
+    uploadWorkforceCsv: builder.mutation<BulkImportJob, FormData>({
       query: (formData) => ({
         url: 'workforce/upload',
         method: 'POST',
         body: formData,
       }),
-      invalidatesTags: ['Workforce', 'WorkforceIdSlot'],
+      transformResponse: (response: { data: BulkImportJob }) => response.data,
+      // The job hasn't produced any workforce rows yet at this point — the
+      // list is only actually stale once the background job completes, so
+      // invalidation happens from getWorkforceUploadJob's polling instead.
+    }),
+    // Poll a workforce CSV upload job until it leaves "processing". The
+    // screen is responsible for refetching the Workforce/WorkforceIdSlot
+    // lists once status is "completed" — this query only reports progress.
+    getWorkforceUploadJob: builder.query<BulkImportJob, number>({
+      query: (jobId) => `workforce/upload/${jobId}`,
+      transformResponse: (response: { data: BulkImportJob }) => response.data,
     }),
     // --- USER COUNTERS & ACTIVITY LOGS ---
         getUserCounts: builder.query<{
@@ -1020,7 +1045,7 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: [{ type: 'Users', id: 'LIST' }],
     }),
-    uploadUsersCsv: builder.mutation<BulkImportRowResult[], FormData>({
+    uploadUsersCsv: builder.mutation<BulkImportJob, FormData>({
         query: (formData) => ({
             url: 'admin/register/bulk',
             method: 'POST',
@@ -1029,7 +1054,16 @@ export const apiSlice = createApi({
                 'Content-Type': 'multipart/form-data',
             },
         }),
-        invalidatesTags: [{ type: 'Users', id: 'LIST' }],
+        transformResponse: (response: { data: BulkImportJob }) => response.data,
+        // Accounts don't exist yet at this point — the list is only
+        // actually stale once the background job completes, so the screen
+        // refetches the Users list itself once getBulkUserImportJob
+        // reports status "completed" rather than invalidating here.
+    }),
+    // Poll a user-import job until it leaves "processing".
+    getBulkUserImportJob: builder.query<BulkImportJob, number>({
+      query: (jobId) => `admin/register/bulk/${jobId}`,
+      transformResponse: (response: { data: BulkImportJob }) => response.data,
     }),
 
     // BADGES ---
@@ -1564,23 +1598,6 @@ export const apiSlice = createApi({
         body: { roles },
       }),
       invalidatesTags: [{ type: 'Users', id: 'LIST' }],
-    }),
-    assignRoleHead: builder.mutation<Role, { role_id: number; user_id: number }>({
-      query: (payload) => ({
-        url: 'admin/roles/assign-head',
-        method: 'POST',
-        body: payload,
-      }),
-      transformResponse: (response: { data: Role }) => response.data,
-      invalidatesTags: ['Role'],
-    }),
-    removeRoleHead: builder.mutation<Role, number>({
-      query: (roleId) => ({
-        url: `admin/roles/${roleId}/head`,
-        method: 'DELETE',
-      }),
-      transformResponse: (response: { data: Role }) => response.data,
-      invalidatesTags: ['Role'],
     }),
 
     // units and sub units
@@ -3580,6 +3597,7 @@ export const {
   useRemoveUserFromUnitMutation,
   useRemoveUserFromSubUnitMutation,
   useUploadUsersCsvMutation,
+  useGetBulkUserImportJobQuery,
   // Operations
   useGetOperationsQuery,
   useCreateOperationMutation,
@@ -3591,8 +3609,6 @@ export const {
   // Roles
   useGetRolesQuery,
   useUpdateUserRolesMutation,
-  useAssignRoleHeadMutation,
-  useRemoveRoleHeadMutation,
   useGetNotificationsQuery,
   useCreateBroadcastMutation,
   useGetBroadcastsQuery,
@@ -3631,6 +3647,7 @@ export const {
   useUpdateUserLocationMutation,
   useUpdateUserPhotoMutation,
   useUploadWorkforceCsvMutation,
+  useGetWorkforceUploadJobQuery,
   useGetDashboardStatsQuery,
   useGetUserInfoQuery,
   useCreateTrainingMutation,

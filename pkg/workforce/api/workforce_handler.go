@@ -5,10 +5,11 @@ import (
 	"strconv"
 
 	"github.com/gorilla/mux"
+	bulkjobUsecase "github.com/ksf-service/pkg/bulkjob/usecase"
 	workforceModel "github.com/ksf-service/pkg/workforce/model"
 	"github.com/ksf-service/pkg/workforce/usecase"
-	"github.com/ksf-service/utils/misc"
 	req "github.com/ksf-service/utils/http"
+	"github.com/ksf-service/utils/misc"
 )
 
 // WorkforceHandler handles HTTP requests
@@ -314,10 +315,26 @@ func UploadWorkforceCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := usecase.CreateWorkforceFromCSV(userIDs, uint(departmentID), uint(locationID), user)
+	job, err := usecase.CreateWorkforceFromCSV(userIDs, uint(departmentID), uint(locationID), user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	req.SendSuccessResponse(w, true, result, "workforce uploaded successfully", http.StatusCreated)
+	req.SendSuccessResponse(w, true, bulkjobUsecase.ToResponse(job), "workforce upload started", http.StatusAccepted)
+}
+
+// GetWorkforceUploadJobStatus lets the client poll progress/results for a
+// job started by UploadWorkforceCSV.
+func GetWorkforceUploadJobStatus(w http.ResponseWriter, r *http.Request) {
+	jobId, err := strconv.ParseUint(mux.Vars(r)["job_id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid job_id", http.StatusBadRequest)
+		return
+	}
+	job, err := bulkjobUsecase.GetJob(uint(jobId))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "job not found", http.StatusNotFound)
+		return
+	}
+	req.SendSuccessResponse(w, true, bulkjobUsecase.ToResponse(job), "job status retrieved", http.StatusOK)
 }

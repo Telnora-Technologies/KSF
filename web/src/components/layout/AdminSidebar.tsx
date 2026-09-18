@@ -16,8 +16,7 @@ import {
   Package,    // Added
   Briefcase,   // Added
   BarChart3,
-  FileBarChart,
-  Ribbon
+  FileBarChart
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button'; // This path is correct for this file
@@ -50,7 +49,6 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'user-management', title: 'User Management', icon: Users },
     // --- NEW ITEMS ADDED ---
     { id: 'unit-management', title: 'Unit Management', icon: Package },
-    { id: 'role-heads', title: 'Role Heads', icon: Ribbon },
     { id: 'workforce-management', title: 'Workforce Management', icon: Briefcase },
   ];
 

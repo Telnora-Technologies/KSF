@@ -57,7 +57,6 @@ export default function ExportIncidentsScreen() {
   const { data: incidents = [], isLoading: loading } = useGetAllIncidentsForExportQuery();
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [exporting, setExporting] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const currentFilter = useMemo(() => FILTERS.find(f => f.id === activeFilter)!, [activeFilter]);
   const filtered = useMemo(() => incidents.filter(currentFilter.filter), [incidents, currentFilter]);
@@ -92,15 +91,6 @@ export default function ExportIncidentsScreen() {
     }
   }, [filtered, csvContent, activeFilter]);
 
-  const handleCopy = useCallback(async () => {
-    if (filtered.length === 0) {
-      Alert.alert('No data', 'There is nothing to copy with the current filter.');
-      return;
-    }
-    await Share.share({ title: 'Copy CSV', message: csvContent });
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  }, [filtered, csvContent]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -188,10 +178,6 @@ export default function ExportIncidentsScreen() {
           </ScrollView>
 
           <View style={styles.footer}>
-            <TouchableOpacity style={[styles.footerBtn, styles.footerBtnSecondary]} onPress={handleCopy} activeOpacity={0.85}>
-              <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={18} color={theme.colors.primary} />
-              <Text style={[styles.footerBtnText, { color: theme.colors.primary }]}>{copied ? 'Copied!' : 'Copy CSV'}</Text>
-            </TouchableOpacity>
             <TouchableOpacity
               style={[styles.footerBtn, styles.footerBtnPrimary, exporting && { opacity: 0.7 }]}
               onPress={handleShare}

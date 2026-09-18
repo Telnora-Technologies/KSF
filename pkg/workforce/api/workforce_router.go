@@ -20,6 +20,7 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/{id}", DeleteWorkforce).Methods("DELETE")
 	baseRoute.HandleFunc("/{id}/revoke", RevokeWorkforceId).Methods("POST")
 	baseRoute.HandleFunc("/upload", UploadWorkforceCSV).Methods("POST")
+	baseRoute.HandleFunc("/upload/{job_id:[0-9]+}", GetWorkforceUploadJobStatus).Methods("GET")
 
 	baseRoute.HandleFunc("/department", GetAllDept).Methods("GET")
 	baseRoute.HandleFunc("/department", CreateDept).Methods("POST")

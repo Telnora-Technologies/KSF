@@ -16,7 +16,6 @@ import OperationReports from './OperationReports';
 import Schedules from './Schedules';
 import GPSTracking from './GPSTracking';
 import UnitManagement from './UnitManagement'; // <-- 1. IMPORT THE NEW PAGE
-import RoleHeadManagement from './RoleHeadManagement';
 import WorkforceManagement from './WorkforceManagement';
 import Performance from './Performance';
 import AIChatWidget from '../../components/AIChatWidget';
@@ -72,8 +71,6 @@ const AdminLayout: React.FC = () => {
       // --- UPDATED CASE ---
       case 'unit-management':
         return <UnitManagement />; // <-- 2. THIS NOW RENDERS YOUR IMPORTED FILE
-      case 'role-heads':
-        return <RoleHeadManagement />;
       case 'workforce-management':
         return <WorkforceManagement />;
       case 'performance':

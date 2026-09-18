@@ -102,7 +102,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'bulkOperations', 'auditLogs', 'idManagement', 'roleSelector', 'manageStructure',
       'addRegion', 'addWorkforce', 'addDepartment', 'roleAssignment',
       'regionDepartments', 'departmentMembers',
-      'createShift', 'emergencyPush', 'unitHeadAssignment', 'roleHeadAssignment', 'lockdown',
+      'createShift', 'emergencyPush', 'unitHeadAssignment', 'lockdown',
       'unitPerformance', 'dailySummary', 'alerts', 'sops', 'trainingCenter', 'addSubUnit',
       'blacklist/index', 'blacklist/add', 'blacklist/details', 'blacklist/edit', 'blacklist/items',
       'lost_and_found/index', 'lost_and_found/add', 'lost_and_found/[id]',

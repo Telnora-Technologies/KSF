@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,7 @@ import { router } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { useUploadUsersCsvMutation, useGetBroadcastsQuery, BulkImportRowResult } from '../../../state/features/apiSlice';
+import { useUploadUsersCsvMutation, useGetBulkUserImportJobQuery, useGetBroadcastsQuery, BulkImportRowResult } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
 type AppTheme = ReturnType<typeof useAppTheme>;
@@ -77,8 +77,34 @@ const BulkOperationsScreen = () => {
   const [activeTab, setActiveTab] = useState('Upload');
   const [uploadUsersCsv, { isLoading: isUploadingCsv }] = useUploadUsersCsvMutation();
   const [lastUpload, setLastUpload] = useState<{ name: string; time: string } | null>(null);
-  const [lastResults, setLastResults] = useState<BulkImportRowResult[] | null>(null);
+  const [activeJobId, setActiveJobId] = useState<number | null>(null);
+  const [jobDone, setJobDone] = useState(false);
   const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
+
+  // The upload only kicks off a background job on the server — poll it
+  // every 2s until it leaves "processing" instead of waiting on one long
+  // request, so a large CSV doesn't tie up the upload call or risk timing
+  // out before the last row is done.
+  const { data: job } = useGetBulkUserImportJobQuery(activeJobId as number, {
+    skip: activeJobId === null,
+    pollingInterval: jobDone ? 0 : 2000,
+  });
+
+  useEffect(() => {
+    if (job && job.status !== 'processing') {
+      setJobDone(true);
+      if (job.status === 'completed') {
+        Alert.alert(
+          job.success_count === job.total ? 'Success' : 'Partially Completed',
+          `${job.success_count} of ${job.total} row(s) imported. See the results below for details and temporary passwords.`
+        );
+      } else {
+        Alert.alert('Upload Failed', job.error || 'The import job failed.');
+      }
+    }
+  }, [job]);
+
+  const lastResults = (job?.status === 'completed' ? (job.results as BulkImportRowResult[]) : null) || null;
 
   const handleFilePick = async () => {
     if (!isAuthenticated) {
@@ -97,15 +123,11 @@ const BulkOperationsScreen = () => {
             name: result.assets[0].name || 'users.csv',
             type: result.assets[0].mimeType || 'text/csv',
           } as any);
-          
-          const rows = await uploadUsersCsv(formData).unwrap();
+
+          const startedJob = await uploadUsersCsv(formData).unwrap();
           setLastUpload({ name: result.assets[0].name || 'file', time: new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) });
-          setLastResults(rows);
-          const successCount = rows.filter(r => r.success).length;
-          Alert.alert(
-            successCount === rows.length ? 'Success' : 'Partially Completed',
-            `${successCount} of ${rows.length} row(s) imported. See the results below for details and temporary passwords.`
-          );
+          setJobDone(false);
+          setActiveJobId(startedJob.id);
         } catch (e: any) {
           Alert.alert('Upload Failed', e?.data?.message || 'Could not upload the file. Please try again.');
         }
@@ -161,11 +183,11 @@ const BulkOperationsScreen = () => {
           <Ionicons name="download-outline" size={20} color="#3B82F6" />
         </View>
         <View style={styles.templateInfo}>
-          <Text style={styles.templateTitle}>Download Import Template</Text>
+          <Text style={styles.templateTitle}>Share Import Template</Text>
           <Text style={styles.templateSub}>Get the correct column format for bulk import</Text>
         </View>
         <TouchableOpacity style={styles.downloadBtn} onPress={handleDownloadTemplate}>
-          <Text style={styles.downloadBtnText}>Download</Text>
+          <Text style={styles.downloadBtnText}>Share</Text>
         </TouchableOpacity>
       </View>
 
@@ -214,6 +236,17 @@ const BulkOperationsScreen = () => {
         <View style={styles.emptyUploads}>
           <Ionicons name="cloud-upload-outline" size={28} color={theme.colors.textSecondary} />
           <Text style={styles.emptyUploadsText}>No files uploaded this session yet.</Text>
+        </View>
+      )}
+
+      {job && job.status === 'processing' && (
+        <View style={styles.uploadRow}>
+          <View style={styles.uploadRowBody}>
+            <Text style={styles.uploadRowTitle}>Importing… {job.processed} of {job.total} rows</Text>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { backgroundColor: theme.colors.primary, width: `${job.total ? Math.round((job.processed / job.total) * 100) : 0}%` }]} />
+            </View>
+          </View>
         </View>
       )}
 

@@ -33,6 +33,7 @@ func Router(router *mux.Router) {
 	adminOnlyRoute.Use(req.AuthMiddlewareAdmin)
 	adminOnlyRoute.HandleFunc("/register", AdminCreateUser).Methods("POST")
 	adminOnlyRoute.HandleFunc("/register/bulk", BulkCreateUsers).Methods("POST")
+	adminOnlyRoute.HandleFunc("/register/bulk/{job_id:[0-9]+}", GetBulkImportJobStatus).Methods("GET")
 	adminOnlyRoute.HandleFunc("/roles/assign-head", AssignRoleHead).Methods("POST")
 	adminOnlyRoute.HandleFunc("/roles/{roleId:[0-9]+}/head", RemoveRoleHead).Methods("DELETE")
 	adminOnlyRoute.HandleFunc("/users/{user_id}/roles", UpdateUserRoleHandler).Methods("PATCH")

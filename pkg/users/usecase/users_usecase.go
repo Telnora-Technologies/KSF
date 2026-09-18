@@ -6,13 +6,14 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"mime/multipart"
 	"strings"
 	"time"
 
 	"github.com/ksf-service/config/database"
+	bulkjobModel "github.com/ksf-service/pkg/bulkjob/model"
+	bulkjobUsecase "github.com/ksf-service/pkg/bulkjob/usecase"
 	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	unitModel "github.com/ksf-service/pkg/units/model"
 	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
@@ -248,54 +249,12 @@ func GetAllRoles() ([]userModel.Roles, error) {
 	return roles, nil
 }
 
-// AssignRoleHead designates userId as the head of a functional role. The
-// user must already hold the role themselves — this is what makes "head of
-// Access Control" mean something real rather than just a label.
+// AssignRoleHead is retired. Operational roles are per-operation (roster)
+// now, so nobody permanently holds them and the old "must already hold the
+// role to be its head" rule could never be met. Team Lead on the operation
+// roster is the per-operation "head of this role" instead.
 func AssignRoleHead(roleId uint, userId uint, admin userModel.Users) (userModel.Roles, error) {
-	db := database.GetDB()
-
-	// The route is now Admin-only (see adminOnlyRoute in users_router.go), so
-	// this always passes for the actual caller — kept as defense-in-depth
-	// since AuthorizeActingOnUser is also relied on elsewhere, and checked
-	// before any other validation so an unauthorized caller couldn't learn
-	// anything about the role or target user from the error returned.
-	if err := AuthorizeActingOnUser(admin, userId); err != nil {
-		return userModel.Roles{}, err
-	}
-
-	var role userModel.Roles
-	if err := db.First(&role, roleId).Error; err != nil {
-		return userModel.Roles{}, fmt.Errorf("role not found")
-	}
-
-	if !userModel.IsFunctionalRole(role.Name) {
-		return userModel.Roles{}, fmt.Errorf("'%s' is not a functional role and cannot have a head", role.Name)
-	}
-
-	user, err := userrepo.GetUserById(userId)
-	if err != nil {
-		return userModel.Roles{}, fmt.Errorf("user not found")
-	}
-
-	var count int64
-	db.Model(&userModel.UserRoles{}).
-		Joins("JOIN roles ON roles.id = user_roles.role_id").
-		Where("user_roles.user_id = ? AND roles.id = ?", userId, roleId).
-		Count(&count)
-	if count == 0 {
-		return userModel.Roles{}, fmt.Errorf("user must hold the '%s' role to be its head", role.Name)
-	}
-
-	role.HeadUserId = &userId
-	if err := db.Save(&role).Error; err != nil {
-		return userModel.Roles{}, exception.HandleDBError(err)
-	}
-
-	userrepo.UpdateAuditLog(admin, "assign_role_head",
-		fmt.Sprintf("Admin user assigned %s %s (ID: %d) as head of role: %s (ID: %d)",
-			user.Firstname, user.Lastname, userId, role.Name, roleId))
-
-	return role, nil
+	return userModel.Roles{}, fmt.Errorf("assigning role heads is disabled — use Team Lead on the operation roster")
 }
 
 // RemoveRoleHead clears the head of a functional role.
@@ -378,18 +337,23 @@ type BulkImportRowResult struct {
 // to create an account; "email" and "unit" are read if present but optional.
 var bulkImportRequiredColumns = []string{"firstname", "lastname", "phone", "role"}
 
-// BulkCreateUsersFromCSV creates a real login-capable account for each CSV
-// row (columns: firstname, lastname, email, phone, role, unit — role/unit
-// are matched by name, case-insensitively). There's no invite-email flow in
-// this codebase yet, so each created account's one-time temp password is
-// returned in the result for the admin to hand off; the user should change
-// it on first login.
-func BulkCreateUsersFromCSV(file multipart.File, admin userModel.Users) ([]BulkImportRowResult, error) {
+// BulkCreateUsersFromCSV reads and validates the CSV synchronously (cheap —
+// it's just parsing text), creates a bulkjob record, then hands the actual
+// row-by-row account creation off to a goroutine so the HTTP request can
+// return immediately with a job id instead of blocking until every row
+// (each of which hashes a password and writes to the DB) is done. The
+// caller polls GetBulkImportJob for progress and the final per-row results.
+func BulkCreateUsersFromCSV(file multipart.File, admin userModel.Users) (bulkjobModel.BulkImportJob, error) {
 	defer file.Close()
 	reader := csv.NewReader(file)
+	// Rows shorter/longer than the header aren't fatal — get() below
+	// safely returns "" for a missing column — so don't let the reader
+	// reject the whole file over one ragged row the way it would with the
+	// default strict FieldsPerRecord enforcement.
+	reader.FieldsPerRecord = -1
 	headers, err := reader.Read()
 	if err != nil {
-		return nil, fmt.Errorf("failed to read CSV headers: %w", err)
+		return bulkjobModel.BulkImportJob{}, fmt.Errorf("failed to read CSV headers: %w", err)
 	}
 	colIndex := map[string]int{}
 	for i, h := range headers {
@@ -397,23 +361,35 @@ func BulkCreateUsersFromCSV(file multipart.File, admin userModel.Users) ([]BulkI
 	}
 	for _, col := range bulkImportRequiredColumns {
 		if _, ok := colIndex[col]; !ok {
-			return nil, fmt.Errorf("missing required CSV column: %s", col)
+			return bulkjobModel.BulkImportJob{}, fmt.Errorf("missing required CSV column: %s", col)
 		}
 	}
 
+	records, err := reader.ReadAll()
+	if err != nil {
+		return bulkjobModel.BulkImportJob{}, fmt.Errorf("failed to read CSV rows: %w", err)
+	}
+
+	job, err := bulkjobUsecase.CreateJob("user_register", admin.ID, len(records))
+	if err != nil {
+		return bulkjobModel.BulkImportJob{}, err
+	}
+
+	go runBulkUserImport(job.ID, colIndex, records, admin)
+
+	return job, nil
+}
+
+// runBulkUserImport is BulkCreateUsersFromCSV's original per-row loop,
+// unchanged in behavior, just run off the request goroutine against the
+// records already parsed by the caller.
+func runBulkUserImport(jobId uint, colIndex map[string]int, records [][]string, admin userModel.Users) {
 	db := database.GetDB()
 	var results []BulkImportRowResult
 	rowNum := 1 // header is row 1
-	for {
-		record, err := reader.Read()
-		if err == io.EOF {
-			break
-		}
+	for _, record := range records {
 		rowNum++
-		if err != nil {
-			results = append(results, BulkImportRowResult{Row: rowNum, Error: fmt.Sprintf("failed to read row: %v", err)})
-			continue
-		}
+		bulkjobUsecase.UpdateProgress(jobId, rowNum-1)
 		get := func(col string) string {
 			if i, ok := colIndex[col]; ok && i < len(record) {
 				return strings.TrimSpace(record[i])
@@ -488,7 +464,13 @@ func BulkCreateUsersFromCSV(file multipart.File, admin userModel.Users) ([]BulkI
 	}
 
 	userrepo.UpdateAuditLog(admin, "bulk_import", fmt.Sprintf("Admin bulk-imported %d user row(s) from CSV", len(results)))
-	return results, nil
+	successCount := 0
+	for _, r := range results {
+		if r.Success {
+			successCount++
+		}
+	}
+	bulkjobUsecase.CompleteJob(jobId, successCount, len(results)-successCount, results)
 }
 
 // generateUniqueUsername derives a login username from a name (firstname.lastname,
@@ -791,24 +773,25 @@ func CallerHasRole(caller userModel.Users, name userModel.Role) bool {
 	return false
 }
 
-// ValidatePrivilegedRoleGrant rejects granting Admin, Gideon, or Unit Head
-// unless caller already holds Admin — used wherever a non-admin caller
-// (Gideon or Unit Head, both still permitted through
-// AuthMiddlewareAdminOrGideonOrUnitHead to update an *existing* user's roles)
-// could otherwise hand out or take a top-of-hierarchy role. New-user creation
-// (AdminCreateUser) is now Admin-only at the route level, but this check
-// stays here too since it also guards UpdateUserRole for existing users.
+// ValidatePrivilegedRoleGrant rejects granting any role through this
+// account-level path other than Admin or Monitoring/M&E. Every operational
+// role (access_control, surveillance, crowd_control, quick_response,
+// traffic_unit, transport, etc.) is granted only by rostering someone onto
+// an operation (special_role_assignments); Gideon and Unit Head are granted
+// only as side effects of operation command / unit-head assignment
+// (syncGideonRoleGrant, AssignUnitHead) and must never be settable here.
+// This check applies unconditionally, including to an Admin caller — the
+// route being Admin-only restricts WHO can call this, not WHICH roles are
+// safe to hand out through a full-replace account-role editor, so the
+// allow-list has to be enforced here regardless of caller.
 func ValidatePrivilegedRoleGrant(caller userModel.Users, roleIDs []uint) error {
-	if CallerHasRole(caller, userModel.ROLE_ADMIN) {
-		return nil
-	}
 	var roles []userModel.Roles
 	if err := database.GetDB().Where("id IN ?", roleIDs).Find(&roles).Error; err != nil {
 		return exception.HandleDBError(err)
 	}
 	for _, r := range roles {
-		if r.Name == userModel.ROLE_ADMIN || r.Name == userModel.ROLE_GIDEON || r.Name == userModel.ROLE_UNIT_HEAD {
-			return fmt.Errorf("only an admin can assign the %q role", r.Name)
+		if r.Name != userModel.ROLE_ADMIN && r.Name != userModel.ROLE_MONITORING {
+			return fmt.Errorf("the %q role can't be assigned here — operational roles are granted by rostering someone onto an operation, and gideon/unit_head are granted automatically", r.Name)
 		}
 	}
 	return nil

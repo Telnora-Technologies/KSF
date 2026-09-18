@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/ksf-service/config/database"
+	bulkjobModel "github.com/ksf-service/pkg/bulkjob/model"
+	bulkjobUsecase "github.com/ksf-service/pkg/bulkjob/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	workforceModel "github.com/ksf-service/pkg/workforce/model"
 	workforceRepo "github.com/ksf-service/pkg/workforce/repository"
@@ -308,32 +310,37 @@ func DeleteWorkforce(id uint, actor userModel.Users, reason string) (*workforceM
 	return RevokeWorkforceID(id, reason, actor)
 }
 
-func CreateWorkforceFromCSV(userIDs []uint, departmentId uint, locationId uint, creator userModel.Users) (map[string]interface{}, error) {
-	if len(userIDs) == 0 {
-		return map[string]interface{}{
-			"created":       []workforceModel.Workforce{},
-			"failed":        []map[string]string{},
-			"created_count": 0,
-			"failed_count":  0,
-		}, nil
+// CreateWorkforceFromCSV creates a bulkjob and hands the actual per-user ID
+// assignment off to a goroutine — each assignment takes a row-locking DB
+// transaction (see AssignWorkforceID), which is too slow to run hundreds of
+// times inside a single HTTP request. The caller polls the returned job
+// (via GetBulkImportJob) for progress and the final created/failed lists.
+func CreateWorkforceFromCSV(userIDs []uint, departmentId uint, locationId uint, creator userModel.Users) (bulkjobModel.BulkImportJob, error) {
+	job, err := bulkjobUsecase.CreateJob("workforce_assign", creator.ID, len(userIDs))
+	if err != nil {
+		return bulkjobModel.BulkImportJob{}, err
 	}
+	go runWorkforceCSVImport(job.ID, userIDs, departmentId, locationId, creator)
+	return job, nil
+}
+
+func runWorkforceCSVImport(jobId uint, userIDs []uint, departmentId uint, locationId uint, creator userModel.Users) {
 	created := []workforceModel.Workforce{}
 	failed := []map[string]string{}
-	for _, userID := range userIDs {
+	for i, userID := range userIDs {
 		res, err := AssignWorkforceID(departmentId, locationId, userID, creator)
 		if err != nil {
 			failed = append(failed, map[string]string{
 				"user_id": fmt.Sprintf("%d", userID),
 				"error":   err.Error(),
 			})
-			continue
+		} else {
+			created = append(created, res)
 		}
-		created = append(created, res)
+		bulkjobUsecase.UpdateProgress(jobId, i+1)
 	}
-	return map[string]interface{}{
-		"created":       created,
-		"failed":        failed,
-		"created_count": len(created),
-		"failed_count":  len(failed),
-	}, nil
+	bulkjobUsecase.CompleteJob(jobId, len(created), len(failed), map[string]interface{}{
+		"created": created,
+		"failed":  failed,
+	})
 }
