@@ -9,7 +9,6 @@ import (
 func Router(router *mux.Router) {
 	// Public routes (no authentication required)
 	publicRoute := router.PathPrefix("/api/v1/auth").Subrouter()
-	publicRoute.HandleFunc("/roles", GetAllRoles).Methods("GET")
 	publicRoute.HandleFunc("/register", CreatUsers).Methods("POST")
 	publicRoute.HandleFunc("/login", Login).Methods("POST")
 
@@ -17,6 +16,8 @@ func Router(router *mux.Router) {
 	protectedRoute := router.PathPrefix("/api/v1/auth").Subrouter()
 	protectedRoute.Use(req.AuthMiddleware)
 	protectedRoute.HandleFunc("/logout", Logout).Methods("POST")
+	// The list of roles used to be public. It is only useful to a signed-in app.
+	protectedRoute.HandleFunc("/roles", GetAllRoles).Methods("GET")
 
 	userRoute := router.PathPrefix("/api/v1/user").Subrouter()
 	userRoute.Use(req.AuthMiddleware)
@@ -37,6 +38,7 @@ func Router(router *mux.Router) {
 	adminOnlyRoute.HandleFunc("/roles/assign-head", AssignRoleHead).Methods("POST")
 	adminOnlyRoute.HandleFunc("/roles/{roleId:[0-9]+}/head", RemoveRoleHead).Methods("DELETE")
 	adminOnlyRoute.HandleFunc("/users/{user_id}/roles", UpdateUserRoleHandler).Methods("PATCH")
+	adminOnlyRoute.HandleFunc("/users/{user_id}/reset-password", ResetUserPasswordHandler).Methods("POST")
 
 	// Scoped user-management routes: any authenticated user may reach these,
 	// but each handler's usecase (AuthorizeActingOnUser / VisibleUserIds)

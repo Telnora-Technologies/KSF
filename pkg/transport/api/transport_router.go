@@ -27,6 +27,9 @@ func Router(router *mux.Router) {
 
 	// ==================== PROGRAM ROUTES ====================
 	programsRoute := baseRoute.PathPrefix("/programs").Subrouter()
+	// Operations the caller may create a program for — feeds the Create
+	// Program screen's operation picker
+	programsRoute.HandleFunc("/creatable-operations", GetProgramCreatableOperationsHandler).Methods("GET")
 	// Create program - requires transport lead role
 	programsRoute.HandleFunc("", AuthMiddlewareTransportLead(CreateProgramHandler)).Methods("POST")
 	// Get all programs
@@ -63,6 +66,11 @@ func Router(router *mux.Router) {
 	routesRoute.HandleFunc("/{id:[0-9]+}", AuthMiddlewareTransportLead(DeleteRouteHandler)).Methods("DELETE")
 
 	// ==================== COORDINATOR ROUTES ====================
+	// Who is rostered as transport_coordinator / transport_conductor on an
+	// operation — feeds the "assign coordinator"/"assign conductor" pickers,
+	// scoped to that operation instead of showing everyone in the system.
+	baseRoute.HandleFunc("/operations/{operation_id:[0-9]+}/eligible-coordinators", GetEligibleCoordinatorsHandler).Methods("GET")
+	baseRoute.HandleFunc("/operations/{operation_id:[0-9]+}/eligible-conductors", GetEligibleConductorsHandler).Methods("GET")
 	// Assign coordinator to route - requires transport lead role
 	baseRoute.HandleFunc("/routes/{route_id:[0-9]+}/coordinators", AuthMiddlewareTransportLead(AssignCoordinatorHandler)).Methods("POST")
 	// Remove coordinator from route - requires transport lead role
@@ -426,13 +434,13 @@ func AuthMiddlewareConductor(handler http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// isTransportLead checks if user has transport lead role (transport_lead + admin + gideon)
+// isTransportLead checks if user has transport lead role (transport_lead + admin).
+// Gideon is an operation-only role and has no transport authority.
 func isTransportLead(user userModel.Users) bool {
 	for _, role := range user.Roles {
 		if role.Role != nil {
 			if role.Role.Name == userModel.ROLE_TRANSPORT_LEAD ||
-				role.Role.Name == userModel.ROLE_ADMIN ||
-				role.Role.Name == userModel.ROLE_GIDEON {
+				role.Role.Name == userModel.ROLE_ADMIN {
 				return true
 			}
 		}

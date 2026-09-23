@@ -7,18 +7,15 @@ import {
   AppNotification,
   Unit,
   SubUnit,
-  NewUnitPayload,
-  UpdateUnitPayload,
-  AttachUnitPayload,
   NewSubUnitPayload,
   UpdateSubUnitPayload,
-  AttachSubUnitPayload,
   Workforce,
   Department,
   Region,
   Location,
   Organization,
   NewOrganizationPayload,
+  UpdateOrganizationPayload,
   WorkforceIdSlot,
   WorkforceIdAssignment,
   RevokeWorkforceIdPayload,
@@ -59,6 +56,7 @@ import {
   UpdateBlacklistPayload,
   BlacklistCheck,
   Broadcast,
+  BroadcastReceipt,
   PlateCheckResponse,
   TransportProgram,
   TransportRoute,
@@ -114,7 +112,10 @@ import {
   LeadershipGroup,
 } from '../../types';
 
-import { logout } from './authSlice';
+import { Alert } from 'react-native';
+import { sessionExpired, passwordChangeRequired } from './authSlice';
+import { isPasswordChangeRefusal } from '../../utils/entryRoute';
+import { askWhichOperation, REFUSAL_SHOWN_FLAG } from '../../utils/operationChoice';
 
 // Bulk user import (CSV) result — one entry per row
 export interface BulkImportRowResult {
@@ -529,6 +530,7 @@ export interface BroadcastTargetPayload {
   user_id?: number;
   unit_heads_only?: boolean;
   role_name?: string;
+  operation_id?: number;
 }
 
 export interface NewBroadcastPayload {
@@ -595,6 +597,8 @@ const mapApiUserToUser = (apiUser: any): User => {
     ).filter(Boolean) as UserRole[],
     avatar: apiUser.avatar || apiUser.photo || `https://i.pravatar.cc/150?u=${apiUser.id}`,
     details: apiUser.details || apiUser.user_name,
+    contact: apiUser.contact,
+    photo: apiUser.photo,
     unit: userUnit,
     subUnit: userSubUnit,
     firstname: apiUser.firstname,
@@ -605,11 +609,61 @@ const mapApiUserToUser = (apiUser: any): User => {
   };
 };
 
+// Filing a report (POST incident, POST crowd_control/report) links it to an
+// operation through the reporter's roster. Someone on more than one active
+// operation must say which; the server verifies the choice against the roster.
+const isReportFiling = (args: any): boolean => {
+  if (!args || typeof args === 'string') return false;
+  if (String(args.method || 'GET').toUpperCase() !== 'POST' || !args.url) return false;
+  const path = String(args.url).split('?')[0];
+  return path === 'incident' || path === 'crowd_control/report';
+};
+
+const withOperationChoice = async (
+  args: any,
+  api: any,
+  extraOptions: any,
+): Promise<{ args: any; cancelled: boolean }> => {
+  if (!isReportFiling(args)) return { args, cancelled: false };
+  const body = args.body;
+  if (!body || typeof body !== 'object' || body.operation_id != null) return { args, cancelled: false };
+
+  const mine: any = await axiosBaseQuery({ url: 'incident/my-operations', method: 'GET' }, api, extraOptions);
+  const options = Array.isArray(mine?.data?.data) ? mine.data.data : [];
+  if (options.length < 2) return { args, cancelled: false };
+
+  // Pick an operation or cancel — a report is never sent without one.
+  const chosen = await askWhichOperation(options);
+  if (chosen === null) return { args, cancelled: true };
+  return { args: { ...args, body: { ...body, operation_id: chosen } }, cancelled: false };
+};
+
 const baseQueryWithReauth = async (args: any, api: any, extraOptions: any) => {
-  const result = await axiosBaseQuery(args, api, extraOptions);
+  const prepared = await withOperationChoice(args, api, extraOptions);
+  if (prepared.cancelled) {
+    return { error: { status: 'CANCELLED', data: { message: 'Report not sent — no operation was selected.' } } };
+  }
+  const result = await axiosBaseQuery(prepared.args, api, extraOptions);
+  // No operation, no report: when the server refuses a report (not on an
+  // operation, no operation active, or one not chosen) say why, in the
+  // server's own words — several report screens only show a generic failure.
+  if (isReportFiling(prepared.args) && result.error && result.error.status === 400) {
+    const errorData = (result.error.data as any) || {};
+    const reason = errorData.message;
+    if (reason) {
+      Alert.alert('Report not sent', String(reason));
+      // Tell the screen it has been explained, so it doesn't add its own popup.
+      result.error = { ...result.error, data: { ...errorData, [REFUSAL_SHOWN_FLAG]: true } };
+    }
+  }
+  // A pending forced password change: the server answers 403 to everything else. Send
+  // the person to the screen where they choose one, instead of a wall of error messages.
+  if (result.error && isPasswordChangeRefusal(result.error.status, (result.error.data as any)?.message)) {
+    api.dispatch(passwordChangeRequired());
+  }
   if (result.error && result.error.status === 401) {
-    api.dispatch(logout());
-    // logout() only clears Redux state — the axios client's cached JWT
+    api.dispatch(sessionExpired());
+    // sessionExpired() only clears Redux state — the axios client's cached JWT
     // (module-level, independent of Redux) must be cleared separately or a
     // request already in flight can still carry the old token.
     const { clearAuthToken } = await import('../../api');
@@ -622,6 +676,16 @@ export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
   keepUnusedDataFor: 300,
+  // Screens used to only get fresh data on first open — nothing refetched by
+  // itself when the phone came back to the foreground, so a person watching
+  // a screen could sit looking at stale data until they pulled to refresh.
+  // These two are the defaults every query gets unless it opts out; the
+  // actual "did the app just come back" signal is wired in store.ts (see
+  // installFocusRefetch — React Native has no 'visibilitychange' event, so
+  // this needs the AppState-based setupListeners handler, not the plain
+  // defaults, which do nothing on the phone).
+  refetchOnFocus: true,
+  refetchOnReconnect: true,
   tagTypes: [
     'User',
     'Users',
@@ -685,7 +749,7 @@ export const apiSlice = createApi({
     updateUserPhoto: builder.mutation<any, string>({
       query: (photo) => ({
         url: 'user/photo',
-        method: 'POST',
+        method: 'PATCH',
         body: { photo },
       }),
       invalidatesTags: ['Users'],
@@ -983,6 +1047,17 @@ export const apiSlice = createApi({
         url: `admin/users/${userId}`,
         method: 'DELETE',
       }),
+      invalidatesTags: [{ type: 'Users', id: 'LIST' }],
+    }),
+
+    // Admin only. Returns a temporary password, shown once; the person must
+    // choose their own at next sign-in and every session they have is ended.
+    resetUserPassword: builder.mutation<{ temp_password: string }, number | string>({
+      query: (userId) => ({
+        url: `admin/users/${userId}/reset-password`,
+        method: 'POST',
+      }),
+      transformResponse: (response: { data: { temp_password: string } }) => response.data,
       invalidatesTags: [{ type: 'Users', id: 'LIST' }],
     }),
 
@@ -1330,6 +1405,7 @@ export const apiSlice = createApi({
           (op: any): Operation => ({
             id: op.id.toString(),
             title: op.title || op.name,
+            event_date_raw: op.event_date,
             date: op.date || new Date(op.event_date).toLocaleDateString('en-US', {
               year: 'numeric',
               month: 'short',
@@ -1439,6 +1515,7 @@ export const apiSlice = createApi({
           (op: any): Operation => ({
             id: op.id.toString(),
             title: op.title || op.name,
+            event_date_raw: op.event_date,
             date: op.date || new Date(op.event_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
             time: op.time || new Date(op.event_date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
             location: op.location || op.venue,
@@ -1609,37 +1686,6 @@ export const apiSlice = createApi({
           ? [...result.map(({ id }) => ({ type: 'Unit' as const, id })), { type: 'Unit', id: 'LIST' }]
           : [{ type: 'Unit', id: 'LIST' }],
     }),
-    createUnit: builder.mutation<Unit, NewUnitPayload>({
-      query: (newUnit) => ({
-        url: 'units',
-        method: 'POST',
-        body: newUnit,
-      }),
-      invalidatesTags: [{ type: 'Unit', id: 'LIST' }],
-    }),
-    updateUnit: builder.mutation<Unit, UpdateUnitPayload>({
-      query: ({ id, ...body }) => ({
-        url: `units/${id}`,
-        method: 'PUT',
-        body,
-      }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'Unit', id }],
-    }),
-    deleteUnit: builder.mutation<{ success: boolean; id: number }, number>({
-      query: (id) => ({
-        url: `units/${id}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: (result, error, id) => [{ type: 'Unit', id }],
-    }),
-    attachUnitToUser: builder.mutation<User, AttachUnitPayload>({
-      query: (payload) => ({
-        url: 'units',
-        method: 'PATCH',
-        body: payload,
-      }),
-      invalidatesTags: ['User'],
-    }),
     assignUnitHead: builder.mutation<{ unit: Unit; unit_head?: User }, { unit_id: number; user_id: number }>({
       query: (payload) => ({
         url: 'units/assign-head',
@@ -1697,15 +1743,6 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: (result, error, id) => [{ type: 'SubUnit', id }],
     }),
-    attachSubUnitToUser: builder.mutation<User, AttachSubUnitPayload>({
-      query: (payload) => ({
-        url: 'units/subunits',
-        method: 'PATCH',
-        body: payload,
-      }),
-      invalidatesTags: ['User'],
-    }),
-
     // --- WORKFORCE, DEPARTMENTS, REGIONS ---
     getWorkforce: builder.query<Workforce[], void>({
       query: () => 'workforce',
@@ -1812,6 +1849,13 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: (result, error, { id }) => [{ type: 'Department', id }, { type: 'Department', id: 'LIST' }],
     }),
+    deleteDepartment: builder.mutation<{ success: boolean; id: number }, number>({
+      query: (id) => ({
+        url: `workforce/department/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'Department', id }, { type: 'Department', id: 'LIST' }],
+    }),
     getRegions: builder.query<Location[], void>({
       query: () => 'workforce/location',
       transformResponse: (response: { data: Location[] }) => response.data || [],
@@ -1833,6 +1877,13 @@ export const apiSlice = createApi({
         body,
       }),
       invalidatesTags: (result, error, { id }) => [{ type: 'Region', id }, { type: 'Region', id: 'LIST' }, 'Region'],
+    }),
+    deleteRegion: builder.mutation<{ success: boolean; id: number }, number>({
+      query: (id) => ({
+        url: `workforce/location/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (result, error, id) => [{ type: 'Region', id }, { type: 'Region', id: 'LIST' }, 'Region'],
     }),
     getOrganizations: builder.query<Organization[], void>({
       query: () => 'workforce/organization',
@@ -1862,6 +1913,21 @@ export const apiSlice = createApi({
         body: newOrg,
       }),
       transformResponse: (response: { data: Organization }) => response.data,
+      invalidatesTags: ['Organization'],
+    }),
+    updateOrganization: builder.mutation<Organization, UpdateOrganizationPayload>({
+      query: ({ id, ...body }) => ({
+        url: `workforce/organization/${id}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['Organization'],
+    }),
+    deleteOrganization: builder.mutation<{ success: boolean; id: number }, number>({
+      query: (id) => ({
+        url: `workforce/organization/${id}`,
+        method: 'DELETE',
+      }),
       invalidatesTags: ['Organization'],
     }),
     getIdSlots: builder.query<WorkforceIdSlot[], number>({
@@ -1913,6 +1979,12 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: [{ type: 'Notification', id: 'LIST' }],
     }),
+    // Tells the server which phone (Expo push token) belongs to the signed-in
+    // account, so a real push can reach it — the route already existed
+    // server-side but nothing on the phone called it until now.
+    registerPushToken: builder.mutation<void, { token: string; platform: 'ios' | 'android' }>({
+      query: (body) => ({ url: 'notifications/push-token', method: 'POST', body }),
+    }),
     createBroadcast: builder.mutation<any, NewBroadcastPayload>({
       query: (newBroadcast) => ({
         url: 'broadcast',
@@ -1926,22 +1998,19 @@ export const apiSlice = createApi({
       transformResponse: (response: { data: Broadcast[] }) => response.data || [],
       providesTags: ['Broadcast'],
     }),
+    // Who a broadcast reached and who has read it — Admin, or the person who sent it.
+    getBroadcastReceipts: builder.query<BroadcastReceipt[], number>({
+      query: (id) => `broadcast/${id}/receipts`,
+      transformResponse: (response: { data: BroadcastReceipt[] }) => response.data || [],
+      providesTags: (result, error, id) => [{ type: 'Broadcast', id }],
+    }),
+    // Pulls back a broadcast nobody has read yet.
+    recallBroadcast: builder.mutation<void, number>({
+      query: (id) => ({ url: `broadcast/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Broadcast'],
+    }),
 
-    // --- SYSTEM SETTINGS (LOCKDOWN) ---
-    getLockdownStatus: builder.query<{ lockdown: boolean }, void>({
-      query: () => 'system/lockdown',
-      transformResponse: (response: { data: { lockdown: boolean } }) => response.data,
-      providesTags: ['SystemSettings'],
-    }),
-    setLockdown: builder.mutation<{ lockdown: boolean }, boolean>({
-      query: (lockdown) => ({
-        url: 'system/lockdown',
-        method: 'POST',
-        body: { lockdown },
-      }),
-      transformResponse: (response: { data: { lockdown: boolean } }) => response.data,
-      invalidatesTags: ['SystemSettings'],
-    }),
+    // (Lockdown was removed from APK 1 - no status or toggle calls.)
 
     // --- USER LOCATION & INFO ---
     getUsersLocations: builder.query<User[], void>({
@@ -2352,13 +2421,19 @@ export const apiSlice = createApi({
 
     // Atomic report+notify — creates the incident and fires the selected
     // broadcast notification(s) in one request.
-    reportCrowdControlIncident: builder.mutation<Incident, CrowdControlReportPayload>({
+    // When the report is saved but the alert is not, the server says why in
+    // metadata.alert_not_sent; it is passed on as alertNotSent so the screen never
+    // shows "Notified" for an alert that nobody received.
+    reportCrowdControlIncident: builder.mutation<Incident & { alertNotSent?: string }, CrowdControlReportPayload>({
         query: (payload) => ({
             url: `crowd_control/report`,
             method: 'POST',
             body: payload,
         }),
-        transformResponse: (response: { data: Incident }) => response.data,
+        transformResponse: (response: { data: Incident; metadata?: { alert_not_sent?: string } }) => ({
+            ...response.data,
+            alertNotSent: response.metadata?.alert_not_sent,
+        }),
         invalidatesTags: [{ type: 'Incident', id: 'LIST' }],
     }),
 
@@ -2486,15 +2561,35 @@ export const apiSlice = createApi({
         method: 'POST',
         body,
       }),
+      // Found in passing while fixing C5: like createVipVehicle (C4), this was
+      // missing the unwrap every sibling read endpoint below already has —
+      // callers got the {success,data,message} envelope back as "the item".
+      // Nothing currently reads the returned value's fields, so this wasn't
+      // visibly broken yet, but it's the same latent bug, fixed the same way.
+      transformResponse: (response: { data: LostFoundItem }) => response.data,
       invalidatesTags: [{ type: 'LostFound', id: 'LIST' }],
     }),
 
-    getLostFoundItems: builder.query<LostFoundItem[], void>({
-      query: () => 'lost_and_found',
-      transformResponse: (response: { data: LostFoundItem[] }) => response.data || [],
+    // limit/page let the list screen ask for more than the server's default
+    // page of 10 — it never did before, which is why the list looked capped
+    // at 10 even when more items existed. `total` (from the server's
+    // metadata) is what the screen uses to know whether a "Load More" is
+    // worth showing.
+    getLostFoundItems: builder.query<{ items: LostFoundItem[]; total: number }, { page?: number; limit?: number } | void>({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params?.page) qs.set('page', String(params.page));
+        if (params?.limit) qs.set('limit', String(params.limit));
+        const query = qs.toString();
+        return `lost_and_found${query ? `?${query}` : ''}`;
+      },
+      transformResponse: (response: { data: LostFoundItem[]; metadata?: { total?: number } }) => ({
+        items: response.data || [],
+        total: response.metadata?.total ?? (response.data || []).length,
+      }),
       providesTags: (result) =>
         result
-          ? [...result.map(({ id }) => ({ type: 'LostFound' as const, id })), { type: 'LostFound', id: 'LIST' }]
+          ? [...result.items.map(({ id }) => ({ type: 'LostFound' as const, id })), { type: 'LostFound', id: 'LIST' }]
           : [{ type: 'LostFound', id: 'LIST' }],
     }),
 
@@ -2803,6 +2898,61 @@ export const apiSlice = createApi({
         body,
       }),
       invalidatesTags: [{ type: 'TransportProgram', id: 'LIST' }],
+    }),
+
+    // The server returns raw Operation rows here (name/id as a number, no
+    // date/time/status display formatting) — not the shaped `Operation` type
+    // the rest of the app uses, same as the raw shape `getOperations` above
+    // also has to transform. Only `id`/`title` are actually used (the Create
+    // Program screen's picker), but the fuller mapping keeps this
+    // consistent with what `Operation` elsewhere in the app looks like.
+    getProgramCreatableOperations: builder.query<Operation[], void>({
+      query: () => 'transport/programs/creatable-operations',
+      transformResponse: (response: { data: any[] }) => {
+        const apiOperations = response.data || [];
+        return apiOperations.map(
+          (op: any): Operation => ({
+            id: op.id.toString(),
+            title: op.title || op.name,
+            event_date_raw: op.event_date,
+            date: op.date || new Date(op.event_date).toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+            }),
+            time: op.time || new Date(op.event_date).toLocaleTimeString('en-US', {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+            location: op.location || op.venue,
+            gideon: op.gideon_id
+              ? (op.gideon ? `${op.gideon.firstname} ${op.gideon.lastname}` : `Gideon #${op.gideon_id}`)
+              : 'Not Assigned',
+            gideon_id: op.gideon_id || null,
+            status:
+              op.status === 'pending' ? 'Standby' :
+              op.status === 'completed' ? 'Completed' :
+              op.status === 'archived' ? 'Archived' :
+              op.status === 'cancelled' ? 'Cancelled' : 'Active',
+            status_raw: op.status,
+            personnel: op.gideon_id ? 1 : 0,
+            incidents: op.incidentCount || 0,
+            checkins: op.checkinCount || 0,
+            event_summary: op.event_summary || null,
+            created_at: op.created_at,
+          })
+        );
+      },
+    }),
+
+    getEligibleCoordinators: builder.query<User[], number>({
+      query: (operationId) => `transport/operations/${operationId}/eligible-coordinators`,
+      transformResponse: (response: { data: User[] }) => response.data || [],
+    }),
+
+    getEligibleConductors: builder.query<User[], number>({
+      query: (operationId) => `transport/operations/${operationId}/eligible-conductors`,
+      transformResponse: (response: { data: User[] }) => response.data || [],
     }),
 
     updateTransportProgram: builder.mutation<TransportProgram, { id: number; payload: UpdateProgramPayload }>({
@@ -3502,6 +3652,12 @@ export const apiSlice = createApi({
         method: 'POST',
         body: payload,
       }),
+      // Every sibling VipVehicle read endpoint unwraps the server's
+      // {success, data, message} envelope — this one didn't, so callers got
+      // the envelope itself as "the vehicle" and vehicle.id was undefined,
+      // sending the very next request (mark entry) to
+      // /vip-vehicles/undefined/entry.
+      transformResponse: (response: { data: VipVehicle }) => response.data,
       invalidatesTags: [{ type: 'VipVehicle', id: 'LIST' }],
     }),
 
@@ -3592,6 +3748,7 @@ export const {
   useCreateUserMutation,
   useUpdateUserMutation,
   useDeleteUserMutation,
+  useResetUserPasswordMutation,
   useUpdateOperationMutation,
   useDeleteOperationMutation,
   useUpdateZoneMutation,
@@ -3614,22 +3771,18 @@ export const {
   useGetRolesQuery,
   useUpdateUserRolesMutation,
   useGetNotificationsQuery,
+  useRegisterPushTokenMutation,
   useCreateBroadcastMutation,
+  useGetBroadcastReceiptsQuery,
+  useRecallBroadcastMutation,
   useGetBroadcastsQuery,
-  useGetLockdownStatusQuery,
-  useSetLockdownMutation,
   useGetUnitsQuery,
-  useCreateUnitMutation,
-  useUpdateUnitMutation,
-  useDeleteUnitMutation,
-  useAttachUnitToUserMutation,
   useAssignUnitHeadMutation,
   useRemoveUnitHeadMutation,
   useGetSubUnitsQuery,
   useCreateSubUnitMutation,
   useUpdateSubUnitMutation,
   useDeleteSubUnitMutation,
-  useAttachSubUnitToUserMutation,
   useGetWorkforceQuery,
   useSearchWorkforceQuery,
   useCreateWorkforceMutation,
@@ -3638,12 +3791,16 @@ export const {
   useGetDepartmentsQuery,
   useSearchDepartmentsQuery,
   useCreateDepartmentMutation,
+  useDeleteDepartmentMutation,
   useGetRegionsQuery,
   useCreateRegionMutation,
   useUpdateRegionMutation,
+  useDeleteRegionMutation,
   useGetOrganizationsQuery,
   useSearchOrganizationsQuery,
   useCreateOrganizationMutation,
+  useUpdateOrganizationMutation,
+  useDeleteOrganizationMutation,
   useGetIdSlotsQuery,
   useGetIdSlotHistoryQuery,
   useGetUsersLocationsQuery,
@@ -3742,6 +3899,9 @@ export const {
   useUpdateTransportProgramMutation,
   useUpdateTransportProgramStatusMutation,
   useDeleteTransportProgramMutation,
+  useGetProgramCreatableOperationsQuery,
+  useGetEligibleCoordinatorsQuery,
+  useGetEligibleConductorsQuery,
   useGetTransportRoutesQuery,
   useGetTransportRoutesByProgramQuery,
   useGetTransportRouteByIdQuery,

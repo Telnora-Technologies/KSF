@@ -11,6 +11,7 @@ import (
 	userModel "github.com/ksf-service/pkg/users/model"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 type OperationalZones struct {
@@ -73,6 +74,12 @@ type Operations struct {
 	Gideon       *GideonSummary `gorm:"-" json:"gideon,omitempty"`
 	GideonId     uint           `gorm:"omitempty" bson:"creator_id" json:"gideon_id,omitempty"`
 	EventSummary JSONB          `gorm:"type:json" bson:"event_summary" json:"event_summary,omitempty"`
+	// IncidentCount is populated the same way Gideon is — a single batch
+	// query (see usecase.attachIncidentCounts), never a per-row query. Before
+	// this, the frontend always read a JSON field named incidentCount that
+	// never existed in this response at all and silently fell back to 0 for
+	// every operation, on every screen and in the CSV export.
+	IncidentCount int64 `gorm:"-" json:"incidentCount"`
 }
 
 // GideonSummary is the minimal, non-sensitive projection of a Gideon user
@@ -153,6 +160,6 @@ func (u *Operations) BeforeCreate(tx *gorm.DB) (err error) {
 // }
 
 func Init() {
-	database.GetDB().AutoMigrate(&OperationalZones{})
-	database.GetDB().AutoMigrate(&Operations{})
+	dbmigrate.Check(database.GetDB().AutoMigrate(&OperationalZones{}))
+	dbmigrate.Check(database.GetDB().AutoMigrate(&Operations{}))
 }

@@ -14,6 +14,7 @@ import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
 import { useCreateBroadcastMutation, type NewBroadcastPayload, useGetBroadcastsQuery } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
+import { alertErrorReason, emergencyReach, reachedText } from '../../../utils/reportFlow'
 
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
@@ -22,7 +23,8 @@ import { DashboardSection } from '../../shared/components/DashboardSection'
 const ForceAlertScreen = () => {
   const theme = useAppTheme()
   const styles = createStyles(theme)
-  const { user } = useSelector((state: RootState) => state.auth)
+  const { user, selectedRole } = useSelector((state: RootState) => state.auth)
+  const reach = emergencyReach(selectedRole)
 
   const [title, setTitle] = useState('FORCE ALERT')
   const [message, setMessage] = useState('')
@@ -39,18 +41,20 @@ const ForceAlertScreen = () => {
     }
 
     try {
-      await createBroadcast(payload).unwrap()
-      Alert.alert('Success', 'Force alert sent to all units.', [{ text: 'OK' }])
+      // "Sent" is said only after the server accepted it, with the real number of
+      // people it was addressed to.
+      const sent = await createBroadcast(payload).unwrap()
+      Alert.alert('Success', reachedText(sent), [{ text: 'OK' }])
       setMessage('')
     } catch (error: any) {
-      Alert.alert('Error', error?.data?.message || 'Failed to send force alert.')
+      Alert.alert('Alert NOT sent', `Nobody has been told. ${alertErrorReason(error)}`)
     }
   }
 
   const handleConfirm = () => {
     Alert.alert(
       'CONFIRM FORCE ALERT',
-      'This will send an emergency broadcast to ALL units immediately. Proceed?',
+      `This will send an emergency alert to ${reach} immediately. Proceed?`,
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Send', style: 'destructive', onPress: sendAlert },
@@ -62,7 +66,7 @@ const ForceAlertScreen = () => {
     <ScreenContainer edges={['top']}>
       <AppHeader
         title="Force Alert"
-        subtitle="Emergency broadcast to all units"
+        subtitle="Emergency alert to your team and command"
         icon="megaphone"
         showBackButton
         userAvatar={user?.avatar}
@@ -73,7 +77,7 @@ const ForceAlertScreen = () => {
         <View style={styles.warningCard}>
           <Ionicons name="warning" size={28} color={theme.colors.error} />
           <Text style={styles.warningText}>
-            This sends an emergency alert to ALL active units. Use only for high-priority incidents.
+            This sends an emergency alert to {reach}. Use only for high-priority incidents.
           </Text>
         </View>
       </DashboardSection>

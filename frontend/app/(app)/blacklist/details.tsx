@@ -19,6 +19,7 @@ import { useSelector } from 'react-redux';
 import { useGetBlacklistQuery, useRemoveFromBlacklistMutation } from '@/src/state/features/apiSlice';
 import { RootState } from '@/src/state/store';
 import { User, BlacklistEntry } from '@/src/types';
+import { canManageBlacklist } from '@/src/utils/rolePermissions';
 
 const Header = ({ user, onBack }: { user: User | null, onBack: () => void }) => (
     <View style={styles.header}>
@@ -35,6 +36,8 @@ const Header = ({ user, onBack }: { user: User | null, onBack: () => void }) => 
 const BlacklistDetailScreen = () => {
     const { id } = useLocalSearchParams<{ id: string }>();
     const { user } = useSelector((state: RootState) => state.auth);
+    // Everyone may SEE an entry; only Admin and M&E may edit or remove it.
+    const canManage = canManageBlacklist(user?.roles);
     const { data: blacklistData, isLoading } = useGetBlacklistQuery();
     const [removeFromBlacklist] = useRemoveFromBlacklistMutation();
 
@@ -199,15 +202,16 @@ const BlacklistDetailScreen = () => {
                     </View>
                 </View>
 
+                {canManage && (
                 <View style={styles.actionsContainer}>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                         style={styles.editButton}
                         onPress={() => router.push({ pathname: '/(app)/blacklist/edit', params: { id } } as any)}
                     >
                         <Ionicons name="create-outline" size={20} color="#FFFFFF" />
                         <Text style={styles.editButtonText}>Edit Entry</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                         style={styles.removeButton}
                         onPress={handleRemove}
                     >
@@ -215,6 +219,7 @@ const BlacklistDetailScreen = () => {
                         <Text style={styles.removeButtonText}>Remove</Text>
                     </TouchableOpacity>
                 </View>
+                )}
             </ScrollView>
         </SafeAreaView>
     );

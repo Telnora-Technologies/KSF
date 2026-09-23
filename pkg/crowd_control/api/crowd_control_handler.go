@@ -121,15 +121,22 @@ func ReportAndNotify(w http.ResponseWriter, r *http.Request) {
 		Severity:    body.Severity,
 		MediaURLs:   mediaURLs,
 		Notes:       notes,
+		OperationId: body.OperationId,
 		IncidentLocation: &incidentModel.IncidentLocation{
 			Address: body.Location,
 			Region:  body.Region,
 		},
 	}
 
-	inc, err := usecase.CreateReportAndNotify(incident, body.NotifyQRF, body.NotifyGideon, body.NotifyAdmin, body.Emergency, req.GetLoggedInUser(r))
+	inc, alertNotSent, err := usecase.CreateReportAndNotify(incident, body.NotifyQRF, body.NotifyGideon, body.NotifyAdmin, body.Emergency, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if alertNotSent != "" {
+		// The report is saved (201) but nobody was told: say so in a field the
+		// phone reads, so it never shows "Notified" for an alert that failed.
+		req.SendSuccessResponseWithMetadata(w, true, inc, "Report filed, but the alert was not sent: "+alertNotSent, http.StatusCreated, map[string]string{"alert_not_sent": alertNotSent})
 		return
 	}
 	req.SendSuccessResponse(w, true, inc, "Report filed", http.StatusCreated)

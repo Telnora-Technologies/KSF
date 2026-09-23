@@ -9,17 +9,29 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
+  Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useCreateBroadcastMutation, useGetBroadcastsQuery, NewBroadcastPayload } from '../../../state/features/apiSlice';
+import {
+  useCreateBroadcastMutation,
+  useGetBroadcastsQuery,
+  useGetOperationsQuery,
+  useGetChatUsersQuery,
+  useGetBroadcastReceiptsQuery,
+  useRecallBroadcastMutation,
+  NewBroadcastPayload,
+  BroadcastTargetPayload,
+} from '../../../state/features/apiSlice';
+import { roleDetails } from '../../auth/screens/RoleSelectorScreen';
 import { Audio } from 'expo-av';
 import * as FileSystem from 'expo-file-system';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
+type RecipientMode = 'everyone' | 'role' | 'operation' | 'people';
 
-const PastBroadcastCard = ({ broadcast }: { broadcast: any }) => {
+const PastBroadcastCard = ({ broadcast, onPress }: { broadcast: any; onPress: () => void }) => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
     const [sound, setSound] = useState<Audio.Sound | null>(null);
@@ -85,9 +97,13 @@ const PastBroadcastCard = ({ broadcast }: { broadcast: any }) => {
 
 
     return (
-        <View style={styles.pastBroadcastCard}>
+        <TouchableOpacity style={styles.pastBroadcastCard} onPress={onPress} activeOpacity={0.8}>
             <Text style={styles.pastBroadcastTitle}>{broadcast.title}</Text>
-            {broadcast.type === 'text' ? (
+            {/* Emergency broadcasts carry real text too (type 'emergency', not
+                'audio') — only the actual type 'text' was recognized before, so
+                every emergency showed a Play Audio button that always errored
+                instead of its real message. */}
+            {broadcast.type !== 'audio' ? (
                 <Text style={styles.pastBroadcastMessage}>{broadcast.message}</Text>
             ) : (
                 <TouchableOpacity style={styles.playButton} onPress={playSound}>
@@ -95,8 +111,11 @@ const PastBroadcastCard = ({ broadcast }: { broadcast: any }) => {
                     <Text style={styles.playButtonText}>Play Audio Message</Text>
                 </TouchableOpacity>
             )}
-            <Text style={styles.pastBroadcastTime}>Sent: {formatTime(broadcast.created_at)}</Text>
-        </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={styles.pastBroadcastTime}>Sent: {formatTime(broadcast.created_at)}</Text>
+                <Text style={[styles.pastBroadcastTime, { color: theme.colors.primary, fontWeight: '700' }]}>Who read it →</Text>
+            </View>
+        </TouchableOpacity>
     );
 };
 
@@ -117,6 +136,35 @@ const AdminHubScreen = () => {
     const { data: broadcastsData, isLoading: isLoadingBroadcasts, refetch } = useGetBroadcastsQuery();
 
     const broadcasts = broadcastsData || [];
+
+    // Recipients: everyone (default, unchanged), a role, an operation's whole
+    // roster, or specific people — the picker this screen never had.
+    const [recipientMode, setRecipientMode] = useState<RecipientMode>('everyone');
+    const [selectedRole, setSelectedRole] = useState<string | null>(null);
+    const [selectedOperationId, setSelectedOperationId] = useState<number | null>(null);
+    const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
+    const { data: operations } = useGetOperationsQuery(undefined, { skip: recipientMode !== 'operation' });
+    const { data: chatUsers } = useGetChatUsersQuery(undefined, { skip: recipientMode !== 'people' });
+    const [openReceiptsFor, setOpenReceiptsFor] = useState<{ id: number; title: string } | null>(null);
+
+    const toggleUser = (id: number) => {
+        setSelectedUserIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+    };
+
+    const recipientTargets = (): BroadcastTargetPayload[] | undefined => {
+        switch (recipientMode) {
+            case 'role': return selectedRole ? [{ role_name: selectedRole }] : undefined;
+            case 'operation': return selectedOperationId ? [{ operation_id: selectedOperationId }] : undefined;
+            case 'people': return selectedUserIds.length > 0 ? selectedUserIds.map(id => ({ user_id: id })) : undefined;
+            default: return undefined;
+        }
+    };
+    const recipientReady = recipientMode === 'everyone' || !!recipientTargets();
+    const recipientSummary =
+        recipientMode === 'everyone' ? 'Everyone' :
+        recipientMode === 'role' ? (selectedRole ? roleDetails[selectedRole as keyof typeof roleDetails]?.title || selectedRole : 'Choose a role') :
+        recipientMode === 'operation' ? (operations?.find(o => Number(o.id) === selectedOperationId)?.title || 'Choose an operation') :
+        selectedUserIds.length > 0 ? `${selectedUserIds.length} ${selectedUserIds.length === 1 ? 'person' : 'people'}` : 'Choose people';
 
     async function startRecording() {
         try {
@@ -153,6 +201,11 @@ const AdminHubScreen = () => {
             Alert.alert("Missing Title", "Please provide a title for the broadcast.");
             return;
         }
+        if (!recipientReady) {
+            Alert.alert("Choose recipients", "Pick a role, operation or at least one person, or switch back to Everyone.");
+            return;
+        }
+        const targets = recipientTargets();
 
         let payload: NewBroadcastPayload;
 
@@ -161,7 +214,7 @@ const AdminHubScreen = () => {
                 Alert.alert("Missing Message", "Please enter a message.");
                 return;
             }
-            payload = { title, message, type: 'text' };
+            payload = { title, message, type: 'text', targets };
         } else {
             if (!recordedUri) {
                 Alert.alert("Missing Audio", "Please record an audio message.");
@@ -171,7 +224,7 @@ const AdminHubScreen = () => {
                 encoding: FileSystem.EncodingType.Base64,
             });
             const messageData = `data:audio/mp4;base64,${audioBase64}`;
-            payload = { title, message: messageData, type: 'audio' };
+            payload = { title, message: messageData, type: 'audio', targets };
         }
 
         try {
@@ -179,10 +232,14 @@ const AdminHubScreen = () => {
             // In-app notification records were created for recipients — this
             // system has no APNs/FCM device push, so "sent"/"delivered" would
             // overclaim what actually happened.
-            Alert.alert("Success", "Broadcast created and notifications recorded for recipients.");
+            Alert.alert("Success", `Broadcast created and notifications recorded for: ${recipientSummary}.`);
             setTitle('');
             setMessage('');
             setRecordedUri(null);
+            setRecipientMode('everyone');
+            setSelectedRole(null);
+            setSelectedOperationId(null);
+            setSelectedUserIds([]);
             refetch();
         } catch (error) {
             Alert.alert("Broadcast Failed", (error as any).data?.message || "An error occurred.");
@@ -233,6 +290,72 @@ const AdminHubScreen = () => {
                             onChangeText={setTitle}
                         />
 
+                        <Text style={[styles.pastBroadcastTime, { marginBottom: 6 }]}>Send to</Text>
+                        <View style={styles.typeSelector}>
+                            {([
+                                { key: 'everyone', label: 'Everyone' },
+                                { key: 'role', label: 'A Role' },
+                                { key: 'operation', label: 'An Operation' },
+                                { key: 'people', label: 'People' },
+                            ] as { key: RecipientMode; label: string }[]).map(opt => (
+                                <TouchableOpacity
+                                    key={opt.key}
+                                    style={[styles.typeButton, recipientMode === opt.key && styles.typeButtonActive]}
+                                    onPress={() => setRecipientMode(opt.key)}
+                                >
+                                    <Text style={[styles.typeButtonText, recipientMode === opt.key && styles.typeButtonTextActive]}>{opt.label}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+
+                        {recipientMode === 'role' && (
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
+                                {Object.entries(roleDetails).map(([role, details]) => (
+                                    <TouchableOpacity
+                                        key={role}
+                                        style={[styles.typeButton, { marginRight: 8 }, selectedRole === role && styles.typeButtonActive]}
+                                        onPress={() => setSelectedRole(role)}
+                                    >
+                                        <Text style={[styles.typeButtonText, selectedRole === role && styles.typeButtonTextActive]}>{details?.title}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </ScrollView>
+                        )}
+
+                        {recipientMode === 'operation' && (
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
+                                {(operations ?? []).map(op => (
+                                    <TouchableOpacity
+                                        key={op.id}
+                                        style={[styles.typeButton, { marginRight: 8 }, selectedOperationId === Number(op.id) && styles.typeButtonActive]}
+                                        onPress={() => setSelectedOperationId(Number(op.id))}
+                                    >
+                                        <Text style={[styles.typeButtonText, selectedOperationId === Number(op.id) && styles.typeButtonTextActive]} numberOfLines={1}>{op.title}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                                {(!operations || operations.length === 0) && <Text style={styles.pastBroadcastMessage}>No operations found.</Text>}
+                            </ScrollView>
+                        )}
+
+                        {recipientMode === 'people' && (
+                            <ScrollView style={{ maxHeight: 180, marginBottom: 14 }}>
+                                {(chatUsers ?? []).map(u => {
+                                    const picked = selectedUserIds.includes(u.id);
+                                    return (
+                                        <TouchableOpacity
+                                            key={u.id}
+                                            style={[styles.pastBroadcastCard, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10 }]}
+                                            onPress={() => toggleUser(u.id)}
+                                        >
+                                            <Text style={styles.pastBroadcastTitle}>{u.name}</Text>
+                                            <Ionicons name={picked ? 'checkbox' : 'square-outline'} size={20} color={picked ? theme.colors.primary : theme.colors.textSecondary} />
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                                {chatUsers && chatUsers.length === 0 && <Text style={styles.pastBroadcastMessage}>Nobody available to pick.</Text>}
+                            </ScrollView>
+                        )}
+
                         {broadcastType === 'text' ? (
                             <TextInput
                                 style={styles.messageInput}
@@ -261,7 +384,9 @@ const AdminHubScreen = () => {
                     <View style={styles.pastBroadcastSection}>
                         <Text style={styles.sectionTitle}>Recent Broadcasts</Text>
                         {isLoadingBroadcasts ? <ActivityIndicator /> : (
-                            broadcasts.slice(0, 4).map((b: any) => <PastBroadcastCard key={b.id} broadcast={b} />)
+                            broadcasts.slice(0, 4).map((b: any) => (
+                                <PastBroadcastCard key={b.id} broadcast={b} onPress={() => setOpenReceiptsFor({ id: b.id, title: b.title })} />
+                            ))
                         )}
                         <TouchableOpacity style={styles.seeMoreButton} onPress={() => router.push('/(app)/notifications')}>
                             <Text style={styles.seeMoreButtonText}>See More Broadcasts</Text>
@@ -269,7 +394,85 @@ const AdminHubScreen = () => {
                     </View>
                 </View>
             </ScrollView>
+            <ReceiptsModal broadcast={openReceiptsFor} onClose={() => setOpenReceiptsFor(null)} />
         </SafeAreaView>
+    );
+};
+
+// Shows who a broadcast reached and who has read it so far, and a Recall
+// button while it's still safe to use (the server itself is the real
+// authority — it refuses recall once anyone has actually read it).
+const ReceiptsModal = ({ broadcast, onClose }: { broadcast: { id: number; title: string } | null; onClose: () => void }) => {
+    const theme = useAppTheme();
+    const styles = createStyles(theme);
+    const { data: receipts, isLoading } = useGetBroadcastReceiptsQuery(broadcast?.id ?? 0, { skip: !broadcast });
+    const [recallBroadcast, { isLoading: isRecalling }] = useRecallBroadcastMutation();
+
+    const readCount = receipts?.filter(r => r.is_read).length ?? 0;
+
+    const handleRecall = () => {
+        if (!broadcast) return;
+        Alert.alert(
+            'Recall this broadcast?',
+            'This removes it for everyone who has not read it yet. It cannot be undone.',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Recall', style: 'destructive', onPress: async () => {
+                        try {
+                            await recallBroadcast(broadcast.id).unwrap();
+                            Alert.alert('Recalled', 'The broadcast was removed.');
+                            onClose();
+                        } catch (error: any) {
+                            Alert.alert('Could not recall it', error?.data?.message || 'At least one person may have already read it.');
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
+    return (
+        <Modal visible={!!broadcast} animationType="slide" onRequestClose={onClose}>
+            <SafeAreaView style={styles.safeArea}>
+                <View style={styles.header}>
+                    <TouchableOpacity style={styles.backButton} onPress={onClose}>
+                        <Ionicons name="close" size={22} color={theme.colors.text} />
+                    </TouchableOpacity>
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.headerTitle} numberOfLines={1}>{broadcast?.title}</Text>
+                        <Text style={styles.headerSubtitle}>Who read it</Text>
+                    </View>
+                </View>
+                <ScrollView contentContainerStyle={{ padding: 20 }}>
+                    {isLoading ? (
+                        <ActivityIndicator color={theme.colors.primary} />
+                    ) : (
+                        <>
+                            <Text style={[styles.sectionTitle, { marginBottom: 12 }]}>
+                                {readCount} of {receipts?.length ?? 0} have read it
+                            </Text>
+                            {(receipts ?? []).map(r => (
+                                <View key={r.user_id} style={[styles.pastBroadcastCard, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
+                                    <Text style={styles.pastBroadcastTitle}>{r.name}</Text>
+                                    <Text style={{ color: r.is_read ? theme.colors.success : theme.colors.textSecondary, fontWeight: '700' }}>
+                                        {r.is_read ? 'Read' : 'Not read yet'}
+                                    </Text>
+                                </View>
+                            ))}
+                            {receipts?.length === 0 && <Text style={styles.pastBroadcastMessage}>Nobody was reached by this broadcast.</Text>}
+                            <TouchableOpacity
+                                style={[styles.sendButton, { backgroundColor: theme.colors.error, marginTop: 20 }, (isRecalling || readCount > 0) && { opacity: 0.5 }]}
+                                onPress={handleRecall}
+                                disabled={isRecalling || readCount > 0}
+                            >
+                                {isRecalling ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.sendButtonText}>{readCount > 0 ? 'Cannot recall — already read' : 'Recall Broadcast'}</Text>}
+                            </TouchableOpacity>
+                        </>
+                    )}
+                </ScrollView>
+            </SafeAreaView>
+        </Modal>
     );
 };
 

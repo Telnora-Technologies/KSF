@@ -9,8 +9,11 @@ import (
 	"github.com/ksf-service/config/database"
 	chatModel "github.com/ksf-service/pkg/chat/model"
 	chatRepo "github.com/ksf-service/pkg/chat/repository"
+	operationsModel "github.com/ksf-service/pkg/operations/model"
+	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"gorm.io/gorm"
 )
@@ -37,8 +40,22 @@ type ConversationSummary struct {
 }
 
 func GetChatUsers(currentUser userModel.Users) ([]ChatUser, error) {
+	db := database.GetDB().Scopes(userModel.ActiveAccounts).Order("firstname ASC, lastname ASC")
+
+	ids, scoped, err := chatDirectoryUserIds(currentUser)
+	if err != nil {
+		return nil, err
+	}
+	if scoped {
+		if len(ids) == 0 {
+			return []ChatUser{}, nil
+		}
+		db = db.Where("id IN ?", ids)
+	}
+
 	var users []userModel.Users
-	if err := database.GetDB().Order("firstname ASC, lastname ASC").Find(&users).Error; err != nil {
+	// Only accounts that can use the app: a suspended person is not offered for chat.
+	if err := db.Find(&users).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
 
@@ -52,6 +69,52 @@ func GetChatUsers(currentUser userModel.Users) ([]ChatUser, error) {
 	}
 
 	return result, nil
+}
+
+// chatDirectoryUserIds decides who currentUser may see in the chat directory.
+// scoped=false means no restriction applies (Admin: command needs to reach
+// anyone). Everyone else may only message the people they actually work
+// with, matching the roster's own "same role, same active operation" teams:
+//   - Gideon (not Admin): everyone rostered on the operation(s) they command —
+//     Gideon is operation-only, the same scope BroadCastMessage gives them.
+//   - Everyone else: their own team(s) (same role, same active operation,
+//     team lead included — special_roles.GetTeammateUserIds), plus, if they
+//     lead a team, everyone in every team they lead (GetUserIdsLedBy).
+//
+// On no active operation and no team, the result is empty, not everyone —
+// matching "no operation, no report": chat needs an operation link too.
+func chatDirectoryUserIds(currentUser userModel.Users) (ids []uint, scoped bool, err error) {
+	if userUsecase.CallerHasRole(currentUser, userModel.ROLE_ADMIN) {
+		return nil, false, nil
+	}
+	if userUsecase.CallerHasRole(currentUser, userModel.ROLE_GIDEON) {
+		var opIds []uint
+		if err := database.GetDB().Model(&operationsModel.Operations{}).
+			Where("gideon_id = ? AND status = ?", currentUser.ID, operationsModel.OperationStatusActive).
+			Pluck("id", &opIds).Error; err != nil {
+			return nil, true, exception.HandleDBError(err)
+		}
+		ids, err = specialRolesUsecase.GetUserIdsOnOperations(opIds)
+		return ids, true, err
+	}
+
+	teammates, err := specialRolesUsecase.GetTeammateUserIds(currentUser.ID)
+	if err != nil {
+		return nil, true, err
+	}
+	led, err := specialRolesUsecase.GetUserIdsLedBy(currentUser.ID)
+	if err != nil {
+		return nil, true, err
+	}
+	seen := map[uint]bool{currentUser.ID: true}
+	out := make([]uint, 0, len(teammates)+len(led))
+	for _, id := range append(teammates, led...) {
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out, true, nil
 }
 
 func GetConversations(currentUser userModel.Users) ([]ConversationSummary, error) {
@@ -94,12 +157,19 @@ func GetConversations(currentUser userModel.Users) ([]ConversationSummary, error
 
 func CreateOrGetDirectConversation(currentUser userModel.Users, targetUserID uint) (ConversationSummary, error) {
 	fmt.Printf("[Usecase] CreateOrGetDirectConversation: currentUser=%d, targetUser=%d\n", currentUser.ID, targetUserID)
-	
+
 	if targetUserID == 0 || targetUserID == currentUser.ID {
 		return ConversationSummary{}, fmt.Errorf("invalid direct chat target")
 	}
 
-	if _, err := userrepo.GetUserById(targetUserID); err != nil {
+	target, err := userrepo.GetUserById(targetUserID)
+	if err != nil {
+		return ConversationSummary{}, err
+	}
+	if err := userrepo.EnsureAccountActive(target); err != nil {
+		return ConversationSummary{}, err
+	}
+	if err := authorizeDirectChatTarget(currentUser, targetUserID); err != nil {
 		return ConversationSummary{}, err
 	}
 
@@ -163,9 +233,41 @@ func CreateOrGetDirectConversation(currentUser userModel.Users, targetUserID uin
 	return buildConversationSummary(db, *updatedConversation, members[0], repo)
 }
 
+// authorizeDirectChatTarget refuses a direct chat with someone outside the
+// same scope the chat directory itself offers (chatDirectoryUserIds) — the
+// directory hiding a person is meaningless if the create-conversation route
+// would start a chat with them anyway from a remembered or guessed id.
+func authorizeDirectChatTarget(currentUser userModel.Users, targetUserID uint) error {
+	ids, scoped, err := chatDirectoryUserIds(currentUser)
+	if err != nil {
+		return err
+	}
+	if !scoped {
+		return nil
+	}
+	for _, id := range ids {
+		if id == targetUserID {
+			return nil
+		}
+	}
+	return fmt.Errorf("you can only message people on your own team or operation")
+}
+
 func CreateGroupConversation(currentUser userModel.Users, request chatModel.CreateGroupChatRequest) (ConversationSummary, error) {
 	if !canCreateGroup(currentUser) {
 		return ConversationSummary{}, fmt.Errorf("only admin, gideon, and unit head can create group chats")
+	}
+	// A Gideon's group is scoped the same as their direct chats and
+	// broadcasts — Admin and (legacy) Unit Head are unrestricted here, same
+	// as canCreateGroup already treats them.
+	if userUsecase.CallerHasRole(currentUser, userModel.ROLE_GIDEON) && !userUsecase.CallerHasRole(currentUser, userModel.ROLE_ADMIN) {
+		for _, userID := range request.UserIDs {
+			if userID != 0 && userID != currentUser.ID {
+				if err := authorizeDirectChatTarget(currentUser, userID); err != nil {
+					return ConversationSummary{}, err
+				}
+			}
+		}
 	}
 
 	memberSet := map[uint]struct{}{currentUser.ID: {}}
@@ -185,7 +287,11 @@ func CreateGroupConversation(currentUser userModel.Users, request chatModel.Crea
 	}
 
 	for _, userID := range memberIDs {
-		if _, err := userrepo.GetUserById(userID); err != nil {
+		member, err := userrepo.GetUserById(userID)
+		if err != nil {
+			return ConversationSummary{}, err
+		}
+		if err := userrepo.EnsureAccountActive(member); err != nil {
 			return ConversationSummary{}, err
 		}
 	}

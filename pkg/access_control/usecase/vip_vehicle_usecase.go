@@ -12,6 +12,7 @@ import (
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
+	"github.com/ksf-service/utils/safego"
 )
 
 // CreateVIPVehicle creates a new VIP vehicle
@@ -86,6 +87,8 @@ func CreateVIPVehicle(req acModel.VIPVehicleRequest, registrar userModel.Users) 
 		photo := req.Photo
 		vehicleID := vehicle.ID
 		go func() {
+			defer safego.Recover("usecase.CreateVIPVehicle")
+
 			data, contentType, err := misc.ParseBase64Image(photo)
 			if err != nil {
 				log.Println("Error parsing base64 image for VIP vehicle:", err)
@@ -242,6 +245,8 @@ func UpdateVIPVehicle(id uint, req acModel.VIPVehicleRequest, updater userModel.
 		photo := req.Photo
 		vehicleID := vehicle.ID
 		go func() {
+			defer safego.Recover("usecase.UpdateVIPVehicle")
+
 			data, contentType, err := misc.ParseBase64Image(photo)
 			if err != nil {
 				log.Println("Error parsing base64 image for VIP vehicle update:", err)

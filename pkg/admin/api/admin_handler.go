@@ -69,6 +69,7 @@ func AdminSearchUsers(w http.ResponseWriter, r *http.Request) {
 func AdminCreateOtherUser(w http.ResponseWriter, r *http.Request) {
 	otherUser := userModel.OtherUsers{}
 	req.GetRequestBody(r, &otherUser)
+	otherUser.ID = 0 // a new record, never an overwrite of an existing one
 	err := otherUser.ValidateOtherUserCreate()
 	user := req.GetLoggedInUser(r)
 	if err != nil {
@@ -118,12 +119,17 @@ func AdminEditOtherUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var user userModel.OtherUsers
-	err = db.Where(&userModel.OtherUsers{ID: uint(intID)}).First(&user).Error
+	err = db.Where("id = ?", intID).First(&user).Error // explicit: id 0 must not mean "the first row"
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, exception.HandleDBError(err).Error(), http.StatusBadRequest)
 		return
 	}
+	// The body is copied over the loaded record; keep its id and creator so the
+	// edit can only ever change THIS record (an `id` in the body would redirect
+	// the save onto a different one).
+	originalID, originalCreatorID := user.ID, user.CreatorId
 	req.GetRequestBody(r, &user)
+	user.ID, user.CreatorId = originalID, originalCreatorID
 	// AdminCreateOtherUser validates Name/Identity/Contact/Tag; this edit
 	// path never did, so a request could blank required fields or set an
 	// invalid Tag in a way create would have rejected outright.

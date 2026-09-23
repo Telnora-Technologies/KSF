@@ -1,3 +1,4 @@
+import { useGetActiveUsersQuery } from '../../../state/hooks/useGetActiveUsersQuery';
 import React, { useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal,
@@ -7,7 +8,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import {
-  useGetUsersQuery,
   useGetOperationsQuery,
   useGetSpecialRoleAssignmentsQuery,
   useCreateSpecialRoleAssignmentMutation,
@@ -87,7 +87,7 @@ export default function SpecialRolesScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { data: users = [], isLoading: usersLoading } = useGetUsersQuery();
+  const { data: users = [], isLoading: usersLoading } = useGetActiveUsersQuery();
   const { data: operations = [], isLoading: operationsLoading } = useGetOperationsQuery();
   const { data: assignments = [], isLoading: assignmentsLoading } = useGetSpecialRoleAssignmentsQuery();
   const [createAssignment, { isLoading: isCreating }] = useCreateSpecialRoleAssignmentMutation();

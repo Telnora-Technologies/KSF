@@ -2,8 +2,12 @@ package model
 
 import (
 	"errors"
+	"fmt"
 	"log"
+	"net/mail"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	validation "github.com/go-ozzo/ozzo-validation"
 	"github.com/ksf-service/config/database"
@@ -11,6 +15,7 @@ import (
 	"github.com/ksf-service/utils/exception"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 type Role string
@@ -68,7 +73,11 @@ type Users struct {
 	Othername         string                   `gorm:"not null" bson:"othername" json:"othername"`
 	UserName          string                   `gorm:"not null;unique" bson:"user_name" json:"user_name"`
 	Password          string                   `gorm:"not null"  json:"-"`
-	CurrentLocation   *CurrentLocation         `gorm:"foreignKey:CurrentLocationID" json:"current_location" bson:"current_location"`
+	// MustChangePassword is set when an Admin resets someone's password. The
+	// person is then held to the change-password screen until they choose
+	// their own (see request.go's fetchUserFromToken and ChangePassword).
+	MustChangePassword bool                    `gorm:"not null;default:false" json:"must_change_password"`
+	CurrentLocation  *CurrentLocation         `gorm:"foreignKey:CurrentLocationID" json:"current_location" bson:"current_location"`
 	CurrentLocationID *uint                    `json:"-"`
 	Photo             string                   `gorm:"not null" json:"photo"`
 	Contact           string                   `gorm:"not null" json:"contact"`
@@ -93,14 +102,64 @@ const (
 	USER_STATUS_SUSPENDED = "suspended"
 )
 
+// NameOnly returns a copy of the person that keeps only who they are (id and
+// name): no phone, email, photo, rank, username or location. Used wherever a
+// colleague may see WHO did something but not how to reach them.
+func (u *Users) NameOnly() *Users {
+	if u == nil {
+		return nil
+	}
+	return &Users{ID: u.ID, Firstname: u.Firstname, Lastname: u.Lastname}
+}
+
+// ActiveAccounts is a query scope that keeps only accounts that may use the app
+// (same rule as IsActive: a blank status counts as active). Use it wherever a
+// list of people is offered or notified, so suspended and deactivated accounts
+// do not show up or get things.
+func ActiveAccounts(db *gorm.DB) *gorm.DB {
+	return db.Where("(users.status IS NULL OR users.status = '' OR users.status = 'active')")
+}
+
+// IsActive reports whether the account may sign in and use the app. A blank
+// status counts as active (the column defaults to "active"), so no account is
+// locked out by a missing value; any other status, suspended or inactive, is
+// refused at login and on every request.
+func (u Users) IsActive() bool {
+	return u.Status == "" || u.Status == USER_STATUS_ACTIVE
+}
+
 type Audit struct {
 	ID        uint      `bson:"_id,omitempty" json:"id,omitempty"`
 	CreatedAt time.Time `bson:"created_at" json:"created_at"`
 	UpdatedAt time.Time `bson:"updated_at" json:"updated_at"`
 	Action    string    `gorm:"not null" bson:"action" json:"action"`
-	User      *Users    `gorm:"foreignKey:UserId" json:"user,omitempty"`
-	UserId    uint      `gorm:"not null" bson:"user_id" json:"user_id"`
-	Details   string    `gorm:"type:text" bson:"details" json:"details"`
+	// User is the person who DID the thing (the actor); every entry is filed under them.
+	User   *Users `gorm:"foreignKey:UserId" json:"user,omitempty"`
+	UserId uint   `gorm:"not null" bson:"user_id" json:"user_id"`
+	// TargetUserId is the person it was done TO, when an Admin acts on someone
+	// else's account (reset password, edit, delete, roles, roster...). Empty for
+	// actions with no other person, and for entries written before this existed.
+	TargetUser   *Users `gorm:"foreignKey:TargetUserId" json:"target_user,omitempty"`
+	TargetUserId *uint  `gorm:"index" bson:"target_user_id" json:"target_user_id,omitempty"`
+	Details      string `gorm:"type:text" bson:"details" json:"details"`
+}
+
+// AuditName names a person the way audit entries do: "Grace Mensah (grace.m)",
+// falling back to "user #ID" when the record has no name. Lives on the model so
+// every package that writes audit lines can use it without importing the users
+// use case.
+func (u Users) AuditName() string {
+	name := strings.TrimSpace(u.Firstname + " " + u.Lastname)
+	switch {
+	case name != "" && u.UserName != "":
+		return fmt.Sprintf("%s (%s)", name, u.UserName)
+	case name != "":
+		return name
+	case u.UserName != "":
+		return u.UserName
+	default:
+		return fmt.Sprintf("user #%d", u.ID)
+	}
 }
 
 type OtherUsers struct {
@@ -248,11 +307,41 @@ type ChangePasswordRequest struct {
 	NewPassword string `json:"new_password"`
 }
 
+// Password rules. One rule for every place a password is chosen (change
+// password, Add User): at least MinPasswordLength characters, and at most
+// MaxPasswordBytes bytes, because the password is locked with bcrypt, which only
+// reads the first 72 bytes and refuses anything longer.
+const (
+	MinPasswordLength = 8
+	MaxPasswordBytes  = 72
+)
+
+// CheckNewPassword returns a plain-language reason a new password is not
+// acceptable, or nil. username may be empty when it is not known.
+func CheckNewPassword(password, username string) error {
+	if strings.TrimSpace(password) == "" {
+		return fmt.Errorf("Password cannot be empty or only spaces.")
+	}
+	if utf8.RuneCountInString(password) < MinPasswordLength {
+		return fmt.Errorf("Password must be at least %d characters.", MinPasswordLength)
+	}
+	if len(password) > MaxPasswordBytes {
+		return fmt.Errorf("Password is too long: use at most %d characters (symbols and emoji can count as more than one).", MaxPasswordBytes)
+	}
+	if username != "" && strings.EqualFold(strings.TrimSpace(password), strings.TrimSpace(username)) {
+		return fmt.Errorf("Password cannot be the same as the username.")
+	}
+	return nil
+}
+
 func (u ChangePasswordRequest) Validate() error {
-	return validation.ValidateStruct(&u,
+	if err := validation.ValidateStruct(&u,
 		validation.Field(&u.OldPassword, validation.Required),
-		validation.Field(&u.NewPassword, validation.Required, validation.Length(6, 100)),
-	)
+		validation.Field(&u.NewPassword, validation.Required),
+	); err != nil {
+		return err
+	}
+	return CheckNewPassword(u.NewPassword, "")
 }
 
 // GetRoles populates u.Roles from user_roles. Having zero roles (e.g. a
@@ -261,7 +350,10 @@ func (u ChangePasswordRequest) Validate() error {
 // rejects the request entirely, which used to lock a roleless user out of
 // every authenticated endpoint, not just role-gated ones.
 func (u *Users) GetRoles() error {
-	if roles := database.GetDB().Preload(clause.Associations).Where(&UserRoles{UserId: u.ID}).Find(&u.Roles); roles.Error != nil {
+	// Explicit condition: with a struct condition, a user id of 0 (the "unknown
+	// username" path in LoginUser) was dropped and this returned EVERY user's
+	// roles. With user_id = 0 it returns none, still costing one query.
+	if roles := database.GetDB().Preload(clause.Associations).Where("user_id = ?", u.ID).Find(&u.Roles); roles.Error != nil {
 		return exception.HandleDBError(roles.Error)
 	}
 	u.addRosterRoles()
@@ -310,7 +402,7 @@ func (u *Users) addRosterRoles() {
 }
 
 func (u *Users) AttachUnit() error {
-	if roles := database.GetDB().Preload(clause.Associations).Where(&unitModel.UserUnits{UserId: u.ID}).Find(&u.Units); roles.Error != nil {
+	if roles := database.GetDB().Preload(clause.Associations).Where("user_id = ?", u.ID).Find(&u.Units); roles.Error != nil {
 		return exception.HandleDBError(roles.Error)
 	}
 	if len(u.Units) == 0 {
@@ -320,7 +412,7 @@ func (u *Users) AttachUnit() error {
 }
 
 func (u *Users) AttachSubUnit() error {
-	if roles := database.GetDB().Preload(clause.Associations).Where(&unitModel.UserSubUnits{UserId: u.ID}).Find(&u.SubUnits); roles.Error != nil {
+	if roles := database.GetDB().Preload(clause.Associations).Where("user_id = ?", u.ID).Find(&u.SubUnits); roles.Error != nil {
 		return exception.HandleDBError(roles.Error)
 	}
 	if len(u.SubUnits) == 0 {
@@ -355,12 +447,18 @@ func (u UserRequest) ValidateAdminCreateUser() error {
 	// control, surveillance, and every other operational role only ever get
 	// granted by rostering the person onto an operation; Admin/M&E get
 	// granted afterward, separately, via UpdateUserRole.
-	return validation.ValidateStruct(&u,
+	if err := validation.ValidateStruct(&u,
 		validation.Field(&u.Firstname, validation.Required),
 		validation.Field(&u.Lastname, validation.Required),
 		validation.Field(&u.Password, validation.Required),
 		validation.Field(&u.UserName, validation.Required, validation.Length(3, 50)),
-	)
+	); err != nil {
+		return err
+	}
+	if err := CheckEmail(u.Email); err != nil {
+		return err
+	}
+	return CheckNewPassword(u.Password, u.UserName)
 }
 
 func (u UserRequest) ValidateLogin() error {
@@ -370,7 +468,23 @@ func (u UserRequest) ValidateLogin() error {
 	)
 }
 
+// CheckEmail accepts a blank email (it is optional) or a plain address such as
+// name@place.com. A display form like "Name <a@b.com>" is not accepted.
+func CheckEmail(email string) error {
+	if email == "" {
+		return nil
+	}
+	addr, err := mail.ParseAddress(email)
+	if err != nil || addr.Address != email || !strings.Contains(addr.Address[strings.LastIndex(addr.Address, "@")+1:], ".") {
+		return fmt.Errorf("That does not look like an email address (for example name@place.com).")
+	}
+	return nil
+}
+
 func (u UserRequest) ValidateUpdateUser() error {
+	if err := CheckEmail(u.Email); err != nil {
+		return err
+	}
 	return validation.ValidateStruct(&u,
 		validation.Field(&u.Firstname),
 		validation.Field(&u.Lastname),
@@ -405,11 +519,11 @@ func (u *OtherUsers) ValidateOtherUserCreate() error {
 
 func Init() {
 	var db = database.GetDB()
-	db.AutoMigrate(&Users{})
-	db.AutoMigrate(&UserRoles{})
-	db.AutoMigrate(&OtherUsers{})
-	db.AutoMigrate(&Audit{})
-	db.AutoMigrate(&LocationHistory{})
+	dbmigrate.Check(db.AutoMigrate(&Users{}))
+	dbmigrate.Check(db.AutoMigrate(&UserRoles{}))
+	dbmigrate.Check(db.AutoMigrate(&OtherUsers{}))
+	dbmigrate.Check(db.AutoMigrate(&Audit{}))
+	dbmigrate.Check(db.AutoMigrate(&LocationHistory{}))
 	// Seed roles idempotently, per-role — not just "if the table is
 	// completely empty". A one-time empty-table check meant a role added
 	// after go-live (like transport_conductor) would never get seeded into

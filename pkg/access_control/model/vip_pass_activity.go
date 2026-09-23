@@ -5,6 +5,7 @@ import (
 
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 // PassActivityType represents the type of VIP pass activity
@@ -38,5 +39,5 @@ type VIPPassActivityRequest struct {
 
 // InitVIPPassActivity migrates VIPPassActivity table
 func InitVIPPassActivity() {
-	database.GetDB().AutoMigrate(&VIPPassActivity{})
+	dbmigrate.Check(database.GetDB().AutoMigrate(&VIPPassActivity{}))
 }

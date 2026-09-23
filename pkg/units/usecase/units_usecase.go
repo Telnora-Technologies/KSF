@@ -235,7 +235,9 @@ func AttachUnitsToUser(user uint, units []uint, admin userModel.Users) (person u
 // imported here (it already imports this package), so Admin/Gideon are
 // checked with the local userHasRole helper instead.
 func GetusersByUnit(unit uint, actor userModel.Users) (users []userModel.Users, total int, err error) {
-	if !userHasRole(actor.ID, string(userModel.ROLE_ADMIN)) && !userHasRole(actor.ID, string(userModel.ROLE_GIDEON)) {
+	// Admin only: a Gideon is operation-only and sees the people rostered on
+	// their operation (via the users endpoints), not unit rosters.
+	if !userHasRole(actor.ID, string(userModel.ROLE_ADMIN)) {
 		isMember, err := IsUserMemberOfUnit(actor.ID, unit)
 		if err != nil {
 			return []userModel.Users{}, 0, err
@@ -272,7 +274,7 @@ func GetusersByUnit(unit uint, actor userModel.Users) (users []userModel.Users, 
 // GetusersBySubUnit lists a sub-unit's members — same fix as
 // GetusersByUnit above, scoped to sub-unit membership instead.
 func GetusersBySubUnit(unit uint, actor userModel.Users) (users []userModel.Users, total int, err error) {
-	if !userHasRole(actor.ID, string(userModel.ROLE_ADMIN)) && !userHasRole(actor.ID, string(userModel.ROLE_GIDEON)) {
+	if !userHasRole(actor.ID, string(userModel.ROLE_ADMIN)) {
 		isMember, err := IsUserMemberOfSubUnit(actor.ID, unit)
 		if err != nil {
 			return []userModel.Users{}, 0, err

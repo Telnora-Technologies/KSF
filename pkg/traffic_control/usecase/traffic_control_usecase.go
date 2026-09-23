@@ -22,8 +22,13 @@ import (
 // normal answer, not an error, so this always returns 200.
 func CheckNumberPlate(number string) (tcModel.PlateCheckResponse, error) {
 	db := database.GetDB()
+	// A blank plate is "not registered", never "the first vehicle" (a struct
+	// condition with an empty field is dropped by GORM and matched any vehicle).
+	if number == "" {
+		return tcModel.PlateCheckResponse{Authorized: false, IsRegistered: false}, nil
+	}
 	var vehicle tcModel.Vehicle
-	err := db.Preload(clause.Associations).Where(&tcModel.Vehicle{PlateNumber: number}).First(&vehicle).Error
+	err := db.Preload(clause.Associations).Where("plate_number = ?", number).First(&vehicle).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return tcModel.PlateCheckResponse{Authorized: false, IsRegistered: false}, nil
@@ -290,7 +295,7 @@ func UpdateVehicleStatus(vehicleId uint, status string) (tcModel.Vehicle, error)
 func MarkAssignmentExit(id uint, exit *time.Time) (tcModel.ParkingZoneAssignment, error) {
 	db := database.GetDB()
 	var rec tcModel.ParkingZoneAssignment
-	if err := db.Where(&tcModel.ParkingZoneAssignment{ID: id}).First(&rec).Error; err != nil {
+	if err := db.Where("id = ?", id).First(&rec).Error; err != nil {
 		return tcModel.ParkingZoneAssignment{}, exception.HandleDBError(err)
 	}
 	if rec.ExitTime != nil {

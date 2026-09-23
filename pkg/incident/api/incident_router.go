@@ -17,6 +17,9 @@ func Router(router *mux.Router) {
 	// incidents. Open to any authenticated user; only ever returns their
 	// own leaderships.
 	baseRoute.HandleFunc("/my-leadership", GetMyLeadershipDashboard).Methods("GET")
+	// active operations the caller can file a report against (rostered on, or
+	// commanded) — the app asks which one when there is more than one
+	baseRoute.HandleFunc("/my-operations", GetMyActiveOperations).Methods("GET")
 	// fetch incidents by creator user id
 	baseRoute.HandleFunc("/{user_id:[0-9]+}", GetIncidentsByUserID).Methods("GET")
 	// fetch incidents by unit id
@@ -52,12 +55,13 @@ func Router(router *mux.Router) {
 	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/note", AddIncidentNote).Methods("POST")
 	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/media", AttachIncidentMedia).Methods("POST")
 
-	// Recurring risk patterns (rising zones, repeat subjects) — aggregate
-	// analysis, not a single-incident lookup, so it's scoped to the same
-	// Admin/Gideon/M&E tier as other assessment-facing endpoints rather than
-	// the generic AuthMiddleware every field officer passes.
+	// Recurring risk patterns (rising zones, repeat subjects) — aggregate,
+	// organisation-wide analysis, not a single-incident lookup, so it's scoped
+	// to Admin/M&E only. Gideon is operation-only and sees only their own
+	// operation's incidents (GET "" and /escalations), never the org-wide
+	// rollups or exports.
 	riskRoute := router.PathPrefix("/api/v1/incident").Subrouter()
-	riskRoute.Use(req.AuthMiddlewareAdminOrGideonOrMonitoring)
+	riskRoute.Use(req.AuthMiddlewareAdminOrMonitoring)
 	riskRoute.HandleFunc("/risk-patterns", GetRecurringRiskPatterns).Methods("GET")
 	// Admin-wide export — same tier as risk-patterns, deliberately distinct
 	// from the self/unassigned-scoped "" GET above (GetUserIncidents).

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/ksf-service/config/database"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 // BulkImportJob tracks a CSV import that would otherwise have to finish
@@ -34,7 +35,7 @@ const (
 
 func Init() {
 	db := database.GetDB()
-	db.AutoMigrate(&BulkImportJob{})
+	dbmigrate.Check(db.AutoMigrate(&BulkImportJob{}))
 	// A job still "processing" at startup belonged to a process that has
 	// since died (its goroutine is gone), so it can never finish — fail it
 	// instead of leaving the client polling forever.

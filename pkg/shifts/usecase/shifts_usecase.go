@@ -17,20 +17,9 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// isAdminOrGideon reports whether u holds a role exempt from unit-scoping —
-// Admin and Gideon see across all units, unlike a Unit Head. Used only for
-// shift *visibility* (GetOnDutyPersonnel/GetAllShifts) — shift *management*
-// (validateAssigneeInScope, below) is Admin-only.
-func isAdminOrGideon(u userModel.Users) bool {
-	for _, r := range u.Roles {
-		if r.Role != nil && (r.Role.Name == userModel.ROLE_ADMIN || r.Role.Name == userModel.ROLE_GIDEON) {
-			return true
-		}
-	}
-	return false
-}
-
-// isAdmin reports whether u holds the Admin role.
+// isAdmin reports whether u holds the Admin role. Admin is the only role
+// exempt from shift scoping: a Gideon is operation-only and, like anyone else
+// without unit/team authority, sees only their own shifts.
 func isAdmin(u userModel.Users) bool {
 	for _, r := range u.Roles {
 		if r.Role != nil && r.Role.Name == userModel.ROLE_ADMIN {
@@ -99,6 +88,24 @@ func lockPersonnelRow(tx *gorm.DB, personnelId uint) error {
 }
 
 // CreateShift creates a new shift
+// NewShiftFromRequest builds a NEW shift from only the fields the caller may
+// choose. The request body is decoded straight into the database model, so a
+// caller could otherwise send an existing shift's `id` (overwriting it), or a
+// status, check-in time or hours already filled in. Those, and the creator,
+// belong to the server.
+func NewShiftFromRequest(in model.Shift) model.Shift {
+	return model.Shift{
+		Name:                in.Name,
+		Unit:                in.Unit,
+		DutyLocation:        in.DutyLocation,
+		SupervisorId:        in.SupervisorId,
+		StartTime:           in.StartTime,
+		EndTime:             in.EndTime,
+		AssignedPersonnelId: in.AssignedPersonnelId,
+		SpecialDutyTag:      in.SpecialDutyTag,
+	}
+}
+
 func CreateShift(shift model.Shift) (model.Shift, error) {
 	// validate core fields and time range
 	if err := shift.ValidateCreate(); err != nil {
@@ -116,6 +123,9 @@ func CreateShift(shift model.Shift) (model.Shift, error) {
 
 		us, err := userrepo.GetUserById(personnelId)
 		if err != nil {
+			return model.Shift{}, err
+		}
+		if err := userrepo.EnsureAccountActive(us); err != nil {
 			return model.Shift{}, err
 		}
 
@@ -247,6 +257,9 @@ func AssignShiftToPersonnel(shiftId uint, userId uint, actor userModel.Users) (m
 
 	us, err := userrepo.GetUserById(userId)
 	if err != nil {
+		return model.Shift{}, err
+	}
+	if err := userrepo.EnsureAccountActive(us); err != nil {
 		return model.Shift{}, err
 	}
 
@@ -382,6 +395,9 @@ func BatchCreateShifts(creator userModel.Users, req model.BatchShiftRequest) ([]
 
 	for _, pid := range req.PersonnelIds {
 		if err := validateAssigneeInScope(creator, pid); err != nil {
+			return nil, err
+		}
+		if err := userrepo.RequireActiveAccount(pid); err != nil {
 			return nil, err
 		}
 	}
@@ -566,7 +582,7 @@ func GetOnDutyPersonnel(unit string, actor userModel.Users) ([]model.Shift, erro
 	if unit != "" {
 		q = q.Where("unit = ?", unit)
 	}
-	if !isAdminOrGideon(actor) {
+	if !isAdmin(actor) {
 		scopeIds, err := onDutyScopeIds(actor)
 		if err != nil {
 			return nil, err
@@ -668,7 +684,7 @@ func GetAllShifts(actor userModel.Users) ([]model.Shift, error) {
 	db := database.GetDB()
 	var shifts []model.Shift
 	q := db.Preload(clause.Associations)
-	if !isAdminOrGideon(actor) {
+	if !isAdmin(actor) {
 		scopeIds, err := onDutyScopeIds(actor)
 		if err != nil {
 			return nil, err

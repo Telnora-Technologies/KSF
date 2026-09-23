@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/ksf-service/config/database"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 type SystemSettings struct {
@@ -18,5 +19,5 @@ func (s *SystemSettings) Validate() error {
 }
 
 func Init() {
-	database.GetDB().AutoMigrate(&SystemSettings{})
+	dbmigrate.Check(database.GetDB().AutoMigrate(&SystemSettings{}))
 }

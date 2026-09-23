@@ -2,10 +2,14 @@ import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LoginResponse } from '../types';
+import { extractRenewedToken } from '../utils/sessionRenewal';
+
+const API_HOST = process.env.EXPO_PUBLIC_API_HOST || 'api.koinoniaspecialforces.com';
+const API_PROTOCOL = process.env.EXPO_PUBLIC_API_PROTOCOL || 'https';
 
 // Create an Axios instance with the base URL
 export const apiClient = axios.create({
-  baseURL: 'https://api.koinoniaspecialforces.com/api/v1',
+  baseURL: `${API_PROTOCOL}://${API_HOST}/api/v1`,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -20,6 +24,8 @@ export default apiClient;
 // plaintext on disk.
 const TOKEN_KEY = 'authToken';
 let cachedToken: string | undefined = undefined;
+// Whether the current sign-in was made with "Remember me". A renewed token is saved the same way.
+let rememberToken = true;
 
 // One-time migration cleanup: installs from before the SecureStore switch
 // left the real JWT sitting in plaintext AsyncStorage under this same key.
@@ -34,6 +40,7 @@ AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
 export const setAuthToken = async (token: string, remember: boolean = true) => {
     try {
         cachedToken = token;
+        rememberToken = remember;
         if (remember) {
             await SecureStore.setItemAsync(TOKEN_KEY, token);
         } else {
@@ -91,13 +98,24 @@ apiClient.interceptors.request.use(async (config) => {
     return Promise.reject(error);
 });
 
-// Response interceptor for logging
+// The server sends a fresh sign-in pass when the current one is getting old. Swap it in
+// (only while a pass is held: a person who has just signed out must not be signed back in).
+const swapInRenewedToken = (headers: unknown) => {
+    const fresh = extractRenewedToken(headers);
+    if (fresh && cachedToken && fresh !== cachedToken) {
+        setAuthToken(fresh, rememberToken);
+    }
+};
+
+// Response interceptor for logging and for renewed sign-in passes
 apiClient.interceptors.response.use(
     (response) => {
+        swapInRenewedToken(response.headers);
         return response;
     },
     (error) => {
         console.log('❌ API Error:', error.config?.url, 'Status:', error.response?.status);
+        swapInRenewedToken(error.response?.headers);
         if (error.response?.status === 401) {
             clearAuthToken();
         }
@@ -134,7 +152,6 @@ export const apiLogin = async (username: string, password: string, remember: boo
                 avatar: rawUser.avatar || rawUser.photo || `https://i.pravatar.cc/150?u=${rawUser.id}`,
                 details: rawUser.details || rawUser.user_name,
                 units,
-                activeUnitId: units.length > 0 ? units[0].id : undefined,
             };
         }
         return payload;

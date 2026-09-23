@@ -7,6 +7,7 @@ import (
 	validation "github.com/go-ozzo/ozzo-validation"
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 // VIPPass represents a VIP pass
@@ -121,5 +122,5 @@ func (v *VIPPass) GeneratePassNumber() {
 
 // InitVIPPass migrates VIPPass table
 func InitVIPPass() {
-	database.GetDB().AutoMigrate(&VIPPass{})
+	dbmigrate.Check(database.GetDB().AutoMigrate(&VIPPass{}))
 }

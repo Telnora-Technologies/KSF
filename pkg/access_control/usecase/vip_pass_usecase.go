@@ -13,6 +13,7 @@ import (
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
+	"github.com/ksf-service/utils/safego"
 )
 
 // CreateVIPPass creates a new VIP pass
@@ -91,6 +92,8 @@ func CreateVIPPass(req acModel.VIPPassRequest, issuer userModel.Users) (acModel.
 	photo := req.Photo
 	vipPassID := vipPass.ID
 	go func() {
+		defer safego.Recover("usecase.CreateVIPPass")
+
 		data, contentType, err := misc.ParseBase64Image(photo)
 		if err != nil {
 			log.Println("Error parsing base64 image for VIP pass:", err)
@@ -237,6 +240,8 @@ func UpdateVIPPass(id uint, req acModel.VIPPassRequest, updater userModel.Users)
 		photo := req.Photo
 		vipPassID := vipPass.ID
 		go func() {
+			defer safego.Recover("usecase.UpdateVIPPass")
+
 			data, contentType, err := misc.ParseBase64Image(photo)
 			if err != nil {
 				log.Println("Error parsing base64 image for VIP pass update:", err)

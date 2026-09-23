@@ -6,6 +6,7 @@ import (
 	validation "github.com/go-ozzo/ozzo-validation"
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 // Organization is the top-level tenant boundary for the platform (KSF,
@@ -20,6 +21,11 @@ type Organization struct {
 	CreatorId uint             `gorm:"not null" bson:"creator_id" json:"creator_id"`
 	Name      string           `gorm:"not null" bson:"name" json:"name"`
 	Code      string           `gorm:"unique; not null" bson:"code" json:"code"`
+	// IssuedCount is populated the same way Operations.IncidentCount is — a
+	// single batch query (see usecase.attachOrganizationIssuedCounts), never
+	// a per-row query. Not stored; used by the frontend to lock the Code
+	// field once badges have been issued under it.
+	IssuedCount int64 `gorm:"-" json:"issued_count"`
 }
 
 // Location replaces the old flat WorkForceRegion with a simple hierarchy
@@ -38,6 +44,11 @@ type Location struct {
 	Type      string           `gorm:"type:enum('COUNTRY','STATE','CITY','OPERATIONAL_REGION');not null;default:'OPERATIONAL_REGION'" bson:"type" json:"type"`
 	ParentId  *uint            `gorm:"index:idx_parent_expr,unique" bson:"parent_id" json:"parent_id,omitempty"`
 	Parent    *Location        `gorm:"foreignKey:ParentId" json:"parent,omitempty"`
+	// IssuedCount is populated the same way Operations.IncidentCount is — a
+	// single batch query (see usecase.attachLocationIssuedCounts), never a
+	// per-row query. Not stored; used by the frontend to lock the
+	// Expression field once badges have been issued under it.
+	IssuedCount int64 `gorm:"-" json:"issued_count"`
 }
 
 // Departments belong to exactly one Organization. A department can operate
@@ -53,6 +64,11 @@ type Departments struct {
 	Expression     string        `gorm:"not null;index:idx_org_expr,unique" bson:"expression" json:"expression"`
 	OrganizationId uint          `gorm:"not null;index:idx_org_expr,unique" bson:"organization_id" json:"organization_id"`
 	Organization   *Organization `gorm:"foreignKey:OrganizationId" json:"organization,omitempty"`
+	// IssuedCount is populated the same way Operations.IncidentCount is — a
+	// single batch query (see usecase.attachDepartmentIssuedCounts), never a
+	// per-row query. Not stored; used by the frontend to lock the
+	// Expression field once badges have been issued under it.
+	IssuedCount int64 `gorm:"-" json:"issued_count"`
 }
 
 // Workforce is a person's assignment record. Label/OrganizationId are
@@ -69,11 +85,18 @@ type Workforce struct {
 	// holder) — "only one active holder at a time" is enforced by
 	// WorkforceIDAssignment.IsCurrentFlag's unique index, not here.
 	Label             string           `gorm:"index;not null" bson:"label" json:"label"`
+	// A workforce record is an OUTSIDE person the organisation manages (not an app
+	// user): these are the details that matter about them. Branch is the Location
+	// below (Abuja, Lagos, Kogi, Kaduna...).
+	Name              string           `gorm:"type:varchar(120);not null" bson:"name" json:"name"`
+	Age               uint             `gorm:"not null;default:0" bson:"age" json:"age"`
+	PhoneNumber       string           `gorm:"type:varchar(30);not null" bson:"phone_number" json:"phone_number"`
+	// Legacy only: older records were linked to an app user. New records never set it.
 	User              *userModel.Users `gorm:"foreignKey:UserId" json:"user,omitempty"`
-	UserId            uint             `gorm:"not null" bson:"user_id" json:"user_id"`
+	UserId            *uint            `gorm:"index" bson:"user_id" json:"user_id,omitempty"`
 	Department        *Departments     `gorm:"foreignKey:DepartmentId" json:"department,omitempty"`
 	DepartmentId      uint             `gorm:"not null" bson:"department_id" json:"department_id"`
-	Location          *Location        `gorm:"foreignKey:LocationId" json:",omitempty"`
+	Location          *Location        `gorm:"foreignKey:LocationId" json:"location,omitempty"`
 	LocationId        uint             `gorm:"not null" bson:"location_id" json:"location_id"`
 	OrganizationId    uint             `gorm:"not null" bson:"organization_id" json:"organization_id"`
 	SlotId            uint             `gorm:"not null" bson:"slot_id" json:"slot_id"`
@@ -97,6 +120,8 @@ type WorkforceIDSlot struct {
 	Status          string     `gorm:"type:enum('AVAILABLE','ACTIVE','REVOKED');not null;default:'AVAILABLE'" bson:"status" json:"status"`
 	AvailableAt     *time.Time `bson:"available_at" json:"available_at,omitempty"`
 	CurrentHolderId *uint      `bson:"current_holder_id" json:"current_holder_id,omitempty"`
+	// Filled in when listing (not stored): who holds the ID now.
+	HolderName string `gorm:"-" json:"holder_name,omitempty"`
 }
 
 // WorkforceIDAssignment is the append-only history of who has held a given
@@ -111,7 +136,10 @@ type WorkforceIDAssignment struct {
 	OrganizationId   uint       `gorm:"not null;index" bson:"organization_id" json:"organization_id"`
 	SlotId           uint       `gorm:"not null;index" bson:"slot_id" json:"slot_id"`
 	WorkforceId      uint       `gorm:"not null" bson:"workforce_id" json:"workforce_id"`
-	UserId           uint       `gorm:"not null" bson:"user_id" json:"user_id"`
+	// Legacy only (see Workforce.UserId); WorkforceId identifies the person.
+	UserId           *uint      `bson:"user_id" json:"user_id,omitempty"`
+	// Filled in when listing history (not stored).
+	PersonName       string     `gorm:"-" json:"person_name,omitempty"`
 	AssignedAt       time.Time  `gorm:"not null" bson:"assigned_at" json:"assigned_at"`
 	AssignedBy       uint       `gorm:"not null" bson:"assigned_by" json:"assigned_by"`
 	RevokedAt        *time.Time `bson:"revoked_at" json:"revoked_at,omitempty"`
@@ -127,19 +155,18 @@ func (a WorkforceIDAssignment) IsCurrent() bool {
 }
 
 func Init() {
-	database.GetDB().AutoMigrate(
+	dbmigrate.Check(database.GetDB().AutoMigrate(
 		&Organization{},
 		&Location{},
 		&Workforce{},
 		&Departments{},
 		&WorkforceIDSlot{},
 		&WorkforceIDAssignment{},
-	)
+	))
 }
 
 func (u Workforce) ValidateCreateWorkforce() error {
 	return validation.ValidateStruct(&u,
-		validation.Field(&u.UserId, validation.Required),
 		validation.Field(&u.DepartmentId, validation.Required),
 		validation.Field(&u.LocationId, validation.Required),
 	)

@@ -1,3 +1,4 @@
+import { useGetActiveUsersQuery } from '../../../state/hooks/useGetActiveUsersQuery';
 import React, { useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal,
@@ -8,7 +9,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSelector } from 'react-redux';
 import {
-  useGetUsersQuery,
   useGetSpecialRoleAssignmentsQuery,
   useCreateSpecialRoleAssignmentMutation,
   useDeleteSpecialRoleAssignmentMutation,
@@ -84,7 +84,7 @@ export default function OperationRosterScreen() {
     isLoading,
     refetch,
   } = useGetSpecialRoleAssignmentsQuery(parsedOpId, { skip: !parsedOpId });
-  const { data: users = [] } = useGetUsersQuery(undefined, { skip: !canManage });
+  const { data: users = [] } = useGetActiveUsersQuery(undefined, { skip: !canManage });
   const [createAssignment, { isLoading: isCreating }] = useCreateSpecialRoleAssignmentMutation();
   const [deleteAssignment] = useDeleteSpecialRoleAssignmentMutation();
   const [setLead] = useSetRosterLeadMutation();

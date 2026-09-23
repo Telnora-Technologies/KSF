@@ -8,25 +8,26 @@ import (
 
 	"github.com/gorilla/websocket"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/safego"
 )
 
 // WebSocketMessage represents a message sent over WebSocket
 type WebSocketMessage struct {
-	Type    string          `json:"type"` // "message", "typing", "online_status"
-	Data    json.RawMessage `json:"data"`
-	ConvID  uint            `json:"conversation_id"`
-	SenderID uint            `json:"sender_id"`
+	Type      string          `json:"type"` // "message", "typing", "online_status"
+	Data      json.RawMessage `json:"data"`
+	ConvID    uint            `json:"conversation_id"`
+	SenderID  uint            `json:"sender_id"`
 	Timestamp time.Time       `json:"timestamp"`
 }
 
 // ChatMessagePayload represents a chat message in WebSocket
 type ChatMessagePayload struct {
-	ID             uint                 `json:"id"`
-	ConversationID uint                 `json:"conversation_id"`
-	SenderID       uint                 `json:"sender_id"`
-	Sender         *ChatUserPayload     `json:"sender"`
-	Message        string               `json:"message"`
-	CreatedAt      time.Time            `json:"created_at"`
+	ID             uint             `json:"id"`
+	ConversationID uint             `json:"conversation_id"`
+	SenderID       uint             `json:"sender_id"`
+	Sender         *ChatUserPayload `json:"sender"`
+	Message        string           `json:"message"`
+	CreatedAt      time.Time        `json:"created_at"`
 }
 
 // ChatUserPayload represents user info in WebSocket
@@ -121,6 +122,7 @@ func NewHub() *Hub {
 
 // Run starts the hub's event loop
 func (h *Hub) Run() {
+	defer safego.Recover("chat.Hub.Run")
 	for {
 		select {
 		case client := <-h.register:
@@ -150,6 +152,8 @@ func (h *Hub) Run() {
 				if !sent && !closed {
 					// Client's send channel is full, skip this message
 					go func(c *Client) {
+						defer safego.Recover("websocket.Run")
+
 						h.unregister <- c
 					}(client)
 				}
@@ -181,11 +185,11 @@ func (h *Hub) BroadcastMessage(conversationID uint, msg map[string]interface{}) 
 // connected to this specific conversation.
 func (h *Hub) BroadcastTypingIndicator(conversationID, userID uint, isTyping bool) {
 	payload := map[string]interface{}{
-		"type":              "typing_indicator",
-		"conversation_id":   conversationID,
-		"user_id":           userID,
-		"is_typing":         isTyping,
-		"timestamp":         time.Now(),
+		"type":            "typing_indicator",
+		"conversation_id": conversationID,
+		"user_id":         userID,
+		"is_typing":       isTyping,
+		"timestamp":       time.Now(),
 	}
 	h.broadcast <- broadcastEnvelope{conversationID: conversationID, payload: payload}
 }
@@ -195,10 +199,10 @@ func (h *Hub) BroadcastTypingIndicator(conversationID, userID uint, isTyping boo
 // is intentionally global rather than scoped to one conversation.
 func (h *Hub) BroadcastUserOnline(userID uint, isOnline bool) {
 	payload := map[string]interface{}{
-		"type":       "user_online_status",
-		"user_id":    userID,
-		"is_online":  isOnline,
-		"timestamp":  time.Now(),
+		"type":      "user_online_status",
+		"user_id":   userID,
+		"is_online": isOnline,
+		"timestamp": time.Now(),
 	}
 	h.broadcast <- broadcastEnvelope{toAll: true, payload: payload}
 }
@@ -251,6 +255,7 @@ func NewClient(hub *Hub, conn *websocket.Conn, user *userModel.Users, conversati
 
 // ReadMessage reads messages from the client WebSocket connection
 func (c *Client) ReadMessage() {
+	defer safego.Recover("chat.Client.ReadMessage")
 	defer func() {
 		c.hub.unregister <- c
 		c.conn.Close()
@@ -306,6 +311,7 @@ func (c *Client) ReadMessage() {
 
 // WriteMessage writes messages to the client WebSocket connection
 func (c *Client) WriteMessage() {
+	defer safego.Recover("chat.Client.WriteMessage")
 	ticker := time.NewTicker(54 * time.Second)
 	defer func() {
 		ticker.Stop()

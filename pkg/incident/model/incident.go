@@ -9,6 +9,7 @@ import (
 	operationsModel "github.com/ksf-service/pkg/operations/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"gorm.io/gorm"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 type IncidentLocation struct {
@@ -159,7 +160,7 @@ func (i Incident) Validate() error {
 
 func Init() {
 	var db = database.GetDB()
-	db.AutoMigrate(&Incident{})
+	dbmigrate.Check(db.AutoMigrate(&Incident{}))
 	// AutoMigrate doesn't widen an existing enum column's allowed values on
 	// its own, so newly-added ReportType categories (like "transport") need
 	// a forced ALTER on databases that already have this table.

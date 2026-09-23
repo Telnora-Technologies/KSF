@@ -20,10 +20,12 @@ import {
   useGetTransportAlertsQuery,
   useGetTransportMessagesQuery,
   useGetTransportProgramsQuery,
+  useGetTransportProgramByIdQuery,
   useGetTransportRouteByIdQuery,
   useGetVehicleAssignmentsByRouteQuery,
   useSubmitTransportMessageMutation,
-  useGetUsersQuery,
+  useGetEligibleCoordinatorsQuery,
+  useGetEligibleConductorsQuery,
   useAssignCoordinatorMutation,
   useUpdateTransportRouteStatusMutation,
   useCreateVehicleRequestMutation,
@@ -91,18 +93,20 @@ const RouteDetailScreen = () => {
     { skip: !activeProgram }
   )
 
-  const { data: users = [] } = useGetUsersQuery()
-  const transportStaff = useMemo(() => {
-    return users.filter(u =>
-      u.roles?.includes('transport_coordinator') ||
-      u.role === 'transport_coordinator' ||
-      u.roles?.includes('team_member') ||
-      u.role === 'team_member'
-    )
-  }, [users])
-  const transportConductors = useMemo(() => {
-    return users.filter(u => u.roles?.includes('transport_conductor') || u.role === 'transport_conductor')
-  }, [users])
+  // The route detail response doesn't expose the program's operation_id
+  // directly, so fetch the program itself (it now carries operation_id) once
+  // we know the route's program_id.
+  const { data: routeProgram } = useGetTransportProgramByIdQuery(routeData?.route?.program_id as number, {
+    skip: !routeData?.route?.program_id,
+  })
+  const operationId = routeProgram?.operation_id
+
+  const { data: transportStaff = [] } = useGetEligibleCoordinatorsQuery(operationId as number, {
+    skip: !operationId,
+  })
+  const { data: transportConductors = [] } = useGetEligibleConductorsQuery(operationId as number, {
+    skip: !operationId,
+  })
 
   const [submitTransportMessage, { isLoading: isSubmittingMessage }] = useSubmitTransportMessageMutation()
   const [updateRouteStatus, { isLoading: isConfirmingPlan }] = useUpdateTransportRouteStatusMutation()

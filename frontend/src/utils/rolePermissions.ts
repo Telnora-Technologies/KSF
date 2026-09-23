@@ -69,7 +69,6 @@ export interface RolePermissions {
     alertGideon: boolean;
     alertAdmin: boolean;
     
-    lockdownControl: boolean;
     
     badgeManagement: boolean;
     qrGeneration: boolean;
@@ -97,19 +96,18 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'operationControl', 'specialRoles',
       'rule_engine/index', 'rule_engine/logs', 'verificationLogs', 'onboardingWizard',
       'exportData', 'exportPersonnel', 'exportIncidents',
-      'shiftScheduler', 'team', 'status', 'badgePass',
-      'vehicles', 'liveVehicleEntry', 'notifications', 'analytics', 'settings',
-      'bulkOperations', 'auditLogs', 'idManagement', 'roleSelector', 'manageStructure',
-      'addRegion', 'addWorkforce', 'addDepartment', 'roleAssignment',
+      'shiftScheduler', 'badgePass',
+      'vehicles', 'notifications', 'analytics', 'settings',
+      'bulkOperations', 'auditLogs', 'idManagement', 'manageStructure',
+      'addRegion', 'addWorkforce', 'addDepartment', 'addOrganization', 'roleAssignment',
       'regionDepartments', 'departmentMembers',
-      'createShift', 'emergencyPush', 'unitHeadAssignment', 'lockdown',
-      'unitPerformance', 'dailySummary', 'alerts', 'sops', 'trainingCenter', 'addSubUnit',
+      'createShift', 'emergencyPush',
+      'alerts', 'sops', 'trainingCenter',
       'blacklist/index', 'blacklist/add', 'blacklist/details', 'blacklist/edit', 'blacklist/items',
       'lost_and_found/index', 'lost_and_found/add', 'lost_and_found/[id]',
-      'transportRoutesManagement', 'transportFleet', 'transportAlertsTasks', 'transportVehicleAssignment',
-      'transportVehicleDetail', 'transportOperationsLog', 'transportShiftRoster',
-      'transportCoordinator', 'transportDispatcher', 'transportRouteDetail', 'transportUpdateReport',
-      'transportAICommand', 'transportCreateProgram',
+      'transportRoutesManagement', 'transportFleet',
+      'transportVehicleDetail', 'transportShiftRoster',
+      'transportRouteDetail',
       'centralMap',
     ],
     features: {
@@ -128,7 +126,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       userManagement: true, roleManagement: true, systemConfig: true,
       analytics: true, auditLogs: true, trainingSOPs: true,
       emergencyAlerts: true, sosButton: true, alertQRF: true, alertGideon: true, alertAdmin: true,
-      lockdownControl: true, badgeManagement: false, qrGeneration: false,
+      badgeManagement: false, qrGeneration: false,
       parkingManagement: true, transportFeatures: true,
       operationManagement: true,
       performanceMetrics: true, performanceOwnUnit: true, performanceGlobal: true,
@@ -140,10 +138,12 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
   gideon: {
     allowedScreens: [
+      // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
+      'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'map', 'reports', 'broadcast', 'settings',
       'tracking', 'incidentHistory', 'team', 'emergencyPush',
-      'notifications', 'unitPerformance', 'dailySummary', 'alerts',
-      'analytics', 'trainingCenter', 'centralMap', 'sendOperationReport',
+      'notifications', 'alerts', 'shiftScheduler',
+      'analytics', 'centralMap', 'sendOperationReport',
       'badgePass',
     ],
     features: {
@@ -162,7 +162,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
       emergencyAlerts: true, sosButton: true, alertQRF: true, alertGideon: false, alertAdmin: true,
-      lockdownControl: false, badgeManagement: false, qrGeneration: false,
+      badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: false,
       operationManagement: false,
       performanceMetrics: true, performanceOwnUnit: true, performanceGlobal: false,
@@ -174,9 +174,11 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
   unit_head: {
     allowedScreens: [
+      // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
+      'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'team', 'status', 'reports', 'settings', 'shiftScheduler',
       'map', 'incidentHistory', 'createShift',
-      'unitPerformance', 'dailySummary', 'emergencyPush', 'trainingCenter',
+      'emergencyPush', 'trainingCenter',
       'notifications', 'gps_checkin', 'alerts', 'broadcast',
     ],
     features: {
@@ -195,7 +197,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: true,
       emergencyAlerts: true, sosButton: true, alertQRF: true, alertGideon: true, alertAdmin: false,
-      lockdownControl: false, badgeManagement: false, qrGeneration: false,
+      badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: false,
       operationManagement: false,
       performanceMetrics: true, performanceOwnUnit: true, performanceGlobal: false,
@@ -207,6 +209,8 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
   team_member: {
     allowedScreens: [
+      // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
+      'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'reports', 'tracking', 'map',
       'gps_checkin', 'emergencyPush', 'notifications', 'settings',
       'schedule',
@@ -227,7 +231,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
       emergencyAlerts: true, sosButton: true, alertQRF: true, alertGideon: false, alertAdmin: false,
-      lockdownControl: false, badgeManagement: false, qrGeneration: false,
+      badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: false,
       operationManagement: false,
       performanceMetrics: false, performanceOwnUnit: false, performanceGlobal: false,
@@ -240,8 +244,10 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
   crowd_control: {
     allowedScreens: [
+      // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
+      'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'reports', 'logging', 'map', 'incidentHistory',
-      'notifications', 'settings', 'alerts', 'emergencyPush', 'gps_checkin', 'team', 'broadcast',
+      'notifications', 'settings', 'alerts', 'emergencyPush', 'team', 'broadcast',
       'myLeadership',
     ],
     features: {
@@ -260,7 +266,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
       emergencyAlerts: true, sosButton: false, alertQRF: true, alertGideon: true, alertAdmin: true,
-      lockdownControl: false, badgeManagement: false, qrGeneration: false,
+      badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: false,
       operationManagement: false,
       performanceMetrics: false, performanceOwnUnit: false, performanceGlobal: false,
@@ -273,8 +279,10 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
   access_control: {
     allowedScreens: [
+      // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
+      'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'vehicles', 'badgePass', 'reports', 'incidentHistory',
-      'accessControlIncidents', 'notifications', 'settings', 'emergencyPush', 'addVip', 'gps_checkin',
+      'accessControlIncidents', 'notifications', 'settings', 'emergencyPush', 'addVip',
       'myLeadership',
     ],
     features: {
@@ -293,7 +301,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
       emergencyAlerts: true, sosButton: false, alertQRF: true, alertGideon: true, alertAdmin: true,
-      lockdownControl: false, badgeManagement: false, qrGeneration: false,
+      badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: false,
       operationManagement: false,
       performanceMetrics: false, performanceOwnUnit: false, performanceGlobal: false,
@@ -306,8 +314,10 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
   quick_response: {
     allowedScreens: [
+      // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
+      'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'map', 'incidentHistory', 'settings', 'reports',
-      'centralMap', 'emergencyPush', 'notifications', 'gps_checkin',
+      'centralMap', 'emergencyPush', 'notifications',
       'qrfIncidentDetail', 'qrfIncidentHistory', 'myLeadership',
     ],
     features: {
@@ -326,7 +336,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
       emergencyAlerts: true, sosButton: true, alertQRF: false, alertGideon: true, alertAdmin: false,
-      lockdownControl: false, badgeManagement: false, qrGeneration: false,
+      badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: false,
       operationManagement: false,
       performanceMetrics: false, performanceOwnUnit: false, performanceGlobal: false,
@@ -339,6 +349,8 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
   surveillance: {
     allowedScreens: [
+      // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
+      'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'reports', 'incidentHistory', 'settings',
       'notifications', 'emergencyPush', 'myLeadership',
     ],
@@ -358,7 +370,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
       emergencyAlerts: true, sosButton: false, alertQRF: true, alertGideon: true, alertAdmin: true,
-      lockdownControl: false, badgeManagement: false, qrGeneration: false,
+      badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: false,
       operationManagement: false,
       performanceMetrics: false, performanceOwnUnit: false, performanceGlobal: false,
@@ -371,6 +383,8 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
   traffic_unit: {
     allowedScreens: [
+      // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
+      'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'liveVehicleEntry', 'reports', 'settings', 'map',
       'incidentHistory', 'vehicles', 'notifications', 'addVipVehicle',
       'vipVehicles', 'myLeadership',
@@ -391,7 +405,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
       emergencyAlerts: true, sosButton: false, alertQRF: false, alertGideon: false, alertAdmin: false,
-      lockdownControl: false, badgeManagement: false, qrGeneration: false,
+      badgeManagement: false, qrGeneration: false,
       parkingManagement: true, transportFeatures: false,
       operationManagement: false,
       performanceMetrics: false, performanceOwnUnit: false, performanceGlobal: false,
@@ -405,7 +419,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
     allowedScreens: [
       'dashboard', 'analytics', 'blacklist/index', 'blacklist/add', 'blacklist/details',
       'blacklist/edit', 'blacklist/items', 'rule_engine/index', 'rule_engine/logs',
-      'compliance/index', 'notifications', 'settings', 'reports',
+      'compliance/index', 'notifications', 'settings',
       'incidentHistory',
       'transportReports',
       'operationHistory', 'operationRoster', 'eventSummary', 'myLeadership',
@@ -426,7 +440,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: true, auditLogs: true, trainingSOPs: false,
       emergencyAlerts: false, sosButton: false, alertQRF: false, alertGideon: false, alertAdmin: false,
-      lockdownControl: false, badgeManagement: false, qrGeneration: false,
+      badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: false,
       operationManagement: false,
       performanceMetrics: true, performanceOwnUnit: false, performanceGlobal: true,
@@ -438,6 +452,8 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
   transport_coordinator: {
     allowedScreens: [
+      // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
+      'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'transportCoordinator', 'transportRouteDetail', 'transportUpdateReport',
       'notifications', 'settings', 'chat',
     ],
@@ -457,7 +473,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
       emergencyAlerts: false, sosButton: false, alertQRF: false, alertGideon: false, alertAdmin: false,
-      lockdownControl: false, badgeManagement: false, qrGeneration: false,
+      badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: true,
       operationManagement: false,
       performanceMetrics: false, performanceOwnUnit: false, performanceGlobal: false,
@@ -466,11 +482,12 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
 
   transport_dispatcher: {
     allowedScreens: [
-      'dashboard', 'transportDispatcher', 'transportRoutes', 'transportRoutesManagement', 'transportRouteDetail', 'transportAlertsTasks',
+      // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
+      'blacklist/index', 'blacklist/details', 'blacklist/items',
+      'dashboard', 'transportRoutes', 'transportRouteDetail', 'transportAlertsTasks',
       'transportFleet', 'transportOperationsLog', 'transportShiftRoster', 'centralMap', 'broadcast',
       'transportVehicleAssignment',
       'notifications', 'settings',
-      'transportAICommand',
     ],
     features: {
       incidentReporting: true, incidentManagement: false, incidentClose: false,
@@ -488,7 +505,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
       emergencyAlerts: false, sosButton: false, alertQRF: false, alertGideon: false, alertAdmin: false,
-      lockdownControl: false, badgeManagement: false, qrGeneration: false,
+      badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: true,
       operationManagement: false,
       performanceMetrics: false, performanceOwnUnit: false, performanceGlobal: false,
@@ -497,7 +514,9 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
 
   transport_conductor: {
     allowedScreens: [
-      'dashboard', 'transportConductor', 'notifications', 'settings', 'chat',
+      // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
+      'blacklist/index', 'blacklist/details', 'blacklist/items',
+      'dashboard', 'notifications', 'settings', 'chat',
     ],
     features: {
       incidentReporting: true, incidentManagement: false, incidentClose: false,
@@ -515,7 +534,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
       emergencyAlerts: false, sosButton: false, alertQRF: false, alertGideon: false, alertAdmin: false,
-      lockdownControl: false, badgeManagement: false, qrGeneration: false,
+      badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: true,
       operationManagement: false,
       performanceMetrics: false, performanceOwnUnit: false, performanceGlobal: false,
@@ -524,11 +543,13 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
 
   transport_lead: {
     allowedScreens: [
+      // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
+      'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'transportRoutesManagement', 'transportFleet', 'transportAlertsTasks',
       'transportVehicleAssignment', 'transportVehicleDetail', 'transportOperationsLog',
-      'transportShiftRoster', 'transportRouteDetail', 'analytics', 'trainingCenter',
-      'centralMap', 'broadcast', 'notifications', 'settings', 'reports',
-      'transportAICommand', 'transportCreateProgram', 'myLeadership',
+      'transportShiftRoster', 'transportRouteDetail', 'analytics',
+      'centralMap', 'broadcast', 'notifications', 'settings',
+      'transportCreateProgram', 'myLeadership',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,
@@ -546,7 +567,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: true, auditLogs: false, trainingSOPs: false,
       emergencyAlerts: true, sosButton: false, alertQRF: false, alertGideon: false, alertAdmin: true,
-      lockdownControl: false, badgeManagement: false, qrGeneration: false,
+      badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: true,
       operationManagement: false,
       performanceMetrics: true, performanceOwnUnit: true, performanceGlobal: false,
@@ -588,8 +609,17 @@ export const canAccessScreen = (role: UserRole, screenName: string, extraScreens
 
   const allowed = extraScreens.length ? [...perms.allowedScreens, ...extraScreens] : perms.allowedScreens;
 
+  // A screen built as an Expo Router dynamic segment (e.g. app/(app)/lost_and_found/[id].tsx)
+  // resolves, at runtime, to the real id in the URL ("lost_and_found/42"), never the
+  // literal "[id]" the route is registered under here — so it never matched either
+  // check below and every such screen bounced every role straight back to the
+  // dashboard, including a role that DOES hold the "lost_and_found/[id]" entry.
+  // Normalizing a trailing numeric segment back to "[id]" before matching fixes this
+  // for lost_and_found and any future dynamic-segment screen, not just this one.
+  const normalized = screenName.replace(/\/\d+$/, '/[id]');
+
   // Exact match
-  if (allowed.includes(screenName)) return true;
+  if (allowed.includes(screenName) || allowed.includes(normalized)) return true;
 
   // Check if any allowed screen starts with screenName/ (for nested routes)
   // e.g., screenName='blacklist' should match 'blacklist/index', 'blacklist/add', etc.
@@ -599,6 +629,14 @@ export const canAccessScreen = (role: UserRole, screenName: string, extraScreens
 
   return hasNestedAccess;
 };
+
+/**
+ * Only Admin and Monitoring/M&E may add, edit or remove blacklist entries. EVERY role
+ * may see the blacklist (it is the organisation's record book of outsiders barred
+ * from entry). The server enforces this too; this only decides which buttons show.
+ */
+export const canManageBlacklist = (roles: readonly string[] | undefined | null): boolean =>
+  !!roles && roles.some((r) => r === 'admin' || r === 'monitoring_evaluation');
 
 /**
  * Check if a role has a specific feature permission

@@ -7,6 +7,7 @@ import (
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"gorm.io/gorm"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 // VipMember is a simple, permanent directory entry for a VIP — no pass
@@ -64,6 +65,6 @@ type VipVisit struct {
 }
 
 func InitVipMember() {
-	database.GetDB().AutoMigrate(&VipMember{})
-	database.GetDB().AutoMigrate(&VipVisit{})
+	dbmigrate.Check(database.GetDB().AutoMigrate(&VipMember{}))
+	dbmigrate.Check(database.GetDB().AutoMigrate(&VipVisit{}))
 }

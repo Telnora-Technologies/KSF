@@ -1,13 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSelector, useDispatch } from 'react-redux';
 import { useAppTheme } from '../../../theme/useAppTheme';
-import { useNotificationReadStatus } from '../../../../hooks/useNotificationReadStatus';
-import { useGetBroadcastsQuery, useGetAppNotificationsQuery } from '../../../../src/state/features/apiSlice';
+import { useGetAppNotificationsQuery } from '../../../../src/state/features/apiSlice';
 import { RootState } from '../../../state/store';
-import { setActiveUnit, setSelectedRole } from '../../../state/features/authSlice';
+import { setSelectedRole } from '../../../state/features/authSlice';
 import { roleDetails } from '../../auth/screens/RoleSelectorScreen';
 
 interface AppHeaderProps {
@@ -19,7 +18,7 @@ interface AppHeaderProps {
   notificationCount?: number;
   userAvatar?: string;
   icon?: keyof typeof Ionicons.glyphMap;
-  /** Hides notifications, unit picker, and role switcher — for screens shown before a role is selected. */
+  /** Hides notifications and the role switcher — for screens shown before a role is selected. */
   minimal?: boolean;
 }
 
@@ -36,20 +35,16 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 }) => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const { getUnreadCount, isLoading: isLoadingReadStatus } = useNotificationReadStatus();
-  const { data: broadcastsData } = useGetBroadcastsQuery();
+  // A broadcast is counted here too: every recipient gets a real notification
+  // row for it (type 'broadcast'), so this one server-side unread count is
+  // the whole badge — it used to also add a second, phone-only unread count
+  // kept just for broadcasts, which double-counted every one of them.
   const { data: appNotifications } = useGetAppNotificationsQuery({ unread: true });
   const { user, selectedRole } = useSelector((state: RootState) => state.auth);
   const dispatch = useDispatch();
-  const [isUnitPickerVisible, setUnitPickerVisible] = useState(false);
   const [isRolePickerVisible, setRolePickerVisible] = useState(false);
 
-  const allNotificationIds = broadcastsData?.map(b => b.id.toString()) || [];
-  const broadcastUnreadCount = isLoadingReadStatus ? 0 : getUnreadCount(allNotificationIds);
-  const unreadCount = broadcastUnreadCount + (appNotifications?.length || 0);
-
-  const units = user?.units || [];
-  const activeUnit = units.find(u => u.id === user?.activeUnitId) || units[0];
+  const unreadCount = appNotifications?.length || 0;
 
   return (
     <View style={styles.header}>
@@ -75,13 +70,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
       <View style={styles.headerRight}>
         {rightElement}
-        {!minimal && units.length > 1 && (
-          <TouchableOpacity style={styles.unitPill} onPress={() => setUnitPickerVisible(true)}>
-            <Ionicons name="layers-outline" size={14} color="#FFFFFF" />
-            <Text style={styles.unitPillText} numberOfLines={1}>{activeUnit?.name || 'Unit'}</Text>
-            <Ionicons name="chevron-down" size={12} color="#FFFFFF" />
-          </TouchableOpacity>
-        )}
         {!minimal && user?.roles && user.roles.length > 1 && (
           <TouchableOpacity
             style={styles.notificationButton}
@@ -113,32 +101,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           </TouchableOpacity>
         )}
       </View>
-
-      <Modal
-        visible={isUnitPickerVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setUnitPickerVisible(false)}
-      >
-        <TouchableOpacity style={styles.unitModalOverlay} activeOpacity={1} onPress={() => setUnitPickerVisible(false)}>
-          <View style={styles.unitModalContent}>
-            <Text style={styles.unitModalTitle}>My Units</Text>
-            {units.map((unit) => (
-              <TouchableOpacity
-                key={unit.id}
-                style={styles.unitModalItem}
-                onPress={() => {
-                  dispatch(setActiveUnit(unit.id));
-                  setUnitPickerVisible(false);
-                }}
-              >
-                <Text style={styles.unitModalItemText}>{unit.name}</Text>
-                {unit.id === activeUnit?.id && <Ionicons name="checkmark" size={18} color={theme.colors.primary} />}
-              </TouchableOpacity>
-            ))}
-          </View>
-        </TouchableOpacity>
-      </Modal>
 
       <Modal
         visible={isRolePickerVisible}
@@ -258,22 +220,6 @@ const createStyles = (theme: any) => StyleSheet.create({
     borderRadius: 20,
     borderWidth: 2,
     borderColor: 'rgba(255,255,255,0.3)',
-  },
-  unitPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
-    maxWidth: 110,
-  },
-  unitPillText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700',
-    maxWidth: 60,
   },
   unitModalOverlay: {
     flex: 1,

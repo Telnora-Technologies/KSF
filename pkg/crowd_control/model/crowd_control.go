@@ -26,6 +26,9 @@ type ReportAndNotifyRequest struct {
 	NotifyGideon     bool     `json:"notify_gideon"`
 	NotifyAdmin      bool     `json:"notify_admin"`
 	Emergency        bool     `json:"emergency"`
+	// OperationId is the operation the reporter chose when they are rostered
+	// on more than one active operation. Verified server-side.
+	OperationId *uint `json:"operation_id,omitempty"`
 }
 
 // UploadMediaRequest is the body for POST /crowd_control/media. Media is

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Alert, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, Alert, ScrollView, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import {
   useGetMyLeadershipDashboardQuery,
   useEscalateIncidentToQRFMutation,
@@ -168,11 +169,21 @@ const MyLeadershipScreen = () => {
         <View style={styles.emptyState}>
           <Ionicons name="star-outline" size={32} color={theme.colors.textSecondary} />
           <Text style={[styles.emptyText, { color: theme.colors.textSecondary, marginTop: 8 }]}>
-            You aren't the team lead for any role on any operation right now.
+            You aren&apos;t the team lead for any role on any operation right now.
           </Text>
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent} refreshControl={undefined}>
+          {/* CreateShiftScreen already builds its own picker from every team this
+              person leads (see its own useGetMyLeadershipDashboardQuery call), so
+              one button here covers every group above — no per-group link needed. */}
+          <TouchableOpacity
+            style={[styles.scheduleButton, { backgroundColor: theme.colors.primary }]}
+            onPress={() => router.push('/(app)/createShift')}
+          >
+            <Ionicons name="calendar" size={18} color="#FFFFFF" />
+            <Text style={styles.scheduleButtonText}>Schedule a Shift</Text>
+          </TouchableOpacity>
           {groups.map((g) => (
             <GroupCard key={`${g.operation_id}-${g.role}`} group={g} styles={styles} theme={theme} />
           ))}
@@ -185,6 +196,11 @@ const MyLeadershipScreen = () => {
 const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     scrollContent: { paddingHorizontal: 20, paddingBottom: 40 },
+    scheduleButton: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+      borderRadius: 12, paddingVertical: 14, marginTop: 16,
+    },
+    scheduleButtonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
     emptyState: { alignItems: 'center', marginTop: 60, paddingHorizontal: 32 },
     emptyText: { fontSize: 13, textAlign: 'center' },
     card: { borderWidth: 1, borderRadius: 16, padding: 16, marginTop: 16 },

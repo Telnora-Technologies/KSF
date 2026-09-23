@@ -1,3 +1,4 @@
+import { useGetActiveUsersQuery } from '../../../state/hooks/useGetActiveUsersQuery';
 import React, { useState, useMemo } from 'react';
 import {
   View,
@@ -18,7 +19,7 @@ import { router } from 'expo-router';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { User } from '../../../types';
-import { useBatchCreateShiftsMutation, useGetUsersByUnitQuery, useGetUsersQuery, useGetShiftsQuery, useGetBroadcastsQuery, useGetMyLeadershipDashboardQuery } from '../../../state/features/apiSlice';
+import { useBatchCreateShiftsMutation, useGetUsersByUnitQuery, useGetShiftsQuery, useGetBroadcastsQuery, useGetMyLeadershipDashboardQuery } from '../../../state/features/apiSlice';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
@@ -80,7 +81,7 @@ const CreateShiftScreen = () => {
   const isAdmin = user?.roles?.includes('admin');
   const unitId = user?.unit?.id;
 
-  const { data: allUsers = [], isLoading: isLoadingAll } = useGetUsersQuery(undefined, { skip: isUnitHead });
+  const { data: allUsers = [], isLoading: isLoadingAll } = useGetActiveUsersQuery(undefined, { skip: isUnitHead });
   const { data: unitUsers = [], isLoading: isLoadingUnit } = useGetUsersByUnitQuery(unitId as number, { skip: !isUnitHead || !unitId });
   const { data: leadershipGroups = [], isLoading: isLoadingLeadership } = useGetMyLeadershipDashboardQuery(undefined, { skip: isUnitHead || isAdmin });
   const { data: allShifts = [] } = useGetShiftsQuery();

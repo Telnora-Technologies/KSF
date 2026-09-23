@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/gorilla/mux"
 	"github.com/ksf-service/pkg/Broadcast/model"
 	"github.com/ksf-service/pkg/Broadcast/usecase"
 	req "github.com/ksf-service/utils/http"
@@ -14,6 +15,8 @@ import (
 func CreateBroadCast(w http.ResponseWriter, r *http.Request) {
 	Broadcast := model.Broadcast{}
 	req.GetRequestBody(r, &Broadcast)
+	// Keep only what the sender may choose (no id, no creator, no recipient ids).
+	Broadcast = usecase.NewBroadcastFromRequest(Broadcast)
 	user := req.GetLoggedInUser(r)
 	if !usecase.CanCreateBroadcast(user) {
 		// Field-response roles (crowd control, access control, etc.) can't
@@ -21,14 +24,28 @@ func CreateBroadCast(w http.ResponseWriter, r *http.Request) {
 		// alarm" / "notify command" path — Force Alert and incident-report
 		// escalation checkboxes were both getting a blanket 403 here before,
 		// since CanCreateBroadcast only recognizes Admin/Gideon/Unit Head.
-		if !usecase.IsFieldResponseRole(user) {
-			req.SendSuccessResponse(w, false, nil, "only admin, gideon, unit head, or a field-response role can send broadcasts", http.StatusForbidden)
+		// Monitoring/M&E gets the same narrow "notify command" shape (its
+		// "Send to Admin" button) but never the wider emergency-to-everyone
+		// one — M&E holds no roster team for that to reach.
+		switch {
+		case usecase.IsFieldResponseRole(user):
+			if err := usecase.ValidateFieldAlert(Broadcast); err != nil {
+				req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
+				return
+			}
+		case usecase.CallerHasMonitoringRole(user):
+			if err := usecase.ValidateMonitoringNotify(Broadcast); err != nil {
+				req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
+				return
+			}
+		default:
+			req.SendSuccessResponse(w, false, nil, "only admin, gideon, unit head, a field-response role, or monitoring/evaluation (notify only) can send broadcasts", http.StatusForbidden)
 			return
 		}
-		if err := usecase.ValidateFieldAlert(Broadcast); err != nil {
-			req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
-			return
-		}
+	}
+	if err := usecase.ValidateUserComposedBroadcast(Broadcast, user); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
+		return
 	}
 	err := Broadcast.Validate()
 	if err != nil {
@@ -65,6 +82,37 @@ func CreateBroadCast(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.SendSuccessResponse(w, true, bd, "Broadcast created and notifications recorded", 201)
+}
+
+// GetBroadcastReceiptsHandler handles GET /broadcast/{id}/receipts — who a
+// broadcast reached and who has read it so far.
+func GetBroadcastReceiptsHandler(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(mux.Vars(r)["id"])
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid broadcast id", http.StatusBadRequest)
+		return
+	}
+	receipts, err := usecase.GetBroadcastReceipts(uint(id), req.GetLoggedInUser(r))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
+		return
+	}
+	req.SendSuccessResponse(w, true, receipts, "Receipts retrieved", http.StatusOK)
+}
+
+// RecallBroadcastHandler handles DELETE /broadcast/{id} — pulls back a
+// broadcast nobody has read yet.
+func RecallBroadcastHandler(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(mux.Vars(r)["id"])
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid broadcast id", http.StatusBadRequest)
+		return
+	}
+	if err := usecase.RecallBroadcast(uint(id), req.GetLoggedInUser(r)); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
+		return
+	}
+	req.SendSuccessResponse(w, true, nil, "Broadcast recalled", http.StatusOK)
 }
 
 func GetUserBroadCasts(w http.ResponseWriter, r *http.Request) {

@@ -12,8 +12,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../../src/state/store';
 import { useGetBlacklistQuery, useRemoveFromBlacklistMutation } from '../../../src/state/features/apiSlice';
 import { useAppTheme } from '../../../src/theme/useAppTheme';
+import { canManageBlacklist } from '../../../src/utils/rolePermissions';
 
 const typeIcons: Record<string, string> = {
   person: 'person-circle',
@@ -33,6 +36,7 @@ const BlacklistCard = ({
   item,
   theme,
   styles,
+  canManage,
   onEdit,
   onDelete,
   onView,
@@ -40,6 +44,7 @@ const BlacklistCard = ({
   item: any;
   theme: any;
   styles: any;
+  canManage: boolean;
   onEdit: () => void;
   onDelete: () => void;
   onView: () => void;
@@ -92,15 +97,19 @@ const BlacklistCard = ({
       </View>
 
       <View style={styles.cardActions}>
-        <TouchableOpacity style={styles.actionBtn} onPress={onEdit}>
-          <Ionicons name="create-outline" size={18} color={theme.colors.primary} />
-          <Text style={[styles.actionText, { color: theme.colors.primary }]}>Edit</Text>
-        </TouchableOpacity>
-        <View style={styles.actionDivider} />
-        <TouchableOpacity style={styles.actionBtn} onPress={onDelete}>
-          <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
-          <Text style={[styles.actionText, { color: theme.colors.error }]}>Delete</Text>
-        </TouchableOpacity>
+        {canManage && (
+          <>
+            <TouchableOpacity style={styles.actionBtn} onPress={onEdit}>
+              <Ionicons name="create-outline" size={18} color={theme.colors.primary} />
+              <Text style={[styles.actionText, { color: theme.colors.primary }]}>Edit</Text>
+            </TouchableOpacity>
+            <View style={styles.actionDivider} />
+            <TouchableOpacity style={styles.actionBtn} onPress={onDelete}>
+              <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
+              <Text style={[styles.actionText, { color: theme.colors.error }]}>Delete</Text>
+            </TouchableOpacity>
+          </>
+        )}
         <View style={styles.spacer} />
         <TouchableOpacity onPress={onView}>
           <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
@@ -113,6 +122,8 @@ const BlacklistCard = ({
 const BlacklistItemsScreen = () => {
     const theme = useAppTheme();
     const styles = createStyles(theme);
+    // Everyone may SEE the blacklist; only Admin and M&E may add, edit or remove.
+    const canManage = canManageBlacklist(useSelector((state: RootState) => state.auth.user?.roles));
     const { data: blacklistData, isLoading } = useGetBlacklistQuery();
     const [removeFromBlacklist] = useRemoveFromBlacklistMutation();
     const [searchText, setSearchText] = useState('');
@@ -170,9 +181,13 @@ const BlacklistItemsScreen = () => {
                     <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>Blacklist</Text>
-                <TouchableOpacity onPress={() => router.push('/(app)/blacklist/add' as any)} style={styles.headerAddBtn}>
-                    <Ionicons name="add" size={24} color={theme.colors.primary} />
-                </TouchableOpacity>
+                {canManage ? (
+                    <TouchableOpacity onPress={() => router.push('/(app)/blacklist/add' as any)} style={styles.headerAddBtn}>
+                        <Ionicons name="add" size={24} color={theme.colors.primary} />
+                    </TouchableOpacity>
+                ) : (
+                    <View style={styles.headerAddBtn} />
+                )}
             </View>
 
             <ScrollView contentContainerStyle={styles.container}>
@@ -212,7 +227,7 @@ const BlacklistItemsScreen = () => {
                         <Ionicons name="shield-checkmark-outline" size={56} color={theme.colors.textSecondary} />
                         <Text style={styles.emptyTitle}>No entries found</Text>
                         <Text style={styles.emptyText}>
-                            {searchText ? 'Try a different search term' : 'Tap + to add someone to the blacklist'}
+                            {searchText ? 'Try a different search term' : (canManage ? 'Tap + to add someone to the blacklist' : 'Nobody has been added to the blacklist yet')}
                         </Text>
                     </View>
                 ) : (
@@ -222,6 +237,7 @@ const BlacklistItemsScreen = () => {
                             item={item}
                             theme={theme}
                             styles={styles}
+                            canManage={canManage}
                             onView={() => router.push(`/(app)/blacklist/details?id=${item.id}` as any)}
                             onEdit={() => router.push(`/(app)/blacklist/edit?id=${item.id}` as any)}
                             onDelete={() => handleRemove(item.id, item.name || 'Unknown')}

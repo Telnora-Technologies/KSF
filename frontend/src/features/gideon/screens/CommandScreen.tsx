@@ -131,6 +131,34 @@ const GideonCommandScreen = () => {
           subtitle="View VIPs, presence, and visit history (read-only)"
           href="/(app)/badgePass"
         />
+        <ActionRow
+          icon="calendar"
+          iconColor="#10B981"
+          title="Shift Schedule"
+          subtitle="View who's on duty (read-only)"
+          href="/(app)/shiftScheduler"
+        />
+        <ActionRow
+          icon="map"
+          iconColor="#8B5CF6"
+          title="Central Map"
+          subtitle="Live operations map"
+          href="/(app)/centralMap"
+        />
+        <ActionRow
+          icon="document-text"
+          iconColor="#EF4444"
+          title="Reports"
+          subtitle="Incident management"
+          href="/(app)/reports"
+        />
+        <ActionRow
+          icon="notifications"
+          iconColor="#F59E0B"
+          title="Alerts"
+          subtitle="System alerts & notices"
+          href="/(app)/alerts"
+        />
       </DashboardSection>
 
       <DashboardSection title="Live Operations Map">

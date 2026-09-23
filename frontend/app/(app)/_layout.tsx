@@ -1,25 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ActivityIndicator, TouchableOpacity, Modal, ScrollView, StyleSheet, Animated, Dimensions, Pressable, Text, AppState, AppStateStatus, Alert } from 'react-native';
+import { View, ActivityIndicator, TouchableOpacity, Modal, ScrollView, StyleSheet, Animated, Dimensions, Pressable, Text, AppState, AppStateStatus } from 'react-native';
 import { Tabs, router, Redirect, usePathname } from 'expo-router';
 import { useSelector, useDispatch } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RootState } from '../../src/state/store';
 import { useAppTheme } from '../../src/theme/useAppTheme';
-import { logout, setSelectedRole, rolesRefreshed } from '../../src/state/features/authSlice';
+import { setSelectedRole } from '../../src/state/features/authSlice';
 import { roleDetails } from '../../src/features/auth/screens/RoleSelectorScreen';
 import * as Location from 'expo-location';
-import { useUpdateUserLocationMutation, useGetLockdownStatusQuery, useGetChatConversationsQuery, useGetUnitsQuery, useLogoutUserMutation } from '../../src/state/features/apiSlice';
+import { useUpdateUserLocationMutation, useGetChatConversationsQuery, useGetUnitsQuery, useGetMyLeadershipDashboardQuery } from '../../src/state/features/apiSlice';
 import { canAccessScreen, getFunctionalScreensForUnitTypes } from '../../src/utils/rolePermissions';
 import { UserRole } from '../../src/types';
-import LockdownBlockScreen from '../../src/features/shared/components/LockdownBlockScreen';
-import { usePinLock } from '../../hooks/usePinLock';
-import { clearAuthToken, apiClient } from '../../src/api';
+import OperationChoiceHost from '../../src/features/shared/components/OperationChoiceHost';
+import { signOut } from '../../src/utils/signOut';
+import { entryRoute, ROUTE_DASHBOARD } from '../../src/utils/entryRoute';
+import NotificationScreen from '../../src/features/shared/notifications/NotificationScreen';
+import ChatScreen from '../../src/features/shared/chat/ChatScreen';
+
+// A person with no active role right now (roster roles come and go with
+// operations) still has notifications addressed to them personally — including
+// the one telling them a role arrived — and chat, whose own scoping (see the
+// server's chatDirectoryUserIds) already shows them nobody until they have a
+// team, so there is nobody unwanted to reach. These are the only two routes
+// let through the role gate below without one.
+const NO_ROLE_ALLOWED_ROUTES = new Set(['notifications', 'chat']);
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const DRAWER_WIDTH = SCREEN_WIDTH * 0.75;
 
-const LOCKDOWN_POLLING_INTERVAL = 10000;
 
 const getDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
   const R = 6371e3;
@@ -76,31 +85,18 @@ export default function AppLayout() {
   const { user, isAuthenticated, selectedRole } = useSelector((state: RootState) => state.auth);
   const dispatch = useDispatch();
   const [updateUserLocation] = useUpdateUserLocationMutation();
-  const [logoutUser] = useLogoutUserMutation();
-  const [isLockdown, setIsLockdown] = useState(false);
-  const [isLoadingLockdown, setIsLoadingLockdown] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isRolePickerVisible, setIsRolePickerVisible] = useState(false);
   const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const overlayAnim = useRef(new Animated.Value(0)).current;
 
   const handleLogout = React.useCallback(async () => {
-    // Invalidate the token server-side (Redis allow-list) before clearing it
-    // locally — best-effort: local logout must still proceed even if this
-    // request fails (e.g. the token already expired or there's no network).
-    // Must be awaited: clearAuthToken() wipes the cached/SecureStore token
-    // this request needs to authenticate itself; firing them concurrently
-    // can send the logout request with no Authorization header.
-    await logoutUser().catch(() => {});
-    dispatch(logout());
-    await clearAuthToken();
+    // The shared sign-out: cancels the pass on the server (waiting at most 3 seconds),
+    // then clears the phone.
+    await signOut();
     router.replace('/(auth)/login');
-  }, [dispatch, logoutUser]);
+  }, []);
 
-  const { data: lockdownData } = useGetLockdownStatusQuery(undefined, {
-    pollingInterval: isAuthenticated ? LOCKDOWN_POLLING_INTERVAL : 0,
-    skip: !isAuthenticated,
-  });
   const { data: chatConversations = [] } = useGetChatConversationsQuery(undefined, {
     pollingInterval: isAuthenticated ? 15000 : 0,
     skip: !isAuthenticated,
@@ -122,55 +118,30 @@ export default function AppLayout() {
     [headedUnitTypes]
   );
 
+  // A real per-operation Team Lead (a roster row with is_lead=true — not a
+  // permanent role of its own, so it can never appear in rolePermissions.ts)
+  // is who the shift-scheduling screens' own picker logic already scopes
+  // correctly to ("everyone I currently lead"), and the backend already
+  // authorizes via IsUserMemberOfGroupsLedBy — but the role-only screen gate
+  // below had no way to recognize them at all, blocking every real team
+  // lead who isn't ALSO a permanent admin/gideon/unit_head. An empty result
+  // here just means "not currently leading anyone" — same non-blocking
+  // fallback used elsewhere in this file.
+  const { data: myLeadershipGroups = [] } = useGetMyLeadershipDashboardQuery(undefined, { skip: !isAuthenticated });
+  const teamLeadFunctionalScreens = React.useMemo(
+    () => (myLeadershipGroups.length > 0 ? ['shiftScheduler', 'createShift'] : []),
+    [myLeadershipGroups]
+  );
+  const roleExtraScreens = React.useMemo(
+    () => [...unitHeadFunctionalScreens, ...teamLeadFunctionalScreens],
+    [unitHeadFunctionalScreens, teamLeadFunctionalScreens]
+  );
+
   const lastLocationRef = useRef<{ latitude: number; longitude: number; address: string } | null>(null);
 
-  useEffect(() => {
-    if (lockdownData !== undefined) {
-      const lockdownStatus = lockdownData.lockdown || false;
-      setIsLockdown(lockdownStatus);
-      
-      setIsLoadingLockdown(false);
-    }
-  }, [lockdownData]);
 
-  usePinLock();
-
-  // Keep the role list fresh. The server re-reads roles on every request, but
-  // the app only received them at login — so someone added to (or removed from)
-  // an operation's roster kept a stale dashboard until they logged out and in.
-  // Re-check when the app returns to the foreground and once a minute.
-  const currentRolesRef = useRef<string[]>([]);
-  currentRolesRef.current = user?.roles || [];
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    let cancelled = false;
-    const refreshRoles = async () => {
-      try {
-        const res = await apiClient.get('/user');
-        const raw = res.data?.data || res.data;
-        if (cancelled || !raw || !Array.isArray(raw.roles)) return;
-        const next: UserRole[] = raw.roles
-          .map((r: any) => r.role?.name?.toLowerCase().replace(/\s+/g, '_'))
-          .filter(Boolean);
-        const current = currentRolesRef.current;
-        const same = next.length === current.length && next.every((r) => current.includes(r));
-        if (same) return;
-        dispatch(rolesRefreshed(next));
-        Alert.alert('Your access changed', 'Your role was updated. Your screens have been refreshed.');
-      } catch {
-        // Offline or a transient error — try again on the next tick.
-      }
-    };
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refreshRoles();
-    });
-    const interval = setInterval(refreshRoles, 60000);
-    return () => {
-      cancelled = true;
-      subscription.remove();
-      clearInterval(interval);
-    };
-  }, [isAuthenticated, dispatch]);
+  // The role list is kept fresh by RoleRefreshProvider (root layout), which also runs on
+  // the no-role screen outside this layout.
 
   useEffect(() => {
     let locationInterval: any;
@@ -231,13 +202,15 @@ export default function AppLayout() {
     };
   }, [isAuthenticated, updateUserLocation]);
 
+  // Send the person to the step they still owe (sign-in, a forced new password, a role) —
+  // except the two routes a role-less person is allowed to sit on (see NO_ROLE_ALLOWED_ROUTES).
+  const mustChangePassword = !!user?.must_change_password;
   useEffect(() => {
-    if (!isAuthenticated) {
-      router.replace('/(auth)/login');
-    } else if (isAuthenticated && !selectedRole) {
-      router.replace('/(auth)/roleSelector');
-    }
-  }, [isAuthenticated, selectedRole]);
+    const target = entryRoute({ isAuthenticated, mustChangePassword, selectedRole });
+    const currentScreen = (pathname || '').replace('/(app)/', '').replace(/^\//, '');
+    const exemptNoRole = !selectedRole && NO_ROLE_ALLOWED_ROUTES.has(currentScreen);
+    if (target !== ROUTE_DASHBOARD && !exemptNoRole) router.replace(target as any);
+  }, [isAuthenticated, mustChangePassword, selectedRole, pathname]);
 
   // --- Session Timeout Logic (5 Minutes Background/Close) ---
   useEffect(() => {
@@ -337,23 +310,36 @@ export default function AppLayout() {
     };
     let screenName = screenAliases[rawScreenName] || rawScreenName;
 
-    if (rawScreenName === 'transportRouteDetail' && !canAccessScreen(selectedRole as UserRole, screenName, unitHeadFunctionalScreens)) {
+    if (rawScreenName === 'transportRouteDetail' && !canAccessScreen(selectedRole as UserRole, screenName, roleExtraScreens)) {
       if (selectedRole === 'transport_coordinator') screenName = 'transportCoordinator';
       if (selectedRole === 'transport_lead') screenName = 'transportRoutesManagement';
     }
 
-    if (rawScreenName === 'transportVehicleAssignment' && !canAccessScreen(selectedRole as UserRole, screenName, unitHeadFunctionalScreens)) {
+    if (rawScreenName === 'transportVehicleAssignment' && !canAccessScreen(selectedRole as UserRole, screenName, roleExtraScreens)) {
       if (selectedRole === 'transport_lead') screenName = 'transportRoutesManagement';
     }
     // Allow dashboard and settings for all roles
     if (!screenName || screenName === 'dashboard' || screenName === 'settings') return;
-    if (!canAccessScreen(selectedRole as UserRole, screenName, unitHeadFunctionalScreens)) {
+    if (!canAccessScreen(selectedRole as UserRole, screenName, roleExtraScreens)) {
       console.warn(`[RouteGuard] Role "${selectedRole}" cannot access "${screenName}". Redirecting.`);
       router.replace('/(app)/dashboard');
     }
-  }, [pathname, selectedRole, unitHeadFunctionalScreens]);
+  }, [pathname, selectedRole, roleExtraScreens]);
 
-  if (!isAuthenticated || !selectedRole || isLoadingLockdown) {
+  if (!isAuthenticated || mustChangePassword) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: appTheme.colors.background }}>
+        <ActivityIndicator color={appTheme.colors.primary} />
+      </View>
+    );
+  }
+
+  if (!selectedRole) {
+    const currentScreen = (pathname || '').replace('/(app)/', '').replace(/^\//, '');
+    // The real screen, not the tabbed/drawer chrome (which needs a role to know
+    // what to show) — each already has its own back button.
+    if (currentScreen === 'notifications') return <NotificationScreen />;
+    if (currentScreen === 'chat') return <ChatScreen />;
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: appTheme.colors.background }}>
         <ActivityIndicator color={appTheme.colors.primary} />
@@ -362,13 +348,6 @@ export default function AppLayout() {
   }
 
   const userRoles = user?.roles || [];
-  const hasElevatedRole = userRoles.some((role: string) => 
-    role === 'admin' || role === 'gideon'
-  );
-
-  if (isLockdown && !hasElevatedRole) {
-    return <LockdownBlockScreen />;
-  }
 
   const getIcon = (name: keyof typeof Ionicons.glyphMap) => {
     const IconComponent = ({ color, size }: { color: string; size: number }) => (
@@ -422,7 +401,6 @@ export default function AppLayout() {
     createShift: { title: 'Create Shift', icon: 'time-outline' },
     transportCoordinator: { title: 'Coordinator', icon: 'person-outline' },
     transportRouteDetail: { title: 'Routes', icon: 'car-outline' },
-    transportDispatcher: { title: 'Dispatcher', icon: 'car-sport-outline' },
     transportUpdateReport: { title: 'Update Report', icon: 'analytics-outline' },
     transportRoutes: { title: 'Routes', icon: 'car-outline' },
     transportRoutesManagement: { title: 'Routes', icon: 'car-outline' },
@@ -437,11 +415,7 @@ export default function AppLayout() {
     transportShiftRoster: { title: 'Shifts', icon: 'calendar-outline' },
     manageZones: { title: 'Operational Zones', icon: 'map-outline' },
     emergencyPush: { title: 'Emergency Alerts', icon: 'alert-circle-outline' },
-    unitHeadAssignment: { title: 'Unit Head Assignment', icon: 'person-add-outline' },
-    lockdown: { title: 'Lockdown', icon: 'lock-closed-outline' },
-    unitPerformance: { title: 'Performance', icon: 'analytics-outline' },
     sendOperationReport: { title: 'Send Operation Report', icon: 'document-attach-outline' },
-    dailySummary: { title: 'Daily Summary', icon: 'document-text-outline' },
     alerts: { title: 'Alerts', icon: 'alert-circle-outline' },
     sops: { title: 'SOPs', icon: 'book-outline' },
     'blacklist/index': { title: 'Blacklist', icon: 'close-circle-outline' },
@@ -457,7 +431,6 @@ export default function AppLayout() {
     'lost_and_found/[id]': { title: 'Lost & Found Details', icon: 'information-circle-outline' },
     gps_checkin: { title: 'GPS Check-In', icon: 'navigate-outline' },
     trainingCenter: { title: 'Training Center', icon: 'school-outline' },
-    addSubUnit: { title: 'Add Sub-Unit', icon: 'add-circle-outline' },
     qrfIncidentDetail: { title: 'Incident Detail', icon: 'document-text-outline' },
     qrfIncidentHistory: { title: 'QRF History', icon: 'time-outline' },
     vipVehicles: { title: 'VIP Vehicles', icon: 'star-outline' },
@@ -469,10 +442,10 @@ export default function AppLayout() {
       users: { title: 'Users', icon: 'people' },
       operations: { title: 'Operations', icon: 'server' },
       tracking: { title: 'Tracking', icon: 'navigate' },
-      manageZones: { title: 'Operational Zones', icon: 'map-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
-      addSubUnit: { title: 'Add Sub-Unit', icon: 'add-circle-outline' },
       trainingCenter: { title: 'Training Center', icon: 'school-outline' },
+      settings: { title: 'Settings', icon: 'settings-outline' },
+      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
     },
     gideon: {
       dashboard: { title: 'Command', icon: 'grid-outline' },
@@ -480,6 +453,7 @@ export default function AppLayout() {
       broadcast: { title: 'Broadcast', icon: 'megaphone-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
       settings: { title: 'Settings', icon: 'settings-outline' },
+      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
     },
     unit_head: {
       dashboard: { title: 'Dashboard', icon: 'home-outline' },
@@ -488,6 +462,7 @@ export default function AppLayout() {
       reports: { title: 'Reports', icon: 'bar-chart-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
       settings: { title: 'Settings', icon: 'settings-outline' },
+      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
     },
     team_member: {
       dashboard: { title: 'Home', icon: 'home-outline' },
@@ -495,6 +470,8 @@ export default function AppLayout() {
       reports: { title: 'Report', icon: 'document-text' },
       tracking: { title: 'Check', icon: 'checkmark-circle-outline' },
       map: { title: 'SOS', icon: 'alert-circle-outline' },
+      settings: { title: 'Settings', icon: 'settings-outline' },
+      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
     },
     monitoring_evaluation: {
       dashboard: { title: 'Dashboard', icon: 'grid-outline' },
@@ -503,6 +480,7 @@ export default function AppLayout() {
       'rule_engine/': { title: 'Triggers', icon: 'flash-outline' },
       'compliance/': { title: 'Compliance', icon: 'shield-checkmark-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
+      settings: { title: 'Settings', icon: 'settings-outline' },
     },
     surveillance: {
       dashboard: { title: 'Surveillance', icon: 'videocam' },
@@ -510,6 +488,7 @@ export default function AppLayout() {
       incidentHistory: { title: 'History', icon: 'time-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
       settings: { title: 'Settings', icon: 'settings-outline' },
+      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
     },
     traffic_unit: {
       dashboard: { title: 'Dashboard', icon: 'speedometer-outline' },
@@ -518,6 +497,7 @@ export default function AppLayout() {
       reports: { title: 'Reports', icon: 'clipboard-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
       settings: { title: 'Settings', icon: 'settings-outline' },
+      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
     },
     crowd_control: {
       dashboard: { title: 'Dashboard', icon: 'grid-outline' },
@@ -525,6 +505,8 @@ export default function AppLayout() {
       incidentHistory: { title: 'Incidents', icon: 'list-outline' },
       map: { title: 'Map', icon: 'map-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
+      settings: { title: 'Settings', icon: 'settings-outline' },
+      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
     },
     access_control: {
       dashboard: { title: 'Dashboard', icon: 'grid-outline' },
@@ -533,6 +515,8 @@ export default function AppLayout() {
       reports: { title: 'Report', icon: 'eye-outline' },
       incidentHistory: { title: 'History', icon: 'time-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
+      settings: { title: 'Settings', icon: 'settings-outline' },
+      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
     },
     quick_response: {
       dashboard: { title: 'Dashboard', icon: 'speedometer-outline' },
@@ -540,13 +524,14 @@ export default function AppLayout() {
       incidentHistory: { title: 'Incidents', icon: 'list-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
       settings: { title: 'Settings', icon: 'settings-outline' },
+      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
     },
     transport_coordinator: {
       dashboard: { title: 'Dashboard', icon: 'home-outline' },
       transportCoordinator: { title: 'Routes', icon: 'map-outline' },
-      transportFleet: { title: 'Fleet', icon: 'car-sport-outline' },
-      transportAlertsTasks: { title: 'Alerts', icon: 'stats-chart-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
+      settings: { title: 'Settings', icon: 'settings-outline' },
+      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
     },
     transport_dispatcher: {
       dashboard: { title: 'Overview', icon: 'home-outline' },
@@ -554,6 +539,8 @@ export default function AppLayout() {
       transportFleet: { title: 'Fleet', icon: 'car-sport-outline' },
       transportAlertsTasks: { title: 'Alerts', icon: 'stats-chart-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
+      settings: { title: 'Settings', icon: 'settings-outline' },
+      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
     },
     transport_lead: {
       dashboard: { title: 'Overview', icon: 'home-outline' },
@@ -561,11 +548,14 @@ export default function AppLayout() {
       transportFleet: { title: 'Fleet', icon: 'car-sport-outline' },
       transportAlertsTasks: { title: 'Alerts', icon: 'stats-chart-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
+      settings: { title: 'Settings', icon: 'settings-outline' },
+      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
     },
     transport_conductor: {
       dashboard: { title: 'My Vehicle', icon: 'home-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
       settings: { title: 'Settings', icon: 'settings-outline' },
+      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
     }
   };
 
@@ -758,6 +748,8 @@ export default function AppLayout() {
           </View>
         </Pressable>
       </Modal>
+
+      <OperationChoiceHost />
 
       <Tabs screenOptions={screenOptions}>
         {renderTabs()}

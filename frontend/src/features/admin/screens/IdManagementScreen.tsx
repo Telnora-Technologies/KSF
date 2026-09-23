@@ -48,7 +48,7 @@ const SlotRow = ({ slot, styles, onRevoke, onHistory }: { slot: WorkforceIdSlot;
             <View style={styles.slotInfo}>
                 <Text style={styles.slotLabel}>{slot.label}</Text>
                 <Text style={styles.slotSub}>
-                    {slot.status === 'ACTIVE' && slot.current_holder_id ? `Held by workforce #${slot.current_holder_id}` : null}
+                    {slot.status === 'ACTIVE' && slot.current_holder_id ? `Held by ${slot.holder_name || `workforce #${slot.current_holder_id}`}` : null}
                     {slot.status === 'REVOKED' && slot.available_at ? `Eligible for reuse ${new Date(slot.available_at).toLocaleString()}` : null}
                     {slot.status === 'AVAILABLE' ? 'Ready to assign' : null}
                 </Text>
@@ -172,7 +172,7 @@ const IdManagementScreen = () => {
                         <ScrollView style={{ maxHeight: 320 }}>
                             {history.length === 0 ? <Text style={styles.helperText}>No assignments yet.</Text> : history.map(h => (
                                 <View key={h.id} style={styles.historyRow}>
-                                    <Text style={styles.historyMain}>User #{h.user_id}</Text>
+                                    <Text style={styles.historyMain}>{h.person_name || `Person #${h.workforce_id}`}</Text>
                                     <Text style={styles.historySub}>Assigned {new Date(h.assigned_at).toLocaleString()}</Text>
                                     {h.revoked_at ? (
                                         <Text style={styles.historySub}>Revoked {new Date(h.revoked_at).toLocaleString()} — {h.revocation_reason}</Text>

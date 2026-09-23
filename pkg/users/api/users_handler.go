@@ -2,12 +2,15 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
 	"github.com/gorilla/mux"
+	bulkjobModel "github.com/ksf-service/pkg/bulkjob/model"
 	bulkjobUsecase "github.com/ksf-service/pkg/bulkjob/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/pkg/users/usecase"
 	req "github.com/ksf-service/utils/http"
 	"github.com/ksf-service/utils/token"
@@ -112,11 +115,17 @@ func AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 		user.Email = &request.Email
 	}
 	user.Rank = request.Rank
+	// The Admin chose this password, so the person must replace it with their
+	// own the first time they sign in.
+	user.MustChangePassword = true
 	user, err = usecase.RegisterUser(user, request.Roles)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
+	admin := req.GetLoggedInUser(r)
+	userrepo.UpdateAuditLogAbout(admin, user.ID, "create_user",
+		fmt.Sprintf("%s created the account of %s", admin.AuditName(), user.AuditName()))
 	req.SendSuccessResponse(w, true, user, "User created successfully", http.StatusCreated)
 }
 
@@ -160,7 +169,13 @@ func GetBulkImportJobStatus(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "job not found", http.StatusNotFound)
 		return
 	}
-	req.SendSuccessResponse(w, true, bulkjobUsecase.ToResponse(job), "job status retrieved", http.StatusOK)
+	response := bulkjobUsecase.ToResponse(job)
+	req.SendSuccessResponse(w, true, response, "job status retrieved", http.StatusOK)
+	// The one-time passwords have now been handed over: erase them from the
+	// database so they are not kept in readable form.
+	if job.Status == bulkjobModel.StatusCompleted {
+		bulkjobUsecase.ScrubTempPasswords(job.ID)
+	}
 }
 
 func Login(w http.ResponseWriter, r *http.Request) {
@@ -179,6 +194,13 @@ func Login(w http.ResponseWriter, r *http.Request) {
 
 	users, jwt, err := usecase.LoginUser(users)
 	if err != nil {
+		// A locked username is 429 (with a Retry-After header), not a plain 400,
+		// so the phone can tell "try again later" from "wrong password".
+		if wait, locked := usecase.LoginRetryAfter(err); locked {
+			w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())))
+			req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusTooManyRequests)
+			return
+		}
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -208,6 +230,8 @@ func AddOrUpdateUserLocation(w http.ResponseWriter, r *http.Request) {
 	user := req.GetLoggedInUser(r)
 	address := userModel.CurrentLocation{}
 	req.GetRequestBody(r, &address)
+	// Keep only the reported position (no id: that would overwrite another record).
+	address = usecase.NewLocationFromRequest(address)
 	err := address.ValidateUpdateLocation()
 	if err != nil {
 		req.SendErrorResponse(w, err.Error(), http.StatusBadRequest)
@@ -377,6 +401,33 @@ func UpdateUserRoleHandler(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, nil, "User roles updated successfully", http.StatusOK)
 }
 
+// ResetUserPasswordHandler lets an Admin set a temporary password for someone
+// who has forgotten theirs. The temporary password is returned once, in this
+// response only.
+func ResetUserPasswordHandler(w http.ResponseWriter, r *http.Request) {
+	userIDStr, err := req.GetRequestParams(r, "user_id")
+	if err != nil {
+		req.SendErrorResponse(w, "Invalid user ID", http.StatusBadRequest)
+		return
+	}
+	userID, err := strconv.ParseUint(userIDStr, 10, 32)
+	if err != nil {
+		req.SendErrorResponse(w, "Invalid user ID format", http.StatusBadRequest)
+		return
+	}
+
+	temp, err := usecase.AdminResetPassword(uint(userID), req.GetLoggedInUser(r))
+	if err != nil {
+		status := http.StatusBadRequest
+		if errors.Is(err, usecase.ErrForbidden) {
+			status = http.StatusForbidden
+		}
+		req.SendErrorResponse(w, err.Error(), status)
+		return
+	}
+	req.SendSuccessResponse(w, true, map[string]string{"temp_password": temp}, "Password reset. Give the temporary password to the person; it is shown only once.", http.StatusOK)
+}
+
 func UpdateUserHandler(w http.ResponseWriter, r *http.Request) {
 	// Get user ID from URL parameters
 	userIDStr, err := req.GetRequestParams(r, "user_id")
@@ -407,7 +458,11 @@ func UpdateUserHandler(w http.ResponseWriter, r *http.Request) {
 	// Update user
 	user, err := usecase.UpdateUser(uint(userID), request, admin)
 	if err != nil {
-		req.SendErrorResponse(w, err.Error(), http.StatusInternalServerError)
+		status := http.StatusInternalServerError
+		if errors.Is(err, usecase.ErrForbidden) {
+			status = http.StatusForbidden
+		}
+		req.SendErrorResponse(w, err.Error(), status)
 		return
 	}
 
@@ -434,7 +489,13 @@ func DeleteUserHandler(w http.ResponseWriter, r *http.Request) {
 	// Delete user
 	err = usecase.DeleteUser(uint(userID), admin)
 	if err != nil {
-		req.SendErrorResponse(w, err.Error(), http.StatusInternalServerError)
+		// A refusal (not allowed, or would lock everyone out) is a 403, not a
+		// server crash; the phone shows its message.
+		status := http.StatusInternalServerError
+		if errors.Is(err, usecase.ErrForbidden) {
+			status = http.StatusForbidden
+		}
+		req.SendErrorResponse(w, err.Error(), status)
 		return
 	}
 

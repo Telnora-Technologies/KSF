@@ -9,16 +9,21 @@ import {
   Modal,
   ScrollView,
   RefreshControl,
+  Alert,
+  Image,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { Operation } from '../../../types';
+import { Operation, OperationReport, ResolutionType } from '../../../types';
 import {
   useGetOperationsQuery,
   useSearchOperationsQuery,
   useGetOperationReportsQuery,
+  useAddIncidentNoteMutation,
+  useCloseIncidentMutation,
+  useReassignIncidentMutation,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
@@ -140,6 +145,82 @@ const AdminReportsScreen = () => {
   // display-only relabel scoped to this screen, not a change to the shared
   // field's value.
   const gideonDisplay = (gideon: string) => (gideon === 'Not Assigned' ? 'Unassigned' : gideon);
+
+  // Report detail — opened by tapping a report card inside the operation modal.
+  // Refetch keeps this in step with the list underneath after Add note /
+  // Reassign / Close, without a second round trip: those mutations already
+  // invalidate the Incident/QRFIncident cache tags this same query reads.
+  const [selectedIncident, setSelectedIncident] = useState<OperationReport | null>(null);
+  useEffect(() => {
+    if (selectedIncident && incidentReports) {
+      const fresh = incidentReports.find(r => r.id === selectedIncident.id);
+      // The reference-equality check is what stops this from looping: once
+      // `fresh` is the very object already in state, setState is skipped.
+      if (fresh && fresh !== selectedIncident) setSelectedIncident(fresh);
+    }
+  }, [incidentReports, selectedIncident]);
+
+  const [addIncidentNote, { isLoading: isAddingNote }] = useAddIncidentNoteMutation();
+  const [closeIncident, { isLoading: isClosing }] = useCloseIncidentMutation();
+  const [reassignIncident, { isLoading: isReassigning }] = useReassignIncidentMutation();
+  const [noteText, setNoteText] = useState('');
+  const [showCloseForm, setShowCloseForm] = useState(false);
+  const [resolutionType, setResolutionType] = useState<ResolutionType>('Resolved');
+  const [closeNotes, setCloseNotes] = useState('');
+  const [actionTaken, setActionTaken] = useState('');
+  const [outcome, setOutcome] = useState('');
+
+  const openIncident = (report: OperationReport) => {
+    setSelectedIncident(report);
+    setNoteText('');
+    setShowCloseForm(false);
+    setResolutionType('Resolved');
+    setCloseNotes('');
+    setActionTaken('');
+    setOutcome('');
+  };
+
+  const handleAddNote = async () => {
+    if (!selectedIncident || !noteText.trim()) return;
+    try {
+      await addIncidentNote({ incidentId: selectedIncident.id, note: noteText.trim() }).unwrap();
+      setNoteText('');
+    } catch (error: any) {
+      Alert.alert('Error', error?.data?.message || 'Could not add the note.');
+    }
+  };
+
+  const reassignTargets: { role: string; label: string }[] = [
+    { role: 'qrf', label: 'QRF' },
+    { role: 'access_control', label: 'Access Control' },
+    { role: 'crowd_control', label: 'Crowd Control' },
+    { role: 'surveillance', label: 'Surveillance' },
+    { role: 'traffic', label: 'Traffic' },
+  ];
+  const handleReassign = async (role: string) => {
+    if (!selectedIncident) return;
+    try {
+      await reassignIncident({ incidentId: selectedIncident.id, role }).unwrap();
+      Alert.alert('Sent', `Report sent to the ${reassignTargets.find(t => t.role === role)?.label} queue.`);
+    } catch (error: any) {
+      Alert.alert('Error', error?.data?.message || 'Could not reassign the report.');
+    }
+  };
+
+  const handleCloseReport = async () => {
+    if (!selectedIncident) return;
+    if (!resolutionType) return Alert.alert('Error', 'Choose how it was resolved.');
+    try {
+      await closeIncident({
+        id: selectedIncident.id,
+        payload: { resolution_type: resolutionType, notes: closeNotes, action_taken: actionTaken, outcome },
+      }).unwrap();
+      Alert.alert('Closed', 'The report is closed.');
+      setSelectedIncident(null);
+    } catch (error: any) {
+      Alert.alert('Error', error?.data?.message || 'Could not close the report.');
+    }
+  };
 
   const hasDateFilter = !!fromDate || !!toDate;
   const clearDateFilter = () => { setFromDate(null); setToDate(null); };
@@ -366,7 +447,7 @@ const AdminReportsScreen = () => {
                 {incidentReports && incidentReports.length > 0 && (
                   <DashboardSection title="Incidents">
                     {incidentReports.map(report => (
-                      <View key={report.id} style={s.reportCard}>
+                      <TouchableOpacity key={report.id} style={s.reportCard} activeOpacity={0.8} onPress={() => openIncident(report)}>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                           <Text style={s.opTitle}>{report.type}</Text>
                           {(() => {
@@ -387,15 +468,158 @@ const AdminReportsScreen = () => {
                         <Text style={s.opSub}>
                           {report.creator?.firstname} {report.creator?.lastname} · {new Date(report.created_at).toLocaleString()}
                         </Text>
-                        <Text style={[s.detailValue, { marginTop: 6 }]}>{report.description}</Text>
-                        <Text style={[s.opSub, { marginTop: 6 }]}>Status: {report.status}</Text>
-                      </View>
+                        <Text style={[s.detailValue, { marginTop: 6 }]} numberOfLines={2}>{report.description}</Text>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+                          <Text style={s.opSub}>Status: {report.status}</Text>
+                          <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
+                        </View>
+                      </TouchableOpacity>
                     ))}
                   </DashboardSection>
                 )}
               </>
             )}
           </ScrollView>
+        </View>
+      </Modal>
+
+      {/* Report detail: read the full report and act on it (note, send to a
+          team's queue, close). What the Admin could only see a card of before. */}
+      <Modal visible={!!selectedIncident} animationType="slide">
+        <View style={s.modalWrap}>
+          <View style={s.modalHeader}>
+            <Text style={s.modalTitle} numberOfLines={1}>{selectedIncident?.type}</Text>
+            <TouchableOpacity onPress={() => setSelectedIncident(null)}>
+              <Text style={s.modalClose}>Close</Text>
+            </TouchableOpacity>
+          </View>
+          {selectedIncident && (
+            <ScrollView style={s.modalBody} contentContainerStyle={{ paddingBottom: 40 }}>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                <StatusBadge
+                  label={String(selectedIncident.severity).toUpperCase()}
+                  type={String(selectedIncident.severity) === 'critical' ? 'error' : String(selectedIncident.severity) === 'moderate' ? 'warning' : 'neutral'}
+                />
+                <StatusBadge label={selectedIncident.status} type={selectedIncident.status === 'Closed' ? 'success' : 'info'} />
+              </View>
+
+              <DashboardSection title="Report">
+                <Text style={s.detailLabel}>Filed By</Text>
+                <Text style={s.detailValue}>{selectedIncident.creator?.firstname} {selectedIncident.creator?.lastname}</Text>
+                <Text style={s.detailLabel}>When</Text>
+                <Text style={s.detailValue}>{new Date(selectedIncident.created_at).toLocaleString()}</Text>
+                <Text style={s.detailLabel}>Location</Text>
+                <Text style={s.detailValue}>{selectedIncident.incident_location?.address || 'Not recorded'}</Text>
+                <Text style={s.detailLabel}>Description</Text>
+                <Text style={s.detailValue}>{selectedIncident.description || 'None given'}</Text>
+                {!!selectedIncident.notes && (
+                  <>
+                    <Text style={s.detailLabel}>Notes</Text>
+                    <Text style={s.detailValue}>{selectedIncident.notes}</Text>
+                  </>
+                )}
+                {!!selectedIncident.media_urls && (
+                  <>
+                    <Text style={s.detailLabel}>Evidence</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
+                      {selectedIncident.media_urls.split(',').filter(Boolean).map((url) => (
+                        <Image key={url} source={{ uri: url }} style={s.evidenceThumb} />
+                      ))}
+                    </ScrollView>
+                  </>
+                )}
+              </DashboardSection>
+
+              {selectedIncident.status !== 'Closed' && (
+                <>
+                  <DashboardSection title="Add a Note">
+                    <TextInput
+                      style={[s.searchInput, s.noteInput]}
+                      value={noteText}
+                      onChangeText={setNoteText}
+                      placeholder="Type a note for the record..."
+                      placeholderTextColor={theme.colors.textSecondary}
+                      multiline
+                    />
+                    <TouchableOpacity
+                      style={[s.actionBtn, (!noteText.trim() || isAddingNote) && s.actionBtnDisabled]}
+                      onPress={handleAddNote}
+                      disabled={!noteText.trim() || isAddingNote}
+                    >
+                      {isAddingNote ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.actionBtnText}>Add Note</Text>}
+                    </TouchableOpacity>
+                  </DashboardSection>
+
+                  <DashboardSection title="Send to a Team">
+                    <View style={s.chipRow}>
+                      {reassignTargets.map(t => (
+                        <TouchableOpacity key={t.role} style={s.chip} onPress={() => handleReassign(t.role)} disabled={isReassigning}>
+                          <Text style={s.chipText}>{t.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </DashboardSection>
+
+                  <DashboardSection title="Close This Report">
+                    {!showCloseForm ? (
+                      <TouchableOpacity style={[s.actionBtn, { backgroundColor: theme.colors.error }]} onPress={() => setShowCloseForm(true)}>
+                        <Text style={s.actionBtnText}>Close Report</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <>
+                        <Text style={s.detailLabel}>How Was It Resolved</Text>
+                        <View style={s.chipRow}>
+                          {(['Resolved', 'Transferred', 'False Alarm'] as ResolutionType[]).map(r => (
+                            <TouchableOpacity
+                              key={r}
+                              style={[s.chip, resolutionType === r && s.chipActive]}
+                              onPress={() => setResolutionType(r)}
+                            >
+                              <Text style={[s.chipText, resolutionType === r && s.chipTextActive]}>{r}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                        <Text style={s.detailLabel}>Action Taken</Text>
+                        <TextInput
+                          style={[s.searchInput, s.noteInput]}
+                          value={actionTaken}
+                          onChangeText={setActionTaken}
+                          placeholder="What was done..."
+                          placeholderTextColor={theme.colors.textSecondary}
+                          multiline
+                        />
+                        <Text style={s.detailLabel}>Outcome</Text>
+                        <TextInput
+                          style={[s.searchInput, s.noteInput]}
+                          value={outcome}
+                          onChangeText={setOutcome}
+                          placeholder="What happened..."
+                          placeholderTextColor={theme.colors.textSecondary}
+                          multiline
+                        />
+                        <Text style={s.detailLabel}>Closing Notes</Text>
+                        <TextInput
+                          style={[s.searchInput, s.noteInput]}
+                          value={closeNotes}
+                          onChangeText={setCloseNotes}
+                          placeholder="Anything else for the record..."
+                          placeholderTextColor={theme.colors.textSecondary}
+                          multiline
+                        />
+                        <TouchableOpacity
+                          style={[s.actionBtn, { backgroundColor: theme.colors.error }, isClosing && s.actionBtnDisabled]}
+                          onPress={handleCloseReport}
+                          disabled={isClosing}
+                        >
+                          {isClosing ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.actionBtnText}>Confirm Close</Text>}
+                        </TouchableOpacity>
+                      </>
+                    )}
+                  </DashboardSection>
+                </>
+              )}
+            </ScrollView>
+          )}
         </View>
       </Modal>
     </ScreenContainer>
@@ -488,6 +712,12 @@ const styles = (theme: AppTheme) => StyleSheet.create({
   breakdownValue: { fontSize: 13, fontWeight: '700', color: theme.colors.text },
 
   reportCard: { backgroundColor: theme.colors.card, padding: 14, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: theme.colors.border },
+
+  evidenceThumb: { width: 90, height: 90, borderRadius: 10, marginRight: 8, backgroundColor: theme.colors.border },
+  noteInput: { minHeight: 70, textAlignVertical: 'top', alignItems: 'flex-start', marginTop: 6 },
+  actionBtn: { backgroundColor: theme.colors.primary, borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 12 },
+  actionBtnDisabled: { opacity: 0.5 },
+  actionBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
 });
 
 export default AdminReportsScreen;

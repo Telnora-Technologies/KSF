@@ -17,6 +17,7 @@ import (
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/geo"
+	"github.com/ksf-service/utils/safego"
 )
 
 func CreateTrigger(req model.CreateTriggerRequest, creatorId uint) (model.Trigger, error) {
@@ -94,6 +95,7 @@ func GetTriggerLogs() ([]model.TriggerLog, error) {
 
 // ProcessRules evaluates all active rules against an incident
 func ProcessRules(incident incidentModel.Incident) {
+	defer safego.Recover("rule_engine.ProcessRules")
 	db := database.GetDB()
 	var triggers []model.Trigger
 	if err := db.Where("is_active = ?", true).Find(&triggers).Error; err != nil {
@@ -315,6 +317,8 @@ func fireTrigger(trigger model.Trigger, incidentID *int, userID *uint, details s
 	roleName, ok := escalationTargetRoleNames[trigger.EscalationTarget]
 	if ok {
 		go func() {
+			defer safego.Recover("usecase.fireTrigger")
+
 			// Was looking up user_name = "admin" literally — any deployment
 			// whose seeded admin account isn't named exactly that (renamed,
 			// multiple admins, different seed data) got a zero-value

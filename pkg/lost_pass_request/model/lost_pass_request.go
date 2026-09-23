@@ -6,6 +6,7 @@ import (
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 // LostPassRequest represents a request for a lost VIP pass
@@ -80,5 +81,5 @@ func (p ResolveLostPassRequestPayload) Validate() error {
 // Init initializes the model and runs migrations
 func Init() {
 	db := database.GetDB()
-	db.AutoMigrate(&LostPassRequest{})
+	dbmigrate.Check(db.AutoMigrate(&LostPassRequest{}))
 }

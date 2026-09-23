@@ -5,6 +5,7 @@ import (
 
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 // ActivityType represents the type of badge activity
@@ -38,5 +39,5 @@ type BadgeActivityRequest struct {
 
 // Init migrates BadgeActivity table
 func InitBadgeActivity() {
-	database.GetDB().AutoMigrate(&BadgeActivity{})
+	dbmigrate.Check(database.GetDB().AutoMigrate(&BadgeActivity{}))
 }

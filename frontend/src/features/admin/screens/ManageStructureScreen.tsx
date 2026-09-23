@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   FlatList,
   TextInput,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -17,6 +18,9 @@ import {
   useSearchOrganizationsQuery,
   useSearchDepartmentsQuery,
   useSearchWorkforceQuery,
+  useDeleteOrganizationMutation,
+  useDeleteDepartmentMutation,
+  useDeleteRegionMutation,
 } from '../../../state/features/apiSlice';
 
 const PAGE_SIZE = 20;
@@ -32,6 +36,9 @@ const ManageStructureScreen = () => {
     const theme = useAppTheme();
     const [activeTab, setActiveTab] = useState('Organizations');
     const { data: broadcasts } = useGetBroadcastsQuery();
+    const [deleteOrganization] = useDeleteOrganizationMutation();
+    const [deleteDepartment] = useDeleteDepartmentMutation();
+    const [deleteRegion] = useDeleteRegionMutation();
 
     // Organizations, Departments, and Members are searched and paginated
     // server-side (same pattern as the Admin Users list). Locations stays on
@@ -123,6 +130,33 @@ const ManageStructureScreen = () => {
         else router.push('/(app)/addWorkforce');
     };
 
+    // Mirrors DepartmentMembersScreen.handleDeleteMember's confirm-then-call
+    // shape: the backend blocks (never cascades) a delete that would orphan
+    // dependent rows and returns a clear "cannot delete: N ... still ..."
+    // message, which is surfaced here in the error alert.
+    const handleDelete = (tab: string, item: any) => {
+        const kind = tab === 'Organizations' ? 'organization' : tab === 'Departments' ? 'department' : 'location';
+        const mutation = tab === 'Organizations' ? deleteOrganization : tab === 'Departments' ? deleteDepartment : deleteRegion;
+        Alert.alert(
+            `Delete ${kind}`,
+            `Delete ${item.name || 'this ' + kind}? This cannot be undone.`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            await mutation(item.id).unwrap();
+                        } catch (e: any) {
+                            Alert.alert('Error', e?.data?.message || `Failed to delete this ${kind}.`);
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
     const handleOpenItem = (item: any) => {
         if (activeTab === 'Organizations') {
             // Route file is still named "regionDepartments" (kept to avoid a
@@ -199,18 +233,24 @@ const ManageStructureScreen = () => {
                                 <View style={styles.itemInfo}>
                                     <Text style={[styles.itemTitle, { color: theme.colors.text }]}>{item.name || (item.user ? `${item.user.firstname} ${item.user.lastname}` : 'Unnamed')}</Text>
                                     <Text style={[styles.itemSub, { color: theme.colors.textSecondary }]}>
-                                        {activeTab === 'Locations' ? `${item.type?.replace('_', ' ') || ''} · ${item.expression}` : (item.expression || item.code || item.label || 'Standard force unit')}
+                                        {activeTab === 'Locations' ? `${item.type?.replace('_', ' ') || ''} · ${item.expression}` : activeTab === 'Members' ? `${item.label || ''}${item.phone_number ? ' · ' + item.phone_number : ''}` : (item.expression || item.code || item.label || 'Standard force unit')}
                                     </Text>
                                 </View>
                             </View>
-                            <View style={{ flexDirection: 'row', gap: 10 }}>
+                            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
                                 <TouchableOpacity onPress={() => {
-                                    if (activeTab === 'Locations') router.push({ pathname: '/editRegion', params: { id: String(item.id), title: item.name, subtitle: item.expression } });
-                                    else if (activeTab === 'Departments') router.push({ pathname: '/editDepartment', params: { id: String(item.id), title: item.name, subtitle: item.expression } });
-                                    else if (activeTab === 'Members') router.push({ pathname: '/editWorkforce', params: { id: String(item.id), name: item.user ? `${item.user.firstname} ${item.user.lastname}` : 'Unnamed' } });
+                                    if (activeTab === 'Organizations') router.push({ pathname: '/editOrganization', params: { id: String(item.id), title: item.name, subtitle: item.code, issuedCount: String(item.issued_count || 0) } });
+                                    else if (activeTab === 'Locations') router.push({ pathname: '/editRegion', params: { id: String(item.id), title: item.name, subtitle: item.expression, issuedCount: String(item.issued_count || 0) } });
+                                    else if (activeTab === 'Departments') router.push({ pathname: '/editDepartment', params: { id: String(item.id), title: item.name, subtitle: item.expression, issuedCount: String(item.issued_count || 0) } });
+                                    else if (activeTab === 'Members') router.push({ pathname: '/editWorkforce', params: { id: String(item.id), name: item.name || (item.user ? `${item.user.firstname} ${item.user.lastname}` : ''), age: item.age ? String(item.age) : '', phone: item.phone_number || '', label: item.label || '' } });
                                 }}>
                                     <Ionicons name="create" size={20} color={theme.colors.primary} />
                                 </TouchableOpacity>
+                                {activeTab !== 'Members' && (
+                                    <TouchableOpacity onPress={() => handleDelete(activeTab, item)}>
+                                        <Ionicons name="trash-outline" size={20} color="#EF4444" />
+                                    </TouchableOpacity>
+                                )}
                                 <StatusBadge label={activeTab === 'Members' ? (item.is_active ? 'ACTIVE' : 'IDLE') : 'OPERATIONAL'} type="info" />
                             </View>
                         </TouchableOpacity>

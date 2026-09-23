@@ -80,6 +80,7 @@ const DashboardScreen = () => {
           { icon: "alert-circle", iconColor: "#EF4444", title: "Escalate", subtitle: "Alert QRF", href: "/(app)/emergencyPush" },
           { icon: "list", iconColor: "#8B5CF6", title: "Incident History", subtitle: "View Logs", href: "/(app)/accessControlIncidents" },
           { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+          { icon: "person-add", iconColor: "#F59E0B", title: "Add VIP", subtitle: "New VIP Entry", href: "/(app)/addVip" },
         ]} />
       </DashboardSection>
 

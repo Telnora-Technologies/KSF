@@ -33,12 +33,23 @@ func TestAuthorizePerformanceAccess_AccessControlDenied(t *testing.T) {
 }
 
 // TestAuthorizePerformanceAccess_UnrestrictedRolesAllowed preserves existing
-// intended access for Admin, Gideon, and Monitoring.
+// intended access for Admin and Monitoring.
 func TestAuthorizePerformanceAccess_UnrestrictedRolesAllowed(t *testing.T) {
-	for _, role := range []userModel.Role{userModel.ROLE_ADMIN, userModel.ROLE_GIDEON, userModel.ROLE_MONITORING} {
+	for _, role := range []userModel.Role{userModel.ROLE_ADMIN, userModel.ROLE_MONITORING} {
 		if !usecase.AuthorizePerformanceAccess(actorWithRole(role), 0) {
 			t.Errorf("role %s must retain org-wide performance access", role)
 		}
+	}
+}
+
+// TestAuthorizePerformanceAccess_GideonDenied: Gideon is an operation-only
+// role and has no organisation-wide performance access.
+func TestAuthorizePerformanceAccess_GideonDenied(t *testing.T) {
+	if usecase.AuthorizePerformanceAccess(actorWithRole(userModel.ROLE_GIDEON), 0) {
+		t.Error("Gideon must not have org-wide performance access")
+	}
+	if usecase.AuthorizePerformanceAccess(actorWithRole(userModel.ROLE_GIDEON), 42) {
+		t.Error("Gideon must not have access to an arbitrary unit's performance data")
 	}
 }
 

@@ -1,25 +1,74 @@
 package middleware
 
 import (
+	"net/url"
 	"os"
+	"strings"
 
 	"github.com/rs/cors"
 	"github.com/unrolled/secure"
 )
 
-// Cors middleware enables cors
+// allowedWebOrigins are the only websites (besides local development, see
+// originAllowed) that a browser may call this API from. The phone app is not a
+// browser and is not affected by CORS. Extra sites can be added without a code
+// change with the CORS_ALLOWED_ORIGINS setting (comma separated, full origins
+// such as https://admin.example.org).
+var allowedWebOrigins = []string{
+	"https://koinoniaspecialforces.com",
+	"https://www.koinoniaspecialforces.com",
+}
+
+// isProduction reports whether the server runs as the live service.
+func isProduction() bool {
+	return os.Getenv("ENVIRONMENT") == "production"
+}
+
+// isLocalOrigin is true for a page served from this computer (localhost,
+// 127.0.0.1) on any port, e.g. the web admin during development.
+func isLocalOrigin(origin string) bool {
+	u, err := url.Parse(origin)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return false
+	}
+	host := u.Hostname()
+	return host == "localhost" || host == "127.0.0.1"
+}
+
+// originAllowed decides whether a website may call the API from a browser.
+// "*" is never accepted: only the organisation's own sites, any origin listed in
+// CORS_ALLOWED_ORIGINS, and — outside production only — pages on this computer.
+func originAllowed(origin string) bool {
+	origin = strings.TrimRight(strings.TrimSpace(origin), "/")
+	if origin == "" || origin == "*" {
+		return false
+	}
+	for _, o := range allowedWebOrigins {
+		if strings.EqualFold(origin, o) {
+			return true
+		}
+	}
+	for _, o := range strings.Split(os.Getenv("CORS_ALLOWED_ORIGINS"), ",") {
+		o = strings.TrimRight(strings.TrimSpace(o), "/")
+		if o != "" && o != "*" && strings.EqualFold(origin, o) {
+			return true
+		}
+	}
+	return !isProduction() && isLocalOrigin(origin)
+}
+
+// Cors middleware enables cors. Credentials (cookies) are not allowed: the app
+// signs requests with an Authorization header, so cookies are never needed, and
+// combining them with an open origin list is exactly what this replaces.
 func Cors() *cors.Cors {
 	c := cors.New(cors.Options{
-		AllowedOrigins: []string{
-			"*",
-			"https://koinoniaspecialforces.com",
-			"https://www.koinoniaspecialforces.com",
-		},
-		AllowCredentials: true,
+		AllowOriginFunc: originAllowed,
 		AllowedHeaders: []string{
 			"Content-Type",
 			"Authorization",
 		},
+		// Lets a browser app read the fresh sign-in pass the server sends back.
+		ExposedHeaders: []string{SessionHeader},
 		AllowedMethods: []string{
 			"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH",
 		},

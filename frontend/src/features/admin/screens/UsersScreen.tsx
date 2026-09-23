@@ -11,27 +11,19 @@ import {
   Modal,
   Button,
   RefreshControl,
-  FlatList,
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { User, Role, Unit, SubUnit } from '../../../types';
+import { User, Role } from '../../../types';
 import {
   useGetUsersQuery,
   useSearchUsersQuery,
   useGetRolesQuery,
-  useGetUnitsQuery,
-  useGetSubUnitsQuery,
   useDeleteUserMutation,
+  useResetUserPasswordMutation,
   useUpdateUserMutation,
-  useAssignUnitsToUserMutation,
-  useAssignSubUnitsToUserMutation,
-  useRemoveUserFromUnitMutation,
-  useRemoveUserFromSubUnitMutation,
-  useGetUsersByUnitQuery,
-  useGetUsersBySubUnitQuery
 } from '../../../state/features/apiSlice';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
@@ -42,59 +34,8 @@ import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatusBadge } from '../../shared/components/StatusBadge';
-
-const ThemeDropdown = ({ items, selectedValue, onValueChange, placeholder, theme, disabled }: {
-  items: { label: string; value: any }[];
-  selectedValue: any;
-  onValueChange: (v: any) => void;
-  placeholder: string;
-  theme: any;
-  disabled?: boolean;
-}) => {
-  const [open, setOpen] = useState(false);
-  const selectedLabel = items.find(i => i.value === selectedValue)?.label || placeholder;
-  return (
-    <>
-      <TouchableOpacity
-        style={[styles.dropdownTrigger, {
-          backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6',
-          borderColor: theme.colors.border,
-          opacity: disabled ? 0.5 : 1,
-        }]}
-        onPress={() => !disabled && setOpen(true)}
-        activeOpacity={0.7}
-      >
-        <Text style={{ color: selectedValue != null ? theme.colors.text : theme.colors.textSecondary, fontSize: 15 }} numberOfLines={1}>
-          {selectedLabel}
-        </Text>
-        <Ionicons name="chevron-down" size={18} color={theme.colors.textSecondary} />
-      </TouchableOpacity>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <TouchableOpacity style={styles.dropdownOverlay} activeOpacity={1} onPress={() => setOpen(false)}>
-          <View style={[styles.dropdownMenu, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
-            <FlatList
-              data={items}
-              keyExtractor={(_, i) => i.toString()}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={[styles.dropdownItem, {
-                    backgroundColor: item.value === selectedValue ? (theme.isDark ? 'rgba(74,92,255,0.15)' : 'rgba(74,92,255,0.08)') : 'transparent',
-                  }]}
-                  onPress={() => { onValueChange(item.value); setOpen(false); }}
-                  activeOpacity={0.6}
-                >
-                  <Text style={{ color: theme.colors.text, fontSize: 15 }}>{item.label}</Text>
-                  {item.value === selectedValue && <Ionicons name="checkmark" size={20} color={theme.colors.primary} />}
-                </TouchableOpacity>
-              )}
-              style={{ maxHeight: 300 }}
-            />
-          </View>
-        </TouchableOpacity>
-      </Modal>
-    </>
-  );
-};
+import TempPasswordModal from '../components/TempPasswordModal';
+import type { TempPasswordInfo } from '../../../utils/tempPasswordShare';
 
 const formatLastSeen = (lastLogin: string | undefined): string => {
     if (!lastLogin) return 'Unknown';
@@ -113,7 +54,11 @@ const formatLastSeen = (lastLogin: string | undefined): string => {
 };
 
 
-const UserListItem = ({ user, onPress, onEdit, onDelete, theme }: { user: User, onPress: () => void, onEdit: () => void, onDelete: () => void, theme: any }) => {
+const UserListItem = ({ user, onPress, onEdit, onDelete, theme }: { user: User, onPress?: () => void, onEdit: () => void, onDelete: () => void, theme: any }) => {
+    // Nobody may delete their own account (the server refuses it too), so the
+    // Delete button is not shown on your own row.
+    const currentUserId = useSelector((state: RootState) => state.auth.user?.id);
+    const isSelf = String(user.id) === String(currentUserId);
     const isUnitHead = user.roles.includes('unit_head');
     const unitName = user.subUnit ? user.subUnit.name : (user.unit ? user.unit.name : 'No Unit');
     const roleDisplay = isUnitHead ? `Unit Head - ${unitName}` : (user.role ? user.role.replace(/_/g, ' ') : 'No Role');
@@ -128,7 +73,9 @@ const UserListItem = ({ user, onPress, onEdit, onDelete, theme }: { user: User, 
                     {roleDisplay}
                 </Text>
                 <View style={styles.userTags}>
-                    <StatusBadge label="Active" type="success" />
+                    {user.status === 'active' && <StatusBadge label="Active" type="success" />}
+                    {user.status === 'inactive' && <StatusBadge label="Inactive" type="neutral" />}
+                    {user.status === 'suspended' && <StatusBadge label="Suspended" type="error" />}
                     <StatusBadge label={isUnitHead ? "Unit Head" : (user.role ? user.role.replace(/_/g, ' ') : 'No Role')} type={isUnitHead ? "warning" : "info"} />
                 </View>
             </View>
@@ -142,102 +89,18 @@ const UserListItem = ({ user, onPress, onEdit, onDelete, theme }: { user: User, 
                 <Ionicons name="create" size={18} color="#3B82F6" />
                 <Text style={[styles.actionButtonText, { color: '#3B82F6' }]}>Edit</Text>
             </TouchableOpacity>
-            <View style={[styles.actionDivider, { backgroundColor: theme.colors.border }]} />
-            <TouchableOpacity style={styles.actionButton} onPress={onDelete}>
-                <Ionicons name="trash" size={18} color="#EF4444" />
-                <Text style={[styles.actionButtonText, { color: '#EF4444' }]}>Delete</Text>
-            </TouchableOpacity>
+            {!isSelf && (
+                <>
+                    <View style={[styles.actionDivider, { backgroundColor: theme.colors.border }]} />
+                    <TouchableOpacity style={styles.actionButton} onPress={onDelete}>
+                        <Ionicons name="trash" size={18} color="#EF4444" />
+                        <Text style={[styles.actionButtonText, { color: '#EF4444' }]}>Delete</Text>
+                    </TouchableOpacity>
+                </>
+            )}
         </View>
     </View>
   );
-};
-
-const SubUnitRow = ({ subUnit, theme, onPressUser, onEditUser, onDeleteUser }: { subUnit: SubUnit, theme: any, onPressUser: (user: User) => void, onEditUser: (user: User) => void, onDeleteUser: (user: User) => void }) => {
-    const [expanded, setExpanded] = useState(false);
-    const { data: subUnitUsersData, isLoading: isLoadingSubUnitUsers } = useGetUsersBySubUnitQuery(subUnit.id, {
-        skip: !expanded,
-    });
-
-    const subUnitUsers = useMemo(() => {
-        if (!subUnitUsersData) return [];
-        return subUnitUsersData.users || [];
-    }, [subUnitUsersData]);
-
-    return (
-        <View style={[styles.expandableContainer, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
-            <TouchableOpacity style={styles.expandableRow} onPress={() => setExpanded(!expanded)}>
-                <View style={[styles.iconBox, { backgroundColor: '#3B82F6' }]}>
-                    <Ionicons name="git-network" size={20} color="#FFFFFF" />
-                </View>
-                <View style={styles.expandableInfo}>
-                    <Text style={[styles.expandableTitle, { color: theme.colors.text }]}>{subUnit.name}</Text>
-                    <Text style={[styles.expandableSubtitle, { color: theme.colors.textSecondary }]}>{subUnit.description}</Text>
-                </View>
-                <View style={styles.expandableEnd}>
-                    <Text style={[styles.countText, { color: theme.colors.text }]}>{subUnit.user_count}</Text>
-                    <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={theme.colors.textSecondary} />
-                </View>
-            </TouchableOpacity>
-            {expanded && (
-                <View style={[styles.expandedContent, { borderTopColor: theme.colors.border, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.1)' : '#F9FAFB' }]}>
-                    {isLoadingSubUnitUsers ? (
-                        <ActivityIndicator style={{ padding: 10 }} />
-                    ) : (
-                        subUnitUsers.map(user => (
-                            <UserListItem key={user.id} user={user} onPress={() => onPressUser(user)} onEdit={() => onEditUser(user)} onDelete={() => onDeleteUser(user)} theme={theme} />
-                        ))
-                    )}
-                </View>
-            )}
-        </View>
-    );
-};
-
-const UnitRow = ({ unit, subUnits, theme, onPressUser, onEditUser, onDeleteUser }: { unit: Unit; subUnits: SubUnit[]; theme: any, onPressUser: (user: User) => void, onEditUser: (user: User) => void, onDeleteUser: (user: User) => void }) => {
-    const [expanded, setExpanded] = useState(false);
-    const { data: unitUsersData, isLoading: isLoadingUnitUsers } = useGetUsersByUnitQuery(unit.id, {
-        skip: !expanded,
-    });
-
-    const unitUsers = useMemo(() => {
-        return unitUsersData || [];
-    }, [unitUsersData]);
-
-    const unitSubUnits = subUnits.filter(su => su.unit_id === unit.id);
-
-    return (
-        <View style={[styles.expandableContainer, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
-            <TouchableOpacity style={styles.expandableRow} onPress={() => setExpanded(!expanded)}>
-                <View style={[styles.iconBox, { backgroundColor: '#10B981' }]}>
-                    <Ionicons name="business" size={20} color="#FFFFFF" />
-                </View>
-                <View style={styles.expandableInfo}>
-                    <Text style={[styles.expandableTitle, { color: theme.colors.text }]}>{unit.name}</Text>
-                    <Text style={[styles.expandableSubtitle, { color: theme.colors.textSecondary }]}>{unit.description}</Text>
-                </View>
-                <View style={styles.expandableEnd}>
-                    <Text style={[styles.countText, { color: theme.colors.text }]}>{unit.user_count}</Text>
-                    <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={theme.colors.textSecondary} />
-                </View>
-            </TouchableOpacity>
-            {expanded && (
-                <View style={[styles.expandedContent, { borderTopColor: theme.colors.border, backgroundColor: theme.isDark ? 'rgba(0,0,0,0.1)' : '#F9FAFB' }]}>
-                    {isLoadingUnitUsers ? (
-                        <ActivityIndicator style={{ padding: 10 }} />
-                    ) : (
-                        <>
-                            {unitUsers.map(user => (
-                                <UserListItem key={user.id} user={user} onPress={() => onPressUser(user)} onEdit={() => onEditUser(user)} onDelete={() => onDeleteUser(user)} theme={theme} />
-                            ))}
-                            {unitSubUnits.map(subUnit => (
-                                <SubUnitRow key={subUnit.id} subUnit={subUnit} theme={theme} onPressUser={onPressUser} onEditUser={onEditUser} onDeleteUser={onDeleteUser} />
-                            ))}
-                        </>
-                    )}
-                </View>
-            )}
-        </View>
-    );
 };
 
 const UsersScreen = () => {
@@ -274,15 +137,12 @@ const UsersScreen = () => {
   // once — the browsable/searchable list above uses the paginated endpoint.
   const { data: usersData, isLoading: isLoadingUsers, refetch: refetchUsers } = useGetUsersQuery();
   const { data: rolesData } = useGetRolesQuery();
-  const { data: unitsData } = useGetUnitsQuery();
-  const { data: subUnitsData } = useGetSubUnitsQuery();
 
   const [deleteUser, { isLoading: isDeletingUser }] = useDeleteUserMutation();
+  const [resetUserPassword, { isLoading: isResettingPassword, reset: forgetResetResult }] = useResetUserPasswordMutation();
+  // The temporary password, held in memory only while the window showing it is open.
+  const [tempShown, setTempShown] = useState<{ personName: string; info: TempPasswordInfo } | null>(null);
   const [updateUser, { isLoading: isUpdatingUser }] = useUpdateUserMutation();
-  const [assignUnitsToUser, { isLoading: isAssigningUnits }] = useAssignUnitsToUserMutation();
-  const [assignSubUnitsToUser, { isLoading: isAssigningSubUnits }] = useAssignSubUnitsToUserMutation();
-  const [removeUserFromUnit] = useRemoveUserFromUnitMutation();
-  const [removeUserFromSubUnit] = useRemoveUserFromSubUnitMutation();
 
   const allUsers = useMemo((): User[] => {
     if (!usersData) return [];
@@ -292,9 +152,7 @@ const UsersScreen = () => {
   }, [usersData]);
 
   const allRoles = useMemo(() => rolesData || [], [rolesData]);
-  const units = useMemo(() => unitsData || [], [unitsData]);
-  const subUnits = useMemo(() => subUnitsData || [], [subUnitsData]);
-  
+
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const onRefresh = useCallback(async () => {
@@ -302,11 +160,6 @@ const UsersScreen = () => {
     await refetchUsers();
     setIsRefreshing(false);
   }, [refetchUsers]);
-
-  const [isModalVisible, setModalVisible] = useState(false);
-  const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [selectedUnitId, setSelectedUnitId] = useState<number | null>(null);
-  const [selectedSubUnitId, setSelectedSubUnitId] = useState<number | null>(null);
 
   const [isEditModalVisible, setEditModalVisible] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -316,7 +169,7 @@ const UsersScreen = () => {
   const [editPhoto, setEditPhoto] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editRank, setEditRank] = useState('');
-  const [editStatus, setEditStatus] = useState<'active' | 'inactive' | 'suspended'>('active');
+  const [editStatus, setEditStatus] = useState<'active' | 'inactive' | 'suspended' | ''>('');
   const [isEditingUser, setIsEditingUser] = useState(false);
 
   const roles = useMemo(() => allRoles.filter(role => role.name !== 'admin'), [allRoles]);
@@ -331,78 +184,87 @@ const UsersScreen = () => {
       return counts;
   }, [allUsers]);
 
-  const handleOpenModal = (user: User) => {
-      setSelectedUser(user);
-      setSelectedUnitId(user.unit?.id || null);
-      setSelectedSubUnitId(user.subUnit?.id || null);
-      setModalVisible(true);
-  };
-
-  const handleAssign = async () => {
-      if (!selectedUser || !isAuthenticated) return;
-      const userId = parseInt(selectedUser.id, 10);
-      const currentUnitId = selectedUser.unit?.id ?? null;
-      const currentSubUnitId = selectedUser.subUnit?.id ?? null;
-      try {
-          if (selectedUnitId !== currentUnitId) {
-              if (selectedUnitId !== null) {
-                  await assignUnitsToUser({ user_id: userId, units: [selectedUnitId] }).unwrap();
-              } else if (currentUnitId !== null) {
-                  await removeUserFromUnit({ userId, unitId: currentUnitId }).unwrap();
-              }
-          }
-          if (selectedSubUnitId !== currentSubUnitId) {
-              if (selectedSubUnitId !== null) {
-                  await assignSubUnitsToUser({ user_id: userId, units: [selectedSubUnitId] }).unwrap();
-              } else if (currentSubUnitId !== null) {
-                  await removeUserFromSubUnit({ userId, subUnitId: currentSubUnitId }).unwrap();
-              }
-          }
-          Alert.alert("Success", "Units updated.");
-          setModalVisible(false);
-      } catch (error: any) {
-          Alert.alert("Error", error?.data?.message || "Failed to update units.");
-      }
-  };
-
-  const availableSubUnits = useMemo(() => {
-       if (!selectedUnitId) return [];
-       return subUnits.filter(su => su.unit_id === selectedUnitId);
-   }, [selectedUnitId, subUnits]);
-
   const handleOpenEditModal = (user: User) => {
       setEditingUser(user);
       setEditFirstname(user.firstname || user.name.split(' ')[0] || '');
       setEditLastname(user.lastname || user.name.split(' ')[1] || '');
-      setEditContact(user.details || '');
-      setEditPhoto(user.avatar || '');
+      setEditContact(user.contact || '');
+      setEditPhoto(user.photo || '');
       setEditEmail(user.email || '');
       setEditRank(user.rank || '');
-      setEditStatus(user.status || 'active');
+      // Rows opened from a unit list carry no status; leave it blank rather
+      // than defaulting to 'active', which could silently reactivate someone.
+      setEditStatus(user.status || '');
       setEditModalVisible(true);
   };
 
   const handleEditUser = async () => {
       if (!editingUser || !isAuthenticated) return;
+      // Send only what was actually changed, so untouched boxes can never
+      // overwrite real values with placeholders.
+      const initial = {
+          firstname: editingUser.firstname || editingUser.name.split(' ')[0] || '',
+          lastname: editingUser.lastname || editingUser.name.split(' ')[1] || '',
+          contact: editingUser.contact || '',
+          photo: editingUser.photo || '',
+          email: editingUser.email || '',
+          rank: editingUser.rank || '',
+          status: editingUser.status || '',
+      };
+      const changes: Parameters<typeof updateUser>[0]['userData'] = {};
+      if (editFirstname !== initial.firstname) changes.firstname = editFirstname;
+      if (editLastname !== initial.lastname) changes.lastname = editLastname;
+      if (editContact !== initial.contact) changes.contact = editContact;
+      if (editPhoto !== initial.photo) changes.photo = editPhoto;
+      if (editEmail !== initial.email) changes.email = editEmail;
+      if (editRank !== initial.rank) changes.rank = editRank;
+      if (editStatus && editStatus !== initial.status) changes.status = editStatus;
+
+      if (Object.keys(changes).length === 0) {
+          Alert.alert("No changes", "Nothing was changed.");
+          return;
+      }
       try {
           await updateUser({
               id: parseInt(editingUser.id, 10),
-              userData: {
-                  firstname: editFirstname,
-                  lastname: editLastname,
-                  contact: editContact,
-                  photo: editPhoto,
-                  email: editEmail || undefined,
-                  rank: editRank || undefined,
-                  status: editStatus,
-              }
+              userData: changes,
           }).unwrap();
           Alert.alert("Success", "User updated successfully.");
           setEditModalVisible(false);
       } catch (error) {
-          const message = error instanceof Error ? error.message : "Failed to update user.";
+          const message = (error as any)?.data?.message || (error as Error)?.message || "Failed to update user.";
           Alert.alert("Error", message);
       }
+  };
+
+  // For someone who has forgotten their password. The server makes a temporary
+  // one, shown here once; the person must choose their own at next sign-in.
+  const handleResetPassword = (target: User) => {
+      Alert.alert(
+          "Reset password",
+          `Reset the password for ${target.name}? They will be signed out everywhere, and you will get a temporary password to give them. They must choose their own when they sign in.`,
+          [
+              { text: "Cancel", style: "cancel" },
+              {
+                  text: "Reset",
+                  style: "destructive",
+                  onPress: async () => {
+                      try {
+                          const result = await resetUserPassword(parseInt(target.id, 10)).unwrap();
+                          // Shown in a window where it can be copied or shared, once. The copy the
+                          // request keeps in memory is dropped straight away.
+                          setTempShown({
+                              personName: target.name,
+                              info: { firstName: target.firstname || target.name, userName: target.details, password: result.temp_password },
+                          });
+                          forgetResetResult();
+                      } catch (error: any) {
+                          Alert.alert("Error", error?.data?.message || "Failed to reset the password.");
+                      }
+                  },
+              },
+          ]
+      );
   };
 
   const handleDeleteUser = (user: User) => {
@@ -417,9 +279,11 @@ const UsersScreen = () => {
                       try {
                           await deleteUser(parseInt(user.id, 10)).unwrap();
                           Alert.alert("Success", "User deleted successfully.");
-                      } catch (error) {
-                          const message = error instanceof Error ? error.message : "Failed to delete user.";
-                          Alert.alert("Error", message);
+                      } catch (error: any) {
+                          // Show the server's own reason (e.g. "you cannot delete
+                          // the last active Admin"), not a generic failure.
+                          const message = error?.data?.message || (error instanceof Error ? error.message : "Failed to delete user.");
+                          Alert.alert("Could not delete", message);
                       }
                   },
                   style: "destructive",
@@ -471,7 +335,6 @@ const UsersScreen = () => {
                <UserListItem
                  key={user.id}
                  user={user}
-                 onPress={() => handleOpenModal(user)}
                  onEdit={() => handleOpenEditModal(user)}
                  onDelete={() => handleDeleteUser(user)}
                  theme={theme}
@@ -494,12 +357,6 @@ const UsersScreen = () => {
         )}
       </DashboardSection>
 
-      <DashboardSection title="Unit & Sub-Unit Structure">
-        {units.map(unit => (
-            <UnitRow key={unit.id} unit={unit} subUnits={subUnits} theme={theme} onPressUser={handleOpenModal} onEditUser={handleOpenEditModal} onDeleteUser={handleDeleteUser} />
-        ))}
-      </DashboardSection>
-
       <DashboardSection title="Roles Overview">
         <View style={styles.rolesGrid}>
             {roles.map(role => (
@@ -510,43 +367,6 @@ const UsersScreen = () => {
             ))}
         </View>
       </DashboardSection>
-
-      <Modal animationType="slide" transparent={true} visible={isModalVisible} onRequestClose={() => setModalVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: theme.colors.card }]}>
-            <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Assign Units</Text>
-            <Text style={[styles.modalUser, { color: theme.colors.textSecondary }]}>{selectedUser?.name}</Text>
-
-            <Text style={[styles.fieldLabel, { color: theme.colors.text }]}>Primary Unit</Text>
-            <ThemeDropdown
-              items={[{ label: '-- No Unit --', value: null }, ...units.map(u => ({ label: u.name, value: u.id }))]}
-              selectedValue={selectedUnitId}
-              onValueChange={(v) => { setSelectedUnitId(v); setSelectedSubUnitId(null); }}
-              placeholder="-- No Unit --"
-              theme={theme}
-            />
-
-            <Text style={[styles.fieldLabel, { color: theme.colors.text }]}>Sub-Unit</Text>
-            <ThemeDropdown
-              items={[{ label: '-- No Sub-Unit --', value: null }, ...availableSubUnits.map(su => ({ label: su.name, value: su.id }))]}
-              selectedValue={selectedSubUnitId}
-              onValueChange={setSelectedSubUnitId}
-              placeholder="-- No Sub-Unit --"
-              theme={theme}
-              disabled={availableSubUnits.length === 0}
-            />
-
-            <View style={styles.modalButtons}>
-              <TouchableOpacity style={[styles.cancelBtn, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6' }]} onPress={() => setModalVisible(false)}>
-                <Text style={[styles.cancelBtnText, { color: theme.colors.textSecondary }]}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.saveBtn, { backgroundColor: theme.colors.primary }]} onPress={handleAssign}>
-                <Text style={styles.saveBtnText}>{isAssigningUnits || isAssigningSubUnits ? "Saving..." : "Save Changes"}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-       </Modal>
 
       <Modal animationType="slide" transparent={true} visible={isEditModalVisible} onRequestClose={() => setEditModalVisible(false)}>
         <View style={styles.modalOverlay}>
@@ -632,6 +452,19 @@ const UsersScreen = () => {
               value={editPhoto}
               onChangeText={setEditPhoto}
             />
+
+            {editingUser && editingUser.id !== user?.id && (
+              <>
+                <Text style={[styles.fieldLabel, { color: theme.colors.text }]}>Password</Text>
+                <TouchableOpacity
+                  style={{ paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: '#EF4444', alignItems: 'center', opacity: isResettingPassword ? 0.6 : 1 }}
+                  onPress={() => handleResetPassword(editingUser)}
+                  disabled={isResettingPassword}
+                >
+                  <Text style={{ color: '#EF4444', fontWeight: '700' }}>{isResettingPassword ? 'Resetting...' : 'Reset password'}</Text>
+                </TouchableOpacity>
+              </>
+            )}
             </ScrollView>
 
             <View style={styles.modalButtons}>
@@ -646,6 +479,13 @@ const UsersScreen = () => {
         </View>
       </Modal>
 
+      {/* The temporary password after "Reset password": copyable, shareable, shown once. */}
+      <TempPasswordModal
+        visible={!!tempShown}
+        personName={tempShown?.personName ?? ''}
+        info={tempShown?.info ?? null}
+        onClose={() => setTempShown(null)}
+      />
     </ScreenContainer>
   );
 };

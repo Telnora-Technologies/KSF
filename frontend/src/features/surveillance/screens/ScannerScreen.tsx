@@ -20,6 +20,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 import { useReportIncidentMutation } from '../../../state/features/apiSlice';
+import { reportAlreadyExplained } from '../../../utils/operationChoice';
 
 
 // --- Reusable Components (No Changes) ---
@@ -119,7 +120,7 @@ const ScannerScreen = () => {
                         setCapturedPhoto(null);
                         Alert.alert('Logged', 'This has been recorded and leadership notified.');
                     } catch (error) {
-                        Alert.alert('Error', 'Failed to log this entry. Please try again.');
+                        if (!reportAlreadyExplained(error)) Alert.alert('Error', 'Failed to log this entry. Please try again.');
                     }
                 },
             },

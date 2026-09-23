@@ -15,6 +15,7 @@ import (
 func CreateOperationZone(w http.ResponseWriter, r *http.Request) {
 	request := model.OperationalZones{}
 	req.GetRequestBody(r, &request)
+	request.ID = 0 // a new zone, never an overwrite of an existing one
 	admin := req.GetLoggedInUser(r)
 	err := request.Validate()
 	if err != nil {
@@ -114,6 +115,7 @@ func DeleteOperationZone(w http.ResponseWriter, r *http.Request) {
 func CreateOperations(w http.ResponseWriter, r *http.Request) {
 	request := model.Operations{}
 	req.GetRequestBody(r, &request)
+	request.ID = 0 // a new operation, never an overwrite of an existing one
 	admin := req.GetLoggedInUser(r)
 	log.Printf("Creating operation with request: %+v", request)
 	err := request.Validate()
@@ -229,7 +231,7 @@ func GetAllOperationsByGideonIdAndperationsId(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	operations, err := usecase.GetAllOperationsByGideonById(gideonId, uint(intID))
+	operations, err := usecase.GetAllOperationsByGideonById(gideonId, uint(intID), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

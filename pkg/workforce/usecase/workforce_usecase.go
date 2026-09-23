@@ -2,15 +2,25 @@ package usecase
 
 import (
 	"fmt"
+	"log"
+	"strings"
 	"time"
 
 	"github.com/ksf-service/config/database"
 	bulkjobModel "github.com/ksf-service/pkg/bulkjob/model"
 	bulkjobUsecase "github.com/ksf-service/pkg/bulkjob/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
 	workforceModel "github.com/ksf-service/pkg/workforce/model"
 	workforceRepo "github.com/ksf-service/pkg/workforce/repository"
 )
+
+// auditWorkforce files an ID or structure change under the Admin who made it.
+// targetUserID is the person an ID was given to or taken from, or 0 when the
+// change concerns no single person (organisation, department, location).
+func auditWorkforce(actor userModel.Users, targetUserID uint, action, text string) {
+	userrepo.UpdateAuditLogAbout(actor, targetUserID, action, text)
+}
 
 // WorkforceUseCase handles business logic
 func CreateDepartment(dept workforceModel.Departments) (workforceModel.Departments, error) {
@@ -29,6 +39,10 @@ func CreateDepartment(dept workforceModel.Departments) (workforceModel.Departmen
 	dep, err := workforceRepo.SaveOrUpdateDepartment(&dept)
 	if err != nil {
 		return workforceModel.Departments{}, err
+	}
+	if dept.Creator != nil {
+		auditWorkforce(*dept.Creator, 0, "department_create",
+			fmt.Sprintf("%s created the department %q (code %s) under %s", dept.Creator.AuditName(), dep.Name, dep.Expression, org.Name))
 	}
 	return *dep, nil
 }
@@ -88,6 +102,10 @@ func CreateLocation(location workforceModel.Location) (workforceModel.Location, 
 	if err != nil {
 		return workforceModel.Location{}, err
 	}
+	if location.Creator != nil {
+		auditWorkforce(*location.Creator, 0, "location_create",
+			fmt.Sprintf("%s created the %s %q (code %s)", location.Creator.AuditName(), loc.Type, loc.Name, loc.Expression))
+	}
 	return *loc, nil
 }
 
@@ -99,6 +117,10 @@ func CreateOrganization(org workforceModel.Organization) (workforceModel.Organiz
 	saved, err := workforceRepo.SaveOrUpdateOrganization(&org)
 	if err != nil {
 		return workforceModel.Organization{}, err
+	}
+	if org.Creator != nil {
+		auditWorkforce(*org.Creator, 0, "organization_create",
+			fmt.Sprintf("%s created the organisation %q (code %s)", org.Creator.AuditName(), saved.Name, saved.Code))
 	}
 	return *saved, nil
 }
@@ -114,21 +136,125 @@ func GetAllDept() []workforceModel.Departments {
 	db := database.GetDB()
 	var work []workforceModel.Departments
 	db.Preload("Organization").Order("created_at DESC").Find(&work)
-	return work
+	return attachDepartmentIssuedCounts(work)
 }
 
 func GetAllLocation() []workforceModel.Location {
 	db := database.GetDB()
 	var locations []workforceModel.Location
 	db.Preload("Parent").Order("created_at DESC").Find(&locations)
-	return locations
+	return attachLocationIssuedCounts(locations)
 }
 
 func GetAllOrganization() []workforceModel.Organization {
 	db := database.GetDB()
 	var orgs []workforceModel.Organization
 	db.Order("created_at DESC").Find(&orgs)
+	return attachOrganizationIssuedCounts(orgs)
+}
+
+// attachOrganizationIssuedCounts resolves each organization's real issued-badge
+// count with one batch query (GROUP BY organization_id), not a query per
+// organization — same pattern as operations' attachIncidentCounts. Used by
+// the frontend to lock the Code field once badges have been issued under it.
+func attachOrganizationIssuedCounts(orgs []workforceModel.Organization) []workforceModel.Organization {
+	ids := make([]uint, 0, len(orgs))
+	for _, o := range orgs {
+		ids = append(ids, o.ID)
+	}
+	if len(ids) == 0 {
+		return orgs
+	}
+
+	var rows []struct {
+		OrganizationId uint
+		Count          int64
+	}
+	if err := database.GetDB().Model(&workforceModel.WorkforceIDSlot{}).
+		Select("organization_id, COUNT(*) as count").
+		Where("organization_id IN ?", ids).
+		Group("organization_id").
+		Scan(&rows).Error; err != nil {
+		log.Println("attachOrganizationIssuedCounts: failed to count issued slots:", err)
+		return orgs
+	}
+
+	byId := make(map[uint]int64, len(rows))
+	for _, r := range rows {
+		byId[r.OrganizationId] = r.Count
+	}
+	for i := range orgs {
+		orgs[i].IssuedCount = byId[orgs[i].ID]
+	}
 	return orgs
+}
+
+// attachDepartmentIssuedCounts is attachOrganizationIssuedCounts' counterpart
+// for departments.
+func attachDepartmentIssuedCounts(depts []workforceModel.Departments) []workforceModel.Departments {
+	ids := make([]uint, 0, len(depts))
+	for _, d := range depts {
+		ids = append(ids, d.ID)
+	}
+	if len(ids) == 0 {
+		return depts
+	}
+
+	var rows []struct {
+		DepartmentId uint
+		Count        int64
+	}
+	if err := database.GetDB().Model(&workforceModel.WorkforceIDSlot{}).
+		Select("department_id, COUNT(*) as count").
+		Where("department_id IN ?", ids).
+		Group("department_id").
+		Scan(&rows).Error; err != nil {
+		log.Println("attachDepartmentIssuedCounts: failed to count issued slots:", err)
+		return depts
+	}
+
+	byId := make(map[uint]int64, len(rows))
+	for _, r := range rows {
+		byId[r.DepartmentId] = r.Count
+	}
+	for i := range depts {
+		depts[i].IssuedCount = byId[depts[i].ID]
+	}
+	return depts
+}
+
+// attachLocationIssuedCounts is attachOrganizationIssuedCounts' counterpart
+// for locations.
+func attachLocationIssuedCounts(locations []workforceModel.Location) []workforceModel.Location {
+	ids := make([]uint, 0, len(locations))
+	for _, l := range locations {
+		ids = append(ids, l.ID)
+	}
+	if len(ids) == 0 {
+		return locations
+	}
+
+	var rows []struct {
+		LocationId uint
+		Count      int64
+	}
+	if err := database.GetDB().Model(&workforceModel.WorkforceIDSlot{}).
+		Select("location_id, COUNT(*) as count").
+		Where("location_id IN ?", ids).
+		Group("location_id").
+		Scan(&rows).Error; err != nil {
+		log.Println("attachLocationIssuedCounts: failed to count issued slots:", err)
+		return locations
+	}
+
+	byId := make(map[uint]int64, len(rows))
+	for _, r := range rows {
+		byId[r.LocationId] = r.Count
+	}
+	for i := range locations {
+		locations[i].IssuedCount = byId[locations[i].ID]
+	}
+	return locations
 }
 
 // clampPage/clampLimit mirror the Users search reference (admin_usecase.go
@@ -157,7 +283,8 @@ func SearchWorkforce(page, limit int, search string) ([]workforceModel.Workforce
 
 	query := db.Model(&workforceModel.Workforce{})
 	if search != "" {
-		query = query.Where("label LIKE ?", "%"+search+"%")
+		like := "%" + search + "%"
+		query = query.Where("label LIKE ? OR name LIKE ? OR phone_number LIKE ?", like, like, like)
 	}
 
 	var total int64
@@ -192,7 +319,10 @@ func SearchDepartments(page, limit int, search string) ([]workforceModel.Departm
 	var depts []workforceModel.Departments
 	err := query.Preload("Organization").Order("created_at DESC").
 		Limit(limit).Offset((page - 1) * limit).Find(&depts).Error
-	return depts, total, err
+	if err != nil {
+		return nil, 0, err
+	}
+	return attachDepartmentIssuedCounts(depts), total, nil
 }
 
 // SearchOrganizations is the paginated, server-side-searched counterpart to
@@ -215,7 +345,10 @@ func SearchOrganizations(page, limit int, search string) ([]workforceModel.Organ
 
 	var orgs []workforceModel.Organization
 	err := query.Order("created_at DESC").Limit(limit).Offset((page - 1) * limit).Find(&orgs).Error
-	return orgs, total, err
+	if err != nil {
+		return nil, 0, err
+	}
+	return attachOrganizationIssuedCounts(orgs), total, nil
 }
 
 // UpdateWorkforce intentionally has no editable fields. A Workforce record's
@@ -227,22 +360,107 @@ func SearchOrganizations(page, limit int, search string) ([]workforceModel.Organ
 // else on the model an admin is meant to freely edit, so this returns an
 // explicit error instead of silently reporting success for a no-op save —
 // callers needing to change who holds an ID must use Revoke + reassign.
-func UpdateWorkforce(id uint, updates map[string]interface{}) (*workforceModel.Workforce, error) {
-	if _, err := workforceRepo.GetWorkforceById(id); err != nil {
+func UpdateWorkforce(id uint, updates map[string]interface{}, actor userModel.Users) (*workforceModel.Workforce, error) {
+	work, err := workforceRepo.GetWorkforceById(id)
+	if err != nil {
+		return nil, fmt.Errorf("workforce record not found")
+	}
+	before := *work
+	edited, err := applyPersonEdits(work, updates)
+	if err != nil {
 		return nil, err
 	}
-	return nil, fmt.Errorf("workforce records have no editable fields; use revoke and reassign to change the ID holder")
+	if len(edited) == 0 {
+		return nil, fmt.Errorf("nothing to change: send a new name, age or phone number")
+	}
+	// The same person must not end up holding two active IDs in a department.
+	if work.IsActive {
+		if existing, found := activeHolderByPhone(database.GetDB(), work.DepartmentId, work.PhoneNumber, work.ID); found {
+			return nil, fmt.Errorf("%s (%s) already holds ID %s in this department.", existing.Name, existing.PhoneNumber, existing.Label)
+		}
+	}
+	work.UpdatedAt = time.Now()
+	// Only the person's own details are written; the label, department, branch and
+	// active state can only change through assigning and revoking IDs.
+	if err := database.GetDB().Model(&workforceModel.Workforce{}).Where("id = ?", work.ID).
+		Updates(map[string]interface{}{"name": work.Name, "age": work.Age, "phone_number": work.PhoneNumber, "updated_at": work.UpdatedAt}).Error; err != nil {
+		return nil, err
+	}
+	auditWorkforce(actor, 0, "workforce_edit",
+		fmt.Sprintf("%s edited the details of %s (ID %s): %s", actor.AuditName(), holderLabel(before), before.Label, strings.Join(edited, ", ")))
+	return work, nil
 }
 
-func UpdateDepartment(id uint, updates map[string]interface{}) (*workforceModel.Departments, error) {
+// applyPersonEdits applies the name, age and phone number found in updates to
+// the record (each checked with the same rules as a new person) and returns which
+// of them changed. Anything else in updates is ignored.
+func applyPersonEdits(work *workforceModel.Workforce, updates map[string]interface{}) ([]string, error) {
+	candidate := workforceModel.PersonDetails{Name: work.Name, Age: work.Age, PhoneNumber: work.PhoneNumber}
+	if v, ok := updates["name"].(string); ok {
+		candidate.Name = v
+	}
+	if v, ok := updates["age"].(float64); ok {
+		candidate.Age = uint(v)
+	}
+	if v, ok := updates["phone_number"].(string); ok {
+		candidate.PhoneNumber = v
+	}
+	valid, err := candidate.Validated()
+	if err != nil {
+		return nil, err
+	}
+	var edited []string
+	if valid.Name != work.Name {
+		edited = append(edited, "name")
+	}
+	if valid.Age != work.Age {
+		edited = append(edited, "age")
+	}
+	if valid.PhoneNumber != work.PhoneNumber {
+		edited = append(edited, "phone number")
+	}
+	work.Name, work.Age, work.PhoneNumber = valid.Name, valid.Age, valid.PhoneNumber
+	return edited, nil
+}
+
+// countIssuedSlotsForOrganization/ForDepartment/ForLocation count the
+// WorkforceIDSlot rows referencing the given scope — used both to lock a
+// Code/Expression field once it's in use, and to block a hard delete of a
+// row still referenced elsewhere (see the Delete* usecase functions below).
+func countIssuedSlotsForOrganization(id uint) int64 {
+	var count int64
+	database.GetDB().Model(&workforceModel.WorkforceIDSlot{}).Where("organization_id = ?", id).Count(&count)
+	return count
+}
+
+func countIssuedSlotsForDepartment(id uint) int64 {
+	var count int64
+	database.GetDB().Model(&workforceModel.WorkforceIDSlot{}).Where("department_id = ?", id).Count(&count)
+	return count
+}
+
+func countIssuedSlotsForLocation(id uint) int64 {
+	var count int64
+	database.GetDB().Model(&workforceModel.WorkforceIDSlot{}).Where("location_id = ?", id).Count(&count)
+	return count
+}
+
+func UpdateDepartment(id uint, updates map[string]interface{}, actor userModel.Users) (*workforceModel.Departments, error) {
 	dept, err := workforceRepo.GetDepartmentById(id)
 	if err != nil {
 		return nil, err
 	}
+	oldName, oldCode := dept.Name, dept.Expression
 	if name, ok := updates["name"].(string); ok {
 		dept.Name = name
 	}
-	if code, ok := updates["expression"].(string); ok {
+	if code, ok := updates["expression"].(string); ok && code != dept.Expression {
+		// Once badges have been issued under this department's Expression,
+		// changing it would silently break the "KSF/SEC/LAG/0001"-style
+		// labels already handed out — so it's locked, not just renamed.
+		if issued := countIssuedSlotsForDepartment(dept.ID); issued > 0 {
+			return nil, fmt.Errorf("cannot change code: %d badge(s) already issued under this code", issued)
+		}
 		dept.Expression = code
 	}
 	if dept.Name == "" || dept.Expression == "" {
@@ -250,18 +468,29 @@ func UpdateDepartment(id uint, updates map[string]interface{}) (*workforceModel.
 	}
 	dept.UpdatedAt = time.Now()
 	err = workforceRepo.UpdateDepartment(dept)
+	if err == nil {
+		auditWorkforce(actor, 0, "department_edit",
+			fmt.Sprintf("%s edited the department %q (code %s): now %q (code %s)", actor.AuditName(), oldName, oldCode, dept.Name, dept.Expression))
+	}
 	return dept, err
 }
 
-func UpdateLocation(id uint, updates map[string]interface{}) (*workforceModel.Location, error) {
+func UpdateLocation(id uint, updates map[string]interface{}, actor userModel.Users) (*workforceModel.Location, error) {
 	location, err := workforceRepo.GetLocationById(id)
 	if err != nil {
 		return nil, err
 	}
+	oldName, oldCode := location.Name, location.Expression
 	if name, ok := updates["name"].(string); ok {
 		location.Name = name
 	}
-	if code, ok := updates["expression"].(string); ok {
+	if code, ok := updates["expression"].(string); ok && code != location.Expression {
+		// Once badges have been issued under this location's Expression,
+		// changing it would silently break the "KSF/SEC/LAG/0001"-style
+		// labels already handed out — so it's locked, not just renamed.
+		if issued := countIssuedSlotsForLocation(location.ID); issued > 0 {
+			return nil, fmt.Errorf("cannot change code: %d badge(s) already issued under this code", issued)
+		}
 		location.Expression = code
 	}
 	if location.Name == "" || location.Expression == "" {
@@ -295,7 +524,116 @@ func UpdateLocation(id uint, updates map[string]interface{}) (*workforceModel.Lo
 
 	location.UpdatedAt = time.Now()
 	err = workforceRepo.UpdateLocation(location)
+	if err == nil {
+		auditWorkforce(actor, 0, "location_edit",
+			fmt.Sprintf("%s edited the location %q (code %s): now %q (code %s)", actor.AuditName(), oldName, oldCode, location.Name, location.Expression))
+	}
 	return location, err
+}
+
+// UpdateOrganization mirrors UpdateDepartment/UpdateLocation's structure:
+// Name is always freely editable, but once badges have been issued under
+// this organization's Code, changing it is rejected outright rather than
+// silently breaking the "KSF/SEC/LAG/0001"-style labels already handed out.
+func UpdateOrganization(id uint, updates map[string]interface{}, actor userModel.Users) (*workforceModel.Organization, error) {
+	org, err := workforceRepo.GetOrganizationById(id)
+	if err != nil {
+		return nil, err
+	}
+	oldName, oldCode := org.Name, org.Code
+	if name, ok := updates["name"].(string); ok {
+		org.Name = name
+	}
+	if code, ok := updates["code"].(string); ok && code != org.Code {
+		if issued := countIssuedSlotsForOrganization(org.ID); issued > 0 {
+			return nil, fmt.Errorf("cannot change code: %d badge(s) already issued under this code", issued)
+		}
+		org.Code = code
+	}
+	if org.Name == "" || org.Code == "" {
+		return nil, fmt.Errorf("name and code are required")
+	}
+	org.UpdatedAt = time.Now()
+	err = workforceRepo.UpdateOrganization(org)
+	if err == nil {
+		auditWorkforce(actor, 0, "organization_edit",
+			fmt.Sprintf("%s edited the organisation %q (code %s): now %q (code %s)", actor.AuditName(), oldName, oldCode, org.Name, org.Code))
+	}
+	return org, err
+}
+
+// DeleteOrganization blocks the delete — never cascades — when any
+// department or issued badge still references this organization.
+func DeleteOrganization(id uint, actor userModel.Users) error {
+	org, err := workforceRepo.GetOrganizationById(id)
+	if err != nil {
+		return err
+	}
+	var deptCount int64
+	database.GetDB().Model(&workforceModel.Departments{}).Where("organization_id = ?", id).Count(&deptCount)
+	if deptCount > 0 {
+		return fmt.Errorf("cannot delete: %d department(s) still belong to this organization", deptCount)
+	}
+	if issued := countIssuedSlotsForOrganization(id); issued > 0 {
+		return fmt.Errorf("cannot delete: %d badge(s) already issued under this organization", issued)
+	}
+	if err := workforceRepo.DeleteOrganizationById(id); err != nil {
+		return err
+	}
+	auditWorkforce(actor, 0, "organization_delete",
+		fmt.Sprintf("%s deleted the organisation %q (code %s)", actor.AuditName(), org.Name, org.Code))
+	return nil
+}
+
+// DeleteDepartment blocks the delete — never cascades — when any workforce
+// member or issued badge still references this department.
+func DeleteDepartment(id uint, actor userModel.Users) error {
+	dept, err := workforceRepo.GetDepartmentById(id)
+	if err != nil {
+		return err
+	}
+	var workforceCount int64
+	database.GetDB().Model(&workforceModel.Workforce{}).Where("department_id = ?", id).Count(&workforceCount)
+	if workforceCount > 0 {
+		return fmt.Errorf("cannot delete: %d workforce member(s) still belong to this department", workforceCount)
+	}
+	if issued := countIssuedSlotsForDepartment(id); issued > 0 {
+		return fmt.Errorf("cannot delete: %d badge(s) already issued under this department", issued)
+	}
+	if err := workforceRepo.DeleteDepartmentById(id); err != nil {
+		return err
+	}
+	auditWorkforce(actor, 0, "department_delete",
+		fmt.Sprintf("%s deleted the department %q (code %s)", actor.AuditName(), dept.Name, dept.Expression))
+	return nil
+}
+
+// DeleteLocation blocks the delete — never cascades — when any workforce
+// member, issued badge, or child location still references this location.
+func DeleteLocation(id uint, actor userModel.Users) error {
+	location, err := workforceRepo.GetLocationById(id)
+	if err != nil {
+		return err
+	}
+	var workforceCount int64
+	database.GetDB().Model(&workforceModel.Workforce{}).Where("location_id = ?", id).Count(&workforceCount)
+	if workforceCount > 0 {
+		return fmt.Errorf("cannot delete: %d workforce member(s) still belong to this location", workforceCount)
+	}
+	if issued := countIssuedSlotsForLocation(id); issued > 0 {
+		return fmt.Errorf("cannot delete: %d badge(s) already issued under this location", issued)
+	}
+	var childCount int64
+	database.GetDB().Model(&workforceModel.Location{}).Where("parent_id = ?", id).Count(&childCount)
+	if childCount > 0 {
+		return fmt.Errorf("cannot delete: %d location(s) still exist under this one", childCount)
+	}
+	if err := workforceRepo.DeleteLocationById(id); err != nil {
+		return err
+	}
+	auditWorkforce(actor, 0, "location_delete",
+		fmt.Sprintf("%s deleted the location %q (code %s)", actor.AuditName(), location.Name, location.Expression))
+	return nil
 }
 
 // DeleteWorkforce is the "remove this person" action. Per the approved ID
@@ -315,28 +653,34 @@ func DeleteWorkforce(id uint, actor userModel.Users, reason string) (*workforceM
 // transaction (see AssignWorkforceID), which is too slow to run hundreds of
 // times inside a single HTTP request. The caller polls the returned job
 // (via GetBulkImportJob) for progress and the final created/failed lists.
-func CreateWorkforceFromCSV(userIDs []uint, departmentId uint, locationId uint, creator userModel.Users) (bulkjobModel.BulkImportJob, error) {
-	job, err := bulkjobUsecase.CreateJob("workforce_assign", creator.ID, len(userIDs))
+func CreateWorkforceFromCSV(rows []PersonRow, departmentId uint, locationId uint, creator userModel.Users) (bulkjobModel.BulkImportJob, error) {
+	job, err := bulkjobUsecase.CreateJob("workforce_assign", creator.ID, len(rows))
 	if err != nil {
 		return bulkjobModel.BulkImportJob{}, err
 	}
-	go runWorkforceCSVImport(job.ID, userIDs, departmentId, locationId, creator)
+	go runWorkforceCSVImport(job.ID, rows, departmentId, locationId, creator)
 	return job, nil
 }
 
-func runWorkforceCSVImport(jobId uint, userIDs []uint, departmentId uint, locationId uint, creator userModel.Users) {
+func runWorkforceCSVImport(jobId uint, rows []PersonRow, departmentId uint, locationId uint, creator userModel.Users) {
 	defer bulkjobUsecase.RecoverJob(jobId)
 	created := []workforceModel.Workforce{}
 	failed := []map[string]string{}
-	for i, userID := range userIDs {
-		res, err := AssignWorkforceID(departmentId, locationId, userID, creator)
+	for i, row := range rows {
+		details, err := row.Details()
+		if err == nil {
+			var res workforceModel.Workforce
+			res, err = AssignWorkforceID(departmentId, locationId, details, creator)
+			if err == nil {
+				created = append(created, res)
+			}
+		}
 		if err != nil {
 			failed = append(failed, map[string]string{
-				"user_id": fmt.Sprintf("%d", userID),
-				"error":   err.Error(),
+				"row":   fmt.Sprintf("%d", row.Row),
+				"name":  row.Name,
+				"error": err.Error(),
 			})
-		} else {
-			created = append(created, res)
 		}
 		bulkjobUsecase.UpdateProgress(jobId, i+1)
 	}

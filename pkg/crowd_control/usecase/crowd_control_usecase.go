@@ -23,14 +23,25 @@ var severityRank = map[string]int{
 	"critical": 3,
 }
 
-// authorizeCrowdControlIncidentAction allows Admin/Gideon, the incident's
-// assigned responder, or the incident's own creator — a Crowd Control
-// officer manages the reports they file themselves in the field, without
-// needing a separate assignment step first (unlike QRF's assigned-only
-// model, since crowd_control incidents aren't dispatched the same way).
+// authorizeCrowdControlIncidentAction allows Admin, a Gideon for incidents on
+// an operation they command, the incident's assigned responder, or the
+// incident's own creator — a Crowd Control officer manages the reports they
+// file themselves in the field, without needing a separate assignment step
+// first (unlike QRF's assigned-only model, since crowd_control incidents
+// aren't dispatched the same way). A Gideon is operation-only, so their
+// override no longer reaches other operations' incidents.
 func authorizeCrowdControlIncidentAction(incident incidentModel.Incident, actor userModel.Users) error {
-	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		return nil
+	}
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		inScope, err := incidentUsecase.IsIncidentInGideonScope(incident, actor)
+		if err != nil {
+			return err
+		}
+		if inScope {
+			return nil
+		}
 	}
 	if incident.ReportType != incidentModel.ReportTypeCrowdControl {
 		return fmt.Errorf("this action is only available on a crowd control report")
@@ -151,14 +162,18 @@ func UploadMedia(mediaDataURI string) (string, error) {
 // replacing the frontend's previous two-step, non-atomic
 // create-incident-then-create-broadcast sequence where a failed second call
 // silently left the first one's incident behind with no notification sent.
-func CreateReportAndNotify(req incidentModel.Incident, notifyQRF, notifyGideon, notifyAdmin, emergency bool, actor userModel.Users) (incidentModel.Incident, error) {
+//
+// The alert is sent before answering, and when it fails the caller is told
+// (alertNotSent is the reason, "" when every alert went out): the report is
+// saved either way, but the phone must never say "Notified" when nobody was.
+func CreateReportAndNotify(req incidentModel.Incident, notifyQRF, notifyGideon, notifyAdmin, emergency bool, actor userModel.Users) (incident incidentModel.Incident, alertNotSent string, err error) {
 	if emergency {
 		req.Severity = "critical"
 	}
 
-	incident, err := incidentUsecase.ReportIncident(req, actor)
+	incident, err = incidentUsecase.ReportIncident(req, actor)
 	if err != nil {
-		return incidentModel.Incident{}, err
+		return incidentModel.Incident{}, "", err
 	}
 
 	var targets []broadcastModel.BroadcastTarget
@@ -188,12 +203,11 @@ func CreateReportAndNotify(req incidentModel.Incident, notifyQRF, notifyGideon, 
 			Message: message,
 			Targets: targets,
 		}
-		go func() {
-			if _, bErr := broadcastUsecase.BroadCastMessage(broadcast, actor); bErr != nil {
-				log.Printf("Incident %s: crowd control report-and-notify broadcast failed: %v", incident.IncidentCode, bErr)
-			}
-		}()
+		if _, bErr := broadcastUsecase.BroadCastMessage(broadcast, actor); bErr != nil {
+			log.Printf("Incident %s: crowd control report-and-notify broadcast failed: %v", incident.IncidentCode, bErr)
+			alertNotSent = bErr.Error()
+		}
 	}
 
-	return incident, nil
+	return incident, alertNotSent, nil
 }

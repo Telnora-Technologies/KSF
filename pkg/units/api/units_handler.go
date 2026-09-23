@@ -14,6 +14,7 @@ import (
 func CreateUnit(w http.ResponseWriter, r *http.Request) {
 	request := unitModel.Units{}
 	req.GetRequestBody(r, &request)
+	request.ID = 0 // a new unit, never an overwrite of an existing one
 	admin := req.GetLoggedInUser(r)
 	//validate
 	request.CreatedBy = admin.ID
@@ -41,6 +42,7 @@ func EditUnit(w http.ResponseWriter, r *http.Request) {
 func CreateSubUnit(w http.ResponseWriter, r *http.Request) {
 	request := unitModel.SubUnits{}
 	req.GetRequestBody(r, &request)
+	request.ID = 0 // a new sub-unit, never an overwrite of an existing one
 	//validate
 	admin := req.GetLoggedInUser(r)
 	//validate

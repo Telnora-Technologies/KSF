@@ -12,6 +12,10 @@ export default function EditDepartmentScreen() {
   };
   const [name, setName] = useState(getParam('title') || getParam('department'));
   const [description, setDescription] = useState(getParam('subtitle'));
+  // Once badges have been issued under this department's Expression, it's
+  // locked (see UpdateDepartment on the backend) — Name stays freely editable.
+  const issuedCount = Number(getParam('issuedCount')) || 0;
+  const codeLocked = issuedCount > 0;
   const [updateDepartment, { isLoading }] = useUpdateDepartmentMutation();
   const handleUpdate = async () => {
     try {
@@ -20,11 +24,11 @@ export default function EditDepartmentScreen() {
         Alert.alert('Error', 'Missing department ID.');
         return;
       }
-      await updateDepartment({ id: idValue, name, expression: description }).unwrap();
+      await updateDepartment({ id: idValue, name, ...(codeLocked ? {} : { expression: description }) }).unwrap();
       Alert.alert('Success', 'Department updated successfully.');
       router.back();
-    } catch (err) {
-      Alert.alert('Error', 'Failed to update department.');
+    } catch (err: any) {
+      Alert.alert('Error', err?.data?.message || 'Failed to update department.');
     }
   };
 
@@ -40,7 +44,16 @@ export default function EditDepartmentScreen() {
         <Text style={styles.label}>Department Name:</Text>
         <TextInput style={styles.input} value={name} onChangeText={setName} />
         <Text style={styles.label}>Description:</Text>
-        <TextInput style={styles.input} value={description} onChangeText={setDescription} />
+        {codeLocked ? (
+          <>
+            <Text style={[styles.input, styles.readOnlyValue]}>{description}</Text>
+            <Text style={styles.noteText}>
+              {issuedCount} badge{issuedCount === 1 ? '' : 's'} already use this code, so it cannot be changed.
+            </Text>
+          </>
+        ) : (
+          <TextInput style={styles.input} value={description} onChangeText={setDescription} />
+        )}
         <TouchableOpacity style={styles.saveButton} onPress={handleUpdate}>
           <Text style={styles.saveButtonText}>Save</Text>
         </TouchableOpacity>
@@ -58,6 +71,8 @@ const styles = StyleSheet.create({
   label: { fontSize: 16, fontWeight: '600', marginBottom: 8 },
   value: { fontSize: 16, color: '#333', marginBottom: 16 },
   input: { fontSize: 16, color: '#333', padding: 10, borderWidth: 1, borderColor: '#ccc' },
-  saveButton: { backgroundColor: '#4CAF50', padding: 10, borderRadius: 5 },
+  readOnlyValue: { backgroundColor: '#F3F4F6', color: '#666' },
+  noteText: { fontSize: 13, color: '#888', marginTop: 6 },
+  saveButton: { backgroundColor: '#4CAF50', padding: 10, borderRadius: 5, marginTop: 16 },
   saveButtonText: { color: '#fff', fontWeight: 'bold' },
 });

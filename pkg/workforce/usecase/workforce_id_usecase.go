@@ -17,12 +17,18 @@ import (
 // cannot skip or shorten it through normal use of the system.
 const RevocationCoolingOffPeriod = 72 * time.Hour
 
-// AssignWorkforceID is the single entry point for handing someone an ID.
-// It always prefers reusing the lowest-numbered eligible AVAILABLE slot for
+// AssignWorkforceID is the single entry point for giving an outside person an ID.
+// The person is recorded (name, age, phone) and issued the ID in one step. It
+// always prefers reusing the lowest-numbered eligible AVAILABLE slot for
 // this exact (organization, department, location) scope before creating a
 // brand-new sequence number — there is no manual counter to reset.
-func AssignWorkforceID(departmentId uint, locationId uint, userId uint, actor userModel.Users) (workforceModel.Workforce, error) {
+func AssignWorkforceID(departmentId uint, locationId uint, person workforceModel.PersonDetails, actor userModel.Users) (workforceModel.Workforce, error) {
 	db := database.GetDB()
+
+	person, err := person.Validated()
+	if err != nil {
+		return workforceModel.Workforce{}, err
+	}
 
 	var dept workforceModel.Departments
 	if err := db.Preload("Organization").First(&dept, departmentId).Error; err != nil {
@@ -32,20 +38,22 @@ func AssignWorkforceID(departmentId uint, locationId uint, userId uint, actor us
 	if err := db.First(&location, locationId).Error; err != nil {
 		return workforceModel.Workforce{}, fmt.Errorf("location not found")
 	}
-	var user userModel.Users
-	if err := db.First(&user, userId).Error; err != nil {
-		return workforceModel.Workforce{}, fmt.Errorf("user not found")
-	}
 	organizationId := dept.OrganizationId
 
 	var work workforceModel.Workforce
-	err := db.Transaction(func(tx *gorm.DB) error {
+	err = db.Transaction(func(tx *gorm.DB) error {
 		// Locking the department row serializes every concurrent assignment
 		// attempt for this department (across all its locations) so the
 		// "find lowest available slot / else next sequence" read below can
 		// never race with another assignment for the same scope.
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&workforceModel.Departments{}, departmentId).Error; err != nil {
 			return fmt.Errorf("department not found")
+		}
+
+		// The same person (same phone number) must not hold two active IDs in one
+		// department. Checked under the department lock so two taps cannot both pass.
+		if existing, found := activeHolderByPhone(tx, departmentId, person.PhoneNumber, 0); found {
+			return fmt.Errorf("%s (%s) already holds ID %s in this department.", existing.Name, existing.PhoneNumber, existing.Label)
 		}
 
 		now := time.Now()
@@ -99,7 +107,9 @@ func AssignWorkforceID(departmentId uint, locationId uint, userId uint, actor us
 			Creator:        &actor,
 			CreatorId:      actor.ID,
 			Label:          slot.Label,
-			UserId:         userId,
+			Name:           person.Name,
+			Age:            person.Age,
+			PhoneNumber:    person.PhoneNumber,
 			DepartmentId:   departmentId,
 			LocationId:     locationId,
 			OrganizationId: organizationId,
@@ -119,7 +129,6 @@ func AssignWorkforceID(departmentId uint, locationId uint, userId uint, actor us
 			OrganizationId: organizationId,
 			SlotId:         slot.ID,
 			WorkforceId:    work.ID,
-			UserId:         userId,
 			AssignedAt:     now,
 			AssignedBy:     actor.ID,
 			IsCurrentFlag:  &slot.ID,
@@ -129,7 +138,26 @@ func AssignWorkforceID(departmentId uint, locationId uint, userId uint, actor us
 	if err != nil {
 		return workforceModel.Workforce{}, err
 	}
+	// The person is an outsider, not an app user: the entry names them, and (as
+	// everywhere in the audit log) leaves the phone number out.
+	auditWorkforce(actor, 0, "id_assign",
+		fmt.Sprintf("%s gave ID %s to %s", actor.AuditName(), work.Label, work.Name))
 	return work, nil
+}
+
+// activeHolderByPhone finds another ACTIVE workforce person in the department with
+// the same (normalised) phone number. excludeId lets an edit ignore the person
+// being edited.
+func activeHolderByPhone(tx *gorm.DB, departmentId uint, phone string, excludeId uint) (workforceModel.Workforce, bool) {
+	var existing workforceModel.Workforce
+	q := tx.Where("department_id = ? AND RIGHT(phone_number, 9) = ? AND is_active = ?", departmentId, workforceModel.PhoneKey(phone), true)
+	if excludeId != 0 {
+		q = q.Where("id <> ?", excludeId)
+	}
+	if err := q.First(&existing).Error; err != nil {
+		return workforceModel.Workforce{}, false
+	}
+	return existing, true
 }
 
 // RevokeWorkforceID removes a person from their currently held ID. The slot
@@ -183,14 +211,59 @@ func RevokeWorkforceID(workforceId uint, reason string, actor userModel.Users) (
 	if err != nil {
 		return nil, err
 	}
+	auditWorkforce(actor, 0, "id_revoke",
+		fmt.Sprintf("%s revoked ID %s held by %s. Reason: %s", actor.AuditName(), work.Label, holderLabel(work), reason))
 	return &work, nil
+}
+
+// holderLabel names the person who holds a workforce record: their own name, or,
+// for an older record that has none, the app user it was linked to.
+func holderLabel(w workforceModel.Workforce) string {
+	if w.Name != "" {
+		return w.Name
+	}
+	if w.UserId != nil {
+		var u userModel.Users
+		if database.GetDB().First(&u, *w.UserId).Error == nil {
+			return u.AuditName()
+		}
+	}
+	return "unnamed person"
 }
 
 // GetSlotHistory returns every assignment a slot has ever had, oldest first.
 func GetSlotHistory(slotId uint) ([]workforceModel.WorkforceIDAssignment, error) {
 	var history []workforceModel.WorkforceIDAssignment
 	result := database.GetDB().Where("slot_id = ?", slotId).Order("assigned_at ASC").Find(&history)
-	return history, result.Error
+	if result.Error != nil {
+		return history, result.Error
+	}
+	// Show WHO held the ID, not a bare number.
+	ids := make([]uint, 0, len(history))
+	for _, h := range history {
+		ids = append(ids, h.WorkforceId)
+	}
+	names := workforceNames(ids)
+	for i := range history {
+		history[i].PersonName = names[history[i].WorkforceId]
+	}
+	return history, nil
+}
+
+// workforceNames maps workforce record ids to the holder's name in one query.
+func workforceNames(ids []uint) map[uint]string {
+	out := map[uint]string{}
+	if len(ids) == 0 {
+		return out
+	}
+	var rows []workforceModel.Workforce
+	if err := database.GetDB().Where("id IN ?", ids).Find(&rows).Error; err != nil {
+		return out
+	}
+	for _, w := range rows {
+		out[w.ID] = holderLabel(w)
+	}
+	return out
 }
 
 // ListSlotsByOrganization returns every ID slot belonging to one
@@ -207,7 +280,23 @@ func ListSlotsByOrganization(organizationId uint) ([]workforceModel.WorkforceIDS
 
 	var slots []workforceModel.WorkforceIDSlot
 	result := db.Where("organization_id = ?", organizationId).Order("department_id, location_id, sequence").Find(&slots)
-	return slots, result.Error
+	if result.Error != nil {
+		return slots, result.Error
+	}
+	// Name the person holding each active ID.
+	holders := make([]uint, 0)
+	for _, s := range slots {
+		if s.CurrentHolderId != nil {
+			holders = append(holders, *s.CurrentHolderId)
+		}
+	}
+	names := workforceNames(holders)
+	for i := range slots {
+		if slots[i].CurrentHolderId != nil {
+			slots[i].HolderName = names[*slots[i].CurrentHolderId]
+		}
+	}
+	return slots, nil
 }
 
 func GetSlotById(id uint) (*workforceModel.WorkforceIDSlot, error) {

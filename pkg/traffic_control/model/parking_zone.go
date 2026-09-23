@@ -6,6 +6,7 @@ import (
 	validation "github.com/go-ozzo/ozzo-validation"
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 // GeoPoint represents a coordinate pair
@@ -118,6 +119,6 @@ type ExitAssignmentRequest struct {
 // Init migrates ParkingZone related tables
 func Init() {
 	db := database.GetDB()
-	db.AutoMigrate(&ParkingZone{})
-	db.AutoMigrate(&ParkingZoneAssignment{})
+	dbmigrate.Check(db.AutoMigrate(&ParkingZone{}))
+	dbmigrate.Check(db.AutoMigrate(&ParkingZoneAssignment{}))
 }

@@ -78,8 +78,36 @@ func GetOrganizationById(id uint) (*workforceModel.Organization, error) {
 	return &org, result.Error
 }
 
+func UpdateOrganization(org *workforceModel.Organization) error {
+	return database.GetDB().Save(org).Error
+}
+
 func DeleteWorkforceById(id uint) error {
 	result := database.GetDB().Delete(&workforceModel.Workforce{}, id)
+	if result.Error != nil {
+		return exception.HandleDBError(result.Error)
+	}
+	return nil
+}
+
+func DeleteOrganizationById(id uint) error {
+	result := database.GetDB().Delete(&workforceModel.Organization{}, id)
+	if result.Error != nil {
+		return exception.HandleDBError(result.Error)
+	}
+	return nil
+}
+
+func DeleteDepartmentById(id uint) error {
+	result := database.GetDB().Delete(&workforceModel.Departments{}, id)
+	if result.Error != nil {
+		return exception.HandleDBError(result.Error)
+	}
+	return nil
+}
+
+func DeleteLocationById(id uint) error {
+	result := database.GetDB().Delete(&workforceModel.Location{}, id)
 	if result.Error != nil {
 		return exception.HandleDBError(result.Error)
 	}

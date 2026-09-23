@@ -24,15 +24,18 @@ export interface User {
   unit?: Unit;
   subUnit?: SubUnit;
   units?: { id: number; name: string }[];
-  activeUnitId?: number;
   // Added from API responses
   firstname?: string;
   lastname?: string;
   email?: string;
+  contact?: string;
+  photo?: string; // stored photo value only; `avatar` falls back to a placeholder
   rank?: string;
   status?: 'active' | 'inactive' | 'suspended';
   current_location?: UserLocation;
   last_login?: string;
+  // True after an Admin reset this person's password; they must choose their own.
+  must_change_password?: boolean;
 }
 
 export interface UserLocation {
@@ -80,6 +83,17 @@ export interface Notification {
   type: 'alert' | 'update' | 'message' | 'system';
   read: boolean;
   audioUrl?: string; // Added for broadcast notifications
+  // The real server notification row this entry is read from (both the
+  // 'srv-' server-native rows and, since every broadcast recipient gets one
+  // too, broadcast rows). Its id is what MarkNotificationRead needs; when a
+  // broadcast has none yet (data from before this existed), there is nothing
+  // to mark, so tapping it does nothing.
+  serverNotificationId?: number;
+  // What this notification is about (e.g. "incident", "shift", "operation") —
+  // set only for server-native rows, since a broadcast tap already has its
+  // own behavior (playing the audio message). Drives where tapping the item
+  // navigates; see notificationNavigation.ts.
+  referenceType?: string;
 }
 
 // Real server-side notification (pkg/notifications) — distinct from the
@@ -148,11 +162,23 @@ export interface Broadcast {
   created_at: string;
   updated_at: string;
   title: string;
-  type: 'text' | 'audio';
+  // The real server enum (Broadcast.Type) also allows 'emergency' — several
+  // screens used to check only `=== 'text'` and treat everything else as
+  // audio, which mistook every emergency for an audio message.
+  type: 'text' | 'audio' | 'emergency';
   message: string; // This can be text or a data URI for audio
   creator: User;
   creator_id: number;
   unit_id: number;
+}
+
+// One recipient's read state for a broadcast — sourced from the real
+// notification row every recipient gets, not a separate record.
+export interface BroadcastReceipt {
+  user_id: number;
+  name: string;
+  is_read: boolean;
+  created_at: string;
 }
 
 // unit and sub unit types
@@ -229,11 +255,20 @@ export interface Organization {
   created_at: string;
   updated_at: string;
   creator_id: number;
+  // How many badges have been issued under this organization's Code — once
+  // above 0, the Code field is locked (see editOrganization.tsx).
+  issued_count?: number;
 }
 
 export interface NewOrganizationPayload {
   name: string;
   code: string;
+}
+
+export interface UpdateOrganizationPayload {
+  id: number;
+  name?: string;
+  code?: string;
 }
 
 // Location replaces the old flat "Region" — same {name, expression} shape,
@@ -247,6 +282,9 @@ export interface Location {
   created_at: string;
   updated_at: string;
   creator_id: number;
+  // How many badges have been issued under this location's Expression —
+  // once above 0, the Expression field is locked (see editRegion.tsx).
+  issued_count?: number;
 }
 
 // Deprecated alias kept only so any lingering `Region` references still
@@ -262,6 +300,9 @@ export interface Department {
   created_at: string;
   updated_at: string;
   creator_id: number;
+  // How many badges have been issued under this department's Expression —
+  // once above 0, the Expression field is locked (see editDepartment.tsx).
+  issued_count?: number;
 }
 
 export interface Workforce {
@@ -270,20 +311,17 @@ export interface Workforce {
   updated_at: string;
   creator_id: number;
   label: string;
-  user: {
+  // A workforce record is an OUTSIDE person the organisation manages (not an app user).
+  name: string;
+  age: number;
+  phone_number: string;
+  // Older records only: the app user this record used to be linked to.
+  user?: {
     id: number;
-    created_at: string;
-    updated_at: string;
     firstname: string;
     lastname: string;
-    othername: string;
-    user_name: string;
-    current_location: null;
-    photo: string;
-    contact: string;
-    last_login: string;
   };
-  user_id: number;
+  user_id?: number;
   department: {
     id: number;
     created_at: string;
@@ -318,6 +356,8 @@ export interface WorkforceIdSlot {
   status: 'AVAILABLE' | 'ACTIVE' | 'REVOKED';
   available_at?: string | null;
   current_holder_id?: number | null;
+  // Name of the person who holds the ID now.
+  holder_name?: string;
   created_at: string;
   updated_at: string;
 }
@@ -327,7 +367,9 @@ export interface WorkforceIdAssignment {
   organization_id: number;
   slot_id: number;
   workforce_id: number;
-  user_id: number;
+  user_id?: number;
+  // Name of the person who held the ID.
+  person_name?: string;
   assigned_at: string;
   assigned_by: number;
   revoked_at?: string | null;
@@ -336,19 +378,22 @@ export interface WorkforceIdAssignment {
   created_at: string;
 }
 
+// An outside person and the department and branch (location) their ID is issued for.
 export interface NewWorkforcePayload {
-  user_id: number;
+  name: string;
+  age: number;
+  phone_number: string;
   department_id: number;
   location_id: number;
 }
 
+// Only the person's own details can be edited; the ID, department and branch change
+// only by revoking and issuing an ID.
 export interface UpdateWorkforcePayload {
   id: number;
-  label?: string;
   name?: string;
-  user_id?: number;
-  department_id?: number;
-  location_id?: number;
+  age?: number;
+  phone_number?: string;
 }
 
 export interface RevokeWorkforceIdPayload {
@@ -405,7 +450,11 @@ export interface AuditLog {
   action: string;
   user_id: number;
   details: string;
+  // The person who DID it.
   user?: Partial<User>;
+  // The person it was done TO (when an Admin acted on someone else's account).
+  target_user_id?: number;
+  target_user?: Partial<User>;
 }
 
 
@@ -657,17 +706,23 @@ export interface LostFoundItem {
   creator?: Partial<User>;
   status?: string;
   found_by?: string;
+  claimer_name?: string;
+  claimer_phone?: string;
 }
 
+// Matches pkg/lost_and_found/model/lost_and_found.go's LostFoundRequest
+// exactly — type/description/address.name/photo are all required server-side
+// (this used to instead send item_name/category/location_found/notes, none
+// of which the server recognizes, so every request failed validation).
 export interface CreateLostFoundPayload {
-  item_name: string;
+  type: string;
   description: string;
-  category: string;
-  location_found: string;
-  date_found?: string;
-  photo?: string;
-  found_by?: string;
-  notes?: string;
+  address: {
+    name: string;
+    longitude?: number;
+    latitude?: number;
+  };
+  photo: string;
 }
 
 export interface UpdateLostFoundPayload {
@@ -815,6 +870,8 @@ export interface TransportProgram {
   notes?: string;
   program_date: string;
   status: TransportProgramStatus;
+  operation_id: number;
+  operation?: Operation;
   created_at: string;
   updated_at: string;
 }
@@ -1133,6 +1190,7 @@ export interface CreateProgramPayload {
   return_window?: string;
   notes?: string;
   program_date: string;
+  operation_id: number;
 }
 
 export interface UpdateProgramPayload {
@@ -1290,6 +1348,11 @@ export interface OperationReport {
   escalated_to_qrf?: boolean;
   created_at: string;
   creator?: { firstname?: string; lastname?: string };
+  // Also real fields on every row (same reason as above), added for
+  // AdminReportsScreen's report detail (read it, add a note, reassign, close).
+  notes?: string;
+  media_urls?: string;
+  incident_location?: { address?: string };
 }
 
 export interface NewOperationPayload {

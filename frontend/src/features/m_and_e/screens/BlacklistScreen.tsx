@@ -16,6 +16,7 @@ import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
 import { useGetBlacklistQuery, useRemoveFromBlacklistMutation, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
+import { canManageBlacklist } from '../../../utils/rolePermissions';
 
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
@@ -32,6 +33,8 @@ const BlacklistScreen = () => {
     const theme = useAppTheme();
     const styles = createStyles(theme);
     const { user } = useSelector((state: RootState) => state.auth);
+    // Everyone may SEE the blacklist; only Admin and M&E may add, edit or remove.
+    const canManage = canManageBlacklist(user?.roles);
     const { data: broadcasts } = useGetBroadcastsQuery();
     const { data: blacklistData, isLoading } = useGetBlacklistQuery();
     const [removeFromBlacklist] = useRemoveFromBlacklistMutation();
@@ -112,7 +115,7 @@ const BlacklistScreen = () => {
                     <Ionicons name="shield-checkmark-outline" size={56} color={theme.colors.textSecondary} />
                     <Text style={styles.emptyTitle}>No entries found</Text>
                     <Text style={styles.emptyText}>
-                        {searchText ? 'Try a different search term' : 'Tap + to add someone to the blacklist'}
+                        {searchText ? 'Try a different search term' : (canManage ? 'Tap + to add someone to the blacklist' : 'Nobody has been added to the blacklist yet')}
                     </Text>
                 </View>
             ) : (
@@ -153,6 +156,7 @@ const BlacklistScreen = () => {
                                         ) : null}
                                     </View>
                                 </View>
+                                {canManage && (
                                 <View style={styles.cardActions}>
                                     <TouchableOpacity
                                         style={styles.editBtn}
@@ -167,6 +171,7 @@ const BlacklistScreen = () => {
                                         <Ionicons name="trash-outline" size={18} color="#EF4444" />
                                     </TouchableOpacity>
                                 </View>
+                                )}
                             </TouchableOpacity>
                         );
                     })}
@@ -174,10 +179,12 @@ const BlacklistScreen = () => {
             )}
 
             <View style={styles.bottomBar}>
+                {canManage && (
                 <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/(app)/blacklist/add' as any)}>
                     <Ionicons name="add" size={24} color={theme.colors.white} />
                     <Text style={styles.addText}>ADD TO BLACKLIST</Text>
                 </TouchableOpacity>
+                )}
                 <TouchableOpacity style={styles.viewAllBtn} onPress={() => router.push('/blacklist/items' as any)}>
                     <Ionicons name="list-outline" size={20} color={theme.colors.primary} />
                     <Text style={styles.viewAllText}>View All</Text>

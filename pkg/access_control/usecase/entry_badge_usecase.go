@@ -13,6 +13,7 @@ import (
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
+	"github.com/ksf-service/utils/safego"
 )
 
 // CreateEntryBadge creates a new entry badge
@@ -90,6 +91,8 @@ func CreateEntryBadge(req acModel.EntryBadgeRequest, issuer userModel.Users) (ac
 	photo := req.Photo
 	badgeID := badge.ID
 	go func() {
+		defer safego.Recover("usecase.CreateEntryBadge")
+
 		data, contentType, err := misc.ParseBase64Image(photo)
 		if err != nil {
 			log.Println("Error parsing base64 image for entry badge:", err)
@@ -232,6 +235,8 @@ func UpdateEntryBadge(id uint, req acModel.EntryBadgeRequest, updater userModel.
 		photo := req.Photo
 		badgeID := badge.ID
 		go func() {
+			defer safego.Recover("usecase.UpdateEntryBadge")
+
 			data, contentType, err := misc.ParseBase64Image(photo)
 			if err != nil {
 				log.Println("Error parsing base64 image for entry badge update:", err)

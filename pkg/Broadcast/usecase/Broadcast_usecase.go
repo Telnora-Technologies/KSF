@@ -3,6 +3,7 @@ package usecase
 import (
 	"fmt"
 	"log"
+	"strings"
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/Broadcast/model"
@@ -17,6 +18,7 @@ import (
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
+	"github.com/ksf-service/utils/safego"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -143,6 +145,16 @@ func gideonOperationIds(user userModel.Users) ([]uint, error) {
 // specific Gideon triggered them — the Broadcast screen itself never exposes
 // a raw role picker to a human Gideon, only Everyone/Units/Unit Heads/Users.
 func validateGideonBroadcastScope(item model.Broadcast, user userModel.Users) error {
+	// OperationId targeting is Admin's own recipient picker (send to everyone
+	// rostered on operation X) — a Gideon reaches their own operation through
+	// the roster/user-target path below already, so this is refused outright
+	// rather than adding a second "is it their own operation" rule for a
+	// shape their screen never sends anyway.
+	for _, t := range item.Targets {
+		if t.OperationId != nil && *t.OperationId != 0 {
+			return fmt.Errorf("you cannot broadcast to a whole operation by id — target its personnel instead")
+		}
+	}
 	hasUnitTarget := item.UnitId != 0
 	hasUserTarget := false
 	onlyRoleTargets := len(item.Targets) > 0
@@ -189,6 +201,30 @@ func validateGideonBroadcastScope(item model.Broadcast, user userModel.Users) er
 	return nil
 }
 
+// ValidateUserComposedBroadcast applies to broadcasts a PERSON composes
+// through the API. A Gideon (operation-only) may address only individual
+// people on their operation's roster: a whole-role target reaches everyone
+// holding that role organisation-wide, and "unit heads only" carries no
+// recipients on its own (it only works inside a unit target), so it used to
+// report success while reaching nobody. System-generated alerts call
+// BroadCastMessage directly and are not affected.
+func ValidateUserComposedBroadcast(item model.Broadcast, user userModel.Users) error {
+	if !userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) ||
+		isBroadcastUnrestricted(user) ||
+		userUsecase.CallerHasRole(user, userModel.ROLE_UNIT_HEAD) {
+		return nil
+	}
+	for _, t := range item.Targets {
+		if t.RoleName != nil && *t.RoleName != "" {
+			return fmt.Errorf("you can only broadcast to people on the operation you command, not to a whole role")
+		}
+		if t.UnitHeadsOnly {
+			return fmt.Errorf("you can only broadcast to people on the operation you command, not to unit heads")
+		}
+	}
+	return nil
+}
+
 // validateUnitHeadBroadcastScope ensures a plain Unit Head, or a Team Lead,
 // can only target units/teams they actually head/lead with a broadcast —
 // the two are independent (a caller only needs one). Every target shape
@@ -203,6 +239,13 @@ func validateGideonBroadcastScope(item model.Broadcast, user userModel.Users) er
 func validateUnitHeadBroadcastScope(item model.Broadcast, user userModel.Users) error {
 	if isBroadcastUnrestricted(user) {
 		return nil
+	}
+	// OperationId targeting is Admin's own recipient picker — see the same
+	// guard in validateGideonBroadcastScope.
+	for _, t := range item.Targets {
+		if t.OperationId != nil && *t.OperationId != 0 {
+			return fmt.Errorf("you cannot broadcast to a whole operation by id")
+		}
 	}
 	if item.UnitId == 0 && len(item.Targets) == 0 {
 		return fmt.Errorf("you can only broadcast to a unit you head or a team you lead")
@@ -258,6 +301,27 @@ func validateUnitHeadBroadcastScope(item model.Broadcast, user userModel.Users) 
 // everyone (legacy UnitId=0 with no targets), a legacy single unit, or any combination
 // of explicit unit/user/unit-heads-only targets.
 func resolveRecipientUserIds(item model.Broadcast) []uint {
+	return onlyActiveUserIds(resolveAllRecipientUserIds(item))
+}
+
+// onlyActiveUserIds keeps the ids of accounts that can use the app. A suspended
+// or deactivated person is not notified, so no unread notice piles up for them
+// and the records don't fill with rows nobody can read.
+func onlyActiveUserIds(ids []uint) []uint {
+	if len(ids) == 0 {
+		return ids
+	}
+	var active []uint
+	if err := database.GetDB().Model(&userModel.Users{}).Scopes(userModel.ActiveAccounts).
+		Where("users.id IN ?", ids).Pluck("users.id", &active).Error; err != nil {
+		// If the check itself fails, notify everyone rather than silently drop a
+		// safety broadcast (an emergency notice must never be lost to a lookup error).
+		return ids
+	}
+	return active
+}
+
+func resolveAllRecipientUserIds(item model.Broadcast) []uint {
 	db := database.GetDB()
 	userIdSet := map[uint]bool{}
 
@@ -294,12 +358,15 @@ func resolveRecipientUserIds(item model.Broadcast) []uint {
 			}
 		}
 		if t.RoleName != nil && *t.RoleName != "" {
-			var ids []uint
-			db.Model(&userModel.UserRoles{}).
-				Select("user_id").
-				Joins("JOIN roles ON roles.id = user_roles.role_id").
-				Where("roles.name = ?", *t.RoleName).
-				Pluck("user_id", &ids)
+			for _, id := range roleHolderIdsIncludingRoster(*t.RoleName) {
+				userIdSet[id] = true
+			}
+		}
+		if t.OperationId != nil && *t.OperationId != 0 {
+			ids, err := specialRolesUsecase.GetUserIdsOnOperations([]uint{*t.OperationId})
+			if err != nil {
+				log.Printf("resolveAllRecipientUserIds: operation %d lookup failed: %v", *t.OperationId, err)
+			}
 			for _, id := range ids {
 				userIdSet[id] = true
 			}
@@ -313,11 +380,73 @@ func resolveRecipientUserIds(item model.Broadcast) []uint {
 	return result
 }
 
+// roleHolderIdsIncludingRoster returns everyone who holds roleName either as a
+// permanent account role (user_roles) or through the roster (a
+// special_role_assignments row on a still-active operation) — a role-targeted
+// broadcast used to only reach the first group, silently leaving out anyone
+// given the role only for one operation (e.g. an Access Control officer
+// rostered onto a single event), even though addRosterRoles treats that
+// exactly as holding the role for as long as the operation is active.
+func roleHolderIdsIncludingRoster(roleName string) []uint {
+	var ids []uint
+	database.GetDB().Model(&userModel.UserRoles{}).
+		Select("user_id").
+		Joins("JOIN roles ON roles.id = user_roles.role_id").
+		Where("roles.name = ?", roleName).
+		Pluck("user_id", &ids)
+	rosterIds, err := specialRolesUsecase.ActiveRosterUserIdsForRole(roleName)
+	if err != nil {
+		log.Printf("roleHolderIdsIncludingRoster(%q): roster lookup failed: %v", roleName, err)
+		return ids
+	}
+	return append(ids, rosterIds...)
+}
+
+// NewBroadcastFromRequest builds a NEW broadcast from only what the sender may
+// choose. The request body is decoded straight into the database model, so a
+// sender could otherwise send an existing broadcast's `id` (overwriting it) or
+// recipient rows carrying another broadcast's ids (redirecting who receives
+// it). The id, creator and the recipient rows' own ids are the server's.
+func NewBroadcastFromRequest(in model.Broadcast) model.Broadcast {
+	out := model.Broadcast{
+		Title:   in.Title,
+		Type:    in.Type,
+		Message: in.Message,
+		UnitId:  in.UnitId,
+	}
+	for _, t := range in.Targets {
+		out.Targets = append(out.Targets, model.BroadcastTarget{
+			UnitId:        t.UnitId,
+			UserId:        t.UserId,
+			UnitHeadsOnly: t.UnitHeadsOnly,
+			RoleName:      t.RoleName,
+			OperationId:   t.OperationId,
+		})
+	}
+	return out
+}
+
 // "roadcastUseCase handles business logic
 func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadcast, error) {
 	item.Creator = &user
 	item.CreatorId = user.ID
 	db := database.GetDB()
+
+	// An alert sounded from the ground (a field officer's emergency or "notify
+	// command", or a Gideon's own emergency) is not a normal broadcast: it has its
+	// own recipients (the sender's team, its lead, the operation's Gideon and the
+	// command roles) and skips the unit-head scope check, which no field person
+	// can ever pass. See field_alert.go.
+	if recipients, isAlert, err := fieldAlertRecipientIds(item, user); isAlert {
+		if err != nil {
+			return model.Broadcast{}, err
+		}
+		if len(recipients) == 0 {
+			return model.Broadcast{}, fmt.Errorf("nobody could be notified: no active person is on your team or in the command roles")
+		}
+		return deliverBroadcast(alertWithRecipients(item, recipients), user, "sounded an alert: "+item.Title)
+	}
+
 	//check that the unit id parsed exists
 	if item.UnitId != 0 {
 		unit := unitModel.Units{ID: item.UnitId}
@@ -338,16 +467,31 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 		return model.Broadcast{}, err
 	}
 	if !CanCreateBroadcast(user) {
-		// The handler already gates on CanCreateBroadcast || (IsFieldResponseRole
-		// && ValidateFieldAlert) before calling this — re-checked here so this
-		// function is safe to call from anywhere, not just that one handler.
-		if !IsFieldResponseRole(user) {
-			return model.Broadcast{}, fmt.Errorf("only admin, gideon, unit head, or a field-response role can send broadcasts")
-		}
-		if err := ValidateFieldAlert(item); err != nil {
-			return model.Broadcast{}, err
+		// The handler already gates on this (and the field-alert dispatch above
+		// already returns for a valid field/monitoring alert before this line is
+		// ever reached) — re-checked here so this function is safe to call from
+		// anywhere, not just that one handler.
+		switch {
+		case IsFieldResponseRole(user):
+			if err := ValidateFieldAlert(item); err != nil {
+				return model.Broadcast{}, err
+			}
+		case CallerHasMonitoringRole(user):
+			if err := ValidateMonitoringNotify(item); err != nil {
+				return model.Broadcast{}, err
+			}
+		default:
+			return model.Broadcast{}, fmt.Errorf("only admin, gideon, unit head, a field-response role, or monitoring/evaluation (notify only) can send broadcasts")
 		}
 	}
+	return deliverBroadcast(item, user, "admin created a broadcast message: "+item.Title)
+}
+
+// deliverBroadcast saves a broadcast that has passed its checks, with its target
+// rows and every recipient's notification, as one transaction. auditText is what
+// the activity log says about it.
+func deliverBroadcast(item model.Broadcast, user userModel.Users, auditText string) (model.Broadcast, error) {
+	db := database.GetDB()
 	// audio upload used to spawn its goroutine here and let it write
 	// item.Message/db.Save(&item) directly on this shared struct — the same
 	// variable the code below keeps mutating (item.Targets = nil, another
@@ -372,6 +516,7 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 	// notified. This closes the gap where BroadCastMessage always returned
 	// success regardless of whether CreateNotificationsBulk's error was ever
 	// checked (it wasn't) — a delivery failure now fails the whole call.
+	var recipientIds []uint
 	err := db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&item).Error; err != nil {
 			return exception.HandleDBError(err)
@@ -388,7 +533,7 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 			item.Targets = targets
 		}
 
-		recipientIds := resolveRecipientUserIds(item)
+		recipientIds = resolveRecipientUserIds(item)
 		broadcastId := item.ID
 		if err := notificationsUsecase.CreateNotificationsBulkTx(tx, recipientIds, notificationsModel.NotifBroadcast, item.Title, item.Message, "broadcast", &broadcastId); err != nil {
 			log.Printf("broadcast %q: notification creation failed, rolling back: %v", item.Title, err)
@@ -403,11 +548,22 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 
 	// Audit-logged only after the transaction actually commits — a rolled-back
 	// attempt never happened as far as the record is concerned.
-	userrepo.UpdateAuditLog(user, "broadcast", "admin created a broadcast message: "+item.Title)
+	userrepo.UpdateAuditLog(user, "broadcast", auditText)
+
+	// An emergency is the one broadcast kind that should wake someone's phone,
+	// not just wait in the bell — groundwork for B8 (real push notifications);
+	// does nothing until a device is actually registered (needs the phone's
+	// own build with the push module, and the Firebase project the server
+	// doesn't need but Expo's build step does).
+	if item.Type == "emergency" {
+		notificationsUsecase.SendExpoPush(recipientIds, item.Title, item.Message, map[string]string{"type": "broadcast", "broadcast_id": fmt.Sprint(item.ID)})
+	}
 
 	if pendingAudio != "" {
 		broadcastID := item.ID
 		go func() {
+			defer safego.Recover("usecase.BroadCastMessage")
+
 			log.Println("=============== uploading to s3 audio in go routine ===========")
 			data, contentType, err := misc.ParseBase64Image(pendingAudio)
 			if err != nil {
@@ -437,6 +593,105 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 	}
 
 	return item, nil
+}
+
+// BroadcastReceipt is one recipient's read state for a broadcast, sourced
+// from the real notification row every recipient already gets — there is no
+// separate "read the broadcast" record; this is that same one.
+type BroadcastReceipt struct {
+	UserId    uint   `json:"user_id"`
+	Name      string `json:"name"`
+	IsRead    bool   `json:"is_read"`
+	CreatedAt string `json:"created_at"`
+}
+
+// GetBroadcastReceipts lists every recipient of broadcastId and whether they
+// have read it — Admin only, or the person who sent it (so a Gideon can see
+// their own broadcast's reach without needing Admin's wider access).
+func GetBroadcastReceipts(broadcastId uint, actor userModel.Users) ([]BroadcastReceipt, error) {
+	db := database.GetDB()
+	var b model.Broadcast
+	if err := db.First(&b, broadcastId).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) && b.CreatorId != actor.ID {
+		return nil, fmt.Errorf("you can only see who read a broadcast you sent")
+	}
+
+	type row struct {
+		UserId    uint
+		Firstname string
+		Lastname  string
+		IsRead    bool
+		CreatedAt string
+	}
+	var rows []row
+	if err := db.Table("notifications").
+		Select("notifications.user_id, users.firstname, users.lastname, notifications.is_read, notifications.created_at").
+		Joins("JOIN users ON users.id = notifications.user_id").
+		Where("notifications.reference_type = ? AND notifications.reference_id = ?", "broadcast", broadcastId).
+		Order("users.firstname, users.lastname").
+		Find(&rows).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	out := make([]BroadcastReceipt, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, BroadcastReceipt{
+			UserId:    r.UserId,
+			Name:      strings.TrimSpace(r.Firstname + " " + r.Lastname),
+			IsRead:    r.IsRead,
+			CreatedAt: r.CreatedAt,
+		})
+	}
+	return out, nil
+}
+
+// RecallBroadcast deletes a broadcast nobody has read yet — Admin, or the
+// person who sent it. Once even one recipient has read their copy it is
+// refused: pulling it back at that point would just make it look like it
+// silently vanished for whoever already saw it, without actually un-telling
+// them anything. There is no "edit" for the same reason — a sender who needs
+// to correct something sends a follow-up broadcast instead.
+func RecallBroadcast(broadcastId uint, actor userModel.Users) error {
+	db := database.GetDB()
+	var b model.Broadcast
+	if err := db.First(&b, broadcastId).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) && b.CreatorId != actor.ID {
+		return fmt.Errorf("you can only recall a broadcast you sent")
+	}
+	var readCount int64
+	if err := db.Table("notifications").
+		Where("reference_type = ? AND reference_id = ? AND is_read = ?", "broadcast", broadcastId, true).
+		Count(&readCount).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	if readCount > 0 {
+		return fmt.Errorf("this broadcast has already been read by at least one person and can no longer be recalled")
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("DELETE FROM notifications WHERE reference_type = ? AND reference_id = ?", "broadcast", broadcastId).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		if err := tx.Where("broadcast_id = ?", broadcastId).Delete(&model.BroadcastTarget{}).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		if err := tx.Delete(&b).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		userrepo.UpdateAuditLog(actor, "broadcast_recall", fmt.Sprintf("recalled broadcast %q before anyone read it", b.Title))
+		return nil
+	})
+}
+
+// nameOnlySenders cuts each broadcast's sender down to id and name. The list is
+// read by every recipient, and the sender's username, phone, email and rank are
+// none of their business (the screens only ever show the name).
+func nameOnlySenders(list []model.Broadcast) {
+	for i := range list {
+		list[i].Creator = list[i].Creator.NameOnly()
+	}
 }
 
 func GetBroadcast(user userModel.Users) ([]model.Broadcast, error) {
@@ -472,6 +727,12 @@ func GetBroadcast(user userModel.Users) ([]model.Broadcast, error) {
 	if len(roleNames) > 0 {
 		targetQuery = targetQuery.Or("role_name IN ?", roleNames)
 	}
+	// A broadcast sent to "everyone on operation X" (Admin's operation
+	// picker) — this reader sees it if they're on that operation's roster
+	// right now, same as any other role/user target above.
+	if opIds, oErr := specialRolesUsecase.GetActiveRosterOperationIds(user.ID); oErr == nil && len(opIds) > 0 {
+		targetQuery = targetQuery.Or("operation_id IN ?", opIds)
+	}
 
 	// A broadcast with no explicit Targets rows falls back to the legacy
 	// UnitId-based rule: UnitId=0 means everyone, UnitId=N means that unit.
@@ -491,6 +752,7 @@ func GetBroadcast(user userModel.Users) ([]model.Broadcast, error) {
 	if err != nil {
 		return nil, exception.HandleDBError(err)
 	}
-	userrepo.UpdateAuditLog(user, "broadcast", "user viewed all broadcast messages")
+	// Reading broadcasts is not audited (it was noise in the log).
+	nameOnlySenders(BroadCasts)
 	return BroadCasts, nil
 }

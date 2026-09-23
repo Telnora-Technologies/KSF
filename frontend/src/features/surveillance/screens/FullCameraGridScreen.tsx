@@ -14,6 +14,7 @@ import { RootState } from '../../../state/store';
 import { User } from '../../../types';
 import { router } from 'expo-router';
 import { useReportIncidentMutation } from '../../../state/features/apiSlice';
+import { reportAlreadyExplained } from '../../../utils/operationChoice';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -93,7 +94,7 @@ const FullCameraGridScreen = () => {
                             }).unwrap();
                             Alert.alert('Alert Sent', 'QRF has been notified.');
                         } catch (error) {
-                            Alert.alert('Error', 'Failed to send QRF alert. Please try again or contact QRF directly.');
+                            if (!reportAlreadyExplained(error)) Alert.alert('Error', 'Failed to send QRF alert. Please try again or contact QRF directly.');
                         }
                     },
                 },

@@ -28,6 +28,39 @@ func StoreToken(token string, userID uint) error {
 	return nil
 }
 
+// StoreTokenFor stores an active token that lives for ttl (a renewed pass may be
+// shorter than a full lifetime near the end of the session limit).
+func StoreTokenFor(token string, userID uint, ttl time.Duration) error {
+	client := database.GetRedisClient()
+	if client == nil {
+		return fmt.Errorf("redis client not initialized")
+	}
+	key := fmt.Sprintf("%s%s", tokenPrefix, token)
+	if err := client.Set(context.Background(), key, userID, ttl).Err(); err != nil {
+		return fmt.Errorf("error storing token in redis: %v", err)
+	}
+	return nil
+}
+
+// ShortenTokenLife lets a replaced token live only a little longer (never longer than
+// it already would), so requests already in flight with it still succeed.
+func ShortenTokenLife(token string, maxRemaining time.Duration) error {
+	client := database.GetRedisClient()
+	if client == nil {
+		return fmt.Errorf("redis client not initialized")
+	}
+	ctx := context.Background()
+	key := fmt.Sprintf("%s%s", tokenPrefix, token)
+	remaining, err := client.TTL(ctx, key).Result()
+	if err != nil {
+		return fmt.Errorf("error reading token life: %v", err)
+	}
+	if remaining > maxRemaining {
+		return client.Expire(ctx, key, maxRemaining).Err()
+	}
+	return nil
+}
+
 // VerifyToken checks if token is still active in Redis
 func VerifyToken(token string) (bool, error) {
 	client := database.GetRedisClient()
@@ -56,6 +89,40 @@ func InvalidateToken(token string) error {
 		return fmt.Errorf("error invalidating token: %v", err)
 	}
 	return nil
+}
+
+// InvalidateUserTokens signs a user out everywhere by removing every active
+// token that belongs to them. Tokens are stored per token (value = user id),
+// so this scans the active-token keys; there are only ever a handful, each
+// living 30 minutes.
+func InvalidateUserTokens(userID uint) error {
+	client := database.GetRedisClient()
+	if client == nil {
+		return fmt.Errorf("redis client not initialized")
+	}
+	ctx := context.Background()
+	want := fmt.Sprint(userID)
+
+	var cursor uint64
+	for {
+		keys, next, err := client.Scan(ctx, cursor, tokenPrefix+"*", 200).Result()
+		if err != nil {
+			return fmt.Errorf("error scanning tokens: %v", err)
+		}
+		for _, key := range keys {
+			val, err := client.Get(ctx, key).Result()
+			if err != nil || val != want {
+				continue
+			}
+			if err := client.Del(ctx, key).Err(); err != nil {
+				return fmt.Errorf("error invalidating token: %v", err)
+			}
+		}
+		cursor = next
+		if cursor == 0 {
+			return nil
+		}
+	}
 }
 
 // ExtractTokenFromHeader extracts JWT token from Authorization header

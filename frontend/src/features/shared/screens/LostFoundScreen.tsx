@@ -125,7 +125,15 @@ const LostFoundScreen = () => {
 
   const filters = ['All Items', 'Awaiting', 'High Value', 'Returned'];
 
-  const { data: lostItems, isLoading, error } = useGetLostFoundItemsQuery();
+  // Starts at the server's own default page size and grows on "Load More" —
+  // simpler and safer than real page-by-page fetching (no risk of duplicate
+  // or skipped rows if an item is added while the list is open).
+  const PAGE_SIZE = 20;
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const { data: lostFoundResult, isLoading, isFetching, error } = useGetLostFoundItemsQuery({ limit });
+  const lostItems = lostFoundResult?.items;
+  const totalItems = lostFoundResult?.total ?? 0;
+  const hasMoreItems = (lostItems?.length ?? 0) < totalItems;
   const [claimItem] = useClaimLostFoundItemMutation();
   const [claimingItemId, setClaimingItemId] = useState<number | null>(null);
   const [claimerName, setClaimerName] = useState('');
@@ -287,6 +295,19 @@ const LostFoundScreen = () => {
                 styles={styles}
               />
             ))
+          )}
+          {hasMoreItems && (
+            <TouchableOpacity
+              style={styles.loadMoreButton}
+              onPress={() => setLimit((prev) => prev + PAGE_SIZE)}
+              disabled={isFetching}
+            >
+              {isFetching ? (
+                <ActivityIndicator color={theme.colors.primary} />
+              ) : (
+                <Text style={styles.loadMoreText}>Load More ({totalItems - (lostItems?.length ?? 0)} more)</Text>
+              )}
+            </TouchableOpacity>
           )}
         </View>
       </ScrollView>
@@ -515,6 +536,21 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   emptySubtitle: {
     color: theme.colors.textSecondary,
     marginTop: 8,
+  },
+  loadMoreButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    marginTop: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.card,
+  },
+  loadMoreText: {
+    color: theme.colors.primary,
+    fontWeight: '600',
+    fontSize: 14,
   },
   itemCard: {
     backgroundColor: theme.colors.card,

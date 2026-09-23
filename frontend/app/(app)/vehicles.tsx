@@ -9,6 +9,7 @@ export default function VehiclesRoute() {
   switch (selectedRole) {
     case 'access_control':
     case 'traffic_unit':
+    case 'admin':
       return <VehicleAccessScreen />;
     default:
       return <PlaceholderScreen />;

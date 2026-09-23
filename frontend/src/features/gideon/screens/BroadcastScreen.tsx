@@ -1,3 +1,4 @@
+import { useGetActiveUsersQuery } from '../../../state/hooks/useGetActiveUsersQuery';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -12,7 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { useCreateBroadcastMutation, useGetBroadcastsQuery, useGetUnitsQuery, useGetUsersQuery } from '../../../state/features/apiSlice';
+import { useCreateBroadcastMutation, useGetBroadcastsQuery, useGetUnitsQuery } from '../../../state/features/apiSlice';
 import { Audio } from 'expo-av';
 import * as FileSystem from 'expo-file-system';
 import { useAppTheme } from '../../../theme/useAppTheme';
@@ -93,7 +94,12 @@ const BroadcastHistoryItem = ({ broadcast }: { broadcast: any }) => {
       </View>
       <View style={styles.historyContent}>
         <Text style={styles.historyTitle} numberOfLines={1}>{broadcast.title}</Text>
-        {broadcast.type === 'text' ? (
+        {/* Emergency broadcasts carry real text in .message too (type 'emergency',
+            not 'audio') — this used to only recognize the literal type 'text', so
+            every emergency showed a Play Audio button that always errored, and its
+            real message was never shown. Only an actual audio broadcast gets the
+            player. */}
+        {broadcast.type !== 'audio' ? (
           <Text style={styles.historyMessage} numberOfLines={2}>{broadcast.message}</Text>
         ) : (
           <TouchableOpacity style={styles.playButton} onPress={playSound}>
@@ -124,7 +130,7 @@ const GideonBroadcastScreen = () => {
 
   // API Hooks
   const { data: units } = useGetUnitsQuery();
-  const { data: allUsers } = useGetUsersQuery();
+  const { data: allUsers } = useGetActiveUsersQuery();
   const { data: broadcasts, refetch: refetchBroadcasts } = useGetBroadcastsQuery();
   const [createBroadcast, { isLoading: isSending }] = useCreateBroadcastMutation();
 

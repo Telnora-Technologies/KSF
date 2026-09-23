@@ -4,10 +4,12 @@ import (
 	"log"
 	"time"
 
+	bulkjobUsecase "github.com/ksf-service/pkg/bulkjob/usecase"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	operationsUsecase "github.com/ksf-service/pkg/operations/usecase"
 	shiftsUsecase "github.com/ksf-service/pkg/shifts/usecase"
+	"github.com/ksf-service/utils/safego"
 )
 
 const (
@@ -24,10 +26,13 @@ const (
 // of upcoming shifts ahead of their start time. No external cron/infra required.
 func StartShiftReminderScheduler() {
 	go func() {
+		defer safego.Recover("cmd.StartShiftReminderScheduler")
+
 		ticker := time.NewTicker(shiftReminderCheckInterval)
 		defer ticker.Stop()
 		for range ticker.C {
-			runShiftReminderCheck()
+			// one bad round must not stop the next ones
+			safego.Run("shift reminder check", runShiftReminderCheck)
 		}
 	}()
 }
@@ -69,10 +74,17 @@ func runShiftReminderCheck() {
 // unless an Admin remembered to Archive it manually.
 func StartOperationCompletionScheduler() {
 	go func() {
+		defer safego.Recover("cmd.StartOperationCompletionScheduler")
+
+		// Once at start-up too (operations whose date passed while the server was
+		// off end straight away, and leftover Gideon roles are cleaned up), not
+		// an hour later.
+		safego.Run("operation completion check (start-up)", runOperationCompletionCheck)
 		ticker := time.NewTicker(operationCompletionCheckInterval)
 		defer ticker.Stop()
 		for range ticker.C {
-			runOperationCompletionCheck()
+			// one bad round must not stop the next ones
+			safego.Run("operation completion check", runOperationCompletionCheck)
 		}
 	}()
 }
@@ -81,9 +93,28 @@ func runOperationCompletionCheck() {
 	completed, err := operationsUsecase.CompleteExpiredOperations()
 	if err != nil {
 		log.Println("operation completion scheduler: error completing expired operations:", err)
+	} else if len(completed) > 0 {
+		log.Printf("operation completion scheduler: marked %d operation(s) completed\n", len(completed))
+	}
+	// Whether or not the sweep above succeeded, keep the Gideon roles in line
+	// with who really commands a running operation.
+	runGideonReconcile()
+	// Same hourly round: erase temp passwords of imports nobody came back for.
+	if n := bulkjobUsecase.ScrubUnclaimedTempPasswords(); n > 0 {
+		log.Printf("bulk import: erased the unclaimed temp passwords of %d finished import(s)\n", n)
+	}
+}
+
+// runGideonReconcile gives the Gideon role only to people who command a running
+// operation (see operationsUsecase.ReconcileGideonRoles).
+func runGideonReconcile() {
+	res, err := operationsUsecase.ReconcileGideonRoles()
+	if err != nil {
+		log.Println("gideon reconcile: error:", err)
 		return
 	}
-	if len(completed) > 0 {
-		log.Printf("operation completion scheduler: marked %d operation(s) completed\n", len(completed))
+	if res.GhostsCleared > 0 || res.Revoked > 0 || res.Granted > 0 {
+		log.Printf("gideon reconcile: cleared %d ghost commander(s), took the Gideon role from %d person(s), granted it to %d\n",
+			res.GhostsCleared, res.Revoked, res.Granted)
 	}
 }

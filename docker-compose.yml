@@ -13,7 +13,10 @@ services:
       - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./migrations:/docker-entrypoint-initdb.d:ro
+      # The old SQL files in ./migrations are NOT run any more: they fail on a fresh
+      # database (006/008) and describe an old schema (e.g. workforce_branch). The app
+      # builds its own tables at start-up, exactly as it does in production. See
+      # migrations/README.md.
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot_local_password"]
       interval: 5s
@@ -46,6 +49,11 @@ services:
     environment:
       PORT: 8080
       ENVIRONMENT: development
+      # A brand-new database has no accounts. Uncomment and fill in to create the first
+      # Admin on start-up (only used when no active Admin exists; remove the password
+      # afterwards). The password needs 8+ characters.
+      # FIRST_ADMIN_USERNAME: your.username
+      # FIRST_ADMIN_PASSWORD: choose-a-password
       DB_HOST: mysql:3306
       DB_USER: ksf
       DB_PASSWORD: ksf_local_password

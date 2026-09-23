@@ -112,7 +112,7 @@ func TestShiftUsecase_BatchCreateShifts(t *testing.T) {
 		SpecialDutyTag: "Training",
 	}
 
-	shifts, err := usecase.BatchCreateShifts(creator.ID, req)
+	shifts, err := usecase.BatchCreateShifts(*creator, req)
 	assert.NoError(t, err)
 	assert.Len(t, shifts, 2)
 
@@ -140,7 +140,7 @@ func TestShiftUsecase_BatchDeleteAndComplete(t *testing.T) {
 	ids := []uint{s1.ID, s2.ID}
 
 	// Test BatchComplete
-	err := usecase.BatchCompleteShifts(ids)
+	err := usecase.BatchCompleteShifts(ids, *creator)
 	assert.NoError(t, err)
 
 	var completedShifts []model.Shift
@@ -151,7 +151,7 @@ func TestShiftUsecase_BatchDeleteAndComplete(t *testing.T) {
 	}
 
 	// Test BatchDelete
-	err = usecase.BatchDeleteShifts(ids)
+	err = usecase.BatchDeleteShifts(ids, *creator)
 	assert.NoError(t, err)
 
 	var remainingShifts []model.Shift

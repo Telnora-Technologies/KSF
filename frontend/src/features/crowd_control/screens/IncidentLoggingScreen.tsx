@@ -27,6 +27,7 @@ import {
     useAddCrowdControlNoteMutation,
     useUploadCrowdControlMediaMutation,
 } from '../../../state/features/apiSlice';
+import { reportAlreadyExplained } from '../../../utils/operationChoice';
 import { useAppTheme, AppTheme } from '../../../theme/useAppTheme';
 
 
@@ -404,7 +405,7 @@ const IncidentLoggingScreen = () => {
             setPriority('Medium');
             refetch();
         } catch (err: any) {
-            Alert.alert('Error', err?.data?.message || 'Failed to log incident');
+            if (!reportAlreadyExplained(err)) Alert.alert('Error', err?.data?.message || 'Failed to log incident');
         }
     };
 

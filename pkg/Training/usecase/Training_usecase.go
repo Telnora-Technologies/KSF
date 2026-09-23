@@ -11,8 +11,21 @@ import (
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
+	"github.com/ksf-service/utils/safego"
 	"gorm.io/gorm/clause"
 )
+
+// NewTrainingFromRequest builds a NEW training item from only what the uploader
+// may choose. The request body is decoded straight into the database model, so
+// without this a caller could send an existing item's `id` and overwrite it.
+func NewTrainingFromRequest(in model.Training) model.Training {
+	return model.Training{
+		Title:   in.Title,
+		Type:    in.Type,
+		Message: in.Message,
+		UnitId:  in.UnitId,
+	}
+}
 
 // 4rainingUseCase handles business logic
 func CreateTraining(item model.Training, user userModel.Users) (model.Training, error) {
@@ -45,6 +58,8 @@ func CreateTraining(item model.Training, user userModel.Users) (model.Training, 
 	if pendingMedia != "" {
 		trainingID := item.ID
 		go func() {
+			defer safego.Recover("usecase.CreateTraining")
+
 			log.Println("=============== uploading to s3 audio in go routine ===========")
 			data, contentType, err := misc.ParseBase64Image(pendingMedia)
 			if err != nil {
@@ -86,20 +101,13 @@ func AdminGetAllTrainings() ([]model.Training, error) {
 }
 
 func GetTraining(user userModel.Users) ([]model.Training, error) {
-	//first get all the training
+	// Training items are no longer targeted to a unit by any live caller —
+	// every item in the database has UnitId 0 — so the old
+	// "unit_id IN (caller's units) OR unit_id = 0" filter was always
+	// equivalent to no filter at all. Simplified accordingly.
 	db := database.GetDB()
 	var BroadCasts []model.Training
-	var unit_ids []interface{}
-	//get the unit ids
-	log.Println("========== no of unit ids in the training material ===========", len(user.Units))
-	for _, items := range user.Units {
-		unit_ids = append(unit_ids, items.UnitID)
-	}
-	log.Println("------ unit ids for the user ----------", unit_ids)
-	//first get the unit specific training
-	err := db.Preload(clause.Associations).
-		Where("unit_id IN ? OR unit_id = 0", unit_ids).
-		Find(&BroadCasts).Error
+	err := db.Preload(clause.Associations).Find(&BroadCasts).Error
 	if err != nil {
 		return nil, exception.HandleDBError(err)
 	}

@@ -3,14 +3,13 @@ package http
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"strings"
 
 	"github.com/gorilla/mux"
-	"github.com/ksf-service/config/database"
-	"github.com/ksf-service/pkg/system_settings/repository"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	crypt "github.com/ksf-service/utils/encryption"
@@ -90,6 +89,52 @@ func GetRequestHeaderItem(r *http.Request, item string) string {
 	return res
 }
 
+// ErrPasswordChangeRequired is returned for a user whose password was reset by
+// an Admin: until they choose their own, the only things they may do are change
+// the password, read their own profile, and sign out.
+var ErrPasswordChangeRequired = errors.New("you must change your password before continuing")
+
+// ErrAccountNotActive is returned for a suspended or inactive account. It maps
+// to 401 on purpose: the app treats 401 as "the session ended" and returns the
+// person to the login screen, which is exactly what should happen.
+var ErrAccountNotActive = errors.New("this account is not active. Contact your administrator")
+
+// checkAccountAccess decides whether an already-authenticated user may make
+// this request at all: the account must be active, and a person whose password
+// was reset by an Admin may only change it (see passwordChangeAllowed).
+func checkAccountAccess(user userModel.Users, method, path string) error {
+	if !user.IsActive() {
+		return ErrAccountNotActive
+	}
+	if user.MustChangePassword && !passwordChangeAllowed(method, path) {
+		return ErrPasswordChangeRequired
+	}
+	return nil
+}
+
+func passwordChangeAllowed(method, path string) bool {
+	path = strings.TrimRight(path, "/")
+	switch {
+	case method == http.MethodPatch && path == "/api/v1/user/password":
+		return true
+	case method == http.MethodGet && path == "/api/v1/user":
+		return true
+	case method == http.MethodPost && path == "/api/v1/auth/logout":
+		return true
+	}
+	return false
+}
+
+// authFailureStatus maps a token/user lookup failure to its HTTP status. A
+// pending password change is 403, not 401: the app treats every 401 as "the
+// session ended" and signs the person out, which would trap them.
+func authFailureStatus(err error) int {
+	if errors.Is(err, ErrPasswordChangeRequired) {
+		return http.StatusForbidden
+	}
+	return http.StatusUnauthorized
+}
+
 func fetchUserFromToken(r *http.Request) (userModel.Users, string, error) {
 	header := GetRequestHeaderItem(r, "Authorization")
 	if header == "" {
@@ -140,6 +185,9 @@ func fetchUserFromToken(r *http.Request) (userModel.Users, string, error) {
 	if err != nil {
 		return userModel.Users{}, "", fmt.Errorf("error fetching user: %v", err)
 	}
+	if err := checkAccountAccess(user, r.Method, r.URL.Path); err != nil {
+		return userModel.Users{}, "", err
+	}
 	return user, tokenStr, nil
 }
 
@@ -148,7 +196,7 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -158,33 +206,9 @@ func AuthMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		// Skip lockdown check for system/lockdown endpoint
-		if r.URL.Path == "/api/v1/system/lockdown" {
-			next.ServeHTTP(w, withLoggedInUser(r, user))
-			return
-		}
-
-		// Check lockdown status for non-admin/gideon users
-		isAdminOrGideon := false
-		for _, role := range user.Roles {
-			if role.Role != nil && (role.Role.Name == "admin" || role.Role.Name == "gideon") {
-				isAdminOrGideon = true
-				break
-			}
-		}
-
-		if !isAdminOrGideon {
-			// Check lockdown status
-			settingsRepo := repository.NewSystemSettingsRepository(database.GetDB())
-			settings, err := settingsRepo.GetSettings()
-			if err != nil {
-				log.Println("error fetching lockdown settings:", err)
-			} else if settings.Lockdown {
-				SendSuccessResponse(w, false, nil, "System is currently in lockdown. Contact administrator.", http.StatusForbidden)
-				return
-			}
-		}
-
+		// (System lockdown was removed from APK 1. It used to be checked here for
+		// non-Admin, non-Gideon users; a leftover "lockdown" flag in the database
+		// can therefore never lock anyone out.)
 		next.ServeHTTP(w, withLoggedInUser(r, user))
 	})
 }
@@ -194,7 +218,7 @@ func AuthMiddlewareAdmin(next http.Handler) http.Handler {
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -230,7 +254,7 @@ func AuthMiddlewareAdminOrAccessControl(next http.Handler) http.Handler {
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -272,7 +296,7 @@ func AuthMiddlewareAdminOrGideonOrAccessControl(next http.Handler) http.Handler 
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -317,7 +341,7 @@ func AuthMiddlewareAdminOrGideonOrAccessControlOrMonitoring(next http.Handler) h
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -361,7 +385,7 @@ func AuthMiddlewareAdminOrGideonOrAccessControlOrMonitoringOrTrafficUnit(next ht
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -399,7 +423,7 @@ func AuthMiddlewareAdminOrGideonOrAccessControlOrTrafficUnit(next http.Handler) 
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -439,7 +463,7 @@ func AuthMiddlewareAdminOrTrafficUnitOrAccessControl(next http.Handler) http.Han
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -479,7 +503,7 @@ func AuthMiddlewareAdminOrTrafficUnit(next http.Handler) http.Handler {
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -523,7 +547,7 @@ func AuthMiddlewareAdminOrGideonOrQRF(next http.Handler) http.Handler {
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -564,7 +588,7 @@ func AuthMiddlewareAdminOrGideonOrFieldResponse(next http.Handler) http.Handler 
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -606,7 +630,7 @@ func AuthMiddlewareAdminOrGideonOrCrowdControl(next http.Handler) http.Handler {
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -642,7 +666,7 @@ func AuthMiddlewareAdminOrGideonOrMonitoring(next http.Handler) http.Handler {
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -673,12 +697,51 @@ func AuthMiddlewareAdminOrGideonOrMonitoring(next http.Handler) http.Handler {
 	})
 }
 
+// AuthMiddlewareAdminOrMonitoring is the write-tier sibling of
+// AuthMiddlewareAdminOrGideonOrMonitoring: Gideon is an operation-only role,
+// so it may read oversight data but not change it.
+func AuthMiddlewareAdminOrMonitoring(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _, err := fetchUserFromToken(r)
+		if err != nil {
+			log.Println("error fetching user from token:", err)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
+			return
+		}
+		err = user.GetRoles()
+		if err != nil {
+			log.Println("error getting user roles", err)
+			SendSuccessResponse(w, false, nil, "Invalid user", 405)
+			return
+		}
+		if len(user.Roles) == 0 {
+			log.Println("user does not have required role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+		isAuthorized := false
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_MONITORING) {
+				isAuthorized = true
+				break
+			}
+		}
+		if !isAuthorized {
+			log.Println("user does not have admin or monitoring role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, withLoggedInUser(r, user))
+	})
+}
+
 func AuthMiddlewareGideon(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -714,7 +777,7 @@ func AuthMiddlewareAdminOrGideon(next http.Handler) http.Handler {
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -750,7 +813,7 @@ func AuthMiddlewareAdminOrGideonOrUnitHead(next http.Handler) http.Handler {
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
 			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), http.StatusUnauthorized)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
 			return
 		}
 		err = user.GetRoles()
@@ -773,6 +836,48 @@ func AuthMiddlewareAdminOrGideonOrUnitHead(next http.Handler) http.Handler {
 		}
 		if !isAuthorized {
 			log.Println("user does not have admin, gideon, or unit head role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, withLoggedInUser(r, user))
+	})
+}
+
+// AuthMiddlewareAdminOrGideonOrUnitHeadOrMonitoring is
+// AuthMiddlewareAdminOrGideonOrUnitHead plus Monitoring/M&E — for the one
+// route (saving an operation's event summary) M&E legitimately needs to
+// write to as part of assessing how an operation went, without opening the
+// rest of that Gideon-route group (reading Gideon's own operations, sending
+// an operation report) to them too.
+func AuthMiddlewareAdminOrGideonOrUnitHeadOrMonitoring(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _, err := fetchUserFromToken(r)
+		if err != nil {
+			log.Println("error fetching user from token:", err)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
+			return
+		}
+		err = user.GetRoles()
+		if err != nil {
+			log.Println("error getting user roles", err)
+			SendSuccessResponse(w, false, nil, "Invalid user", 405)
+			return
+		}
+		if len(user.Roles) == 0 {
+			log.Println("user does not have required role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+		isAuthorized := false
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON || role.Role.Name == userModel.ROLE_UNIT_HEAD || role.Role.Name == userModel.ROLE_MONITORING) {
+				isAuthorized = true
+				break
+			}
+		}
+		if !isAuthorized {
+			log.Println("user does not have admin, gideon, unit head, or monitoring/evaluation role")
 			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
 			return
 		}

@@ -13,9 +13,10 @@ import {
 import { Ionicons } from '@expo/vector-icons'
 import { useSelector } from 'react-redux'
 import { router } from 'expo-router'
+import { Picker } from '@react-native-picker/picker'
 
 import { RootState } from '../../../state/store'
-import { useCreateTransportProgramMutation } from '../../../state/features/apiSlice'
+import { useCreateTransportProgramMutation, useGetProgramCreatableOperationsQuery } from '../../../state/features/apiSlice'
 import { useAppTheme, AppTheme } from '../../../theme/useAppTheme'
 
 const TransportCreateProgramScreen = () => {
@@ -23,6 +24,7 @@ const TransportCreateProgramScreen = () => {
   const styles = useMemo(() => createStyles(theme), [theme])
   const { user } = useSelector((state: RootState) => state.auth)
   const [createProgram, { isLoading }] = useCreateTransportProgramMutation()
+  const { data: creatableOperations = [], isLoading: isLoadingOperations } = useGetProgramCreatableOperationsQuery()
 
   const [name, setName] = useState('')
   const [venueName, setVenueName] = useState('')
@@ -31,15 +33,21 @@ const TransportCreateProgramScreen = () => {
   const [returnWindow, setReturnWindow] = useState('')
   const [programDate, setProgramDate] = useState(new Date().toISOString().slice(0, 10))
   const [notes, setNotes] = useState('')
+  const [selectedOperationId, setSelectedOperationId] = useState<string | null>(null)
 
   const canCreatePrograms = useMemo(() => {
     if (!user?.role) return false
-    return ['transport_lead', 'admin', 'gideon'].includes(user.role)
+    return ['transport_lead', 'admin'].includes(user.role)
   }, [user?.role])
 
   const handleCreateProgram = async () => {
     if (!canCreatePrograms) {
       Alert.alert('Access denied', 'You do not have permission to create transport programs.')
+      return
+    }
+
+    if (!selectedOperationId) {
+      Alert.alert('Error', 'Please select an operation.')
       return
     }
 
@@ -63,6 +71,7 @@ const TransportCreateProgramScreen = () => {
         return_window: returnWindow.trim(),
         program_date: parsedDate.toISOString(),
         notes: notes.trim() || undefined,
+        operation_id: parseInt(selectedOperationId, 10),
       }).unwrap()
 
       Alert.alert('Success', 'Transport program created successfully.', [
@@ -88,6 +97,33 @@ const TransportCreateProgramScreen = () => {
 
         <View style={styles.formCard}>
           <Text style={styles.sectionTitle}>Program Details</Text>
+
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>Operation *</Text>
+            {isLoadingOperations ? (
+              <ActivityIndicator color={theme.colors.primary} />
+            ) : creatableOperations.length === 0 ? (
+              <Text style={styles.helperText}>
+                You are not the transport lead of any operation yet, so you cannot create a program.
+              </Text>
+            ) : (
+              <View style={styles.pickerBox}>
+                <Picker
+                  selectedValue={selectedOperationId}
+                  onValueChange={(value) => setSelectedOperationId(value)}
+                  mode="dropdown"
+                  dropdownIconColor={theme.colors.text}
+                  style={{ color: theme.colors.text, backgroundColor: theme.isDark ? '#2A2D32' : '#FFFFFF' }}
+                  itemStyle={{ color: theme.colors.text }}
+                >
+                  <Picker.Item label="-- Choose Operation --" value={null} color={theme.colors.text} />
+                  {creatableOperations.map((op) => (
+                    <Picker.Item key={op.id} label={op.title} value={String(op.id)} color={theme.colors.text} />
+                  ))}
+                </Picker>
+              </View>
+            )}
+          </View>
 
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>Program Name *</Text>
@@ -175,7 +211,11 @@ const TransportCreateProgramScreen = () => {
           <TouchableOpacity style={styles.cancelButton} onPress={() => router.back()} disabled={isLoading}>
             <Text style={styles.cancelButtonText}>Cancel</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.createButton, isLoading && styles.disabledButton]} onPress={handleCreateProgram} disabled={isLoading}>
+          <TouchableOpacity
+            style={[styles.createButton, (isLoading || creatableOperations.length === 0) && styles.disabledButton]}
+            onPress={handleCreateProgram}
+            disabled={isLoading || creatableOperations.length === 0}
+          >
             {isLoading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.createButtonText}>Create Program</Text>}
           </TouchableOpacity>
         </View>
@@ -252,6 +292,18 @@ const createStyles = (theme: AppTheme) =>
     multilineInput: {
       textAlignVertical: 'top',
       minHeight: 84,
+    },
+    pickerBox: {
+      backgroundColor: theme.colors.card,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      overflow: 'hidden',
+    },
+    helperText: {
+      fontSize: 13,
+      color: theme.colors.textSecondary,
+      lineHeight: 18,
     },
     footer: {
       flexDirection: 'row',

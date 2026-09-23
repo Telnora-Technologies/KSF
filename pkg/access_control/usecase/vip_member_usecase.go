@@ -13,6 +13,7 @@ import (
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
+	"github.com/ksf-service/utils/safego"
 )
 
 // CreateVipMember registers a new VIP in the permanent directory. This is
@@ -48,6 +49,8 @@ func CreateVipMember(req acModel.VipMemberRequest, creator userModel.Users) (acM
 		photo := req.Photo
 		memberId := member.ID
 		go func() {
+			defer safego.Recover("usecase.CreateVipMember")
+
 			data, contentType, err := misc.ParseBase64Image(photo)
 			if err != nil {
 				log.Println("Error parsing base64 image for VIP member:", err)

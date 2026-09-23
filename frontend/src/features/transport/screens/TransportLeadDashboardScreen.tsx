@@ -20,13 +20,29 @@ import {
   useGetTransportProgramsQuery,
   useGetTransportRoutesByProgramQuery,
   useGetTransportShiftsByProgramQuery,
+  useUpdateTransportProgramStatusMutation,
 } from '../../../state/features/apiSlice'
 import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
+import { TransportProgramStatus } from '../../../types'
 
 const formatRouteCode = (id?: number) => `KSF-${String(id || 0).padStart(4, '0')}`
+
+// Forward-only status progression — the UI should never offer anything but
+// the correct next step (the endpoint itself enforces no ordering).
+const NEXT_PROGRAM_STATUS: Partial<Record<TransportProgramStatus, TransportProgramStatus>> = {
+  planned: 'pickup_active',
+  pickup_active: 'return_active',
+  return_active: 'closed',
+}
+
+const NEXT_PROGRAM_STATUS_LABEL: Partial<Record<TransportProgramStatus, string>> = {
+  planned: 'Start Pickup',
+  pickup_active: 'Start Return',
+  return_active: 'Close Program',
+}
 
 const formatTimeAgo = (iso?: string) => {
   if (!iso) return 'Now'
@@ -42,6 +58,25 @@ const TransportLeadDashboardScreen = () => {
   const { user } = useSelector((state: RootState) => state.auth)
   const { isRead } = useNotificationReadStatus()
   const [refreshing, setRefreshing] = useState(false)
+
+  const canAdvanceProgramStatus = useMemo(() => {
+    if (!user?.role) return false
+    return ['transport_lead', 'admin'].includes(user.role)
+  }, [user?.role])
+
+  const [updateProgramStatus, { isLoading: isUpdatingProgramStatus }] = useUpdateTransportProgramStatusMutation()
+  const [advancingProgramId, setAdvancingProgramId] = useState<number | null>(null)
+
+  const handleAdvanceProgramStatus = useCallback(async (programIdToUpdate: number, nextStatus: TransportProgramStatus) => {
+    setAdvancingProgramId(programIdToUpdate)
+    try {
+      await updateProgramStatus({ id: programIdToUpdate, status: nextStatus }).unwrap()
+    } catch (error) {
+      console.error('Failed to update program status:', error)
+    } finally {
+      setAdvancingProgramId(null)
+    }
+  }, [updateProgramStatus])
 
   const { data: broadcasts = [] } = useGetBroadcastsQuery()
   const { data: programs = [] } = useGetTransportProgramsQuery({})
@@ -162,6 +197,39 @@ const TransportLeadDashboardScreen = () => {
             <Text style={styles.actionCardTitle}>My Team</Text>
             <Text style={styles.actionCardDesc}>Lead duties for this operation</Text>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            onPress={() => router.push('/(app)/centralMap')}
+          >
+            <View style={styles.actionCardIcon}>
+              <Ionicons name="map" size={24} color="#2563EB" />
+            </View>
+            <Text style={styles.actionCardTitle}>Central Map</Text>
+            <Text style={styles.actionCardDesc}>Live operations map</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            onPress={() => router.push('/(app)/transportOperationsLog')}
+          >
+            <View style={styles.actionCardIcon}>
+              <Ionicons name="list" size={24} color="#2563EB" />
+            </View>
+            <Text style={styles.actionCardTitle}>Operations Log</Text>
+            <Text style={styles.actionCardDesc}>Activity log</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            onPress={() => router.push('/(app)/transportShiftRoster')}
+          >
+            <View style={styles.actionCardIcon}>
+              <Ionicons name="calendar" size={24} color="#2563EB" />
+            </View>
+            <Text style={styles.actionCardTitle}>Shift Roster</Text>
+            <Text style={styles.actionCardDesc}>On-duty staff</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -271,6 +339,19 @@ const TransportLeadDashboardScreen = () => {
                 <TouchableOpacity style={styles.broadcastButton} onPress={() => router.push('/(app)/broadcast')}>
                   <Text style={styles.broadcastButtonText}>Broadcast</Text>
                 </TouchableOpacity>
+                {canAdvanceProgramStatus && NEXT_PROGRAM_STATUS[program.status] ? (
+                  <TouchableOpacity
+                    style={[styles.advanceStatusButton, isUpdatingProgramStatus && advancingProgramId === program.id && { opacity: 0.6 }]}
+                    disabled={isUpdatingProgramStatus && advancingProgramId === program.id}
+                    onPress={() => handleAdvanceProgramStatus(program.id, NEXT_PROGRAM_STATUS[program.status]!)}
+                  >
+                    <Text style={styles.advanceStatusButtonText}>
+                      {isUpdatingProgramStatus && advancingProgramId === program.id
+                        ? 'Updating…'
+                        : NEXT_PROGRAM_STATUS_LABEL[program.status]}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
             </View>
           )
@@ -531,6 +612,17 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderRadius: 8,
     },
     broadcastButtonText: {
+      color: '#FFFFFF',
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    advanceStatusButton: {
+      backgroundColor: '#16A34A',
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 8,
+    },
+    advanceStatusButtonText: {
       color: '#FFFFFF',
       fontSize: 11,
       fontWeight: '700',

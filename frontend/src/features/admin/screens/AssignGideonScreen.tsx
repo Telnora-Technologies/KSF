@@ -1,3 +1,4 @@
+import { useGetActiveUsersQuery } from '../../../state/hooks/useGetActiveUsersQuery';
 import React, { useState, useMemo } from 'react';
 import {
   View,
@@ -12,7 +13,6 @@ import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
-    useGetUsersQuery,
     useGetOperationsQuery,
     useAttachGideonToOperationMutation,
     useGetBroadcastsQuery
@@ -35,7 +35,7 @@ const AssignGideonScreen = () => {
   const lockOperation = initialOperationId !== null;
   const { user } = useSelector((state: RootState) => state.auth);
 
-  const { data: usersData, isLoading: isLoadingUsers } = useGetUsersQuery();
+  const { data: usersData, isLoading: isLoadingUsers } = useGetActiveUsersQuery();
   const { data: operationsData } = useGetOperationsQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
   const [attachGideon, { isLoading: isAssigning }] = useAttachGideonToOperationMutation();

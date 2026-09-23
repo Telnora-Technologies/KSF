@@ -36,8 +36,11 @@ const QRFDashboardScreen = () => {
   const styles = createStyles(theme);
   const { user } = useSelector((state: RootState) => state.auth);
   const { data: broadcasts } = useGetBroadcastsQuery();
-  const { data: incidents, isLoading: incidentsLoading } = useGetQRFAssignedIncidentsQuery();
-  const { data: queue, isLoading: queueLoading } = useGetQRFEscalationQueueQuery();
+  // This is a screen people sit and watch for a new job — pollingInterval (on
+  // top of the focus/reconnect refetch every query already gets) keeps the
+  // queue and the assigned list current without a manual pull, in ms.
+  const { data: incidents, isLoading: incidentsLoading } = useGetQRFAssignedIncidentsQuery(undefined, { pollingInterval: 30000 });
+  const { data: queue, isLoading: queueLoading } = useGetQRFEscalationQueueQuery(undefined, { pollingInterval: 30000 });
   const { data: closedToday } = useGetClosedTodayIncidentsQuery();
   const { data: userInfo } = useGetUserInfoQuery();
   const [acceptIncident, { isLoading: isAccepting }] = useAcceptIncidentMutation();
@@ -243,6 +246,8 @@ const QRFDashboardScreen = () => {
           { icon: "notifications", iconColor: "#F59E0B", title: "Broadcasts", subtitle: "Alerts Feed", href: "/(app)/notifications" },
           { icon: "settings", iconColor: "#6B7280", title: "Config", subtitle: "App settings", href: "/(app)/settings" },
           { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+          { icon: "map", iconColor: "#8B5CF6", title: "Central Map", subtitle: "Live operations map", href: "/(app)/centralMap" },
+          { icon: "time", iconColor: "#EF4444", title: "Incident History", subtitle: "Past Incidents", href: "/(app)/qrfIncidentHistory" },
         ]} />
       </DashboardSection>
 

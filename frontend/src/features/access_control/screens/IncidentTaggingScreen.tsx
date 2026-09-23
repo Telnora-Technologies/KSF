@@ -25,6 +25,8 @@ import {
   useReportIncidentMutation,
   useCreateBroadcastMutation,
 } from '../../../state/features/apiSlice'
+import { reportAlreadyExplained } from '../../../utils/operationChoice'
+import { alertFailureText, createReportFlow, reportSuccessText, type FlowOutcome, type PendingAlert } from '../../../utils/reportFlow'
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
@@ -428,6 +430,25 @@ const IncidentTaggingScreen = () => {
     }
   }
 
+  const flow = useRef(createReportFlow()).current
+  const showAlertFailure = (o: FlowOutcome) => {
+    const { title, message } = alertFailureText(o)
+    Alert.alert(title, message, [
+      {
+        text: 'Try again',
+        onPress: async () => {
+          const again = await flow.retryAlerts()
+          if (again.failed.length > 0) {
+            showAlertFailure(again)
+          } else {
+            Alert.alert('Alerts sent', `The alert reached: ${again.sent.join(', ')}.`, [{ text: 'OK', onPress: () => router.back() }])
+          }
+        },
+      },
+      { text: 'Close', style: 'cancel', onPress: () => router.back() },
+    ])
+  }
+
   const handleSubmit = async () => {
     if (!notes.trim()) {
       Alert.alert('Error', 'Please provide incident details.')
@@ -460,86 +481,93 @@ const IncidentTaggingScreen = () => {
       const locationAddress = currentLocation?.address || 'Location unavailable'
       const locationRegion = currentLocation?.region || 'Unknown Zone'
 
-      // Submit incident report with dynamic location
-      await reportIncident({
-        payload: {
-          title: selectedType,
-          report_type: 'access_control',
-          type: selectedType.toLowerCase().replace(/\s+/g, '_'),
-          description: notes.trim(),
-          incident_location: {
-            address: locationAddress,
-            region: locationRegion,
-          },
-          severity: severityMap[selectedPriority],
-          media_urls: capturedImage || '',
-        },
-      }).unwrap()
-
-      // Send alerts to selected targets with location info — each scoped via
-      // a role_name Target so only that target's role actually receives it,
-      // instead of falling back to an unscoped everyone-broadcast.
+      // The report is filed once; each alert is sent on its own, so one that
+      // fails does not hide the ones that went out, and trying again after a
+      // failure sends only what is missing (see utils/reportFlow.ts).
       const locationInfo = `Location: ${locationAddress} (${locationRegion})`
-      const alertPromises = []
-      if (targets.qrf) {
-        alertPromises.push(
-          createBroadcast({
-            title: `L${selectedPriority} Alert: ${selectedType}`,
-            type: 'text',
-            message: `PRIORITY ${selectedPriority}: ${selectedType} incident reported. ${locationInfo}. ${notes.trim()}`,
-            targets: [{ role_name: 'quick_response' }],
-          }).unwrap()
-        )
-      }
+      const outcome = await flow.submit(async () => {
+        // Submit incident report with dynamic location
+        await reportIncident({
+          payload: {
+            title: selectedType,
+            report_type: 'access_control',
+            type: selectedType.toLowerCase().replace(/\s+/g, '_'),
+            description: notes.trim(),
+            incident_location: {
+              address: locationAddress,
+              region: locationRegion,
+            },
+            severity: severityMap[selectedPriority],
+            media_urls: capturedImage || '',
+          },
+        }).unwrap()
 
-      if (targets.admin) {
-        alertPromises.push(
-          createBroadcast({
-            title: `Admin Alert: ${selectedType}`,
-            type: 'text',
-            message: `Admin notification - ${selectedType} at ${locationRegion}: ${notes.trim()}`,
-            targets: [{ role_name: 'admin' }],
-          }).unwrap()
-        )
-      }
+        // Alerts to the selected targets — each scoped via a role_name Target so
+        // only that role receives it, never an everyone-broadcast.
+        const alerts: PendingAlert[] = []
+        if (targets.qrf) {
+          alerts.push({
+            label: 'QRF',
+            send: () => createBroadcast({
+              title: `L${selectedPriority} Alert: ${selectedType}`,
+              type: 'text',
+              message: `PRIORITY ${selectedPriority}: ${selectedType} incident reported. ${locationInfo}. ${notes.trim()}`,
+              targets: [{ role_name: 'quick_response' }],
+            }).unwrap(),
+          })
+        }
+        if (targets.admin) {
+          alerts.push({
+            label: 'Admin',
+            send: () => createBroadcast({
+              title: `Admin Alert: ${selectedType}`,
+              type: 'text',
+              message: `Admin notification - ${selectedType} at ${locationRegion}: ${notes.trim()}`,
+              targets: [{ role_name: 'admin' }],
+            }).unwrap(),
+          })
+        }
+        if (targets.me) {
+          alerts.push({
+            label: 'M&E',
+            send: () => createBroadcast({
+              title: `M&E Alert: ${selectedType}`,
+              type: 'text',
+              message: `M&E Team - Monitor: ${selectedType} at ${locationRegion}: ${notes.trim()}`,
+              targets: [{ role_name: 'monitoring_evaluation' }],
+            }).unwrap(),
+          })
+        }
+        if (targets.gideon) {
+          alerts.push({
+            label: 'Gideon',
+            send: () => createBroadcast({
+              title: `Gideon Alert: ${selectedType}`,
+              type: 'text',
+              message: `Supervisor notification - ${selectedType} at ${locationRegion}: ${notes.trim()}`,
+              targets: [{ role_name: 'gideon' }],
+            }).unwrap(),
+          })
+        }
+        return alerts
+      })
 
-      if (targets.me) {
-        alertPromises.push(
-          createBroadcast({
-            title: `M&E Alert: ${selectedType}`,
-            type: 'text',
-            message: `M&E Team - Monitor: ${selectedType} at ${locationRegion}: ${notes.trim()}`,
-            targets: [{ role_name: 'monitoring_evaluation' }],
-          }).unwrap()
-        )
-      }
-
-      if (targets.gideon) {
-        alertPromises.push(
-          createBroadcast({
-            title: `Gideon Alert: ${selectedType}`,
-            type: 'text',
-            message: `Supervisor notification - ${selectedType} at ${locationRegion}: ${notes.trim()}`,
-            targets: [{ role_name: 'gideon' }],
-          }).unwrap()
-        )
-      }
-
-      await Promise.all(alertPromises)
-
+      // The report is saved, so the draft is finished either way.
       await AsyncStorage.removeItem(DRAFT_STORAGE_KEY)
 
-      Alert.alert(
-        'Success',
-        'Incident report submitted and alerts sent successfully.',
-        [{ text: 'OK', onPress: () => router.back() }]
-      )
+      if (outcome.failed.length > 0) {
+        showAlertFailure(outcome)
+        return
+      }
+      Alert.alert('Success', reportSuccessText(outcome.sent), [{ text: 'OK', onPress: () => router.back() }])
     } catch (error: any) {
-      Alert.alert(
-        'Error',
-        error.data?.message ||
-          'Failed to submit incident report. Please try again.'
-      )
+      if (!reportAlreadyExplained(error)) {
+        Alert.alert(
+          'Error',
+          error.data?.message ||
+            'Failed to submit incident report. Please try again.'
+        )
+      }
     }
   }
 

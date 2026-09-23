@@ -6,6 +6,7 @@ import (
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 // Address holds location info for an item
@@ -65,7 +66,7 @@ func (r LostFoundRequest) Validate() error {
 
 func Init() {
 	db := database.GetDB()
-	db.AutoMigrate(&LostFound{})
+	dbmigrate.Check(db.AutoMigrate(&LostFound{}))
 }
 
 // ClaimRequest payload to claim an item

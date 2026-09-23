@@ -7,6 +7,7 @@ import (
 	validation "github.com/go-ozzo/ozzo-validation"
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 // VIPVehicle represents a VIP vehicle in the system
@@ -147,5 +148,5 @@ func (v *VIPVehicle) GenerateVehicleCode() {
 
 // InitVIPVehicle migrates VIPVehicle and VIPVehicleActivity tables
 func InitVIPVehicle() {
-	database.GetDB().AutoMigrate(&VIPVehicle{}, &VIPVehicleActivity{})
+	dbmigrate.Check(database.GetDB().AutoMigrate(&VIPVehicle{}, &VIPVehicleActivity{}))
 }

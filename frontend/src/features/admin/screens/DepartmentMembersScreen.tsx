@@ -84,7 +84,7 @@ const DepartmentMembersScreen = () => {
       const failedCount = uploadJob.failed_count;
       if (failedCount > 0) {
         const failedDetail = ((uploadJob.results?.failed || []) as any[])
-          .map((f) => `user ${f.user_id}: ${f.error}`)
+          .map((f) => `Row ${f.row}${f.name ? ` (${f.name})` : ''}: ${f.error}`)
           .join('\n');
         Alert.alert(
           'Upload Completed With Errors',
@@ -152,7 +152,7 @@ const DepartmentMembersScreen = () => {
 
   const handleConfirmCsvLocation = () => {
     if (!csvLocationId) {
-      Alert.alert('Select a Location', 'Choose a location before uploading.');
+      Alert.alert('Select a Branch', 'Choose a branch before uploading.');
       return;
     }
     setShowLocationPicker(false);
@@ -181,15 +181,22 @@ const DepartmentMembersScreen = () => {
   };
 
   const renderMember = ({ item }: any) => {
-    const name = item.user ? `${item.user.firstname} ${item.user.lastname}` : item.label || 'Unnamed';
+    // An outside person: their own name. (Older records were linked to an app user.)
+    const name = item.name || (item.user ? `${item.user.firstname} ${item.user.lastname}` : item.label || 'Unnamed');
+    const branch = item.location?.name || item.Location?.name;
     return (
-      <View style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => router.push({ pathname: '/editWorkforce', params: { id: String(item.id), name: item.name || '', age: item.age ? String(item.age) : '', phone: item.phone_number || '', label: item.label || '' } })}
+        style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
       >
         <View style={styles.itemMain}>
           <Ionicons name="person" size={22} color={theme.colors.textSecondary} />
           <View style={styles.itemInfo}>
             <Text style={[styles.itemTitle, { color: theme.colors.text }]}>{name}</Text>
-            <Text style={[styles.itemSub, { color: theme.colors.textSecondary }]}>{item.department?.name || 'Department member'}</Text>
+            <Text style={[styles.itemSub, { color: theme.colors.textSecondary }]}>
+              {[item.label, branch, item.phone_number].filter(Boolean).join(' · ') || item.department?.name || 'Department member'}
+            </Text>
           </View>
         </View>
         <View style={styles.itemActions}>
@@ -202,7 +209,7 @@ const DepartmentMembersScreen = () => {
             <Ionicons name="trash-outline" size={18} color="#EF4444" />
           </TouchableOpacity>
         </View>
-      </View>
+      </TouchableOpacity>
     );
   };
 
@@ -220,7 +227,7 @@ const DepartmentMembersScreen = () => {
       <View style={styles.actionsRow}>
         <TouchableOpacity style={[styles.actionCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]} onPress={handleAddMember}>
           <Ionicons name="person-add" size={20} color={theme.colors.primary} />
-          <Text style={[styles.actionText, { color: theme.colors.text }]}>Add Member</Text>
+          <Text style={[styles.actionText, { color: theme.colors.text }]}>Add Person</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[styles.actionCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]} onPress={handleUploadCsvPress} disabled={isUploadingCsv}>
           <Ionicons name="cloud-upload-outline" size={20} color={theme.colors.primary} />
@@ -241,10 +248,10 @@ const DepartmentMembersScreen = () => {
 
       {showLocationPicker && (
         <View style={styles.locationPickerRow}>
-          <Text style={[styles.actionText, { color: theme.colors.text, marginBottom: 6 }]}>Upload members to which location?</Text>
+          <Text style={[styles.actionText, { color: theme.colors.text, marginBottom: 6 }]}>Upload people to which branch?</Text>
           <View style={[styles.pickerBox, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
             <Picker selectedValue={csvLocationId} onValueChange={setCsvLocationId} mode="dropdown">
-              <Picker.Item label="-- Select Location --" value={null} />
+              <Picker.Item label="-- Select Branch --" value={null} />
               {locations.map(loc => <Picker.Item key={loc.id} label={loc.name} value={loc.id} />)}
             </Picker>
           </View>
@@ -270,7 +277,7 @@ const DepartmentMembersScreen = () => {
             <View style={styles.emptyState}>
               <Ionicons name="people-outline" size={32} color={theme.colors.textSecondary} />
               <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>No members yet</Text>
-              <Text style={[styles.emptySubtitle, { color: theme.colors.textSecondary }]}>Add members or upload a CSV file to populate this department.</Text>
+              <Text style={[styles.emptySubtitle, { color: theme.colors.textSecondary }]}>Add a person, or upload a CSV file with the columns name, age and phone, to populate this department.</Text>
             </View>
           }
           renderItem={renderMember}

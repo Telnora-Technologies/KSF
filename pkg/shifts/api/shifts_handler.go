@@ -12,8 +12,10 @@ import (
 
 // CreateShift handles creating a new shift
 func CreateShift(w http.ResponseWriter, r *http.Request) {
-	request := model.Shift{}
-	req.GetRequestBody(r, &request)
+	bound := model.Shift{}
+	req.GetRequestBody(r, &bound)
+	// Keep only what the caller may choose (no id, status or check-in data).
+	request := usecase.NewShiftFromRequest(bound)
 	admin := req.GetLoggedInUser(r)
 	request.Creator = &admin
 	request.CreatorId = admin.ID
@@ -146,11 +148,11 @@ func GetShiftsByUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Security Check: Only allow users to view their own shifts unless they are Admin, Gideon, or Unit Head
+	// Security Check: Only allow users to view their own shifts unless they are Admin or Unit Head
 	user := req.GetLoggedInUser(r)
 	isPrivileged := false
 	for _, role := range user.Roles {
-		if role.Role != nil && (role.Role.Name == "admin" || role.Role.Name == "gideon" || role.Role.Name == "unit_head") {
+		if role.Role != nil && (role.Role.Name == "admin" || role.Role.Name == "unit_head") {
 			isPrivileged = true
 			break
 		}

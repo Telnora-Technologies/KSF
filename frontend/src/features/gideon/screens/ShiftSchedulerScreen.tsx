@@ -1,3 +1,4 @@
+import { useGetActiveUsersQuery } from '../../../state/hooks/useGetActiveUsersQuery';
 import React, { useMemo, useState, useCallback } from 'react'
 import {
   View,
@@ -19,7 +20,6 @@ import { User, Shift } from '../../../types'
 import {
     useGetBroadcastsQuery,
     useGetShiftsQuery,
-    useGetUsersQuery,
     useGetUsersByUnitQuery,
     useGetMyLeadershipDashboardQuery,
     useAssignShiftMutation
@@ -51,7 +51,7 @@ const ShiftSchedulerScreen = () => {
     // API Queries
     const { data: broadcasts } = useGetBroadcastsQuery()
     const { data: shifts = [], isLoading: isLoadingShifts, refetch: refetchShifts } = useGetShiftsQuery()
-    const { data: users = [], isLoading: isLoadingUsers } = useGetUsersQuery()
+    const { data: users = [], isLoading: isLoadingUsers } = useGetActiveUsersQuery()
     const { data: unitUsers = [] } = useGetUsersByUnitQuery(unitId as number, { skip: !isUnitHead || !unitId })
     const { data: leadershipGroups = [] } = useGetMyLeadershipDashboardQuery(undefined, { skip: isUnitHead || isAdmin })
     const [assignShift, { isLoading: isAssigning }] = useAssignShiftMutation()

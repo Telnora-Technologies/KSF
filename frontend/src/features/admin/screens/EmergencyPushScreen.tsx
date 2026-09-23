@@ -11,7 +11,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../../state/store';
 import { useCreateBroadcastMutation, NewBroadcastPayload } from '../../../state/features/apiSlice';
+import { alertErrorReason, emergencyReach, reachedText } from '../../../utils/reportFlow';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
@@ -22,11 +25,15 @@ const EmergencyPushScreen = () => {
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [createBroadcast, { isLoading: isSending }] = useCreateBroadcastMutation();
+  // Admin's alert goes to everyone; everybody else's goes to their own team and
+  // command (the server decides), so the words must match who is pressing it.
+  const selectedRole = useSelector((state: RootState) => state.auth.selectedRole);
+  const reach = emergencyReach(selectedRole);
 
   const handleSendEmergency = async () => {
     Alert.alert(
       'CONFIRM EMERGENCY PUSH',
-      'This will send an emergency alert to ALL units immediately. Are you sure?',
+      `This will send an emergency alert to ${reach} immediately. Are you sure?`,
       [
         { text: 'CANCEL', style: 'cancel' },
         {
@@ -51,16 +58,17 @@ const EmergencyPushScreen = () => {
     };
 
     try {
-      await createBroadcast(payload).unwrap();
+      const sent = await createBroadcast(payload).unwrap();
       // In-app notification records were created for every recipient — this
       // system has no APNs/FCM device push, so "sent to devices" would
       // overclaim what actually happened.
-      Alert.alert('SUCCESS', 'Emergency alert created and notifications recorded for all units.', [
+      const detail = selectedRole === 'admin' ? 'Emergency alert created and notifications recorded for all units.' : reachedText(sent);
+      Alert.alert('SUCCESS', detail, [
         { text: 'OK', onPress: () => router.back() },
       ]);
       setMessage('');
     } catch (error: any) {
-      Alert.alert('Failed', error?.data?.message || 'Could not send emergency alert.');
+      Alert.alert('Alert NOT sent', `Nobody has been told. ${alertErrorReason(error)}`);
     }
   };
 
@@ -73,7 +81,7 @@ const EmergencyPushScreen = () => {
           </TouchableOpacity>
           <View>
             <Text style={styles.headerTitle}>Emergency Push</Text>
-            <Text style={styles.headerSubtitle}>One-tap alert to all units</Text>
+            <Text style={styles.headerSubtitle}>{selectedRole === 'admin' ? 'One-tap alert to all units' : 'One-tap alert to your team and command'}</Text>
           </View>
         </View>
 
@@ -81,7 +89,7 @@ const EmergencyPushScreen = () => {
           <View style={styles.warningCard}>
             <Ionicons name="warning" size={32} color="#EF4444" />
             <Text style={styles.warningText}>
-              This will broadcast an emergency alert to ALL active units instantly.
+              This will send an emergency alert to {reach} instantly.
             </Text>
           </View>
 

@@ -19,7 +19,7 @@ func AddToBlacklist(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	entry, err := usecase.AddToBlacklist(body, req.GetLoggedInUser(r).ID)
+	entry, err := usecase.AddToBlacklist(body, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -38,7 +38,7 @@ func RemoveFromBlacklist(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid id", http.StatusBadRequest)
 		return
 	}
-	if err := usecase.RemoveFromBlacklist(uint(id)); err != nil {
+	if err := usecase.RemoveFromBlacklist(uint(id), req.GetLoggedInUser(r)); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -70,7 +70,7 @@ func IsBlacklisted(w http.ResponseWriter, r *http.Request) {
 }
 
 func ListBlacklist(w http.ResponseWriter, r *http.Request) {
-	entries, err := usecase.ListBlacklist()
+	entries, err := usecase.ListBlacklist(req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -98,7 +98,7 @@ func UpdateBlacklistEntry(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	entry, err := usecase.UpdateBlacklistEntry(uint(id), body)
+	entry, err := usecase.UpdateBlacklistEntry(uint(id), body, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -113,7 +113,7 @@ func GetBlacklistIncidentHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseUint(idStr, 10, 32)
-	incidents, err := usecase.GetBlacklistIncidentHistory(uint(id))
+	incidents, err := usecase.GetBlacklistIncidentHistory(uint(id), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

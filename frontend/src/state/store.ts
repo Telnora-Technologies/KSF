@@ -1,9 +1,14 @@
-import { configureStore, combineReducers } from '@reduxjs/toolkit';
+import { configureStore, combineReducers, isAnyOf } from '@reduxjs/toolkit';
+import { setupListeners } from '@reduxjs/toolkit/query';
+import { AppState, AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { persistStore, persistReducer, createTransform, PersistConfig, FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER } from 'redux-persist';
 
 import authReducer, { AuthState } from './features/authSlice';
 import { apiSlice } from './features/apiSlice';
+import { logout, sessionExpired } from './features/authSlice';
+import { PERSISTED_KEYS, dropSavedApiCache } from './persistRules';
+import { createLogoutResetMiddleware } from './logoutReset';
 
 // Combine all your reducers
 const rootReducer = combineReducers({
@@ -38,12 +43,16 @@ const stripTokenTransform = createTransform<AuthState, AuthState, RootReducerSta
   { whitelist: ['auth'] }
 );
 
-// Configuration for redux-persist
+// Configuration for redux-persist. Only the sign-in state is saved (see
+// persistRules.ts): the API data cache is never written to the phone, and any
+// copy an older version of the app saved is dropped when it is read back.
 const persistConfig: PersistConfig<RootReducerState> = {
   key: 'root', // The key for the persisted state
+  version: 1,
   storage: AsyncStorage, // The storage engine to use
-  whitelist: ['auth', apiSlice.reducerPath], // IMPORTANT: Only the 'auth' slice will be persisted
+  whitelist: PERSISTED_KEYS, // IMPORTANT: Only the 'auth' slice will be persisted
   transforms: [stripTokenTransform],
+  migrate: (state) => Promise.resolve(dropSavedApiCache(state) as any),
 };
 
 // Create a persisted reducer
@@ -56,11 +65,34 @@ export const store = configureStore({
       // This is needed to avoid non-serializable state issues with redux-persist
       serializableCheck: false,
       immutableCheck: false,
-    }).concat(apiSlice.middleware),
+    })
+      .concat(apiSlice.middleware)
+      // Every logout empties the API data cache (all logout paths, one rule).
+      .concat(createLogoutResetMiddleware(isAnyOf(logout, sessionExpired), apiSlice.util.resetApiState)),
 });
 
 // Create the persistor object
 export const persistor = persistStore(store);
+
+// RTK Query's refetchOnFocus/refetchOnReconnect (turned on for every query in
+// apiSlice.ts) listen for the browser's 'visibilitychange'/'online' events by
+// default — React Native has neither, so without this a screen that had been
+// backgrounded would keep showing whatever it last fetched, no matter how
+// long ago, until the person pulled to refresh by hand. AppState.addEventListener
+// is the phone equivalent of "the tab became visible again": it fires when the
+// app returns to the foreground (opened from the background, or unlocked),
+// which is also when a real phone most often regains its network connection.
+// There is no equivalent wiring for a Wi‑Fi/data drop while the app stays in
+// the foreground — that needs @react-native-community/netinfo, a new native
+// module (a new APK build), not added here; can be added for the release build.
+export function installFocusRefetch(): () => void {
+  return setupListeners(store.dispatch, (dispatch, { onFocus, onFocusLost }) => {
+    const subscription = AppState.addEventListener('change', (status: AppStateStatus) => {
+      dispatch(status === 'active' ? onFocus() : onFocusLost());
+    });
+    return () => subscription.remove();
+  });
+}
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

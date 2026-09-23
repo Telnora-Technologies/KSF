@@ -14,6 +14,8 @@ import (
 func CreateTraining(w http.ResponseWriter, r *http.Request) {
 	Broadcast := model.Training{}
 	req.GetRequestBody(r, &Broadcast)
+	// Keep only what the uploader may choose (no id, no creator).
+	Broadcast = usecase.NewTrainingFromRequest(Broadcast)
 	user := req.GetLoggedInUser(r)
 	err := Broadcast.Validate()
 	if err != nil {
@@ -46,8 +48,9 @@ func CreateTraining(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetUserTraining(w http.ResponseWriter, r *http.Request) {
+	// AttachUnit() used to populate user.Units for GetTraining's now-removed
+	// unit_id filter (see Training_usecase.go); it has no other purpose here.
 	user := req.GetLoggedInUser(r)
-	user.AttachUnit()
 	bd, err := usecase.GetTraining(user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)

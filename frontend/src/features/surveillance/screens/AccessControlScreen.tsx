@@ -29,7 +29,7 @@ const AccessControlScreen = () => {
     const { data: broadcasts } = useGetBroadcastsQuery();
     const { data: badges = [] } = useGetBadgesQuery();
     const { data: vehicles = [] } = useGetVehiclesQuery();
-    const { data: lostItems = [] } = useGetLostFoundItemsQuery();
+    const { data: lostFoundResult } = useGetLostFoundItemsQuery();
 
     return (
         <ScreenContainer edges={['top']}>
@@ -38,7 +38,7 @@ const AccessControlScreen = () => {
             <View style={styles.statsRow}>
                 <StatCard count={badges.length} label="Entries" color="#3B82F6" />
                 <StatCard count={vehicles.length} label="Vehicles" color="#10B981" />
-                <StatCard count={lostItems.length} label="Lost & Found" color="#F59E0B" />
+                <StatCard count={lostFoundResult?.total ?? 0} label="Lost & Found" color="#F59E0B" />
             </View>
 
             <DashboardSection title="Gate Commands">

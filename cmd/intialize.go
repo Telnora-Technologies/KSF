@@ -83,6 +83,8 @@ func RegisterMiddleware(router *mux.Router) http.Handler {
 	n.Use(sentrynegroni.New(sentrynegroni.Options{Repanic: true}))
 	n.Use(negroni.HandlerFunc(middleware.Secure().HandlerFuncWithNext))
 	n.Use(middleware.Cors())
+	// Quietly renews a sign-in pass that is getting old (see utils/session).
+	n.Use(negroni.HandlerFunc(middleware.RenewSession))
 	otelWrappedRouter := otelhttp.NewHandler(router, "ksf service service", otelhttp.WithSpanNameFormatter(func(operation string, r *http.Request) string {
 		// This allows dynamic naming of the span based on the route.
 		// Adjust according to your needs.

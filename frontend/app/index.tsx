@@ -1,19 +1,12 @@
 import { Redirect } from 'expo-router';
 import { useSelector } from 'react-redux';
 import { RootState } from '../src/state/store';
+import { entryRoute } from '../src/utils/entryRoute';
 
-// This is the main entry point of the app
+// This is the main entry point of the app. Where the person belongs comes from one rule
+// (see utils/entryRoute.ts): sign-in, a forced new password, the role selector, or the
+// dashboard. Reopening the app therefore cannot skip the password screen.
 export default function Index() {
-  const { isAuthenticated, selectedRole } = useSelector((state: RootState) => state.auth);
-
-  if (isAuthenticated && selectedRole) {
-    // If user is logged in and has a role, go to the dashboard
-    return <Redirect href="/(app)/dashboard" />;
-  } else if (isAuthenticated && !selectedRole) {
-    // If user is logged in but hasn't selected a role, go to the selector
-    return <Redirect href="/(auth)/roleSelector" />;
-  } else {
-    // If user is not logged in, go to the login screen
-    return <Redirect href="/(auth)/login" />;
-  }
+  const { isAuthenticated, selectedRole, user } = useSelector((state: RootState) => state.auth);
+  return <Redirect href={entryRoute({ isAuthenticated, mustChangePassword: !!user?.must_change_password, selectedRole }) as any} />;
 }

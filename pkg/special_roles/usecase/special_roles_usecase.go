@@ -7,8 +7,12 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/ksf-service/config/database"
+	notificationsModel "github.com/ksf-service/pkg/notifications/model"
+	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
+	operationsModel "github.com/ksf-service/pkg/operations/model"
 	"github.com/ksf-service/pkg/special_roles/model"
 	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"gorm.io/gorm"
 )
@@ -26,8 +30,65 @@ func callerHasRole(caller userModel.Users, name userModel.Role) bool {
 	return false
 }
 
-func CreateSpecialRoleAssignment(req model.CreateSpecialRoleAssignmentRequest, assignedById uint) (model.SpecialRoleAssignment, error) {
+// rosterAuditText is the audit sentence for a roster action, e.g.
+// `Grace M (grace.m) added Kofi A (kofi.a) to the roster of operation "Gala" as access_control`.
+func rosterAuditText(actor userModel.Users, a model.SpecialRoleAssignment, doing string) string {
+	person := fmt.Sprintf("user #%d", a.UserID)
+	if a.User != nil {
+		person = a.User.AuditName()
+	}
+	operation := fmt.Sprintf("operation #%d", a.OperationID)
+	if a.Operation != nil {
+		operation = fmt.Sprintf("operation %q", a.Operation.Name)
+	}
+	return fmt.Sprintf("%s %s %s (%s, %s)", actor.AuditName(), doing, person, operation, a.Role)
+}
+
+// auditRoster files a roster action under the Admin who did it, about the
+// person it concerns.
+func auditRoster(actor userModel.Users, a model.SpecialRoleAssignment, action, doing string) {
+	userrepo.UpdateAuditLogAbout(actor, a.UserID, action, rosterAuditText(actor, a, doing))
+}
+
+// notifyRosterChange tells the PERSON a roster change is about, not the
+// admin who made it — the admin already has the audit line above, and is the
+// one who just did it, so telling them too would be telling them about their
+// own action. Before this, a person found out they'd been added, removed, or
+// made/unmade a team lead only by noticing it themselves — including a
+// zero-role person, who couldn't even see notifications until that was fixed
+// (B10). A missing Operation name (a deleted row's own audit copy) is shown
+// as "the operation" rather than failing the whole notice.
+func notifyRosterChange(a model.SpecialRoleAssignment, title, body string) {
+	refId := a.ID
+	if _, err := notificationsUsecase.CreateNotification(a.UserID, notificationsModel.NotifOperationalUpdate, title, body, "special_role_assignment", &refId); err != nil {
+		log.Printf("roster change on assignment %d: could not notify user %d: %v", a.ID, a.UserID, err)
+	}
+}
+
+func operationName(a model.SpecialRoleAssignment) string {
+	if a.Operation != nil && a.Operation.Name != "" {
+		return a.Operation.Name
+	}
+	return "the operation"
+}
+
+// loadRosterRow reads a roster row with the person and operation, for naming
+// them in the audit line.
+func loadRosterRow(id uint) (model.SpecialRoleAssignment, error) {
+	var a model.SpecialRoleAssignment
+	if err := database.GetDB().Preload("User").Preload("Operation").First(&a, id).Error; err != nil {
+		return model.SpecialRoleAssignment{}, exception.HandleDBError(err)
+	}
+	return a, nil
+}
+
+func CreateSpecialRoleAssignment(req model.CreateSpecialRoleAssignmentRequest, assigner userModel.Users) (model.SpecialRoleAssignment, error) {
 	db := database.GetDB()
+	// Nobody suspended or deactivated goes on a roster.
+	if err := userrepo.RequireActiveAccount(req.UserID); err != nil {
+		return model.SpecialRoleAssignment{}, err
+	}
+	assignedById := assigner.ID
 	assignment := model.SpecialRoleAssignment{
 		Role:         req.Role,
 		UserID:       req.UserID,
@@ -46,6 +107,9 @@ func CreateSpecialRoleAssignment(req model.CreateSpecialRoleAssignmentRequest, a
 		return model.SpecialRoleAssignment{}, exception.HandleDBError(err)
 	}
 	db.Preload("User").Preload("Operation").Preload("AssignedBy").First(&assignment, assignment.ID)
+	auditRoster(assigner, assignment, "roster_add", "added to the roster:")
+	notifyRosterChange(assignment, "Added to a roster",
+		fmt.Sprintf("You were added to %s as %s.", operationName(assignment), assignment.Role))
 	return assignment, nil
 }
 
@@ -58,8 +122,22 @@ func isDuplicateKeyError(err error) bool {
 	return errors.As(err, &mysqlErr) && mysqlErr.Number == 1062
 }
 
-func ListSpecialRoleAssignments(operationId uint) ([]model.SpecialRoleAssignment, error) {
+func ListSpecialRoleAssignments(operationId uint, actor userModel.Users) ([]model.SpecialRoleAssignment, error) {
 	db := database.GetDB()
+	// Admin and M&E may read any roster. A Gideon (operation-only) may read
+	// only the roster of an operation they command.
+	if !callerHasRole(actor, userModel.ROLE_ADMIN) && !callerHasRole(actor, userModel.ROLE_MONITORING) {
+		if operationId == 0 {
+			return nil, fmt.Errorf("operation_id is required")
+		}
+		var owned int64
+		if err := db.Table("operations").Where("id = ? AND gideon_id = ?", operationId, actor.ID).Count(&owned).Error; err != nil {
+			return nil, exception.HandleDBError(err)
+		}
+		if owned == 0 {
+			return nil, fmt.Errorf("you can only view the roster of an operation you command")
+		}
+	}
 	var assignments []model.SpecialRoleAssignment
 	query := db.Preload("User").Preload("Operation").Preload("AssignedBy").Order("created_at DESC")
 	if operationId > 0 {
@@ -84,9 +162,14 @@ func DeleteSpecialRoleAssignment(id uint, actor userModel.Users) error {
 	if err := authorizeRosterOperationAccess(assignment.OperationID, actor); err != nil {
 		return err
 	}
+	// Read the names before the row is gone, for the audit line.
+	named, _ := loadRosterRow(id)
 	if err := db.Delete(&model.SpecialRoleAssignment{}, id).Error; err != nil {
 		return exception.HandleDBError(err)
 	}
+	auditRoster(actor, named, "roster_remove", "removed from the roster:")
+	notifyRosterChange(named, "Removed from a roster",
+		fmt.Sprintf("You were removed from %s as %s.", operationName(named), named.Role))
 	return nil
 }
 
@@ -132,6 +215,9 @@ func SetRosterLead(assignmentId uint, actor userModel.Users) (model.SpecialRoleA
 	}
 
 	db.Preload("User").Preload("Operation").Preload("AssignedBy").First(&assignment, assignment.ID)
+	auditRoster(actor, assignment, "roster_lead_set", "made team lead:")
+	notifyRosterChange(assignment, "You are now a team lead",
+		fmt.Sprintf("You are now the team lead for %s on %s.", assignment.Role, operationName(assignment)))
 	return assignment, nil
 }
 
@@ -150,7 +236,29 @@ func UnsetRosterLead(assignmentId uint, actor userModel.Users) error {
 	if err := db.Model(&assignment).Update("is_lead", false).Error; err != nil {
 		return exception.HandleDBError(err)
 	}
+	if named, err := loadRosterRow(assignmentId); err == nil {
+		auditRoster(actor, named, "roster_lead_unset", "is no longer team lead:")
+		notifyRosterChange(named, "No longer a team lead",
+			fmt.Sprintf("You are no longer the team lead for %s on %s.", named.Role, operationName(named)))
+	}
 	return nil
+}
+
+// A team lead is a lead ONLY while the operation is still active. The is_lead
+// marker stays on the roster row when an operation ends (the roster is kept as
+// a record), so every "is this person a lead?" question below also requires the
+// operation to be active; otherwise a former lead kept their authority over the
+// old team for ever.
+
+// operationIsActive reports whether operationId exists and is active.
+func operationIsActive(operationId uint) (bool, error) {
+	var n int64
+	if err := database.GetDB().Table("operations").
+		Where("id = ? AND status = ?", operationId, operationsModel.OperationStatusActive).
+		Count(&n).Error; err != nil {
+		return false, exception.HandleDBError(err)
+	}
+	return n > 0, nil
 }
 
 // IsRosterLeadOfReporter reports whether actorId is the designated team lead,
@@ -171,6 +279,11 @@ func UnsetRosterLead(assignmentId uint, actor userModel.Users) error {
 func IsRosterLeadOfReporter(operationId uint, actorId uint, reporterId uint) (bool, error) {
 	if operationId == 0 || actorId == 0 || reporterId == 0 {
 		return false, nil
+	}
+	// A team lead's standing lasts only while their operation is active.
+	active, err := operationIsActive(operationId)
+	if err != nil || !active {
+		return false, err
 	}
 	db := database.GetDB()
 	var reporterRoles []model.SpecialRole
@@ -209,6 +322,7 @@ func IsUserMemberOfGroupsLedBy(leaderId uint, targetUserId uint) (bool, error) {
 	var count int64
 	err := database.GetDB().
 		Table("special_role_assignments AS ld").
+		Joins("JOIN operations AS op ON op.id = ld.operation_id AND op.status = ?", operationsModel.OperationStatusActive).
 		Joins("JOIN special_role_assignments AS mb ON mb.operation_id = ld.operation_id AND mb.role = ld.role").
 		Where("ld.user_id = ? AND ld.is_lead = ? AND mb.user_id = ?", leaderId, true, targetUserId).
 		Count(&count).Error
@@ -228,8 +342,9 @@ func GetMyLeadershipGroups(userId uint) ([]model.SpecialRoleAssignment, error) {
 	}
 	var leaderships []model.SpecialRoleAssignment
 	if err := database.GetDB().Preload("Operation").
-		Where("user_id = ? AND is_lead = ?", userId, true).
-		Order("created_at DESC").
+		Joins("JOIN operations ON operations.id = special_role_assignments.operation_id AND operations.status = ?", operationsModel.OperationStatusActive).
+		Where("special_role_assignments.user_id = ? AND special_role_assignments.is_lead = ?", userId, true).
+		Order("special_role_assignments.created_at DESC").
 		Find(&leaderships).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
@@ -262,6 +377,7 @@ func GetUserIdsLedBy(leaderId uint) ([]uint, error) {
 	var memberIds []uint
 	err := database.GetDB().
 		Table("special_role_assignments AS ld").
+		Joins("JOIN operations AS op ON op.id = ld.operation_id AND op.status = ?", operationsModel.OperationStatusActive).
 		Joins("JOIN special_role_assignments AS mb ON mb.operation_id = ld.operation_id AND mb.role = ld.role").
 		Where("ld.user_id = ? AND ld.is_lead = ?", leaderId, true).
 		Distinct("mb.user_id").
@@ -290,6 +406,92 @@ func GetUserIdsOnOperations(operationIds []uint) ([]uint, error) {
 	return ids, nil
 }
 
+// GetTeammateUserIds returns the people on userId's team(s), excluding userId:
+// everyone with the same role on the same ACTIVE operation, team lead included.
+// A person's team is exactly one (operation, role) roster group, so someone who
+// holds two roles on an operation (or is on two operations) has more than one.
+// Used to say who an emergency alert from userId reaches.
+func GetTeammateUserIds(userId uint) ([]uint, error) {
+	if userId == 0 {
+		return nil, nil
+	}
+	var ids []uint
+	err := database.GetDB().
+		Table("special_role_assignments AS me").
+		Joins("JOIN operations AS op ON op.id = me.operation_id AND op.status = ?", operationsModel.OperationStatusActive).
+		Joins("JOIN special_role_assignments AS mate ON mate.operation_id = me.operation_id AND mate.role = me.role").
+		Where("me.user_id = ? AND mate.user_id <> ?", userId, userId).
+		Distinct("mate.user_id").
+		Pluck("mate.user_id", &ids).Error
+	if err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return ids, nil
+}
+
+// ActiveRosterUserIdsForRole returns the ids of everyone who currently holds
+// role through the roster: a special_role_assignments row for that role on an
+// operation that is still active. This is the roster half of "who holds role
+// X" — the account half (a permanent user_roles row) is a plain join the
+// caller already knows how to do; the two are combined by whoever asked (e.g.
+// a role-targeted broadcast), never merged here, so this package stays free
+// of a userModel.UserRoles query of its own.
+func ActiveRosterUserIdsForRole(role string) ([]uint, error) {
+	if role == "" {
+		return nil, nil
+	}
+	var ids []uint
+	if err := database.GetDB().
+		Table("special_role_assignments AS a").
+		Joins("JOIN operations AS op ON op.id = a.operation_id AND op.status = ?", operationsModel.OperationStatusActive).
+		Where("a.role = ?", role).
+		Distinct().
+		Pluck("a.user_id", &ids).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return ids, nil
+}
+
+// GetActiveRosterOperationIds returns the ids of the ACTIVE operations userId
+// is on the roster of (in any role).
+func GetActiveRosterOperationIds(userId uint) ([]uint, error) {
+	if userId == 0 {
+		return nil, nil
+	}
+	var ids []uint
+	err := database.GetDB().
+		Table("special_role_assignments AS a").
+		Joins("JOIN operations AS op ON op.id = a.operation_id AND op.status = ?", operationsModel.OperationStatusActive).
+		Where("a.user_id = ?", userId).
+		Distinct("a.operation_id").
+		Pluck("a.operation_id", &ids).Error
+	if err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return ids, nil
+}
+
+// GetActiveRosterOperationIdsForRole is GetActiveRosterOperationIds narrowed
+// to one specific role — e.g. "which active operations is this person the
+// transport lead of", used to let a Transport Lead pick only from operations
+// they actually lead when creating a transport program.
+func GetActiveRosterOperationIdsForRole(userId uint, role model.SpecialRole) ([]uint, error) {
+	if userId == 0 || role == "" {
+		return nil, nil
+	}
+	var ids []uint
+	err := database.GetDB().
+		Table("special_role_assignments AS a").
+		Joins("JOIN operations AS op ON op.id = a.operation_id AND op.status = ?", operationsModel.OperationStatusActive).
+		Where("a.user_id = ? AND a.role = ?", userId, role).
+		Distinct("a.operation_id").
+		Pluck("a.operation_id", &ids).Error
+	if err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return ids, nil
+}
+
 // IsCurrentlyATeamLead reports whether userId is the designated lead of ANY
 // (operation, role) group right now — used where a caller needs a coarse
 // "does this person have team-lead standing at all" check (e.g. deciding
@@ -301,7 +503,8 @@ func IsCurrentlyATeamLead(userId uint) (bool, error) {
 	}
 	var count int64
 	if err := database.GetDB().Model(&model.SpecialRoleAssignment{}).
-		Where("user_id = ? AND is_lead = ?", userId, true).
+		Joins("JOIN operations ON operations.id = special_role_assignments.operation_id AND operations.status = ?", operationsModel.OperationStatusActive).
+		Where("special_role_assignments.user_id = ? AND special_role_assignments.is_lead = ?", userId, true).
 		Limit(1).
 		Count(&count).Error; err != nil {
 		return false, exception.HandleDBError(err)

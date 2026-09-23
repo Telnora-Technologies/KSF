@@ -7,10 +7,12 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
+  Image,
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { useCreateLostFoundItemMutation } from '../../../src/state/features/apiSlice';
 
 const LostFoundAddScreen = () => {
@@ -23,6 +25,39 @@ const LostFoundAddScreen = () => {
         location_found: '',
         notes: '',
     });
+    const [photo, setPhoto] = useState<string | null>(null);
+
+    const pickPhotoFromGallery = async () => {
+        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (status !== 'granted') {
+            Alert.alert('Permission Required', 'Please grant media library access to add a photo.');
+            return;
+        }
+        const result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            quality: 0.7,
+            base64: true,
+        });
+        if (!result.canceled && result.assets?.[0]?.base64) {
+            setPhoto(`data:image/jpeg;base64,${result.assets[0].base64}`);
+        }
+    };
+
+    const takePhoto = async () => {
+        const { status } = await ImagePicker.requestCameraPermissionsAsync();
+        if (status !== 'granted') {
+            Alert.alert('Permission Required', 'Please grant camera access to take a photo.');
+            return;
+        }
+        const result = await ImagePicker.launchCameraAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            quality: 0.7,
+            base64: true,
+        });
+        if (!result.canceled && result.assets?.[0]?.base64) {
+            setPhoto(`data:image/jpeg;base64,${result.assets[0].base64}`);
+        }
+    };
 
     const handleSubmit = async () => {
         if (!formData.item_name.trim()) {
@@ -37,14 +72,27 @@ const LostFoundAddScreen = () => {
             Alert.alert('Error', 'Location found is required');
             return;
         }
+        if (!photo) {
+            Alert.alert('Error', 'A photo of the item is required');
+            return;
+        }
+
+        // The server has no separate "item name" or "notes" field — only
+        // type/description/address/photo (see CreateLostFoundPayload) — so
+        // the name (and notes, if any) are folded into the one description
+        // it does store, e.g. "Blue Backpack — found near the main gate.
+        // Notes: zipper is broken."
+        const fullDescription = [
+            `${formData.item_name.trim()} — ${formData.description.trim()}`,
+            formData.notes.trim() ? `Notes: ${formData.notes.trim()}` : null,
+        ].filter(Boolean).join('\n\n');
 
         try {
             await createItem({
-                item_name: formData.item_name,
-                description: formData.description,
-                category: formData.category,
-                location_found: formData.location_found,
-                notes: formData.notes || undefined,
+                type: formData.category,
+                description: fullDescription,
+                address: { name: formData.location_found.trim() },
+                photo,
             }).unwrap();
             Alert.alert('Success', 'Item added to lost & found successfully', [
                 { text: 'OK', onPress: () => router.back() }
@@ -130,6 +178,28 @@ const LostFoundAddScreen = () => {
                 </View>
 
                 <View style={styles.formSection}>
+                    <Text style={styles.label}>Photo *</Text>
+                    <View style={styles.mediaButtonsRow}>
+                        <TouchableOpacity style={styles.mediaButton} onPress={pickPhotoFromGallery}>
+                            <Ionicons name="images-outline" size={20} color="#3B82F6" />
+                            <Text style={styles.mediaButtonText}>Gallery</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={styles.mediaButton} onPress={takePhoto}>
+                            <Ionicons name="camera-outline" size={20} color="#3B82F6" />
+                            <Text style={styles.mediaButtonText}>Camera</Text>
+                        </TouchableOpacity>
+                    </View>
+                    {photo && (
+                        <View style={styles.photoPreviewWrapper}>
+                            <Image source={{ uri: photo }} style={styles.photoPreview} />
+                            <TouchableOpacity style={styles.removePhotoButton} onPress={() => setPhoto(null)}>
+                                <Ionicons name="close-circle" size={24} color="#EF4444" />
+                            </TouchableOpacity>
+                        </View>
+                    )}
+                </View>
+
+                <View style={styles.formSection}>
                     <Text style={styles.label}>Notes</Text>
                     <TextInput
                         style={[styles.input, styles.textArea]}
@@ -196,6 +266,28 @@ const styles = StyleSheet.create({
     categoryButtonActive: { backgroundColor: '#3B82F6', borderColor: '#3B82F6' },
     categoryText: { color: '#6B7280', fontWeight: '600', fontSize: 13 },
     categoryTextActive: { color: '#FFFFFF' },
+    mediaButtonsRow: { flexDirection: 'row', gap: 10 },
+    mediaButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingVertical: 10,
+        paddingHorizontal: 14,
+        borderRadius: 12,
+        backgroundColor: '#2D3139',
+        borderWidth: 1,
+        borderColor: '#3D4149',
+    },
+    mediaButtonText: { color: '#3B82F6', fontWeight: '600', fontSize: 13 },
+    photoPreviewWrapper: { marginTop: 12, alignSelf: 'flex-start', position: 'relative' },
+    photoPreview: { width: 120, height: 120, borderRadius: 12 },
+    removePhotoButton: {
+        position: 'absolute',
+        top: -8,
+        right: -8,
+        backgroundColor: '#1C1F24',
+        borderRadius: 12,
+    },
     submitButton: { 
         flexDirection: 'row', 
         alignItems: 'center', 

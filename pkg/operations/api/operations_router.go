@@ -23,9 +23,10 @@ func Router(router *mux.Router) {
 
 	// Reading operations (list/search) is also needed by M&E — they assess
 	// how operations went, so they need to see what operations exist, not
-	// just Admin.
+	// just Admin. Gideon is operation-only and uses /gideon/operations (their
+	// own operations) instead of the organisation-wide list.
 	readRoute := router.PathPrefix("/api/v1/operations").Subrouter()
-	readRoute.Use(req.AuthMiddlewareAdminOrGideonOrMonitoring)
+	readRoute.Use(req.AuthMiddlewareAdminOrMonitoring)
 	readRoute.HandleFunc("", GetAllOperations).Methods("GET")
 	readRoute.HandleFunc("/search", SearchOperations).Methods("GET")
 
@@ -34,7 +35,14 @@ func Router(router *mux.Router) {
 	baseRouteGideon.Use(req.AuthMiddlewareAdminOrGideonOrUnitHead)
 	baseRouteGideon.HandleFunc("", GetAllOperationsByGideonId).Methods("GET")
 	baseRouteGideon.HandleFunc("/{operation_id:[0-9]+}", GetAllOperationsByGideonIdAndperationsId).Methods("GET")
-	baseRouteGideon.HandleFunc("/{operation_id:[0-9]+}", AddOprationEventSummary).Methods("PATCH")
 	baseRouteGideon.HandleFunc("/{operation_id:[0-9]+}/incidents", GetOperationIncidents).Methods("GET")
 	baseRouteGideon.HandleFunc("/{operation_id:[0-9]+}/report", SendOperationReport).Methods("POST")
+
+	// Saving an event summary is also part of Monitoring/M&E's own job
+	// (assessing how an operation went) — its own subrouter, not lumped into
+	// baseRouteGideon above, so M&E doesn't also gain the read/report routes
+	// there that stay Gideon/Admin/Unit-Head only.
+	summaryRoute := router.PathPrefix("/api/v1/gideon/operations").Subrouter()
+	summaryRoute.Use(req.AuthMiddlewareAdminOrGideonOrUnitHeadOrMonitoring)
+	summaryRoute.HandleFunc("/{operation_id:[0-9]+}", AddOprationEventSummary).Methods("PATCH")
 }

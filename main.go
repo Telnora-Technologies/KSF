@@ -10,6 +10,9 @@ import (
 	"strconv"
 
 	cmd "github.com/ksf-service/cmd"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
+	"github.com/ksf-service/utils/dbmigrate"
+	"github.com/ksf-service/utils/safego"
 
 	"github.com/gorilla/mux"
 )
@@ -29,6 +32,9 @@ func main() {
 	handler := cmd.RegisterMiddleware(router)
 	//add services
 	cmd.RegisterServices(router)
+	//report any table that failed to build, then make sure a first Admin exists
+	dbmigrate.Summary()
+	userUsecase.EnsureFirstAdmin()
 	//start the in-process shift-reminder notification scheduler
 	cmd.StartShiftReminderScheduler()
 	//start the in-process operation-completion scheduler
@@ -49,6 +55,8 @@ func main() {
 	fmt.Printf("=============== Starting %d workers on port %d...======================== \n", numWorkers, portInt)
 	for i := 0; i < numWorkers; i++ {
 		go func() {
+			defer safego.Recover("main.main")
+
 			fmt.Printf("Worker %d\n started", i)
 			http.Serve(listener, handler)
 		}()

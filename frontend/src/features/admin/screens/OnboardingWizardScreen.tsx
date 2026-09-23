@@ -1,3 +1,4 @@
+import { personProblem, personPayload } from '../../../utils/workforcePerson';
 import React, { useState, useMemo } from 'react';
 import {
   View,
@@ -19,7 +20,6 @@ import {
   useCreateDepartmentMutation,
   useGetRegionsQuery,
   useCreateRegionMutation,
-  useGetUsersQuery,
   useCreateWorkforceMutation,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
@@ -59,7 +59,10 @@ const OnboardingWizardScreen = () => {
   const [newCode, setNewCode] = useState('');
   const [creatingNew, setCreatingNew] = useState(false);
   const [selectedExistingId, setSelectedExistingId] = useState<number | null>(null);
-  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  // The first workforce person (an outsider the organisation manages, not an app user).
+  const [personName, setPersonName] = useState('');
+  const [personAge, setPersonAge] = useState('');
+  const [personPhone, setPersonPhone] = useState('');
 
   // Location-specific: which level of COUNTRY -> STATE -> CITY ->
   // OPERATIONAL_REGION the admin is creating, and (when that level needs one)
@@ -79,7 +82,6 @@ const OnboardingWizardScreen = () => {
   const { data: locations = [], isLoading: loadingLocations, refetch: refetchLocations } = useGetRegionsQuery(undefined, { skip: stepIndex < 2 });
   const [createRegion, { isLoading: creatingLocation }] = useCreateRegionMutation();
 
-  const { data: users = [], isLoading: loadingUsers } = useGetUsersQuery(undefined, { skip: stepIndex < 3 });
   const [createWorkforce, { isLoading: assigning }] = useCreateWorkforceMutation();
 
   const resetStepForm = () => {
@@ -87,7 +89,9 @@ const OnboardingWizardScreen = () => {
     setNewCode('');
     setCreatingNew(false);
     setSelectedExistingId(null);
-    setSelectedUserId(null);
+    setPersonName('');
+    setPersonAge('');
+    setPersonPhone('');
     setNewLocationType('OPERATIONAL_REGION');
     setSelectedParentId(null);
   };
@@ -196,10 +200,11 @@ const OnboardingWizardScreen = () => {
 
   // --- Step 4: Workforce (assigns the first ID) ---
   const handleAssignWorkforce = async () => {
-    if (!selectedUserId) return Alert.alert('Select a Person', 'Choose a user to assign.');
-    if (!departmentId || !locationId) return Alert.alert('Error', 'Missing department or location — go back and complete those steps.');
+    const problem = personProblem({ name: personName, age: personAge, phone: personPhone });
+    if (problem) return Alert.alert('Check the details', problem);
+    if (!departmentId || !locationId) return Alert.alert('Error', 'Missing department or branch — go back and complete those steps.');
     try {
-      const result = await createWorkforce({ user_id: selectedUserId, department_id: departmentId, location_id: locationId }).unwrap();
+      const result = await createWorkforce({ ...personPayload({ name: personName, age: personAge, phone: personPhone }), department_id: departmentId, location_id: locationId }).unwrap();
       setAssignedLabel(result.label);
     } catch (err: any) {
       Alert.alert('Error', err?.data?.message || 'Failed to assign workforce ID. Fix the issue and try again.');
@@ -308,14 +313,10 @@ const OnboardingWizardScreen = () => {
             <>
               {!assignedLabel ? (
                 <>
-                  <Text style={styles.label}>Select Person</Text>
-                  <View style={styles.pickerBox}>
-                    <Picker selectedValue={selectedUserId} onValueChange={setSelectedUserId} mode="dropdown">
-                      <Picker.Item label="-- Select User --" value={null} />
-                      {users.map(u => <Picker.Item key={u.id} label={u.name} value={parseInt(u.id, 10)} />)}
-                    </Picker>
-                  </View>
-                  {loadingUsers && <ActivityIndicator color={theme.colors.primary} />}
+                  <Text style={styles.label}>First person on the workforce</Text>
+                  <TextInput style={styles.input} value={personName} onChangeText={setPersonName} placeholder="Full name" placeholderTextColor={theme.colors.textSecondary} autoCapitalize="words" />
+                  <TextInput style={styles.input} value={personAge} onChangeText={setPersonAge} placeholder="Age" placeholderTextColor={theme.colors.textSecondary} keyboardType="number-pad" maxLength={3} />
+                  <TextInput style={styles.input} value={personPhone} onChangeText={setPersonPhone} placeholder="Phone number" placeholderTextColor={theme.colors.textSecondary} keyboardType="phone-pad" />
                 </>
               ) : (
                 <View style={styles.successBox}>

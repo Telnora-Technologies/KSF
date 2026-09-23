@@ -3,9 +3,12 @@ import { View, Text, StyleSheet, SafeAreaView, FlatList, TouchableOpacity, Activ
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Audio } from 'expo-av';
+import { useSelector } from 'react-redux';
 import { Notification, Broadcast, AppNotification } from '../../../types';
-import { useGetBroadcastsQuery, useGetAppNotificationsQuery, useMarkAppNotificationReadMutation, useMarkAllAppNotificationsReadMutation } from '../../../state/features/apiSlice';
-import { useNotificationReadStatus } from '../../../../hooks/useNotificationReadStatus';
+import { useGetBroadcastsQuery, useGetAppNotificationsQuery, useMarkAppNotificationReadMutation } from '../../../state/features/apiSlice';
+import { findBroadcastNotification } from '../../../utils/broadcastNotifications';
+import { getNotificationRoute } from '../../../utils/notificationNavigation';
+import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
@@ -131,21 +134,12 @@ const NotificationScreen = () => {
   const { data: broadcastsData, isLoading, isError } = useGetBroadcastsQuery();
   const { data: appNotifications } = useGetAppNotificationsQuery();
   const [markAppNotificationRead] = useMarkAppNotificationReadMutation();
-  const [markAllAppNotificationsRead] = useMarkAllAppNotificationsReadMutation();
-  const { markAllAsRead, isRead } = useNotificationReadStatus();
-
-  useEffect(() => {
-    if (broadcastsData && broadcastsData.length > 0) {
-      const notificationIds = broadcastsData.map((b: Broadcast) => b.id.toString());
-      markAllAsRead(notificationIds);
-    }
-  }, [broadcastsData, markAllAsRead]);
-
-  useEffect(() => {
-    if (appNotifications?.some(n => !n.is_read)) {
-      markAllAppNotificationsRead();
-    }
-  }, [appNotifications, markAllAppNotificationsRead]);
+  const selectedRole = useSelector((state: RootState) => state.auth.selectedRole);
+  // Opening this screen used to mark EVERY notification read at once (both
+  // broadcasts, locally, and every server row, with one PATCH read-all) —
+  // so an alert could be marked read before the person had actually looked
+  // at it, and it then vanished from the unread badge unseen. Now only the
+  // one item a person actually taps is marked read (handleNotificationPress).
 
   if (isLoading) {
     return (
@@ -179,16 +173,29 @@ const NotificationScreen = () => {
     );
   }
   
-  // Transform broadcast data into the Notification type
-  const broadcastNotifications: Notification[] = broadcastsData.map((broadcast: Broadcast) => ({
-    id: broadcast.id.toString(),
-    title: broadcast.title,
-    description: broadcast.type === 'text' ? broadcast.message : 'Audio message',
-    date: broadcast.created_at,
-    type: 'message',
-    read: isRead(broadcast.id.toString()),
-    audioUrl: broadcast.type === 'audio' ? broadcast.message : undefined,
-  }));
+  // Transform broadcast data into the Notification type. Every recipient of a
+  // broadcast gets a real server notification row for it (type 'broadcast',
+  // reference_id = the broadcast's id) — that row, not a second phone-only
+  // copy, is what says whether this person has read it.
+  const broadcastNotifications: Notification[] = broadcastsData.map((broadcast: Broadcast) => {
+    const serverRow = findBroadcastNotification(broadcast.id, appNotifications);
+    return {
+      id: broadcast.id.toString(),
+      title: broadcast.title,
+      // Emergency broadcasts carry real text too (type 'emergency', not 'audio')
+      // — only the literal type 'text' was recognized before, so every emergency
+      // showed the placeholder "Audio message" instead of what it actually said.
+      description: broadcast.type === 'audio' ? 'Audio message' : broadcast.message,
+      date: broadcast.created_at,
+      type: 'message',
+      // No matching row means it predates this feature and can't be tracked;
+      // treated as already read rather than stuck unread forever with no way
+      // to clear it.
+      read: serverRow ? serverRow.is_read : true,
+      audioUrl: broadcast.type === 'audio' ? broadcast.message : undefined,
+      serverNotificationId: serverRow?.id,
+    };
+  });
 
   // Server-side notifications (pkg/notifications) — every event type except
   // 'broadcast' itself, which is already represented above via the broadcast feed.
@@ -209,6 +216,8 @@ const NotificationScreen = () => {
       date: n.created_at,
       type: APP_TYPE_MAP[n.type] || 'system',
       read: n.is_read,
+      serverNotificationId: n.id,
+      referenceType: n.reference_type,
     }));
 
   const transformedNotifications = [...serverNotifications, ...broadcastNotifications].sort(
@@ -217,10 +226,17 @@ const NotificationScreen = () => {
 
   const groupedNotifications = groupNotificationsByDate(transformedNotifications);
 
+  // Marks only the one item tapped — real for both server-native rows and
+  // broadcasts, since both now carry a real serverNotificationId. Only
+  // server-native rows carry a referenceType (a broadcast tap keeps its own
+  // existing behavior — playing the audio message — rather than navigating
+  // away from it).
   const handleNotificationPress = (item: Notification) => {
-    if (item.id.startsWith('srv-') && !item.read) {
-      const serverId = parseInt(item.id.replace('srv-', ''), 10);
-      markAppNotificationRead(serverId);
+    if (!item.read && item.serverNotificationId) {
+      markAppNotificationRead(item.serverNotificationId);
+    }
+    if (item.referenceType) {
+      router.push(getNotificationRoute(item.referenceType, selectedRole) as any);
     }
   };
 
@@ -246,7 +262,7 @@ const NotificationScreen = () => {
                     <NotificationItem
                         key={notif.id}
                         item={notif}
-                        onPress={notif.id.startsWith('srv-') ? () => handleNotificationPress(notif) : undefined}
+                        onPress={notif.serverNotificationId ? () => handleNotificationPress(notif) : undefined}
                     />
                 ))}
             </View>

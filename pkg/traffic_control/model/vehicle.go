@@ -6,6 +6,7 @@ import (
 	validation "github.com/go-ozzo/ozzo-validation"
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 // VehicleStatus is the clearance state of a registered vehicle at entry
@@ -129,6 +130,6 @@ func (v VehicleActivityRequest) Validate() error {
 }
 
 func InitVehicle() {
-	database.GetDB().AutoMigrate(&Vehicle{})
-	database.GetDB().AutoMigrate(&VehicleActivity{})
+	dbmigrate.Check(database.GetDB().AutoMigrate(&Vehicle{}))
+	dbmigrate.Check(database.GetDB().AutoMigrate(&VehicleActivity{}))
 }

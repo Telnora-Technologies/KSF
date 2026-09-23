@@ -22,6 +22,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
+import { passwordProblem } from '../../../utils/passwordRules';
 
 const AddUserScreen = () => {
   const theme = useAppTheme();
@@ -41,6 +42,10 @@ const AddUserScreen = () => {
   const handleAddUser = async () => {
     if (!firstname || !lastname || !user_name || !password) {
       return Alert.alert('Error', 'Please fill all required fields.');
+    }
+    const problem = passwordProblem(password, user_name);
+    if (problem) {
+      return Alert.alert('Error', problem);
     }
     try {
       await createUser({
@@ -82,7 +87,7 @@ const AddUserScreen = () => {
         <Text style={[styles.label, { color: theme.colors.text }]}>Username</Text>
         <TextInput style={[styles.input, { backgroundColor: theme.colors.card, color: theme.colors.text, borderColor: theme.colors.border }]} value={user_name} onChangeText={setUser_name} autoCapitalize="none" placeholder="j.doe" placeholderTextColor={theme.colors.textSecondary} />
 
-        <Text style={[styles.label, { color: theme.colors.text }]}>Access Password</Text>
+        <Text style={[styles.label, { color: theme.colors.text }]}>Access Password (8 or more characters)</Text>
         <TextInput style={[styles.input, { backgroundColor: theme.colors.card, color: theme.colors.text, borderColor: theme.colors.border }]} value={password} onChangeText={setPassword} secureTextEntry placeholder="••••••••" placeholderTextColor={theme.colors.textSecondary} />
 
         <Text style={[styles.label, { color: theme.colors.text }]}>Phone Number (Optional)</Text>

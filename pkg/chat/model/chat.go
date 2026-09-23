@@ -6,6 +6,7 @@ import (
 	validation "github.com/go-ozzo/ozzo-validation"
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 const (
@@ -85,7 +86,7 @@ func (r SendMessageRequest) Validate() error {
 
 func Init() {
 	db := database.GetDB()
-	db.AutoMigrate(&ChatConversation{})
-	db.AutoMigrate(&ChatConversationMember{})
-	db.AutoMigrate(&ChatMessage{})
+	dbmigrate.Check(db.AutoMigrate(&ChatConversation{}))
+	dbmigrate.Check(db.AutoMigrate(&ChatConversationMember{}))
+	dbmigrate.Check(db.AutoMigrate(&ChatMessage{}))
 }

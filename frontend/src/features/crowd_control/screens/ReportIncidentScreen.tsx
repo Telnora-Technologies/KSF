@@ -1,4 +1,4 @@
-import React, { useState , useMemo} from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,8 @@ import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
 import { useGetBroadcastsQuery, useReportIncidentMutation, useCreateBroadcastMutation, useReportCrowdControlIncidentMutation, useUploadCrowdControlMediaMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
+import { reportAlreadyExplained } from '../../../utils/operationChoice';
+import { alertFailureText, createReportFlow, reportSuccessText, type FlowOutcome, type PendingAlert } from '../../../utils/reportFlow';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system';
@@ -91,6 +93,22 @@ const ReportIncidentScreen = () => {
         return urls;
     };
 
+    // One flow for the life of this screen: the report is filed once, and trying
+    // again after a failed alert sends only the alert (see utils/reportFlow.ts).
+    const flow = useRef(createReportFlow()).current;
+    const showOutcome = (o: FlowOutcome) => {
+        if (o.failed.length === 0) {
+            Alert.alert('Success', reportSuccessText(o.sent));
+            router.back();
+            return;
+        }
+        const { title, message } = alertFailureText(o);
+        Alert.alert(title, message, [
+            { text: 'Try again', onPress: async () => showOutcome(await flow.retryAlerts()) },
+            { text: 'Close', style: 'cancel', onPress: () => router.back() },
+        ]);
+    };
+
     const handleSubmit = async (asEmergency: boolean) => {
         if (!description.trim()) return Alert.alert('Error', 'Provide description');
         if (!location.trim()) return Alert.alert('Error', 'Provide location');
@@ -106,33 +124,49 @@ const ReportIncidentScreen = () => {
         try {
             const uploadedMediaUrls = mediaFiles.length > 0 ? await uploadMediaFiles(mediaFiles) : [];
 
-            if (isCrowdControl) {
-                // Atomic path: one request creates the incident and fires
-                // the selected broadcast(s) server-side — no risk of the
-                // incident succeeding while the notification silently fails.
-                await reportCrowdControlIncident({
-                    type: selectedType,
-                    description: description.trim(),
-                    severity: finalSeverity as 'minor' | 'moderate' | 'critical',
-                    location: location.trim(),
-                    region: region.trim() || user?.unit?.name || 'Field',
-                    media_urls: uploadedMediaUrls,
-                    reporting_officer: officerName.trim(),
-                    officer_contact: officerContact.trim() || undefined,
-                    notify_qrf: notifyQRF,
-                    notify_gideon: notifyGideon,
-                    notify_admin: notifyAdmin,
-                    emergency: asEmergency,
-                }).unwrap();
-            } else {
-                // Quick Response uses this same screen but has no
-                // crowd_control-role access to the atomic endpoint — keep
-                // the original two-step flow for that path.
-                const targets: BroadcastTargetPayload[] = [];
-                if (notifyQRF) targets.push({ role_name: 'quick_response' });
-                if (notifyGideon) targets.push({ role_name: 'gideon' });
-                if (notifyAdmin) targets.push({ role_name: 'admin' });
+            const targets: BroadcastTargetPayload[] = [];
+            if (notifyQRF) targets.push({ role_name: 'quick_response' });
+            if (notifyGideon) targets.push({ role_name: 'gideon' });
+            if (notifyAdmin) targets.push({ role_name: 'admin' });
+            const alertLabel = notifications.join(', ');
+            const pendingAlert: PendingAlert = {
+                label: alertLabel,
+                send: () => createBroadcast({
+                    title: `Crowd Control: ${selectedType}`,
+                    type: asEmergency ? 'emergency' : 'text',
+                    message: `A crowd control report (${selectedType}, ${finalSeverity} severity) was filed at ${location.trim()}: ${description.trim()}`,
+                    targets,
+                }).unwrap(),
+            };
 
+            const outcome = await flow.submit(async () => {
+                if (isCrowdControl) {
+                    // One request files the report and asks the server to send the
+                    // alert. If the server could not send it, the answer says so and
+                    // the alert is tried once more here, so what the person is told
+                    // below is what really happened.
+                    const saved = await reportCrowdControlIncident({
+                        type: selectedType,
+                        description: description.trim(),
+                        severity: finalSeverity as 'minor' | 'moderate' | 'critical',
+                        location: location.trim(),
+                        region: region.trim() || user?.unit?.name || 'Field',
+                        media_urls: uploadedMediaUrls,
+                        reporting_officer: officerName.trim(),
+                        officer_contact: officerContact.trim() || undefined,
+                        notify_qrf: notifyQRF,
+                        notify_gideon: notifyGideon,
+                        notify_admin: notifyAdmin,
+                        emergency: asEmergency,
+                    }).unwrap();
+                    if (targets.length === 0) return [];
+                    if (saved.alertNotSent) return [pendingAlert];
+                    flow.markSent([alertLabel]);
+                    return [];
+                }
+                // Quick Response uses this same screen but has no
+                // crowd_control-role access to the atomic endpoint — the report is
+                // filed first and the alert sent after it.
                 await reportIncident({ payload: {
                     title: selectedType,
                     report_type: 'crowd_control',
@@ -146,20 +180,10 @@ const ReportIncidentScreen = () => {
                     media_urls: uploadedMediaUrls.join(','),
                     notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`
                 }}).unwrap();
-
-                if (targets.length > 0) {
-                    await createBroadcast({
-                        title: `Crowd Control: ${selectedType}`,
-                        type: asEmergency ? 'emergency' : 'text',
-                        message: `A crowd control report (${selectedType}, ${finalSeverity} severity) was filed at ${location.trim()}: ${description.trim()}`,
-                        targets,
-                    }).unwrap();
-                }
-            }
-
-            Alert.alert('Success', 'Report filed' + (notifications.length > 0 ? `. Notified: ${notifications.join(', ')}` : ''));
-            router.back();
-        } catch (err) { Alert.alert('Error', 'Submission failed'); }
+                return targets.length > 0 ? [pendingAlert] : [];
+            });
+            showOutcome(outcome);
+        } catch (err) { if (!reportAlreadyExplained(err)) Alert.alert('Error', 'Submission failed'); }
     };
 
     const NotifyCheckbox = ({ label, value, onToggle, color }: { label: string; value: boolean; onToggle: () => void; color: string }) => (

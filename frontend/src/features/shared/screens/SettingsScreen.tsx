@@ -11,36 +11,30 @@ import {
   Platform,
   Image,
   ActivityIndicator,
-  Modal,
-  TextInput,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
 import * as ImagePicker from 'expo-image-picker'
 
-import { useSelector, useDispatch } from 'react-redux'
+import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
-import { logout } from '../../../state/features/authSlice'
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
-import { useUpdateUserPhotoMutation, useChangePasswordMutation } from '../../../state/features/apiSlice';
+import { useUpdateUserPhotoMutation } from '../../../state/features/apiSlice';
+import ChangePasswordModal from '../components/ChangePasswordModal';
 import { isPinEnabled as getIsPinEnabled, deleteUserPin, deletePinEnabled } from '../../../utils/pinStorage';
-import { clearAuthToken } from '../../../api';
+import { signOut } from '../../../utils/signOut';
+import PinVerifyModal from '../../auth/components/PinVerifyModal';
 
 export default function SettingsScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { user } = useSelector((state: RootState) => state.auth)
-  const dispatch = useDispatch()
   const [pinEnabled, setPinEnabled] = useState(false)
   const [loading, setLoading] = useState(true)
   const [updateUserPhoto, { isLoading: isUploadingPhoto }] = useUpdateUserPhotoMutation()
-  const [changePassword, { isLoading: isChangingPassword }] = useChangePasswordMutation()
   const [isPasswordModalVisible, setPasswordModalVisible] = useState(false)
-  const [oldPassword, setOldPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
 
   useEffect(() => {
     // Re-runs if user.id becomes available after mount (e.g. auth state
@@ -62,61 +56,43 @@ export default function SettingsScreen() {
     }
   }
 
+  // Switching the PIN off first asks for the CURRENT PIN (the pad below), then confirms.
+  const [verifyingPin, setVerifyingPin] = useState(false)
+
   const handleTogglePin = async (value: boolean) => {
     if (value) {
       // Enable PIN - navigate to PIN setup
       router.push('/(auth)/pin-setup')
     } else {
-      // Disable PIN - show confirmation
-      Alert.alert(
-        'Disable PIN Lock',
-        'Are you sure you want to disable PIN protection? This will reduce the security of your account.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Disable',
-            style: 'destructive',
-            onPress: async () => {
-              try {
-                if (user?.id) {
-                  await deleteUserPin(user.id)
-                  await deletePinEnabled(user.id)
-                }
-                setPinEnabled(false)
-                Alert.alert('Success', 'PIN lock has been disabled.')
-              } catch (error) {
-                Alert.alert('Error', 'Failed to disable PIN lock.')
-              }
-            },
-          },
-        ]
-      )
+      setVerifyingPin(true)
     }
   }
 
-  const handleSubmitPasswordChange = async () => {
-    if (!oldPassword || !newPassword) {
-      Alert.alert('Error', 'Please fill in both password fields.')
-      return
-    }
-    if (newPassword.length < 6) {
-      Alert.alert('Error', 'New password must be at least 6 characters.')
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      Alert.alert('Error', 'New password and confirmation do not match.')
-      return
-    }
-    try {
-      await changePassword({ old_password: oldPassword, new_password: newPassword }).unwrap()
-      Alert.alert('Success', 'Password changed successfully.')
-      setOldPassword('')
-      setNewPassword('')
-      setConfirmPassword('')
-      setPasswordModalVisible(false)
-    } catch (error: any) {
-      Alert.alert('Error', error?.data?.message || 'Failed to change password.')
-    }
+  // Runs only after the CURRENT PIN was entered correctly.
+  const confirmDisablePin = () => {
+    Alert.alert(
+      'Disable PIN Lock',
+      'Are you sure you want to disable PIN protection? This will reduce the security of your account.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Disable',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              if (user?.id) {
+                await deleteUserPin(user.id)
+                await deletePinEnabled(user.id)
+              }
+              setPinEnabled(false)
+              Alert.alert('Success', 'PIN lock has been disabled.')
+            } catch (error) {
+              Alert.alert('Error', 'Failed to disable PIN lock.')
+            }
+          },
+        },
+      ]
+    )
   }
 
   const handleChangePin = () => {
@@ -181,9 +157,9 @@ export default function SettingsScreen() {
         {
           text: 'Logout',
           style: 'destructive',
-          onPress: () => {
-            dispatch(logout())
-            clearAuthToken()
+          onPress: async () => {
+            // Tells the server to cancel the sign-in pass too (waiting at most 3 seconds).
+            await signOut()
             router.replace('/(auth)/login')
           },
         },
@@ -391,78 +367,23 @@ export default function SettingsScreen() {
         <View style={{ height: 40 }} />
       </ScrollView>
 
-      <Modal
-        animationType="slide"
-        transparent
+      <ChangePasswordModal
         visible={isPasswordModalVisible}
-        onRequestClose={() => setPasswordModalVisible(false)}
-      >
-        <View style={pwStyles.overlay}>
-          <View style={[pwStyles.content, { backgroundColor: theme.colors.card }]}>
-            <Text style={[pwStyles.title, { color: theme.colors.text }]}>Change Password</Text>
+        onClose={() => setPasswordModalVisible(false)}
+      />
 
-            <Text style={[pwStyles.label, { color: theme.colors.textSecondary }]}>Current Password</Text>
-            <TextInput
-              style={[pwStyles.input, { color: theme.colors.text, borderColor: theme.colors.border }]}
-              secureTextEntry
-              value={oldPassword}
-              onChangeText={setOldPassword}
-              placeholder="Current password"
-              placeholderTextColor={theme.colors.textSecondary}
-            />
-
-            <Text style={[pwStyles.label, { color: theme.colors.textSecondary }]}>New Password</Text>
-            <TextInput
-              style={[pwStyles.input, { color: theme.colors.text, borderColor: theme.colors.border }]}
-              secureTextEntry
-              value={newPassword}
-              onChangeText={setNewPassword}
-              placeholder="New password"
-              placeholderTextColor={theme.colors.textSecondary}
-            />
-
-            <Text style={[pwStyles.label, { color: theme.colors.textSecondary }]}>Confirm New Password</Text>
-            <TextInput
-              style={[pwStyles.input, { color: theme.colors.text, borderColor: theme.colors.border }]}
-              secureTextEntry
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              placeholder="Confirm new password"
-              placeholderTextColor={theme.colors.textSecondary}
-            />
-
-            <View style={pwStyles.buttonRow}>
-              <TouchableOpacity
-                style={[pwStyles.cancelBtn, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6' }]}
-                onPress={() => setPasswordModalVisible(false)}
-              >
-                <Text style={{ color: theme.colors.textSecondary, fontWeight: '700' }}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[pwStyles.saveBtn, { backgroundColor: theme.colors.primary }, isChangingPassword && { opacity: 0.6 }]}
-                onPress={handleSubmitPasswordChange}
-                disabled={isChangingPassword}
-              >
-                {isChangingPassword ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Save</Text>}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      {/* Switching the PIN off must first prove the current PIN. */}
+      <PinVerifyModal
+        visible={verifyingPin}
+        onVerified={() => {
+          setVerifyingPin(false)
+          confirmDisablePin()
+        }}
+        onCancel={() => setVerifyingPin(false)}
+      />
     </SafeAreaView>
   )
 }
-
-const pwStyles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },
-  content: { borderRadius: 20, padding: 24 },
-  title: { fontSize: 18, fontWeight: '800', marginBottom: 16, textAlign: 'center' },
-  label: { fontSize: 12, fontWeight: '700', marginBottom: 6, marginTop: 12, textTransform: 'uppercase' },
-  input: { borderWidth: 1, borderRadius: 12, padding: 12, fontSize: 15 },
-  buttonRow: { flexDirection: 'row', gap: 12, marginTop: 24 },
-  cancelBtn: { flex: 1, padding: 14, borderRadius: 12, alignItems: 'center' },
-  saveBtn: { flex: 1, padding: 14, borderRadius: 12, alignItems: 'center' },
-});
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   container: {

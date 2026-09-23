@@ -36,6 +36,7 @@ import type {
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { canPerformTransportAction } from '../utils/transportPermissions'
 
+import { ActionGrid } from '../../shared/components/ActionGrid'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { DashboardSection } from '../../shared/components/DashboardSection'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
@@ -493,6 +494,14 @@ const DispatcherDashboardScreen = () => {
         userAvatar={user?.avatar}
       />
 
+      <DashboardSection title="Quick Links">
+        <ActionGrid items={[
+          { icon: "list", iconColor: "#2563EB", title: "Operations Log", subtitle: "Activity log", href: "/(app)/transportOperationsLog" },
+          { icon: "calendar", iconColor: "#10B981", title: "Shift Roster", subtitle: "On-duty staff", href: "/(app)/transportShiftRoster" },
+          { icon: "car-sport", iconColor: "#0EA5E9", title: "Vehicle Assignment", subtitle: "Assign vehicles", href: "/(app)/transportVehicleAssignment" },
+        ]} />
+      </DashboardSection>
+
       <DashboardSection
         title={`Action Queue (${queueItems.length})`}
         actionText="View All"
@@ -607,7 +616,11 @@ const DispatcherDashboardScreen = () => {
         )}
       </DashboardSection>
 
-      <DashboardSection title="Active Routes Monitor">
+      <DashboardSection
+        title="Active Routes Monitor"
+        actionText="Central Map"
+        onActionPress={() => router.push('/(app)/centralMap')}
+      >
         {activeRoutes.length ? (
           activeRoutes.map((route) => {
             const routeBadge = getRouteStatusBadge(route, dashboardData)

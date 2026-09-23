@@ -15,8 +15,6 @@ import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { Operation } from '../../../types';
 import {
-  useGetUnitsQuery,
-
   useGetIncidentsQuery,
   useGetBroadcastsQuery,
   useGetOperationsQuery,
@@ -88,7 +86,6 @@ const OperationsScreen = () => {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const { user } = useSelector((state: RootState) => state.auth);
   
-  const { data: units } = useGetUnitsQuery();
   const { data: incidents } = useGetIncidentsQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
 
@@ -126,7 +123,10 @@ const OperationsScreen = () => {
     setSelectedOp(op);
     setEditName(op.title || '');
     setEditVenue(op.venue || op.location || '');
-    const dateVal = op.event_date_raw ? new Date(op.event_date_raw) : new Date();
+    // event_date is a bare "YYYY-MM-DD"; build it at local noon so the picker
+    // shows the same calendar day and toISOString() round-trips to that day.
+    const m = op.event_date_raw ? /^(\d{4})-(\d{2})-(\d{2})/.exec(op.event_date_raw) : null;
+    const dateVal = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12) : new Date();
     setEditDate(dateVal);
     setShowEditModal(true);
   };
@@ -278,7 +278,6 @@ const OperationsScreen = () => {
 
       <DashboardSection title="Safety & Systems">
           <ActionRow icon="megaphone" iconColor="#EF4444" title="Emergency Push" subtitle="Instant force-wide alert" href="/(app)/emergencyPush" />
-          <ActionRow icon="lock-closed" iconColor="#6B7280" title="System Lockdown" subtitle="Global access control" href="/(app)/lockdown" />
       </DashboardSection>
 
       <DashboardSection title="Data Export">

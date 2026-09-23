@@ -99,6 +99,8 @@ const CommandCenterScreen = () => {
           { icon: "map", iconColor: "#F59E0B", title: "Live Map", subtitle: "Unit locations", href: "/(app)/map" },
           { icon: "notifications", iconColor: "#EF4444", title: "Alerts", subtitle: "Unit wide", href: "/(app)/alerts" },
           { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+          { icon: "warning", iconColor: "#EF4444", title: "Emergency Push", subtitle: "Instant emergency alert", href: "/(app)/emergencyPush" },
+          { icon: "chatbubbles", iconColor: "#10B981", title: "Broadcast", subtitle: "Force alert", href: "/(app)/broadcast" },
         ]} />
       </DashboardSection>
 

@@ -26,33 +26,28 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { StatCard } from '../../shared/components/StatCard';
-import { StatusBadge } from '../../shared/components/StatusBadge';
+import { auditActionInfo, auditPersonName, formatAuditWhen, isAuditFailure } from '../auditLabels';
 
-const LogItem = ({ item, styles, showUser }: { item: AuditLog, styles: any, showUser?: boolean }) => {
-    const actionMap: { [key: string]: { title: string; icon: keyof typeof Ionicons.glyphMap; type: any; } } = {
-        login: { title: 'Logged In', icon: 'log-in', type: 'success' },
-        edit_unit: { title: 'Unit Edited', icon: 'create', type: 'warning' },
-        view: { title: 'Viewed Data', icon: 'eye', type: 'info' },
-        login_failed: { title: 'Login Failed', icon: 'alert-circle', type: 'error' },
-        default: { title: 'System Action', icon: 'settings', type: 'neutral' }
-    };
-    const logStyle = actionMap[item.action] || actionMap.default;
-    const userName = item.user ? [item.user.firstname, item.user.lastname].filter(Boolean).join(' ') : null;
+const LogItem = ({ item, styles }: { item: AuditLog, styles: any }) => {
+    const logStyle = auditActionInfo(item.action);
+    const actorName = auditPersonName(item.user);
+    const targetName = auditPersonName(item.target_user);
 
     return (
-        <View style={[styles.logCard, item.action.includes('failed') && { borderColor: '#EF4444' }]}>
+        <View style={[styles.logCard, isAuditFailure(item.action) && { borderColor: '#EF4444' }]}>
             <View style={styles.logHeader}>
                 <View style={styles.logMain}>
-                    <Ionicons name={logStyle.icon} size={20} color="#6B7280" />
+                    <Ionicons name={logStyle.icon as keyof typeof Ionicons.glyphMap} size={20} color="#6B7280" />
                     <Text style={styles.logTitle}>{logStyle.title}</Text>
                 </View>
-                <Text style={styles.logTime}>{new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                <Text style={styles.logTime}>{formatAuditWhen(item.created_at)}</Text>
             </View>
-            {showUser && userName && <Text style={styles.logUser}>{userName}</Text>}
+            {actorName && (
+                <Text style={styles.logUser}>
+                    {actorName}{targetName && item.target_user_id !== item.user_id ? `  ->  ${targetName}` : ''}
+                </Text>
+            )}
             <Text style={styles.logDetails}>{item.details}</Text>
-            <View style={styles.logFooter}>
-                <StatusBadge label={item.action.replace(/_/g, ' ')} type={logStyle.type} />
-            </View>
         </View>
     );
 };
@@ -100,7 +95,7 @@ const AuditLogsScreen = () => {
 
     const stats = useMemo(() => ({
         total: selectedUserId === null ? totalLogs : logs.length,
-        failed: logs.filter((l: AuditLog) => l.action.includes('failed')).length,
+        failed: logs.filter((l: AuditLog) => isAuditFailure(l.action)).length,
     }), [logs, totalLogs, selectedUserId]);
 
     return (
@@ -146,7 +141,7 @@ const AuditLogsScreen = () => {
 
             <FlatList
                 data={logs}
-                renderItem={({ item }) => <LogItem item={item} styles={styles} showUser={selectedUserId === null} />}
+                renderItem={({ item }) => <LogItem item={item} styles={styles} />}
                 keyExtractor={(item) => item.id.toString()}
                 contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
                 ListEmptyComponent={() => (

@@ -22,6 +22,9 @@ import (
 	crypt "github.com/ksf-service/utils/encryption"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
+	"github.com/ksf-service/utils/safego"
+	"github.com/ksf-service/utils/session"
+	"github.com/ksf-service/utils/token"
 	"gorm.io/gorm"
 )
 
@@ -31,20 +34,78 @@ import (
 // blanket mapping was itself a bug (see AdminGetUser).
 var ErrForbidden = errors.New("forbidden")
 
+// forbiddenError is an authorization refusal with a plain message for the
+// person using the app. errors.Is(err, ErrForbidden) is true for it, so callers
+// still map it to 403, but its text is just the message (no ": forbidden" tail).
+type forbiddenError struct{ msg string }
+
+func (e forbiddenError) Error() string        { return e.msg }
+func (e forbiddenError) Is(target error) bool { return target == ErrForbidden }
+
+func forbidden(msg string) error { return forbiddenError{msg: msg} }
+
+// Forbidden lets other packages return the same clean refusal (plain message,
+// still recognised as ErrForbidden so it maps to 403).
+func Forbidden(msg string) error { return forbidden(msg) }
+
+// Lookups that hit the database in production; package variables so the
+// authorization rules that depend on them can be unit-tested with stubs.
+var (
+	// gideonRosterLookup returns the ids of the people rostered on the ACTIVE
+	// operations gideonId commands. A Gideon is an operation-only role: this
+	// roster is the only set of other people they may see or act on.
+	gideonRosterLookup = func(gideonId uint) ([]uint, error) {
+		var opIds []uint
+		if err := database.GetDB().Table("operations").
+			Where("gideon_id = ? AND status = ?", gideonId, "active").
+			Pluck("id", &opIds).Error; err != nil {
+			return nil, exception.HandleDBError(err)
+		}
+		return specialRolesUsecase.GetUserIdsOnOperations(opIds)
+	}
+	groupLeadLookup = specialRolesUsecase.IsUserMemberOfGroupsLedBy
+)
+
+// gideonRosterContains reports whether actor is a Gideon and targetUserId is
+// on the roster of an ACTIVE operation they command.
+func gideonRosterContains(actor userModel.Users, targetUserId uint) (bool, error) {
+	if !CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		return false, nil
+	}
+	ids, err := gideonRosterLookup(actor.ID)
+	if err != nil {
+		return false, err
+	}
+	for _, id := range ids {
+		if id == targetUserId {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // AuthorizeActingOnUser reports whether actor is allowed to view/modify
-// targetUserId's account. Admin and Gideon act system-wide. A Unit Head is
-// scoped to members of the unit(s) they actually head — permanent, applies
-// regardless of any operation. A Team Lead gets the same kind of scoping,
-// but per-operation instead of permanent: they may act on anyone who shares
-// an (operation, role) group they currently lead (see
-// IsUserMemberOfGroupsLedBy). The two checks are independent — a caller
-// only needs to satisfy one of them, not both, and neither requires the
-// other role to also be held.
+// targetUserId's account. Admin acts system-wide. A Gideon is operation-only:
+// they may act on people rostered on an ACTIVE operation they command. A
+// Unit Head is scoped to members of the unit(s) they actually head —
+// permanent, applies regardless of any operation. A Team Lead gets the same
+// kind of scoping, but per-operation instead of permanent: they may act on
+// anyone who shares an (operation, role) group they currently lead (see
+// IsUserMemberOfGroupsLedBy). The checks are independent — a caller only
+// needs to satisfy one of them, not all, and none requires another role to
+// also be held.
 func AuthorizeActingOnUser(actor userModel.Users, targetUserId uint) error {
-	if CallerHasRole(actor, userModel.ROLE_ADMIN) || CallerHasRole(actor, userModel.ROLE_GIDEON) {
+	if CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		return nil
 	}
 	if actor.ID == targetUserId {
+		return nil
+	}
+	onRoster, rErr := gideonRosterContains(actor, targetUserId)
+	if rErr != nil {
+		return rErr
+	}
+	if onRoster {
 		return nil
 	}
 	if CallerHasRole(actor, userModel.ROLE_UNIT_HEAD) {
@@ -56,7 +117,7 @@ func AuthorizeActingOnUser(actor userModel.Users, targetUserId uint) error {
 			return nil
 		}
 	}
-	isLead, err := specialRolesUsecase.IsUserMemberOfGroupsLedBy(actor.ID, targetUserId)
+	isLead, err := groupLeadLookup(actor.ID, targetUserId)
 	if err != nil {
 		return err
 	}
@@ -69,10 +130,11 @@ func AuthorizeActingOnUser(actor userModel.Users, targetUserId uint) error {
 // AuthorizeAccountChange is the narrower sibling of AuthorizeActingOnUser,
 // used specifically by UpdateUser/DeleteUser: editing or deleting an
 // account is deliberately NOT something a Team Lead's per-operation
-// authority extends to — only Admin, Gideon, or a permanent Unit Head may
-// do it (or the account's own owner, editing themselves).
+// authority extends to — only Admin or a permanent Unit Head may do it (or
+// the account's own owner, editing themselves). Gideon is an operation-only
+// role and has no account authority.
 func AuthorizeAccountChange(actor userModel.Users, targetUserId uint) error {
-	if CallerHasRole(actor, userModel.ROLE_ADMIN) || CallerHasRole(actor, userModel.ROLE_GIDEON) {
+	if CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		return nil
 	}
 	if actor.ID == targetUserId {
@@ -91,14 +153,15 @@ func AuthorizeAccountChange(actor userModel.Users, targetUserId uint) error {
 }
 
 // VisibleUserIds returns the set of user IDs actor may see on a list-style
-// endpoint (GetAllUsers, GetAllUsersLocations, GetUserCounts). Admin/Gideon
-// get unrestricted=true (no ID filtering — they see everyone). Everyone
-// else always sees themselves, plus members of any unit they permanently
-// head, plus members of any (operation, role) group they currently lead as
-// Team Lead — the two scoping mechanisms are independent and additive, so a
-// caller with neither still sees just themselves rather than erroring.
+// endpoint (GetAllUsers, GetAllUsersLocations, GetUserCounts). Admin gets
+// unrestricted=true (no ID filtering — sees everyone). Everyone else always
+// sees themselves, plus members of any unit they permanently head, plus
+// members of any (operation, role) group they currently lead as Team Lead,
+// plus — for a Gideon — the people rostered on the ACTIVE operations they
+// command. The scoping mechanisms are independent and additive, so a caller
+// with none of them still sees just themselves rather than erroring.
 func VisibleUserIds(actor userModel.Users) (ids []uint, unrestricted bool, err error) {
-	if CallerHasRole(actor, userModel.ROLE_ADMIN) || CallerHasRole(actor, userModel.ROLE_GIDEON) {
+	if CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		return nil, true, nil
 	}
 
@@ -132,6 +195,16 @@ func VisibleUserIds(actor userModel.Users) (ids []uint, unrestricted bool, err e
 		idSet[id] = true
 	}
 
+	if CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		rosterIds, gErr := gideonRosterLookup(actor.ID)
+		if gErr != nil {
+			return nil, false, gErr
+		}
+		for _, id := range rosterIds {
+			idSet[id] = true
+		}
+	}
+
 	ids = make([]uint, 0, len(idSet))
 	for id := range idSet {
 		ids = append(ids, id)
@@ -140,7 +213,7 @@ func VisibleUserIds(actor userModel.Users) (ids []uint, unrestricted bool, err e
 }
 
 // GetUserCounts returns total user count, by role, and by department, scoped
-// the same way GetAllUsers/GetAllUsersLocations are: Admin/Gideon see the
+// the same way GetAllUsers/GetAllUsersLocations are: Admin sees the
 // org-wide totals; anyone else sees counts for VisibleUserIds (their own
 // unit's members if they head one, their own team's members if they
 // currently lead an operation's role, or just themselves otherwise). This
@@ -196,7 +269,7 @@ func GetUserActivityLogs(userID *uint, action, from, to string, actor userModel.
 		if err := AuthorizeActingOnUser(actor, *userID); err != nil {
 			return nil, err
 		}
-	} else if !CallerHasRole(actor, userModel.ROLE_ADMIN) && !CallerHasRole(actor, userModel.ROLE_GIDEON) {
+	} else if !CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		return nil, fmt.Errorf("a specific user_id is required: %w", ErrForbidden)
 	}
 
@@ -232,21 +305,20 @@ func GetAllRoles() ([]userModel.Roles, error) {
 		return nil, exception.HandleDBError(res.Error)
 	}
 
-	for i := range roles {
-		if roles[i].HeadUserId != nil {
-			var head userModel.Users
-			if err := db.First(&head, *roles[i].HeadUserId).Error; err == nil {
-				roles[i].Head = &userModel.RoleHeadInfo{
-					ID:        head.ID,
-					Firstname: head.Firstname,
-					Lastname:  head.Lastname,
-					Photo:     head.Photo,
-				}
-			}
-		}
-	}
+	// Role heads were retired (Team Lead on the operation roster replaced them), so
+	// the list no longer says who was once the head of a role: no name, no photo,
+	// no id.
+	stripRoleHeads(roles)
 
 	return roles, nil
+}
+
+// stripRoleHeads removes every trace of a role's former head from the list.
+func stripRoleHeads(roles []userModel.Roles) {
+	for i := range roles {
+		roles[i].HeadUserId = nil
+		roles[i].Head = nil
+	}
 }
 
 // AssignRoleHead is retired. Operational roles are per-operation (roster)
@@ -304,7 +376,7 @@ type BulkImportRowResult struct {
 }
 
 // bulkImportRequiredColumns are the CSV columns BulkCreateUsersFromCSV needs
-// to create an account; "email", "unit" and "role" are read if present but
+// to create an account; "email" and "role" are read if present but
 // optional. A blank role creates a roleless account, exactly like Add User —
 // operational roles come from the operation roster, and only Admin or
 // Monitoring/M&E can be set here.
@@ -375,7 +447,7 @@ func runBulkUserImport(jobId uint, colIndex map[string]int, records [][]string, 
 		}
 		firstname, lastname := get("firstname"), get("lastname")
 		email, phone := get("email"), get("phone")
-		roleName, unitName := get("role"), get("unit")
+		roleName := get("role")
 
 		result := BulkImportRowResult{Row: rowNum, Firstname: firstname, Lastname: lastname}
 		if firstname == "" || lastname == "" || phone == "" {
@@ -415,6 +487,8 @@ func runBulkUserImport(jobId uint, colIndex map[string]int, records [][]string, 
 			UserName:  generateUniqueUsername(db, firstname, lastname),
 			Password:  tempPassword,
 			Contact:   phone,
+			// A temporary password: the person must choose their own at first sign-in.
+			MustChangePassword: true,
 		}
 		if email != "" {
 			newUser.Email = &email
@@ -431,15 +505,6 @@ func runBulkUserImport(jobId uint, colIndex map[string]int, records [][]string, 
 		result.UserId = created.ID
 		result.UserName = created.UserName
 		result.TempPassword = tempPassword
-
-		if unitName != "" {
-			var unit unitModel.Units
-			if err := db.Where("LOWER(name) = LOWER(?)", unitName).First(&unit).Error; err != nil {
-				result.Warning = fmt.Sprintf("user created, but unit %q was not found", unitName)
-			} else if _, err := unitsUsecase.AttachUnitsToUser(created.ID, []uint{unit.ID}, admin); err != nil {
-				result.Warning = fmt.Sprintf("user created, but could not attach to unit %q: %v", unitName, err)
-			}
-		}
 
 		results = append(results, result)
 	}
@@ -492,7 +557,15 @@ func generateTempPassword() (string, error) {
 func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err error) {
 	//hash the password
 	var db = database.GetDB()
-	password := crypt.HashText(user.Password)
+	// Same rule as Add User / Change Password, and never store a password that
+	// could not be locked properly (an empty lock would end that account).
+	if err := userModel.CheckNewPassword(user.Password, user.UserName); err != nil {
+		return userModel.Users{}, err
+	}
+	password, hashErr := crypt.HashPassword(user.Password)
+	if hashErr != nil {
+		return userModel.Users{}, fmt.Errorf("could not secure the password: %w", hashErr)
+	}
 	user.Password = password
 	photo := user.Photo
 	user.Photo = ""
@@ -538,6 +611,8 @@ func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err
 	// operates on its own freshly-fetched copy.
 	userID := user.ID
 	go func() {
+		defer safego.Recover("usecase.RegisterUser")
+
 		data, contentType, err := misc.ParseBase64Image(photo)
 		if err != nil {
 			log.Println("Error parsing base64 image:", err)
@@ -571,6 +646,11 @@ func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err
 var dummyPasswordHash = crypt.HashText("not-a-real-password-timing-placeholder")
 
 func LoginUser(user userModel.Users) (userModel.Users, string, error) {
+	// Refuse a locked username BEFORE any lookup or password hashing: it costs
+	// nothing, and a guessing attack gets no answer at all while locked.
+	if err := defaultLoginGuard.Check(user.UserName); err != nil {
+		return userModel.Users{}, "", err
+	}
 	//check if username is valid
 	users, err := userrepo.GetUserByUsername(user.UserName)
 	if err != nil {
@@ -587,6 +667,11 @@ func LoginUser(user userModel.Users) (userModel.Users, string, error) {
 		dummyUser.AttachUnit()
 		dummyUser.AttachSubUnit()
 		crypt.CheckTextHash(user.Password, dummyPasswordHash)
+		// Unknown usernames are counted too, so lock behaviour cannot be used to
+		// tell which usernames exist.
+		if lockErr := defaultLoginGuard.RecordFailure(user.UserName); lockErr != nil {
+			return userModel.Users{}, "", lockErr
+		}
 		return userModel.Users{}, "", fmt.Errorf("invalid username or password")
 	}
 	users.GetRoles()
@@ -596,7 +681,19 @@ func LoginUser(user userModel.Users) (userModel.Users, string, error) {
 	compare := crypt.CheckTextHash(user.Password, users.Password)
 	if !compare {
 		userrepo.UpdateAuditLog(users, "failed_login", "User failed to login with invalid password")
+		if lockErr := defaultLoginGuard.RecordFailure(user.UserName); lockErr != nil {
+			userrepo.UpdateAuditLog(users, "login_locked", fmt.Sprintf("Sign-in locked for %d minutes after %d wrong passwords", int(loginLockDuration/time.Minute), maxFailedLogins))
+			return userModel.Users{}, "", lockErr
+		}
 		return userModel.Users{}, "", fmt.Errorf("invalid username or password")
+	}
+	// Right password: forget earlier wrong guesses.
+	defaultLoginGuard.Clear(user.UserName)
+	// Checked only AFTER the password is right, so someone guessing usernames
+	// cannot learn which accounts exist or are suspended.
+	if !users.IsActive() {
+		userrepo.UpdateAuditLog(users, "login_refused", fmt.Sprintf("Login refused: account is %s", users.Status))
+		return userModel.Users{}, "", fmt.Errorf("this account is %s. Contact your administrator", users.Status)
 	}
 	// If login is successful, you can return a token or relevant value
 	//generate jwt
@@ -610,8 +707,22 @@ func LoginUser(user userModel.Users) (userModel.Users, string, error) {
 	//update the audit log
 	userrepo.UpdateAuditLog(users, "login", "User logged in")
 	database.GetDB().Save(&users)
-	jwt := crypt.JwtWithExpr(info, 30)
+	// A pass that remembers when the person really signed in (see utils/session): while
+	// the app is in use it is renewed, up to the session limit from this moment.
+	jwt := crypt.JwtSession(info, now, now, now.Add(session.Lifetime))
 	return users, jwt, nil
+}
+
+// NewLocationFromRequest builds a fresh location record from only what the phone
+// reports (where the person is). The request body is decoded straight into the
+// database model, so without this a caller could send another location record's
+// `id` and overwrite it — rewriting where someone else was.
+func NewLocationFromRequest(in userModel.CurrentLocation) userModel.CurrentLocation {
+	return userModel.CurrentLocation{
+		Longitude: in.Longitude,
+		Latitude:  in.Latitude,
+		Address:   in.Address,
+	}
 }
 
 func AddOrUpdateAddress(address userModel.CurrentLocation, user userModel.Users) (userModel.Users, error) {
@@ -699,9 +810,10 @@ func UpdateUserLogoutAudit(user userModel.Users) {
 }
 
 // GetAllUsersLocations returns every user's current location, scoped via
-// VisibleUserIds: Admin/Gideon see everyone, everyone else sees only
-// themselves plus their unit's members (if they head one) and their team's
-// members (if they currently lead an operation's role). Without this, this
+// VisibleUserIds: Admin sees everyone, a Gideon sees the people rostered on
+// their active operations, everyone else sees only themselves plus their
+// unit's members (if they head one) and their team's members (if they
+// currently lead an operation's role). Without this, this
 // endpoint (reachable by AuthMiddlewareAdminOrGideonOrUnitHead, which only
 // checks role membership, not which role) let any Unit Head see every
 // user's live location system-wide.
@@ -709,7 +821,8 @@ func GetAllUsersLocations(actor userModel.Users) ([]userModel.Users, error) {
 	var users []userModel.Users
 	db := database.GetDB()
 
-	query := db.Preload("CurrentLocation")
+	// Suspended and deactivated accounts are not tracked on the live map.
+	query := db.Scopes(userModel.ActiveAccounts).Preload("CurrentLocation")
 	scopedUserIds, unrestricted, err := VisibleUserIds(actor)
 	if err != nil {
 		return nil, err
@@ -724,8 +837,8 @@ func GetAllUsersLocations(actor userModel.Users) ([]userModel.Users, error) {
 	}
 
 	for i := range users {
-		db.Preload("Unit").Where(&unitModel.UserUnits{UserId: users[i].ID}).Find(&users[i].Units)
-		db.Preload("SubUnit").Where(&unitModel.UserSubUnits{UserId: users[i].ID}).Find(&users[i].SubUnits)
+		db.Preload("Unit").Where("user_id = ?", users[i].ID).Find(&users[i].Units)
+		db.Preload("SubUnit").Where("user_id = ?", users[i].ID).Find(&users[i].SubUnits)
 		// Roles is gorm:"-" (not a real column) and was never populated here,
 		// so every user on the live tracking map showed up client-side as a
 		// hardcoded "team_member" regardless of their actual role.
@@ -854,8 +967,27 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 		return err
 	}
 
-	userrepo.UpdateAuditLog(user, "update_roles", fmt.Sprintf("Admin/M&E roles updated to %v", requested))
+	userrepo.UpdateAuditLogAbout(admin, user.ID, "update_roles",
+		fmt.Sprintf("%s set the Admin/M&E role of %s to: %s", AuditPerson(admin), AuditPerson(user), roleNamesText(requested, managedRoles)))
 
+	return nil
+}
+
+// authorizeIdentityChange keeps the official record of who someone is (first
+// name, last name, rank) in Admin's hands. These appear in incident reports,
+// rosters and exports, so nobody but an Admin may change them, not even on their
+// own account. Sending the value the account already has is harmless. Contact,
+// email and photo are not covered: those stay the person's own to keep current.
+func authorizeIdentityChange(actor userModel.Users, current userModel.Users, request userModel.UserRequest) error {
+	if CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		return nil
+	}
+	changesName := (request.Firstname != "" && request.Firstname != current.Firstname) ||
+		(request.Lastname != "" && request.Lastname != current.Lastname)
+	changesRank := request.Rank != "" && request.Rank != current.Rank
+	if changesName || changesRank {
+		return forbidden("Name and rank can only be changed by an Admin.")
+	}
 	return nil
 }
 
@@ -870,6 +1002,11 @@ func UpdateUser(userID uint, request userModel.UserRequest, admin userModel.User
 	// Get user for update
 	user, err := userrepo.GetUserById(userID)
 	if err != nil {
+		return userModel.Users{}, err
+	}
+	before := user // for the audit line: what actually changed
+
+	if err := authorizeIdentityChange(admin, user, request); err != nil {
 		return userModel.Users{}, err
 	}
 
@@ -893,6 +1030,22 @@ func UpdateUser(userID uint, request userModel.UserRequest, admin userModel.User
 		user.Rank = request.Rank
 	}
 	if request.Status != "" {
+		if err := authorizeStatusChange(admin, userID, user.Status, request.Status); err != nil {
+			return userModel.Users{}, err
+		}
+		if request.Status != user.Status {
+			// Only needed when the account is being switched off.
+			targetIsAdmin := false
+			if request.Status != userModel.USER_STATUS_ACTIVE {
+				if err := user.GetRoles(); err != nil {
+					return userModel.Users{}, err
+				}
+				targetIsAdmin = CallerHasRole(user, userModel.ROLE_ADMIN)
+			}
+			if err := guardAdminLockout(admin.ID, userID, targetIsAdmin, request.Status, countOtherActiveAdmins); err != nil {
+				return userModel.Users{}, err
+			}
+		}
 		user.Status = request.Status
 	}
 
@@ -902,10 +1055,94 @@ func UpdateUser(userID uint, request userModel.UserRequest, admin userModel.User
 		return userModel.Users{}, exception.HandleDBError(err)
 	}
 
+	// Suspending or deactivating takes effect NOW: end every session they have,
+	// instead of waiting for their token to run out (up to 30 minutes).
+	if !user.IsActive() {
+		if err := token.InvalidateUserTokens(user.ID); err != nil {
+			log.Println("UpdateUser: could not end the user's sessions:", err)
+		}
+	}
+
 	// Update audit log
-	userrepo.UpdateAuditLog(user, "update_profile", fmt.Sprintf("User profile updated by %s", admin.UserName))
+	userrepo.UpdateAuditLogAbout(admin, user.ID, "update_profile", profileUpdateText(admin, user, profileChanges(before, user)))
 
 	return user, nil
+}
+
+// guardAdminLockout stops an Admin locking themselves, or the whole
+// organisation, out. Switching an account off (suspended / inactive) is refused
+// when it is your own account, or when the target is the last active Admin.
+// otherActiveAdmins is a parameter so the rule can be tested without a database.
+func guardAdminLockout(actorID, targetID uint, targetIsAdmin bool, requestedStatus string, otherActiveAdmins func(excludeUserID uint) (int64, error)) error {
+	if requestedStatus == "" || requestedStatus == userModel.USER_STATUS_ACTIVE {
+		return nil
+	}
+	if actorID == targetID {
+		return forbidden("you cannot suspend or deactivate your own account")
+	}
+	if targetIsAdmin {
+		others, err := otherActiveAdmins(targetID)
+		if err != nil {
+			return err
+		}
+		if others == 0 {
+			return forbidden("you cannot suspend or deactivate the last active Admin — make someone else an Admin first")
+		}
+	}
+	return nil
+}
+
+// guardAccountDeletion stops an account being deleted in a way that locks
+// someone, or the whole organisation, out: nobody may delete their own account,
+// and the last active Admin can never be deleted (by anyone). otherActiveAdmins
+// is a parameter so the rule can be tested without a database.
+func guardAccountDeletion(actorID, targetID uint, targetIsAdmin bool, otherActiveAdmins func(excludeUserID uint) (int64, error)) error {
+	if actorID == targetID {
+		return forbidden("you cannot delete your own account")
+	}
+	if targetIsAdmin {
+		others, err := otherActiveAdmins(targetID)
+		if err != nil {
+			return err
+		}
+		if others == 0 {
+			return forbidden("you cannot delete the last active Admin — make someone else an Admin first")
+		}
+	}
+	return nil
+}
+
+// countOtherActiveAdmins counts Admins, other than excludeUserID, who are not
+// deleted and whose account is active (a blank status counts as active).
+func countOtherActiveAdmins(excludeUserID uint) (int64, error) {
+	var n int64
+	err := database.GetDB().Table("user_roles").
+		Joins("JOIN users ON users.id = user_roles.user_id AND users.deleted_at IS NULL AND (users.status = ? OR users.status = '' OR users.status IS NULL)", userModel.USER_STATUS_ACTIVE).
+		Joins("JOIN roles ON roles.id = user_roles.role_id").
+		Where("roles.name = ? AND user_roles.user_id <> ?", userModel.ROLE_ADMIN, excludeUserID).
+		Count(&n).Error
+	if err != nil {
+		return 0, exception.HandleDBError(err)
+	}
+	return n, nil
+}
+
+// authorizeStatusChange stops anyone below Admin from changing their OWN
+// account status. AuthorizeAccountChange lets every user edit their own
+// profile, so without this a suspended or deactivated user could simply set
+// themselves back to active. Changing someone else's status is still decided
+// by AuthorizeAccountChange (Admin, or a Unit Head over their unit).
+func authorizeStatusChange(actor userModel.Users, targetUserId uint, currentStatus, requestedStatus string) error {
+	if requestedStatus == "" || requestedStatus == currentStatus {
+		return nil
+	}
+	if actor.ID != targetUserId {
+		return nil
+	}
+	if CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		return nil
+	}
+	return fmt.Errorf("you cannot change your own account status: %w", ErrForbidden)
 }
 
 // DeleteUser deliberately uses AuthorizeAccountChange, not
@@ -922,8 +1159,17 @@ func DeleteUser(userID uint, admin userModel.Users) error {
 		return err
 	}
 
+	// Never lock someone, or the whole organisation, out: no self-delete, and
+	// the last active Admin cannot be deleted by anyone.
+	if err := user.GetRoles(); err != nil {
+		return err
+	}
+	if err := guardAccountDeletion(admin.ID, userID, CallerHasRole(user, userModel.ROLE_ADMIN), countOtherActiveAdmins); err != nil {
+		return err
+	}
+
 	// Log the deletion (before deleting)
-	userrepo.UpdateAuditLog(user, "delete_user", fmt.Sprintf("User deleted by %s", admin.UserName))
+	userrepo.UpdateAuditLogAbout(admin, user.ID, "delete_user", fmt.Sprintf("%s deleted the account of %s", AuditPerson(admin), AuditPerson(user)))
 
 	// Delete user from database (soft delete via gorm.DeletedAt)
 	db := database.GetDB()
@@ -931,7 +1177,51 @@ func DeleteUser(userID uint, admin userModel.Users) error {
 		return exception.HandleDBError(err)
 	}
 
+	// The deleted person is signed out now, not when their token runs out.
+	if err := token.InvalidateUserTokens(user.ID); err != nil {
+		log.Println("DeleteUser: could not end the user's sessions:", err)
+	}
+
+	// If they commanded a running operation, that operation must not keep
+	// listing a deleted account as its commander.
+	releaseCommandOnDelete(admin, user)
+
 	return nil
+}
+
+// releaseCommandOnDelete stops a deleted person commanding anything: every
+// RUNNING operation they were Gideon of goes back to "no Gideon" (finished
+// operations keep their history), the Gideon role is taken back, and each
+// change is written to the audit log. Best effort: a failure is logged and never
+// undoes the deletion. (Raw table names: pkg/operations imports this package's
+// model, so importing its usecase here would loop.)
+func releaseCommandOnDelete(actor userModel.Users, deleted userModel.Users) {
+	db := database.GetDB()
+	var ops []struct {
+		ID   uint
+		Name string
+	}
+	if err := db.Table("operations").Select("id, name").
+		Where("gideon_id = ? AND status = ?", deleted.ID, "active").Scan(&ops).Error; err != nil {
+		log.Println("releaseCommandOnDelete: could not list the operations:", err)
+		return
+	}
+	if len(ops) > 0 {
+		if err := db.Table("operations").
+			Where("gideon_id = ? AND status = ?", deleted.ID, "active").
+			Update("gideon_id", 0).Error; err != nil {
+			log.Println("releaseCommandOnDelete: could not clear the commander:", err)
+			return
+		}
+		for _, op := range ops {
+			userrepo.UpdateAuditLogAbout(actor, deleted.ID, "gideon_removed",
+				fmt.Sprintf("%s is no longer Gideon of operation %q: their account was deleted by %s", AuditPerson(deleted), op.Name, AuditPerson(actor)))
+		}
+	}
+	if err := db.Exec("DELETE FROM user_roles WHERE user_id = ? AND role_id IN (SELECT id FROM roles WHERE name = ?)",
+		deleted.ID, userModel.ROLE_GIDEON).Error; err != nil {
+		log.Println("releaseCommandOnDelete: could not take back the Gideon role:", err)
+	}
 }
 
 func ChangePassword(userID uint, oldPassword, newPassword string) error {
@@ -943,8 +1233,21 @@ func ChangePassword(userID uint, oldPassword, newPassword string) error {
 	if !crypt.CheckTextHash(oldPassword, user.Password) {
 		return fmt.Errorf("current password is incorrect")
 	}
+	// After an Admin reset the "current" password is the temporary one; keeping
+	// it would defeat the point of forcing a change.
+	if oldPassword == newPassword {
+		return fmt.Errorf("the new password must be different from the current one")
+	}
 
-	user.Password = crypt.HashText(newPassword)
+	if err := userModel.CheckNewPassword(newPassword, user.UserName); err != nil {
+		return err
+	}
+	hashed, hashErr := crypt.HashPassword(newPassword)
+	if hashErr != nil {
+		return fmt.Errorf("could not secure the new password: %w", hashErr)
+	}
+	user.Password = hashed
+	user.MustChangePassword = false
 
 	db := database.GetDB()
 	if err := db.Save(&user).Error; err != nil {
@@ -954,6 +1257,60 @@ func ChangePassword(userID uint, oldPassword, newPassword string) error {
 	userrepo.UpdateAuditLog(user, "change_password", "User changed their password")
 
 	return nil
+}
+
+// authorizeAdminPasswordReset decides who may reset whose password. Only Admin
+// can — a Gideon is operations-only and has no account powers, and a Team Lead
+// never does. Admins change their own password through Change Password, so a
+// "reset" of yourself is refused (it would also sign you out).
+func authorizeAdminPasswordReset(actor userModel.Users, targetUserID uint) error {
+	if !CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		return fmt.Errorf("only an Admin can reset a password: %w", ErrForbidden)
+	}
+	if actor.ID == targetUserID {
+		return fmt.Errorf("use Change Password to change your own password")
+	}
+	return nil
+}
+
+// AdminResetPassword replaces a user's password with a random temporary one and
+// returns it — the only time it is ever shown. The account is flagged so the
+// person must choose their own password at next sign-in, and every session
+// they have is ended. The reset is written to the audit log.
+func AdminResetPassword(userID uint, admin userModel.Users) (string, error) {
+	if err := authorizeAdminPasswordReset(admin, userID); err != nil {
+		return "", err
+	}
+
+	user, err := userrepo.GetUserById(userID)
+	if err != nil {
+		return "", err
+	}
+
+	temp, err := generateTempPassword()
+	if err != nil {
+		return "", fmt.Errorf("could not generate a temporary password")
+	}
+
+	hashedTemp, hashErr := crypt.HashPassword(temp)
+	if hashErr != nil {
+		return "", fmt.Errorf("could not secure the temporary password")
+	}
+	user.Password = hashedTemp
+	user.MustChangePassword = true
+	if err := database.GetDB().Save(&user).Error; err != nil {
+		return "", exception.HandleDBError(err)
+	}
+
+	userrepo.UpdateAuditLogAbout(admin, user.ID, "reset_password",
+		fmt.Sprintf("%s reset the password of %s; a new password must be chosen at next sign-in", AuditPerson(admin), AuditPerson(user)))
+
+	// Best-effort: the new password already works and the old one no longer
+	// does; ending live sessions must not fail the reset itself.
+	if err := token.InvalidateUserTokens(user.ID); err != nil {
+		log.Println("AdminResetPassword: could not end the user's sessions:", err)
+	}
+	return temp, nil
 }
 
 func UpdateUserPhoto(userID uint, photoURL string) (userModel.Users, error) {

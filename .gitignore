@@ -9,3 +9,6 @@ node_modules/
 .expo/
 # Local Netlify folder
 .netlify
+
+# JetBrains IDE project files (machine-local)
+.idea/

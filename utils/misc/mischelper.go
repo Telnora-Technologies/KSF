@@ -1,6 +1,7 @@
 package misc
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/csv"
@@ -8,7 +9,6 @@ import (
 	"io"
 	"log"
 	math "math/rand"
-	"mime"
 	"mime/multipart"
 	"os"
 	"reflect"
@@ -54,6 +54,10 @@ func ParseBase64Image(input string) ([]byte, string, error) {
 	if !strings.HasPrefix(input, "data:") {
 		return nil, "", fmt.Errorf("invalid base64  data")
 	}
+	// Refuse an oversized body before spending memory decoding it.
+	if len(input) > maxBase64Chars {
+		return nil, "", fmt.Errorf("the file is too large")
+	}
 
 	parts := strings.SplitN(input, ",", 2)
 	if len(parts) != 2 {
@@ -81,30 +85,34 @@ func UploadItemToS3(data []byte, contentType string, opts ...map[string]string) 
 		Region     = os.Getenv("AWS_REGION")
 		KeyPrefix  = "photos/"
 	)
-	// Generate a unique filename
-	log.Println("--------- content type parsed --------", contentType)
-	exts, _ := mime.ExtensionsByType(contentType)
-	log.Println("----- mime type --------", exts)
-	ext := ".jpg"
 	if len(opts) > 0 {
 		if v, ok := opts[0]["path_prefix"]; ok {
 			KeyPrefix = v
 		}
-		if v, ok := opts[0]["extension"]; ok {
-			ext = v
-		}
 	}
 
-	if len(exts) > 0 {
-		ext = exts[0]
-		log.Println("==== file extension ========")
+	// The single gate for every upload in the system: judge the file by its
+	// bytes (the label the phone sent, `contentType`, is NOT trusted), refuse
+	// anything not on the allow-list or over its size limit, and store it with
+	// the type and extension the bytes really have.
+	info, err := ValidateUpload(data)
+	if err != nil {
+		log.Printf("upload refused: sent as %q (%d bytes): %v", contentType, len(data), err)
+		return "", err
 	}
+	contentType = info.Mime
 
-	filename := fmt.Sprintf("file_%d%s", time.Now().UnixNano(), ext)
+	// An unguessable name, not one built from the clock.
+	filename, err := newUploadFilename(info.Ext)
+	if err != nil {
+		return "", err
+	}
 
 	cfg, err := config.LoadDefaultConfig(context.TODO(), config.WithRegion(Region))
 	if err != nil {
-		log.Fatalf("failed to load AWS config: %v", err)
+		// Was log.Fatalf, which stopped the WHOLE server for every user because
+		// of one upload; now it is just an error for this upload.
+		return "", fmt.Errorf("failed to load AWS config: %w", err)
 	}
 	s3Client := s3.NewFromConfig(cfg)
 
@@ -112,7 +120,7 @@ func UploadItemToS3(data []byte, contentType string, opts ...map[string]string) 
 	_, err = s3Client.PutObject(context.TODO(), &s3.PutObjectInput{
 		Bucket:      &BucketName,
 		Key:         &key,
-		Body:        strings.NewReader(string(data)),
+		Body:        bytes.NewReader(data),
 		ContentType: &contentType,
 		ACL:         types.ObjectCannedACLPublicRead,
 	})

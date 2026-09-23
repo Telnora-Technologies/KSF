@@ -6,14 +6,14 @@ import {
 } from 'react-native';
 import AppDialog from '../../../components/AppDialog';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { theme as defaultTheme } from '../../../theme/theme';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import { apiLogin } from '../../../api';
-import { useGetLockdownStatusQuery } from '../../../state/features/apiSlice';
 import { loginSuccess } from '../../../state/features/authSlice';
 import { isPinEnabled, getUserPin } from '../../../utils/pinStorage';
 
@@ -72,6 +72,8 @@ const InputField = ({
 const LoginScreen = () => {
   const theme = useAppTheme();
   const dispatch = useDispatch();
+  // Set when the server ended the last session (timed out or ended by an Admin).
+  const sessionEnded = useSelector((state: RootState) => !!state.auth.sessionEnded);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -83,8 +85,6 @@ const LoginScreen = () => {
     title: '',
     message: '',
   });
-
-  const { data: lockdownData } = useGetLockdownStatusQuery();
 
   const showDialog = (config: DialogConfig) => {
     setDialogConfig(config);
@@ -110,32 +110,15 @@ const LoginScreen = () => {
       const pinEnabled = userId ? await isPinEnabled(userId) : null;
       const hasPin = userId ? await getUserPin(userId) : null;
       
-      // Check lockdown status
-      const isLockdown = lockdownData?.lockdown || false;
-      
-      // Check if user has admin or gideon role
-      const userRoles = response.user?.roles || [];
-      const hasElevatedRole = userRoles.some((role: string) => 
-        role === 'admin' || role === 'gideon'
-      );
-      
-      // If lockdown is active and user doesn't have elevated role, block access
-      if (isLockdown && !hasElevatedRole) {
-        const { clearAuthToken } = await import('../../../api');
-        await clearAuthToken(); // Remove token since login is rejected
-        Alert.alert(
-          'System Lockdown',
-          'The system is currently in lockdown mode. Only administrators can access the system. Please contact your administrator.',
-          [{ text: 'OK' }]
-        );
-        // Don't proceed - user stays on login screen
-        setLoading(false);
-        return;
-      }
-      
-      // Lockdown check passed, now we can safely dispatch loginSuccess
       dispatch(loginSuccess({ ...response, remember: rememberMe }));
       
+      // After an Admin reset the person must choose their own password first —
+      // the server refuses everything else until they do.
+      if (response.user?.must_change_password) {
+        router.replace('/(auth)/password-required');
+        return;
+      }
+
       // If PIN not set up, go to PIN setup, otherwise go to role selector
       if (pinEnabled !== 'true' || !hasPin) {
         router.replace('/(auth)/pin-setup');
@@ -182,6 +165,9 @@ const LoginScreen = () => {
             <View style={styles.formSection}>
               <Text style={styles.welcomeTitle}>Welcome Back</Text>
               <Text style={styles.welcomeSubtitle}>Sign in to access your dashboard</Text>
+              {sessionEnded && (
+                <Text style={styles.sessionEndedNotice}>Your session ended. Please sign in again.</Text>
+              )}
 
               {/* Username Field */}
               <View style={styles.inputGroup}>
@@ -243,7 +229,7 @@ const LoginScreen = () => {
                   onPress={() => showDialog({
                     icon: 'lock-closed-outline',
                     title: 'Forgot Your Password?',
-                    message: 'Self-service password reset isn\'t available yet. Please contact your Unit Head or Administrator directly and they can reset it for you.',
+                    message: 'Please contact your Administrator. They can give you a temporary password, and you will choose your own when you sign in.',
                   })}
                 >
                   <Text style={styles.forgotPasswordText}>Forgot password?</Text>
@@ -383,6 +369,14 @@ const createStyles = (theme: any) => StyleSheet.create({
     color: theme.colors.textSecondary,
     textAlign: 'center',
     marginBottom: 40,
+  },
+  sessionEndedNotice: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: theme.colors.primary,
+    textAlign: 'center',
+    marginTop: -24,
+    marginBottom: 24,
   },
   inputGroup: {
     marginBottom: 20,

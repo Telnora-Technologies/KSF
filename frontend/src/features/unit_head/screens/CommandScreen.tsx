@@ -137,12 +137,10 @@ const UnitHeadCommandScreen = () => {
       </DashboardSection>
       
       <DashboardSection title="Operational Performance">
-        <ActionRow icon="analytics" iconColor="#F59E0B" title="Unit Performance" subtitle="Daily metrics & KPIs" href="/(app)/unitPerformance" />
         <ActionRow icon="school" iconColor="#10B981" title="Training & SOPs" subtitle="Standard Operating Procedures" href="/(app)/trainingCenter" />
       </DashboardSection>
 
       <DashboardSection title="Administrative">
-        <ActionRow icon="document-text" iconColor="#3B82F6" title="Daily Summary" subtitle="Consolidated unit reports" href="/(app)/dailySummary" />
         <ActionRow icon="call" iconColor="#EF4444" title="Emergency Channels" subtitle="Direct command access" href="/(app)/emergencyPush" />
       </DashboardSection>
 

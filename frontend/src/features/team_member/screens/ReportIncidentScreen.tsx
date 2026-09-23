@@ -21,6 +21,7 @@ import {
   useReportIncidentMutation,
   useUpdateUserLocationMutation,
 } from '../../../state/features/apiSlice'
+import { reportAlreadyExplained } from '../../../utils/operationChoice'
 import { useAppTheme } from '../../../theme/useAppTheme'
 
 // Shared Components
@@ -130,7 +131,7 @@ const ReportIncidentScreen = () => {
           media_urls: mediaUrlsString,
       }}).unwrap()
       Alert.alert('Success', 'Report filed', [{ text: 'OK', onPress: () => router.back() }])
-    } catch (error) { Alert.alert('Error', 'Submission failed'); }
+    } catch (error) { if (!reportAlreadyExplained(error)) Alert.alert('Error', 'Submission failed'); }
   }
 
   return (

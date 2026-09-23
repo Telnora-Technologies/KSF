@@ -26,14 +26,18 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/department", CreateDept).Methods("POST")
 	baseRoute.HandleFunc("/department/search", SearchDepartments).Methods("GET")
 	baseRoute.HandleFunc("/department/{id}", UpdateDepartment).Methods("PUT")
+	baseRoute.HandleFunc("/department/{id}", DeleteDepartment).Methods("DELETE")
 
 	baseRoute.HandleFunc("/location", CreateLocation).Methods("POST")
 	baseRoute.HandleFunc("/location", GetAllLocations).Methods("GET")
 	baseRoute.HandleFunc("/location/{id}", UpdateLocation).Methods("PUT")
+	baseRoute.HandleFunc("/location/{id}", DeleteLocation).Methods("DELETE")
 
 	baseRoute.HandleFunc("/organization", CreateOrganization).Methods("POST")
 	baseRoute.HandleFunc("/organization", GetAllOrganizations).Methods("GET")
 	baseRoute.HandleFunc("/organization/search", SearchOrganizations).Methods("GET")
+	baseRoute.HandleFunc("/organization/{id}", UpdateOrganization).Methods("PUT")
+	baseRoute.HandleFunc("/organization/{id}", DeleteOrganization).Methods("DELETE")
 
 	baseRoute.HandleFunc("/id-slot", ListIdSlots).Methods("GET")
 	baseRoute.HandleFunc("/id-slot/{id}/history", GetIdSlotHistory).Methods("GET")

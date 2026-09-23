@@ -17,10 +17,11 @@ import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { apiSlice, useUploadUsersCsvMutation, useGetBulkUserImportJobQuery, useGetBroadcastsQuery, BulkImportRowResult } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
+import { tempPasswordMessage } from '../../../utils/tempPasswordShare';
 
 type AppTheme = ReturnType<typeof useAppTheme>;
 
-const TEMPLATE_COLUMNS = ['firstname', 'lastname', 'email', 'phone', 'role', 'unit'];
+const TEMPLATE_COLUMNS = ['firstname', 'lastname', 'email', 'phone', 'role'];
 
 const Header = ({ user }: { user: any }) => {
   const theme = useAppTheme();
@@ -105,7 +106,7 @@ const BulkOperationsScreen = () => {
         dispatch(apiSlice.util.invalidateTags([{ type: 'Users', id: 'LIST' }]));
         Alert.alert(
           job.success_count === job.total ? 'Success' : 'Partially Completed',
-          `${job.success_count} of ${job.total} row(s) imported. See the results below for details and temporary passwords.`
+          `${job.success_count} of ${job.total} row(s) imported. See the results below for details. Temporary passwords are shown only once, so write them down now.`
         );
       } else {
         Alert.alert('Upload Failed', job.error || 'The import job failed.');
@@ -213,7 +214,7 @@ const BulkOperationsScreen = () => {
             <Text style={styles.guideRequired}>required</Text>
           </View>
         ))}
-        {['email', 'unit', 'role'].map(col => (
+        {['email', 'role'].map(col => (
           <View key={col} style={styles.guideRow}>
             <View style={[styles.guideDot, { backgroundColor: theme.colors.textSecondary }]} />
             <Text style={styles.guideCol}>{col}</Text>
@@ -223,7 +224,7 @@ const BulkOperationsScreen = () => {
         <Text style={styles.guideNote}>
           Each row creates a new account. Leave role blank for a normal account
           (jobs are assigned per operation on the roster); role can only be
-          admin or monitoring_evaluation. Unit is matched by name.
+          admin or monitoring_evaluation.
           A temporary password is generated per account and shown after the
           import finishes — share it with the new user securely. Keep this
           screen open until then; the results are only kept for 24 hours.
@@ -283,7 +284,29 @@ const BulkOperationsScreen = () => {
                 {row.success ? (
                   <>
                     <Text style={styles.uploadRowSub}>Username: {row.user_name}</Text>
-                    <Text style={styles.uploadRowSub}>Temp password: {row.temp_password}</Text>
+                    {row.temp_password ? (
+                      <>
+                        <Text style={styles.uploadRowSub}>
+                          Temp password (press and hold to copy):{' '}
+                          <Text selectable style={{ fontFamily: 'monospace', fontWeight: '800' }}>{row.temp_password}</Text>
+                        </Text>
+                        <TouchableOpacity
+                          style={styles.shareRowButton}
+                          accessibilityRole="button"
+                          onPress={() =>
+                            Share.share({
+                              message: tempPasswordMessage({ firstName: row.firstname, userName: row.user_name, password: row.temp_password as string }),
+                            }).catch(() => {})
+                          }
+                        >
+                          <Ionicons name="share-outline" size={16} color="#4A5CFF" />
+                          <Text style={styles.shareRowText}>Share</Text>
+                        </TouchableOpacity>
+                        <Text style={styles.uploadRowSub}>Shown only once, so copy or share it now.</Text>
+                      </>
+                    ) : (
+                      <Text style={styles.uploadRowSub}>Temp password already shown once. Use the Reset password button on this person if needed.</Text>
+                    )}
                     {row.warning && <Text style={styles.resultWarning}>{row.warning}</Text>}
                   </>
                 ) : (
@@ -497,6 +520,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     borderWidth: 1, borderColor: theme.colors.border,
     gap: 12,
   },
+  shareRowButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4, marginTop: 2 },
+  shareRowText: { fontSize: 13, fontWeight: '800', color: '#4A5CFF' },
   resultWarning: { fontSize: 12, color: '#D97706', marginTop: 2 },
   resultError: { fontSize: 12, color: '#DC2626', marginTop: 2 },
   progressTrack: { height: 5, backgroundColor: theme.colors.border, borderRadius: 3 },

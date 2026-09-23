@@ -7,6 +7,7 @@ import (
 	validation "github.com/go-ozzo/ozzo-validation"
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 // AccessType represents the type of access granted
@@ -141,5 +142,5 @@ func (e *EntryBadge) GenerateBadgeNumber() {
 
 // Init migrates EntryBadge table
 func Init() {
-	database.GetDB().AutoMigrate(&EntryBadge{})
+	dbmigrate.Check(database.GetDB().AutoMigrate(&EntryBadge{}))
 }

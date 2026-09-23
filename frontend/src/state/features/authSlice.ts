@@ -10,6 +10,9 @@ export interface AuthState {
   // Whether the user opted to stay logged in across app restarts. Drives
   // whether store.ts persists this slice at all — see stripTokenTransform.
   remember: boolean;
+  // True after the server ended the session (it timed out or was ended by an Admin), so
+  // the sign-in screen can say so instead of leaving the person guessing.
+  sessionEnded?: boolean;
 }
 
 const initialState: AuthState = {
@@ -18,6 +21,7 @@ const initialState: AuthState = {
   isAuthenticated: false,
   selectedRole: null, // Initialize selectedRole
   remember: true,
+  sessionEnded: false,
 };
 
 const authSlice = createSlice({
@@ -30,6 +34,7 @@ const authSlice = createSlice({
       state.isAuthenticated = true;
       state.selectedRole = null; // Reset role on new login
       state.remember = action.payload.remember ?? true;
+      state.sessionEnded = false;
     },
     setSelectedRole: (state, action: PayloadAction<UserRole>) => {
       state.selectedRole = action.payload;
@@ -51,19 +56,35 @@ const authSlice = createSlice({
         state.selectedRole = next.length > 0 ? next[0] : null;
       }
     },
-    setActiveUnit: (state, action: PayloadAction<number>) => {
-      if (state.user) {
-        state.user.activeUnitId = action.payload;
-      }
+    // The server refused a request because a password change is pending (403). Mark it,
+    // so the app moves the person to the change-password screen even if it had lost track.
+    passwordChangeRequired: state => {
+      if (state.user) state.user.must_change_password = true;
+    },
+    // The person has chosen their own password after an Admin reset.
+    passwordChangeCompleted: state => {
+      if (state.user) state.user.must_change_password = false;
     },
     logout: state => {
       state.user = null;
       state.token = null;
       state.isAuthenticated = false;
       state.selectedRole = null; // Clear role on logout
+      state.sessionEnded = false; // a deliberate sign-out is not news
+    },
+    // The server refused the pass (401): the session ended. Same as logging out, plus a
+    // note so the sign-in screen can explain. Does nothing if nobody was signed in (a
+    // late answer after a normal sign-out).
+    sessionExpired: state => {
+      if (!state.isAuthenticated) return;
+      state.user = null;
+      state.token = null;
+      state.isAuthenticated = false;
+      state.selectedRole = null;
+      state.sessionEnded = true;
     },
   },
 });
 
-export const { loginSuccess, setSelectedRole, rolesRefreshed, setActiveUnit, logout } = authSlice.actions;
+export const { loginSuccess, setSelectedRole, rolesRefreshed, passwordChangeCompleted, passwordChangeRequired, logout, sessionExpired } = authSlice.actions;
 export default authSlice.reducer;

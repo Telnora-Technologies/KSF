@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/ksf-service/config/database"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 type NotificationType string
@@ -43,6 +44,6 @@ type PushToken struct {
 
 func Init() {
 	db := database.GetDB()
-	db.AutoMigrate(&Notification{})
-	db.AutoMigrate(&PushToken{})
+	dbmigrate.Check(db.AutoMigrate(&Notification{}))
+	dbmigrate.Check(db.AutoMigrate(&PushToken{}))
 }

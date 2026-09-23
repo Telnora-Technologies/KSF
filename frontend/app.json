@@ -41,7 +41,14 @@
       "expo-font",
       "expo-web-browser",
       "@react-native-community/datetimepicker",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/logoksf.png",
+          "color": "#4A5CFF"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

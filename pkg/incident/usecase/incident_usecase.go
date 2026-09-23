@@ -3,7 +3,6 @@ package usecase
 import (
 	"fmt"
 	"log"
-	"math"
 	"strings"
 	"time"
 
@@ -17,21 +16,15 @@ import (
 	ruleEngine "github.com/ksf-service/pkg/rule_engine/usecase"
 	specialRolesModel "github.com/ksf-service/pkg/special_roles/model"
 	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
-	unitModel "github.com/ksf-service/pkg/units/model"
 	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
-	"github.com/ksf-service/utils/geo"
 	"github.com/ksf-service/utils/misc"
+	"github.com/ksf-service/utils/safego"
 	"gorm.io/gorm/clause"
 )
-
-// nearestOperationRadiusKm bounds how far an incident's reported location can
-// be from an operation's zone and still be considered "at" that operation,
-// when more than one operation is active at once and geo-matching is needed
-// to disambiguate between them.
-const nearestOperationRadiusKm = 15.0
 
 // rosterRoleFor returns the reporting user's actual operational role, for
 // recording them on an operation's roster — "" if they hold no role worth
@@ -48,40 +41,6 @@ func rosterRoleFor(user userModel.Users) specialRolesModel.SpecialRole {
 		}
 	}
 	return ""
-}
-
-// fieldRosterRoles are the field/operational roles whose authority to file a
-// report is tied to an actual roster assignment on a live operation — not a
-// permanent, system-wide label. Deliberately excludes Gideon (already
-// scoped separately to the operation they command), Unit Head (permanent,
-// unit-based, out of scope here), and Monitoring/M&E (exempt like Admin —
-// M&E needs to see and evaluate across every operation, not just one it's
-// rostered to).
-var fieldRosterRoles = []userModel.Role{
-	userModel.ROLE_ACCESS_CONTROL,
-	userModel.ROLE_SURVEILLANCE,
-	userModel.ROLE_CROWD_CONTROL,
-	userModel.ROLE_QUICK_RESPONSE,
-	userModel.ROLE_TRAFFIC_UNIT,
-	userModel.ROLE_TRANSPORT_LEAD,
-	userModel.ROLE_TRANSPORT_DISPATCHER,
-	userModel.ROLE_TRANSPORT_COORDINATOR,
-	userModel.ROLE_TRANSPORT_CONDUCTOR,
-}
-
-// isFieldRosterRole reports whether user holds one of fieldRosterRoles.
-func isFieldRosterRole(user userModel.Users) bool {
-	for _, ur := range user.Roles {
-		if ur.Role == nil {
-			continue
-		}
-		for _, r := range fieldRosterRoles {
-			if ur.Role.Name == r {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // fieldRosterActiveOperationIds returns the ids of every active operation
@@ -101,92 +60,129 @@ func fieldRosterActiveOperationIds(userId uint) ([]uint, error) {
 	return ids, nil
 }
 
-// attachActiveOperation auto-detects which live Operation an incoming report
-// belongs to, so Gideon's per-operation report compilation (SendOperationReport)
-// actually has incidents to show instead of always coming back empty, and so
-// Admin/M&E can pull up a real roster of who served on an operation. Only
-// runs when the caller didn't already specify an operation. If there's
-// exactly one active operation, that's an unambiguous match. If there's more
-// than one, it narrows by distance between the incident's reported location
-// and each operation's zone — and if it still can't tell them apart
-// confidently, it leaves the report unlinked rather than guessing wrong.
-//
-// For a field-roster role (access control, surveillance, crowd control,
-// QRF, traffic, transport), the candidate set is narrowed to only the
-// operation(s) they're actually rostered to right now — ReportIncident
-// already refuses to file their report at all if that set is empty, so this
-// never falls back to matching against every active operation system-wide
-// the way it does for everyone else.
-func attachActiveOperation(incident *model.Incident, user userModel.Users) {
-	if incident.OperationId != nil {
-		return
-	}
-
-	db := database.GetDB()
-	var activeOps []operationsModel.Operations
-
-	if isFieldRosterRole(user) {
-		rosterOpIds, err := fieldRosterActiveOperationIds(user.ID)
-		if err != nil || len(rosterOpIds) == 0 {
-			return
-		}
-		if err := db.Preload("OperationalZone").
-			Where("id IN ? AND status = ?", rosterOpIds, operationsModel.OperationStatusActive).
-			Find(&activeOps).Error; err != nil || len(activeOps) == 0 {
-			return
-		}
-	} else if err := db.Preload("OperationalZone").
-		Where("status = ?", operationsModel.OperationStatusActive).
-		Find(&activeOps).Error; err != nil || len(activeOps) == 0 {
-		return
-	}
-
-	var matchedId uint
-
-	if len(activeOps) == 1 {
-		matchedId = activeOps[0].ID
-	} else if incident.IncidentLocation != nil &&
-		(incident.IncidentLocation.Latitude != 0 || incident.IncidentLocation.Longitude != 0) {
-		// Multiple operations are live at once — geo-match against the
-		// report's location, since that's the only signal available to
-		// disambiguate between them.
-		var nearestId uint
-		nearestDistance := math.MaxFloat64
-		matches := 0
-		for _, op := range activeOps {
-			if op.OperationalZone == nil {
-				continue
-			}
-			dist := geo.HaversineKm(
-				incident.IncidentLocation.Latitude, incident.IncidentLocation.Longitude,
-				op.OperationalZone.Latitude, op.OperationalZone.Longitude,
-			)
-			if dist <= nearestOperationRadiusKm {
-				matches++
-				if dist < nearestDistance {
-					nearestDistance = dist
-					nearestId = op.ID
-				}
+// uniqueIds returns ids with duplicates removed, preserving first-seen order.
+func uniqueIds(ids ...[]uint) []uint {
+	seen := map[uint]bool{}
+	var out []uint
+	for _, list := range ids {
+		for _, id := range list {
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
 			}
 		}
-		// If exactly one operation's zone is within range, that's our match.
-		// If zero or several overlap within range, it's genuinely ambiguous
-		// — leaving it unset beats silently tagging the wrong operation.
-		if matches == 1 {
-			matchedId = nearestId
+	}
+	return out
+}
+
+// decideReportOperation applies the strict rule: NO OPERATION, NO REPORT. A
+// report is filed only against exactly one operation, deduced from the
+// reporter's candidate operations (roster / command / Admin-M&E: all active):
+//   - exactly one candidate: that operation, automatically;
+//   - several: the reporter must say which — never guessed, never skipped;
+//   - none: the report is refused (and the message says whether that is
+//     because no operation is active at all, or because they are not on one).
+func decideReportOperation(candidateOpIds []uint, anyActiveOperation bool) (uint, error) {
+	switch {
+	case len(candidateOpIds) == 1:
+		return candidateOpIds[0], nil
+	case len(candidateOpIds) >= 2:
+		return 0, fmt.Errorf("you are on more than one active operation — choose which operation this report is for")
+	case !anyActiveOperation:
+		return 0, fmt.Errorf("there is no active operation right now — an admin must create one before reports can be filed")
+	default:
+		return 0, fmt.Errorf("you are not on an active operation — ask an admin to add you to one before filing a report")
+	}
+}
+
+// reportCandidateOperationIds returns the ACTIVE operations a person's report
+// could belong to: the ones they are rostered on, plus (for a Gideon) the ones
+// they command, plus (for Admin and M&E, who work across operations) every
+// active operation. Units no longer exist — the roster is the link.
+func reportCandidateOperationIds(user userModel.Users) ([]uint, error) {
+	rosterIds, err := fieldRosterActiveOperationIds(user.ID)
+	if err != nil {
+		return nil, err
+	}
+	var commandedIds []uint
+	if userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) {
+		commandedIds, err = gideonOperationIds(user)
+		if err != nil {
+			return nil, err
 		}
 	}
-
-	if matchedId == 0 {
-		return
+	var allActiveIds []uint
+	if userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(user, userModel.ROLE_MONITORING) {
+		if err := database.GetDB().Model(&operationsModel.Operations{}).
+			Where("status = ?", operationsModel.OperationStatusActive).
+			Pluck("id", &allActiveIds).Error; err != nil {
+			return nil, exception.HandleDBError(err)
+		}
 	}
+	return uniqueIds(rosterIds, commandedIds, allActiveIds), nil
+}
 
-	id := matchedId
-	incident.OperationId = &id
-
-	if role := rosterRoleFor(user); role != "" {
-		specialRolesUsecase.EnsureOperationRosterEntry(user.ID, role, matchedId)
+// reportOperationAllowed decides whether user may file a report against op:
+// it must be active, and the reporter must be Admin/M&E (cross-operation), its
+// commander, or rostered on it. Previously a client-supplied operation_id was
+// accepted without any check, so anyone could file into any operation.
+func reportOperationAllowed(op operationsModel.Operations, user userModel.Users, candidateOpIds []uint) error {
+	if op.Status != operationsModel.OperationStatusActive {
+		return fmt.Errorf("that operation is not active")
 	}
+	if userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(user, userModel.ROLE_MONITORING) {
+		return nil
+	}
+	for _, id := range candidateOpIds {
+		if id == op.ID {
+			return nil
+		}
+	}
+	return fmt.Errorf("you are not rostered to that operation")
+}
+
+// validateReportOperation loads the operation a client named and applies
+// reportOperationAllowed.
+func validateReportOperation(operationId uint, user userModel.Users) error {
+	var op operationsModel.Operations
+	if err := database.GetDB().First(&op, operationId).Error; err != nil {
+		return fmt.Errorf("operation not found")
+	}
+	candidateOpIds, err := reportCandidateOperationIds(user)
+	if err != nil {
+		return err
+	}
+	return reportOperationAllowed(op, user, candidateOpIds)
+}
+
+// MyOperation is one operation a person can file a report against.
+type MyOperation struct {
+	ID        uint   `json:"id"`
+	Name      string `json:"name"`
+	Venue     string `json:"venue"`
+	EventDate string `json:"event_date"`
+}
+
+// GetMyActiveOperations lists the active operations the caller can file a
+// report against (rostered on, or commanded). The app asks the reporter which
+// one when there is more than one.
+func GetMyActiveOperations(user userModel.Users) ([]MyOperation, error) {
+	ids, err := reportCandidateOperationIds(user)
+	if err != nil {
+		return nil, err
+	}
+	out := []MyOperation{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	if err := database.GetDB().Table("operations").
+		Select("id, name, venue, event_date").
+		Where("id IN ? AND status = ?", ids, operationsModel.OperationStatusActive).
+		Order("created_at DESC").
+		Scan(&out).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return out, nil
 }
 
 // gideonOperationIds returns the ids of every operation actor commands as
@@ -230,36 +226,204 @@ func isIncidentInGideonScope(incident model.Incident, actor userModel.Users) (bo
 	return false, nil
 }
 
-// notifyNewReport alerts the relevant unit head(s) of the submitting user's unit(s)
-// plus every Gideon, since Gideon receives reports from every unit.
-func notifyNewReport(incident model.Incident, creator userModel.Users) {
-	db := database.GetDB()
-	recipients := map[uint]bool{}
+// IsIncidentInGideonScope is the exported form of isIncidentInGideonScope for
+// sibling modules (e.g. crowd control) that authorize a Gideon per operation.
+func IsIncidentInGideonScope(incident model.Incident, actor userModel.Users) (bool, error) {
+	return isIncidentInGideonScope(incident, actor)
+}
 
-	var unitIds []uint
-	db.Model(&unitModel.UserUnits{}).Where("user_id = ?", creator.ID).Pluck("unit_id", &unitIds)
-	if len(unitIds) > 0 {
-		var headIds []uint
-		db.Model(&unitModel.Units{}).Where("id IN ? AND unit_head_id IS NOT NULL", unitIds).Pluck("unit_head_id", &headIds)
-		for _, id := range headIds {
-			recipients[id] = true
+// isScopedGideon reports whether actor's incident access must be limited to
+// the operations they command: a Gideon who is not also Admin, a permanent
+// Unit Head, or a holder of a field-response role (those keep their own,
+// broader-by-design scope).
+func isScopedGideon(actor userModel.Users) bool {
+	return userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) &&
+		!userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) &&
+		!userUsecase.CallerHasRole(actor, userModel.ROLE_UNIT_HEAD) &&
+		len(actorRoleCategories(actor)) == 0
+}
+
+// scopedGideonOperationIds returns the operations a scoped Gideon may see
+// incidents for. scoped=false means actor is not a scoped Gideon and no
+// narrowing applies; scoped=true with no ids means they command nothing
+// active, so nothing is visible.
+func scopedGideonOperationIds(actor userModel.Users) (opIds []uint, scoped bool, err error) {
+	if !isScopedGideon(actor) {
+		return nil, false, nil
+	}
+	opIds, err = gideonOperationIds(actor)
+	return opIds, true, err
+}
+
+// activeCommanderIds returns the Gideons commanding the given ACTIVE operations.
+func activeCommanderIds(operationIds []uint) []uint {
+	if len(operationIds) == 0 {
+		return nil
+	}
+	var ids []uint
+	database.GetDB().Model(&operationsModel.Operations{}).
+		Where("id IN ? AND status = ? AND gideon_id <> 0", operationIds, operationsModel.OperationStatusActive).
+		Pluck("gideon_id", &ids)
+	return ids
+}
+
+// reporterTeamLeadIds returns the team lead(s) of the role group(s) the
+// reporter belongs to on the given operation (special_role_assignments rows
+// sharing the reporter's operation and role, flagged is_lead). "lead" is a
+// reserved word in MySQL 8, hence the short aliases.
+func reporterTeamLeadIds(reporterId, operationId uint) []uint {
+	var ids []uint
+	database.GetDB().
+		Table("special_role_assignments AS ld").
+		Joins("JOIN special_role_assignments AS mb ON mb.operation_id = ld.operation_id AND mb.role = ld.role").
+		Where("mb.user_id = ? AND ld.operation_id = ? AND ld.is_lead = ?", reporterId, operationId, true).
+		Distinct().
+		Pluck("ld.user_id", &ids)
+	return ids
+}
+
+// adminUserIds returns every user holding the Admin role.
+func adminUserIds() []uint {
+	var ids []uint
+	database.GetDB().Model(&userModel.UserRoles{}).
+		Joins("JOIN roles ON roles.id = user_roles.role_id").
+		Where("roles.name = ?", userModel.ROLE_ADMIN).
+		Pluck("user_roles.user_id", &ids)
+	return ids
+}
+
+// newReportRecipients decides who is alerted about a new report. Units and
+// unit heads no longer exist; the operation roster is the link:
+//   - report linked to an operation: that operation's Gideon (commander) and
+//     the team lead of the reporter's role group on it;
+//   - report NOT linked (no operation, or the reporter is on several and did
+//     not say which): every Admin, plus the commanders of the operations it
+//     could belong to — so it can never reach nobody.
+//
+// The reporter is never alerted about their own report.
+func newReportRecipients(incident model.Incident, creator userModel.Users) []uint {
+	var ids []uint
+	if incident.OperationId != nil {
+		ids = uniqueIds(
+			activeCommanderIds([]uint{*incident.OperationId}),
+			reporterTeamLeadIds(creator.ID, *incident.OperationId),
+		)
+	} else {
+		candidates, _ := reportCandidateOperationIds(creator)
+		ids = uniqueIds(adminUserIds(), activeCommanderIds(candidates))
+	}
+	out := make([]uint, 0, len(ids))
+	for _, id := range ids {
+		if id != 0 && id != creator.ID {
+			out = append(out, id)
 		}
 	}
+	return out
+}
 
-	var gideonIds []uint
-	db.Model(&userModel.UserRoles{}).
-		Joins("JOIN roles ON roles.id = user_roles.role_id").
-		Where("roles.name = ?", userModel.ROLE_GIDEON).
-		Pluck("user_roles.user_id", &gideonIds)
-	for _, id := range gideonIds {
-		recipients[id] = true
+// notifyNewReport alerts the people newReportRecipients selects.
+func notifyNewReport(incident model.Incident, creator userModel.Users) {
+	title := "New report submitted"
+	body := fmt.Sprintf("%s %s submitted a new %s report", creator.Firstname, creator.Lastname, incident.Type)
+	if incident.OperationId == nil {
+		title = "New report needs an operation"
+		body = fmt.Sprintf("%s %s filed a %s report that is not linked to an operation", creator.Firstname, creator.Lastname, incident.Type)
 	}
 
 	incidentId := uint(incident.ID)
-	for id := range recipients {
+	told := map[uint]bool{}
+	for _, id := range newReportRecipients(incident, creator) {
+		told[id] = true
 		notificationsUsecase.CreateNotification(id, notificationsModel.NotifNewReport,
-			"New report submitted", fmt.Sprintf("%s %s submitted a new %s report", creator.Firstname, creator.Lastname, incident.Type),
-			"incident", &incidentId)
+			title, body, "incident", &incidentId)
+	}
+	notifyAdminsOfCriticalReport(incident, creator, told)
+}
+
+// activeUserIds filters ids down to accounts that can use the app.
+func activeUserIds(ids []uint) []uint {
+	if len(ids) == 0 {
+		return ids
+	}
+	var active []uint
+	database.GetDB().Model(&userModel.Users{}).Scopes(userModel.ActiveAccounts).
+		Where("users.id IN ?", ids).Pluck("users.id", &active)
+	return active
+}
+
+// incidentStatusRecipients returns who should be told about a change to an
+// EXISTING incident's status (accepted, en route, on scene, closed): the
+// reporter, their team lead, and the operation's Gideon — the same people
+// newReportRecipients tells about a brand new report, plus the reporter
+// themselves this time, since it's their own report's progress. Falls back to
+// every Admin if the incident somehow has no operation. Never includes the
+// person who just performed the action, and never a suspended account.
+func incidentStatusRecipients(incident model.Incident, actorId uint) []uint {
+	ids := []uint{incident.CreatorId}
+	if incident.OperationId != nil {
+		ids = append(ids, activeCommanderIds([]uint{*incident.OperationId})...)
+		ids = append(ids, reporterTeamLeadIds(incident.CreatorId, *incident.OperationId)...)
+	} else {
+		ids = append(ids, adminUserIds()...)
+	}
+	unique := uniqueIds(ids)
+	out := make([]uint, 0, len(unique))
+	for _, id := range unique {
+		if id != 0 && id != actorId {
+			out = append(out, id)
+		}
+	}
+	return activeUserIds(out)
+}
+
+// notifyIncidentStatus tells incidentStatusRecipients about one step in an
+// incident's life — accepted, en route, on scene, or closed — none of which
+// told anyone before this.
+func notifyIncidentStatus(incident model.Incident, actor userModel.Users, verb string) {
+	incidentId := uint(incident.ID)
+	title := fmt.Sprintf("Report %s", verb)
+	body := fmt.Sprintf("%s %s marked your %s report as %s", actor.Firstname, actor.Lastname, incident.Type, strings.ToLower(verb))
+	for _, id := range incidentStatusRecipients(incident, actor.ID) {
+		notificationsUsecase.CreateNotification(id, notificationsModel.NotifOperationalUpdate, title, body, "incident", &incidentId)
+	}
+}
+
+// activeAdminUserIds returns the Admins whose accounts can use the app.
+func activeAdminUserIds() []uint {
+	ids := adminUserIds()
+	if len(ids) == 0 {
+		return nil
+	}
+	var active []uint
+	database.GetDB().Model(&userModel.Users{}).Scopes(userModel.ActiveAccounts).
+		Where("users.id IN ?", ids).Pluck("users.id", &active)
+	return active
+}
+
+// notifyAdminsOfCriticalReport rings every Admin's bell for a CRITICAL report on
+// any operation. Ordinary reports do not: they go to the operation's Gideon and
+// the reporter's team lead, and an Admin who rang for every report would soon
+// stop noticing. Nobody is told twice (alreadyTold) and the reporter is never
+// told about their own report.
+func notifyAdminsOfCriticalReport(incident model.Incident, creator userModel.Users, alreadyTold map[uint]bool) {
+	if incident.Severity != "critical" {
+		return
+	}
+	where := ""
+	if incident.OperationId != nil {
+		var op operationsModel.Operations
+		if err := database.GetDB().Select("id", "name").First(&op, *incident.OperationId).Error; err == nil {
+			where = " on " + op.Name
+		}
+	}
+	body := fmt.Sprintf("%s %s filed a CRITICAL %s report%s", creator.Firstname, creator.Lastname, incident.Type, where)
+	incidentId := uint(incident.ID)
+	for _, id := range activeAdminUserIds() {
+		if id == creator.ID || alreadyTold[id] {
+			continue
+		}
+		notificationsUsecase.CreateNotification(id, notificationsModel.NotifNewReport,
+			"CRITICAL report", body, "incident", &incidentId)
 	}
 }
 
@@ -313,8 +477,49 @@ func reportTypeFromRole(user userModel.Users) string {
 	return model.ReportTypeGeneral
 }
 
+// NewReportFromRequest builds the record for a NEW report from only the fields a
+// reporter is allowed to choose. The request body is decoded straight into the
+// database model, so without this a caller could send an existing report's `id`
+// and overwrite that report, or file a report that is already Closed, already
+// escalated, or credited to someone else. Everything not copied here (id, code,
+// creator, status, queue status, response times, review fields, assignment) is
+// set by the server. The location record gets a fresh id too.
+func NewReportFromRequest(in model.Incident) model.Incident {
+	out := model.Incident{
+		Title:          in.Title,
+		ReportType:     in.ReportType,
+		Type:           in.Type,
+		Description:    in.Description,
+		Severity:       in.Severity,
+		MediaURLs:      in.MediaURLs,
+		Notes:          in.Notes,
+		SuspectName:    in.SuspectName,
+		VehiclePlate:   in.VehiclePlate,
+		SuspectID:      in.SuspectID,
+		OtherSuspectID: in.OtherSuspectID,
+		SuspectType:    in.SuspectType,
+		OperationId:    in.OperationId,
+	}
+	if in.IncidentLocation != nil {
+		out.IncidentLocation = &model.IncidentLocation{
+			Longitude: in.IncidentLocation.Longitude,
+			Latitude:  in.IncidentLocation.Latitude,
+			Address:   in.IncidentLocation.Address,
+			Region:    in.IncidentLocation.Region,
+		}
+	}
+	return out
+}
+
 // IncidentUseCase handles business logic
 func ReportIncident(incident model.Incident, user userModel.Users) (model.Incident, error) {
+	// A report is always a NEW row: a non-zero id would make Save overwrite an
+	// existing one. (The HTTP handler already builds a clean record; this is the
+	// backstop for every other caller.)
+	incident.ID = 0
+	if incident.IncidentLocation != nil {
+		incident.IncidentLocation.ID = 0
+	}
 	incident.Creator = &user
 	db := database.GetDB()
 
@@ -341,22 +546,39 @@ func ReportIncident(incident model.Incident, user userModel.Users) (model.Incide
 		incident.Title = incident.Type
 	}
 
-	// A field-roster role's authority to file at all is tied to actually
-	// being rostered to a live operation right now — not just holding the
-	// permanent role label. Only enforced when the client didn't already
-	// pin an explicit operation_id (an operation-scoped screen that already
-	// knows which operation it's filing against skips this check).
-	if incident.OperationId == nil && isFieldRosterRole(user) {
-		rosterOpIds, err := fieldRosterActiveOperationIds(user.ID)
-		if err != nil {
+	// STRICT: no operation, no report. If the client named an operation the
+	// reporter must actually belong to it; otherwise the operation is deduced
+	// from the roster (exactly one), the reporter must choose (several), or the
+	// report is refused (none). Field-roster roles, Admin/M&E and Gideon all
+	// follow this rule; they differ only in which operations are candidates.
+	if incident.OperationId != nil {
+		if err := validateReportOperation(*incident.OperationId, user); err != nil {
 			return model.Incident{}, err
 		}
-		if len(rosterOpIds) == 0 {
-			return model.Incident{}, fmt.Errorf("you are not currently rostered to an active operation — contact your administrator before filing a report")
+	} else {
+		candidateOpIds, cErr := reportCandidateOperationIds(user)
+		if cErr != nil {
+			return model.Incident{}, cErr
+		}
+		anyActive := len(candidateOpIds) > 0
+		if !anyActive {
+			var activeCount int64
+			if err := db.Model(&operationsModel.Operations{}).
+				Where("status = ?", operationsModel.OperationStatusActive).
+				Count(&activeCount).Error; err != nil {
+				return model.Incident{}, exception.HandleDBError(err)
+			}
+			anyActive = activeCount > 0
+		}
+		opId, dErr := decideReportOperation(candidateOpIds, anyActive)
+		if dErr != nil {
+			return model.Incident{}, dErr
+		}
+		incident.OperationId = &opId
+		if role := rosterRoleFor(user); role != "" {
+			specialRolesUsecase.EnsureOperationRosterEntry(user.ID, role, opId)
 		}
 	}
-
-	attachActiveOperation(&incident, user)
 
 	if incident.AssignedTo != 0 {
 		role := userModel.UserRoles{ID: incident.AssignedTo}
@@ -385,6 +607,8 @@ func ReportIncident(incident model.Incident, user userModel.Users) (model.Incide
 		// on a failed lookup would otherwise make GORM Create an orphan row.
 		incidentID := incident.ID
 		go func() {
+			defer safego.Recover("usecase.ReportIncident")
+
 			log.Println("=============== uploading to s3 media in go routine ===========")
 			// Same fix as AttachMediaToIncident: pendingMediaUpload arrives as
 			// a "data:<mime>;base64,...." URI and must be decoded before
@@ -476,13 +700,57 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 		return incidents, nil
 	}
 
-	err := db.Preload(clause.Associations).
-		Where("assigned_to = ? OR assigned_to = 0", user.ID).
-		Find(&incidents).Error
+	// Everyone else (field roles, team leads, and people with no role at all)
+	// sees only: reports they filed, reports assigned to them, and unclaimed
+	// reports on an operation they are CURRENTLY rostered on. This used to be
+	// "assigned to me OR unassigned", i.e. every unclaimed report of every
+	// operation in the system, open to any signed-in account.
+	opIds, err := fieldRosterActiveOperationIds(user.ID)
+	if err != nil {
+		return nil, err
+	}
+	where, args := ordinaryVisibleIncidentClause(user.ID, opIds)
+	err = db.Preload(clause.Associations).Where(where, args...).Find(&incidents).Error
 	if err != nil {
 		return nil, exception.HandleDBError(err)
 	}
+	// The reporter's phone, email, photo, rank and last location are not for
+	// colleagues: they see who filed it (name), nothing more.
+	redactIncidentPeople(incidents, user.ID)
 	return incidents, nil
+}
+
+// ordinaryVisibleIncidentClause builds the WHERE clause for the reports an
+// ordinary person (not Admin, M&E or Gideon) may list. With no active
+// operation only their own and their assigned reports remain.
+func ordinaryVisibleIncidentClause(userID uint, activeOpIds []uint) (string, []interface{}) {
+	if len(activeOpIds) == 0 {
+		return "creator_id = ? OR assigned_to = ?", []interface{}{userID, userID}
+	}
+	return "creator_id = ? OR assigned_to = ? OR (assigned_to = 0 AND operation_id IN ?)",
+		[]interface{}{userID, userID, activeOpIds}
+}
+
+// redactedPerson keeps only who a person is: their id and name.
+func redactedPerson(u *userModel.Users) *userModel.Users {
+	if u == nil {
+		return nil
+	}
+	return &userModel.Users{ID: u.ID, Firstname: u.Firstname, Lastname: u.Lastname}
+}
+
+// redactIncidentPeople shrinks the reporter and reviewer records on reports the
+// viewer did not file themselves down to id and name (contact details, email,
+// photo, rank, username and location stay with Admin, M&E and the Gideon).
+func redactIncidentPeople(incidents []model.Incident, viewerID uint) {
+	for i := range incidents {
+		if incidents[i].CreatorId != viewerID {
+			incidents[i].Creator = redactedPerson(incidents[i].Creator)
+		}
+		if incidents[i].ReviewedBy != nil && incidents[i].ReviewedBy.ID != viewerID {
+			incidents[i].ReviewedBy = redactedPerson(incidents[i].ReviewedBy)
+		}
+	}
 }
 
 // GetIncidentsByOperationAndCreators returns every incident filed on
@@ -550,9 +818,22 @@ func GetIncidentsByUserID(userID uint, actor userModel.Users) ([]model.Incident,
 	}
 	db := database.GetDB()
 	var incidents []model.Incident
-	err := db.Preload(clause.Associations).
-		Where("creator_id = ?", userID).
-		Find(&incidents).Error
+	q := db.Preload(clause.Associations).Where("creator_id = ?", userID)
+	// A Gideon reading someone else's reports only sees those filed on an
+	// operation they command, not that person's reports on other operations.
+	if actor.ID != userID {
+		opIds, scoped, sErr := scopedGideonOperationIds(actor)
+		if sErr != nil {
+			return nil, sErr
+		}
+		if scoped {
+			if len(opIds) == 0 {
+				return []model.Incident{}, nil
+			}
+			q = q.Where("operation_id IN ?", opIds)
+		}
+	}
+	err := q.Find(&incidents).Error
 	if err != nil {
 		return nil, exception.HandleDBError(err)
 	}
@@ -621,7 +902,73 @@ func authorizeCloseIncident(incident model.Incident, actor userModel.Users) erro
 	return fmt.Errorf("only the reporter's unit head or team lead for this operation, admin, gideon, or the assigned quick response responder can close this incident")
 }
 
+// Lookups that hit the database in production; package variables so the rule in
+// authorizeManageIncident can be unit-tested with stubs.
+var (
+	incidentInGideonScope = isIncidentInGideonScope
+	rosterLeadOfReporter  = specialRolesUsecase.IsRosterLeadOfReporter
+	unitHeadOfMember      = unitsUsecase.IsUserMemberOfUnitsHeadedBy
+)
+
+// validIncidentStatuses are the only values a report's status may take (they
+// are also the database's allowed values).
+var validIncidentStatuses = map[string]bool{"Open": true, "In Progress": true, "Resolved": true, "Closed": true}
+
+func validateIncidentStatus(status string) error {
+	if !validIncidentStatuses[status] {
+		return fmt.Errorf("invalid status %q: it must be Open, In Progress, Resolved or Closed", status)
+	}
+	return nil
+}
+
+// authorizeManageIncident decides who may change a report's status: Admin, the
+// Gideon of the operation it was filed on, the person it is assigned to, the
+// team lead of whoever filed it (on that operation), and — until unit code is
+// removed — the reporter's unit head. Everyone else is refused: previously any
+// signed-in account could set any status on any report except Closed/Resolved.
+// M&E only reads. Closing / resolving has its own stricter rule on top
+// (authorizeCloseIncident), applied by the caller.
+func authorizeManageIncident(incident model.Incident, actor userModel.Users) error {
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		return nil
+	}
+	if incident.AssignedTo != 0 && incident.AssignedTo == actor.ID {
+		return nil
+	}
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		inScope, err := incidentInGideonScope(incident, actor)
+		if err != nil {
+			return err
+		}
+		if inScope {
+			return nil
+		}
+	}
+	if incident.OperationId != nil && incident.CreatorId != 0 {
+		isLead, err := rosterLeadOfReporter(*incident.OperationId, actor.ID, incident.CreatorId)
+		if err != nil {
+			return err
+		}
+		if isLead {
+			return nil
+		}
+	}
+	if incident.CreatorId != 0 {
+		isHead, err := unitHeadOfMember(actor.ID, incident.CreatorId)
+		if err != nil {
+			return err
+		}
+		if isHead {
+			return nil
+		}
+	}
+	return userUsecase.Forbidden("you can't change the status of this report")
+}
+
 func UpdateIncidentStatus(id uint, status string, actor userModel.Users) error {
+	if err := validateIncidentStatus(status); err != nil {
+		return err
+	}
 	db := database.GetDB()
 	var incident model.Incident
 	err := db.First(&incident, id)
@@ -639,6 +986,11 @@ func UpdateIncidentStatus(id uint, status string, actor userModel.Users) error {
 		return fmt.Errorf("incident is already closed")
 	}
 
+	// Only the people responsible for this report may change ANY status on it.
+	if err := authorizeManageIncident(incident, actor); err != nil {
+		return err
+	}
+
 	// Was scoped to ReportTypeAccessControl only — every other report type
 	// could be closed/resolved by any authenticated caller (this route has
 	// no role gate at all beyond being logged in), including the reporter
@@ -654,6 +1006,10 @@ func UpdateIncidentStatus(id uint, status string, actor userModel.Users) error {
 	err = db.Save(&incident)
 	if err.Error != nil {
 		return exception.HandleDBError(err.Error)
+	}
+	if closing {
+		userrepo.UpdateAuditLog(actor, "incident_close", fmt.Sprintf("closed incident %s (%s)", incident.IncidentCode, status))
+		notifyIncidentStatus(incident, actor, "Closed")
 	}
 	return nil
 }
@@ -675,8 +1031,17 @@ func UpdateIncidentDetails(id uint, actionTaken string, user userModel.Users, ou
 	// AcceptIncident) in addition to AuthorizeActingOnUser's usual
 	// self/Admin/Gideon/reporter's-unit-head rule.
 	if incident.AssignedTo == 0 || incident.AssignedTo != user.ID {
-		if err := userUsecase.AuthorizeActingOnUser(user, incident.CreatorId); err != nil {
-			return model.Incident{}, err
+		if isScopedGideon(user) {
+			// A Gideon may edit only incidents on an operation they command.
+			inScope, sErr := isIncidentInGideonScope(incident, user)
+			if sErr != nil {
+				return model.Incident{}, sErr
+			}
+			if !inScope {
+				return model.Incident{}, fmt.Errorf("you can only edit incidents on an operation you command: %w", userUsecase.ErrForbidden)
+			}
+		} else if aErr := userUsecase.AuthorizeActingOnUser(user, incident.CreatorId); aErr != nil {
+			return model.Incident{}, aErr
 		}
 	}
 
@@ -756,11 +1121,12 @@ func AcceptIncident(incidentID uint, actor userModel.Users) (model.Incident, err
 		if err != nil {
 			return model.Incident{}, err
 		}
-		if len(opIds) > 0 {
-			query = query.Where("escalated_to_qrf = ? OR operation_id IN ?", true, opIds)
-		} else {
-			query = query.Where("escalated_to_qrf = ?", true)
+		// A Gideon may claim only incidents on an operation they command,
+		// never another operation's QRF-queued incident.
+		if len(opIds) == 0 {
+			return model.Incident{}, fmt.Errorf("you can only accept incidents on an operation you command: %w", userUsecase.ErrForbidden)
 		}
+		query = query.Where("operation_id IN ?", opIds)
 	} else if categories := actorRoleCategories(actor); len(categories) > 0 {
 		// A field-response role (access_control, surveillance, crowd_control,
 		// traffic) may claim an incident reassigned into their own role's
@@ -797,6 +1163,7 @@ func AcceptIncident(incidentID uint, actor userModel.Users) (model.Incident, err
 	if err := db.First(&incident, incidentID).Error; err != nil {
 		return model.Incident{}, exception.HandleDBError(err)
 	}
+	notifyIncidentStatus(incident, actor, "Accepted")
 	return incident, nil
 }
 
@@ -854,6 +1221,7 @@ func MarkEnRoute(incidentID uint, actor userModel.Users) (model.Incident, error)
 	if saveErr.Error != nil {
 		return model.Incident{}, exception.HandleDBError(saveErr.Error)
 	}
+	notifyIncidentStatus(incident, actor, "En Route")
 	return incident, nil
 }
 
@@ -879,6 +1247,7 @@ func MarkOnScene(incidentID uint, actor userModel.Users) (model.Incident, error)
 	if saveErr.Error != nil {
 		return model.Incident{}, exception.HandleDBError(saveErr.Error)
 	}
+	notifyIncidentStatus(incident, actor, "On Scene")
 	return incident, nil
 }
 
@@ -912,7 +1281,19 @@ func CloseIncident(incidentID uint, resolutionType string, notes string, actionT
 	incident.QRFStatus = "Completed"
 	incident.TimeResolved = &now
 	incident.ResolutionType = resolutionType
-	incident.Notes = notes
+	// Adds the closing note to whatever was already recorded (AddIncidentNote,
+	// the reporting officer's own notes, earlier escalations) instead of
+	// overwriting it — this used to replace incident.Notes outright, so
+	// closing a report could silently erase everything written about it
+	// before that point.
+	if notes != "" {
+		stamped := time.Now().Format("2006-01-02 15:04:05") + " [CLOSED]: " + notes
+		if incident.Notes != "" {
+			incident.Notes = incident.Notes + "\n" + stamped
+		} else {
+			incident.Notes = stamped
+		}
+	}
 	incident.ActionTaken = actionTaken
 	incident.Outcome = outcome
 	incident.NameOfResponder = user.Firstname + " " + user.Lastname
@@ -921,6 +1302,8 @@ func CloseIncident(incidentID uint, resolutionType string, notes string, actionT
 	if saveErr.Error != nil {
 		return model.Incident{}, exception.HandleDBError(saveErr.Error)
 	}
+	userrepo.UpdateAuditLog(user, "incident_close", fmt.Sprintf("closed incident %s (%s)", incident.IncidentCode, resolutionType))
+	notifyIncidentStatus(incident, user, "Closed")
 	return incident, nil
 }
 
@@ -948,6 +1331,7 @@ func AddIncidentNote(incidentID uint, note string, actor userModel.Users) (model
 	if saveErr.Error != nil {
 		return model.Incident{}, exception.HandleDBError(saveErr.Error)
 	}
+	userrepo.UpdateAuditLog(actor, "incident_note", fmt.Sprintf("added a note to incident %s", incident.IncidentCode))
 	return incident, nil
 }
 
@@ -966,6 +1350,8 @@ func AttachMediaToIncident(incidentID uint, mediaBase64 string, mediaType string
 	}
 
 	go func() {
+		defer safego.Recover("usecase.AttachMediaToIncident")
+
 		log.Println("=============== uploading incident media to s3 ===========")
 		// mediaBase64 arrives as a "data:<mime>;base64,...." URI (matching
 		// every other base64 upload path in this codebase, e.g. VIP member
@@ -1035,14 +1421,23 @@ func CalculateResponseDuration(incident model.Incident) time.Duration {
 // any unit's incident reports by iterating unit IDs. Admin/Gideon, or the
 // unit's own head, only.
 func GetIncidentsByUnitID(unitID uint, actor userModel.Users) ([]model.Incident, error) {
-	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) && !userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		isHead, err := unitsUsecase.IsUnitHeadOf(actor.ID, unitID)
 		if err != nil {
 			return nil, err
 		}
-		if !isHead {
+		if !isHead && !userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
 			return nil, fmt.Errorf("you can only view incidents for a unit you head")
 		}
+	}
+	// A Gideon (operation-only) sees a unit's reports only where they were
+	// filed on an operation they command.
+	scopedOpIds, scoped, sErr := scopedGideonOperationIds(actor)
+	if sErr != nil {
+		return nil, sErr
+	}
+	if scoped && len(scopedOpIds) == 0 {
+		return []model.Incident{}, nil
 	}
 	db := database.GetDB()
 
@@ -1067,10 +1462,11 @@ func GetIncidentsByUnitID(unitID uint, actor userModel.Users) ([]model.Incident,
 
 	// Get incidents created by these users
 	var incidents []model.Incident
-	err = db.Preload(clause.Associations).
-		Where("creator_id IN ?", userIDs).
-		Order("created_at DESC").
-		Find(&incidents).Error
+	q := db.Preload(clause.Associations).Where("creator_id IN ?", userIDs)
+	if scoped {
+		q = q.Where("operation_id IN ?", scopedOpIds)
+	}
+	err = q.Order("created_at DESC").Find(&incidents).Error
 	if err != nil {
 		return nil, exception.HandleDBError(err)
 	}
@@ -1127,18 +1523,20 @@ func EscalateIncidentToAdmin(incidentID uint, escalatedBy userModel.Users) (mode
 		return model.Incident{}, exception.HandleDBError(saveErr.Error)
 	}
 
-	// Notify Gideon/Admin via Broadcast — scoped to just those two roles,
-	// not system-wide (UnitId=0 with no Targets would otherwise reach everyone).
+	// Notify Admin via Broadcast — scoped to that role, not system-wide
+	// (UnitId=0 with no Targets would otherwise reach everyone). Other
+	// operations' Gideons are deliberately not told: a Gideon is
+	// operation-only.
 	go func() {
+		defer safego.Recover("usecase.EscalateIncidentToAdmin")
+
 		adminRole := string(userModel.ROLE_ADMIN)
-		gideonRole := string(userModel.ROLE_GIDEON)
 		broadcast := broadcastModel.Broadcast{
 			Title:   "URGENT: Incident Escalated",
 			Message: fmt.Sprintf("Incident %s has been escalated to Admin level by %s %s. Severity: CRITICAL.", incident.IncidentCode, escalatedBy.Firstname, escalatedBy.Lastname),
 			Type:    "text",
 			Targets: []broadcastModel.BroadcastTarget{
 				{RoleName: &adminRole},
-				{RoleName: &gideonRole},
 			},
 		}
 
@@ -1249,6 +1647,8 @@ func EscalateIncidentToQRF(incidentID uint, escalatedBy userModel.Users) (model.
 	// Notify every Quick Response member — scoped to that role only, not
 	// system-wide (same targeting mechanism used for Escalate-to-Admin).
 	go func() {
+		defer safego.Recover("usecase.EscalateIncidentToQRF")
+
 		qrfRole := string(userModel.ROLE_QUICK_RESPONSE)
 		broadcast := broadcastModel.Broadcast{
 			Title:   "New QRF Escalation",
@@ -1277,13 +1677,25 @@ func EscalateIncidentToQRF(incidentID uint, escalatedBy userModel.Users) (model.
 // old filter still in place, such an incident would have escalated_to_qrf
 // = true yet never actually show up in this queue. escalated_to_qrf itself
 // is already the authoritative "belongs in this queue" signal.
-func GetQRFEscalationQueue() ([]model.Incident, error) {
+//
+// A Gideon (operation-only) sees only the queued incidents that belong to an
+// operation they command.
+func GetQRFEscalationQueue(actor userModel.Users) ([]model.Incident, error) {
 	db := database.GetDB()
 	var incidents []model.Incident
-	err := db.Preload(clause.Associations).
-		Where("escalated_to_qrf = ? AND assigned_to = 0 AND status != ?", true, "Closed").
-		Order("created_at DESC").
-		Find(&incidents).Error
+	q := db.Preload(clause.Associations).
+		Where("escalated_to_qrf = ? AND assigned_to = 0 AND status != ?", true, "Closed")
+	opIds, scoped, sErr := scopedGideonOperationIds(actor)
+	if sErr != nil {
+		return nil, sErr
+	}
+	if scoped {
+		if len(opIds) == 0 {
+			return []model.Incident{}, nil
+		}
+		q = q.Where("operation_id IN ?", opIds)
+	}
+	err := q.Order("created_at DESC").Find(&incidents).Error
 	if err != nil {
 		return nil, exception.HandleDBError(err)
 	}
@@ -1316,11 +1728,6 @@ func GetEscalatedIncidents(actor userModel.Users) ([]model.Incident, error) {
 	return incidents, nil
 }
 
-// ReassignIncidentToUnit reassigns an incident to a different unit. Had no
-// authorization check at all — any authenticated user could hand any
-// incident to any unit — so this now uses the same Admin-unconditional,
-// Gideon-scoped-to-their-operation, else-reporter's-unit-head rule as
-// escalation.
 // reassignableRoleFunctions maps a reassignment target (the category an
 // incident gets queued under) to the actual account role whose holders may
 // claim it out of that queue. The two don't always share the same spelling:
@@ -1422,10 +1829,13 @@ func ReassignIncidentToRole(incidentID uint, role string, reassignedBy userModel
 	if err := db.First(&incident, incidentID).Error; err != nil {
 		return model.Incident{}, exception.HandleDBError(err)
 	}
+	userrepo.UpdateAuditLog(reassignedBy, "incident_reassign", fmt.Sprintf("reassigned incident %s to %s", incident.IncidentCode, role))
 
 	// Notify every holder of that role — scoped by role name, not
 	// system-wide, same targeting mechanism used for escalate-to-QRF.
 	go func() {
+		defer safego.Recover("usecase.ReassignIncidentToRole")
+
 		roleName := string(reassignableRoleFunctions[role])
 		broadcast := broadcastModel.Broadcast{
 			Title:   "Incident Reassigned",
@@ -1444,19 +1854,28 @@ func ReassignIncidentToRole(incidentID uint, role string, reassignedBy userModel
 // GetRoleEscalationQueue returns the shared, unclaimed queue for one of the
 // 4 non-QRF field-response roles (access_control, surveillance,
 // crowd_control, traffic) — mirrors GetQRFEscalationQueue's shape.
-func GetRoleEscalationQueue(role string) ([]model.Incident, error) {
+func GetRoleEscalationQueue(role string, actor userModel.Users) ([]model.Incident, error) {
 	if role == model.ReportTypeQRF {
-		return GetQRFEscalationQueue()
+		return GetQRFEscalationQueue(actor)
 	}
 	if _, ok := reassignableRoleFunctions[role]; !ok {
 		return nil, fmt.Errorf("invalid role: must be one of qrf, access_control, crowd_control, surveillance, traffic")
 	}
 	db := database.GetDB()
 	var incidents []model.Incident
-	err := db.Preload(clause.Associations).
-		Where("escalated_role = ? AND assigned_to = 0 AND status != ?", role, "Closed").
-		Order("created_at DESC").
-		Find(&incidents).Error
+	q := db.Preload(clause.Associations).
+		Where("escalated_role = ? AND assigned_to = 0 AND status != ?", role, "Closed")
+	opIds, scoped, sErr := scopedGideonOperationIds(actor)
+	if sErr != nil {
+		return nil, sErr
+	}
+	if scoped {
+		if len(opIds) == 0 {
+			return []model.Incident{}, nil
+		}
+		q = q.Where("operation_id IN ?", opIds)
+	}
+	err := q.Order("created_at DESC").Find(&incidents).Error
 	if err != nil {
 		return nil, exception.HandleDBError(err)
 	}

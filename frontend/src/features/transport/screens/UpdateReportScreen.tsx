@@ -24,6 +24,7 @@ import {
   useSubmitCoordinatorDataMutation,
   useGetTransportRouteByIdQuery,
   useSubmitTransportMessageMutation,
+  useGetMyAssignedRouteQuery,
 } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
@@ -139,12 +140,19 @@ const UpdateReportScreen = () => {
     skip: !parsedRouteId,
   })
 
+  // Coordinators only ever have one active assignment — this is the
+  // authoritative source of "my actual assigned route" (not just whatever
+  // routeId happens to be in the URL).
+  const { data: assignedRoute } = useGetMyAssignedRouteQuery(undefined, {
+    skip: user?.role !== 'transport_coordinator',
+  })
+
   const [submitCoordinatorData, { isLoading: isSubmitting }] = useSubmitCoordinatorDataMutation()
   const [submitMessage] = useSubmitTransportMessageMutation()
 
   // Check permissions
   const canSubmitData = canPerformTransportAction(user?.role || 'team_member', 'canSubmitFieldData')
-  const canAccessRoute = canCoordinatorAccessRoute(user?.role || 'team_member', parsedRouteId)
+  const canAccessRoute = canCoordinatorAccessRoute(user?.role || 'team_member', parsedRouteId, assignedRoute?.route_id)
 
   // Redirect if user doesn't have permission
   React.useEffect(() => {

@@ -31,6 +31,53 @@ func CreateProgramHandler(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, program, "Program created successfully", http.StatusCreated)
 }
 
+// GetProgramCreatableOperationsHandler lists the operations the caller may
+// create a transport program for — feeds the Create Program screen's
+// operation picker.
+func GetProgramCreatableOperationsHandler(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser(r)
+	ops, err := usecase.GetProgramCreatableOperations(user)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, ops, "Operations retrieved", http.StatusOK)
+}
+
+// GetEligibleCoordinatorsHandler lists who is currently rostered as
+// transport_coordinator on the given operation — feeds the "assign
+// coordinator to a route" picker.
+func GetEligibleCoordinatorsHandler(w http.ResponseWriter, r *http.Request) {
+	operationId, err := strconv.ParseUint(mux.Vars(r)["operation_id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid operation id", http.StatusBadRequest)
+		return
+	}
+	users, err := usecase.GetEligibleCoordinators(uint(operationId))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, users, "Eligible coordinators retrieved", http.StatusOK)
+}
+
+// GetEligibleConductorsHandler lists who is currently rostered as
+// transport_conductor on the given operation — feeds the "assign conductor
+// to a vehicle" picker.
+func GetEligibleConductorsHandler(w http.ResponseWriter, r *http.Request) {
+	operationId, err := strconv.ParseUint(mux.Vars(r)["operation_id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid operation id", http.StatusBadRequest)
+		return
+	}
+	users, err := usecase.GetEligibleConductors(uint(operationId))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, users, "Eligible conductors retrieved", http.StatusOK)
+}
+
 // GetProgramHandler retrieves a program by ID
 func GetProgramHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)

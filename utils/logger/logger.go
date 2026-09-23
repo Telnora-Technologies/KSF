@@ -6,11 +6,14 @@ import (
 	"os"
 
 	helper "github.com/ksf-service/utils/http"
+	"github.com/ksf-service/utils/safego"
 )
 
 func SendLog(logTitle string, dat any) {
 	//send to a go routing
 	go func() {
+		defer safego.Recover("logger.SendLog")
+
 		url := os.Getenv("LOG_URL")
 		//convert data to string and patch to logtitle
 		if dat != nil {

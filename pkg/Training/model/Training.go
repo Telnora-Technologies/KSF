@@ -6,6 +6,7 @@ import (
 	validation "github.com/go-ozzo/ozzo-validation"
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 type Training struct {
@@ -33,5 +34,5 @@ func (u *Training) Validate() error {
 }
 
 func Init() {
-	database.GetDB().AutoMigrate(&Training{})
+	dbmigrate.Check(database.GetDB().AutoMigrate(&Training{}))
 }

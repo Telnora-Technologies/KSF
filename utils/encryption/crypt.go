@@ -26,6 +26,21 @@ import (
 const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 // HashText generates hased password
+// HashPassword locks a password for storage and reports failure. Unlike HashText
+// it never hands back an empty lock: bcrypt refuses passwords longer than 72
+// bytes, and an empty result stored as a password would make the account
+// impossible to sign in to.
+func HashPassword(password string) (string, error) {
+	bytes, err := bcrypt.GenerateFromPassword([]byte(password), 10)
+	if err != nil {
+		return "", err
+	}
+	if len(bytes) == 0 {
+		return "", fmt.Errorf("could not secure the password")
+	}
+	return string(bytes), nil
+}
+
 func HashText(password string) string {
 	bytes, _ := bcrypt.GenerateFromPassword([]byte(password), 10)
 	return string(bytes)
@@ -97,6 +112,45 @@ func JwtWithExpr(claim interface{}, expr time.Duration) string {
 		logrus.Error(err)
 	}
 	return tokenString
+}
+
+// JwtSession makes a sign-in pass that remembers when it was made (iat), when the
+// person really signed in with their password (orig, which renewals keep), and when it
+// expires. The session limit is measured from orig.
+func JwtSession(claim interface{}, issuedAt, originalAt, expiresAt time.Time) string {
+	secret := os.Getenv("JWT_SECRET")
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"user": claim,
+		"iat":  issuedAt.Unix(),
+		"orig": originalAt.Unix(),
+		"exp":  expiresAt.Unix(),
+	})
+	tokenString, err := token.SignedString([]byte(secret))
+	if err != nil {
+		logrus.Error(err)
+	}
+	return tokenString
+}
+
+// SessionTimes reads a pass's issue time, original sign-in time and expiry. Passes
+// made before renewal existed carry no iat/orig: they count as issued 30 minutes
+// before they expire and as the original sign-in themselves.
+func SessionTimes(claims jwt.MapClaims, oldLifetime time.Duration) (issuedAt, originalAt, expiresAt time.Time) {
+	num := func(key string) (time.Time, bool) {
+		if v, ok := claims[key].(float64); ok {
+			return time.Unix(int64(v), 0), true
+		}
+		return time.Time{}, false
+	}
+	expiresAt, _ = num("exp")
+	var ok bool
+	if issuedAt, ok = num("iat"); !ok {
+		issuedAt = expiresAt.Add(-oldLifetime)
+	}
+	if originalAt, ok = num("orig"); !ok {
+		originalAt = issuedAt
+	}
+	return issuedAt, originalAt, expiresAt
 }
 
 // GenerateRandomString generates a random string

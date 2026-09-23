@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView, Dimensions } from 'react-native'
+import React, { useEffect, useState } from 'react'
+import { View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView, Dimensions, ActivityIndicator } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
@@ -7,7 +7,9 @@ import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { theme } from '../../../theme/theme'
-import { setUserPin, setPinEnabled } from '../../../utils/pinStorage'
+import { setUserPin, setPinEnabled, isPinEnabled, getUserPin } from '../../../utils/pinStorage'
+import { needsCurrentPin, pinStatusFrom, PinStatus } from '../../../utils/pinLockRules'
+import PinEntryPanel from '../components/PinEntryPanel'
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isSmallScreen = SCREEN_HEIGHT < 700;
@@ -22,6 +24,29 @@ export default function PinSetupScreen() {
   const [pin, setPin] = useState('')
   const [confirmPin, setConfirmPin] = useState('')
   const [step, setStep] = useState<'create' | 'confirm'>('create')
+  // Changing an EXISTING PIN first asks for the current one (checked here, so it also holds
+  // when this screen is reached by a link). First-time setup, with no PIN yet, does not.
+  const [existing, setExisting] = useState<'checking' | 'yes' | 'no'>('checking')
+  const [readFailed, setReadFailed] = useState(false)
+  const [verified, setVerified] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    const check = async () => {
+      let status: PinStatus
+      try {
+        status = user?.id ? pinStatusFrom(await isPinEnabled(user.id), await getUserPin(user.id)) : 'off'
+      } catch {
+        status = 'error'
+        if (!cancelled) setReadFailed(true)
+      }
+      if (!cancelled) setExisting(needsCurrentPin(status) ? 'yes' : 'no')
+    }
+    check()
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id])
 
   const handleNumberPress = (number: string) => {
     if (step === 'create') {
@@ -89,12 +114,26 @@ export default function PinSetupScreen() {
 
   const currentPin = step === 'create' ? pin : confirmPin
 
+  if (existing === 'checking') {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 100 }} />
+      </SafeAreaView>
+    )
+  }
+  if (existing === 'yes' && !verified) {
+    return <PinEntryPanel onUnlocked={() => setVerified(true)} pinProblem={readFailed} onCancel={() => router.back()} />
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleSkip} style={styles.skipButton} activeOpacity={0.7}>
-          <Text style={styles.skipText}>Skip Setup</Text>
-        </TouchableOpacity>
+        {/* Skip only exists for first-time setup; it can never switch off a PIN that exists. */}
+        {existing === 'no' && (
+          <TouchableOpacity onPress={handleSkip} style={styles.skipButton} activeOpacity={0.7}>
+            <Text style={styles.skipText}>Skip Setup</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       <ScrollView 

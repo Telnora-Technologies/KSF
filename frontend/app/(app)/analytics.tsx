@@ -26,6 +26,7 @@ export default function AnalyticsRoute() {
   // Render the correct analytics screen based on the user's role.
   switch (selectedRole) {
     case 'monitoring_evaluation':
+    case 'admin':
       // M&E users see their specific analytics screen.
       return <MEAnalyticsScreen />;
     case 'surveillance':

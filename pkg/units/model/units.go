@@ -7,6 +7,7 @@ import (
 	"github.com/ksf-service/utils/exception"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 type status string
@@ -148,8 +149,8 @@ func (u *UserSubUnits) BeforeCreate(tx *gorm.DB) (err error) {
 }
 
 func Init() {
-	database.GetDB().AutoMigrate(&Units{})
-	database.GetDB().AutoMigrate(&SubUnits{})
-	database.GetDB().AutoMigrate(&UserUnits{})
-	database.GetDB().AutoMigrate(&UserSubUnits{})
+	dbmigrate.Check(database.GetDB().AutoMigrate(&Units{}))
+	dbmigrate.Check(database.GetDB().AutoMigrate(&SubUnits{}))
+	dbmigrate.Check(database.GetDB().AutoMigrate(&UserUnits{}))
+	dbmigrate.Check(database.GetDB().AutoMigrate(&UserSubUnits{}))
 }

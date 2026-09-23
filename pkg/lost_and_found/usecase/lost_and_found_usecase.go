@@ -10,6 +10,7 @@ import (
 	lfModel "github.com/ksf-service/pkg/lost_and_found/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/misc"
+	"github.com/ksf-service/utils/safego"
 )
 
 // CreateLostFound stores a lost/found item and uploads photo async
@@ -29,6 +30,8 @@ func CreateLostFound(req lfModel.LostFoundRequest, creator userModel.Users) (lfM
 	// async image upload if provided
 	if req.Photo != "" {
 		go func(id uint, b64 string) {
+			defer safego.Recover("usecase.CreateLostFound")
+
 			data, contentType, err := misc.ParseBase64Image(b64)
 			if err != nil {
 				log.Println("error parsing base64 image:", err)

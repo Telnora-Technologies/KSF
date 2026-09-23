@@ -20,7 +20,8 @@ import { useFocusEffect } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
+import { openTrainingItem } from '../../../utils/trainingFile';
+import UnitTrainingViewScreen from './UnitTrainingViewScreen';
 
 
 // Shared Components
@@ -134,59 +135,7 @@ const AllContentTab = ({ theme }: { theme: any }) => {
     const { data: trainings = [], isLoading, refetch } = useGetAdminTrainingsQuery();
     useFocusEffect(useCallback(() => { refetch(); }, [refetch]));
 
-    const getExtension = (type: string) => {
-        switch(type) {
-            case 'document': return 'pdf';
-            case 'audio': return 'mp3';
-            case 'video': return 'mp4';
-            default: return 'txt';
-        }
-    };
-
-    const getMimeType = (type: string) => {
-        switch(type) {
-            case 'document': return 'application/pdf';
-            case 'audio': return 'audio/mpeg';
-            case 'video': return 'video/mp4';
-            default: return 'text/plain';
-        }
-    };
-
-    const handleDownload = async (item: TrainingMaterial) => {
-        try {
-            if (item.type === 'text') {
-                Alert.alert(item.title, item.message);
-                return;
-            }
-
-            const base64Data = item.message.split(',')[1];
-            if (!base64Data) {
-                Alert.alert('Error', 'Invalid file data');
-                return;
-            }
-
-            const extension = getExtension(item.type);
-            const filename = `${item.title.replace(/\s+/g, '_')}.${extension}`;
-            const fileUri = `${FileSystem.documentDirectory}${filename}`;
-
-            await FileSystem.writeAsStringAsync(fileUri, base64Data, {
-                encoding: FileSystem.EncodingType.Base64
-            });
-
-            const canShare = await Sharing.isAvailableAsync();
-            if (canShare) {
-                await Sharing.shareAsync(fileUri, {
-                    mimeType: getMimeType(item.type),
-                    dialogTitle: `Save ${item.title}`,
-                });
-            } else {
-                Alert.alert('Success', `File saved to ${fileUri}`);
-            }
-        } catch (error) {
-            console.error('Download error:', error);
-            Alert.alert('Error', 'Failed to download file. Please try again.');
-        }
-    };
+    const handleDownload = openTrainingItem;
 
     const renderItem = ({ item }: { item: TrainingMaterial }) => (
         <View style={[styles.materialCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
@@ -218,9 +167,17 @@ const AllContentTab = ({ theme }: { theme: any }) => {
 const TrainingCenterScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const { user } = useSelector((state: RootState) => state.auth);
+  const { user, selectedRole } = useSelector((state: RootState) => state.auth);
   const { data: broadcasts } = useGetBroadcastsQuery();
   const [activeTab, setActiveTab] = useState('upload');
+
+  // Only Admin gets the full upload + manage-all-content experience, which
+  // relies on Admin-only endpoints (`admin/training`). Any other role that
+  // is granted the `trainingCenter` screen (currently just `unit_head`) gets
+  // a read-only view backed by the non-admin `training` endpoint instead.
+  if (selectedRole !== 'admin') {
+    return <UnitTrainingViewScreen />;
+  }
 
   return (
     <ScreenContainer edges={['top']} scrollable={false}>

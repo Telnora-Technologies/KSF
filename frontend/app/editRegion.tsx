@@ -13,18 +13,23 @@ export default function EditRegionScreen() {
   const [updateRegion, { isLoading }] = useUpdateRegionMutation();
 
   const idParam = typeof params.id === 'string' ? parseInt(params.id) : Array.isArray(params.id) ? parseInt(params.id[0]) : undefined;
+  const issuedCountParam = typeof params.issuedCount === 'string' ? params.issuedCount : Array.isArray(params.issuedCount) ? params.issuedCount[0] : '';
+  // Once badges have been issued under this location's Expression, it's
+  // locked (see UpdateLocation on the backend) — Name stays freely editable.
+  const issuedCount = Number(issuedCountParam) || 0;
+  const codeLocked = issuedCount > 0;
 
   const handleUpdate = async () => {
     if (typeof idParam !== 'number' || Number.isNaN(idParam)) {
       Alert.alert('Error', 'Missing location ID.');
       return;
     }
-    if (!name.trim() || !expression.trim()) {
+    if (!name.trim() || (!codeLocked && !expression.trim())) {
       Alert.alert('Error', 'Name and identifier are required.');
       return;
     }
     try {
-      await updateRegion({ id: idParam, name: name.trim(), expression: expression.trim() }).unwrap();
+      await updateRegion({ id: idParam, name: name.trim(), ...(codeLocked ? {} : { expression: expression.trim() }) }).unwrap();
       Alert.alert('Success', 'Location updated successfully.');
       router.back();
     } catch (err: any) {
@@ -44,7 +49,16 @@ export default function EditRegionScreen() {
         <Text style={styles.label}>Location Name:</Text>
         <TextInput style={styles.input} value={name} onChangeText={setName} />
         <Text style={styles.label}>Identifier / Expression:</Text>
-        <TextInput style={styles.input} value={expression} onChangeText={setExpression} />
+        {codeLocked ? (
+          <>
+            <Text style={[styles.input, styles.readOnlyValue]}>{expression}</Text>
+            <Text style={styles.noteText}>
+              {issuedCount} badge{issuedCount === 1 ? '' : 's'} already use this code, so it cannot be changed.
+            </Text>
+          </>
+        ) : (
+          <TextInput style={styles.input} value={expression} onChangeText={setExpression} />
+        )}
         <TouchableOpacity style={styles.saveButton} onPress={handleUpdate} disabled={isLoading}>
           <Text style={styles.saveButtonText}>{isLoading ? 'Saving...' : 'Save'}</Text>
         </TouchableOpacity>
@@ -62,6 +76,8 @@ const styles = StyleSheet.create({
   label: { fontSize: 16, fontWeight: '600', marginBottom: 8 },
   value: { fontSize: 16, color: '#333', marginBottom: 16 },
   input: { fontSize: 16, padding: 8, borderWidth: 1, borderColor: '#ccc' },
-  saveButton: { backgroundColor: '#4CAF50', padding: 10, borderRadius: 5 },
+  readOnlyValue: { backgroundColor: '#F3F4F6', color: '#666' },
+  noteText: { fontSize: 13, color: '#888', marginTop: 6 },
+  saveButton: { backgroundColor: '#4CAF50', padding: 10, borderRadius: 5, marginTop: 16 },
   saveButtonText: { color: '#fff' },
 });

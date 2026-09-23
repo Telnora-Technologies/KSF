@@ -162,7 +162,6 @@ export const getTransportNavigationItems = (role: UserRole) => {
   if (permissions.canAccessDispatcherDashboard && !permissions.canAccessLeadDashboard) {
     items.push(
       { icon: "speedometer", iconColor: "#F59E0B", title: "Command Overview", subtitle: "Live Ops", href: "/(app)/dashboard" },
-      { icon: "git-network", iconColor: "#3B82F6", title: "Route Operations", subtitle: "Monitor Routes", href: "/(app)/transportDispatcher" },
       { icon: "car", iconColor: "#6366F1", title: "Fleet", subtitle: "Movement Tracking", href: "/(app)/transportFleet" },
       { icon: "warning", iconColor: "#EF4444", title: "Alerts", subtitle: "Route Alerts", href: "/(app)/transportAlertsTasks" },
       { icon: "list", iconColor: "#10B981", title: "Operations Log", subtitle: "View Logs", href: "/(app)/transportOperationsLog" },
@@ -175,13 +174,6 @@ export const getTransportNavigationItems = (role: UserRole) => {
     items.push(
       { icon: "pin", iconColor: "#3B82F6", title: "My Assigned Route", subtitle: "Field Entry", href: "/(app)/transportCoordinator" },
       { icon: "repeat", iconColor: "#8B5CF6", title: "Return Update", subtitle: "Return Data", href: "/(app)/transportUpdateReport" }
-    )
-  }
-
-  // Conductor Dashboard Items
-  if (permissions.canAccessConductorDashboard && !permissions.canAccessCoordinatorDashboard && !permissions.canAccessDispatcherDashboard) {
-    items.push(
-      { icon: "people", iconColor: "#10B981", title: "My Vehicle", subtitle: "Status & Headcount", href: "/(app)/transportConductor" }
     )
   }
 

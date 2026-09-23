@@ -10,6 +10,7 @@ import (
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/geo"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 // GeofenceType defines the type of geofence
@@ -229,7 +230,7 @@ func (g *GeofenceZone) IsPointInside(lat, lon float64) bool {
 
 // Init initializes the geofencing tables
 func Init() {
-	database.GetDB().AutoMigrate(&GeofenceZone{})
-	database.GetDB().AutoMigrate(&GeofenceAlert{})
-	database.GetDB().AutoMigrate(&UserGeofenceStatus{})
+	dbmigrate.Check(database.GetDB().AutoMigrate(&GeofenceZone{}))
+	dbmigrate.Check(database.GetDB().AutoMigrate(&GeofenceAlert{}))
+	dbmigrate.Check(database.GetDB().AutoMigrate(&UserGeofenceStatus{}))
 }

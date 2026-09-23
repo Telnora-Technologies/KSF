@@ -1,9 +1,10 @@
-import React, { useState , useMemo} from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
+  TextInput,
   Alert,
   ActivityIndicator,
 } from 'react-native';
@@ -12,14 +13,18 @@ import { Picker } from '@react-native-picker/picker';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCreateWorkforceMutation, useGetUsersQuery, useGetDepartmentsQuery, useGetRegionsQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
+import { useCreateWorkforceMutation, useGetDepartmentsQuery, useGetRegionsQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
+import { personProblem, personPayload } from '../../../utils/workforcePerson';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 
+// Adds an OUTSIDE person to the workforce (someone the organisation manages, not an
+// app user) and issues their ID in one step: name, age, phone number, the branch
+// (location) and the department.
 const AddWorkforceScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
@@ -32,67 +37,86 @@ const AddWorkforceScreen = () => {
   };
   const initialDepartmentId = parseNumberParam(params.departmentId);
   const initialRegionId = parseNumberParam(params.regionId);
-  const [userId, setUserId] = useState<number | null>(null);
-  const [selectedUserName, setSelectedUserName] = useState<string>('');
+  const [name, setName] = useState('');
+  const [age, setAge] = useState('');
+  const [phone, setPhone] = useState('');
   const [departmentId, setDepartmentId] = useState<number | null>(initialDepartmentId);
-  const [workforceRegionId, setWorkforceRegionId] = useState<number | null>(initialRegionId);
+  const [branchId, setBranchId] = useState<number | null>(initialRegionId);
   const { user } = useSelector((state: RootState) => state.auth);
   const lockDepartment = initialDepartmentId !== null;
-  const lockRegion = initialRegionId !== null;
+  const lockBranch = initialRegionId !== null;
 
   const [createWorkforce, { isLoading }] = useCreateWorkforceMutation();
-  const { data: usersData, isLoading: isLoadingUsers } = useGetUsersQuery();
   const { data: departmentsData, isLoading: isLoadingDepartments } = useGetDepartmentsQuery();
   const { data: regionsData, isLoading: isLoadingRegions } = useGetRegionsQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
 
   const handleAddWorkforce = async () => {
-    if (!userId || !departmentId || !workforceRegionId) return Alert.alert('Error', 'Please select all fields.');
+    const problem = personProblem({ name, age, phone });
+    if (problem) return Alert.alert('Check the details', problem);
+    if (!departmentId || !branchId) return Alert.alert('Check the details', 'Choose a branch and a department.');
     try {
-      await createWorkforce({ user_id: userId, department_id: departmentId, location_id: workforceRegionId }).unwrap();
-      Alert.alert('Success', 'Member registered.');
+      const created = await createWorkforce({ ...personPayload({ name, age, phone }), department_id: departmentId, location_id: branchId }).unwrap();
+      Alert.alert('Person added', `${created.name} now holds ID ${created.label}.`);
       router.back();
-    } catch (error) { Alert.alert('Error', 'Registration failed'); }
+    } catch (error: any) {
+      Alert.alert('Could not add the person', error?.data?.message || 'Registration failed. Please try again.');
+    }
   };
 
   return (
     <ScreenContainer edges={['top']}>
-      <AppHeader title="Creator" subtitle="Workforce Deployment" icon="people" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
+      <AppHeader title="Creator" subtitle="Add Workforce Person" icon="people" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
-      <DashboardSection title="Assignment Scope" containerStyle={{ marginTop: -20 }}>
-        <Text style={styles.label}>Select Personnel</Text>
+      <DashboardSection title="Person" containerStyle={{ marginTop: -20 }}>
+        <Text style={styles.label}>Full name</Text>
+        <TextInput
+          style={styles.input}
+          value={name}
+          onChangeText={setName}
+          placeholder="e.g. Ngozi Eze"
+          placeholderTextColor={theme.colors.textSecondary}
+          autoCapitalize="words"
+        />
+
+        <Text style={styles.label}>Age</Text>
+        <TextInput
+          style={styles.input}
+          value={age}
+          onChangeText={setAge}
+          placeholder="e.g. 34"
+          placeholderTextColor={theme.colors.textSecondary}
+          keyboardType="number-pad"
+          maxLength={3}
+        />
+
+        <Text style={styles.label}>Phone number</Text>
+        <TextInput
+          style={styles.input}
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="e.g. 0803 123 4567"
+          placeholderTextColor={theme.colors.textSecondary}
+          keyboardType="phone-pad"
+        />
+
+        <Text style={styles.label}>Branch</Text>
         <View style={styles.pickerBox}>
             <Picker
-              selectedValue={userId}
-              onValueChange={setUserId}
-              enabled={!isLoadingUsers}
+              selectedValue={branchId}
+              onValueChange={setBranchId}
+              enabled={!isLoadingRegions && !lockBranch}
               mode="dropdown"
               dropdownIconColor={theme.colors.text}
               style={styles.picker}
               itemStyle={styles.pickerItem}
             >
-                <Picker.Item label="-- Choose User --" value={null} color={theme.colors.text} />
-                {usersData?.map(u => <Picker.Item key={u.id} label={u.name} value={parseInt(u.id)} color={theme.colors.text} />)}
-            </Picker>
-        </View>
-
-        <Text style={styles.label}>Location</Text>
-        <View style={styles.pickerBox}>
-            <Picker
-              selectedValue={workforceRegionId}
-              onValueChange={setWorkforceRegionId}
-              enabled={!isLoadingRegions && !lockRegion}
-              mode="dropdown"
-              dropdownIconColor={theme.colors.text}
-              style={styles.picker}
-              itemStyle={styles.pickerItem}
-            >
-                <Picker.Item label="-- Select Region --" value={null} color={theme.colors.text} />
+                <Picker.Item label="-- Select Branch --" value={null} color={theme.colors.text} />
                 {regionsData?.map(r => <Picker.Item key={r.id} label={r.name} value={r.id} color={theme.colors.text} />)}
             </Picker>
         </View>
 
-        <Text style={styles.label}>Department Force</Text>
+        <Text style={styles.label}>Department</Text>
         <View style={styles.pickerBox}>
             <Picker
               selectedValue={departmentId}
@@ -111,7 +135,7 @@ const AddWorkforceScreen = () => {
 
       <View style={{ padding: 20 }}>
           <TouchableOpacity style={[styles.submitBtn, isLoading && { opacity: 0.6 }]} onPress={handleAddWorkforce} disabled={isLoading}>
-              {isLoading ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="person-add" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>DEPLOY PERSONNEL</Text></>}
+              {isLoading ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="person-add" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>ADD PERSON & ISSUE ID</Text></>}
           </TouchableOpacity>
       </View>
     </ScreenContainer>
@@ -120,6 +144,7 @@ const AddWorkforceScreen = () => {
 
 const createStyles = (theme: any) => StyleSheet.create({
   label: { fontSize: 13, fontWeight: '800', color: theme.colors.text, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
+  input: { backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: theme.colors.text, marginBottom: 20 },
   pickerBox: { backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 20, overflow: 'hidden' },
   picker: { color: theme.colors.text, backgroundColor: theme.colors.card },
   pickerItem: { color: theme.colors.text },

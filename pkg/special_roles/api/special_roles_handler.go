@@ -20,7 +20,7 @@ func CreateSpecialRoleAssignment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	assignment, err := usecase.CreateSpecialRoleAssignment(body, req.GetLoggedInUser(r).ID)
+	assignment, err := usecase.CreateSpecialRoleAssignment(body, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -35,7 +35,7 @@ func ListSpecialRoleAssignments(w http.ResponseWriter, r *http.Request) {
 		operationId = uint(id)
 	}
 
-	assignments, err := usecase.ListSpecialRoleAssignments(operationId)
+	assignments, err := usecase.ListSpecialRoleAssignments(operationId, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

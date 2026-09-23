@@ -3,23 +3,74 @@ package usecase
 import (
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
+	"github.com/ksf-service/config/database"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
+	operationsModel "github.com/ksf-service/pkg/operations/model"
+	specialRolesModel "github.com/ksf-service/pkg/special_roles/model"
+	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	"github.com/ksf-service/pkg/transport/model"
 	"github.com/ksf-service/pkg/transport/repository"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/misc"
+	"github.com/ksf-service/utils/safego"
 )
+
+// isRosteredAsRoleOnOperation reports whether userId is currently on
+// operationId's roster holding role — the operation-scoped check the plain
+// "does this account hold the role anywhere" checks below used to skip,
+// which let a coordinator/conductor be picked from any operation, not just
+// the one their route actually belongs to.
+func isRosteredAsRoleOnOperation(userId, operationId uint, role userModel.Role) (bool, error) {
+	members, err := specialRolesUsecase.GetGroupMembers(operationId, specialRolesModel.SpecialRole(role))
+	if err != nil {
+		return false, err
+	}
+	for _, m := range members {
+		if m.UserID == userId {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// operationIdForRoute looks up the operation a route belongs to, via its
+// program — the only link between a route and an operation.
+func operationIdForRoute(routeId uint) (uint, error) {
+	route, err := repository.GetRouteByID(routeId)
+	if err != nil {
+		return 0, err
+	}
+	program, err := repository.GetProgramByID(route.ProgramID)
+	if err != nil {
+		return 0, err
+	}
+	return program.OperationID, nil
+}
 
 // ==================== PROGRAM USE CASES ====================
 
-// CreateProgram creates a new transport program
+// CreateProgram creates a new transport program. Admin may create one for any
+// operation; anyone else must be that operation's own rostered Transport Lead
+// — the same "you only act on what you're actually assigned to" rule as
+// everywhere else in this app, now that a program is tied to one operation.
 func CreateProgram(req model.TransportProgramRequest, creator userModel.Users) (*model.TransportProgram, error) {
 	if err := req.Validate(); err != nil {
 		return nil, err
+	}
+
+	if !userUsecase.CallerHasRole(creator, userModel.ROLE_ADMIN) {
+		isLead, err := isRosteredAsRoleOnOperation(creator.ID, req.OperationID, userModel.ROLE_TRANSPORT_LEAD)
+		if err != nil {
+			return nil, err
+		}
+		if !isLead {
+			return nil, fmt.Errorf("you can only create a transport program for an operation you are the transport lead of")
+		}
 	}
 
 	program := &model.TransportProgram{
@@ -35,6 +86,7 @@ func CreateProgram(req model.TransportProgramRequest, creator userModel.Users) (
 		ProgramDate:  req.ProgramDate,
 		CreatorId:    creator.ID,
 		Status:       model.PROGRAM_STATUS_PLANNED,
+		OperationID:  req.OperationID,
 	}
 
 	if err := repository.CreateProgram(program); err != nil {
@@ -46,6 +98,60 @@ func CreateProgram(req model.TransportProgramRequest, creator userModel.Users) (
 		fmt.Sprintf("Program created: %s at %s", program.Name, program.VenueName))
 
 	return program, nil
+}
+
+// GetProgramCreatableOperations lists the operations actor may create a
+// transport program for — every active operation for Admin, or only the
+// active operations actor is rostered as Transport Lead of for anyone else.
+// This is what the Create Program screen's operation picker is built from.
+func GetProgramCreatableOperations(actor userModel.Users) ([]operationsModel.Operations, error) {
+	var ops []operationsModel.Operations
+	db := database.GetDB()
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		if err := db.Where("status = ?", operationsModel.OperationStatusActive).Find(&ops).Error; err != nil {
+			return nil, err
+		}
+		return ops, nil
+	}
+	ids, err := specialRolesUsecase.GetActiveRosterOperationIdsForRole(actor.ID, specialRolesModel.SpecialRole(userModel.ROLE_TRANSPORT_LEAD))
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return ops, nil
+	}
+	if err := db.Where("id IN ?", ids).Find(&ops).Error; err != nil {
+		return nil, err
+	}
+	return ops, nil
+}
+
+// GetEligibleCoordinators lists everyone currently rostered as
+// transport_coordinator on operationId — what a Transport Lead picks a
+// route's coordinator from.
+func GetEligibleCoordinators(operationId uint) ([]userModel.Users, error) {
+	return eligibleRosterUsers(operationId, userModel.ROLE_TRANSPORT_COORDINATOR)
+}
+
+// GetEligibleConductors lists everyone currently rostered as
+// transport_conductor on operationId — what a route's coordinator picks a
+// vehicle's conductor from.
+func GetEligibleConductors(operationId uint) ([]userModel.Users, error) {
+	return eligibleRosterUsers(operationId, userModel.ROLE_TRANSPORT_CONDUCTOR)
+}
+
+func eligibleRosterUsers(operationId uint, role userModel.Role) ([]userModel.Users, error) {
+	members, err := specialRolesUsecase.GetGroupMembers(operationId, specialRolesModel.SpecialRole(role))
+	if err != nil {
+		return nil, err
+	}
+	users := make([]userModel.Users, 0, len(members))
+	for _, m := range members {
+		if m.User != nil {
+			users = append(users, *m.User)
+		}
+	}
+	return users, nil
 }
 
 // GetProgram retrieves a program by ID
@@ -419,6 +525,21 @@ func AssignCoordinator(routeID, coordinatorID uint, assignedBy userModel.Users) 
 		return fmt.Errorf("coordinator not found")
 	}
 
+	// Verify they actually hold transport_coordinator on THIS route's
+	// operation — previously anyone could be assigned regardless of role or
+	// which operation they were rostered on.
+	program, err := repository.GetProgramByID(route.ProgramID)
+	if err != nil {
+		return err
+	}
+	isCoordinator, err := isRosteredAsRoleOnOperation(coordinatorID, program.OperationID, userModel.ROLE_TRANSPORT_COORDINATOR)
+	if err != nil {
+		return err
+	}
+	if !isCoordinator {
+		return fmt.Errorf("selected user is not rostered as transport coordinator on this route's operation")
+	}
+
 	assignment := &model.RouteCoordinator{
 		RouteID:       routeID,
 		CoordinatorID: coordinatorID,
@@ -747,7 +868,7 @@ var vehicleStatusRank = map[model.VehicleAssignmentStatus]int{
 // and left open on another.
 //
 // allowBackward lifts the forward-only restriction for a mis-tap correction.
-// It must only be set true for a Transport Lead/Admin/Gideon acting through
+// It must only be set true for a Transport Lead/Admin acting through
 // UpdateVehicleStatus or UpdateReturnVehicleStatus — never for a conductor's
 // own field report, where a "correction" indistinguishable from an accidental
 // rewind should still require going through someone with oversight.
@@ -790,7 +911,6 @@ func UpdateVehicleStatus(assignmentID uint, req model.UpdateVehicleStatusRequest
 	newStatus := model.VehicleAssignmentStatus(req.Status)
 
 	canCorrectBackward := userUsecase.CallerHasRole(updatedBy, userModel.ROLE_ADMIN) ||
-		userUsecase.CallerHasRole(updatedBy, userModel.ROLE_GIDEON) ||
 		userUsecase.CallerHasRole(updatedBy, userModel.ROLE_TRANSPORT_LEAD)
 	if err := validateStatusSequence(oldStatus, newStatus, canCorrectBackward); err != nil {
 		return err
@@ -937,7 +1057,57 @@ func EscalateAlert(id uint, user userModel.Users) error {
 	LogOperation(user.ID, "escalate_alert", "alert", id, alert.Title,
 		fmt.Sprintf("Alert escalated to lead by %s", user.UserName))
 
+	notifyTransportLeads(*alert, user)
+
 	return nil
+}
+
+// activeTransportLeadIds returns the active people who hold the transport lead
+// role, leaving out `except` (the person who escalated).
+func activeTransportLeadIds(except uint) ([]uint, error) {
+	db := database.GetDB()
+	var ids []uint
+	if err := db.Model(&userModel.UserRoles{}).
+		Joins("JOIN roles ON roles.id = user_roles.role_id").
+		Where("roles.name = ?", userModel.ROLE_TRANSPORT_LEAD).
+		Distinct().
+		Pluck("user_roles.user_id", &ids).Error; err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var active []uint
+	if err := db.Model(&userModel.Users{}).Scopes(userModel.ActiveAccounts).
+		Where("users.id IN ? AND users.id <> ?", ids, except).
+		Pluck("users.id", &active).Error; err != nil {
+		return nil, err
+	}
+	return active, nil
+}
+
+// notifyTransportLeads rings the bell of every transport lead when an alert is
+// escalated to them. The escalation itself is already saved; a failure here is
+// logged, it must not undo it.
+func notifyTransportLeads(alert model.TransportAlert, actor userModel.Users) {
+	leads, err := activeTransportLeadIds(actor.ID)
+	if err != nil {
+		log.Printf("transport alert %d: could not find the transport lead: %v", alert.ID, err)
+		return
+	}
+	if len(leads) == 0 {
+		log.Printf("transport alert %d escalated but no active transport lead exists to tell", alert.ID)
+		return
+	}
+	alertID := alert.ID
+	title := "Transport alert escalated to you"
+	body := fmt.Sprintf("%s %s escalated a %s alert (%s severity): %s",
+		actor.Firstname, actor.Lastname, strings.ReplaceAll(string(alert.Type), "_", " "), alert.Severity, alert.Title)
+	for _, id := range leads {
+		if _, err := notificationsUsecase.CreateNotification(id, notificationsModel.NotifOperationalUpdate, title, body, "transport_alert", &alertID); err != nil {
+			log.Printf("transport alert %d: notifying user %d failed: %v", alert.ID, id, err)
+		}
+	}
 }
 
 // MarkAlertInProgress records that someone has started working an alert,
@@ -1111,7 +1281,7 @@ func CheckInOut(id uint, req model.CheckInOutRequest, user userModel.Users) erro
 		// Check if user has admin role
 		hasAdmin := false
 		for _, role := range user.Roles {
-			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON) {
+			if role.Role != nil && role.Role.Name == userModel.ROLE_ADMIN {
 				hasAdmin = true
 				break
 			}
@@ -1173,7 +1343,6 @@ func CreateShiftHandover(outgoingShiftID uint, req model.CreateShiftHandoverRequ
 	// handover on it.
 	if shift.UserID != actor.ID {
 		if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) &&
-			!userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) &&
 			!userUsecase.CallerHasRole(actor, userModel.ROLE_TRANSPORT_LEAD) {
 			return nil, fmt.Errorf("you can only leave a handover on your own shift")
 		}
@@ -1202,6 +1371,8 @@ func CreateShiftHandover(outgoingShiftID uint, req model.CreateShiftHandoverRequ
 	toUserID := req.ToUserID
 	handoverID := handover.ID
 	go func() {
+		defer safego.Recover("usecase.CreateShiftHandover")
+
 		if _, err := notificationsUsecase.CreateNotification(
 			toUserID,
 			notificationsModel.NotifOperationalUpdate,
@@ -1237,7 +1408,6 @@ func AcknowledgeShiftHandover(id uint, actor userModel.Users) error {
 
 	if handover.ToUserID != actor.ID {
 		if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) &&
-			!userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) &&
 			!userUsecase.CallerHasRole(actor, userModel.ROLE_TRANSPORT_LEAD) {
 			return fmt.Errorf("only the incoming person this handover was left for can acknowledge it")
 		}
@@ -1404,7 +1574,6 @@ func UpdateReturnVehicleStatus(assignmentID uint, status string, updatedBy userM
 	}
 
 	canCorrectBackward := userUsecase.CallerHasRole(updatedBy, userModel.ROLE_ADMIN) ||
-		userUsecase.CallerHasRole(updatedBy, userModel.ROLE_GIDEON) ||
 		userUsecase.CallerHasRole(updatedBy, userModel.ROLE_TRANSPORT_LEAD)
 	if err := validateStatusSequence(model.VehicleAssignmentStatus(assignment.Status), model.VehicleAssignmentStatus(status), canCorrectBackward); err != nil {
 		return err
@@ -1624,7 +1793,7 @@ func AssignConductor(assignmentID uint, req model.AssignConductorRequest, assign
 		isLead := false
 		for _, role := range assignedBy.Roles {
 			if role.Role != nil && (role.Role.Name == userModel.ROLE_TRANSPORT_LEAD ||
-				role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON) {
+				role.Role.Name == userModel.ROLE_ADMIN) {
 				isLead = true
 				break
 			}
@@ -1639,15 +1808,19 @@ func AssignConductor(assignmentID uint, req model.AssignConductorRequest, assign
 		return fmt.Errorf("conductor not found")
 	}
 
-	hasConductorRole := false
-	for _, role := range conductor.Roles {
-		if role.Role != nil && role.Role.Name == userModel.ROLE_TRANSPORT_CONDUCTOR {
-			hasConductorRole = true
-			break
-		}
+	// Scoped to THIS vehicle assignment's route's operation — checking the
+	// role anywhere the person happened to hold it (any active operation)
+	// let a conductor from an unrelated operation be picked here.
+	operationId, err := operationIdForRoute(assignment.RouteID)
+	if err != nil {
+		return err
+	}
+	hasConductorRole, err := isRosteredAsRoleOnOperation(req.ConductorID, operationId, userModel.ROLE_TRANSPORT_CONDUCTOR)
+	if err != nil {
+		return err
 	}
 	if !hasConductorRole {
-		return fmt.Errorf("selected user does not have the transport conductor role")
+		return fmt.Errorf("selected user is not rostered as transport conductor on this route's operation")
 	}
 
 	if err := repository.AssignConductorToAssignment(assignmentID, req.ConductorID); err != nil {

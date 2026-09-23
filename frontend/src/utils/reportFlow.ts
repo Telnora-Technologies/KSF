@@ -1,0 +1,97 @@
+// Filing a report and then alerting people are two separate things: the report
+// can be saved while the alert fails. These rules keep the phone honest about it:
+//  - "sent" is said only for alerts the server accepted;
+//  - when the report is saved but an alert is not, the person is told exactly that
+//    and can retry ONLY the alert (the report is never filed twice);
+//  - one failed alert does not hide the ones that did go out.
+
+export interface PendingAlert {
+  label: string;
+  send: () => Promise<unknown>;
+}
+
+export interface FlowOutcome {
+  sent: string[];
+  failed: string[];
+  reason: string;
+}
+
+// The server's own words for why an alert was refused, without the technical prefix.
+export const alertErrorReason = (err: any): string => {
+  const raw = err?.data?.message || err?.message || (typeof err?.error === 'string' ? err.error : '') || '';
+  const cleaned = String(raw).replace(/^Broadcast failed:\s*/i, '').trim();
+  return cleaned || 'the server did not accept it';
+};
+
+export function createReportFlow() {
+  let saved = false;
+  let pending: PendingAlert[] = [];
+  const sentAll: string[] = [];
+
+  const runPending = async (): Promise<FlowOutcome> => {
+    const results = await Promise.allSettled(pending.map((a) => a.send()));
+    const failed: PendingAlert[] = [];
+    let reason = '';
+    results.forEach((r, i) => {
+      if (r.status === 'fulfilled') {
+        sentAll.push(pending[i].label);
+      } else {
+        failed.push(pending[i]);
+        if (!reason) reason = alertErrorReason(r.reason);
+      }
+    });
+    pending = failed;
+    return { sent: [...sentAll], failed: failed.map((a) => a.label), reason };
+  };
+
+  return {
+    isSaved: () => saved,
+    hasPendingAlerts: () => pending.length > 0,
+    // For alerts the server already sent together with the report.
+    markSent: (labels: string[]) => {
+      sentAll.push(...labels);
+    },
+    // Saves the report once (a failure throws and nothing is marked saved, so
+    // trying again files it for the first time), then sends its alerts.
+    // `save` returns the alerts still to send. Calling submit again after the
+    // report is saved skips the report and only re-sends alerts that failed.
+    async submit(save: () => Promise<PendingAlert[]>): Promise<FlowOutcome> {
+      if (!saved) {
+        pending = await save();
+        saved = true;
+      }
+      return runPending();
+    },
+    retryAlerts: runPending,
+  };
+}
+
+// The message for a report whose alert did not go out. Never says "sent" for it.
+export function alertFailureText(o: FlowOutcome): { title: string; message: string } {
+  const sentPart = o.sent.length > 0 ? ` Alert sent to: ${o.sent.join(', ')}.` : '';
+  return {
+    title: 'Report saved, alert NOT sent',
+    message:
+      `Your report is saved, but the alert to ${o.failed.join(', ')} was NOT sent (${o.reason}). ` +
+      `Nobody has been told about it yet.${sentPart} ` +
+      'Tap Try again to send only the alert. The report will not be filed twice.',
+  };
+}
+
+export const reportSuccessText = (sent: string[]): string =>
+  'Report filed' + (sent.length > 0 ? `. Alert sent to: ${sent.join(', ')}` : '');
+
+// How many people an emergency alert reached, from the server's answer. Alerts
+// from the field are addressed to named people, so the count is real; an Admin's
+// alert to everyone has no list, so no number is claimed.
+export const reachedText = (response: any): string => {
+  const n = response?.data?.targets?.length;
+  return typeof n === 'number' && n > 0 ? `Alert sent to ${n} ${n === 1 ? 'person' : 'people'}.` : 'Alert sent.';
+};
+
+// Who an emergency alert reaches, by the role the sender is using.
+export const emergencyReach = (role: string | null | undefined): string => {
+  if (role === 'admin') return 'everyone';
+  if (role === 'gideon') return 'the people on your operation, plus Admin, QRF and M&E';
+  return "your team, your team lead, your operation's Gideon, plus Admin, QRF and M&E";
+};

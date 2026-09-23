@@ -14,6 +14,7 @@ import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
 import { useGetBroadcastsQuery, useReportIncidentMutation } from '../../../state/features/apiSlice';
+import { reportAlreadyExplained } from '../../../utils/operationChoice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
@@ -121,7 +122,7 @@ const TrafficIncidentScreen = () => {
             Alert.alert('Success', 'Report filed');
             setMediaFiles([]);
             router.back();
-        } catch (error) { Alert.alert('Error', 'Failed to submit'); }
+        } catch (error) { if (!reportAlreadyExplained(error)) Alert.alert('Error', 'Failed to submit'); }
     };
 
   return (

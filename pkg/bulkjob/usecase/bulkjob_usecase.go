@@ -8,7 +8,24 @@ import (
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/bulkjob/model"
+	notificationsModel "github.com/ksf-service/pkg/notifications/model"
+	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 )
+
+// jobTypeLabel names a job type the way a person reads it, for the
+// finished/failed notice — falls back to the raw type for one not listed here
+// rather than showing nothing.
+var jobTypeLabel = map[string]string{
+	"user_register":    "spreadsheet import (people)",
+	"workforce_assign": "spreadsheet import (workforce)",
+}
+
+func labelFor(jobType string) string {
+	if label, ok := jobTypeLabel[jobType]; ok {
+		return label
+	}
+	return jobType
+}
 
 // resultsRetention is how long a finished job (and the per-row results it
 // holds — for user imports that includes one-time temp passwords) is kept.
@@ -38,7 +55,10 @@ func UpdateProgress(jobId uint, processed int) {
 }
 
 // CompleteJob marks the job done and stores the per-row results (whatever
-// shape the caller's result slice/map is) as JSON for GetJob to return.
+// shape the caller's result slice/map is) as JSON for GetJob to return, and
+// tells the Admin who started it — a background import used to finish with
+// nothing telling them so, only the results screen if they happened to go
+// back and check it.
 func CompleteJob(jobId uint, successCount, failedCount int, results interface{}) {
 	resultsJSON, _ := json.Marshal(results)
 	database.GetDB().Model(&model.BulkImportJob{}).Where("id = ?", jobId).
@@ -49,16 +69,37 @@ func CompleteJob(jobId uint, successCount, failedCount int, results interface{})
 			"failed_count":  failedCount,
 			"results_json":  string(resultsJSON),
 		})
+	notifyJobDone(jobId, fmt.Sprintf("%d done, %d failed", successCount, failedCount))
 }
 
 // FailJob is for failures that stop the whole import (e.g. the worker
-// panicked) rather than a single row failing.
+// panicked) rather than a single row failing. Also tells the Admin who
+// started it, same as CompleteJob.
 func FailJob(jobId uint, errMsg string) {
 	database.GetDB().Model(&model.BulkImportJob{}).Where("id = ?", jobId).
 		Updates(map[string]interface{}{
 			"status": model.StatusFailed,
 			"error":  errMsg,
 		})
+	notifyJobDone(jobId, "failed: "+errMsg)
+}
+
+// notifyJobDone looks the job back up for its type and who started it — those
+// weren't passed to CompleteJob/FailJob, and re-reading a row that was just
+// updated is cheaper than changing every call site's signature for it — and
+// notifies that one person, not every Admin: they're the one who is waiting
+// on it, and everyone else has no reason to be told about it.
+func notifyJobDone(jobId uint, outcome string) {
+	var job model.BulkImportJob
+	if err := database.GetDB().First(&job, jobId).Error; err != nil {
+		log.Printf("bulk import job %d: could not look it up to notify %v", jobId, err)
+		return
+	}
+	title := "Import finished: " + labelFor(job.JobType)
+	body := fmt.Sprintf("Your %s (%d rows): %s", labelFor(job.JobType), job.Total, outcome)
+	if _, err := notificationsUsecase.CreateNotification(job.CreatedBy, notificationsModel.NotifOperationalUpdate, title, body, "bulk_import_job", &jobId); err != nil {
+		log.Printf("bulk import job %d: notification failed: %v", jobId, err)
+	}
 }
 
 // RecoverJob is deferred by every background worker: a panic in the import
@@ -78,6 +119,78 @@ func GetJob(jobId uint, jobType string, requesterId uint) (model.BulkImportJob, 
 	var job model.BulkImportJob
 	err := database.GetDB().Where("id = ? AND job_type = ? AND created_by = ?", jobId, jobType, requesterId).First(&job).Error
 	return job, err
+}
+
+// tempPasswordKey is the per-row field of a user-import result that holds the
+// one-time password.
+const tempPasswordKey = "temp_password"
+
+// unclaimedPasswordLifetime is how long a finished import may keep its temp
+// passwords if the Admin's phone never came back to read them.
+const unclaimedPasswordLifetime = 1 * time.Hour
+
+// StripTempPasswords removes every "temp_password" from a stored results list.
+// It reports whether anything was removed; text that is not a list of objects
+// is returned unchanged.
+func StripTempPasswords(resultsJSON string) (string, bool) {
+	if resultsJSON == "" {
+		return resultsJSON, false
+	}
+	var rows []map[string]interface{}
+	if err := json.Unmarshal([]byte(resultsJSON), &rows); err != nil {
+		return resultsJSON, false
+	}
+	changed := false
+	for _, row := range rows {
+		if _, ok := row[tempPasswordKey]; ok {
+			delete(row, tempPasswordKey)
+			changed = true
+		}
+	}
+	if !changed {
+		return resultsJSON, false
+	}
+	cleaned, err := json.Marshal(rows)
+	if err != nil {
+		return resultsJSON, false
+	}
+	return string(cleaned), true
+}
+
+// ScrubTempPasswords erases the temp passwords stored for one finished job.
+// Call it right after the results have been handed to the Admin: the passwords
+// are shown once, and never sit in the database afterwards.
+func ScrubTempPasswords(jobId uint) {
+	db := database.GetDB()
+	var job model.BulkImportJob
+	if err := db.Where("id = ?", jobId).First(&job).Error; err != nil {
+		return
+	}
+	if cleaned, changed := StripTempPasswords(job.ResultsJSON); changed {
+		db.Model(&model.BulkImportJob{}).Where("id = ?", jobId).UpdateColumn("results_json", cleaned)
+	}
+}
+
+// ScrubUnclaimedTempPasswords erases the temp passwords of imports that
+// finished more than an hour ago and were never read back. Returns how many
+// jobs were cleaned.
+func ScrubUnclaimedTempPasswords() int {
+	db := database.GetDB()
+	var jobs []model.BulkImportJob
+	if err := db.Where("status <> ? AND updated_at < ? AND results_json LIKE ?",
+		model.StatusProcessing, time.Now().Add(-unclaimedPasswordLifetime), "%"+tempPasswordKey+"%").
+		Find(&jobs).Error; err != nil {
+		log.Println("bulk import: could not look for unclaimed temp passwords:", err)
+		return 0
+	}
+	cleaned := 0
+	for _, job := range jobs {
+		if text, changed := StripTempPasswords(job.ResultsJSON); changed {
+			db.Model(&model.BulkImportJob{}).Where("id = ?", job.ID).UpdateColumn("results_json", text)
+			cleaned++
+		}
+	}
+	return cleaned
 }
 
 // ToResponse shapes a job for the API — Results is only populated once the

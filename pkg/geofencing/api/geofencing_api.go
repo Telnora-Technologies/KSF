@@ -18,53 +18,21 @@ func NewGeofencingAPI(usecase usecase.GeofencingUsecase) *GeofencingAPI {
 	return &GeofencingAPI{usecase: usecase}
 }
 
-// InitRoutes initializes geofencing routes. Previously the whole subrouter
-// used plain AuthMiddleware — "are you logged in" — for every route,
-// including zone create/update/delete (whose own handler comment says
-// "Admin only" but nothing enforced it) and every read of someone else's
-// location/alert data. Any of the 10 roles could create, edit, or delete
-// any zone, and read anyone's location history.
+// InitRoutes registers NO routes on purpose. Geofencing (zones on a map, and
+// alerts when someone enters or leaves one) was removed from APK 1 — the phone
+// never calls any of these 15 routes — yet they were still live on the server,
+// and one of them (POST /geofencing/check-alerts) took the person's id from the
+// REQUEST body, so any signed-in user could raise a zone alert about ANY user
+// with any coordinates; others let Admin/Gideon/M&E read anyone's zone alerts
+// and see who is inside a zone. The tables, model, repository and use case are
+// kept dormant so geofencing can return later, designed so a person can only
+// ever report their OWN location.
+//
+// (The routes that used to be here: /check, /check-alerts, /zones (+/{id},
+// /active, /{id}/users, /{id}/statuses), /alerts/geofence/{id},
+// /alerts/user/{id}, /alerts/unacknowledged, /alerts/{id}/acknowledge.)
 func (api *GeofencingAPI) InitRoutes(router *mux.Router) {
-	geofencingRouter := router.PathPrefix("/api/v1/geofencing").Subrouter()
-
-	// Self-service: reporting your own current location and having it
-	// evaluated against zones. Legitimately open to any authenticated user
-	// — this isn't reading or changing anyone else's data.
-	selfRoute := geofencingRouter.PathPrefix("").Subrouter()
-	selfRoute.Use(req.AuthMiddleware)
-	selfRoute.HandleFunc("/check", api.CheckUserLocation).Methods("POST")
-	selfRoute.HandleFunc("/check-alerts", api.CheckAndTriggerAlerts).Methods("POST")
-
-	// Zone management: create/update/delete a zone, and acknowledging an
-	// alert (a real security action, not a read). Admin/Gideon own zone
-	// management outright, matching how they're treated everywhere else in
-	// the app; Quick Response can also acknowledge, since they're the
-	// org-wide field responders to whatever a zone alert reports.
-	writeRoute := geofencingRouter.PathPrefix("").Subrouter()
-	writeRoute.Use(req.AuthMiddlewareAdminOrGideon)
-	writeRoute.HandleFunc("/zones", api.CreateGeofence).Methods("POST")
-	writeRoute.HandleFunc("/zones/{id:[0-9]+}", api.UpdateGeofence).Methods("PUT")
-	writeRoute.HandleFunc("/zones/{id:[0-9]+}", api.DeleteGeofence).Methods("DELETE")
-
-	ackRoute := geofencingRouter.PathPrefix("").Subrouter()
-	ackRoute.Use(req.AuthMiddlewareAdminOrGideonOrQRF)
-	ackRoute.HandleFunc("/alerts/{id:[0-9]+}/acknowledge", api.AcknowledgeAlert).Methods("PUT")
-
-	// Reads: zone details, who's in a zone, and anyone's location/alert
-	// history. Scoped to the oversight tier (Admin/Gideon/Monitoring) —
-	// this closes the "any of the 10 roles" gap immediately. Finer,
-	// per-field-role read scoping (e.g. Access Control only seeing
-	// entry-point zones) is a follow-up business decision, not yet built.
-	readRoute := geofencingRouter.PathPrefix("").Subrouter()
-	readRoute.Use(req.AuthMiddlewareAdminOrGideonOrMonitoring)
-	readRoute.HandleFunc("/zones", api.GetAllGeofences).Methods("GET")
-	readRoute.HandleFunc("/zones/active", api.GetActiveGeofences).Methods("GET")
-	readRoute.HandleFunc("/zones/{id:[0-9]+}", api.GetGeofenceByID).Methods("GET")
-	readRoute.HandleFunc("/alerts/geofence/{id:[0-9]+}", api.GetAlertsByGeofence).Methods("GET")
-	readRoute.HandleFunc("/alerts/user/{id:[0-9]+}", api.GetAlertsByUser).Methods("GET")
-	readRoute.HandleFunc("/alerts/unacknowledged", api.GetUnacknowledgedAlerts).Methods("GET")
-	readRoute.HandleFunc("/zones/{id:[0-9]+}/users", api.GetUsersInGeofence).Methods("GET")
-	readRoute.HandleFunc("/zones/{id:[0-9]+}/statuses", api.GetUserStatusesByGeofence).Methods("GET")
+	_ = router
 }
 
 // CreateGeofence creates a new geofence zone (Admin only)

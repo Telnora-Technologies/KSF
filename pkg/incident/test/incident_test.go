@@ -101,10 +101,10 @@ func TestAcceptIncident_AlreadyAssigned_Denied(t *testing.T) {
 }
 
 // TestAcceptIncident_AdminBypassesEscalationRequirement preserves the
-// existing intended behavior: Admin/Gideon may assign any unassigned
-// incident to themselves regardless of escalation status, consistent with
-// their unconditional override in authorizeCloseIncident/
-// authorizeQRFAssignee elsewhere in this package.
+// existing intended behavior: Admin may assign any unassigned incident to
+// themselves regardless of escalation status, consistent with their
+// unconditional override in authorizeCloseIncident/authorizeQRFAssignee
+// elsewhere in this package.
 func TestAcceptIncident_AdminBypassesEscalationRequirement(t *testing.T) {
 	db := setupIncidentTestDB(t)
 	inc := createTestIncident(t, db, false, 0)
@@ -113,12 +113,42 @@ func TestAcceptIncident_AdminBypassesEscalationRequirement(t *testing.T) {
 	accepted, err := usecase.AcceptIncident(uint(inc.ID), admin)
 	require.NoError(t, err)
 	assert.Equal(t, uint(1), accepted.AssignedTo)
+}
 
-	db2 := setupIncidentTestDB(t)
-	inc2 := createTestIncident(t, db2, false, 0)
+// TestAcceptIncident_GideonOnlyOnOwnOperation: a Gideon is operation-only.
+// They may claim an unassigned incident that belongs to an ACTIVE operation
+// they command, and nothing else - not an unlinked incident, not another
+// operation's incident (even one already escalated to QRF), and nothing at
+// all when they command no active operation.
+func TestAcceptIncident_GideonOnlyOnOwnOperation(t *testing.T) {
+	db := setupIncidentTestDB(t)
 	gideon := actorWithRole(2, userModel.ROLE_GIDEON)
 
-	accepted2, err := usecase.AcceptIncident(uint(inc2.ID), gideon)
+	own := &operationsModel.Operations{Name: "Own", Venue: "V", EventDate: "2099-01-01", Status: operationsModel.OperationStatusActive, GideonId: 2}
+	require.NoError(t, db.Create(own).Error)
+	otherOp := &operationsModel.Operations{Name: "Other", Venue: "V", EventDate: "2099-01-01", Status: operationsModel.OperationStatusActive, GideonId: 3}
+	require.NoError(t, db.Create(otherOp).Error)
+
+	inOwn := createTestIncident(t, db, false, 0)
+	inOwn.OperationId = &own.ID
+	require.NoError(t, db.Save(inOwn).Error)
+
+	inOther := createTestIncident(t, db, true, 0) // escalated to QRF, but another operation's
+	inOther.OperationId = &otherOp.ID
+	require.NoError(t, db.Save(inOther).Error)
+
+	unlinked := createTestIncident(t, db, true, 0)
+
+	_, err := usecase.AcceptIncident(uint(inOther.ID), gideon)
+	require.Error(t, err, "another operation's incident must be refused")
+	_, err = usecase.AcceptIncident(uint(unlinked.ID), gideon)
+	require.Error(t, err, "an unlinked incident must be refused")
+
+	accepted, err := usecase.AcceptIncident(uint(inOwn.ID), gideon)
 	require.NoError(t, err)
-	assert.Equal(t, uint(2), accepted2.AssignedTo)
+	assert.Equal(t, uint(2), accepted.AssignedTo)
+
+	noOp := actorWithRole(9, userModel.ROLE_GIDEON)
+	_, err = usecase.AcceptIncident(uint(inOther.ID), noOp)
+	require.Error(t, err, "a Gideon commanding no active operation must be refused")
 }

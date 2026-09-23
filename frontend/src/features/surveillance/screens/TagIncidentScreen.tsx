@@ -1,4 +1,4 @@
-import React, { useState , useMemo} from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { 
   View, 
   Text, 
@@ -14,6 +14,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { useReportIncidentMutation, useCreateBroadcastMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
+import { reportAlreadyExplained } from '../../../utils/operationChoice';
+import { alertFailureText, createReportFlow, type FlowOutcome } from '../../../utils/reportFlow';
 import { router } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
@@ -145,6 +147,28 @@ const TagIncidentScreen = () => {
       3: [{ role_name: 'quick_response' }, { role_name: 'admin' }],
   };
 
+  // The report is filed once; trying again after a failed alert sends only the
+  // alert (see utils/reportFlow.ts).
+  const flow = useRef(createReportFlow()).current;
+  const alertRoleNames: Record<string, string> = { gideon: 'Gideon', admin: 'Admin', quick_response: 'QRF' };
+  const showAlertFailure = (o: FlowOutcome) => {
+      const { title, message } = alertFailureText(o);
+      Alert.alert(title, message, [
+          {
+              text: 'Try again',
+              onPress: async () => {
+                  const again = await flow.retryAlerts();
+                  if (again.failed.length > 0) {
+                      showAlertFailure(again);
+                  } else {
+                      Alert.alert('Alert sent', `The alert reached: ${again.sent.join(', ')}.`, [{ text: 'OK', onPress: () => router.back() }]);
+                  }
+              },
+          },
+          { text: 'Close', style: 'cancel', onPress: () => router.back() },
+      ]);
+  };
+
   const handleSubmit = async () => {
       if (!description.trim()) {
           Alert.alert('Error', 'Please enter a description');
@@ -164,38 +188,46 @@ const TagIncidentScreen = () => {
       const levelInfo = escalationLevels.find(l => l.id === escalationLevel);
 
       try {
-          await reportIncident({
-              payload: {
-                  title: selectedIncidentType,
-                  report_type: 'surveillance',
-                  type: selectedIncidentType,
-                  description: description,
-                  severity,
-                  incident_location: {
-                      address: location,
-                      region: 'External Observation',
+          const outcome = await flow.submit(async () => {
+              await reportIncident({
+                  payload: {
+                      title: selectedIncidentType,
+                      report_type: 'surveillance',
+                      type: selectedIncidentType,
+                      description: description,
+                      severity,
+                      incident_location: {
+                          address: location,
+                          region: 'External Observation',
+                      },
+                      media_urls: mediaFiles.join(','),
+                      notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`,
                   },
-                  media_urls: mediaFiles.join(','),
-                  notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`,
-              },
-          }).unwrap();
-
-          if (targets.length > 0) {
-              await createBroadcast({
-                  title: `Surveillance: ${selectedIncidentType}`,
-                  type: severity === 'critical' ? 'emergency' : 'text',
-                  message: `A surveillance report (${selectedIncidentType}, ${severity} severity) was logged at ${location}: ${description}`,
-                  targets,
               }).unwrap();
-          }
 
+              if (targets.length === 0) return [];
+              return [{
+                  label: targets.map(t => alertRoleNames[t.role_name || ''] || t.role_name).join(', '),
+                  send: () => createBroadcast({
+                      title: `Surveillance: ${selectedIncidentType}`,
+                      type: severity === 'critical' ? 'emergency' : 'text',
+                      message: `A surveillance report (${selectedIncidentType}, ${severity} severity) was logged at ${location}: ${description}`,
+                      targets,
+                  }).unwrap(),
+              }];
+          });
+
+          if (outcome.failed.length > 0) {
+              showAlertFailure(outcome);
+              return;
+          }
           Alert.alert('Success', `Incident reported successfully${levelInfo ? ` — ${levelInfo.subtitle}` : ''}`, [
               { text: 'OK', onPress: () => {
                   router.back();
               }}
           ]);
       } catch (error) {
-          Alert.alert('Error', 'Failed to report incident. Please try again.');
+          if (!reportAlreadyExplained(error)) Alert.alert('Error', 'Failed to report incident. Please try again.');
       }
   };
 

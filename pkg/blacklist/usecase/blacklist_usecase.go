@@ -1,17 +1,34 @@
 package usecase
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/blacklist/model"
 	incidentModel "github.com/ksf-service/pkg/incident/model"
+	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
-func AddToBlacklist(req model.CreateBlacklistRequest, creatorId uint) (model.BlacklistEntry, error) {
+// auditBlacklist files a blacklist action under the person who did it. The
+// entry is about an outsider (a name in the record book), so it only names an
+// app user as the target when the entry is linked to one. Only name, type and
+// threat level go in the line — never the evidence, notes or ID numbers.
+func auditBlacklist(actor userModel.Users, entry model.BlacklistEntry, action, doing string) {
+	var target uint
+	if entry.UserId != nil {
+		target = *entry.UserId
+	}
+	userrepo.UpdateAuditLogAbout(actor, target, action,
+		fmt.Sprintf("%s %s %q (%s, threat level %s)", actor.AuditName(), doing, entry.Name, entry.BlacklistType, entry.ThreatLevel))
+}
+
+func AddToBlacklist(req model.CreateBlacklistRequest, actor userModel.Users) (model.BlacklistEntry, error) {
+	creatorId := actor.ID
 	if err := req.Validate(); err != nil {
 		return model.BlacklistEntry{}, err
 	}
@@ -41,10 +58,11 @@ func AddToBlacklist(req model.CreateBlacklistRequest, creatorId uint) (model.Bla
 	if err := db.Save(&entry).Error; err != nil {
 		return model.BlacklistEntry{}, exception.HandleDBError(err)
 	}
+	auditBlacklist(actor, entry, "blacklist_add", "added to the blacklist:")
 	return entry, nil
 }
 
-func UpdateBlacklistEntry(id uint, req model.CreateBlacklistRequest) (model.BlacklistEntry, error) {
+func UpdateBlacklistEntry(id uint, req model.CreateBlacklistRequest, actor userModel.Users) (model.BlacklistEntry, error) {
 	db := database.GetDB()
 	var entry model.BlacklistEntry
 	if err := db.First(&entry, id).Error; err != nil {
@@ -94,36 +112,76 @@ func UpdateBlacklistEntry(id uint, req model.CreateBlacklistRequest) (model.Blac
 	if err := db.Save(&entry).Error; err != nil {
 		return model.BlacklistEntry{}, exception.HandleDBError(err)
 	}
+	auditBlacklist(actor, entry, "blacklist_edit", "edited the blacklist entry:")
 	return entry, nil
 }
 
-func GetBlacklistIncidentHistory(id uint) ([]incidentModel.Incident, error) {
+// CanManageBlacklist reports whether user may add, edit or remove blacklist
+// entries: only Admin and Monitoring/M&E. EVERY role may read the blacklist (it
+// is the organisation's record book of outsiders barred from entry, and it
+// guides everyone who uses the app), but only these two manage it.
+func CanManageBlacklist(user userModel.Users) bool {
+	for _, ur := range user.Roles {
+		if ur.Role != nil && (ur.Role.Name == userModel.ROLE_ADMIN || ur.Role.Name == userModel.ROLE_MONITORING) {
+			return true
+		}
+	}
+	return false
+}
+
+// blacklistHistoryFilter says which report column identifies this entry's
+// person. ok is false for an entry that is not linked to anyone (a name-only
+// record): there is nothing to search for, so its history is EMPTY. Before,
+// such an entry got no filter at all and returned every report in the system.
+func blacklistHistoryFilter(entry model.BlacklistEntry) (column string, id uint, ok bool) {
+	if entry.UserId != nil {
+		return "suspect_id", *entry.UserId, true
+	}
+	if entry.OtherUserId != nil {
+		return "other_suspect_id", *entry.OtherUserId, true
+	}
+	return "", 0, false
+}
+
+func GetBlacklistIncidentHistory(id uint, viewer userModel.Users) ([]incidentModel.Incident, error) {
 	db := database.GetDB()
 	var entry model.BlacklistEntry
 	if err := db.First(&entry, id).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
 
-	var incidents []incidentModel.Incident
-	query := db.Model(&incidentModel.Incident{}).Preload(clause.Associations)
-
-	if entry.UserId != nil {
-		query = query.Where("suspect_id = ?", *entry.UserId)
-	} else if entry.OtherUserId != nil {
-		query = query.Where("other_suspect_id = ?", *entry.OtherUserId)
+	column, personID, linked := blacklistHistoryFilter(entry)
+	if !linked {
+		return []incidentModel.Incident{}, nil
 	}
 
-	if err := query.Find(&incidents).Error; err != nil {
+	var incidents []incidentModel.Incident
+	if err := db.Model(&incidentModel.Incident{}).Preload(clause.Associations).
+		Where(column+" = ?", personID).Find(&incidents).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
 
+	// The reports were written by staff: everyone except Admin and M&E sees who
+	// wrote or reviewed them by name only.
+	if !CanManageBlacklist(viewer) {
+		for i := range incidents {
+			incidents[i].Creator = incidents[i].Creator.NameOnly()
+			incidents[i].ReviewedBy = incidents[i].ReviewedBy.NameOnly()
+		}
+	}
 	return incidents, nil
 }
 
-func RemoveFromBlacklist(id uint) error {
+func RemoveFromBlacklist(id uint, actor userModel.Users) error {
 	db := database.GetDB()
+	// Read the entry first so the audit line can name who was removed.
+	var entry model.BlacklistEntry
+	found := db.First(&entry, id).Error == nil
 	if err := db.Delete(&model.BlacklistEntry{}, id).Error; err != nil {
 		return exception.HandleDBError(err)
+	}
+	if found {
+		auditBlacklist(actor, entry, "blacklist_remove", "removed from the blacklist:")
 	}
 	return nil
 }
@@ -219,11 +277,28 @@ func FindActiveBlacklistEntryByNameOrContact(name string, contact string) (*mode
 	return &entry, nil
 }
 
-func ListBlacklist() ([]model.BlacklistEntry, error) {
+// ListBlacklist returns every entry. Every role may read the list, but the
+// staff member who created an entry, and any linked app user, are shown as a
+// NAME ONLY to everyone except Admin and M&E (no phone, email, photo, rank).
+// The blacklisted outsider's own record (OtherUser) is the point of the list and
+// is shown in full.
+func ListBlacklist(viewer userModel.Users) ([]model.BlacklistEntry, error) {
 	db := database.GetDB()
 	var entries []model.BlacklistEntry
 	if err := db.Preload(clause.Associations).Order("created_at DESC").Find(&entries).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
+	if !CanManageBlacklist(viewer) {
+		redactBlacklistPeople(entries)
+	}
 	return entries, nil
+}
+
+// redactBlacklistPeople shrinks the staff records on each entry (its creator and
+// any linked app user) to id and name.
+func redactBlacklistPeople(entries []model.BlacklistEntry) {
+	for i := range entries {
+		entries[i].Creator = entries[i].Creator.NameOnly()
+		entries[i].User = entries[i].User.NameOnly()
+	}
 }

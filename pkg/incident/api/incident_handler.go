@@ -2,14 +2,20 @@ package api
 
 // IncidentHandler handles HTTP requests
 import (
+	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ksf-service/pkg/incident/model"
 	"github.com/ksf-service/pkg/incident/usecase"
 	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
+	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	req "github.com/ksf-service/utils/http"
 )
 
@@ -39,6 +45,9 @@ type ReassignIncidentRequest struct {
 func CreateIncident(w http.ResponseWriter, r *http.Request) {
 	incident := model.Incident{}
 	req.GetRequestBody(r, &incident)
+	// Keep only what a reporter may choose; the id, status, creator and the
+	// response/review fields are the server's to set (see NewReportFromRequest).
+	incident = usecase.NewReportFromRequest(incident)
 	user := req.GetLoggedInUser(r)
 	err := incident.Validate()
 	if err != nil {
@@ -66,6 +75,17 @@ func CreateIncident(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.SendSuccessResponse(w, true, inc, "Incident reported", 201)
+}
+
+// GetMyActiveOperations lists the active operations the caller can file a
+// report against, so the app can ask which one when there is more than one.
+func GetMyActiveOperations(w http.ResponseWriter, r *http.Request) {
+	ops, err := usecase.GetMyActiveOperations(req.GetLoggedInUser(r))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, ops, "Operations retrieved", http.StatusOK)
 }
 
 func GetUserIncidents(w http.ResponseWriter, r *http.Request) {
@@ -110,7 +130,13 @@ func UpdateIncidentStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	err = usecase.UpdateIncidentStatus(uint(intID), incident.Status, req.GetLoggedInUser(r))
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		// "Not allowed" is a 403 (the phone shows its message); a bad status or
+		// unknown report stays a 400.
+		status := http.StatusBadRequest
+		if errors.Is(err, userUsecase.ErrForbidden) {
+			status = http.StatusForbidden
+		}
+		req.SendSuccessResponse(w, false, nil, err.Error(), status)
 		return
 	}
 	req.SendSuccessResponse(w, true, nil, "Incident status updated", 200)
@@ -340,7 +366,7 @@ func EscalateIncidentToQRF(w http.ResponseWriter, r *http.Request) {
 
 // GetQRFEscalationQueue returns unclaimed incidents escalated to QRF
 func GetQRFEscalationQueue(w http.ResponseWriter, r *http.Request) {
-	incidents, err := usecase.GetQRFEscalationQueue()
+	incidents, err := usecase.GetQRFEscalationQueue(req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -377,7 +403,7 @@ func ReassignIncident(w http.ResponseWriter, r *http.Request) {
 // 4 non-QRF field-response roles a Gideon can now reassign into.
 func GetRoleEscalationQueue(w http.ResponseWriter, r *http.Request) {
 	role, _ := req.GetRequestParams(r, "role")
-	incidents, err := usecase.GetRoleEscalationQueue(role)
+	incidents, err := usecase.GetRoleEscalationQueue(role, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -420,7 +446,33 @@ func GetAllIncidentsForExport(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	// An export copies every report out of the system: record who did it and
+	// with which filters. Only counts and filters are logged, not the reports.
+	actor := req.GetLoggedInUser(r)
+	userrepo.UpdateAuditLogAbout(actor, 0, "incident_export", exportAuditText(actor, len(incidents), status, severity, query.Get("from"), query.Get("to")))
 	req.SendSuccessResponse(w, true, incidents, "Incidents retrieved", http.StatusOK)
+}
+
+// exportAuditText is the audit sentence for an incident export.
+func exportAuditText(actor userModel.Users, count int, status, severity, from, to string) string {
+	var filters []string
+	if status != "" {
+		filters = append(filters, "status "+status)
+	}
+	if severity != "" {
+		filters = append(filters, "severity "+severity)
+	}
+	if from != "" {
+		filters = append(filters, "from "+from)
+	}
+	if to != "" {
+		filters = append(filters, "to "+to)
+	}
+	text := fmt.Sprintf("%s exported %d incident report(s)", actor.AuditName(), count)
+	if len(filters) > 0 {
+		text += " (" + strings.Join(filters, ", ") + ")"
+	}
+	return text
 }
 
 // LeadershipGroupMember is one member of a team-lead's group, for display.

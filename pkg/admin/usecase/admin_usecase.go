@@ -11,6 +11,8 @@ import (
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
+	"github.com/ksf-service/utils/safego"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -62,7 +64,8 @@ func GetAllUsers(user userModel.Users) ([]userModel.Users, error) {
 		users[i].AttachSubUnit()
 		users[i].AttachUnit()
 	}
-	userrepo.UpdateAuditLog(user, "view", "viewed all users")
+	// Opening the list is not written to the audit log: it used to add a row on every
+	// open, which buried the real actions and inflated the dashboard's activity count.
 	return users, nil
 }
 
@@ -132,6 +135,8 @@ func CreateOtherUser(otherUser userModel.OtherUsers, user userModel.Users) (pers
 		// the caller reading/returning the same struct concurrently.
 		otherUserID := otherUser.ID
 		go func() {
+			defer safego.Recover("usecase.CreateOtherUser")
+
 			data, contentType, err := misc.ParseBase64Image(photo)
 			if err != nil {
 				log.Println("Error parsing base64 image:", err)
@@ -219,10 +224,29 @@ func AdminUploadUsersFromCSV(file multipart.File, user userModel.Users) ([]userM
 	return otherUsers, nil
 }
 
+// withPeople loads who did each entry and who it was done to, INCLUDING accounts
+// that have since been deleted (an entry about a deleted account must still name
+// them).
+func withPeople(db *gorm.DB) *gorm.DB {
+	unscoped := func(tx *gorm.DB) *gorm.DB { return tx.Unscoped() }
+	return db.Preload("User", unscoped).Preload("TargetUser", unscoped)
+}
+// realActivity keeps out the old "someone opened a list" rows. Older versions of the
+// server wrote one on every list open; they are hidden here (not deleted) so the
+// log and the dashboard's activity count show only things that were done.
+func realActivity(db *gorm.DB) *gorm.DB {
+	return db.Where("action <> ? AND details NOT LIKE ? AND details NOT LIKE ?",
+		"view", "user viewed all broadcast messages%", "gideon viewed operation details:%")
+}
+
+// AdminGetAuditLogsForUser returns what a person did AND what was done to them,
+// newest first, each entry with the actor and (when there is one) the person it
+// concerned.
 func AdminGetAuditLogsForUser(userID uint) ([]userModel.Audit, error) {
 	var audits []userModel.Audit
 	db := database.GetDB()
-	db.Where("user_id = ?", userID).Order("created_at DESC").Find(&audits)
+	realActivity(db.Where("user_id = ? OR target_user_id = ?", userID, userID)).
+		Scopes(withPeople).Order("created_at DESC").Find(&audits)
 	return audits, nil
 }
 
@@ -237,7 +261,7 @@ func AdminGetAllAuditLogs(page, limit int, action string) ([]userModel.Audit, in
 	if page <= 0 {
 		page = 1
 	}
-	query := db.Model(&userModel.Audit{})
+	query := realActivity(db.Model(&userModel.Audit{}))
 	if action != "" {
 		query = query.Where("action = ?", action)
 	}
@@ -246,7 +270,7 @@ func AdminGetAllAuditLogs(page, limit int, action string) ([]userModel.Audit, in
 		return nil, 0, exception.HandleDBError(err)
 	}
 	var audits []userModel.Audit
-	if err := query.Preload("User").Order("created_at DESC").
+	if err := query.Scopes(withPeople).Order("created_at DESC").
 		Limit(limit).Offset((page - 1) * limit).Find(&audits).Error; err != nil {
 		return nil, 0, exception.HandleDBError(err)
 	}
@@ -274,10 +298,10 @@ func GetAnalytics() (Analytics, error) {
 	if err := db.Model(&userModel.OtherUsers{}).Count(&totalOther).Error; err != nil {
 		return Analytics{}, err
 	}
-	if err := db.Model(&userModel.Audit{}).Count(&totalAudits).Error; err != nil {
+	if err := realActivity(db.Model(&userModel.Audit{})).Count(&totalAudits).Error; err != nil {
 		return Analytics{}, err
 	}
-	if err := db.Model(&userModel.Audit{}).Where("created_at >= NOW() - INTERVAL 7 DAY").Count(&audits7).Error; err != nil {
+	if err := realActivity(db.Model(&userModel.Audit{})).Where("created_at >= NOW() - INTERVAL 7 DAY").Count(&audits7).Error; err != nil {
 		return Analytics{}, err
 	}
 

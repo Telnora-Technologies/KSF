@@ -9,6 +9,7 @@ import ParkingMapScreen from '../../src/features/traffic_unit/screens/ParkingMap
 import PlaceholderScreen from '../../src/features/shared/placeholder/PlaceholderScreen';
 import CrowdControlMapScreen from '../../src/features/crowd_control/screens/CrowdControlMapScreen';
 import QRFMapScreen from '@/src/features/qrf/screens/MapScreen';
+import CentralMapScreen from '../../src/features/qrf/screens/CentralMapScreen';
 
 export default function MapScreen() {
   // const { user } = useSelector((state: RootState) => state.auth);
@@ -30,6 +31,8 @@ export default function MapScreen() {
         return <CrowdControlMapScreen />;
     case 'quick_response':
       return <QRFMapScreen />;
+    case 'admin':
+      return <CentralMapScreen />;
     default:
       return <PlaceholderScreen />;
   }

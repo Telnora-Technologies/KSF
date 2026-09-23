@@ -6,6 +6,7 @@ import (
 
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/dbmigrate"
 )
 
 type BlacklistEntry struct {
@@ -65,5 +66,5 @@ func (r CreateBlacklistRequest) Validate() error {
 }
 
 func Init() {
-	database.GetDB().AutoMigrate(&BlacklistEntry{})
+	dbmigrate.Check(database.GetDB().AutoMigrate(&BlacklistEntry{}))
 }

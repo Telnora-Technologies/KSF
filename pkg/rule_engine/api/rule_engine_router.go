@@ -7,8 +7,9 @@ import (
 
 func Router(router *mux.Router) {
 	baseRoute := router.PathPrefix("/api/v1/rules").Subrouter()
-	// M&E and higher roles can manage rules
-	baseRoute.Use(req.AuthMiddlewareAdminOrGideonOrMonitoring)
+	// Admin and M&E manage rules. Gideon is an operation-only role and has no
+	// access to system-wide rule configuration.
+	baseRoute.Use(req.AuthMiddlewareAdminOrMonitoring)
 
 	baseRoute.HandleFunc("/triggers", CreateTrigger).Methods("POST")
 	baseRoute.HandleFunc("/triggers", ListTriggers).Methods("GET")
