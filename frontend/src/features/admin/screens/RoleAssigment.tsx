@@ -101,7 +101,12 @@ const RoleAssignment: React.FC = () => {
   };
 
   const renderUser = ({ item }: { item: User }) => (
-    <TouchableOpacity style={styles.userItem} onPress={() => openModal(item)}>
+    <TouchableOpacity
+      style={styles.userItem}
+      onPress={() => openModal(item)}
+      accessibilityLabel={`Manage roles for ${item.name}`}
+      accessibilityRole="button"
+    >
       <Text style={styles.userName}>{item.name}</Text>
       <Text style={styles.userRoles}>Roles:</Text>
       <View style={styles.roleCardsContainer}>
@@ -167,6 +172,9 @@ const RoleAssignment: React.FC = () => {
                     userRoles.includes(role.id) && styles.roleItemSelected
                   ]}
                   onPress={() => toggleRole(role.id)}
+                  accessibilityLabel={`Toggle ${formatRoleName(role.name)} role`}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: userRoles.includes(role.id) }}
                 >
                   <Text style={styles.roleName}>{formatRoleName(role.name)}</Text>
                   <View style={[
@@ -181,10 +189,20 @@ const RoleAssignment: React.FC = () => {
               ))}
             </ScrollView>
             <View style={styles.modalButtons}>
-              <TouchableOpacity style={[styles.button, styles.saveButton]} onPress={performSave}>
+              <TouchableOpacity
+                style={[styles.button, styles.saveButton]}
+                onPress={performSave}
+                accessibilityLabel="Save role changes"
+                accessibilityRole="button"
+              >
                 <Text style={styles.buttonText}>Save</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.button, styles.cancelButton]} onPress={closeModal}>
+              <TouchableOpacity
+                style={[styles.button, styles.cancelButton]}
+                onPress={closeModal}
+                accessibilityLabel="Cancel"
+                accessibilityRole="button"
+              >
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </TouchableOpacity>
             </View>

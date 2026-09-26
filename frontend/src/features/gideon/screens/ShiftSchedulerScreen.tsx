@@ -167,6 +167,13 @@ const ShiftSchedulerScreen = () => {
                     <TouchableOpacity
                         style={styles.reassignBtn}
                         onPress={() => handleReassign(item)}
+                        accessibilityLabel={`Reassign shift for ${item.assigned_personnel
+                            ? `${item.assigned_personnel.firstname} ${item.assigned_personnel.lastname}`
+                            : item.assigned_to
+                            ? `${item.assigned_to.firstname} ${item.assigned_to.lastname}`
+                            : 'unassigned node'}`}
+                        accessibilityRole="button"
+                        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                     >
                         <Ionicons name="person-add-outline" size={18} color={theme.colors.primary} />
                     </TouchableOpacity>
@@ -176,7 +183,12 @@ const ShiftSchedulerScreen = () => {
     )
 
     const renderUserItem = ({ item }: { item: User }) => (
-        <TouchableOpacity style={styles.userCard} onPress={() => confirmReassign(item)}>
+        <TouchableOpacity
+            style={styles.userCard}
+            onPress={() => confirmReassign(item)}
+            accessibilityLabel={`Reassign shift to ${item.name}`}
+            accessibilityRole="button"
+        >
             <Image source={{ uri: item.avatar }} style={styles.userAvatar} />
             <View style={styles.userInfo}>
                 <Text style={styles.userName}>{item.name}</Text>
@@ -207,10 +219,12 @@ const ShiftSchedulerScreen = () => {
 
             <View style={styles.tabContainer}>
                 {(['current', 'upcoming', 'availability'] as const).map((tab) => (
-                    <TouchableOpacity 
+                    <TouchableOpacity
                         key={tab}
                         style={[styles.tab, activeTab === tab && styles.activeTab]}
                         onPress={() => setActiveTab(tab)}
+                        accessibilityLabel={`${tab.charAt(0).toUpperCase() + tab.slice(1)} tab`}
+                        accessibilityRole="button"
                     >
                         <Text style={[styles.tabText, activeTab === tab && styles.activeTabText]}>
                             {tab.charAt(0).toUpperCase() + tab.slice(1)}
@@ -237,6 +251,8 @@ const ShiftSchedulerScreen = () => {
                             <TouchableOpacity
                                 style={styles.createBtn}
                                 onPress={() => router.push('/(app)/createShift')}
+                                accessibilityLabel="Schedule new shift"
+                                accessibilityRole="button"
                             >
                                 <Ionicons name="add-circle" size={20} color={theme.colors.white} />
                                 <Text style={styles.createBtnText}>Schedule New Shift</Text>
@@ -276,7 +292,12 @@ const ShiftSchedulerScreen = () => {
                     <View style={[styles.modalContent, { backgroundColor: theme.colors.card }]}>
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>Reassign Shift</Text>
-                            <TouchableOpacity onPress={() => setShowUserModal(false)}>
+                            <TouchableOpacity
+                                onPress={() => setShowUserModal(false)}
+                                accessibilityLabel="Close reassign shift dialog"
+                                accessibilityRole="button"
+                                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                            >
                                 <Ionicons name="close" size={24} color={theme.colors.text} />
                             </TouchableOpacity>
                         </View>

@@ -92,19 +92,34 @@ const AddOperationScreen = () => {
         <TextInput style={styles.input} value={venue} onChangeText={setVenue} placeholder="e.g. Convention Center" placeholderTextColor={theme.colors.textSecondary} />
 
         <Text style={styles.label}>Deployment Date</Text>
-        <TouchableOpacity style={styles.input} onPress={() => setShowDatePicker(true)}>
+        <TouchableOpacity
+          style={styles.input}
+          onPress={() => setShowDatePicker(true)}
+          accessibilityLabel={eventDate ? `Deployment date, ${eventDate.toDateString()}` : 'Select deployment date'}
+          accessibilityRole="button"
+        >
             <Text style={{ color: eventDate ? theme.colors.text : theme.colors.textSecondary }}>{eventDate ? eventDate.toDateString() : 'Select Force Date'}</Text>
             <Ionicons name="calendar" size={18} color={theme.colors.textSecondary} style={styles.inputIcon} />
         </TouchableOpacity>
 
         <Text style={styles.label}>Start Time</Text>
-        <TouchableOpacity style={styles.input} onPress={() => setShowStartTimePicker(true)}>
+        <TouchableOpacity
+          style={styles.input}
+          onPress={() => setShowStartTimePicker(true)}
+          accessibilityLabel={startTime ? `Start time, ${dateToTimeOfDayString(startTime)}` : 'Select start time'}
+          accessibilityRole="button"
+        >
             <Text style={{ color: startTime ? theme.colors.text : theme.colors.textSecondary }}>{startTime ? dateToTimeOfDayString(startTime) : 'Select Start Time'}</Text>
             <Ionicons name="time" size={18} color={theme.colors.textSecondary} style={styles.inputIcon} />
         </TouchableOpacity>
 
         <Text style={styles.label}>End Time</Text>
-        <TouchableOpacity style={styles.input} onPress={() => setShowEndTimePicker(true)}>
+        <TouchableOpacity
+          style={styles.input}
+          onPress={() => setShowEndTimePicker(true)}
+          accessibilityLabel={endTime ? `End time, ${dateToTimeOfDayString(endTime)}` : 'Select end time'}
+          accessibilityRole="button"
+        >
             <Text style={{ color: endTime ? theme.colors.text : theme.colors.textSecondary }}>{endTime ? dateToTimeOfDayString(endTime) : 'Select End Time'}</Text>
             <Ionicons name="time" size={18} color={theme.colors.textSecondary} style={styles.inputIcon} />
         </TouchableOpacity>
@@ -121,7 +136,12 @@ const AddOperationScreen = () => {
         {isMultiDay && (
           <>
             <Text style={styles.label}>End Date</Text>
-            <TouchableOpacity style={styles.input} onPress={() => setShowEndDatePicker(true)}>
+            <TouchableOpacity
+              style={styles.input}
+              onPress={() => setShowEndDatePicker(true)}
+              accessibilityLabel={endDate ? `End date, ${endDate.toDateString()}` : 'Select end date'}
+              accessibilityRole="button"
+            >
                 <Text style={{ color: endDate ? theme.colors.text : theme.colors.textSecondary }}>{endDate ? endDate.toDateString() : 'Select End Date'}</Text>
                 <Ionicons name="calendar" size={18} color={theme.colors.textSecondary} style={styles.inputIcon} />
             </TouchableOpacity>
@@ -130,7 +150,13 @@ const AddOperationScreen = () => {
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
-          <TouchableOpacity style={[styles.submitBtn, isCreating && { opacity: 0.6 }]} onPress={handleAddOperation} disabled={isCreating}>
+          <TouchableOpacity
+            style={[styles.submitBtn, isCreating && { opacity: 0.6 }]}
+            onPress={handleAddOperation}
+            disabled={isCreating}
+            accessibilityLabel="Activate operation"
+            accessibilityRole="button"
+          >
               {isCreating ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="flash" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>ACTIVATE OPERATION</Text></>}
           </TouchableOpacity>
       </View>

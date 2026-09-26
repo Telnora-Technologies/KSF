@@ -129,7 +129,13 @@ export default function PinSetupScreen() {
       <View style={styles.header}>
         {/* Skip only exists for first-time setup; it can never switch off a PIN that exists. */}
         {existing === 'no' && (
-          <TouchableOpacity onPress={handleSkip} style={styles.skipButton} activeOpacity={0.7}>
+          <TouchableOpacity
+            onPress={handleSkip}
+            style={styles.skipButton}
+            activeOpacity={0.7}
+            accessibilityLabel="Skip Setup"
+            accessibilityRole="button"
+          >
             <Text style={styles.skipText}>Skip Setup</Text>
           </TouchableOpacity>
         )}
@@ -177,6 +183,8 @@ export default function PinSetupScreen() {
                 style={styles.numberButton}
                 onPress={() => handleNumberPress(number.toString())}
                 activeOpacity={0.6}
+                accessibilityLabel={`Number ${number}`}
+                accessibilityRole="button"
               >
                 <Text style={styles.numberText}>{number}</Text>
               </TouchableOpacity>
@@ -186,17 +194,31 @@ export default function PinSetupScreen() {
               style={styles.numberButton}
               onPress={() => handleNumberPress('0')}
               activeOpacity={0.6}
+              accessibilityLabel="Number 0"
+              accessibilityRole="button"
             >
               <Text style={styles.numberText}>0</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.deleteButton} onPress={handleDelete} activeOpacity={0.6}>
+            <TouchableOpacity
+              style={styles.deleteButton}
+              onPress={handleDelete}
+              activeOpacity={0.6}
+              accessibilityLabel="Delete last digit"
+              accessibilityRole="button"
+            >
               <Ionicons name="backspace-outline" size={isSmallScreen ? 24 : 28} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
 
           <View style={styles.footer}>
             {currentPin.length === PIN_LENGTH && (
-              <TouchableOpacity style={styles.continueButton} onPress={handleContinue} activeOpacity={0.8}>
+              <TouchableOpacity
+                style={styles.continueButton}
+                onPress={handleContinue}
+                activeOpacity={0.8}
+                accessibilityLabel={step === 'create' ? 'Continue' : 'Confirm & Finish'}
+                accessibilityRole="button"
+              >
                 <Text style={styles.continueButtonText}>
                   {step === 'create' ? 'Continue' : 'Confirm & Finish'}
                 </Text>

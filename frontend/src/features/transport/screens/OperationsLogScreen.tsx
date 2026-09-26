@@ -83,6 +83,8 @@ const OperationsLogScreen = () => {
             key={tab}
             style={[styles.tabButton, activeTab === tab && styles.tabButtonActive]}
             onPress={() => setActiveTab(tab)}
+            accessibilityLabel={`${tab.replace('_', ' ')} tab`}
+            accessibilityRole="button"
           >
             <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{tab.toUpperCase()}</Text>
           </TouchableOpacity>
@@ -126,13 +128,28 @@ const OperationsLogScreen = () => {
       </View>
 
       <View style={styles.bottomActionRow}>
-        <TouchableOpacity style={styles.bottomButton} onPress={() => router.push('/(app)/chat')}>
+        <TouchableOpacity
+          style={styles.bottomButton}
+          onPress={() => router.push('/(app)/chat')}
+          accessibilityLabel="Message dispatcher"
+          accessibilityRole="button"
+        >
           <Text style={styles.bottomButtonText}>Message Dispatcher</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.bottomButton, styles.bottomPrimary]} onPress={() => router.push('/(app)/broadcast')}>
+        <TouchableOpacity
+          style={[styles.bottomButton, styles.bottomPrimary]}
+          onPress={() => router.push('/(app)/broadcast')}
+          accessibilityLabel="Broadcast instruction"
+          accessibilityRole="button"
+        >
           <Text style={styles.bottomButtonText}>Broadcast Instruction</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.bottomButton, styles.bottomDanger]} onPress={() => router.push('/(app)/transportAlertsTasks')}>
+        <TouchableOpacity
+          style={[styles.bottomButton, styles.bottomDanger]}
+          onPress={() => router.push('/(app)/transportAlertsTasks')}
+          accessibilityLabel="Alerts"
+          accessibilityRole="button"
+        >
           <Text style={styles.bottomButtonText}>Alerts</Text>
         </TouchableOpacity>
       </View>

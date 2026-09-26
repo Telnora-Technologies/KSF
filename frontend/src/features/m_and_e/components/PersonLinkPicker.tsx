@@ -97,6 +97,9 @@ const PersonLinkPicker: React.FC<Props> = ({ theme, value, onChange }) => {
             key={mode}
             style={[styles.topButton, topMode === mode && styles.topButtonActive]}
             onPress={() => selectTopMode(mode)}
+            accessibilityLabel={mode === 'none' ? 'Not linked' : mode === 'staff' ? 'App user (staff)' : 'Outsider'}
+            accessibilityRole="button"
+            accessibilityState={{ selected: topMode === mode }}
           >
             <Text style={[styles.topButtonText, topMode === mode && styles.topButtonTextActive]}>
               {mode === 'none' ? 'Not linked' : mode === 'staff' ? 'App user (staff)' : 'Outsider'}
@@ -133,7 +136,13 @@ const PersonLinkPicker: React.FC<Props> = ({ theme, value, onChange }) => {
                 (staffResults?.users || []).map((u) => {
                   const label = u.name || `${u.firstname || ''} ${u.lastname || ''}`.trim() || `User #${u.id}`;
                   return (
-                    <TouchableOpacity key={u.id} style={styles.resultRow} onPress={() => selectStaff(Number(u.id), label)}>
+                    <TouchableOpacity
+                      key={u.id}
+                      style={styles.resultRow}
+                      onPress={() => selectStaff(Number(u.id), label)}
+                      accessibilityLabel={`Select ${label}`}
+                      accessibilityRole="button"
+                    >
                       <Text style={styles.resultRowText} numberOfLines={1}>{label}</Text>
                     </TouchableOpacity>
                   );
@@ -150,12 +159,18 @@ const PersonLinkPicker: React.FC<Props> = ({ theme, value, onChange }) => {
             <TouchableOpacity
               style={[styles.subTabButton, outsiderTab === 'search' && styles.subTabButtonActive]}
               onPress={() => setOutsiderTab('search')}
+              accessibilityLabel="Search existing"
+              accessibilityRole="button"
+              accessibilityState={{ selected: outsiderTab === 'search' }}
             >
               <Text style={[styles.subTabText, outsiderTab === 'search' && styles.subTabTextActive]}>Search existing</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.subTabButton, outsiderTab === 'new' && styles.subTabButtonActive]}
               onPress={() => { setOutsiderTab('new'); syncNewOutsider({}); }}
+              accessibilityLabel="New person"
+              accessibilityRole="button"
+              accessibilityState={{ selected: outsiderTab === 'new' }}
             >
               <Text style={[styles.subTabText, outsiderTab === 'new' && styles.subTabTextActive]}>New person</Text>
             </TouchableOpacity>
@@ -180,7 +195,13 @@ const PersonLinkPicker: React.FC<Props> = ({ theme, value, onChange }) => {
                     <Text style={styles.emptyResultsText}>No matching person found &mdash; use &quot;New person&quot; instead</Text>
                   ) : (
                     (outsiderResults?.users || []).map((o) => (
-                      <TouchableOpacity key={o.id} style={styles.resultRow} onPress={() => selectExistingOutsider(Number(o.id), o.name)}>
+                      <TouchableOpacity
+                        key={o.id}
+                        style={styles.resultRow}
+                        onPress={() => selectExistingOutsider(Number(o.id), o.name)}
+                        accessibilityLabel={`Select ${o.name}`}
+                        accessibilityRole="button"
+                      >
                         <Text style={styles.resultRowText} numberOfLines={1}>{o.name}</Text>
                         {!!o.contact && <Text style={styles.resultRowSubText} numberOfLines={1}>{o.contact}</Text>}
                       </TouchableOpacity>

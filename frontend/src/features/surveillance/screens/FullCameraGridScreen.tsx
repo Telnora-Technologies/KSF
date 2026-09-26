@@ -55,19 +55,40 @@ const CameraFeedCard = ({ camera, styles, theme }: { camera: any, styles: any, t
 // --- THIS IS THE CORRECTED BOTTOM NAVIGATION BAR ---
 const BottomNavBar = ({ onAlertQRF, isAlerting, styles, theme }: { onAlertQRF: () => void; isAlerting: boolean; styles: any; theme: AppTheme }) => (
     <View style={styles.bottomNav}>
-        <TouchableOpacity style={styles.navItem} onPress={() => router.push('/(app)/reports')}>
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => router.push('/(app)/reports')}
+          accessibilityLabel="Capture"
+          accessibilityRole="button"
+        >
             <Ionicons name="camera-outline" size={24} color={theme.colors.info} />
             <Text style={[styles.navText, {color: theme.colors.info}]}>Capture</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem} onPress={() => router.push('/(app)/reports')}>
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => router.push('/(app)/reports')}
+          accessibilityLabel="Tag"
+          accessibilityRole="button"
+        >
             <Ionicons name="bookmark-outline" size={24} color={theme.colors.textSecondary} />
             <Text style={styles.navText}>Tag</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem} onPress={() => router.push('/(app)/reports')}>
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => router.push('/(app)/reports')}
+          accessibilityLabel="Record"
+          accessibilityRole="button"
+        >
             <Ionicons name="disc-outline" size={24} color={theme.colors.textSecondary} />
             <Text style={styles.navText}>Record</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem} onPress={onAlertQRF} disabled={isAlerting}>
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={onAlertQRF}
+          disabled={isAlerting}
+          accessibilityLabel={isAlerting ? 'Sending QRF alert' : 'Alert QRF'}
+          accessibilityRole="button"
+        >
             <Ionicons name="alert-circle-outline" size={24} color={theme.colors.error} />
             <Text style={[styles.navText, { color: theme.colors.error }]}>{isAlerting ? 'Sending...' : 'Alert QRF'}</Text>
         </TouchableOpacity>

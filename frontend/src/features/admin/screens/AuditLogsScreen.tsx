@@ -120,6 +120,8 @@ const AuditLogsScreen = () => {
                         <TouchableOpacity
                             style={[styles.userCard, selectedUserId === null && styles.userCardSelected]}
                             onPress={() => setSelectedUserId(null)}
+                            accessibilityLabel="Show all activity"
+                            accessibilityRole="button"
                         >
                             <View style={styles.allActivityIcon}>
                                 <Ionicons name="globe-outline" size={22} color={theme.colors.primary} />
@@ -131,6 +133,8 @@ const AuditLogsScreen = () => {
                         <TouchableOpacity
                             style={[styles.userCard, selectedUserId === parseInt(item.id, 10) && styles.userCardSelected]}
                             onPress={() => setSelectedUserId(parseInt(item.id, 10))}
+                            accessibilityLabel={`Show activity for ${item.name}`}
+                            accessibilityRole="button"
                         >
                             <Image source={{ uri: item.avatar }} style={styles.userAvatar} />
                             <Text style={styles.userName} numberOfLines={1}>{item.name}</Text>
@@ -160,6 +164,8 @@ const AuditLogsScreen = () => {
                         style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
                         onPress={() => setPage(p => Math.max(1, p - 1))}
                         disabled={page <= 1}
+                        accessibilityLabel="Previous page"
+                        accessibilityRole="button"
                     >
                         <Ionicons name="chevron-back" size={18} color={page <= 1 ? theme.colors.textSecondary : theme.colors.primary} />
                         <Text style={[styles.pageBtnText, page <= 1 && { color: theme.colors.textSecondary }]}>Previous</Text>
@@ -169,6 +175,8 @@ const AuditLogsScreen = () => {
                         style={[styles.pageBtn, page >= totalPages && styles.pageBtnDisabled]}
                         onPress={() => setPage(p => Math.min(totalPages, p + 1))}
                         disabled={page >= totalPages}
+                        accessibilityLabel="Next page"
+                        accessibilityRole="button"
                     >
                         <Text style={[styles.pageBtnText, page >= totalPages && { color: theme.colors.textSecondary }]}>Next</Text>
                         <Ionicons name="chevron-forward" size={18} color={page >= totalPages ? theme.colors.textSecondary : theme.colors.primary} />

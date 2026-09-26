@@ -49,7 +49,13 @@ const CameraMapScreen = () => {
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+            accessibilityLabel="Go back"
+            accessibilityRole="button"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
             <Ionicons name="chevron-back" size={24} color={theme.colors.white} />
           </TouchableOpacity>
           <View>
@@ -58,10 +64,20 @@ const CameraMapScreen = () => {
           </View>
         </View>
         <View style={styles.headerIcons}>
-            <TouchableOpacity style={styles.headerIconButton}>
+            <TouchableOpacity
+                style={styles.headerIconButton}
+                accessibilityLabel="Search cameras"
+                accessibilityRole="button"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
                 <Ionicons name="search" size={18} color={theme.colors.white} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.headerIconButton}>
+            <TouchableOpacity
+                style={styles.headerIconButton}
+                accessibilityLabel="Filter cameras"
+                accessibilityRole="button"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
                 <Ionicons name="filter" size={18} color={theme.colors.white} />
             </TouchableOpacity>
         </View>
@@ -110,7 +126,11 @@ const CameraMapScreen = () => {
         <View style={styles.statusSection}>
           <View style={styles.statusHeader}>
             <Text style={styles.statusTitle}>Camera Status</Text>
-            <TouchableOpacity style={styles.refreshButton}>
+            <TouchableOpacity
+              style={styles.refreshButton}
+              accessibilityLabel="Refresh camera status"
+              accessibilityRole="button"
+            >
               <Text style={styles.refreshButtonText}>Refresh</Text>
             </TouchableOpacity>
           </View>

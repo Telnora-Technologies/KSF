@@ -123,11 +123,21 @@ const QRFDashboardScreen = () => {
       </View>
 
       <View style={styles.emergencyRow}>
-        <TouchableOpacity style={styles.sosButton} onPress={() => router.push('/(app)/emergencyPush')}>
+        <TouchableOpacity
+          style={styles.sosButton}
+          onPress={() => router.push('/(app)/emergencyPush')}
+          accessibilityLabel="SOS, send emergency alert"
+          accessibilityRole="button"
+        >
           <Ionicons name="alert-circle" size={24} color={theme.colors.white} />
           <Text style={styles.buttonText}>SOS</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.backupButton} onPress={() => router.push('/(app)/emergencyPush')}>
+        <TouchableOpacity
+          style={styles.backupButton}
+          onPress={() => router.push('/(app)/emergencyPush')}
+          accessibilityLabel="Request backup"
+          accessibilityRole="button"
+        >
           <Ionicons name="people" size={24} color={theme.colors.white} />
           <Text style={styles.buttonText}>BACKUP</Text>
         </TouchableOpacity>
@@ -162,6 +172,8 @@ const QRFDashboardScreen = () => {
                 style={styles.acceptBtn}
                 onPress={() => handleAccept(inc.id)}
                 disabled={isAccepting}
+                accessibilityLabel={`Accept incident ${inc.type}`}
+                accessibilityRole="button"
               >
                 <Text style={styles.acceptBtnText}>ACCEPT</Text>
               </TouchableOpacity>
@@ -185,6 +197,8 @@ const QRFDashboardScreen = () => {
               key={inc.id}
               style={styles.incidentCard}
               onPress={() => handleIncidentPress(inc)}
+              accessibilityLabel={`View incident ${inc.type}, ${inc.status}`}
+              accessibilityRole="button"
             >
               <View style={[styles.severityIndicator, { backgroundColor: getSeverityColor(inc.severity) }]} />
               <View style={styles.incidentInfo}>

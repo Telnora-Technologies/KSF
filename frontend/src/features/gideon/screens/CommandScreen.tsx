@@ -174,7 +174,12 @@ const GideonCommandScreen = () => {
                 <View style={styles.liveDot} />
                 <Text style={styles.liveText}>LIVE SYNC ACTIVE</Text>
             </View>
-            <TouchableOpacity onPress={() => router.push('/(app)/tracking')}>
+            <TouchableOpacity
+              onPress={() => router.push('/(app)/tracking')}
+              accessibilityLabel="View full map"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
                 <Text style={styles.mapLink}>FULL MAP</Text>
             </TouchableOpacity>
           </View>
@@ -185,7 +190,13 @@ const GideonCommandScreen = () => {
         {isLoadingIncidents ? <ActivityIndicator color={theme.colors.primary} /> :
          activeIncidents.length > 0 ?
          activeIncidents.map((inc, index) => (
-           <TouchableOpacity key={index} style={styles.incidentCard} onPress={() => router.push('/(app)/incidentHistory')}>
+           <TouchableOpacity
+             key={index}
+             style={styles.incidentCard}
+             onPress={() => router.push('/(app)/incidentHistory')}
+             accessibilityLabel={`View details for incident: ${inc.title}`}
+             accessibilityRole="button"
+           >
              <View style={styles.incidentContent}>
                 <Text style={styles.incidentTitle}>{inc.title}</Text>
                 <Text style={styles.incidentDetails}>{inc.details}</Text>
@@ -206,14 +217,25 @@ const GideonCommandScreen = () => {
                <Text style={styles.memberName}>{member.name}</Text>
                <Text style={styles.memberRole}>{member.role}</Text>
              </View>
-             <TouchableOpacity style={styles.contactButton} onPress={() => router.push({ pathname: '/(app)/chat', params: { startUserId: member.id } })}>
+             <TouchableOpacity
+               style={styles.contactButton}
+               onPress={() => router.push({ pathname: '/(app)/chat', params: { startUserId: member.id } })}
+               accessibilityLabel={`Message ${member.name}`}
+               accessibilityRole="button"
+               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+             >
                 <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme.colors.primary} />
              </TouchableOpacity>
            </View>
          ))
         }
         {teamMembers.length > 5 && (
-            <TouchableOpacity style={styles.seeAllButton} onPress={() => router.push('/(app)/team')}>
+            <TouchableOpacity
+              style={styles.seeAllButton}
+              onPress={() => router.push('/(app)/team')}
+              accessibilityLabel={`See all ${teamMembers.length} members`}
+              accessibilityRole="button"
+            >
                 <Text style={styles.seeAllText}>See All {teamMembers.length} Members</Text>
             </TouchableOpacity>
         )}

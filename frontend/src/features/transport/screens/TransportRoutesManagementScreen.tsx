@@ -112,13 +112,28 @@ const TransportRoutesManagementScreen = () => {
                 {Math.abs(routes[0].capacity_gap)} seats short{alerts.length ? ` | ${alerts.length} alert${alerts.length > 1 ? 's' : ''}` : ''}
               </Text>
               <View style={styles.actionRow}>
-                <TouchableOpacity style={styles.followButton} onPress={() => router.push('/(app)/chat')}>
+                <TouchableOpacity
+                  style={styles.followButton}
+                  onPress={() => router.push('/(app)/chat')}
+                  accessibilityLabel="Follow Up"
+                  accessibilityRole="button"
+                >
                   <Text style={styles.followButtonText}>Follow Up</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.messageButton} onPress={() => router.push('/(app)/chat')}>
+                <TouchableOpacity
+                  style={styles.messageButton}
+                  onPress={() => router.push('/(app)/chat')}
+                  accessibilityLabel="Message Dispatcher"
+                  accessibilityRole="button"
+                >
                   <Text style={styles.messageButtonText}>Message Dispatcher</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.broadcastButton} onPress={() => router.push('/(app)/broadcast')}>
+                <TouchableOpacity
+                  style={styles.broadcastButton}
+                  onPress={() => router.push('/(app)/broadcast')}
+                  accessibilityLabel="Broadcast"
+                  accessibilityRole="button"
+                >
                   <Text style={styles.broadcastButtonText}>Broadcast</Text>
                 </TouchableOpacity>
               </View>
@@ -179,6 +194,8 @@ const TransportRoutesManagementScreen = () => {
                       params: { routeId: String(route.id) },
                     })
                   }
+                  accessibilityLabel={`View routes for ${route.name}`}
+                  accessibilityRole="button"
                 >
                   <Text style={styles.viewRoutesButtonText}>View Routes</Text>
                 </TouchableOpacity>
@@ -189,10 +206,20 @@ const TransportRoutesManagementScreen = () => {
       </View>
 
       <View style={styles.bottomActions}>
-        <TouchableOpacity style={styles.bottomButton} onPress={() => router.push('/(app)/chat')}>
+        <TouchableOpacity
+          style={styles.bottomButton}
+          onPress={() => router.push('/(app)/chat')}
+          accessibilityLabel="Message Dispatcher"
+          accessibilityRole="button"
+        >
           <Text style={styles.bottomButtonText}>Message Dispatcher</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.bottomButton, styles.bottomButtonPrimary]} onPress={() => router.push('/(app)/broadcast')}>
+        <TouchableOpacity
+          style={[styles.bottomButton, styles.bottomButtonPrimary]}
+          onPress={() => router.push('/(app)/broadcast')}
+          accessibilityLabel="Broadcast to Routes"
+          accessibilityRole="button"
+        >
           <Text style={styles.bottomButtonText}>Broadcast to Routes</Text>
         </TouchableOpacity>
       </View>

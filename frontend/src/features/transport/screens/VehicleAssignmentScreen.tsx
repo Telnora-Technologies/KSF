@@ -191,6 +191,8 @@ const VehicleAssignmentScreen = () => {
         <TouchableOpacity
           style={[styles.tabButton, activeTab === 'available' && styles.activeTabButton]}
           onPress={() => setActiveTab('available')}
+          accessibilityLabel="Show large vehicles, 20 or more seats"
+          accessibilityRole="button"
         >
           <Text style={[styles.tabButtonText, activeTab === 'available' && styles.activeTabButtonText]}>
             LARGE (20+ SEATS)
@@ -199,6 +201,8 @@ const VehicleAssignmentScreen = () => {
         <TouchableOpacity
           style={[styles.tabButton, activeTab === 'limited' && styles.activeTabButton]}
           onPress={() => setActiveTab('limited')}
+          accessibilityLabel="Show small vehicles, under 20 seats"
+          accessibilityRole="button"
         >
           <Text style={[styles.tabButtonText, activeTab === 'limited' && styles.activeTabButtonText]}>
             SMALL (UNDER 20)
@@ -240,12 +244,19 @@ const VehicleAssignmentScreen = () => {
                     style={[styles.assignButton, isAssigned && styles.assignedButton]}
                     disabled={isAssigned || isAssigning}
                     onPress={() => handleAssignVehicle(vehicle.id)}
+                    accessibilityLabel={isAssigned ? `${vehicle.plate_number} already assigned` : `Assign vehicle ${vehicle.plate_number}`}
+                    accessibilityRole="button"
                   >
                     <Text style={[styles.assignButtonText, isAssigned && styles.assignedButtonText]}>
                       {isAssigned ? 'Assigned' : 'ASSIGN'}
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.callButton} onPress={() => handleCallDriver(vehicle)}>
+                  <TouchableOpacity
+                    style={styles.callButton}
+                    onPress={() => handleCallDriver(vehicle)}
+                    accessibilityLabel={`Driver info for ${vehicle.driver_name || vehicle.plate_number}`}
+                    accessibilityRole="button"
+                  >
                     <Ionicons name="call-outline" size={14} color={theme.colors.textSecondary} />
                     <Text style={styles.callButtonText}>DRIVER INFO</Text>
                   </TouchableOpacity>
@@ -260,7 +271,13 @@ const VehicleAssignmentScreen = () => {
         )}
       </View>
 
-      <TouchableOpacity style={styles.helpButton} onPress={handleRequestHelp} disabled={isRequestingHelp}>
+      <TouchableOpacity
+        style={styles.helpButton}
+        onPress={handleRequestHelp}
+        disabled={isRequestingHelp}
+        accessibilityLabel={isRequestingHelp ? 'Sending dispatch help request' : 'Request Dispatch Help'}
+        accessibilityRole="button"
+      >
         <View style={styles.helpLeft}>
           <Ionicons name="warning" size={16} color={theme.colors.error} />
           <Text style={styles.helpText}>{isRequestingHelp ? 'Sending…' : 'Request Dispatch Help'}</Text>

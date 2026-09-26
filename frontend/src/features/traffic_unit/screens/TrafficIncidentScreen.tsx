@@ -154,7 +154,13 @@ const TrafficIncidentScreen = () => {
       <DashboardSection title="Incident Type" containerStyle={{ marginTop: -20 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.typeScroll} keyboardShouldPersistTaps="handled">
             {['Traffic', 'Medical', 'Security', 'Accident', 'Fire'].map(t => (
-                <TouchableOpacity key={t} style={[styles.typeChip, incidentType === t && styles.chipActive]} onPress={() => setIncidentType(t)}>
+                <TouchableOpacity
+                    key={t}
+                    style={[styles.typeChip, incidentType === t && styles.chipActive]}
+                    onPress={() => setIncidentType(t)}
+                    accessibilityLabel={`Select incident type: ${t}`}
+                    accessibilityRole="button"
+                >
                     <Text style={[styles.chipText, incidentType === t && styles.chipTextActive]}>{t.toUpperCase()}</Text>
                 </TouchableOpacity>
             ))}
@@ -163,9 +169,14 @@ const TrafficIncidentScreen = () => {
 
       <DashboardSection title="Evidence Capture">
         <View style={styles.captureGrid}>
-            <TouchableOpacity style={styles.captureBtn} onPress={capturePhoto}><Ionicons name="camera" size={24} color={theme.colors.info} /><Text style={styles.captureText}>Photo</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.captureBtn} onPress={captureVideo}><Ionicons name="videocam" size={24} color="#8B5CF6" /><Text style={styles.captureText}>Video</Text></TouchableOpacity>{/* #8B5CF6 (violet) has no matching theme token and isn't a status color - left as a deliberate decorative accent */}
-            <TouchableOpacity style={[styles.captureBtn, recording && { borderColor: theme.colors.error }]} onPress={recording ? stopRecording : startRecording}>
+            <TouchableOpacity style={styles.captureBtn} onPress={capturePhoto} accessibilityLabel="Take photo" accessibilityRole="button"><Ionicons name="camera" size={24} color={theme.colors.info} /><Text style={styles.captureText}>Photo</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.captureBtn} onPress={captureVideo} accessibilityLabel="Record video" accessibilityRole="button"><Ionicons name="videocam" size={24} color="#8B5CF6" /><Text style={styles.captureText}>Video</Text></TouchableOpacity>{/* #8B5CF6 (violet) has no matching theme token and isn't a status color - left as a deliberate decorative accent */}
+            <TouchableOpacity
+                style={[styles.captureBtn, recording && { borderColor: theme.colors.error }]}
+                onPress={recording ? stopRecording : startRecording}
+                accessibilityLabel={recording ? "Stop audio recording" : "Start audio recording"}
+                accessibilityRole="button"
+            >
                 <Ionicons name={recording ? "stop-circle" : "mic"} size={24} color={recording ? theme.colors.error : theme.colors.success} />
                 <Text style={styles.captureText}>{recording ? "Stop" : "Audio"}</Text>
             </TouchableOpacity>
@@ -189,7 +200,13 @@ const TrafficIncidentScreen = () => {
         <Text style={styles.label}>Severity Level</Text>
         <View style={styles.prioRow}>
             {['minor', 'moderate', 'critical'].map(s => (
-                <TouchableOpacity key={s} style={[styles.prioBtn, severity === s && { backgroundColor: s === 'critical' ? theme.colors.error : s === 'moderate' ? theme.colors.warning : theme.colors.success }]} onPress={() => setSeverity(s)}>
+                <TouchableOpacity
+                    key={s}
+                    style={[styles.prioBtn, severity === s && { backgroundColor: s === 'critical' ? theme.colors.error : s === 'moderate' ? theme.colors.warning : theme.colors.success }]}
+                    onPress={() => setSeverity(s)}
+                    accessibilityLabel={`Set severity: ${s}`}
+                    accessibilityRole="button"
+                >
                     <Text style={[styles.prioText, severity === s && { color: theme.colors.white }]}>{s.toUpperCase()}</Text>
                 </TouchableOpacity>
             ))}
@@ -206,7 +223,13 @@ const TrafficIncidentScreen = () => {
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
-          <TouchableOpacity style={[styles.submitBtn, isCreating && { opacity: 0.6 }]} onPress={handleSubmitReport} disabled={isCreating}>
+          <TouchableOpacity
+              style={[styles.submitBtn, isCreating && { opacity: 0.6 }]}
+              onPress={handleSubmitReport}
+              disabled={isCreating}
+              accessibilityLabel="Proceed to command"
+              accessibilityRole="button"
+          >
               {isCreating ? <ActivityIndicator color={theme.colors.white} /> : <><Ionicons name="send" size={20} color={theme.colors.white} /><Text style={styles.submitBtnText}>PROCEED TO COMMAND</Text></>}
           </TouchableOpacity>
       </View>

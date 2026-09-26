@@ -160,14 +160,17 @@ const LoginScreen = () => {
                     secureTextEntry={!showPassword}
                     autoCapitalize="none"
                   />
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => setShowPassword(!showPassword)}
                     style={styles.inputIcon}
+                    accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+                    accessibilityRole="button"
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   >
-                    <Ionicons 
-                      name={showPassword ? "eye-outline" : "eye-off-outline"} 
-                      size={20} 
-                      color={theme.colors.textSecondary} 
+                    <Ionicons
+                      name={showPassword ? "eye-outline" : "eye-off-outline"}
+                      size={20}
+                      color={theme.colors.textSecondary}
                     />
                   </TouchableOpacity>
                 </View>
@@ -175,7 +178,13 @@ const LoginScreen = () => {
 
               {/* Remember Me & Forgot Password */}
               <View style={styles.optionsRow}>
-                <TouchableOpacity style={styles.rememberMeContainer} onPress={() => setRememberMe(!rememberMe)}>
+                <TouchableOpacity
+                  style={styles.rememberMeContainer}
+                  onPress={() => setRememberMe(!rememberMe)}
+                  accessibilityLabel="Remember me"
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: rememberMe }}
+                >
                   <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
                     {rememberMe && <Ionicons name="checkmark" size={14} color={theme.colors.white} />}
                   </View>
@@ -188,6 +197,8 @@ const LoginScreen = () => {
                     title: 'Forgot Your Password?',
                     message: 'Please contact your Administrator. They can give you a temporary password, and you will choose your own when you sign in.',
                   })}
+                  accessibilityLabel="Forgot password?"
+                  accessibilityRole="button"
                 >
                   <Text style={styles.forgotPasswordText}>Forgot password?</Text>
                 </TouchableOpacity>
@@ -199,6 +210,9 @@ const LoginScreen = () => {
               onPress={handleLogin}
               disabled={loading}
               activeOpacity={0.88}
+              accessibilityLabel="Sign in"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: loading }}
             >
               {loading
                 ? <ActivityIndicator color={theme.colors.white} size="small" />
@@ -215,6 +229,8 @@ const LoginScreen = () => {
                 title: 'Emergency Access',
                 message: 'This requires prior authorization from your Administrator or Gideon. If you need urgent access outside normal login, contact them directly by phone.',
               })}
+              accessibilityLabel="Emergency access"
+              accessibilityRole="button"
             >
               <Ionicons name="alert-circle-outline" size={18} color={theme.colors.white} />
               <Text style={styles.emergencyButtonText}>Emergency Access</Text>
