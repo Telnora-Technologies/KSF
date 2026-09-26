@@ -54,6 +54,7 @@ import {
   CreateAlertPayload,
   ResolveAlertPayload,
   DashboardOverview,
+  OrgComplianceSummary,
   TransportShift,
   ShiftHandover,
   CreateShiftHandoverPayload,
@@ -2537,6 +2538,13 @@ export const apiSlice = createApi({
       providesTags: (result, error, programId) => [{ type: 'TransportDashboard', id: programId }],
     }),
 
+    // C2b: real, roster/operation-based org-wide compliance snapshot for
+    // M&E's Compliance screen.
+    getComplianceSummary: builder.query<OrgComplianceSummary, void>({
+      query: () => 'performance/compliance-summary',
+      transformResponse: (response: { data: OrgComplianceSummary }) => response.data,
+    }),
+
     // Programs
     getTransportPrograms: builder.query<TransportProgram[], { status?: TransportProgramStatus; page?: number; limit?: number }>({
       query: (params) => ({
@@ -3229,6 +3237,7 @@ export const {
 
   // Transport Unit
   useGetTransportDashboardOverviewQuery,
+  useGetComplianceSummaryQuery,
   useGetTransportProgramsQuery,
   useGetTransportProgramByIdQuery,
   useCreateTransportProgramMutation,

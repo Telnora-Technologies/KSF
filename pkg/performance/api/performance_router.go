@@ -12,4 +12,7 @@ func Router(router *mux.Router) {
 
 	// Member performance routes
 	baseRoute.HandleFunc("/members/{id:[0-9]+}", GetMemberPerformance).Methods("GET")
+	// C2b: org-wide compliance snapshot for M&E's Compliance screen -
+	// authorization (Admin/M&E only) is checked inside the usecase itself.
+	baseRoute.HandleFunc("/compliance-summary", GetOrgComplianceSummary).Methods("GET")
 }

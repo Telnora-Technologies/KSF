@@ -65,3 +65,20 @@ func GetMemberPerformance(w http.ResponseWriter, r *http.Request) {
 
 	req.SendSuccessResponse(w, true, metrics, "Member performance retrieved successfully", http.StatusOK)
 }
+
+// GetOrgComplianceSummary retrieves the real, org-wide compliance snapshot
+// (C2b) for M&E's Compliance screen.
+// GET /api/v1/performance/compliance-summary
+func GetOrgComplianceSummary(w http.ResponseWriter, r *http.Request) {
+	summary, err := performanceUsecase.GetOrgComplianceSummary(req.GetLoggedInUser(r))
+	if err != nil {
+		status := http.StatusBadRequest
+		if err.Error() == "unauthorized to view org-wide compliance data" {
+			status = http.StatusForbidden
+		}
+		req.SendSuccessResponse(w, false, nil, err.Error(), status)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, summary, "Compliance summary retrieved successfully", http.StatusOK)
+}

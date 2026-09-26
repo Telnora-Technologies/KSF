@@ -1058,6 +1058,20 @@ export interface DashboardOverview {
   open_alerts: number;
 }
 
+// C2b: a real, roster/operation-based org-wide compliance snapshot - see
+// pkg/performance/model/performance.go's OrgComplianceSummary.
+export interface OrgComplianceSummary {
+  has_data: boolean;
+  operation_count: number;
+  roster_count: number;
+  present_count: number;
+  missed_count: number;
+  attendance_rate: number;
+  incident_count: number;
+  resolved_incident_count: number;
+  compliance_score: number;
+}
+
 export interface TransportShift {
   id: number;
   user_id: number;

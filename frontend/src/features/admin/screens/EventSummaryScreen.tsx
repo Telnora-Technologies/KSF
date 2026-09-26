@@ -9,16 +9,21 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useGetOperationsQuery , useAddEventSummaryMutation } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
+import { operationDurationHours } from '../../../utils/eventDate';
 
 // ─── Summary field definitions ────────────────────────────────────────────────
 const SUMMARY_FIELDS = [
   { key: 'total_attendees', label: 'Total Attendees', placeholder: 'e.g. 3500', keyboardType: 'numeric' as const, icon: 'people-outline' as const },
-  { key: 'personnel_deployed', label: 'Personnel Deployed', placeholder: 'e.g. 48', keyboardType: 'numeric' as const, icon: 'shield-outline' as const },
-  { key: 'incidents_reported', label: 'Incidents Reported', placeholder: 'e.g. 3', keyboardType: 'numeric' as const, icon: 'alert-circle-outline' as const },
+  // C2b: these 3 now start pre-filled with a real, calculated number
+  // (distinct personnel with a shift on this operation; real incidents
+  // filed against it; real duration from the operation's own start/end
+  // time) whenever nothing has been manually saved yet - still editable.
+  { key: 'personnel_deployed', label: 'Personnel Deployed', placeholder: 'e.g. 48', keyboardType: 'numeric' as const, icon: 'shield-outline' as const, hint: 'Auto-filled from real shift data - edit if needed' },
+  { key: 'incidents_reported', label: 'Incidents Reported', placeholder: 'e.g. 3', keyboardType: 'numeric' as const, icon: 'alert-circle-outline' as const, hint: 'Auto-filled from real incident data - edit if needed' },
   { key: 'arrests_made', label: 'Arrests Made', placeholder: 'e.g. 0', keyboardType: 'numeric' as const, icon: 'hand-left-outline' as const },
   { key: 'medical_cases', label: 'Medical Cases', placeholder: 'e.g. 2', keyboardType: 'numeric' as const, icon: 'medkit-outline' as const },
   { key: 'vehicles_on_ground', label: 'Vehicles on Ground', placeholder: 'e.g. 8', keyboardType: 'numeric' as const, icon: 'car-outline' as const },
-  { key: 'duration_hours', label: 'Duration (hours)', placeholder: 'e.g. 6', keyboardType: 'numeric' as const, icon: 'timer-outline' as const },
+  { key: 'duration_hours', label: 'Duration (hours)', placeholder: 'e.g. 6', keyboardType: 'numeric' as const, icon: 'timer-outline' as const, hint: 'Auto-filled from the operation\'s real start/end time, when recorded' },
   { key: 'overall_rating', label: 'Overall Rating (1-5)', placeholder: 'e.g. 4', keyboardType: 'numeric' as const, icon: 'star-outline' as const },
   { key: 'notable_incidents', label: 'Notable Incidents', placeholder: 'Describe any significant events…', keyboardType: 'default' as const, icon: 'document-text-outline' as const, multiline: true },
   { key: 'recommendations', label: 'Recommendations', placeholder: 'Lessons learned & improvements…', keyboardType: 'default' as const, icon: 'bulb-outline' as const, multiline: true },
@@ -58,6 +63,30 @@ export default function EventSummaryScreen() {
         prefilled[f.key] = String(source[f.key]);
       }
     });
+    // C2b: Personnel Deployed and Incidents Reported are real, calculated
+    // numbers on the operation itself (distinct people with a shift on this
+    // operation; real incidents filed against it) - use them as a real
+    // starting point whenever nothing has been manually saved for that field
+    // yet, rather than leaving Admin to type a guess. Still fully editable.
+    // Duration only fills in when the operation actually has real start/end
+    // times recorded (C14a) - left blank for older operations that don't.
+    if (prefilled.personnel_deployed === undefined) {
+      prefilled.personnel_deployed = String(operation.personnel || 0);
+    }
+    if (prefilled.incidents_reported === undefined) {
+      prefilled.incidents_reported = String(operation.incidentCount || 0);
+    }
+    if (prefilled.duration_hours === undefined) {
+      const duration = operationDurationHours(
+        operation.event_date_raw || '',
+        operation.start_time,
+        operation.end_time,
+        operation.end_date
+      );
+      if (duration !== null) {
+        prefilled.duration_hours = String(duration);
+      }
+    }
     setForm(prefilled);
   }, [operation]);
 
@@ -222,6 +251,7 @@ export default function EventSummaryScreen() {
                 numberOfLines={field.multiline ? 3 : 1}
                 textAlignVertical={field.multiline ? 'top' : 'center'}
               />
+              {field.hint && <Text style={styles.fieldHint}>{field.hint}</Text>}
             </View>
           ))}
         </ScrollView>
@@ -318,6 +348,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   fieldInputMulti: { minHeight: 80, textAlignVertical: 'top' },
   fieldInputFilled: { borderColor: theme.colors.primary, backgroundColor: `${theme.colors.primary}06` },
+  fieldHint: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 6 },
 
   footer: {
     flexDirection: 'row', gap: 12, padding: 16,

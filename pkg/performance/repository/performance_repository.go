@@ -6,6 +6,7 @@ import (
 
 	"github.com/ksf-service/config/database"
 	incidentModel "github.com/ksf-service/pkg/incident/model"
+	operationsModel "github.com/ksf-service/pkg/operations/model"
 	performanceModel "github.com/ksf-service/pkg/performance/model"
 	shiftsModel "github.com/ksf-service/pkg/shifts/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
@@ -246,4 +247,52 @@ func calculatePerformanceScore(metrics *performanceModel.PerformanceMetrics) flo
 	}
 
 	return score
+}
+
+// GetOrgComplianceStats (C2b): three plain counting queries across every
+// currently active operation - the same pattern already used for a single
+// operation's personnel/incident counts (operations_usecase.go's
+// attachPersonnelAndCheckinCounts/attachIncidentCounts), just widened from
+// "operations IN (these ids)" to "operations WHERE status = active".
+func GetOrgComplianceStats() (rosterCount, presentCount, incidentCount, resolvedIncidentCount, operationCount int64, err error) {
+	db := database.GetDB()
+
+	if err = db.Model(&operationsModel.Operations{}).
+		Where("status = ?", operationsModel.OperationStatusActive).
+		Count(&operationCount).Error; err != nil {
+		return
+	}
+	if operationCount == 0 {
+		return
+	}
+
+	if err = db.Table("special_role_assignments").
+		Joins("JOIN operations ON operations.id = special_role_assignments.operation_id AND operations.status = ?", operationsModel.OperationStatusActive).
+		Distinct("special_role_assignments.user_id").
+		Count(&rosterCount).Error; err != nil {
+		return
+	}
+
+	if err = db.Table("shifts").
+		Joins("JOIN operations ON operations.id = shifts.operation_id AND operations.status = ?", operationsModel.OperationStatusActive).
+		Where("shifts.check_in_time IS NOT NULL").
+		Distinct("shifts.assigned_personnel_id").
+		Count(&presentCount).Error; err != nil {
+		return
+	}
+
+	if err = db.Table("incidents").
+		Joins("JOIN operations ON operations.id = incidents.operation_id AND operations.status = ?", operationsModel.OperationStatusActive).
+		Count(&incidentCount).Error; err != nil {
+		return
+	}
+
+	if err = db.Table("incidents").
+		Joins("JOIN operations ON operations.id = incidents.operation_id AND operations.status = ?", operationsModel.OperationStatusActive).
+		Where("incidents.status IN ?", []string{"Resolved", "Closed"}).
+		Count(&resolvedIncidentCount).Error; err != nil {
+		return
+	}
+
+	return
 }

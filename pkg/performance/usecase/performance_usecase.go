@@ -63,3 +63,61 @@ func GetMemberPerformance(userID uint, startDate, endDate time.Time, viewer user
 
 	return performanceRepo.GetUnitMemberPerformance(userID, startDate, endDate)
 }
+
+// GetOrgComplianceSummary (C2b): a real, roster/operation-based org-wide
+// compliance snapshot for M&E's Compliance screen, replacing the old
+// units-based report this screen used to read from (nothing was left to
+// read once units were retired - see G6). Admin/M&E only, same org-wide
+// oversight scope already used for reports/analytics elsewhere.
+func GetOrgComplianceSummary(actor userModel.Users) (*performanceModel.OrgComplianceSummary, error) {
+	authorized := false
+	for _, userRole := range actor.Roles {
+		if userRole.Role != nil && (userRole.Role.Name == userModel.ROLE_ADMIN || userRole.Role.Name == userModel.ROLE_MONITORING) {
+			authorized = true
+			break
+		}
+	}
+	if !authorized {
+		return nil, fmt.Errorf("unauthorized to view org-wide compliance data")
+	}
+
+	rosterCount, presentCount, incidentCount, resolvedIncidentCount, operationCount, err := performanceRepo.GetOrgComplianceStats()
+	if err != nil {
+		return nil, err
+	}
+
+	summary := &performanceModel.OrgComplianceSummary{
+		HasData:               operationCount > 0,
+		OperationCount:        operationCount,
+		RosterCount:           rosterCount,
+		PresentCount:          presentCount,
+		IncidentCount:         incidentCount,
+		ResolvedIncidentCount: resolvedIncidentCount,
+	}
+	if rosterCount > presentCount {
+		summary.MissedCount = rosterCount - presentCount
+	}
+	if rosterCount > 0 {
+		summary.AttendanceRate = float64(presentCount) / float64(rosterCount) * 100
+	}
+
+	// Compliance score blends attendance with how well incidents on these
+	// operations are being resolved - same "drop what has no data instead of
+	// zeroing it" spirit as calculatePerformanceScore above, so a genuinely
+	// incident-free stretch never drags the score down for lack of incidents.
+	var scoreSum, weightSum float64
+	if rosterCount > 0 {
+		scoreSum += summary.AttendanceRate * 0.6
+		weightSum += 0.6
+	}
+	if incidentCount > 0 {
+		resolutionRate := float64(resolvedIncidentCount) / float64(incidentCount) * 100
+		scoreSum += resolutionRate * 0.4
+		weightSum += 0.4
+	}
+	if weightSum > 0 {
+		summary.ComplianceScore = scoreSum / weightSum
+	}
+
+	return summary, nil
+}

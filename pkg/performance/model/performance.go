@@ -62,3 +62,22 @@ type PerformanceFilter struct {
 	PageSize   int       `json:"page_size"`
 	PageNumber int       `json:"page_number"`
 }
+
+// OrgComplianceSummary (C2b): a real, roster/operation-based org-wide
+// compliance snapshot - across every currently active operation, how many
+// rostered people actually checked in (a real shift, with a real check-in
+// time, on that exact operation) versus how many were expected, plus how
+// incidents on those operations are being handled. Replaces the old
+// units-based compliance report, which has nothing left to read from since
+// units were fully retired.
+type OrgComplianceSummary struct {
+	HasData               bool    `json:"has_data"`
+	OperationCount        int64   `json:"operation_count"`
+	RosterCount           int64   `json:"roster_count"`
+	PresentCount          int64   `json:"present_count"`
+	MissedCount           int64   `json:"missed_count"`
+	AttendanceRate        float64 `json:"attendance_rate"`
+	IncidentCount         int64   `json:"incident_count"`
+	ResolvedIncidentCount int64   `json:"resolved_incident_count"`
+	ComplianceScore       float64 `json:"compliance_score"`
+}

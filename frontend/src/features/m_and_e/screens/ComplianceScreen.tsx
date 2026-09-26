@@ -16,6 +16,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import {
     useGetIncidentsQuery,
     useCreateBroadcastMutation,
+    useGetComplianceSummaryQuery,
 } from '../../../state/features/apiSlice';
 
 // Shared Components
@@ -40,24 +41,71 @@ const MEComplianceScreen = () => {
     const [refreshing, setRefreshing] = useState(false);
 
     const { refetch: refetchIncidents } = useGetIncidentsQuery();
+    const {
+        data: summary,
+        isLoading: isLoadingSummary,
+        refetch: refetchSummary,
+    } = useGetComplianceSummaryQuery();
     const [createBroadcast, { isLoading: isSending }] = useCreateBroadcastMutation();
 
     const onRefresh = useCallback(async () => {
         setRefreshing(true);
-        await refetchIncidents();
+        await Promise.all([refetchIncidents(), refetchSummary()]);
         setRefreshing(false);
-    }, [refetchIncidents]);
+    }, [refetchIncidents, refetchSummary]);
 
-    // G6/C2c: this screen used to read per-unit performance data from the
-    // old units system, which the whole app has now fully retired (see
-    // C2c) - there is no longer any backend endpoint to read from at all,
-    // not just an empty one. A real rebuild onto today's roster/operation
-    // data is its own separate, not-yet-scoped project (tracked as C2b).
-    // hasUnitData stays permanently false until that rebuild exists, so this
-    // says "no data" plainly instead of showing a misleading flat 0%/red
-    // that looks like every metric is failing.
-    const hasUnitData = false;
-    const metrics: ComplianceMetric[] = [];
+    // C2b: real, roster/operation-based numbers - across every currently
+    // active operation, how many rostered people actually checked in and how
+    // incidents on those operations are being handled. Replaces the old
+    // units-based report this screen used to read from (G6/C2c: units were
+    // fully retired, nothing was left to read). hasUnitData now reflects
+    // whether there's genuinely any active operation to measure, not a
+    // permanently-false placeholder.
+    const hasUnitData = !!summary?.has_data;
+    const resolutionRate = summary && summary.incident_count > 0
+        ? (summary.resolved_incident_count / summary.incident_count) * 100
+        : null;
+    const statusFor = (rate: number): ComplianceMetric['status'] =>
+        rate >= 90 ? 'good' : rate >= 70 ? 'warning' : 'critical';
+
+    const metrics: ComplianceMetric[] = summary && hasUnitData
+        ? [
+            {
+                id: 'compliance',
+                title: 'Compliance',
+                value: `${Math.round(summary.compliance_score)}%`,
+                subtitle: `Blend of attendance and incident handling across ${summary.operation_count} active operation${summary.operation_count === 1 ? '' : 's'}`,
+                status: statusFor(summary.compliance_score),
+                icon: 'shield-checkmark',
+            },
+            {
+                id: 'missed',
+                title: 'Missed',
+                value: summary.missed_count,
+                subtitle: `${summary.missed_count} rostered ${summary.missed_count === 1 ? 'person' : 'people'} never checked in`,
+                status: summary.missed_count === 0 ? 'good' : summary.missed_count <= 2 ? 'warning' : 'critical',
+                icon: 'person-remove',
+            },
+            {
+                id: 'attendance',
+                title: 'Attendance',
+                value: `${Math.round(summary.attendance_rate)}%`,
+                subtitle: `${summary.present_count} of ${summary.roster_count} rostered checked in`,
+                status: statusFor(summary.attendance_rate),
+                icon: 'checkmark-done',
+            },
+            {
+                id: 'incidents',
+                title: 'Incident Resolution',
+                value: resolutionRate === null ? 'N/A' : `${Math.round(resolutionRate)}%`,
+                subtitle: resolutionRate === null
+                    ? 'No incidents reported'
+                    : `${summary.resolved_incident_count} of ${summary.incident_count} incidents resolved`,
+                status: resolutionRate === null ? 'good' : statusFor(resolutionRate),
+                icon: 'alert-circle',
+            },
+        ]
+        : [];
 
     const buildReportText = () =>
         `M&E Compliance Report\n\n${hasUnitData
@@ -123,7 +171,14 @@ const MEComplianceScreen = () => {
                 style={{ flex: 1 }}
                 ListHeaderComponent={
                     <>
-                        {hasUnitData ? (
+                        {isLoadingSummary ? (
+                            <DashboardSection title="Compliance Metrics">
+                                <View style={styles.emptyState}>
+                                    <Ionicons name="hourglass-outline" size={48} color={theme.colors.textSecondary} />
+                                    <Text style={styles.emptyStateText}>Loading real compliance data…</Text>
+                                </View>
+                            </DashboardSection>
+                        ) : hasUnitData ? (
                             <>
                                 {/* Stats Summary */}
                                 <View style={styles.statsRow}>
@@ -156,15 +211,13 @@ const MEComplianceScreen = () => {
                                 </DashboardSection>
                             </>
                         ) : (
-                            // G6: no real unit data to compute performance/attendance from
-                            // anymore (units were removed elsewhere in the app) - say so
-                            // plainly instead of showing a misleading flat 0%/red that
-                            // looks like every metric is failing.
+                            // C2b: this is real now - genuinely no active operation exists
+                            // to measure right now, not a permanent placeholder.
                             <DashboardSection title="Compliance Metrics">
                                 <View style={styles.emptyState}>
                                     <Ionicons name="bar-chart-outline" size={48} color={theme.colors.textSecondary} />
                                     <Text style={styles.emptyStateText}>No data available yet</Text>
-                                    <Text style={styles.emptyStateSubtext}>Compliance metrics will appear here once real activity data is available</Text>
+                                    <Text style={styles.emptyStateSubtext}>Compliance metrics appear here once there is an active operation with a roster</Text>
                                 </View>
                             </DashboardSection>
                         )}

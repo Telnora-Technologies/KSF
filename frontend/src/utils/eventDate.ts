@@ -43,3 +43,26 @@ export function timeOfDayStringToDate(timeStr?: string): Date | null {
   d.setHours(Number(m[1]), Number(m[2]), 0, 0);
   return d;
 }
+
+// C2b: a real operation duration in hours, only when a real start AND end
+// time exist (C14a) - null otherwise, so the caller can fall back to plain
+// manual entry instead of showing a fake/zero duration for an operation
+// that predates C14a or never had times recorded.
+export function operationDurationHours(
+  eventDateStr: string,
+  startTime?: string,
+  endTime?: string,
+  endDateStr?: string | null
+): number | null {
+  if (!startTime || !endTime) return null;
+  const startDay = eventDateStringToLocalDate(eventDateStr);
+  const endDay = endDateStr ? eventDateStringToLocalDate(endDateStr) : startDay;
+  const startMatch = /^(\d{2}):(\d{2})$/.exec(startTime);
+  const endMatch = /^(\d{2}):(\d{2})$/.exec(endTime);
+  if (!startDay || !endDay || !startMatch || !endMatch) return null;
+  const start = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate(), Number(startMatch[1]), Number(startMatch[2]));
+  const end = new Date(endDay.getFullYear(), endDay.getMonth(), endDay.getDate(), Number(endMatch[1]), Number(endMatch[2]));
+  const diffMs = end.getTime() - start.getTime();
+  if (diffMs <= 0) return null;
+  return Math.round((diffMs / 3600000) * 10) / 10;
+}
