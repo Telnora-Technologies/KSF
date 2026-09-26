@@ -32,7 +32,7 @@ interface HeaderProps {
   styles: ReturnType<typeof createStyles>;
 }
 
-const Header = ({ user, broadcastCount, styles }: HeaderProps) => (
+const Header = ({ user, broadcastCount, styles, theme }: HeaderProps & { theme: AppTheme }) => (
   <View style={styles.header}>
     <TouchableOpacity
       style={styles.backButton}
@@ -41,7 +41,7 @@ const Header = ({ user, broadcastCount, styles }: HeaderProps) => (
       accessibilityRole="button"
       hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
     >
-      <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+      <Ionicons name="arrow-back" size={24} color={theme.colors.white} />
     </TouchableOpacity>
     <View>
       <Text style={styles.headerTitle}>Create Shift</Text>
@@ -54,7 +54,7 @@ const Header = ({ user, broadcastCount, styles }: HeaderProps) => (
         accessibilityRole="button"
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       >
-        <Ionicons name="notifications-outline" size={26} color="#FFFFFF" />
+        <Ionicons name="notifications-outline" size={26} color={theme.colors.white} />
         {broadcastCount > 0 && (
           <View style={styles.notificationBadge}>
             <Text style={styles.notificationText}>{broadcastCount}</Text>
@@ -224,7 +224,7 @@ const CreateShiftScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <Header user={user} broadcastCount={broadcastCount} styles={styles} />
+      <Header user={user} broadcastCount={broadcastCount} styles={styles} theme={theme} />
       <ScrollView contentContainerStyle={styles.scrollContainer} style={styles.scrollView} keyboardShouldPersistTaps="handled">
         <View style={styles.formContainer}>
           <Text style={styles.label}>Start Time</Text>
@@ -236,7 +236,7 @@ const CreateShiftScreen = () => {
               accessibilityRole="button"
             >
               <Ionicons name="calendar-outline" size={20} color={theme.colors.primary} />
-              <Text style={[styles.dateTimeText, !startTime && { color: '#9CA3AF' }]}>
+              <Text style={[styles.dateTimeText, !startTime && { color: theme.colors.inactive }]}>
                 {startTime ? startTime.toLocaleDateString() : 'Select Date'}
               </Text>
             </TouchableOpacity>
@@ -247,7 +247,7 @@ const CreateShiftScreen = () => {
               accessibilityRole="button"
             >
               <Ionicons name="time-outline" size={20} color={theme.colors.primary} />
-              <Text style={[styles.dateTimeText, !startTime && { color: '#9CA3AF' }]}>
+              <Text style={[styles.dateTimeText, !startTime && { color: theme.colors.inactive }]}>
                 {startTime ? startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Select Time'}
               </Text>
             </TouchableOpacity>
@@ -262,7 +262,7 @@ const CreateShiftScreen = () => {
               accessibilityRole="button"
             >
               <Ionicons name="calendar-outline" size={20} color={theme.colors.primary} />
-              <Text style={[styles.dateTimeText, !endTime && { color: '#9CA3AF' }]}>
+              <Text style={[styles.dateTimeText, !endTime && { color: theme.colors.inactive }]}>
                 {endTime ? endTime.toLocaleDateString() : 'Select Date'}
               </Text>
             </TouchableOpacity>
@@ -273,7 +273,7 @@ const CreateShiftScreen = () => {
               accessibilityRole="button"
             >
               <Ionicons name="time-outline" size={20} color={theme.colors.primary} />
-              <Text style={[styles.dateTimeText, !endTime && { color: '#9CA3AF' }]}>
+              <Text style={[styles.dateTimeText, !endTime && { color: theme.colors.inactive }]}>
                 {endTime ? endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Select Time'}
               </Text>
             </TouchableOpacity>
@@ -322,7 +322,7 @@ const CreateShiftScreen = () => {
             accessibilityLabel="Select team members"
             accessibilityRole="button"
           >
-             <Text style={{ color: selectedUsers.length > 0 ? theme.colors.text : '#9CA3AF', fontSize: 16 }}>
+             <Text style={{ color: selectedUsers.length > 0 ? theme.colors.text : theme.colors.inactive, fontSize: 16 }}>
                {selectedUsers.length > 0 
                  ? selectedUsers.map(u => u.name).join(', ') 
                  : 'Select Team Members'}
@@ -411,7 +411,7 @@ const CreateShiftScreen = () => {
             value={specialDutyTag}
             onChangeText={setSpecialDutyTag}
             placeholder="Enter special duty tag (e.g., Sector A)"
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={theme.colors.textSecondary}
           />
 
           {activeGideonOperations.length > 0 && (
@@ -446,7 +446,7 @@ const CreateShiftScreen = () => {
           accessibilityLabel="Create shifts"
           accessibilityRole="button"
         >
-          {isLoading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.createButtonText}>Create Shifts</Text>}
+          {isLoading ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.createButtonText}>Create Shifts</Text>}
         </TouchableOpacity>
       </View>
     </SafeAreaView>

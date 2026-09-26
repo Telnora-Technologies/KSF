@@ -290,6 +290,8 @@ const createStyles = (theme: any) => StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
   },
+  // Decorative soft-surface tint, not a card/border token - already
+  // branches on theme.isDark so both modes are handled explicitly.
   messageDispatcher: {
     backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6',
     marginHorizontal: 20,
@@ -302,6 +304,8 @@ const createStyles = (theme: any) => StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
+  // Fixed info-tinted icon chip - branches on theme.isDark already, no
+  // exact matching token for this specific tint.
   messageIconContainer: {
     width: 44,
     height: 44,
@@ -342,10 +346,11 @@ const createStyles = (theme: any) => StyleSheet.create({
   driverInfo: { flex: 1 },
   driverName: { fontSize: 15, fontWeight: '600', color: theme.colors.text },
   vehicleDetails: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
-  vehicleImagePlaceholder: { 
-    width: 80, 
-    height: 50, 
-    borderRadius: 8, 
+  // Decorative soft-surface tint - already branches on theme.isDark.
+  vehicleImagePlaceholder: {
+    width: 80,
+    height: 50,
+    borderRadius: 8,
     backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F9FAFB',
     justifyContent: 'center',
     alignItems: 'center',
@@ -358,21 +363,28 @@ const createStyles = (theme: any) => StyleSheet.create({
     marginLeft: 12,
     resizeMode: 'cover',
   },
+  // Warning-tinted card - background already branched on theme.isDark, but
+  // the border was a static pale-yellow literal that stayed light even in
+  // dark mode (didn't match the darkened tint background); now branches too.
   capacityStatusBar: {
     backgroundColor: theme.isDark ? 'rgba(245, 158, 11, 0.05)' : '#FFFBEB',
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#FEF3C7',
+    borderColor: theme.isDark ? 'rgba(245, 158, 11, 0.2)' : '#FEF3C7',
   },
   capacityStatusHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   loadingInfo: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   loadingText: { fontSize: 14, fontWeight: '700', color: theme.colors.warning },
+  // Fixed-contrast warning chip pair (pale-gold bg + darker gold text) -
+  // same deliberate always-light pairing convention as StatusBadge.tsx's
+  // warning case, left as literals.
   capacityStatusBtn: { backgroundColor: '#FDE68A', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   capacityStatusBtnText: { fontSize: 12, fontWeight: '700', color: '#92400E' },
   overCapacityText: { fontSize: 12, color: '#92400E' },
   urgentPriorityHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   urgentPriorityText: { fontSize: 15, fontWeight: '700', color: theme.colors.error },
+  // Decorative soft-surface tint - already branches on theme.isDark.
   alertCardLarge: {
     backgroundColor: theme.isDark ? 'rgba(255,255,255,0.03)' : '#F9FAFB',
     borderRadius: 16,

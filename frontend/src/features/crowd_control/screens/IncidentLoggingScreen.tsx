@@ -35,7 +35,7 @@ import { useAppTheme, AppTheme } from '../../../theme/useAppTheme';
 
 type Styles = ReturnType<typeof createStyles>;
 
-const Header = ({ user, styles }: { user: User | null; styles: Styles }) => (
+const Header = ({ user, styles, theme }: { user: User | null; styles: Styles; theme: AppTheme }) => (
     <View style={styles.header}>
         <TouchableOpacity
             style={styles.backButton}
@@ -44,7 +44,7 @@ const Header = ({ user, styles }: { user: User | null; styles: Styles }) => (
             accessibilityRole="button"
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-            <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+            <Ionicons name="arrow-back" size={24} color={theme.colors.white} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Incident Logging</Text>
         <View style={styles.headerRight}>
@@ -53,10 +53,10 @@ const Header = ({ user, styles }: { user: User | null; styles: Styles }) => (
     </View>
 );
 
-const StatCard = ({ count, label, isLoading, styles }: { count: number, label: string, isLoading?: boolean; styles: Styles }) => (
+const StatCard = ({ count, label, isLoading, styles, theme }: { count: number, label: string, isLoading?: boolean; styles: Styles; theme: AppTheme }) => (
     <View style={styles.statCard}>
         {isLoading ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
+            <ActivityIndicator size="small" color={theme.colors.white} />
         ) : (
             <Text style={styles.statCount}>{count}</Text>
         )}
@@ -86,19 +86,20 @@ interface ActiveIncidentCardProps {
     isEscalating: boolean;
     isEscalatingToQRF: boolean;
     styles: Styles;
+    theme: AppTheme;
 }
 
-const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEscalateToQRF, isResolving, isAddingNote, isEscalating, isEscalatingToQRF, styles }: ActiveIncidentCardProps) => {
+const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEscalateToQRF, isResolving, isAddingNote, isEscalating, isEscalatingToQRF, styles, theme }: ActiveIncidentCardProps) => {
     const [showNoteInput, setShowNoteInput] = useState(false);
     const [noteText, setNoteText] = useState('');
     const [showResolveInput, setShowResolveInput] = useState(false);
     const [resolveNote, setResolveNote] = useState('');
-    
+
     // Transform API data to match the UI structure
     const priority = incident.severity === 'critical' ? 'HIGH' : incident.severity === 'moderate' ? 'MEDIUM' : 'LOW';
     const status = incident.status || 'Open';
-    const statusColor = status === 'Open' ? '#F59E0B' : status === 'Closed' ? '#10B981' : '#3B82F6';
-    const color = priority === 'HIGH' ? '#EF4444' : priority === 'MEDIUM' ? '#F59E0B' : '#3B82F6';
+    const statusColor = status === 'Open' ? theme.colors.warning : status === 'Closed' ? theme.colors.success : theme.colors.info;
+    const color = priority === 'HIGH' ? theme.colors.error : priority === 'MEDIUM' ? theme.colors.warning : theme.colors.info;
 
     const handleAddNote = () => {
         if (!noteText.trim()) {
@@ -184,7 +185,7 @@ const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEsca
                             accessibilityRole="button"
                             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                         >
-                            {isAddingNote ? <ActivityIndicator size="small" color="#FFF" /> : <Text style={styles.submitNoteText}>Add Note</Text>}
+                            {isAddingNote ? <ActivityIndicator size="small" color={theme.colors.white} /> : <Text style={styles.submitNoteText}>Add Note</Text>}
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -211,14 +212,14 @@ const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEsca
                             <Text style={styles.cancelNoteText}>Cancel</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                            style={[styles.submitNoteBtn, { backgroundColor: '#065F46' }]}
+                            style={[styles.submitNoteBtn, { backgroundColor: theme.colors.success }]}
                             onPress={handleResolve}
                             disabled={isResolving}
                             accessibilityLabel={`Close ${incident.type || 'incident'}`}
                             accessibilityRole="button"
                             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                         >
-                            {isResolving ? <ActivityIndicator size="small" color="#FFF" /> : <Text style={styles.submitNoteText}>Close Incident</Text>}
+                            {isResolving ? <ActivityIndicator size="small" color={theme.colors.white} /> : <Text style={styles.submitNoteText}>Close Incident</Text>}
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -228,16 +229,21 @@ const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEsca
             {!showNoteInput && !showResolveInput && (
                 <View style={styles.incidentActions}>
                     <TouchableOpacity
+                        // Pastel tint background paired with dark text of the same semantic
+                        // color; no dedicated "info tint" token exists yet, so the background
+                        // stays literal while the icon/text below use theme.colors.info.
                         style={[styles.actionButton, { backgroundColor: '#DBEAFE' }]}
                         onPress={() => setShowNoteInput(true)}
                         accessibilityLabel={`Add note for ${incident.type || 'incident'}`}
                         accessibilityRole="button"
                     >
-                        <Ionicons name="create" size={16} color="#1E40AF" />
-                        <Text style={[styles.actionButtonText, { color: '#1E40AF' }]}>Add Note</Text>
+                        <Ionicons name="create" size={16} color={theme.colors.info} />
+                        <Text style={[styles.actionButtonText, { color: theme.colors.info }]}>Add Note</Text>
                     </TouchableOpacity>
                     {incident.severity !== 'critical' && (
                         <TouchableOpacity
+                            // Pastel amber tint background; no "warning tint" token exists,
+                            // paired icon/text below use theme.colors.warning.
                             style={[styles.actionButton, { backgroundColor: '#FEF3C7' }]}
                             onPress={handleEscalate}
                             disabled={isEscalating}
@@ -245,17 +251,19 @@ const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEsca
                             accessibilityRole="button"
                         >
                             {isEscalating ? (
-                                <ActivityIndicator size="small" color="#D97706" />
+                                <ActivityIndicator size="small" color={theme.colors.warning} />
                             ) : (
                                 <>
-                                    <Ionicons name="arrow-up" size={16} color="#D97706" />
-                                    <Text style={[styles.actionButtonText, { color: '#D97706' }]}>Escalate</Text>
+                                    <Ionicons name="arrow-up" size={16} color={theme.colors.warning} />
+                                    <Text style={[styles.actionButtonText, { color: theme.colors.warning }]}>Escalate</Text>
                                 </>
                             )}
                         </TouchableOpacity>
                     )}
                     {!incident.escalated_to_qrf && (
                         <TouchableOpacity
+                            // Pastel red tint background; no "error tint" token exists,
+                            // paired icon/text below use theme.colors.error.
                             style={[styles.actionButton, { backgroundColor: '#FEE2E2' }]}
                             onPress={handleEscalateToQRF}
                             disabled={isEscalatingToQRF}
@@ -263,23 +271,25 @@ const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEsca
                             accessibilityRole="button"
                         >
                             {isEscalatingToQRF ? (
-                                <ActivityIndicator size="small" color="#DC2626" />
+                                <ActivityIndicator size="small" color={theme.colors.error} />
                             ) : (
                                 <>
-                                    <Ionicons name="shield" size={16} color="#DC2626" />
-                                    <Text style={[styles.actionButtonText, { color: '#DC2626' }]}>To QRF</Text>
+                                    <Ionicons name="shield" size={16} color={theme.colors.error} />
+                                    <Text style={[styles.actionButtonText, { color: theme.colors.error }]}>To QRF</Text>
                                 </>
                             )}
                         </TouchableOpacity>
                     )}
                     <TouchableOpacity
+                        // Pastel green tint background; no "success tint" token exists,
+                        // paired icon/text below use theme.colors.success.
                         style={[styles.actionButton, { backgroundColor: '#D1FAE5' }]}
                         onPress={() => setShowResolveInput(true)}
                         accessibilityLabel={`Resolve ${incident.type || 'incident'}`}
                         accessibilityRole="button"
                     >
-                        <Ionicons name="checkmark" size={16} color="#065F46" />
-                        <Text style={[styles.actionButtonText, { color: '#065F46' }]}>Resolve</Text>
+                        <Ionicons name="checkmark" size={16} color={theme.colors.success} />
+                        <Text style={[styles.actionButtonText, { color: theme.colors.success }]}>Resolve</Text>
                     </TouchableOpacity>
                 </View>
             )}
@@ -398,7 +408,7 @@ const IncidentLoggingScreen = () => {
         ?.map(inc => ({
             title: inc.description || inc.type || 'Incident',
             time: `Resolved • ${new Date(inc.updated_at || inc.created_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`,
-            color: '#10B981'
+            color: theme.colors.success
         })) || [];
 
     // Handle incident submission
@@ -514,12 +524,12 @@ const IncidentLoggingScreen = () => {
 
     return (
         <SafeAreaView style={styles.safeArea}>
-            <Header user={user} styles={styles} />
+            <Header user={user} styles={styles} theme={theme} />
             <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
                 <View style={styles.statsContainer}>
-                    <StatCard count={activeIncidents.length} label="Active Incidents" isLoading={isLoading} styles={styles} />
-                    <StatCard count={pendingIncidents.length} label="Pending" isLoading={isLoading} styles={styles} />
-                    <StatCard count={resolvedToday.length} label="Resolved Today" isLoading={isLoading} styles={styles} />
+                    <StatCard count={activeIncidents.length} label="Active Incidents" isLoading={isLoading} styles={styles} theme={theme} />
+                    <StatCard count={pendingIncidents.length} label="Pending" isLoading={isLoading} styles={styles} theme={theme} />
+                    <StatCard count={resolvedToday.length} label="Resolved Today" isLoading={isLoading} styles={styles} theme={theme} />
                 </View>
 
                 <View style={styles.section}>
@@ -603,11 +613,11 @@ const IncidentLoggingScreen = () => {
                         
                         <Text style={styles.label}>Priority Level</Text>
                         <View style={styles.priorityContainer}>
-                            <PriorityButton title="Low" color="#10B981" isActive={priority === 'Low'} onPress={() => setPriority('Low')} styles={styles} />
-                            <PriorityButton title="Medium" color="#F59E0B" isActive={priority === 'Medium'} onPress={() => setPriority('Medium')} styles={styles} />
-                            <PriorityButton title="High" color="#EF4444" isActive={priority === 'High'} onPress={() => setPriority('High')} styles={styles} />
+                            <PriorityButton title="Low" color={theme.colors.success} isActive={priority === 'Low'} onPress={() => setPriority('Low')} styles={styles} />
+                            <PriorityButton title="Medium" color={theme.colors.warning} isActive={priority === 'Medium'} onPress={() => setPriority('Medium')} styles={styles} />
+                            <PriorityButton title="High" color={theme.colors.error} isActive={priority === 'High'} onPress={() => setPriority('High')} styles={styles} />
                         </View>
-                        
+
                         <TouchableOpacity
                             style={[styles.logButton, isReporting && styles.logButtonDisabled]}
                             onPress={handleLogIncident}
@@ -616,10 +626,10 @@ const IncidentLoggingScreen = () => {
                             accessibilityRole="button"
                         >
                             {isReporting ? (
-                                <ActivityIndicator size="small" color="#FFFFFF" />
+                                <ActivityIndicator size="small" color={theme.colors.white} />
                             ) : (
                                 <>
-                                    <Ionicons name="add" size={20} color="#FFFFFF" />
+                                    <Ionicons name="add" size={20} color={theme.colors.white} />
                                     <Text style={styles.logButtonText}>Log Incident</Text>
                                 </>
                             )}
@@ -637,24 +647,24 @@ const IncidentLoggingScreen = () => {
                             accessibilityRole="button"
                             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                         >
-                            <Ionicons name="refresh" size={20} color="#3B82F6" />
+                            <Ionicons name="refresh" size={20} color={theme.colors.info} />
                         </TouchableOpacity>
                     </View>
                     {isLoading ? (
                         <View style={styles.card}>
-                            <ActivityIndicator size="large" color="#3B82F6" style={{ padding: 20 }} />
+                            <ActivityIndicator size="large" color={theme.colors.info} style={{ padding: 20 }} />
                             <Text style={{ textAlign: 'center', color: theme.colors.textSecondary, marginTop: 10 }}>Loading incidents...</Text>
                         </View>
                     ) : error ? (
                         <View style={styles.card}>
-                            <Text style={{ textAlign: 'center', color: '#EF4444', padding: 20 }}>Failed to load incidents</Text>
+                            <Text style={{ textAlign: 'center', color: theme.colors.error, padding: 20 }}>Failed to load incidents</Text>
                             <TouchableOpacity
                                 onPress={() => refetch()}
                                 accessibilityLabel="Tap to retry"
                                 accessibilityRole="button"
                                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                             >
-                                <Text style={{ textAlign: 'center', color: '#3B82F6' }}>Tap to retry</Text>
+                                <Text style={{ textAlign: 'center', color: theme.colors.info }}>Tap to retry</Text>
                             </TouchableOpacity>
                         </View>
                     ) : activeIncidents.length === 0 ? (
@@ -663,9 +673,9 @@ const IncidentLoggingScreen = () => {
                         </View>
                     ) : (
                         activeIncidents.map((inc) => (
-                            <ActiveIncidentCard 
-                                key={inc.id} 
-                                incident={inc} 
+                            <ActiveIncidentCard
+                                key={inc.id}
+                                incident={inc}
                                 onResolve={handleResolveIncident}
                                 onAddNote={handleAddNote}
                                 onEscalate={handleEscalate}
@@ -675,6 +685,7 @@ const IncidentLoggingScreen = () => {
                                 isEscalating={isEscalating}
                                 isEscalatingToQRF={isEscalatingToQRF}
                                 styles={styles}
+                                theme={theme}
                             />
                         ))
                     )}
@@ -733,6 +744,10 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.text },
   card: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 16 },
   label: { fontSize: 14, fontWeight: '600', color: theme.colors.text, marginBottom: 8, marginTop: 12 },
+  // Already theme-adaptive via the isDark branch (subtle white overlay in dark
+  // mode, a slightly-off-white field tint in light mode); '#F9FAFB' has no
+  // dedicated token and is deliberately a hair darker than card/background so
+  // inputs stand out from the surrounding card in light mode.
   input: { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F9FAFB', borderRadius: 8, padding: 12, borderWidth: 1, borderColor: theme.colors.border },
   dropdown: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F9FAFB', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border },
   dropdownTextPlaceholder: { color: theme.colors.textSecondary },
@@ -764,22 +779,24 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   actionButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderRadius: 8, gap: 6 },
   actionButtonText: { fontWeight: '600', fontSize: 12 },
   noteInputContainer: { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderColor: theme.colors.border },
+  // Same isDark-branched field tint as the `input`/`dropdown` styles above.
   noteInput: { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F9FAFB', borderRadius: 8, padding: 12, borderWidth: 1, borderColor: theme.colors.border, minHeight: 60, textAlignVertical: 'top', color: theme.colors.text },
   noteInputActions: { flexDirection: 'row', gap: 8, marginTop: 8, justifyContent: 'flex-end' },
   cancelNoteBtn: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border },
   cancelNoteText: { color: theme.colors.textSecondary, fontWeight: '600' },
-  submitNoteBtn: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8, backgroundColor: '#3B82F6' },
-  submitNoteText: { color: '#FFFFFF', fontWeight: '600' },
+  submitNoteBtn: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8, backgroundColor: theme.colors.info },
+  submitNoteText: { color: theme.colors.white, fontWeight: '600' },
   viewAllText: { color: theme.colors.info, fontWeight: '600' },
   logItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   logIndicator: { width: 4, height: 24, borderRadius: 2, marginRight: 12 },
   logInfo: { flex: 1 },
   logTitle: { fontWeight: '600', color: theme.colors.text },
   logTime: { color: theme.colors.textSecondary, fontSize: 12 },
-  // Fixed light-green pill + dark-green text, same fixed-contrast pattern as
-  // other status badges in this app - intentionally not theme-adaptive.
+  // Pastel green tint background paired with dark green text (same tint
+  // pattern used above); no "success tint" token exists so the background
+  // stays literal, but the text maps cleanly to the success semantic color.
   resolvedBadge: { backgroundColor: '#D1FAE5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  resolvedText: { color: '#065F46', fontSize: 12, fontWeight: 'bold' },
+  resolvedText: { color: theme.colors.success, fontSize: 12, fontWeight: 'bold' },
 });
 
 export default IncidentLoggingScreen;

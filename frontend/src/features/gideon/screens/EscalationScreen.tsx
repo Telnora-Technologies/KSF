@@ -63,12 +63,13 @@ const FilterTab = ({
   </TouchableOpacity>
 );
 
-const EscalationCard = ({ 
+const EscalationCard = ({
   escalation,
   onEscalate,
   onReassign,
-  styles
-}: { 
+  styles,
+  theme
+}: {
   escalation: {
     id: number;
     title: string;
@@ -86,6 +87,7 @@ const EscalationCard = ({
   onEscalate: (id: number, title: string) => void;
   onReassign: (id: number) => void;
   styles: Styles;
+  theme: AppTheme;
 }) => (
   <View style={styles.escalationCard}>
     <View style={styles.escalationHeader}>
@@ -105,18 +107,18 @@ const EscalationCard = ({
               styles.priorityTag,
               {
                 backgroundColor:
-                    escalation.status === 'Open' ? '#FFE5E5' :
-                    escalation.status === 'In Progress' ? '#FFFBEB' :
-                    escalation.status === 'Resolved' ? '#E0F7EA' : '#E0E7FF'
+                    escalation.status === 'Open' ? theme.colors.error + '20' :
+                    escalation.status === 'In Progress' ? theme.colors.warning + '20' :
+                    escalation.status === 'Resolved' ? theme.colors.success + '20' : theme.colors.primary + '20'
               }
             ]}>
               <Text style={[
                 styles.priorityTagText,
                 {
                   color:
-                    escalation.status === 'Open' ? '#DC3545' :
-                    escalation.status === 'In Progress' ? '#D97706' :
-                    escalation.status === 'Resolved' ? '#16A34A' : '#4F46E5'
+                    escalation.status === 'Open' ? theme.colors.error :
+                    escalation.status === 'In Progress' ? theme.colors.warning :
+                    escalation.status === 'Resolved' ? theme.colors.success : theme.colors.primary
                 }
               ]}>
                 {escalation.status.toUpperCase()}
@@ -133,7 +135,7 @@ const EscalationCard = ({
     <View style={styles.escalationDetails}>
         {escalation.details.map((detail, index) => (
             <View style={styles.detailRow} key={index}>
-                <Ionicons name={detail.icon} size={16} color="#7F8C8D" />
+                <Ionicons name={detail.icon} size={16} color={theme.colors.textSecondary} />
                 <Text style={styles.detailText}>{detail.text}</Text>
             </View>
         ))}
@@ -234,10 +236,10 @@ const GideonEscalationScreen = () => {
   const allEscalations = (escalationsData || []).map((item: any) => {
     const status = item.status || 'Open';
     const iconByStatus: Record<string, { iconName: keyof typeof Ionicons.glyphMap; iconColor: string; iconBg: string }> = {
-      'Open': { iconName: 'alert-circle', iconColor: '#DC3545', iconBg: '#FFE5E5' },
-      'In Progress': { iconName: 'time', iconColor: '#D97706', iconBg: '#FFFBEB' },
-      'Resolved': { iconName: 'checkmark-circle', iconColor: '#16A34A', iconBg: '#E0F7EA' },
-      'Closed': { iconName: 'lock-closed', iconColor: '#4F46E5', iconBg: '#E0E7FF' },
+      'Open': { iconName: 'alert-circle', iconColor: theme.colors.error, iconBg: theme.colors.error + '20' },
+      'In Progress': { iconName: 'time', iconColor: theme.colors.warning, iconBg: theme.colors.warning + '20' },
+      'Resolved': { iconName: 'checkmark-circle', iconColor: theme.colors.success, iconBg: theme.colors.success + '20' },
+      'Closed': { iconName: 'lock-closed', iconColor: theme.colors.primary, iconBg: theme.colors.primary + '20' },
     };
     const icons = iconByStatus[status] || iconByStatus['Open'];
     const createdAt = item.created_at ? new Date(item.created_at) : null;
@@ -288,7 +290,7 @@ const GideonEscalationScreen = () => {
               accessibilityRole="button"
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
-              <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+              <Ionicons name="chevron-back" size={24} color={theme.colors.white} />
             </TouchableOpacity>
             <View>
               <Text style={styles.headerTitle}>Escalation Inbox</Text>
@@ -302,7 +304,7 @@ const GideonEscalationScreen = () => {
             accessibilityRole="button"
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Ionicons name="notifications" size={20} color="#FFFFFF" />
+            <Ionicons name="notifications" size={20} color={theme.colors.white} />
             <View style={styles.notificationDot} />
           </TouchableOpacity>
         </View>
@@ -341,6 +343,7 @@ const GideonEscalationScreen = () => {
                 onEscalate={handleEscalateToAdmin}
                 onReassign={handleOpenReassignModal}
                 styles={styles}
+                theme={theme}
               />
             )) :
             <Text style={styles.emptyText}>No escalations available.</Text>
@@ -405,6 +408,10 @@ const GideonEscalationScreen = () => {
 };
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
+  // The top hero header + stats strip below it is an intentionally fixed
+  // dark-navy surface (paired with theme.colors.white text/icons) regardless
+  // of app theme - matches the fixed-light reassign sheet further down, and
+  // isn't a themeable "background/card/border" surface. Left literal.
   safeArea: {
     flex: 1,
     backgroundColor: '#2C3E50',
@@ -457,7 +464,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#E74C3C',
+    backgroundColor: theme.colors.error,
     position: 'absolute',
     top: 6,
     right: 6,
@@ -501,12 +508,12 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     backgroundColor: theme.colors.card,
   },
   filterTabActive: {
-    backgroundColor: '#4285F4',
+    backgroundColor: theme.colors.primary,
   },
   filterTabText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#7F8C8D',
+    color: theme.colors.textSecondary,
   },
   filterTabTextActive: {
     color: theme.colors.white,
@@ -618,7 +625,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     alignItems: 'center',
   },
   actionButtonPrimary: {
-    backgroundColor: '#4285F4',
+    backgroundColor: theme.colors.primary,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 8,
@@ -646,14 +653,21 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     paddingVertical: 20,
   },
   // Modal styles
+  // The whole reassign bottom sheet below (overlay dim aside) is an
+  // intentionally fixed light surface - white fill, dark navy/grey text,
+  // and a fixed blue accent - regardless of app theme. It does not adapt
+  // like the rest of the screen, so every hex literal in this block
+  // (modalContent, modalTitle, modalSubtitle, unitItem border, unitIcon bg,
+  // unitName, unitDescription, loadingOverlay, and the inline Ionicons
+  // colors used inside this modal in the JSX above) is a deliberate
+  // exception, not a leftover - theming them would mismatch the fixed
+  // white sheet (e.g. text would go white-on-white in dark mode).
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    // Reassign sheet is an intentionally fixed light bottom sheet (white fill
-    // + dark navy/grey text below) regardless of app theme - left literal.
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,

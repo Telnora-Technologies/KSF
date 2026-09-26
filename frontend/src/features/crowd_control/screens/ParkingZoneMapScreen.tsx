@@ -30,7 +30,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/useAppTheme';
 
 
-const Header = ({ user, styles }: { user: User | null, styles: any }) => (
+const Header = ({ user, styles, theme }: { user: User | null, styles: any, theme: AppTheme }) => (
     <View style={styles.header}>
         <TouchableOpacity
             style={styles.backButton}
@@ -39,14 +39,14 @@ const Header = ({ user, styles }: { user: User | null, styles: any }) => (
             accessibilityRole="button"
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-            <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+            <Ionicons name="arrow-back" size={24} color={theme.colors.white} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Parking Zone Map</Text>
         <View style={styles.headerRight}>
             {/* No handler wired up yet - this icon isn't a functioning
                 control, so it doesn't get a spoken label. */}
             <TouchableOpacity>
-                <Ionicons name="apps-outline" size={24} color="#FFFFFF" />
+                <Ionicons name="apps-outline" size={24} color={theme.colors.white} />
             </TouchableOpacity>
             <Image source={{ uri: user?.avatar }} style={styles.headerAvatar} />
         </View>
@@ -64,7 +64,7 @@ const StatCard = ({ count, label, color, isLoading, styles }: { count: string, l
     </View>
 );
 
-const PendingAssignmentCard = ({ item, onAssign, isAssigning, styles }: { item: any, onAssign: (vehicleId: number) => void, isAssigning: boolean, styles: any }) => (
+const PendingAssignmentCard = ({ item, onAssign, isAssigning, styles, theme }: { item: any, onAssign: (vehicleId: number) => void, isAssigning: boolean, styles: any, theme: AppTheme }) => (
     <View style={[styles.pendingCard, { borderLeftColor: item.color }]}>
         <View>
             <Text style={styles.pendingTitle}>{item.title}</Text>
@@ -78,7 +78,7 @@ const PendingAssignmentCard = ({ item, onAssign, isAssigning, styles }: { item: 
             accessibilityLabel={`Assign ${item.title}`}
             accessibilityRole="button"
         >
-            {isAssigning ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.assignButtonText}>Assign</Text>}
+            {isAssigning ? <ActivityIndicator size="small" color={theme.colors.white} /> : <Text style={styles.assignButtonText}>Assign</Text>}
         </TouchableOpacity>
     </View>
 );
@@ -124,15 +124,18 @@ const ParkingZoneMapScreen = () => {
             title: `${vehicle.plate_number} • ${vehicle.owner?.name || 'Unknown Owner'}`,
             subtitle: 'Waiting for assignment',
             time: `Entry: ${new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`,
-            color: '#F59E0B'
+            color: theme.colors.warning
         }));
-    }, [vehiclesData]);
+    }, [vehiclesData, theme]);
 
     const zoneActions = [
-        { title: 'Close Zone', icon: 'close-circle-outline', color: '#DC2626', bgColor: '#FEE2E2', action: 'close' },
-        { title: 'Open Zone', icon: 'checkmark-circle-outline', color: '#16A34A', bgColor: '#D1FAE5', action: 'open' },
+        { title: 'Close Zone', icon: 'close-circle-outline', color: theme.colors.error, bgColor: theme.colors.error + '20', action: 'close' },
+        { title: 'Open Zone', icon: 'checkmark-circle-outline', color: theme.colors.success, bgColor: theme.colors.success + '20', action: 'open' },
+        // '#7C3AED'/'#F3E8FF' are a fixed purple accent pair for the QR action -
+        // no table entry matches this hue, and it's a one-off decorative accent
+        // (not a status color), so left as literals.
         { title: 'Generate QR', icon: 'qr-code-outline', color: '#7C3AED', bgColor: '#F3E8FF', action: 'qr' },
-        { title: 'Capacity Alert', icon: 'warning-outline', color: '#D97706', bgColor: '#FEF3C7', action: 'capacity' },
+        { title: 'Capacity Alert', icon: 'warning-outline', color: theme.colors.warning, bgColor: theme.colors.warning + '20', action: 'capacity' },
     ];
 
     const initialRegion = { 
@@ -144,7 +147,12 @@ const ParkingZoneMapScreen = () => {
 
     const parkingZones = React.useMemo(() => {
         if (!parkingZonesData) return [];
-        const colors = ['#8B5CF6', '#3B82F6', '#10B981', '#F97316'];
+        // A categorical palette so each of the four zone types gets a visually
+        // distinct map-pin/stat-card color. '#8B5CF6' (violet) and '#F97316'
+        // (orange) have no matching semantic token and are one-off decorative
+        // accents; '#3B82F6' and '#10B981' happen to coincide with the
+        // info/success tokens, so those two are themed.
+        const colors = ['#8B5CF6', theme.colors.info, theme.colors.success, '#F97316'];
         return parkingZonesData.map((zone, index) => {
             const color = colors[index % colors.length];
             const zoneName = zone.name.toLowerCase().includes('vip') ? 'VIP' :
@@ -163,7 +171,7 @@ const ParkingZoneMapScreen = () => {
                 isOpen: zone.is_open !== false
             };
         });
-    }, [parkingZonesData]);
+    }, [parkingZonesData, theme]);
 
     const handleAssignVehicle = async (vehicleId: number) => {
         const zoneId = selectedZoneId || parkingZones[0]?.id;
@@ -236,11 +244,11 @@ const ParkingZoneMapScreen = () => {
 
     return (
         <SafeAreaView style={styles.safeArea}>
-            <Header user={user} styles={styles} />
+            <Header user={user} styles={styles} theme={theme} />
             <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
                 <View style={styles.statsContainer}>
                     {isLoadingZones ? (
-                        <ActivityIndicator size="large" color="#3B82F6" style={{ flex: 1 }} />
+                        <ActivityIndicator size="large" color={theme.colors.info} style={{ flex: 1 }} />
                     ) : parkingZones.length > 0 ? (
                         parkingZones.slice(0, 4).map((zone) => <StatCard key={zone.id} count={`${zone.occupied}/${zone.capacity}`} label={zone.zoneName} color={zone.color} styles={styles} />)
                     ) : (
@@ -266,14 +274,14 @@ const ParkingZoneMapScreen = () => {
                                     accessibilityRole="button"
                                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                                 >
-                                    <Ionicons name="close-circle" size={20} color="#3B82F6" />
+                                    <Ionicons name="close-circle" size={20} color={theme.colors.info} />
                                 </TouchableOpacity>
                             </View>
                         )}
                         <View style={styles.mapPlaceholder}>
                             <MapView provider={PROVIDER_GOOGLE} style={styles.map} initialRegion={initialRegion} mapType="hybrid">
                                 {!isLoadingZones && parkingZones.map(zone => (
-                                    <Marker key={zone.id} coordinate={{ latitude: zone.lat, longitude: zone.lon }} title={zone.title} description={zone.description} pinColor={selectedZoneId === zone.id ? '#EF4444' : zone.color} onPress={() => setSelectedZoneId(zone.id)} />
+                                    <Marker key={zone.id} coordinate={{ latitude: zone.lat, longitude: zone.lon }} title={zone.title} description={zone.description} pinColor={selectedZoneId === zone.id ? theme.colors.error : zone.color} onPress={() => setSelectedZoneId(zone.id)} />
                                 ))}
                             </MapView>
                         </View>
@@ -284,9 +292,9 @@ const ParkingZoneMapScreen = () => {
                     <Text style={styles.sectionTitle}>Pending Vehicle Assignments</Text>
                     <View style={styles.card}>
                         {isLoadingVehicles ? (
-                            <ActivityIndicator size="large" color="#3B82F6" style={{ padding: 20 }} />
+                            <ActivityIndicator size="large" color={theme.colors.info} style={{ padding: 20 }} />
                         ) : pendingAssignments.length > 0 ? (
-                            pendingAssignments.map((item) => <PendingAssignmentCard key={item.id} item={item} onAssign={handleAssignVehicle} isAssigning={isAssigning} styles={styles} />)
+                            pendingAssignments.map((item) => <PendingAssignmentCard key={item.id} item={item} onAssign={handleAssignVehicle} isAssigning={isAssigning} styles={styles} theme={theme} />)
                         ) : (
                             <Text style={{ textAlign: 'center', color: theme.colors.textSecondary, padding: 16 }}>No pending assignments</Text>
                         )}

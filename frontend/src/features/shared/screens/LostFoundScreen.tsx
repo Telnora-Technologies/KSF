@@ -45,13 +45,20 @@ const ItemCard = ({
   item,
   onViewDetails,
   onMarkReturned,
-  styles
+  styles,
+  theme
 }: {
   item: any;
   onViewDetails: () => void;
   onMarkReturned: () => void;
   styles: any;
+  theme: AppTheme;
 }) => {
+  // Fixed-contrast pastel badge pairs (light background + matching saturated
+  // text) - same established convention as StatusBadge.tsx and
+  // BlacklistScreen.tsx's threatColors: deliberately identical in light and
+  // dark mode for legibility, not tied to app theme, so left as literals.
+  // 'High Value' (purple) has no matching semantic token at all.
   const statusConfig: Record<string, { color: string; bg: string; label: string }> = {
     Escalated: { color: '#DC3545', bg: '#FFE5E5', label: 'Escalated' },
     Awaiting: { color: '#856404', bg: '#FFF3CD', label: 'Awaiting' },
@@ -66,7 +73,7 @@ const ItemCard = ({
       <View style={styles.itemHeader}>
         <View style={styles.itemLeft}>
           <View style={styles.itemIconContainer}>
-            <Ionicons name={item.iconName || 'help-circle-outline'} size={24} color="#7F8C8D" />
+            <Ionicons name={item.iconName || 'help-circle-outline'} size={24} color={theme.colors.textSecondary} />
           </View>
           <View style={styles.itemInfo}>
             <View style={styles.itemTitleRow}>
@@ -84,19 +91,19 @@ const ItemCard = ({
 
       <View style={styles.itemDetails}>
         <View style={styles.detailRow}>
-          <Ionicons name="location" size={16} color="#7F8C8D" />
+          <Ionicons name="location" size={16} color={theme.colors.textSecondary} />
           <Text style={styles.detailText}>Found: {item.address?.name || item.location_found || 'Unknown location'}</Text>
         </View>
         <View style={styles.detailRow}>
-          <Ionicons name="person" size={16} color="#7F8C8D" />
+          <Ionicons name="person" size={16} color={theme.colors.textSecondary} />
           <Text style={styles.detailText}>Tagged by: {item.creator?.name || item.found_by || 'Unknown'}</Text>
         </View>
         <View style={styles.detailRow}>
-          <Ionicons name="time" size={16} color="#7F8C8D" />
+          <Ionicons name="time" size={16} color={theme.colors.textSecondary} />
           <Text style={styles.detailText}>{item.created_at ? new Date(item.created_at).toLocaleString() : item.time || 'Unknown time'}</Text>
         </View>
         <View style={styles.detailRow}>
-          <Ionicons name="pricetag" size={16} color="#7F8C8D" />
+          <Ionicons name="pricetag" size={16} color={theme.colors.textSecondary} />
           <Text style={styles.detailText}>Item ID: {item.id}</Text>
         </View>
       </View>
@@ -196,7 +203,7 @@ const LostFoundScreen = () => {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#3B82F6" />
+          <ActivityIndicator size="large" color={theme.colors.info} />
           <Text style={styles.loadingText}>Loading lost & found items...</Text>
         </View>
       </SafeAreaView>
@@ -207,7 +214,7 @@ const LostFoundScreen = () => {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.errorContainer}>
-          <Ionicons name="alert-circle-outline" size={48} color="#EF4444" />
+          <Ionicons name="alert-circle-outline" size={48} color={theme.colors.error} />
           <Text style={styles.errorText}>Failed to load items. Please try again.</Text>
           <TouchableOpacity
             style={styles.retryButton}
@@ -296,11 +303,11 @@ const LostFoundScreen = () => {
 
         <View style={styles.searchSection}>
           <View style={styles.searchBar}>
-            <Ionicons name="search" size={20} color="#7F8C8D" style={styles.searchIcon} />
+            <Ionicons name="search" size={20} color={theme.colors.textSecondary} style={styles.searchIcon} />
             <TextInput
               style={styles.searchInput}
               placeholder="Search lost items..."
-              placeholderTextColor="#7F8C8D"
+              placeholderTextColor={theme.colors.textSecondary}
               value={searchText}
               onChangeText={setSearchText}
             />
@@ -310,7 +317,7 @@ const LostFoundScreen = () => {
         <View style={styles.itemsSection}>
           {filteredItems.length === 0 ? (
             <View style={styles.emptyState}>
-              <Ionicons name="archive-outline" size={64} color="#9CA3AF" />
+              <Ionicons name="archive-outline" size={64} color={theme.colors.textSecondary} />
               <Text style={styles.emptyTitle}>No items found</Text>
               <Text style={styles.emptySubtitle}>
                 {searchText ? 'Try a different search term' : 'No items match the selected filter'}
@@ -324,6 +331,7 @@ const LostFoundScreen = () => {
                 onViewDetails={() => router.push({ pathname: '/(app)/lost_and_found/[id]', params: { id: item.id } } as any)}
                 onMarkReturned={() => setClaimingItemId(item.id)}
                 styles={styles}
+                theme={theme}
               />
             ))
           )}
@@ -353,14 +361,14 @@ const LostFoundScreen = () => {
             <TextInput
               style={styles.claimModalInput}
               placeholder="Claimant name"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.colors.textSecondary}
               value={claimerName}
               onChangeText={setClaimerName}
             />
             <TextInput
               style={styles.claimModalInput}
               placeholder="Claimant phone"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.colors.textSecondary}
               value={claimerPhone}
               onChangeText={setClaimerPhone}
               keyboardType="phone-pad"

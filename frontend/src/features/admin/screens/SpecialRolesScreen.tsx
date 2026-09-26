@@ -15,21 +15,34 @@ import {
 } from '../../../state/features/apiSlice';
 import { User } from '../../../types';
 import { useAppTheme } from '../../../theme/useAppTheme';
+import { theme as staticTheme } from '../../../theme/theme';
 import type { AppTheme } from '../../../theme/theme';
 
 // ─── Roster role definitions ─────────────────────────────────────────────────
 // The main roles Admin can put someone in for an operation. While that
 // operation is active, the person holds this role in the app; it ends with the
 // operation. (The old specialist tags — QRF, Medical, K9, ... — were retired.)
+// This array is module-level (built once, not per-render), so it can't call
+// useAppTheme(). Roles whose color happens to match a semantic token
+// (warning/error/info/success) reference `staticTheme` directly — those four
+// tokens are identical in light and dark mode, so this is safe. The rest are
+// a hand-picked distinguishing palette across 9 roles with no matching token;
+// left as literals with a comment rather than force them onto four semantic
+// colors that would blur role identity with alert/status meaning.
 const SPECIAL_ROLES = [
+  // no theme token for this cyan — one of nine distinct role-identity colors
   { id: 'surveillance', label: 'Surveillance', fullName: 'Surveillance', icon: 'eye-outline' as const, color: '#06B6D4', description: 'Camera monitoring and surveillance logging' },
+  // no theme token for this violet — one of nine distinct role-identity colors
   { id: 'access_control', label: 'Access Control', fullName: 'Access Control', icon: 'shield-checkmark-outline' as const, color: '#8B5CF6', description: 'Gates, badges, VIP passes and visitor entry' },
-  { id: 'traffic_unit', label: 'Traffic Unit', fullName: 'Traffic Unit', icon: 'car-outline' as const, color: '#F59E0B', description: 'Vehicle entry, parking and traffic control' },
+  { id: 'traffic_unit', label: 'Traffic Unit', fullName: 'Traffic Unit', icon: 'car-outline' as const, color: staticTheme.colors.warning, description: 'Vehicle entry, parking and traffic control' },
+  // no theme token for this orange — one of nine distinct role-identity colors
   { id: 'crowd_control', label: 'Crowd Control', fullName: 'Crowd Control', icon: 'people-outline' as const, color: '#F97316', description: 'Crowd management and barrier control' },
-  { id: 'quick_response', label: 'Quick Response', fullName: 'Quick Response (QRF)', icon: 'flash-outline' as const, color: '#EF4444', description: 'Rapid response to critical incidents' },
-  { id: 'transport_lead', label: 'Transport Lead', fullName: 'Transport Lead', icon: 'bus-outline' as const, color: '#3B82F6', description: 'Runs the transport programme' },
+  { id: 'quick_response', label: 'Quick Response', fullName: 'Quick Response (QRF)', icon: 'flash-outline' as const, color: staticTheme.colors.error, description: 'Rapid response to critical incidents' },
+  { id: 'transport_lead', label: 'Transport Lead', fullName: 'Transport Lead', icon: 'bus-outline' as const, color: staticTheme.colors.info, description: 'Runs the transport programme' },
+  // no theme token for this sky blue — one of nine distinct role-identity colors
   { id: 'transport_dispatcher', label: 'Transport Dispatcher', fullName: 'Transport Dispatcher', icon: 'radio-outline' as const, color: '#0EA5E9', description: 'Dispatches vehicles and routes' },
-  { id: 'transport_coordinator', label: 'Transport Coordinator', fullName: 'Transport Coordinator', icon: 'map-outline' as const, color: '#10B981', description: 'Coordinates routes and schedules' },
+  { id: 'transport_coordinator', label: 'Transport Coordinator', fullName: 'Transport Coordinator', icon: 'map-outline' as const, color: staticTheme.colors.success, description: 'Coordinates routes and schedules' },
+  // no theme token for this lime — one of nine distinct role-identity colors
   { id: 'transport_conductor', label: 'Transport Conductor', fullName: 'Transport Conductor', icon: 'person-outline' as const, color: '#84CC16', description: 'On the vehicle, reports its status' },
 ] as const;
 
@@ -62,7 +75,7 @@ const AssignmentCard = ({
   const role = knownRole || {
     fullName: formatRoleLabel(assignment.role),
     icon: 'briefcase-outline' as const,
-    color: '#6B7280',
+    color: theme.colors.textSecondary,
   };
   const userName = assignment.user ? `${assignment.user.firstname ?? ''} ${assignment.user.lastname ?? ''}`.trim() || assignment.user.user_name : 'Unknown';
   return (
@@ -198,7 +211,7 @@ export default function SpecialRolesScreen() {
           accessibilityLabel="Assign special role"
           accessibilityRole="button"
         >
-          <Ionicons name="add" size={20} color="#fff" />
+          <Ionicons name="add" size={20} color={theme.colors.white} />
           <Text style={styles.addBtnText}>Assign</Text>
         </TouchableOpacity>
       </View>
@@ -389,10 +402,10 @@ export default function SpecialRolesScreen() {
                     accessibilityRole="button"
                   >
                     {isCreating ? (
-                      <ActivityIndicator size="small" color="#fff" />
+                      <ActivityIndicator size="small" color={theme.colors.white} />
                     ) : (
                       <>
-                        <Ionicons name="checkmark-circle" size={18} color="#fff" />
+                        <Ionicons name="checkmark-circle" size={18} color={theme.colors.white} />
                         <Text style={styles.confirmBtnText}>Confirm Assignment</Text>
                       </>
                     )}

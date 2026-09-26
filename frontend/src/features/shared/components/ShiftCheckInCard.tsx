@@ -105,12 +105,12 @@ export const ShiftCheckInCard: React.FC<ShiftCheckInCardProps> = ({ noShiftFallb
     <View style={styles.card}>
       <View style={styles.header}>
         <Text style={styles.title}>{currentShift ? 'Current Deployment' : 'Off Duty'}</Text>
-        {/* This badge is a fixed light-tint chip (pale bg + matching dark text) that isn't wired to
-            the theme - neither the light bg nor the dark text has a token that would keep working on
-            a dark card background, so all four hexes here are left as deliberate literals rather than
-            a mapping that would break contrast in dark mode. */}
+        {/* The pale bg tints (green for Active, gray for Standby) are fixed light-tint chips with
+            no matching theme token - background-only accents, left as deliberate literals. The text
+            colors do map to real tokens: dark green is a darker shade of the same family as
+            theme.colors.success, and the gray text is exactly theme.colors.textSecondary. */}
         <View style={[styles.badge, { backgroundColor: currentShift?.status === 'Active' ? '#DCFCE7' : '#F3F4F6' }]}>
-          <Text style={[styles.badgeText, { color: currentShift?.status === 'Active' ? '#166534' : '#6B7280' }]}>
+          <Text style={[styles.badgeText, { color: currentShift?.status === 'Active' ? theme.colors.success : theme.colors.textSecondary }]}>
             {currentShift?.status === 'Active' ? 'On Duty' : currentShift ? 'Awaiting Check-In' : 'Standby'}
           </Text>
         </View>

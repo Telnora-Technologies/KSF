@@ -17,6 +17,7 @@ import {
 } from '../../../state/features/apiSlice';
 import { Vehicle } from '../../../types';
 import { useAppTheme } from '../../../theme/useAppTheme';
+import { theme as staticTheme } from '../../../theme/theme';
 import type { AppTheme } from '../../../theme/theme';
 
 
@@ -27,10 +28,13 @@ const STATUS_LABELS: Record<string, string> = {
   cleared: 'Cleared',
   blocked: 'Blocked',
 };
+// Module-level constant (built once, not per-render), so it references
+// `staticTheme` directly rather than useAppTheme() — safe here because
+// warning/success/error are identical in light and dark mode.
 const STATUS_COLORS: Record<string, string> = {
-  pending: '#F59E0B',
-  cleared: '#10B981',
-  blocked: '#DC3545',
+  pending: staticTheme.colors.warning,
+  cleared: staticTheme.colors.success,
+  blocked: staticTheme.colors.error,
 };
 
 const VehicleCard = ({
@@ -49,7 +53,7 @@ const VehicleCard = ({
     <View style={styles.vehicleCardHeader}>
       <View style={styles.vehicleCardLeft}>
         <View style={styles.vehicleCardIcon}>
-          <Ionicons name="car" size={24} color="#2196F3" />
+          <Ionicons name="car" size={24} color={staticTheme.colors.info} />
         </View>
         <View style={styles.vehicleCardInfo}>
           <Text style={styles.vehicleCardPlate}>{vehicle.plateNumber}</Text>
@@ -90,16 +94,16 @@ const LiveTrackingScreen = () => {
 
   // --- NEW Quick Actions ---
   const quickActions = [
-    { 
-        text: 'Take Photo', 
-        icon: 'camera-outline' as const, 
-        color: '#3B82F6', 
+    {
+        text: 'Take Photo',
+        icon: 'camera-outline' as const,
+        color: theme.colors.info,
         onPress: () => router.push({ pathname: '/(app)/reports', params: { useCamera: 'photo' } })
     },
-    { 
-        text: 'Record Video', 
-        icon: 'videocam-outline' as const, 
-        color: '#EF4444', 
+    {
+        text: 'Record Video',
+        icon: 'videocam-outline' as const,
+        color: theme.colors.error,
         onPress: () => router.push({ pathname: '/(app)/reports', params: { useCamera: 'video' } })
     },
   ];
@@ -264,7 +268,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   statusLabel: {
     fontSize: 12,
-    color: '#2C3E50',
+    color: theme.colors.text,
     fontWeight: '500',
     flexShrink: 1,
   },

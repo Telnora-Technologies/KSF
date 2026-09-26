@@ -126,24 +126,30 @@ const TagIncidentScreen = () => {
     {
       type: 'Suspicious Behavior',
       icon: 'people-outline' as const,
+      // fixed dark-red icon on a fixed pale-red background — a deliberate
+      // fixed-contrast pairing (matches the same pattern used for the
+      // selected-card/selected-escalation-row highlight further below),
+      // left literal
       iconColor: '#DC3545',
       backgroundColor: '#FEE2E2',
     },
     {
       type: 'Unattended Object',
       icon: 'briefcase-outline' as const,
-      iconColor: '#D97706',
+      iconColor: theme.colors.warning,
       backgroundColor: theme.colors.card,
     },
     {
       type: 'Disturbance',
       icon: 'body-outline' as const,
-      iconColor: '#D97706',
+      iconColor: theme.colors.warning,
       backgroundColor: theme.colors.card,
     },
     {
       type: 'Unauthorized Entry',
       icon: 'lock-closed-outline' as const,
+      // no theme token for this purple — a distinct type-identifier color
+      // (same convention as the role palette in SpecialRolesScreen), left literal
       iconColor: '#9333EA',
       backgroundColor: theme.colors.card,
     },
@@ -285,7 +291,7 @@ const TagIncidentScreen = () => {
               value={location}
               onChangeText={setLocation}
               placeholder="e.g. Near Gate 1, Parking Lot B..."
-              placeholderTextColor="#7F8C8D"
+              placeholderTextColor={theme.colors.textSecondary}
             />
           </View>
 
@@ -316,7 +322,7 @@ const TagIncidentScreen = () => {
               value={description}
               onChangeText={setDescription}
               placeholder="Describe what you observed through external monitors or field view..."
-              placeholderTextColor="#7F8C8D"
+              placeholderTextColor={theme.colors.textSecondary}
               multiline
               numberOfLines={4}
               textAlignVertical="top"
@@ -361,7 +367,7 @@ const TagIncidentScreen = () => {
               value={officerName}
               onChangeText={setOfficerName}
               placeholder="Officer name"
-              placeholderTextColor="#7F8C8D"
+              placeholderTextColor={theme.colors.textSecondary}
             />
             <View style={{ height: 12 }} />
             <TextInput
@@ -369,7 +375,7 @@ const TagIncidentScreen = () => {
               value={officerContact}
               onChangeText={setOfficerContact}
               placeholder="Contact number (optional)"
-              placeholderTextColor="#7F8C8D"
+              placeholderTextColor={theme.colors.textSecondary}
               keyboardType="phone-pad"
             />
           </View>

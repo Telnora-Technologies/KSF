@@ -65,21 +65,21 @@ const QRFIncidentDetailScreen = () => {
 
   const getSeverityColor = (severity?: string) => {
     switch (severity?.toLowerCase()) {
-      case 'critical': return '#EF4444';
-      case 'moderate': return '#F59E0B';
-      case 'minor': return '#10B981';
-      default: return '#6B7280';
+      case 'critical': return theme.colors.error;
+      case 'moderate': return theme.colors.warning;
+      case 'minor': return theme.colors.success;
+      default: return theme.colors.textSecondary;
     }
   };
 
   const getQRFStatusColor = (status?: string) => {
     switch (status) {
-      case 'Pending': return '#6B7280';
-      case 'Accepted': return '#3B82F6';
-      case 'EnRoute': return '#F59E0B';
-      case 'OnScene': return '#EF4444';
-      case 'Completed': return '#10B981';
-      default: return '#6B7280';
+      case 'Pending': return theme.colors.textSecondary;
+      case 'Accepted': return theme.colors.info;
+      case 'EnRoute': return theme.colors.warning;
+      case 'OnScene': return theme.colors.error;
+      case 'Completed': return theme.colors.success;
+      default: return theme.colors.textSecondary;
     }
   };
 
@@ -412,23 +412,26 @@ const QRFIncidentDetailScreen = () => {
                 <Text style={styles.sectionTitle}>Attach Evidence</Text>
                 <View style={styles.buttonGrid}>
                   <TouchableOpacity
-                    style={[styles.workflowButton, { backgroundColor: '#3B82F6' }]}
+                    style={[styles.workflowButton, { backgroundColor: theme.colors.info }]}
                     onPress={() => attachFromPicker('image')}
                     disabled={attachingMedia}
                     accessibilityLabel="Attach photo evidence"
                     accessibilityRole="button"
                   >
-                    {attachingMedia ? <ActivityIndicator color="#fff" /> : <Ionicons name="camera" size={20} color="#fff" />}
+                    {attachingMedia ? <ActivityIndicator color={theme.colors.white} /> : <Ionicons name="camera" size={20} color={theme.colors.white} />}
                     <Text style={styles.buttonLabel}>Photo</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
+                    // #8B5CF6 (violet) is a genuine one-off decorative accent used only
+                    // to visually distinguish the Video action from the Photo action
+                    // above (theme.colors.info) - no semantic token fits a "video" concept.
                     style={[styles.workflowButton, { backgroundColor: '#8B5CF6' }]}
                     onPress={() => attachFromPicker('video')}
                     disabled={attachingMedia}
                     accessibilityLabel="Attach video evidence"
                     accessibilityRole="button"
                   >
-                    {attachingMedia ? <ActivityIndicator color="#fff" /> : <Ionicons name="videocam" size={20} color="#fff" />}
+                    {attachingMedia ? <ActivityIndicator color={theme.colors.white} /> : <Ionicons name="videocam" size={20} color={theme.colors.white} />}
                     <Text style={styles.buttonLabel}>Video</Text>
                   </TouchableOpacity>
                 </View>
@@ -440,61 +443,61 @@ const QRFIncidentDetailScreen = () => {
               <View style={styles.buttonGrid}>
                 {canAccept && (
                   <TouchableOpacity
-                    style={[styles.workflowButton, { backgroundColor: '#3B82F6' }]}
+                    style={[styles.workflowButton, { backgroundColor: theme.colors.info }]}
                     onPress={handleAccept}
                     disabled={accepting}
                     accessibilityLabel="Accept incident"
                     accessibilityRole="button"
                   >
-                    {accepting ? <ActivityIndicator color="#fff" /> : <Ionicons name="checkmark" size={20} color="#fff" />}
+                    {accepting ? <ActivityIndicator color={theme.colors.white} /> : <Ionicons name="checkmark" size={20} color={theme.colors.white} />}
                     <Text style={styles.buttonLabel}>Accept</Text>
                   </TouchableOpacity>
                 )}
                 {canEnRoute && (
                   <TouchableOpacity
-                    style={[styles.workflowButton, { backgroundColor: '#F59E0B' }]}
+                    style={[styles.workflowButton, { backgroundColor: theme.colors.warning }]}
                     onPress={handleEnRoute}
                     disabled={enRouting}
                     accessibilityLabel="Mark en route"
                     accessibilityRole="button"
                   >
-                    {enRouting ? <ActivityIndicator color="#fff" /> : <Ionicons name="car" size={20} color="#fff" />}
+                    {enRouting ? <ActivityIndicator color={theme.colors.white} /> : <Ionicons name="car" size={20} color={theme.colors.white} />}
                     <Text style={styles.buttonLabel}>En Route</Text>
                   </TouchableOpacity>
                 )}
                 {canOnScene && (
                   <TouchableOpacity
-                    style={[styles.workflowButton, { backgroundColor: '#EF4444' }]}
+                    style={[styles.workflowButton, { backgroundColor: theme.colors.error }]}
                     onPress={handleOnScene}
                     disabled={onScening}
                     accessibilityLabel="Mark on scene"
                     accessibilityRole="button"
                   >
-                    {onScening ? <ActivityIndicator color="#fff" /> : <Ionicons name="location" size={20} color="#fff" />}
+                    {onScening ? <ActivityIndicator color={theme.colors.white} /> : <Ionicons name="location" size={20} color={theme.colors.white} />}
                     <Text style={styles.buttonLabel}>On Scene</Text>
                   </TouchableOpacity>
                 )}
                 {canClose && (
                   <TouchableOpacity
-                    style={[styles.workflowButton, { backgroundColor: '#10B981' }]}
+                    style={[styles.workflowButton, { backgroundColor: theme.colors.success }]}
                     onPress={() => setShowCloseModal(true)}
                     disabled={closing}
                     accessibilityLabel="Close incident"
                     accessibilityRole="button"
                   >
-                    <Ionicons name="close-circle" size={20} color="#fff" />
+                    <Ionicons name="close-circle" size={20} color={theme.colors.white} />
                     <Text style={styles.buttonLabel}>Close</Text>
                   </TouchableOpacity>
                 )}
                 {canRelease && (
                   <TouchableOpacity
-                    style={[styles.workflowButton, { backgroundColor: '#6B7280' }]}
+                    style={[styles.workflowButton, { backgroundColor: theme.colors.textSecondary }]}
                     onPress={handleRelease}
                     disabled={releasing}
                     accessibilityLabel="Release incident"
                     accessibilityRole="button"
                   >
-                    {releasing ? <ActivityIndicator color="#fff" /> : <Ionicons name="arrow-undo" size={20} color="#fff" />}
+                    {releasing ? <ActivityIndicator color={theme.colors.white} /> : <Ionicons name="arrow-undo" size={20} color={theme.colors.white} />}
                     <Text style={styles.buttonLabel}>Release</Text>
                   </TouchableOpacity>
                 )}
@@ -524,10 +527,10 @@ const QRFIncidentDetailScreen = () => {
                   accessibilityRole="button"
                 >
                   {addingNote ? (
-                    <ActivityIndicator color="#fff" />
+                    <ActivityIndicator color={theme.colors.white} />
                   ) : (
                     <>
-                      <Ionicons name="add" size={20} color="#fff" />
+                      <Ionicons name="add" size={20} color={theme.colors.white} />
                       <Text style={styles.addNoteText}>Add Note</Text>
                     </>
                   )}
@@ -539,7 +542,7 @@ const QRFIncidentDetailScreen = () => {
 
         {isClosed && (
           <View style={styles.closedBanner}>
-            <Ionicons name="checkmark-done-circle" size={24} color="#10B981" />
+            <Ionicons name="checkmark-done-circle" size={24} color={theme.colors.success} />
             <Text style={styles.closedText}>This incident has been closed</Text>
           </View>
         )}
@@ -615,7 +618,7 @@ const QRFIncidentDetailScreen = () => {
                 accessibilityRole="button"
               >
                 {closing ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={theme.colors.white} />
                 ) : (
                   <Text style={styles.confirmButtonText}>Close Incident</Text>
                 )}
@@ -665,6 +668,9 @@ const createStyles = (theme: any) => StyleSheet.create({
   // real theme.colors.success token (invariant across light/dark anyway).
   closedBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#ECFDF5', padding: 16, borderRadius: 8, gap: 8, marginBottom: 20 },
   closedText: { color: theme.colors.success, fontWeight: '600' },
+  // rgba(0,0,0,0.5) is a fixed-contrast dark scrim behind the modal sheet,
+  // intentionally the same black-tinted overlay in both light/dark themes -
+  // no theme token represents a translucent backdrop.
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: theme.colors.background, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, maxHeight: '80%' },
   modalTitle: { fontSize: 20, fontWeight: '700', color: theme.colors.text, marginBottom: 20, textAlign: 'center' },

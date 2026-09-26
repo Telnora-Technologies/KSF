@@ -171,10 +171,12 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   cameraCard: { width: '49%', marginBottom: 8, backgroundColor: theme.colors.card, borderRadius: 8, overflow: 'hidden', position: 'relative' },
   cameraImage: { width: '100%', height: 120, resizeMode: 'cover' },
   cameraOverlay: { position: 'absolute', top: 8, left: 8, right: 8, flexDirection: 'row', justifyContent: 'space-between' },
-  // Fixed white-on-black-scrim labels over a photo, regardless of theme -
-  // the underlying image is never theme-aware either, so this is intentional.
-  cameraName: { backgroundColor: 'rgba(0,0,0,0.5)', color: '#FFFFFF', fontSize: 12, fontWeight: 'bold', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 4 },
-  cameraTime: { backgroundColor: 'rgba(0,0,0,0.5)', color: '#FFFFFF', fontSize: 12, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 4 },
+  // The black scrim behind these labels is fixed regardless of theme - the
+  // underlying photo is never theme-aware either, so that background is
+  // intentionally left as a literal. The label text itself is white in both
+  // modes, so it uses the (identical-valued) white token instead of a raw hex.
+  cameraName: { backgroundColor: 'rgba(0,0,0,0.5)', color: theme.colors.white, fontSize: 12, fontWeight: 'bold', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 4 },
+  cameraTime: { backgroundColor: 'rgba(0,0,0,0.5)', color: theme.colors.white, fontSize: 12, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 4 },
   cameraStatus: { position: 'absolute', bottom: 8, right: 8, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
   cameraStatusText: { fontSize: 11, fontWeight: 'bold', textTransform: 'uppercase' },
   bottomNav: {

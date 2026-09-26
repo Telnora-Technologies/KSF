@@ -154,9 +154,9 @@ const mapAlertToQueueItem = (alert: TransportAlert, theme: ReturnType<typeof use
     secondaryAction: 'escalate',
     icon: isUrgent ? 'warning' : 'flag',
     iconColor: isUrgent ? theme.colors.error : theme.colors.warning,
-    surface: isUrgent 
-      ? (isDark ? 'rgba(220, 38, 38, 0.15)' : '#FEF2F2') 
-      : (isDark ? 'rgba(217, 119, 6, 0.15)' : '#FFFBEB'),
+    surface: isUrgent
+      ? (isDark ? 'rgba(220, 38, 38, 0.15)' : theme.colors.error + '15')
+      : (isDark ? 'rgba(217, 119, 6, 0.15)' : theme.colors.warning + '15'),
     border: isUrgent 
       ? (isDark ? 'rgba(220, 38, 38, 0.3)' : 'rgba(220, 38, 38, 0.2)') 
       : (isDark ? 'rgba(217, 119, 6, 0.3)' : 'rgba(217, 119, 6, 0.2)'),
@@ -177,7 +177,7 @@ const mapMessageToQueueItem = (message: TransportMessage, theme: ReturnType<type
     primaryAction: 'reply',
     icon: 'chatbubble-ellipses',
     iconColor: theme.colors.primary,
-    surface: isDark ? 'rgba(37, 99, 235, 0.15)' : '#EFF6FF',
+    surface: isDark ? 'rgba(37, 99, 235, 0.15)' : theme.colors.info + '15',
     border: isDark ? 'rgba(37, 99, 235, 0.3)' : 'rgba(37, 99, 235, 0.12)',
   }
 }
@@ -313,8 +313,8 @@ const DispatcherDashboardScreen = () => {
         icon: (r.capacity_gap < 0 ? 'car' : 'time') as keyof typeof Ionicons.glyphMap,
         iconColor: r.capacity_gap < 0 ? theme.colors.error : theme.colors.warning,
         surface: r.capacity_gap < 0
-          ? (isDark ? 'rgba(220, 38, 38, 0.15)' : '#FEF2F2')
-          : (isDark ? 'rgba(217, 119, 6, 0.15)' : '#FFFBEB'),
+          ? (isDark ? 'rgba(220, 38, 38, 0.15)' : theme.colors.error + '15')
+          : (isDark ? 'rgba(217, 119, 6, 0.15)' : theme.colors.warning + '15'),
         border: r.capacity_gap < 0
           ? (isDark ? 'rgba(220, 38, 38, 0.3)' : 'rgba(220, 38, 38, 0.2)')
           : (isDark ? 'rgba(217, 119, 6, 0.3)' : 'rgba(217, 119, 6, 0.2)'),
@@ -404,17 +404,17 @@ const DispatcherDashboardScreen = () => {
     const isDark = theme.isDark
     
     const badgeColors = {
-      error: { 
-        bg: isDark ? 'rgba(220, 38, 38, 0.3)' : '#FECACA', 
-        text: isDark ? '#FCA5A5' : '#991B1B' 
+      error: {
+        bg: isDark ? 'rgba(220, 38, 38, 0.3)' : theme.colors.error + '33',
+        text: theme.colors.error
       },
-      warning: { 
-        bg: isDark ? 'rgba(217, 119, 6, 0.3)' : '#FDE68A', 
-        text: isDark ? '#FCD34D' : '#92400E' 
+      warning: {
+        bg: isDark ? 'rgba(217, 119, 6, 0.3)' : theme.colors.warning + '33',
+        text: theme.colors.warning
       },
-      info: { 
-        bg: isDark ? 'rgba(37, 99, 235, 0.3)' : '#BFDBFE', 
-        text: isDark ? '#93C5FD' : '#1E40AF' 
+      info: {
+        bg: isDark ? 'rgba(37, 99, 235, 0.3)' : theme.colors.info + '33',
+        text: theme.colors.info
       }
     }
 
@@ -525,7 +525,7 @@ const DispatcherDashboardScreen = () => {
           same dashboard. */}
       <DashboardSection title="Quick Links">
         <ActionGrid items={[
-          { icon: "list", iconColor: "#2563EB", title: "Operations Log", subtitle: "Activity log", href: "/(app)/transportOperationsLog" },
+          { icon: "list", iconColor: theme.colors.info, title: "Operations Log", subtitle: "Activity log", href: "/(app)/transportOperationsLog" },
           { icon: "calendar", iconColor: theme.colors.success, title: "Shift Roster", subtitle: "On-duty staff", href: "/(app)/transportShiftRoster" },
         ]} />
       </DashboardSection>
@@ -536,20 +536,20 @@ const DispatcherDashboardScreen = () => {
         onActionPress={() => router.push('/(app)/transportAlertsTasks')}
       >
         <View style={styles.prioritySummary}>
-          <View style={[styles.priorityCountBox, { borderColor: isDark ? 'rgba(220, 38, 38, 0.4)' : '#FECACA' }]}>
-            <Text style={[styles.priorityCountValue, { color: isDark ? '#F87171' : '#991B1B' }]}>
+          <View style={[styles.priorityCountBox, { borderColor: isDark ? 'rgba(220, 38, 38, 0.4)' : theme.colors.error + '33' }]}>
+            <Text style={[styles.priorityCountValue, { color: theme.colors.error }]}>
               {queueItems.filter(i => i.badgeType === 'error').length}
             </Text>
             <Text style={styles.priorityCountLabel}>Critical</Text>
           </View>
-          <View style={[styles.priorityCountBox, { borderColor: isDark ? 'rgba(217, 119, 6, 0.4)' : '#FDE68A' }]}>
-            <Text style={[styles.priorityCountValue, { color: isDark ? '#FBBF24' : '#92400E' }]}>
+          <View style={[styles.priorityCountBox, { borderColor: isDark ? 'rgba(217, 119, 6, 0.4)' : theme.colors.warning + '33' }]}>
+            <Text style={[styles.priorityCountValue, { color: theme.colors.warning }]}>
               {queueItems.filter(i => i.badgeType === 'warning').length}
             </Text>
             <Text style={styles.priorityCountLabel}>Pending</Text>
           </View>
-          <View style={[styles.priorityCountBox, { borderColor: isDark ? 'rgba(37, 99, 235, 0.4)' : '#BFDBFE' }]}>
-            <Text style={[styles.priorityCountValue, { color: isDark ? '#60A5FA' : '#1E40AF' }]}>
+          <View style={[styles.priorityCountBox, { borderColor: isDark ? 'rgba(37, 99, 235, 0.4)' : theme.colors.info + '33' }]}>
+            <Text style={[styles.priorityCountValue, { color: theme.colors.info }]}>
               {queueItems.filter(i => i.badgeType === 'info').length}
             </Text>
             <Text style={styles.priorityCountLabel}>Messages</Text>
@@ -560,7 +560,7 @@ const DispatcherDashboardScreen = () => {
           queueItems.map(renderQueueItem)
         ) : (
           <View style={styles.emptyStateCard}>
-            <Ionicons name="checkmark-circle-outline" size={20} color="#16A34A" />
+            <Ionicons name="checkmark-circle-outline" size={20} color={theme.colors.success} />
             <Text style={styles.emptyStateText}>No pending tasks or unread route messages.</Text>
           </View>
         )}
@@ -575,7 +575,7 @@ const DispatcherDashboardScreen = () => {
           pendingVehicleRequests.map((request) => (
             <View key={request.id} style={styles.broadcastCard}>
               <View style={styles.broadcastHeader}>
-                <Ionicons name="car-sport" size={16} color="#2563EB" />
+                <Ionicons name="car-sport" size={16} color={theme.colors.info} />
                 <Text style={styles.broadcastTitle} numberOfLines={1}>
                   {request.route?.name || `Route #${request.route_id}`} needs {request.requested_count} vehicle(s)
                 </Text>
@@ -599,7 +599,7 @@ const DispatcherDashboardScreen = () => {
           ))
         ) : (
           <View style={styles.emptyStateCard}>
-            <Ionicons name="checkmark-circle-outline" size={20} color="#16A34A" />
+            <Ionicons name="checkmark-circle-outline" size={20} color={theme.colors.success} />
             <Text style={styles.emptyStateText}>No pending vehicle requests.</Text>
           </View>
         )}
@@ -614,7 +614,7 @@ const DispatcherDashboardScreen = () => {
           visibleBroadcasts.map((broadcast) => (
             <View key={broadcast.id} style={styles.broadcastCard}>
               <View style={styles.broadcastHeader}>
-                <Ionicons name="megaphone" size={16} color="#2563EB" />
+                <Ionicons name="megaphone" size={16} color={theme.colors.info} />
                 <Text style={styles.broadcastTitle} numberOfLines={1}>
                   {broadcast.title}
                 </Text>
@@ -826,7 +826,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       backgroundColor: theme.colors.textSecondary,
     },
     escalateButton: {
-      backgroundColor: '#DC2626',
+      backgroundColor: theme.colors.error,
     },
     actionButtonText: {
       color: theme.colors.white,
@@ -871,13 +871,13 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       color: theme.colors.textSecondary,
     },
     acknowledgeButton: {
-      backgroundColor: '#FDE68A',
+      backgroundColor: theme.colors.warning + '33',
       paddingHorizontal: 12,
       paddingVertical: 8,
       borderRadius: 10,
     },
     acknowledgeButtonText: {
-      color: '#92400E',
+      color: theme.colors.warning,
       fontSize: 12,
       fontWeight: '700',
     },
@@ -917,7 +917,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     routeStat: {
       flex: 1,
-      backgroundColor: theme.isDark ? '#111827' : '#F8FAFC',
+      backgroundColor: theme.colors.background,
       borderRadius: 12,
       paddingVertical: 10,
       alignItems: 'center',
@@ -945,7 +945,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       fontWeight: '600',
     },
     viewButton: {
-      backgroundColor: '#2563EB',
+      backgroundColor: theme.colors.info,
       borderRadius: 10,
       paddingHorizontal: 14,
       paddingVertical: 8,
@@ -980,14 +980,14 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       backgroundColor: theme.colors.card,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: '#FECACA',
+      borderColor: theme.colors.error + '33',
       padding: 10,
       alignItems: 'center',
     },
     priorityCountValue: {
       fontSize: 18,
       fontWeight: '800',
-      color: '#991B1B',
+      color: theme.colors.error,
     },
     priorityCountLabel: {
       fontSize: 10,
@@ -1021,6 +1021,6 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
   })
 
 const routeHintColor = (theme: ReturnType<typeof useAppTheme>) =>
-  theme.isDark ? '#FBBF24' : '#B45309'
+  theme.colors.warning
 
 export default DispatcherDashboardScreen

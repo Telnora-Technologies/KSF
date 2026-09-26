@@ -177,7 +177,7 @@ const TransportLeadDashboardScreen = () => {
             accessibilityRole="button"
           >
             <View style={styles.actionCardIcon}>
-              <Ionicons name="add-circle" size={24} color="#2563EB" />
+              <Ionicons name="add-circle" size={24} color={theme.colors.info} />
             </View>
             <Text style={styles.actionCardTitle}>Add Program</Text>
             <Text style={styles.actionCardDesc}>Create a new transport program</Text>
@@ -190,7 +190,7 @@ const TransportLeadDashboardScreen = () => {
             accessibilityRole="button"
           >
             <View style={styles.actionCardIcon}>
-              <Ionicons name="git-network" size={24} color="#2563EB" />
+              <Ionicons name="git-network" size={24} color={theme.colors.info} />
             </View>
             <Text style={styles.actionCardTitle}>Add Route</Text>
             <Text style={styles.actionCardDesc}>Create a new route for a program</Text>
@@ -203,7 +203,7 @@ const TransportLeadDashboardScreen = () => {
             accessibilityRole="button"
           >
             <View style={styles.actionCardIcon}>
-              <Ionicons name="star" size={24} color="#2563EB" />
+              <Ionicons name="star" size={24} color={theme.colors.info} />
             </View>
             <Text style={styles.actionCardTitle}>My Team</Text>
             <Text style={styles.actionCardDesc}>Lead duties for this operation</Text>
@@ -216,7 +216,7 @@ const TransportLeadDashboardScreen = () => {
             accessibilityRole="button"
           >
             <View style={styles.actionCardIcon}>
-              <Ionicons name="map" size={24} color="#2563EB" />
+              <Ionicons name="map" size={24} color={theme.colors.info} />
             </View>
             <Text style={styles.actionCardTitle}>Central Map</Text>
             <Text style={styles.actionCardDesc}>Live operations map</Text>
@@ -229,7 +229,7 @@ const TransportLeadDashboardScreen = () => {
             accessibilityRole="button"
           >
             <View style={styles.actionCardIcon}>
-              <Ionicons name="list" size={24} color="#2563EB" />
+              <Ionicons name="list" size={24} color={theme.colors.info} />
             </View>
             <Text style={styles.actionCardTitle}>Operations Log</Text>
             <Text style={styles.actionCardDesc}>Activity log</Text>
@@ -242,7 +242,7 @@ const TransportLeadDashboardScreen = () => {
             accessibilityRole="button"
           >
             <View style={styles.actionCardIcon}>
-              <Ionicons name="calendar" size={24} color="#2563EB" />
+              <Ionicons name="calendar" size={24} color={theme.colors.info} />
             </View>
             <Text style={styles.actionCardTitle}>Shift Roster</Text>
             <Text style={styles.actionCardDesc}>On-duty staff</Text>
@@ -285,8 +285,8 @@ const TransportLeadDashboardScreen = () => {
                   accessibilityLabel={`Add Vehicle to ${route.name}`}
                   accessibilityRole="button"
                 >
-                  <Ionicons name="bus" size={14} color="#1E40AF" />
-                  <Text style={[styles.resolutionBtnText, { color: '#1E40AF' }]}>Add Vehicle</Text>
+                  <Ionicons name="bus" size={14} color={theme.colors.info} />
+                  <Text style={[styles.resolutionBtnText, { color: theme.colors.info }]}>Add Vehicle</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -296,7 +296,7 @@ const TransportLeadDashboardScreen = () => {
                   accessibilityRole="button"
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
-                  <Ionicons name="chatbubble" size={14} color="#4B5563" />
+                  <Ionicons name="chatbubble" size={14} color={theme.colors.textSecondary} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -375,7 +375,7 @@ const TransportLeadDashboardScreen = () => {
                   <Ionicons
                     name={program.status === 'pickup_active' ? 'warning' : 'checkmark-circle'}
                     size={16}
-                    color={program.status === 'pickup_active' ? '#D97706' : '#16A34A'}
+                    color={program.status === 'pickup_active' ? theme.colors.warning : theme.colors.success}
                   />
                   <Text style={styles.programTitle}>{program.name}</Text>
                   <Text style={styles.programTime}>{program.pickup_window || program.return_window || 'Today'}</Text>
@@ -395,7 +395,7 @@ const TransportLeadDashboardScreen = () => {
 
               {programIssues > 0 ? (
                 <View style={styles.issueBanner}>
-                  <Ionicons name="alert-circle" size={14} color="#B45309" />
+                  <Ionicons name="alert-circle" size={14} color={theme.colors.warning} />
                   <Text style={styles.issueBannerText}>CAPACITY ISSUES</Text>
                 </View>
               ) : null}
@@ -533,8 +533,8 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderColor: theme.colors.border,
     },
     tabChipActive: {
-      backgroundColor: '#DBEAFE',
-      borderColor: '#93C5FD',
+      backgroundColor: theme.colors.info + '20',
+      borderColor: theme.colors.info + '60',
     },
     tabChipText: {
       fontSize: 12,
@@ -543,7 +543,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     tabChipTextActive: {
       fontSize: 12,
-      color: '#1D4ED8',
+      color: theme.colors.info,
       fontWeight: '700',
     },
     counterText: {
@@ -588,19 +588,19 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       color: theme.colors.text,
     },
     urgentBadge: {
-      backgroundColor: '#FDE68A',
+      backgroundColor: theme.colors.warning + '30',
       borderRadius: 8,
       paddingHorizontal: 8,
       paddingVertical: 4,
     },
     urgentBadgeText: {
-      color: '#92400E',
+      color: theme.colors.warning,
       fontSize: 10,
       fontWeight: '800',
     },
     priorityRouteSub: {
       fontSize: 13,
-      color: '#B91C1C',
+      color: theme.colors.error,
       fontWeight: '600',
       marginBottom: 6,
     },
@@ -615,18 +615,18 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flexWrap: 'wrap',
     },
     followButton: {
-      backgroundColor: '#FDE68A',
+      backgroundColor: theme.colors.warning + '30',
       paddingHorizontal: 12,
       paddingVertical: 8,
       borderRadius: 8,
     },
     followButtonText: {
-      color: '#92400E',
+      color: theme.colors.warning,
       fontSize: 11,
       fontWeight: '700',
     },
     messageButton: {
-      backgroundColor: '#3730A3',
+      backgroundColor: theme.colors.primaryDark,
       paddingHorizontal: 12,
       paddingVertical: 8,
       borderRadius: 8,
@@ -676,23 +676,23 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       fontSize: 10,
       fontWeight: '800',
     },
-    activePill: { backgroundColor: '#FDE68A' },
-    activePillText: { color: '#92400E' },
-    plannedPill: { backgroundColor: '#DCFCE7' },
-    plannedPillText: { color: '#166534' },
+    activePill: { backgroundColor: theme.colors.warning + '30' },
+    activePillText: { color: theme.colors.warning },
+    plannedPill: { backgroundColor: theme.colors.success + '20' },
+    plannedPillText: { color: theme.colors.success },
     issueBanner: {
       alignSelf: 'flex-start',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      backgroundColor: '#FEF3C7',
+      backgroundColor: theme.colors.warning + '20',
       borderRadius: 8,
       paddingHorizontal: 8,
       paddingVertical: 4,
       marginBottom: 8,
     },
     issueBannerText: {
-      color: '#92400E',
+      color: theme.colors.warning,
       fontSize: 10,
       fontWeight: '800',
     },
@@ -703,7 +703,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       marginBottom: 6,
     },
     broadcastButton: {
-      backgroundColor: '#4F46E5',
+      backgroundColor: theme.colors.primary,
       paddingHorizontal: 12,
       paddingVertical: 8,
       borderRadius: 8,
@@ -714,7 +714,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       fontWeight: '700',
     },
     advanceStatusButton: {
-      backgroundColor: '#16A34A',
+      backgroundColor: theme.colors.success,
       paddingHorizontal: 12,
       paddingVertical: 8,
       borderRadius: 8,
@@ -752,7 +752,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       gap: 8,
     },
     viewButton: {
-      backgroundColor: '#2563EB',
+      backgroundColor: theme.colors.info,
       borderRadius: 8,
       paddingHorizontal: 12,
       paddingVertical: 8,
@@ -763,13 +763,13 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       fontWeight: '700',
     },
     shortageInlineBadge: {
-      backgroundColor: '#FEF3C7',
+      backgroundColor: theme.colors.warning + '20',
       borderRadius: 8,
       paddingHorizontal: 8,
       paddingVertical: 5,
     },
     shortageInlineBadgeText: {
-      color: '#92400E',
+      color: theme.colors.warning,
       fontSize: 10,
       fontWeight: '800',
     },
@@ -821,11 +821,11 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       backgroundColor: theme.colors.card,
       borderRadius: 18,
       borderWidth: 1,
-      borderColor: '#FECACA',
+      borderColor: theme.colors.error + '40',
       padding: 16,
       marginBottom: 12,
       borderLeftWidth: 4,
-      borderLeftColor: '#DC2626',
+      borderLeftColor: theme.colors.error,
     },
     resolutionHeader: {
       flexDirection: 'row',
@@ -845,13 +845,13 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       color: theme.colors.text,
     },
     criticalBadge: {
-      backgroundColor: '#FEE2E2',
+      backgroundColor: theme.colors.error + '20',
       paddingHorizontal: 8,
       paddingVertical: 4,
       borderRadius: 6,
     },
     criticalBadgeText: {
-      color: '#DC2626',
+      color: theme.colors.error,
       fontSize: 10,
       fontWeight: '900',
     },
@@ -874,13 +874,13 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flex: 1,
     },
     resolutionBtnPrimary: {
-      backgroundColor: '#DC2626',
+      backgroundColor: theme.colors.error,
     },
     resolutionBtnSecondary: {
-      backgroundColor: '#DBEAFE',
+      backgroundColor: theme.colors.info + '20',
     },
     resolutionBtnOutline: {
-      backgroundColor: '#F3F4F6',
+      backgroundColor: theme.colors.textSecondary + '20',
       flex: 0,
       width: 40,
     },
