@@ -119,12 +119,12 @@ const CoordinatorDashboardScreen = () => {
     const status = assignedRoute.route_status;
     
     switch(status) {
-      case 'planned': return { label: 'Start Mission', icon: 'play', color: '#3B82F6' };
-      case 'loading': return { label: 'Confirm Departure', icon: 'arrow-forward', color: '#F59E0B' };
-      case 'active': return { label: 'Arrive at Venue', icon: 'location', color: '#10B981' };
-      case 'pickup_done': return { label: 'Start Return Trip', icon: 'repeat', color: '#8B5CF6' };
-      case 'return': return { label: 'Complete Mission', icon: 'flag', color: '#111827' };
-      default: return { label: 'Update Status', icon: 'create', color: '#3B82F6' };
+      case 'planned': return { label: 'Start Mission', icon: 'play', color: theme.colors.info };
+      case 'loading': return { label: 'Confirm Departure', icon: 'arrow-forward', color: theme.colors.warning };
+      case 'active': return { label: 'Arrive at Venue', icon: 'location', color: theme.colors.success };
+      case 'pickup_done': return { label: 'Start Return Trip', icon: 'repeat', color: '#8B5CF6' }; // no theme token for this purple accent - left literal
+      case 'return': return { label: 'Complete Mission', icon: 'flag', color: '#111827' }; // one-off near-black accent for the final status - left literal
+      default: return { label: 'Update Status', icon: 'create', color: theme.colors.info };
     }
   }
 
@@ -148,7 +148,7 @@ const CoordinatorDashboardScreen = () => {
             style={[styles.primaryMissionBtn, { backgroundColor: missionAction?.color }]}
             onPress={() => router.push({ pathname: '/(app)/transportUpdateReport', params: { routeId: assignedRoute.route_id } })}
           >
-            <Ionicons name={missionAction?.icon as any} size={24} color="#FFF" />
+            <Ionicons name={missionAction?.icon as any} size={24} color={theme.colors.white} />
             <Text style={styles.primaryMissionBtnText}>{missionAction?.label}</Text>
           </TouchableOpacity>
         </View>
@@ -198,7 +198,7 @@ const CoordinatorDashboardScreen = () => {
             <View style={styles.capacityStatusBar}>
                 <View style={styles.capacityStatusHeader}>
                     <View style={styles.loadingInfo}>
-                        <Ionicons name="add-circle" size={16} color="#F59E0B" />
+                        <Ionicons name="add-circle" size={16} color={theme.colors.warning} />
                         <Text style={styles.loadingText}>{assignedRoute.route_status === 'loading' ? 'Loading' : 'Status'}</Text>
                     </View>
                     <TouchableOpacity 
@@ -222,7 +222,7 @@ const CoordinatorDashboardScreen = () => {
         {criticalAlerts.length > 0 ? (
             <>
                 <View style={styles.urgentPriorityHeader}>
-                    <Ionicons name="warning" size={18} color="#EF4444" />
+                    <Ionicons name="warning" size={18} color={theme.colors.error} />
                     <Text style={styles.urgentPriorityText}>Urgent Priority</Text>
                     <Ionicons name="chevron-forward" size={18} color={theme.colors.textSecondary} style={{marginLeft: 'auto'}} />
                 </View>
@@ -230,7 +230,7 @@ const CoordinatorDashboardScreen = () => {
                 <View style={styles.alertCardLarge}>
                     <View style={styles.alertHeaderLarge}>
                         <View style={styles.alertIconLarge}>
-                            <Ionicons name="warning" size={24} color="#EF4444" />
+                            <Ionicons name="warning" size={24} color={theme.colors.error} />
                         </View>
                         <View style={styles.alertTitleContainer}>
                             <Text style={styles.alertTitleLarge}>{criticalAlerts[0].title}</Text>
@@ -286,7 +286,7 @@ const createStyles = (theme: any) => StyleSheet.create({
     shadowRadius: 8,
   },
   primaryMissionBtnText: {
-    color: '#FFF',
+    color: theme.colors.white,
     fontSize: 18,
     fontWeight: '800',
   },
@@ -333,7 +333,7 @@ const createStyles = (theme: any) => StyleSheet.create({
     width: 40, 
     height: 40, 
     borderRadius: 8, 
-    backgroundColor: theme.isDark ? 'rgba(255,255,255,0.1)' : '#E5E7EB', 
+    backgroundColor: theme.isDark ? 'rgba(255,255,255,0.1)' : theme.colors.border,
     justifyContent: 'center', 
     alignItems: 'center',
     marginRight: 12,
@@ -367,12 +367,12 @@ const createStyles = (theme: any) => StyleSheet.create({
   },
   capacityStatusHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   loadingInfo: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  loadingText: { fontSize: 14, fontWeight: '700', color: '#F59E0B' },
+  loadingText: { fontSize: 14, fontWeight: '700', color: theme.colors.warning },
   capacityStatusBtn: { backgroundColor: '#FDE68A', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   capacityStatusBtnText: { fontSize: 12, fontWeight: '700', color: '#92400E' },
   overCapacityText: { fontSize: 12, color: '#92400E' },
   urgentPriorityHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  urgentPriorityText: { fontSize: 15, fontWeight: '700', color: '#EF4444' },
+  urgentPriorityText: { fontSize: 15, fontWeight: '700', color: theme.colors.error },
   alertCardLarge: {
     backgroundColor: theme.isDark ? 'rgba(255,255,255,0.03)' : '#F9FAFB',
     borderRadius: 16,
@@ -395,8 +395,8 @@ const createStyles = (theme: any) => StyleSheet.create({
   alertSubtitleLarge: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 },
   alertFooterLarge: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTopWidth: 1, borderTopColor: theme.colors.border },
   alertTimeLarge: { fontSize: 12, color: theme.colors.textSecondary },
-  checkIssueBtn: { backgroundColor: '#EF4444', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 10 },
-  checkIssueBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 12 },
+  checkIssueBtn: { backgroundColor: theme.colors.error, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 10 },
+  checkIssueBtnText: { color: theme.colors.white, fontWeight: '700', fontSize: 12 },
   emptyText: { textAlign: 'center', color: theme.colors.textSecondary, padding: 20 },
 });
 

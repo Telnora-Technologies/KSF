@@ -642,12 +642,17 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     paddingVertical: 10,
   },
   backButton: { padding: 8 },
-  headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#FFFFFF', marginLeft: 12, flex: 1 },
+  // Header background follows theme.colors.background (adaptive), so the
+  // title must use an adaptive text token too - was fixed white, invisible
+  // against the light-mode background.
+  headerTitle: { fontSize: 20, fontWeight: 'bold', color: theme.colors.text, marginLeft: 12, flex: 1 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   headerAvatar: { width: 40, height: 40, borderRadius: 20 },
   statsContainer: { flexDirection: 'row', gap: 12, padding: 16, backgroundColor: theme.colors.background },
   statCard: { flex: 1, backgroundColor: theme.colors.card, padding: 16, borderRadius: 12, alignItems: 'center' },
-  statCount: { fontSize: 28, fontWeight: 'bold', color: '#FFFFFF' },
+  // statCard uses theme.colors.card (adaptive), so this must be adaptive too -
+  // was fixed white, invisible against the light-mode card.
+  statCount: { fontSize: 28, fontWeight: 'bold', color: theme.colors.text },
   statLabel: { color: theme.colors.textSecondary, marginTop: 4, fontSize: 13 },
   section: { marginTop: 16, paddingHorizontal: 16 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
@@ -666,10 +671,12 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   priorityContainer: { flexDirection: 'row', justifyContent: 'space-between' },
   priorityButton: { flex: 1, paddingVertical: 10, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center', margin: 4 },
   priorityButtonText: { fontWeight: '600', color: theme.colors.textSecondary },
-  priorityButtonTextActive: { color: '#FFFFFF' },
-  logButton: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', backgroundColor: '#3B82F6', paddingVertical: 14, borderRadius: 8, marginTop: 16, gap: 8 },
+  priorityButtonTextActive: { color: theme.colors.white },
+  logButton: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.info, paddingVertical: 14, borderRadius: 8, marginTop: 16, gap: 8 },
+  // Lighter disabled-state tint, distinct from the low-alpha "+'NN'" overlay
+  // convention used elsewhere in this file - no theme token for it, left literal.
   logButtonDisabled: { backgroundColor: '#93C5FD' },
-  logButtonText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 16 },
+  logButtonText: { color: theme.colors.white, fontWeight: 'bold', fontSize: 16 },
   refreshButton: { padding: 4 },
   activeIncidentCard: { backgroundColor: theme.colors.card, borderRadius: 8, padding: 12, marginBottom: 12, borderLeftWidth: 4 },
   activeIncidentHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
@@ -689,12 +696,14 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   cancelNoteText: { color: theme.colors.textSecondary, fontWeight: '600' },
   submitNoteBtn: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8, backgroundColor: '#3B82F6' },
   submitNoteText: { color: '#FFFFFF', fontWeight: '600' },
-  viewAllText: { color: '#3B82F6', fontWeight: '600' },
+  viewAllText: { color: theme.colors.info, fontWeight: '600' },
   logItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   logIndicator: { width: 4, height: 24, borderRadius: 2, marginRight: 12 },
   logInfo: { flex: 1 },
   logTitle: { fontWeight: '600', color: theme.colors.text },
   logTime: { color: theme.colors.textSecondary, fontSize: 12 },
+  // Fixed light-green pill + dark-green text, same fixed-contrast pattern as
+  // other status badges in this app - intentionally not theme-adaptive.
   resolvedBadge: { backgroundColor: '#D1FAE5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
   resolvedText: { color: '#065F46', fontSize: 12, fontWeight: 'bold' },
 });

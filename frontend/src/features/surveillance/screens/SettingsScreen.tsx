@@ -15,27 +15,29 @@ import type { AppTheme } from '../../../theme/theme';
 
 type Styles = ReturnType<typeof createStyles>;
 
-const SettingItem = ({ 
-  icon, 
-  title, 
-  subtitle, 
-  hasToggle = false, 
+const SettingItem = ({
+  icon,
+  title,
+  subtitle,
+  hasToggle = false,
   isEnabled = false,
   styles,
-  onPress 
-}: { 
-  icon: keyof typeof Ionicons.glyphMap; 
-  title: string; 
-  subtitle?: string; 
-  hasToggle?: boolean; 
+  theme,
+  onPress
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  subtitle?: string;
+  hasToggle?: boolean;
   isEnabled?: boolean;
   styles: Styles;
+  theme: AppTheme;
   onPress?: () => void;
 }) => (
   <TouchableOpacity style={styles.settingItem} onPress={onPress}>
     <View style={styles.settingLeft}>
       <View style={styles.settingIconContainer}>
-        <Ionicons name={icon} size={20} color="#2196F3" />
+        <Ionicons name={icon} size={20} color={theme.colors.info} />
       </View>
       <View style={styles.settingInfo}>
         <Text style={styles.settingTitle}>{title}</Text>
@@ -47,7 +49,7 @@ const SettingItem = ({
         <View style={[styles.toggleThumb, isEnabled && styles.toggleThumbActive]} />
       </View>
     ) : (
-      <Ionicons name="chevron-forward" size={20} color="#7F8C8D" />
+      <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
     )}
   </TouchableOpacity>
 );
@@ -70,7 +72,7 @@ const SurveillanceSettingsScreen = () => {
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-              <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+              <Ionicons name="chevron-back" size={24} color={theme.colors.white} />
             </TouchableOpacity>
             <View>
               <Text style={styles.headerTitle}>Settings</Text>
@@ -78,7 +80,7 @@ const SurveillanceSettingsScreen = () => {
             </View>
           </View>
           <TouchableOpacity style={styles.headerIconButton} onPress={handleSave}>
-            <Ionicons name="save" size={20} color="#FFFFFF" />
+            <Ionicons name="save" size={20} color={theme.colors.white} />
           </TouchableOpacity>
         </View>
 
@@ -92,12 +94,14 @@ const SurveillanceSettingsScreen = () => {
               title="Camera Quality"
               subtitle="High Definition (1080p)"
               styles={styles}
+              theme={theme}
             />
             <SettingItem
               icon="time"
               title="Recording Duration"
               subtitle="Continuous recording"
               styles={styles}
+              theme={theme}
             />
             <SettingItem
               icon="eye"
@@ -107,6 +111,7 @@ const SurveillanceSettingsScreen = () => {
               isEnabled={motionDetection}
               onPress={() => setMotionDetection(v => !v)}
               styles={styles}
+              theme={theme}
             />
           </View>
 
@@ -121,12 +126,14 @@ const SurveillanceSettingsScreen = () => {
               isEnabled={pushNotifications}
               onPress={() => setPushNotifications(v => !v)}
               styles={styles}
+              theme={theme}
             />
             <SettingItem
               icon="warning"
               title="Alert Sensitivity"
               subtitle="Medium sensitivity"
               styles={styles}
+              theme={theme}
             />
             <SettingItem
               icon="volume-high"
@@ -136,6 +143,7 @@ const SurveillanceSettingsScreen = () => {
               isEnabled={soundAlerts}
               onPress={() => setSoundAlerts(v => !v)}
               styles={styles}
+              theme={theme}
             />
           </View>
 
@@ -147,18 +155,21 @@ const SurveillanceSettingsScreen = () => {
               title="Cloud Storage"
               subtitle="Auto-backup enabled"
               styles={styles}
+              theme={theme}
             />
             <SettingItem
               icon="shield-checkmark"
               title="Security"
               subtitle="Two-factor authentication"
               styles={styles}
+              theme={theme}
             />
             <SettingItem
               icon="information-circle"
               title="About"
               subtitle="Version 2.1.0"
               styles={styles}
+              theme={theme}
             />
           </View>
         </View>
@@ -170,13 +181,13 @@ const SurveillanceSettingsScreen = () => {
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#2C3E50',
+    backgroundColor: theme.colors.background,
   },
   container: {
     flexGrow: 1,
   },
   header: {
-    backgroundColor: '#2C3E50',
+    backgroundColor: theme.colors.background,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -191,7 +202,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#34495E',
+    backgroundColor: theme.colors.card,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -199,7 +210,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
   headerSubtitle: {
     fontSize: 14,
@@ -210,7 +221,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#34495E',
+    backgroundColor: theme.colors.card,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -226,7 +237,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   groupTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#2C3E50',
+    color: theme.colors.text,
     marginBottom: 16,
   },
   settingItem: {
@@ -248,6 +259,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     alignItems: 'center',
     flex: 1,
   },
+  // no theme token for this pale-blue icon tint - intentional fixed accent, left literal
   settingIconContainer: {
     width: 40,
     height: 40,
@@ -263,23 +275,23 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   settingTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2C3E50',
+    color: theme.colors.text,
     marginBottom: 2,
   },
   settingSubtitle: {
     fontSize: 14,
-    color: '#7F8C8D',
+    color: theme.colors.textSecondary,
   },
   toggle: {
     width: 44,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: theme.colors.border,
     justifyContent: 'center',
     paddingHorizontal: 2,
   },
   toggleActive: {
-    backgroundColor: '#2196F3',
+    backgroundColor: theme.colors.info,
   },
   toggleThumb: {
     width: 20,

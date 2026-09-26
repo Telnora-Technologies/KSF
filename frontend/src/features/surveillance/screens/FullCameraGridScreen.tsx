@@ -14,17 +14,27 @@ import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
 import { useReportIncidentMutation } from '../../../state/features/apiSlice';
 import { reportAlreadyExplained } from '../../../utils/operationChoice';
+import { useAppTheme } from '../../../theme/useAppTheme';
+import type { AppTheme } from '../../../theme/useAppTheme';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 
-const CameraFeedCard = ({ camera, styles }: { camera: any, styles: any }) => {
+// U5b: this screen had no theme integration at all - a plain module-level
+// StyleSheet, no useAppTheme() anywhere - so every color was hardcoded
+// regardless of light/dark mode. Wired it up the same way every other
+// screen in the app already does: createStyles(theme), theme threaded as a
+// prop into the two local subcomponents that render color.
+const CameraFeedCard = ({ camera, styles, theme }: { camera: any, styles: any, theme: AppTheme }) => {
   const statusStyles: Record<string, { bg: string, text: string }> = {
-    PRIORITY: { bg: '#EF4444', text: '#FFFFFF' },
-    MOTION: { bg: '#F59E0B', text: '#FFFFFF' },
+    PRIORITY: { bg: theme.colors.error, text: theme.colors.white },
+    MOTION: { bg: theme.colors.warning, text: theme.colors.white },
+    // ALERT is a fixed light-amber pill with fixed dark text for contrast,
+    // regardless of theme - no token matches this exact pair, same
+    // established fixed-contrast pattern used elsewhere in this app.
     ALERT: { bg: '#FBBF24', text: '#78350F' },
-    LIVE: { bg: '#10B981', text: '#FFFFFF' },
+    LIVE: { bg: theme.colors.success, text: theme.colors.white },
   };
   const currentStatus = statusStyles[camera.status as string] || statusStyles.LIVE;
 
@@ -43,29 +53,31 @@ const CameraFeedCard = ({ camera, styles }: { camera: any, styles: any }) => {
 };
 
 // --- THIS IS THE CORRECTED BOTTOM NAVIGATION BAR ---
-const BottomNavBar = ({ onAlertQRF, isAlerting }: { onAlertQRF: () => void; isAlerting: boolean }) => (
+const BottomNavBar = ({ onAlertQRF, isAlerting, styles, theme }: { onAlertQRF: () => void; isAlerting: boolean; styles: any; theme: AppTheme }) => (
     <View style={styles.bottomNav}>
         <TouchableOpacity style={styles.navItem} onPress={() => router.push('/(app)/reports')}>
-            <Ionicons name="camera-outline" size={24} color="#3B82F6" />
-            <Text style={[styles.navText, {color: '#3B82F6'}]}>Capture</Text>
+            <Ionicons name="camera-outline" size={24} color={theme.colors.info} />
+            <Text style={[styles.navText, {color: theme.colors.info}]}>Capture</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.navItem} onPress={() => router.push('/(app)/reports')}>
-            <Ionicons name="bookmark-outline" size={24} color="#6B7280" />
+            <Ionicons name="bookmark-outline" size={24} color={theme.colors.textSecondary} />
             <Text style={styles.navText}>Tag</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.navItem} onPress={() => router.push('/(app)/reports')}>
-            <Ionicons name="disc-outline" size={24} color="#6B7280" />
+            <Ionicons name="disc-outline" size={24} color={theme.colors.textSecondary} />
             <Text style={styles.navText}>Record</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.navItem} onPress={onAlertQRF} disabled={isAlerting}>
-            <Ionicons name="alert-circle-outline" size={24} color="#EF4444" />
-            <Text style={[styles.navText, { color: '#EF4444' }]}>{isAlerting ? 'Sending...' : 'Alert QRF'}</Text>
+            <Ionicons name="alert-circle-outline" size={24} color={theme.colors.error} />
+            <Text style={[styles.navText, { color: theme.colors.error }]}>{isAlerting ? 'Sending...' : 'Alert QRF'}</Text>
         </TouchableOpacity>
     </View>
 );
 
 
 const FullCameraGridScreen = () => {
+    const theme = useAppTheme();
+    const styles = createStyles(theme);
     const { user } = useSelector((state: RootState) => state.auth);
     const [reportIncident, { isLoading: isAlerting }] = useReportIncidentMutation();
 
@@ -124,17 +136,22 @@ const FullCameraGridScreen = () => {
       />
       
       <ScrollView contentContainerStyle={styles.cameraGrid}>
-        {cameras.map((camera, index) => <CameraFeedCard key={index} camera={camera} styles={styles} />)}
+        {cameras.map((camera, index) => <CameraFeedCard key={index} camera={camera} styles={styles} theme={theme} />)}
       </ScrollView>
-      <BottomNavBar onAlertQRF={handleAlertQRF} isAlerting={isAlerting} />
+      <BottomNavBar onAlertQRF={handleAlertQRF} isAlerting={isAlerting} styles={styles} theme={theme} />
     </ScreenContainer>
   );
 };
 
-const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#1C1F24' },
+// safeArea/header/headerLeft/logoContainer/headerTitle/headerSubtitle/
+// headerRight/priorityButton/priorityButtonText/autoText/headerAvatar/
+// backButton below are dead styles - this screen renders the shared
+// AppHeader/ScreenContainer instead of its own header, left as found (not
+// part of this color-theming pass; removing dead code is a separate task).
+const createStyles = (theme: AppTheme) => StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: theme.colors.background },
   header: {
-    backgroundColor: '#1C1F24',
+    backgroundColor: theme.colors.background,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
@@ -142,18 +159,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between'
   },
   headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  logoContainer: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', backgroundColor: '#2A2D34' },
-  headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#FFFFFF' },
-  headerSubtitle: { fontSize: 13, color: '#22C55E' },
+  logoContainer: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.card },
+  headerTitle: { fontSize: 20, fontWeight: 'bold', color: theme.colors.white },
+  headerSubtitle: { fontSize: 13, color: theme.colors.success },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  priorityButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#3B82F6', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, gap: 6 },
-  priorityButtonText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 13 },
-  autoText: { color: '#BDC3C7' },
+  priorityButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.info, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, gap: 6 },
+  priorityButtonText: { color: theme.colors.white, fontWeight: 'bold', fontSize: 13 },
+  autoText: { color: theme.colors.textSecondary },
   headerAvatar: { width: 40, height: 40, borderRadius: 20 },
-  cameraGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', padding: 8, backgroundColor: '#F4F6F8' },
-  cameraCard: { width: '49%', marginBottom: 8, backgroundColor: '#FFFFFF', borderRadius: 8, overflow: 'hidden', position: 'relative' },
+  cameraGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', padding: 8, backgroundColor: theme.colors.background },
+  cameraCard: { width: '49%', marginBottom: 8, backgroundColor: theme.colors.card, borderRadius: 8, overflow: 'hidden', position: 'relative' },
   cameraImage: { width: '100%', height: 120, resizeMode: 'cover' },
   cameraOverlay: { position: 'absolute', top: 8, left: 8, right: 8, flexDirection: 'row', justifyContent: 'space-between' },
+  // Fixed white-on-black-scrim labels over a photo, regardless of theme -
+  // the underlying image is never theme-aware either, so this is intentional.
   cameraName: { backgroundColor: 'rgba(0,0,0,0.5)', color: '#FFFFFF', fontSize: 12, fontWeight: 'bold', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 4 },
   cameraTime: { backgroundColor: 'rgba(0,0,0,0.5)', color: '#FFFFFF', fontSize: 12, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 4 },
   cameraStatus: { position: 'absolute', bottom: 8, right: 8, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
@@ -163,15 +182,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
+    borderTopColor: theme.colors.border,
+    backgroundColor: theme.colors.card,
   },
   navItem: { alignItems: 'center', flex: 1 },
-  navText: { fontSize: 12, color: '#6B7280', marginTop: 4 },
+  navText: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 4 },
   backButton: { padding: 8 },
   liveBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(239,68,68,0.15)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, gap: 6 },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#EF4444' },
-  liveText: { color: '#EF4444', fontSize: 12, fontWeight: 'bold' },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.error },
+  liveText: { color: theme.colors.error, fontSize: 12, fontWeight: 'bold' },
 });
 
 export default FullCameraGridScreen;

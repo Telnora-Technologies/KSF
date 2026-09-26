@@ -398,11 +398,11 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   notificationBadge: {
     position: 'absolute', right: -5, top: -5,
-    backgroundColor: '#E74C3C', borderRadius: 10,
+    backgroundColor: theme.colors.error, borderRadius: 10,
     width: 20, height: 20, justifyContent: 'center', alignItems: 'center',
     borderWidth: 2, borderColor: theme.colors.background,
   },
-  notificationText: { color: '#FFF', fontSize: 10, fontWeight: 'bold' },
+  notificationText: { color: theme.colors.white, fontSize: 10, fontWeight: 'bold' },
   headerAvatar: { width: 40, height: 40, borderRadius: 20 },
   // Tabs
   tabBar: {
@@ -429,14 +429,15 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     shadowOpacity: 0.3, shadowRadius: 12, elevation: 8,
   },
   heroLeft: { flex: 1 },
-  heroTitle: { color: '#FFF', fontSize: 20, fontWeight: 'bold' },
+  heroTitle: { color: theme.colors.white, fontSize: 20, fontWeight: 'bold' },
+  // Fixed-opacity white overlay text/badge on the primary-colored hero card - intentional regardless of theme.
   heroSubtitle: { color: 'rgba(255,255,255,0.8)', fontSize: 13, marginTop: 4 },
   heroBadge: {
     marginTop: 12, alignSelf: 'flex-start',
     backgroundColor: 'rgba(255,255,255,0.2)',
     paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20,
   },
-  heroBadgeText: { color: '#FFF', fontSize: 12, fontWeight: '600' },
+  heroBadgeText: { color: theme.colors.white, fontSize: 12, fontWeight: '600' },
   heroIconWrap: {
     width: 64, height: 64, borderRadius: 32,
     backgroundColor: 'rgba(255,255,255,0.2)',
@@ -489,10 +490,10 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   templateTitle: { fontSize: 14, fontWeight: '600', color: theme.colors.text },
   templateSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
   downloadBtn: {
-    backgroundColor: '#3B82F618',
+    backgroundColor: `${theme.colors.info}18`,
     paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8,
   },
-  downloadBtnText: { color: '#3B82F6', fontWeight: '700', fontSize: 13 },
+  downloadBtnText: { color: theme.colors.info, fontWeight: '700', fontSize: 13 },
   // Format Guide
   guideCard: {
     backgroundColor: theme.colors.card,
@@ -505,7 +506,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   guideRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
   guideDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: theme.colors.primary },
   guideCol: { flex: 1, fontSize: 13, color: theme.colors.text, fontFamily: 'monospace' },
-  guideRequired: { fontSize: 11, color: '#10B981', fontWeight: '600', backgroundColor: '#10B98118', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
+  guideRequired: { fontSize: 11, color: theme.colors.success, fontWeight: '600', backgroundColor: `${theme.colors.success}18`, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
   guideOptional: { fontSize: 11, color: theme.colors.textSecondary, fontWeight: '600', backgroundColor: `${theme.colors.textSecondary}18`, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
   guideNote: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 10, lineHeight: 17 },
   // Section Header
@@ -535,15 +536,15 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     gap: 12,
   },
   shareRowButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4, marginTop: 2 },
-  shareRowText: { fontSize: 13, fontWeight: '800', color: '#4A5CFF' },
-  resultWarning: { fontSize: 12, color: '#D97706', marginTop: 2 },
-  resultError: { fontSize: 12, color: '#DC2626', marginTop: 2 },
+  shareRowText: { fontSize: 13, fontWeight: '800', color: theme.colors.primary },
+  resultWarning: { fontSize: 12, color: theme.colors.warning, marginTop: 2 },
+  resultError: { fontSize: 12, color: theme.colors.error, marginTop: 2 },
   progressTrack: { height: 5, backgroundColor: theme.colors.border, borderRadius: 3 },
   progressFill: { height: '100%', borderRadius: 3 },
   uploadRowFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 5 },
   uploadRowRecords: { fontSize: 12, color: theme.colors.textSecondary },
   errorsLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  errorsLinkText: { color: '#EF4444', fontSize: 12, fontWeight: '600' },
+  errorsLinkText: { color: theme.colors.error, fontSize: 12, fontWeight: '600' },
   emptyUploads: {
     alignItems: 'center', gap: 8, paddingVertical: 28,
     backgroundColor: theme.colors.card, borderRadius: 12,

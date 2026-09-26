@@ -261,7 +261,7 @@ const TransportLeadDashboardScreen = () => {
                   style={[styles.resolutionBtn, styles.resolutionBtnPrimary]}
                   onPress={() => handleResolutionAction(route.id, 'split')}
                 >
-                  <Ionicons name="git-branch" size={14} color="#FFF" />
+                  <Ionicons name="git-branch" size={14} color={theme.colors.white} />
                   <Text style={styles.resolutionBtnText}>Split Route</Text>
                 </TouchableOpacity>
                 
@@ -284,7 +284,7 @@ const TransportLeadDashboardScreen = () => {
            ))
          ) : (
            <View style={styles.emptyStateContainer}>
-             <Ionicons name="checkmark-done-circle" size={48} color="#10B981" />
+             <Ionicons name="checkmark-done-circle" size={48} color={theme.colors.success} />
              <Text style={styles.emptyStateText}>All routes within capacity</Text>
            </View>
          )}
@@ -308,7 +308,7 @@ const TransportLeadDashboardScreen = () => {
           <View style={styles.alertCard}>
             <View style={styles.alertHeader}>
               <View style={styles.alertHeaderLeft}>
-                <Ionicons name="warning" size={18} color="#EF4444" />
+                <Ionicons name="warning" size={18} color={theme.colors.error} />
                 <Text style={styles.alertSectionHeading}>{criticalAlerts[0].title}</Text>
               </View>
               <View style={styles.urgentBadge}>
@@ -330,7 +330,7 @@ const TransportLeadDashboardScreen = () => {
           </View>
         ) : (
           <View style={styles.emptyStateContainer}>
-            <Ionicons name="checkmark-done-circle" size={48} color="#10B981" />
+            <Ionicons name="checkmark-done-circle" size={48} color={theme.colors.success} />
             <Text style={styles.emptyStateText}>No critical alerts</Text>
           </View>
         )}
@@ -586,7 +586,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderRadius: 8,
     },
     messageButtonText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontSize: 11,
       fontWeight: '700',
     },
@@ -663,7 +663,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderRadius: 8,
     },
     broadcastButtonText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontSize: 11,
       fontWeight: '700',
     },
@@ -674,7 +674,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderRadius: 8,
     },
     advanceStatusButtonText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontSize: 11,
       fontWeight: '700',
     },
@@ -712,7 +712,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       paddingVertical: 8,
     },
     viewButtonText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontSize: 12,
       fontWeight: '700',
     },
@@ -839,7 +839,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       width: 40,
     },
     resolutionBtnText: {
-      color: '#FFF',
+      color: theme.colors.white,
       fontSize: 12,
       fontWeight: '700',
     },

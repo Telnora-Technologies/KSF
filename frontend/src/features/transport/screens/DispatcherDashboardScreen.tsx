@@ -459,7 +459,7 @@ const DispatcherDashboardScreen = () => {
               <Ionicons
                 name={item.primaryAction === 'progress' ? 'play' : 'return-up-forward'}
                 size={14}
-                color="#FFFFFF"
+                color={theme.colors.white}
               />
               <Text style={styles.actionButtonText}>
                 {item.primaryAction === 'progress' ? 'Progress' : 'Reply'}
@@ -472,7 +472,7 @@ const DispatcherDashboardScreen = () => {
                 disabled={isEscalating}
                 onPress={() => handleEscalate(item)}
               >
-                <Ionicons name="arrow-up-circle" size={14} color="#FFFFFF" />
+                <Ionicons name="arrow-up-circle" size={14} color={theme.colors.white} />
                 <Text style={styles.actionButtonText}>Escalate</Text>
               </TouchableOpacity>
             ) : null}
@@ -520,7 +520,7 @@ const DispatcherDashboardScreen = () => {
       <DashboardSection title="Quick Links">
         <ActionGrid items={[
           { icon: "list", iconColor: "#2563EB", title: "Operations Log", subtitle: "Activity log", href: "/(app)/transportOperationsLog" },
-          { icon: "calendar", iconColor: "#10B981", title: "Shift Roster", subtitle: "On-duty staff", href: "/(app)/transportShiftRoster" },
+          { icon: "calendar", iconColor: theme.colors.success, title: "Shift Roster", subtitle: "On-duty staff", href: "/(app)/transportShiftRoster" },
         ]} />
       </DashboardSection>
 
@@ -806,13 +806,13 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderRadius: 8,
     },
     replyButton: {
-      backgroundColor: '#6B7280',
+      backgroundColor: theme.colors.textSecondary,
     },
     escalateButton: {
       backgroundColor: '#DC2626',
     },
     actionButtonText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontSize: 11,
       fontWeight: '700',
     },
@@ -934,7 +934,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       paddingVertical: 8,
     },
     viewButtonText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontSize: 12,
       fontWeight: '700',
     },
@@ -999,7 +999,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       height: 8,
       borderRadius: 4,
       borderWidth: 1.5,
-      borderColor: '#FFFFFF',
+      borderColor: theme.colors.white,
     },
   })
 

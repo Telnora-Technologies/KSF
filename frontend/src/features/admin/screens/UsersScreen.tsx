@@ -77,21 +77,21 @@ const UserListItem = ({ user, onPress, onEdit, onDelete, theme }: { user: User, 
                 </View>
             </View>
             <View style={styles.lastSeenContainer}>
-                <Text style={styles.lastSeenLabel}>Last seen</Text>
+                <Text style={[styles.lastSeenLabel, { color: theme.colors.textSecondary }]}>Last seen</Text>
                 <Text style={[styles.lastSeenValue, { color: theme.colors.textSecondary }]}>{lastSeenText}</Text>
             </View>
         </TouchableOpacity>
         <View style={[styles.userListActions, { borderTopColor: theme.colors.border }]}>
             <TouchableOpacity style={styles.actionButton} onPress={onEdit}>
                 <Ionicons name="create" size={18} color="#3B82F6" />
-                <Text style={[styles.actionButtonText, { color: '#3B82F6' }]}>Edit</Text>
+                <Text style={[styles.actionButtonText, { color: theme.colors.info }]}>Edit</Text>
             </TouchableOpacity>
             {!isSelf && (
                 <>
                     <View style={[styles.actionDivider, { backgroundColor: theme.colors.border }]} />
                     <TouchableOpacity style={styles.actionButton} onPress={onDelete}>
                         <Ionicons name="trash" size={18} color="#EF4444" />
-                        <Text style={[styles.actionButtonText, { color: '#EF4444' }]}>Delete</Text>
+                        <Text style={[styles.actionButtonText, { color: theme.colors.error }]}>Delete</Text>
                     </TouchableOpacity>
                 </>
             )}
@@ -461,7 +461,7 @@ const UsersScreen = () => {
                   }}
                   onPress={() => setEditStatus(s)}
                 >
-                  <Text style={{ color: editStatus === s ? '#FFFFFF' : theme.colors.textSecondary, fontWeight: '700', fontSize: 12, textTransform: 'capitalize' }}>{s}</Text>
+                  <Text style={{ color: editStatus === s ? theme.colors.white : theme.colors.textSecondary, fontWeight: '700', fontSize: 12, textTransform: 'capitalize' }}>{s}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -479,11 +479,11 @@ const UsersScreen = () => {
               <>
                 <Text style={[styles.fieldLabel, { color: theme.colors.text }]}>Password</Text>
                 <TouchableOpacity
-                  style={{ paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: '#EF4444', alignItems: 'center', opacity: isResettingPassword ? 0.6 : 1 }}
+                  style={{ paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.error, alignItems: 'center', opacity: isResettingPassword ? 0.6 : 1 }}
                   onPress={() => handleResetPassword(editingUser)}
                   disabled={isResettingPassword}
                 >
-                  <Text style={{ color: '#EF4444', fontWeight: '700' }}>{isResettingPassword ? 'Resetting...' : 'Reset password'}</Text>
+                  <Text style={{ color: theme.colors.error, fontWeight: '700' }}>{isResettingPassword ? 'Resetting...' : 'Reset password'}</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -494,7 +494,7 @@ const UsersScreen = () => {
                 <Text style={[styles.cancelBtnText, { color: theme.colors.textSecondary }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.saveBtn, { backgroundColor: theme.colors.primary }]} onPress={handleEditUser}>
-                <Text style={styles.saveBtnText}>{isUpdatingUser ? "Saving..." : "Save Changes"}</Text>
+                <Text style={[styles.saveBtnText, { color: theme.colors.white }]}>{isUpdatingUser ? "Saving..." : "Save Changes"}</Text>
               </TouchableOpacity>
             </View>
           </View>

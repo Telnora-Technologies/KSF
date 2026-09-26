@@ -386,7 +386,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     padding: 20,
   },
   errorText: {
-    color: '#EF4444',
+    color: theme.colors.error,
     marginTop: 16,
     fontSize: 16,
     textAlign: 'center',
@@ -395,11 +395,11 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     marginTop: 20,
     paddingHorizontal: 24,
     paddingVertical: 12,
-    backgroundColor: '#3B82F6',
+    backgroundColor: theme.colors.info,
     borderRadius: 8,
   },
   retryButtonText: {
-    color: '#FFFFFF',
+    color: theme.colors.white,
     fontWeight: 'bold',
   },
   header: {
@@ -412,7 +412,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   statsBar: {
     flexDirection: 'row',
-    backgroundColor: '#3B82F6',
+    backgroundColor: theme.colors.info,
     marginHorizontal: 20,
     marginTop: -10,
     borderRadius: 12,
@@ -425,7 +425,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   statNumber: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
   statLabel: {
     fontSize: 12,
@@ -485,15 +485,15 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     backgroundColor: theme.colors.card,
   },
   filterTabActive: {
-    backgroundColor: '#4285F4',
+    backgroundColor: theme.colors.primary,
   },
   filterTabText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#7F8C8D',
+    color: theme.colors.textSecondary,
   },
   filterTabTextActive: {
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
   searchSection: {
     backgroundColor: theme.colors.background,
@@ -516,7 +516,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 16,
-    color: '#2C3E50',
+    color: theme.colors.text,
   },
   itemsSection: {
     backgroundColor: theme.colors.background,
@@ -577,7 +577,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: theme.colors.card,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -594,7 +594,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   itemName: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#2C3E50',
+    color: theme.colors.text,
     flex: 1,
   },
   statusBadge: {
@@ -609,7 +609,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   itemDescription: {
     fontSize: 14,
-    color: '#7F8C8D',
+    color: theme.colors.textSecondary,
   },
   itemDetails: {
     marginBottom: 16,
@@ -621,7 +621,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   detailText: {
     fontSize: 14,
-    color: '#7F8C8D',
+    color: theme.colors.textSecondary,
     marginLeft: 8,
   },
   itemActions: {
@@ -630,7 +630,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     gap: 12,
   },
   viewDetailsButton: {
-    backgroundColor: '#4285F4',
+    backgroundColor: theme.colors.primary,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
@@ -638,10 +638,10 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   viewDetailsButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
   markReturnedButton: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: theme.colors.success,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
@@ -649,7 +649,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   markReturnedButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
   highValueIndicator: {
     marginLeft: 'auto',
@@ -657,18 +657,19 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   highValueText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#DC3545',
+    color: theme.colors.error,
   },
+  // Fixed-opacity black scrim behind the modal - intentional regardless of theme.
   claimModalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', padding: 24 },
-  claimModalCard: { width: '100%', maxWidth: 420, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 20, gap: 10 },
-  claimModalTitle: { fontSize: 16, fontWeight: '700', color: '#1F2937' },
-  claimModalSubtitle: { fontSize: 13, color: '#6B7280', marginBottom: 4 },
-  claimModalInput: { borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, padding: 12, color: '#1F2937' },
+  claimModalCard: { width: '100%', maxWidth: 420, backgroundColor: theme.colors.card, borderRadius: 16, padding: 20, gap: 10 },
+  claimModalTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.text },
+  claimModalSubtitle: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 4 },
+  claimModalInput: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, padding: 12, color: theme.colors.text },
   claimModalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 8 },
   claimModalCancel: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8 },
-  claimModalCancelText: { color: '#6B7280', fontWeight: '600', fontSize: 13 },
-  claimModalConfirm: { backgroundColor: '#2C3E50', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
-  claimModalConfirmText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
+  claimModalCancelText: { color: theme.colors.textSecondary, fontWeight: '600', fontSize: 13 },
+  claimModalConfirm: { backgroundColor: theme.colors.black, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
+  claimModalConfirmText: { color: theme.colors.white, fontWeight: '700', fontSize: 13 },
 });
 
 export default LostFoundScreen;

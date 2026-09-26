@@ -257,7 +257,7 @@ const TagIncidentScreen = () => {
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-              <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+              <Ionicons name="chevron-back" size={24} color={theme.colors.white} />
             </TouchableOpacity>
             <View>
               <Text style={styles.headerTitle}>Report Incident</Text>
@@ -377,10 +377,10 @@ const TagIncidentScreen = () => {
                 disabled={isSubmitting}
             >
               {isSubmitting ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={theme.colors.white} />
               ) : (
                   <>
-                      <Ionicons name="alert-circle-outline" size={20} color="#FFFFFF" />
+                      <Ionicons name="alert-circle-outline" size={20} color={theme.colors.white} />
                       <Text style={styles.submitButtonText}>Submit Report</Text>
                   </>
               )}
@@ -424,7 +424,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
   headerSubtitle: {
     fontSize: 14,
@@ -445,17 +445,17 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   inputLabel: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2C3E50',
+    color: theme.colors.text,
     marginBottom: 12,
   },
   locationInput: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.card,
     borderRadius: 12,
     padding: 16,
     fontSize: 16,
-    color: '#2C3E50',
+    color: theme.colors.text,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: theme.colors.border,
   },
   incidentTypesGrid: {
     flexDirection: 'row',
@@ -472,7 +472,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     borderColor: theme.colors.border,
   },
   incidentTypeCardSelected: {
-    borderColor: '#4F46E5',
+    borderColor: theme.colors.primary,
+    // no theme token for this pale-red highlight tint - intentional fixed accent, left literal
     backgroundColor: '#FEE2E2'
   },
   incidentTypeText: {
@@ -512,7 +513,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     borderRadius: 12,
     padding: 16,
     fontSize: 16,
-    color: '#2C3E50',
+    color: theme.colors.text,
     minHeight: 120,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -529,7 +530,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
       borderColor: theme.colors.border,
   },
   escalationRowSelected: {
-      borderColor: '#DC2626',
+      borderColor: theme.colors.error,
+      // no theme token for this pale-red highlight tint - intentional fixed accent, left literal
       backgroundColor: '#FEE2E2',
   },
   radioButton: {
@@ -537,35 +539,35 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
       height: 20,
       borderRadius: 10,
       borderWidth: 2,
-      borderColor: '#BDC3C7',
+      borderColor: theme.colors.inactive,
       justifyContent: 'center',
       alignItems: 'center',
       marginRight: 12,
   },
   radioButtonActive: {
-      borderColor: '#DC2626',
+      borderColor: theme.colors.error,
   },
   radioButtonInner: {
       width: 10,
       height: 10,
       borderRadius: 5,
-      backgroundColor: '#DC2626',
+      backgroundColor: theme.colors.error,
   },
   escalationTitle: {
       fontSize: 14,
       fontWeight: 'bold',
-      color: '#2C3E50',
+      color: theme.colors.text,
   },
   escalationSubtitle: {
       fontSize: 12,
-      color: '#7F8C8D',
+      color: theme.colors.textSecondary,
       marginTop: 2,
   },
   actionButtons: {
     marginTop: 20,
   },
   submitButton: {
-    backgroundColor: '#DC3545',
+    backgroundColor: theme.colors.error,
     paddingVertical: 16,
     borderRadius: 12,
     alignItems: 'center',
@@ -576,7 +578,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   submitButtonText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
 });
 

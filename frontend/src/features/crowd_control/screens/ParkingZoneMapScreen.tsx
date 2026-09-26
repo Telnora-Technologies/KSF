@@ -27,7 +27,7 @@ import {
     useGetUserInfoQuery
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
-import type { AppTheme } from '../../../theme/theme';
+import type { AppTheme } from '../../../theme/useAppTheme';
 
 
 const Header = ({ user, styles }: { user: User | null, styles: any }) => (
@@ -308,7 +308,10 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   container: { backgroundColor: theme.colors.background, paddingBottom: 30 },
   header: { backgroundColor: theme.colors.background, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'space-between' },
   backButton: { padding: 8 },
-  headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#FFFFFF' },
+  // Header background follows theme.colors.background (adaptive), so the
+  // title must use an adaptive text token too - was fixed white, invisible
+  // against the light-mode background.
+  headerTitle: { fontSize: 20, fontWeight: 'bold', color: theme.colors.text },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   headerAvatar: { width: 40, height: 40, borderRadius: 20 },
   statsContainer: { flexDirection: 'row', gap: 12, padding: 16 },
@@ -321,18 +324,24 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   card: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 16 },
   mapButtonSecondary: { backgroundColor: theme.colors.card, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
   mapButtonSecondaryText: { color: theme.colors.text, fontWeight: '600' },
-  mapButtonPrimary: { backgroundColor: '#3B82F6', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
-  mapButtonPrimaryText: { color: '#FFFFFF', fontWeight: '600' },
+  mapButtonPrimary: { backgroundColor: theme.colors.info, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
+  mapButtonPrimaryText: { color: theme.colors.white, fontWeight: '600' },
+  // Fixed light-blue banner + dark-blue text, same fixed-contrast pattern as
+  // other status badges in this app - intentionally not theme-adaptive.
   selectedZoneBanner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#DBEAFE', padding: 8, borderRadius: 8, marginBottom: 8 },
   selectedZoneText: { color: '#1E40AF', fontWeight: '600' },
   mapPlaceholder: { height: 200, borderRadius: 8, overflow: 'hidden' },
   map: { ...StyleSheet.absoluteFillObject },
-  pendingCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#FAFAFA', borderRadius: 8, padding: 12, marginBottom: 8, borderLeftWidth: 4 },
+  // This sits on the adaptive `card` background, so the subtle off-white
+  // panel fill needs a dark-mode counterpart too - follows the same
+  // theme.isDark branch already used for `input`/`dropdown` in
+  // IncidentLoggingScreen for the identical "light sub-panel" case.
+  pendingCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#FAFAFA', borderRadius: 8, padding: 12, marginBottom: 8, borderLeftWidth: 4 },
   pendingTitle: { fontWeight: 'bold', color: theme.colors.text },
   pendingSubtitle: { color: theme.colors.textSecondary, marginVertical: 2 },
   pendingTime: { fontSize: 12, color: theme.colors.textSecondary },
-  assignButton: { backgroundColor: '#3B82F6', paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8 },
-  assignButtonText: { color: '#FFFFFF', fontWeight: 'bold' },
+  assignButton: { backgroundColor: theme.colors.info, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8 },
+  assignButtonText: { color: theme.colors.white, fontWeight: 'bold' },
   zoneActionsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   zoneActionCard: { width: '48%', borderRadius: 12, padding: 20, alignItems: 'center', marginBottom: 12, gap: 8 },
   zoneActionText: { fontSize: 14, fontWeight: 'bold' },
@@ -344,8 +353,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   capacityModalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12 },
   capacityModalCancelBtn: { paddingVertical: 10, paddingHorizontal: 16 },
   capacityModalCancelText: { color: theme.colors.textSecondary, fontWeight: '600' },
-  capacityModalUpdateBtn: { backgroundColor: '#3B82F6', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
-  capacityModalUpdateText: { color: '#FFFFFF', fontWeight: '700' },
+  capacityModalUpdateBtn: { backgroundColor: theme.colors.info, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
+  capacityModalUpdateText: { color: theme.colors.white, fontWeight: '700' },
 });
 
 export default ParkingZoneMapScreen;

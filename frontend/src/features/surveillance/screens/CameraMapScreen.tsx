@@ -15,10 +15,13 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import { theme as staticTheme, type AppTheme } from '../../../theme/theme';
 
 // TODO: Replace with real camera API when available
+// Module-scope data (no component, so the reactive useAppTheme() hook isn't
+// available here) - uses the static theme import like the existing 'offline'
+// entry did. Safe because info/warning/error are identical in light and dark.
 const cameraStatuses = [
-  { status: 'online', label: 'Online', color: '#2196F3' },
-  { status: 'motion', label: 'Motion', color: '#FFC107' },
-  { status: 'alert', label: 'Alert', color: '#DC3545' },
+  { status: 'online', label: 'Online', color: staticTheme.colors.info },
+  { status: 'motion', label: 'Motion', color: staticTheme.colors.warning },
+  { status: 'alert', label: 'Alert', color: staticTheme.colors.error },
   { status: 'offline', label: 'Offline', color: staticTheme.colors.textSecondary },
 ];
 
@@ -38,7 +41,7 @@ const CameraMapScreen = () => {
 
   const getMarkerColor = (status: string) => {
       const statusInfo = cameraStatuses.find(s => s.status === status);
-      return statusInfo ? statusInfo.color : '#95A5A6';
+      return statusInfo ? statusInfo.color : theme.colors.textSecondary;
   };
 
   return (
@@ -47,7 +50,7 @@ const CameraMapScreen = () => {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+            <Ionicons name="chevron-back" size={24} color={theme.colors.white} />
           </TouchableOpacity>
           <View>
             <Text style={styles.headerTitle}>Camera Map</Text>
@@ -56,10 +59,10 @@ const CameraMapScreen = () => {
         </View>
         <View style={styles.headerIcons}>
             <TouchableOpacity style={styles.headerIconButton}>
-                <Ionicons name="search" size={18} color="#FFFFFF" />
+                <Ionicons name="search" size={18} color={theme.colors.white} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.headerIconButton}>
-                <Ionicons name="filter" size={18} color="#FFFFFF" />
+                <Ionicons name="filter" size={18} color={theme.colors.white} />
             </TouchableOpacity>
         </View>
       </View>
@@ -93,7 +96,7 @@ const CameraMapScreen = () => {
                       styles.cameraIcon,
                       { backgroundColor: getMarkerColor(camera.status) }
                     ]}>
-                      <Ionicons name="videocam" size={16} color="#FFFFFF" />
+                      <Ionicons name="videocam" size={16} color={theme.colors.white} />
                     </View>
                     <Text style={styles.cameraLabel}>{camera.id}</Text>
                   </View>
@@ -158,7 +161,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
   headerSubtitle: {
     fontSize: 14,
@@ -188,6 +191,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
   },
+  // no theme token for this pale-green icon tint - intentional fixed accent, left literal
   liveIndicator: {
     width: 24,
     height: 24,
@@ -200,7 +204,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#4CAF50',
+    backgroundColor: theme.colors.success,
   },
   mapSection: {
     backgroundColor: theme.colors.background,
@@ -235,7 +239,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   cameraLabel: {
     fontSize: 10,
     fontWeight: 'bold',
-    color: '#FFFFFF',
+    color: theme.colors.white,
     backgroundColor: 'rgba(0,0,0,0.5)',
     paddingHorizontal: 4,
     borderRadius: 4,
@@ -256,8 +260,10 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   statusTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2C3E50',
+    color: theme.colors.text,
   },
+  // fixed pale-blue background + fixed dark-blue text below - intentional
+  // fixed-contrast pairing, no theme token, left literal
   refreshButton: {
     backgroundColor: '#E3F2FD',
     paddingHorizontal: 16,
@@ -285,7 +291,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   statusLabel: {
     fontSize: 14,
-    color: '#2C3E50',
+    color: theme.colors.text,
     fontWeight: '500',
   },
 });

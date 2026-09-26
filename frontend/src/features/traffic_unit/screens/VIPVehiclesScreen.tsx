@@ -54,14 +54,14 @@ const FilterButton = React.memo(
 
 FilterButton.displayName = 'FilterButton';
 
-const getVipLevelColor = (level: string) => {
+const getVipLevelColor = (level: string, theme: ReturnType<typeof useAppTheme>) => {
   switch (level) {
     case 'vvip':
-      return '#9333EA';
+      return '#9333EA'; // no theme token for purple - left literal
     case 'priority':
-      return '#F59E0B';
+      return theme.colors.warning;
     default:
-      return '#3B82F6';
+      return theme.colors.info;
   }
 };
 
@@ -217,7 +217,7 @@ const VIPVehiclesScreen = () => {
       <View style={styles.vehicleHeader}>
         <View style={styles.plateContainer}>
           <Text style={styles.plateNumber}>{item.plate_number}</Text>
-          <View style={[styles.vipBadge, { backgroundColor: getVipLevelColor(item.vip_level) }]}>
+          <View style={[styles.vipBadge, { backgroundColor: getVipLevelColor(item.vip_level, theme) }]}>
             <Text style={styles.vipBadgeText}>{item.vip_level.toUpperCase()}</Text>
           </View>
         </View>
@@ -241,7 +241,7 @@ const VIPVehiclesScreen = () => {
           onPress={() => handleMarkEntry(item)}
           disabled={item.is_on_premises || isMarkingEntry}
         >
-          <Ionicons name="arrow-down-circle" size={18} color="#FFFFFF" />
+          <Ionicons name="arrow-down-circle" size={18} color={theme.colors.white} />
           <Text style={styles.actionBtnText}>Entry</Text>
         </TouchableOpacity>
 
@@ -250,7 +250,7 @@ const VIPVehiclesScreen = () => {
           onPress={() => handleMarkExit(item)}
           disabled={!item.is_on_premises || isMarkingExit}
         >
-          <Ionicons name="arrow-up-circle" size={18} color="#FFFFFF" />
+          <Ionicons name="arrow-up-circle" size={18} color={theme.colors.white} />
           <Text style={styles.actionBtnText}>Exit</Text>
         </TouchableOpacity>
 
@@ -261,7 +261,7 @@ const VIPVehiclesScreen = () => {
           <Ionicons
             name={item.status === 'blacklisted' ? 'checkmark-circle' : 'ban'}
             size={18}
-            color="#FFFFFF"
+            color={theme.colors.white}
           />
           <Text style={styles.actionBtnText}>{item.status === 'blacklisted' ? 'Unblock' : 'Block'}</Text>
         </TouchableOpacity>
@@ -273,19 +273,19 @@ const VIPVehiclesScreen = () => {
             params: { id: item.id }
           })}
         >
-          <Ionicons name="create" size={18} color="#FFFFFF" />
+          <Ionicons name="create" size={18} color={theme.colors.white} />
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.actionBtn, styles.deleteBtn]}
           onPress={() => handleDelete(item)}
         >
-          <Ionicons name="trash" size={18} color="#FFFFFF" />
+          <Ionicons name="trash" size={18} color={theme.colors.white} />
         </TouchableOpacity>
       </View>
     </View>
     ),
-    [styles, handleMarkEntry, handleMarkExit, handleToggleBlock, handleDelete, isMarkingEntry, isMarkingExit],
+    [styles, theme, handleMarkEntry, handleMarkExit, handleToggleBlock, handleDelete, isMarkingEntry, isMarkingExit],
   );
 
   return (
@@ -293,9 +293,9 @@ const VIPVehiclesScreen = () => {
       <AppHeader title="VIP Vehicles" subtitle="Entry & Exit Tracking" icon="car-sport" />
 
       <View style={styles.statsContainer}>
-        <StatCard count={stats.total} label="Total" color="#3B82F6" />
-        <StatCard count={stats.onPremises} label="On Site" color="#10B981" />
-        <StatCard count={stats.blocked} label="Blocked" color="#EF4444" />
+        <StatCard count={stats.total} label="Total" color={theme.colors.info} />
+        <StatCard count={stats.onPremises} label="On Site" color={theme.colors.success} />
+        <StatCard count={stats.blocked} label="Blocked" color={theme.colors.error} />
       </View>
 
       <View style={styles.searchContainer}>
@@ -315,7 +315,7 @@ const VIPVehiclesScreen = () => {
           )}
         </View>
         <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/(app)/addVipVehicle')}>
-          <Ionicons name="add" size={24} color="#FFFFFF" />
+          <Ionicons name="add" size={24} color={theme.colors.white} />
         </TouchableOpacity>
       </View>
 
@@ -415,7 +415,7 @@ const createStyles = (theme: any) =>
       color: theme.colors.textSecondary,
     },
     filterBtnTextActive: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
     },
     listContainer: {
       paddingHorizontal: 20,
@@ -454,7 +454,7 @@ const createStyles = (theme: any) =>
     vipBadgeText: {
       fontSize: 10,
       fontWeight: '700',
-      color: '#FFFFFF',
+      color: theme.colors.white,
     },
     vehicleInfo: {
       marginBottom: 12,
@@ -496,26 +496,26 @@ const createStyles = (theme: any) =>
     actionBtnText: {
       fontSize: 13,
       fontWeight: '700',
-      color: '#FFFFFF',
+      color: theme.colors.white,
     },
     entryBtn: {
-      backgroundColor: '#10B981',
+      backgroundColor: theme.colors.success,
     },
     exitBtn: {
-      backgroundColor: '#3B82F6',
+      backgroundColor: theme.colors.info,
     },
     blockBtn: {
-      backgroundColor: '#EF4444',
+      backgroundColor: theme.colors.error,
     },
     unblockBtn: {
-      backgroundColor: '#F59E0B',
+      backgroundColor: theme.colors.warning,
     },
     editBtn: {
-      backgroundColor: '#6366F1',
+      backgroundColor: '#6366F1', // one-off indigo accent, not a near-duplicate of an existing token - left literal
       flex: 0.3,
     },
     deleteBtn: {
-      backgroundColor: '#EF4444',
+      backgroundColor: theme.colors.error,
       flex: 0.3,
     },
     disabledBtn: {

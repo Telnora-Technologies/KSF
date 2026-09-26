@@ -387,7 +387,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 8,
     ...Platform.select({ ios: { shadowColor: theme.colors.primary, shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } }, android: { elevation: 4 } }),
   },
-  addBtnText: { fontSize: 13, fontWeight: '700', color: '#fff' },
+  addBtnText: { fontSize: 13, fontWeight: '700', color: theme.colors.white },
 
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { marginTop: 12, fontSize: 14, color: theme.colors.textSecondary },
@@ -475,5 +475,5 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     paddingVertical: 14, borderRadius: 12, backgroundColor: theme.colors.primary,
     ...Platform.select({ ios: { shadowColor: theme.colors.primary, shadowOpacity: 0.4, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } }, android: { elevation: 6 } }),
   },
-  confirmBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  confirmBtnText: { fontSize: 15, fontWeight: '700', color: theme.colors.white },
 });

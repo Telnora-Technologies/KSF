@@ -27,10 +27,10 @@ import { reportAlreadyExplained } from '../../../utils/operationChoice';
 
 type Styles = ReturnType<typeof createStyles>;
 
-const Header = ({ user, styles }: { user: User | null; styles: Styles }) => (
+const Header = ({ user, styles, theme }: { user: User | null; styles: Styles; theme: AppTheme }) => (
     <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+            <Ionicons name="arrow-back" size={24} color={theme.colors.white} />
         </TouchableOpacity>
         <View style={{flex: 1}}>
             <Text style={styles.headerTitle}>Entry Check</Text>
@@ -38,7 +38,7 @@ const Header = ({ user, styles }: { user: User | null; styles: Styles }) => (
         </View>
         <View style={styles.headerRight}>
             <TouchableOpacity onPress={() => router.push('/(app)/settings')}>
-                <Ionicons name="settings-outline" size={24} color="#FFFFFF" />
+                <Ionicons name="settings-outline" size={24} color={theme.colors.white} />
             </TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/(app)/settings')}>
                 <Image source={{ uri: user?.avatar }} style={styles.headerAvatar} />
@@ -54,9 +54,9 @@ const Section = ({ title, children, styles }: { title: string, children: React.R
     </View>
 );
 
-const AlertActionButton = ({ text, icon, color, styles, onPress, disabled }: { text: string, icon: keyof typeof Ionicons.glyphMap, color: string; styles: Styles; onPress: () => void; disabled?: boolean }) => (
+const AlertActionButton = ({ text, icon, color, styles, onPress, disabled, theme }: { text: string, icon: keyof typeof Ionicons.glyphMap, color: string; styles: Styles; onPress: () => void; disabled?: boolean; theme: AppTheme }) => (
     <TouchableOpacity style={[styles.alertButton, { backgroundColor: color }, disabled && { opacity: 0.6 }]} onPress={onPress} disabled={disabled}>
-        <Ionicons name={icon} size={24} color="#FFFFFF" />
+        <Ionicons name={icon} size={24} color={theme.colors.white} />
         <Text style={styles.alertButtonText}>{text}</Text>
     </TouchableOpacity>
 );
@@ -156,11 +156,11 @@ const ScannerScreen = () => {
 
     return (
         <SafeAreaView style={styles.safeArea}>
-            <Header user={user} styles={styles} />
+            <Header user={user} styles={styles} theme={theme} />
             <ScrollView contentContainerStyle={styles.container}>
                 <View style={styles.scannerStatusCard}>
                     <View style={styles.scannerIconContainer}>
-                        <Ionicons name="camera-outline" size={32} color="#10B981" />
+                        <Ionicons name="camera-outline" size={32} color={theme.colors.success} />
                     </View>
                     <Text style={styles.scannerStatusTitle}>Manual Entry Check</Text>
                     <Text style={styles.scannerStatusSubtitle}>Automatic face/badge recognition is not available yet — check ID visually, capture a photo if needed, then log the outcome below</Text>
@@ -174,13 +174,13 @@ const ScannerScreen = () => {
                     {renderCameraView()}
                     <View style={styles.cameraFeedActions}>
                         <TouchableOpacity style={styles.feedActionButton} onPress={handleCapture} disabled={!permission?.granted}>
-                            <Ionicons name="camera" size={20} color="#FFFFFF" />
+                            <Ionicons name="camera" size={20} color={theme.colors.white} />
                             <Text style={styles.feedActionButtonText}>{capturedPhoto ? 'Retake' : 'Capture'}</Text>
                         </TouchableOpacity>
                         {capturedPhoto && (
                             <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
-                                <Ionicons name="checkmark-circle" size={20} color="#10B981" />
-                                <Text style={{ color: '#FFFFFF', fontSize: 12 }}>Photo ready</Text>
+                                <Ionicons name="checkmark-circle" size={20} color={theme.colors.success} />
+                                <Text style={{ color: theme.colors.white, fontSize: 12 }}>Photo ready</Text>
                             </View>
                         )}
                     </View>
@@ -188,17 +188,18 @@ const ScannerScreen = () => {
 
                 <View style={styles.verifyActions}>
                     <TouchableOpacity style={styles.manualCheckButton} onPress={() => handleLogEntry('manual')} disabled={isReporting}>
-                        <Ionicons name="person-add-outline" size={22} color="#FFFFFF" />
+                        <Ionicons name="person-add-outline" size={22} color={theme.colors.white} />
                         <Text style={styles.verifyButtonText}>Log Manual Check</Text>
                     </TouchableOpacity>
                 </View>
 
                 <Section title="Alert Actions" styles={styles}>
                     <View style={styles.alertActionsGrid}>
-                        <AlertActionButton text="Unauthorized" icon="stop-circle-outline" color="#EF4444" styles={styles} onPress={() => handleLogEntry('unauthorized')} disabled={isReporting} />
-                        <AlertActionButton text="VIP Access" icon="star-outline" color="#8B5CF6" styles={styles} onPress={() => handleLogEntry('vip')} disabled={isReporting} />
-                        <AlertActionButton text="ID Mismatch" icon="sad-outline" color="#F97316" styles={styles} onPress={() => handleLogEntry('mismatch')} disabled={isReporting} />
-                        <AlertActionButton text="Emergency" icon="warning-outline" color="#DC2626" styles={styles} onPress={() => handleLogEntry('emergency')} disabled={isReporting} />
+                        <AlertActionButton text="Unauthorized" icon="stop-circle-outline" color={theme.colors.error} styles={styles} onPress={() => handleLogEntry('unauthorized')} disabled={isReporting} theme={theme} />
+                        {/* no theme token for this VIP purple accent - intentional one-off, left literal */}
+                        <AlertActionButton text="VIP Access" icon="star-outline" color="#8B5CF6" styles={styles} onPress={() => handleLogEntry('vip')} disabled={isReporting} theme={theme} />
+                        <AlertActionButton text="ID Mismatch" icon="sad-outline" color={theme.colors.warning} styles={styles} onPress={() => handleLogEntry('mismatch')} disabled={isReporting} theme={theme} />
+                        <AlertActionButton text="Emergency" icon="warning-outline" color={theme.colors.error} styles={styles} onPress={() => handleLogEntry('emergency')} disabled={isReporting} theme={theme} />
                     </View>
                 </Section>
             </ScrollView>
@@ -217,30 +218,32 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     paddingVertical: 10,
   },
   backButton: { padding: 8, marginRight: 8 },
-  headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#FFFFFF' },
+  headerTitle: { fontSize: 20, fontWeight: 'bold', color: theme.colors.white },
   headerSubtitle: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   headerAvatar: { width: 40, height: 40, borderRadius: 20 },
   scannerStatusCard: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 24, alignItems: 'center', marginBottom: 16 },
+  // no theme token for this pale-green icon tint - intentional fixed accent, left literal
   scannerIconContainer: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#D1FAE5', justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
   scannerStatusTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.text },
   scannerStatusSubtitle: { color: theme.colors.textSecondary, marginTop: 4, textAlign: 'center' },
   scannerReadyIndicator: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
-  readyDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#10B981' },
+  readyDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.success },
+  // fixed dark-green text for contrast against the fixed pale-green background above - left literal
   readyText: { color: '#065F46', fontWeight: '600' },
   cameraFeedCard: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 12, marginBottom: 16 },
   cameraFeed: { height: 200, borderRadius: 8, overflow: 'hidden' },
   cameraFeedPlaceholder: { height: 200, justifyContent: 'center', alignItems: 'center', borderRadius: 8, borderWidth: 2, borderColor: 'rgba(255,255,255,0.2)', borderStyle: 'dashed' },
   cameraFeedText: { color: 'rgba(255,255,255,0.9)', fontWeight: '600', marginTop: 8 },
   cameraFeedSubtitle: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
-  permissionButtonText: { color: '#3B82F6', fontWeight: 'bold', marginTop: 12, fontSize: 16 },
+  permissionButtonText: { color: theme.colors.info, fontWeight: 'bold', marginTop: 12, fontSize: 16 },
   cameraFeedActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
   feedActionButton: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.1)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 },
-  feedActionButtonText: { color: '#FFFFFF', fontWeight: '600' },
+  feedActionButtonText: { color: theme.colors.white, fontWeight: '600' },
   verifyActions: { flexDirection: 'row', gap: 16, marginBottom: 16 },
-  autoVerifyButton: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', backgroundColor: '#10B981', paddingVertical: 14, borderRadius: 12, gap: 8 },
-  manualCheckButton: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', backgroundColor: '#F97316', paddingVertical: 14, borderRadius: 12, gap: 8 },
-  verifyButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: 'bold' },
+  autoVerifyButton: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.success, paddingVertical: 14, borderRadius: 12, gap: 8 },
+  manualCheckButton: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.warning, paddingVertical: 14, borderRadius: 12, gap: 8 },
+  verifyButtonText: { color: theme.colors.white, fontSize: 16, fontWeight: 'bold' },
   section: { marginBottom: 16 },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.text, marginBottom: 12 },
   card: { backgroundColor: theme.colors.card, borderRadius: 12 },
@@ -252,7 +255,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   recentTime: { color: theme.colors.textSecondary, fontSize: 12, marginTop: 4 },
   alertActionsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   alertButton: { width: '48%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 16, borderRadius: 12, gap: 8, marginBottom: 12 },
-  alertButtonText: { color: '#FFFFFF', fontWeight: 'bold' },
+  alertButtonText: { color: theme.colors.white, fontWeight: 'bold' },
   statsCard: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 16 },
   statsRow: { flexDirection: 'row', justifyContent: 'space-around', borderBottomWidth: 1, borderBottomColor: theme.colors.border, paddingBottom: 12 },
   statItem: { alignItems: 'center' },
@@ -260,8 +263,9 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   statLabel: { color: theme.colors.textSecondary },
   accuracyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12 },
   accuracyLabel: { fontSize: 16, color: theme.colors.text },
-  accuracyValue: { fontSize: 20, fontWeight: 'bold', color: '#10B981' },
-  progressCircle: { width: 32, height: 32, borderRadius: 16, borderWidth: 4, borderColor: '#10B981', borderTopColor: '#DBEAFE' },
+  accuracyValue: { fontSize: 20, fontWeight: 'bold', color: theme.colors.success },
+  // borderTopColor left as-is (not in the touched-property list); borderColor mapped to success
+  progressCircle: { width: 32, height: 32, borderRadius: 16, borderWidth: 4, borderColor: theme.colors.success, borderTopColor: '#DBEAFE' },
 });
 
 export default ScannerScreen;

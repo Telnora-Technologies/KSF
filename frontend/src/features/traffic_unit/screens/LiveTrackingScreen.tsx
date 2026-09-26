@@ -106,7 +106,7 @@ const LiveTrackingScreen = () => {
 
   const renderVehicleList = () => {
     if (isLoadingVehicles) {
-        return <ActivityIndicator size="large" color="#2C3E50" style={{ marginTop: 20 }} />;
+        return <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: 20 }} />;
     }
     if (!vehiclesData || vehiclesData.length === 0) {
         return <Text style={styles.emptyText}>No active vehicles found.</Text>
@@ -134,7 +134,7 @@ const LiveTrackingScreen = () => {
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-              <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+              <Ionicons name="chevron-back" size={24} color={theme.colors.text} />
             </TouchableOpacity>
             <View>
               <Text style={styles.headerTitle}>Live Tracking</Text>
@@ -151,17 +151,17 @@ const LiveTrackingScreen = () => {
           
           <View style={styles.statusGrid}>
               <View style={styles.statusItem}>
-                  <View style={[styles.statusDot, { backgroundColor: '#2196F3' }]} />
+                  <View style={[styles.statusDot, { backgroundColor: theme.colors.info }]} />
                   <Text style={styles.statusLabel}>Active Vehicles</Text>
                   {isLoadingVehicles ? <ActivityIndicator size="small" /> : <Text style={styles.statusCount}>{activeVehiclesCount}</Text>}
               </View>
               <View style={styles.statusItem}>
-                  <View style={[styles.statusDot, { backgroundColor: '#F59E0B' }]} />
+                  <View style={[styles.statusDot, { backgroundColor: theme.colors.warning }]} />
                   <Text style={styles.statusLabel}>Active Incidents</Text>
                   {isLoadingIncidents ? <ActivityIndicator size="small" /> : <Text style={styles.statusCount}>{activeIncidentsCount}</Text>}
               </View>
               <View style={styles.statusItem}>
-                  <View style={[styles.statusDot, { backgroundColor: '#DC3545' }]} />
+                  <View style={[styles.statusDot, { backgroundColor: theme.colors.error }]} />
                   <Text style={styles.statusLabel}>Blacklisted</Text>
                   {isLoadingBlacklist ? <ActivityIndicator size="small" /> : <Text style={styles.statusCount}>{blacklistedCount}</Text>}
               </View>
@@ -192,14 +192,14 @@ const LiveTrackingScreen = () => {
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#2C3E50',
+    backgroundColor: theme.colors.background,
   },
   container: {
     flexGrow: 1,
     backgroundColor: theme.colors.background, // Changed container BG
   },
   header: {
-    backgroundColor: '#2C3E50',
+    backgroundColor: theme.colors.foreground,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -214,7 +214,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#34495E',
+    backgroundColor: theme.colors.card,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -222,7 +222,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#FFFFFF',
+    color: theme.colors.text,
   },
   headerSubtitle: {
     fontSize: 14,
@@ -244,7 +244,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   statusTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#2C3E50',
+    color: theme.colors.text,
   },
   statusGrid: {
     flexDirection: 'row',
@@ -283,7 +283,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#2C3E50',
+    color: theme.colors.text,
     marginBottom: 16,
   },
   vehicleCard: {
@@ -292,7 +292,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     borderRadius: 12,
     marginBottom: 16,
     borderLeftWidth: 4,
-    borderLeftColor: '#2196F3',
+    borderLeftColor: theme.colors.info,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -314,7 +314,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#E3F2FD',
+    backgroundColor: `${theme.colors.info}20`,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -325,12 +325,12 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   vehicleCardPlate: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#2C3E50',
+    color: theme.colors.text,
     marginBottom: 4,
   },
   vehicleCardDetails: {
     fontSize: 14,
-    color: '#7F8C8D',
+    color: theme.colors.textSecondary,
   },
   vehicleCardStatus: {
     paddingHorizontal: 12,
@@ -340,11 +340,11 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   vehicleCardStatusText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
   emptyText: {
     textAlign: 'center',
-    color: '#7F8C8D',
+    color: theme.colors.textSecondary,
     fontSize: 14,
     marginTop: 10,
   },

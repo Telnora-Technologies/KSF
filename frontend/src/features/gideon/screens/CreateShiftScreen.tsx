@@ -414,14 +414,17 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     paddingBottom: 10,
   },
   backButton: { padding: 8 },
-  headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#FFFFFF' },
+  // Header background follows theme.colors.background (adaptive), so the
+  // title must use an adaptive text token too - was fixed white, invisible
+  // against the light-mode background.
+  headerTitle: { fontSize: 20, fontWeight: 'bold', color: theme.colors.text },
   headerSubtitle: { fontSize: 14, color: theme.colors.textSecondary, marginTop: 2 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   notificationBadge: {
     position: 'absolute',
     right: -5,
     top: -5,
-    backgroundColor: '#E74C3C',
+    backgroundColor: theme.colors.error,
     borderRadius: 10,
     width: 20,
     height: 20,
@@ -430,7 +433,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     borderWidth: 2,
     borderColor: theme.colors.background,
   },
-  notificationText: { color: '#FFFFFF', fontSize: 10, fontWeight: 'bold' },
+  notificationText: { color: theme.colors.white, fontSize: 10, fontWeight: 'bold' },
   headerAvatar: { width: 40, height: 40, borderRadius: 20 },
   formContainer: { padding: 20, flex: 1 },
   label: { fontSize: 14, fontWeight: '500', color: theme.colors.text, marginBottom: 8 },
@@ -485,7 +488,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   buttonContainer: { padding: 20, backgroundColor: theme.colors.background, borderTopWidth: 1, borderColor: theme.colors.border },
   createButton: { backgroundColor: theme.colors.primary, padding: 16, borderRadius: 12, alignItems: 'center' },
-  createButtonText: { fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' },
+  createButtonText: { fontSize: 16, fontWeight: 'bold', color: theme.colors.white },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
@@ -536,7 +539,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     alignItems: 'center',
   },
   modalCloseButtonText: {
-    color: '#FFFFFF',
+    color: theme.colors.white,
     fontSize: 16,
     fontWeight: 'bold',
   },

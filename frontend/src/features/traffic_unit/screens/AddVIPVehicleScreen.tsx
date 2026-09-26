@@ -27,7 +27,7 @@ const VEHICLE_TYPES = ['Sedan', 'SUV', 'Van', 'Bus', 'Motorcycle', 'Truck', 'Oth
 const VIP_LEVELS = [
   { value: 'standard', label: 'Standard', color: '#3B82F6' },
   { value: 'priority', label: 'Priority', color: '#F59E0B' },
-  { value: 'vvip', label: 'VVIP', color: '#9333EA' },
+  { value: 'vvip', label: 'VVIP', color: '#9333EA' }, // no theme token for purple - left literal
 ];
 
 type InputFieldProps = {
@@ -60,7 +60,7 @@ const InputField = React.memo(
       <View style={{ marginBottom: 16 }}>
         <Text style={{ fontSize: 14, fontWeight: '600', color: theme.colors.text, marginBottom: 8 }}>
           {label}
-          {required && <Text style={{ color: '#EF4444' }}> *</Text>}
+          {required && <Text style={{ color: theme.colors.error }}> *</Text>}
         </Text>
         <TextInput
           style={[
@@ -74,7 +74,7 @@ const InputField = React.memo(
               borderColor: theme.colors.border,
             },
             multiline && { minHeight: 80, textAlignVertical: 'top' },
-            error && { borderColor: '#EF4444' },
+            error && { borderColor: theme.colors.error },
           ]}
           placeholder={placeholder}
           placeholderTextColor={theme.colors.textSecondary}
@@ -85,7 +85,7 @@ const InputField = React.memo(
           numberOfLines={multiline ? 3 : 1}
           autoCapitalize={autoCapitalize}
         />
-        {error && <Text style={{ fontSize: 12, color: '#EF4444', marginTop: 4 }}>{error}</Text>}
+        {error && <Text style={{ fontSize: 12, color: theme.colors.error, marginTop: 4 }}>{error}</Text>}
       </View>
     );
   },
@@ -385,14 +385,24 @@ const AddVIPVehicleScreen = () => {
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>VIP Level</Text>
               <View style={styles.vipLevelContainer}>
-                {VIP_LEVELS.map((level) => (
+                {VIP_LEVELS.map((level) => {
+                  // 'standard' and 'priority' reuse the theme's invariant
+                  // info/warning tokens (same hex in light and dark mode);
+                  // 'vvip' has no theme token for purple, so it stays literal.
+                  const levelColor =
+                    level.value === 'standard'
+                      ? theme.colors.info
+                      : level.value === 'priority'
+                        ? theme.colors.warning
+                        : level.color;
+                  return (
                   <TouchableOpacity
                     key={level.value}
                     style={[
                       styles.vipLevelBtn,
                       formData.vip_level === level.value && {
-                        backgroundColor: level.color,
-                        borderColor: level.color,
+                        backgroundColor: levelColor,
+                        borderColor: levelColor,
                       },
                     ]}
                     onPress={() => updateField('vip_level', level.value)}
@@ -406,7 +416,8 @@ const AddVIPVehicleScreen = () => {
                       {level.label}
                     </Text>
                   </TouchableOpacity>
-                ))}
+                  );
+                })}
               </View>
             </View>
 
@@ -442,10 +453,10 @@ const AddVIPVehicleScreen = () => {
             disabled={isLoading}
           >
             {isLoading ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={theme.colors.white} />
             ) : (
               <>
-                <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
+                <Ionicons name="checkmark-circle" size={20} color={theme.colors.white} />
                 <Text style={styles.submitBtnText}>{vehicleId ? "Update Vehicle" : "Register Vehicle"}</Text>
               </>
             )}
@@ -487,7 +498,7 @@ const createStyles = (theme: any) =>
       marginBottom: 8,
     },
     required: {
-      color: '#EF4444',
+      color: theme.colors.error,
     },
     input: {
       backgroundColor: theme.colors.card,
@@ -503,11 +514,11 @@ const createStyles = (theme: any) =>
       textAlignVertical: 'top',
     },
     inputError: {
-      borderColor: '#EF4444',
+      borderColor: theme.colors.error,
     },
     errorText: {
       fontSize: 12,
-      color: '#EF4444',
+      color: theme.colors.error,
       marginTop: 4,
     },
     row: {
@@ -540,7 +551,7 @@ const createStyles = (theme: any) =>
       color: theme.colors.textSecondary,
     },
     chipTextActive: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
     },
     vipLevelContainer: {
       flexDirection: 'row',
@@ -561,7 +572,7 @@ const createStyles = (theme: any) =>
       color: theme.colors.textSecondary,
     },
     vipLevelTextActive: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
     },
     submitBtn: {
       backgroundColor: theme.colors.primary,
@@ -579,7 +590,7 @@ const createStyles = (theme: any) =>
     submitBtnText: {
       fontSize: 16,
       fontWeight: '700',
-      color: '#FFFFFF',
+      color: theme.colors.white,
     },
   });
 

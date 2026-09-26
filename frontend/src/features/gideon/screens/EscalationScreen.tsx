@@ -414,7 +414,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
   headerSubtitle: {
     fontSize: 14,
@@ -456,7 +456,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   statCount: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
   statLabel: {
     fontSize: 12,
@@ -486,7 +486,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     color: '#7F8C8D',
   },
   filterTabTextActive: {
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
   escalationsSection: {
     paddingHorizontal: 20,
@@ -533,20 +533,20 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   escalationTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#2C3E50',
+    color: theme.colors.text,
   },
   escalationTime: {
     fontSize: 14,
-    color: '#7F8C8D',
+    color: theme.colors.textSecondary,
   },
   escalationDescription: {
     fontSize: 14,
-    color: '#2C3E50',
+    color: theme.colors.text,
     marginBottom: 4,
   },
   escalationTimeAgo: {
     fontSize: 12,
-    color: '#7F8C8D',
+    color: theme.colors.textSecondary,
     marginBottom: 8,
   },
   escalationTags: {
@@ -563,7 +563,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     fontWeight: '600',
   },
   sourceTag: {
-    backgroundColor: '#E5E7EB',
+    backgroundColor: theme.colors.border,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
@@ -586,7 +586,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   detailText: {
     fontSize: 14,
-    color: '#7F8C8D',
+    color: theme.colors.textSecondary,
     marginLeft: 8,
   },
   escalationActions: {
@@ -603,10 +603,10 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   actionButtonTextPrimary: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
   actionButtonSecondary: {
-    backgroundColor: '#E5E7EB',
+    backgroundColor: theme.colors.border,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 8,
@@ -629,6 +629,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
+    // Reassign sheet is an intentionally fixed light bottom sheet (white fill
+    // + dark navy/grey text below) regardless of app theme - left literal.
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
