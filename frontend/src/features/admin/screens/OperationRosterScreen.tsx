@@ -194,7 +194,13 @@ export default function OperationRosterScreen() {
             keeps it only on rows someone genuinely, deliberately put on
             this roster. */}
         {canManage && ROSTER_ROLES.includes(entry.role) && !NO_LEAD_STAR_ROLES.includes(entry.role) && (
-          <TouchableOpacity onPress={() => handleToggleLead(entry)} style={styles.removeBtn}>
+          <TouchableOpacity
+            onPress={() => handleToggleLead(entry)}
+            style={styles.removeBtn}
+            accessibilityLabel={entry.is_lead ? `Remove ${userName} as team lead` : `Make ${userName} team lead`}
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
             <Ionicons
               name={entry.is_lead ? 'star' : 'star-outline'}
               size={20}
@@ -203,7 +209,13 @@ export default function OperationRosterScreen() {
           </TouchableOpacity>
         )}
         {canManage && (
-          <TouchableOpacity onPress={() => handleRemove(entry)} style={styles.removeBtn}>
+          <TouchableOpacity
+            onPress={() => handleRemove(entry)}
+            style={styles.removeBtn}
+            accessibilityLabel={`Remove ${userName} from roster`}
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
             <Ionicons name="close-circle" size={20} color={theme.colors.error} />
           </TouchableOpacity>
         )}
@@ -214,14 +226,26 @@ export default function OperationRosterScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.title}>Operation Roster</Text>
           <Text style={styles.subtitle} numberOfLines={1}>{opTitle || `Operation #${opId}`}</Text>
         </View>
-        <TouchableOpacity onPress={() => refetch()} style={styles.refreshBtn}>
+        <TouchableOpacity
+          onPress={() => refetch()}
+          style={styles.refreshBtn}
+          accessibilityLabel="Refresh roster"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="refresh" size={20} color={theme.colors.primary} />
         </TouchableOpacity>
       </View>
@@ -268,6 +292,8 @@ export default function OperationRosterScreen() {
           style={styles.fab}
           onPress={() => { resetModal(); setShowAddModal(true); }}
           activeOpacity={0.85}
+          accessibilityLabel="Add to roster"
+          accessibilityRole="button"
         >
           <Ionicons name="add" size={22} color="#fff" />
           <Text style={styles.fabText}>Add to Roster</Text>
@@ -277,7 +303,12 @@ export default function OperationRosterScreen() {
       <Modal visible={showAddModal} animationType="slide" onRequestClose={() => setShowAddModal(false)}>
         <SafeAreaView style={styles.modalSafe}>
           <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={() => { setShowAddModal(false); resetModal(); }}>
+            <TouchableOpacity
+              onPress={() => { setShowAddModal(false); resetModal(); }}
+              accessibilityLabel="Close"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="close" size={22} color={theme.colors.text} />
             </TouchableOpacity>
             <Text style={styles.modalTitle}>{step === 1 ? 'Select Role' : 'Select Personnel'}</Text>
@@ -291,6 +322,9 @@ export default function OperationRosterScreen() {
                   key={tag}
                   style={[styles.roleRow, selRole === tag && styles.roleRowSelected]}
                   onPress={() => { setSelRole(tag); setStep(2); }}
+                  accessibilityLabel={roleLabel(tag)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: selRole === tag }}
                 >
                   <Text style={styles.roleRowName}>{roleLabel(tag)}</Text>
                   <Ionicons name="chevron-forward" size={18} color={theme.colors.textSecondary} />
@@ -318,6 +352,9 @@ export default function OperationRosterScreen() {
                   <TouchableOpacity
                     style={[styles.roleRow, selUser?.id === item.id && styles.roleRowSelected]}
                     onPress={() => setSelUser(item)}
+                    accessibilityLabel={`Select ${item.name}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: selUser?.id === item.id }}
                   >
                     <Text style={styles.roleRowName}>{item.name}</Text>
                     {selUser?.id === item.id && <Ionicons name="checkmark-circle" size={18} color={theme.colors.success} />}
@@ -331,6 +368,8 @@ export default function OperationRosterScreen() {
                     style={[styles.confirmBtn, isCreating && { opacity: 0.6 }]}
                     onPress={handleConfirmAdd}
                     disabled={isCreating}
+                    accessibilityLabel="Add to roster"
+                    accessibilityRole="button"
                   >
                     {isCreating ? <ActivityIndicator size="small" color="#fff" /> : (
                       <Text style={styles.confirmBtnText}>Add to Roster</Text>

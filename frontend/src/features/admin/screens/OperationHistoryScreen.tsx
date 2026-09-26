@@ -31,6 +31,9 @@ const FilterPill = ({
       style={[s.pill, active && s.pillActive]}
       onPress={onPress}
       activeOpacity={0.8}
+      accessibilityLabel={`Filter: ${label}`}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
     >
       <Text style={[s.pillText, active && s.pillTextActive]}>{label}</Text>
     </TouchableOpacity>
@@ -100,6 +103,8 @@ const HistoryCard = ({
             style={s.viewSummaryBtn}
             onPress={() => onViewSummary(op)}
             activeOpacity={0.8}
+            accessibilityLabel={op.event_summary ? `View summary for ${op.title}` : `Add summary for ${op.title}`}
+            accessibilityRole="button"
           >
             <Ionicons name="document-text-outline" size={14} color={theme.colors.primary} />
             <Text style={s.viewSummaryText}>
@@ -111,6 +116,8 @@ const HistoryCard = ({
               style={s.viewSummaryBtn}
               onPress={() => router.push({ pathname: '/(app)/operationRoster' as any, params: { opId: op.id, opTitle: op.title } })}
               activeOpacity={0.8}
+              accessibilityLabel={`View roster for ${op.title}`}
+              accessibilityRole="button"
             >
               <Ionicons name="people-outline" size={14} color={theme.colors.primary} />
               <Text style={s.viewSummaryText}>Roster</Text>
@@ -121,6 +128,8 @@ const HistoryCard = ({
               style={s.assignBtn}
               onPress={() => router.push({ pathname: '/(app)/assignGideon', params: { operationId: String(op.id), operationTitle: op.title } })}
               activeOpacity={0.8}
+              accessibilityLabel={`Assign Gideon for ${op.title}`}
+              accessibilityRole="button"
             >
               <Ionicons name="person-add-outline" size={14} color="#fff" />
               <Text style={s.assignBtnText}>Assign</Text>
@@ -170,14 +179,26 @@ export default function OperationHistoryScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.title}>Operation History</Text>
           <Text style={styles.subtitle}>{operations.length} total operations</Text>
         </View>
-        <TouchableOpacity onPress={load} style={styles.refreshBtn}>
+        <TouchableOpacity
+          onPress={load}
+          style={styles.refreshBtn}
+          accessibilityLabel="Refresh operation history"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="refresh" size={20} color={theme.colors.primary} />
         </TouchableOpacity>
       </View>
@@ -207,7 +228,12 @@ export default function OperationHistoryScreen() {
           onChangeText={setSearch}
         />
         {search.length > 0 && (
-          <TouchableOpacity onPress={() => setSearch('')}>
+          <TouchableOpacity
+            onPress={() => setSearch('')}
+            accessibilityLabel="Clear search"
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
             <Ionicons name="close-circle" size={16} color={theme.colors.textSecondary} />
           </TouchableOpacity>
         )}

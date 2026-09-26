@@ -108,6 +108,8 @@ const NotificationItem = ({ item, onPress }: { item: Notification; onPress?: () 
             style={[localStyles.itemContainer, !item.read && localStyles.unreadItem]}
             onPress={onPress}
             disabled={!onPress}
+            accessibilityLabel={`Notification: ${item.title}${!item.read ? ', unread' : ''}`}
+            accessibilityRole="button"
         >
             <View style={[localStyles.iconContainer, { backgroundColor: icon.color }]}>
                 <Ionicons name={icon.name} size={24} color="#FFF" />
@@ -115,7 +117,12 @@ const NotificationItem = ({ item, onPress }: { item: Notification; onPress?: () 
             <View style={localStyles.textContainer}>
                 <Text style={localStyles.itemTitle}>{item.title}</Text>
                 {item.type === 'message' && item.audioUrl ? (
-                    <TouchableOpacity style={localStyles.playButton} onPress={playSound}>
+                    <TouchableOpacity
+                        style={localStyles.playButton}
+                        onPress={playSound}
+                        accessibilityLabel={isPlaying ? 'Pause audio message' : 'Play audio message'}
+                        accessibilityRole="button"
+                    >
                         <Ionicons name={isPlaying ? "pause-circle" : "play-circle"} size={32} color={theme.colors.primary} />
                         <Text style={localStyles.playButtonText}>Play Audio Message</Text>
                     </TouchableOpacity>
@@ -145,7 +152,12 @@ const NotificationScreen = () => {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            accessibilityLabel="Go back"
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
             <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Notifications</Text>
@@ -160,7 +172,12 @@ const NotificationScreen = () => {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            accessibilityLabel="Go back"
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
             <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Notifications</Text>
@@ -244,11 +261,22 @@ const NotificationScreen = () => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Notifications</Text>
-        <TouchableOpacity>
+        {/* No onPress is wired to this icon yet (pre-existing gap, not touched here) -
+            labeled honestly for what the icon depicts. */}
+        <TouchableOpacity
+          accessibilityLabel="Search notifications"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="search" size={24} color={theme.colors.text} />
         </TouchableOpacity>
       </View>

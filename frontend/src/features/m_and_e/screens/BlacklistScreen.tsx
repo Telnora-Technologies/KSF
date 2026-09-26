@@ -109,7 +109,12 @@ const BlacklistScreen = () => {
                     onChangeText={setSearchText}
                 />
                 {searchText.length > 0 && (
-                    <TouchableOpacity onPress={() => setSearchText('')}>
+                    <TouchableOpacity
+                        onPress={() => setSearchText('')}
+                        accessibilityLabel="Clear search"
+                        accessibilityRole="button"
+                        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    >
                         <Ionicons name="close-circle" size={20} color={theme.colors.textSecondary} />
                     </TouchableOpacity>
                 )}
@@ -121,6 +126,9 @@ const BlacklistScreen = () => {
                         key={f}
                         style={[styles.filterChip, statusFilter === f && styles.filterChipActive]}
                         onPress={() => setStatusFilter(f)}
+                        accessibilityLabel={`Filter: ${f === 'all' ? 'All' : f === 'active' ? 'Active' : 'Inactive'}`}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: statusFilter === f }}
                     >
                         <Text style={[styles.filterChipText, statusFilter === f && styles.filterChipTextActive]}>
                             {f === 'all' ? 'All' : f === 'active' ? 'Active' : 'Inactive'}
@@ -150,6 +158,8 @@ const BlacklistScreen = () => {
                                 style={styles.personCard}
                                 activeOpacity={0.7}
                                 onPress={() => router.push(`/(app)/blacklist/details?id=${person.id}` as any)}
+                                accessibilityLabel={`View blacklist details for ${displayName}`}
+                                accessibilityRole="button"
                             >
                                 <Image
                                     source={{ uri: person.other_user?.photo || person.photo || 'https://via.placeholder.com/44' }}
@@ -191,12 +201,18 @@ const BlacklistScreen = () => {
                                     <TouchableOpacity
                                         style={styles.editBtn}
                                         onPress={() => router.push(`/(app)/blacklist/edit?id=${person.id}` as any)}
+                                        accessibilityLabel={`Edit ${displayName}`}
+                                        accessibilityRole="button"
+                                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                     >
                                         <Ionicons name="create-outline" size={18} color={theme.colors.primary} />
                                     </TouchableOpacity>
                                     <TouchableOpacity
                                         style={styles.removeBtn}
                                         onPress={() => handleDelete(person.id, displayName)}
+                                        accessibilityLabel={`Remove ${displayName} from blacklist`}
+                                        accessibilityRole="button"
+                                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                     >
                                         <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
                                     </TouchableOpacity>
@@ -210,12 +226,22 @@ const BlacklistScreen = () => {
 
             <View style={styles.bottomBar}>
                 {canManage && (
-                <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/(app)/blacklist/add' as any)}>
+                <TouchableOpacity
+                    style={styles.addBtn}
+                    onPress={() => router.push('/(app)/blacklist/add' as any)}
+                    accessibilityLabel="Add to blacklist"
+                    accessibilityRole="button"
+                >
                     <Ionicons name="add" size={24} color={theme.colors.white} />
                     <Text style={styles.addText}>ADD TO BLACKLIST</Text>
                 </TouchableOpacity>
                 )}
-                <TouchableOpacity style={styles.viewAllBtn} onPress={() => router.push('/blacklist/items' as any)}>
+                <TouchableOpacity
+                    style={styles.viewAllBtn}
+                    onPress={() => router.push('/blacklist/items' as any)}
+                    accessibilityLabel="View all blacklist entries"
+                    accessibilityRole="button"
+                >
                     <Ionicons name="list-outline" size={20} color={theme.colors.primary} />
                     <Text style={styles.viewAllText}>View All</Text>
                 </TouchableOpacity>

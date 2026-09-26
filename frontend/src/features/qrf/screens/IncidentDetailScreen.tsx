@@ -234,7 +234,12 @@ const QRFIncidentDetailScreen = () => {
         <View style={styles.loadingContainer}>
           <Ionicons name="alert-circle-outline" size={32} color={theme.colors.textSecondary} />
           <Text style={styles.loadingText}>Incident not found.</Text>
-          <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 12 }}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={{ marginTop: 12 }}
+            accessibilityLabel="Go back"
+            accessibilityRole="button"
+          >
             <Text style={{ color: theme.colors.primary, fontWeight: '700' }}>Go Back</Text>
           </TouchableOpacity>
         </View>
@@ -245,7 +250,13 @@ const QRFIncidentDetailScreen = () => {
   return (
     <ScreenContainer edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backButton}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Incident Details</Text>
@@ -404,6 +415,8 @@ const QRFIncidentDetailScreen = () => {
                     style={[styles.workflowButton, { backgroundColor: '#3B82F6' }]}
                     onPress={() => attachFromPicker('image')}
                     disabled={attachingMedia}
+                    accessibilityLabel="Attach photo evidence"
+                    accessibilityRole="button"
                   >
                     {attachingMedia ? <ActivityIndicator color="#fff" /> : <Ionicons name="camera" size={20} color="#fff" />}
                     <Text style={styles.buttonLabel}>Photo</Text>
@@ -412,6 +425,8 @@ const QRFIncidentDetailScreen = () => {
                     style={[styles.workflowButton, { backgroundColor: '#8B5CF6' }]}
                     onPress={() => attachFromPicker('video')}
                     disabled={attachingMedia}
+                    accessibilityLabel="Attach video evidence"
+                    accessibilityRole="button"
                   >
                     {attachingMedia ? <ActivityIndicator color="#fff" /> : <Ionicons name="videocam" size={20} color="#fff" />}
                     <Text style={styles.buttonLabel}>Video</Text>
@@ -428,6 +443,8 @@ const QRFIncidentDetailScreen = () => {
                     style={[styles.workflowButton, { backgroundColor: '#3B82F6' }]}
                     onPress={handleAccept}
                     disabled={accepting}
+                    accessibilityLabel="Accept incident"
+                    accessibilityRole="button"
                   >
                     {accepting ? <ActivityIndicator color="#fff" /> : <Ionicons name="checkmark" size={20} color="#fff" />}
                     <Text style={styles.buttonLabel}>Accept</Text>
@@ -438,6 +455,8 @@ const QRFIncidentDetailScreen = () => {
                     style={[styles.workflowButton, { backgroundColor: '#F59E0B' }]}
                     onPress={handleEnRoute}
                     disabled={enRouting}
+                    accessibilityLabel="Mark en route"
+                    accessibilityRole="button"
                   >
                     {enRouting ? <ActivityIndicator color="#fff" /> : <Ionicons name="car" size={20} color="#fff" />}
                     <Text style={styles.buttonLabel}>En Route</Text>
@@ -448,6 +467,8 @@ const QRFIncidentDetailScreen = () => {
                     style={[styles.workflowButton, { backgroundColor: '#EF4444' }]}
                     onPress={handleOnScene}
                     disabled={onScening}
+                    accessibilityLabel="Mark on scene"
+                    accessibilityRole="button"
                   >
                     {onScening ? <ActivityIndicator color="#fff" /> : <Ionicons name="location" size={20} color="#fff" />}
                     <Text style={styles.buttonLabel}>On Scene</Text>
@@ -458,6 +479,8 @@ const QRFIncidentDetailScreen = () => {
                     style={[styles.workflowButton, { backgroundColor: '#10B981' }]}
                     onPress={() => setShowCloseModal(true)}
                     disabled={closing}
+                    accessibilityLabel="Close incident"
+                    accessibilityRole="button"
                   >
                     <Ionicons name="close-circle" size={20} color="#fff" />
                     <Text style={styles.buttonLabel}>Close</Text>
@@ -468,6 +491,8 @@ const QRFIncidentDetailScreen = () => {
                     style={[styles.workflowButton, { backgroundColor: '#6B7280' }]}
                     onPress={handleRelease}
                     disabled={releasing}
+                    accessibilityLabel="Release incident"
+                    accessibilityRole="button"
                   >
                     {releasing ? <ActivityIndicator color="#fff" /> : <Ionicons name="arrow-undo" size={20} color="#fff" />}
                     <Text style={styles.buttonLabel}>Release</Text>
@@ -495,6 +520,8 @@ const QRFIncidentDetailScreen = () => {
                   style={styles.addNoteButton}
                   onPress={handleAddNote}
                   disabled={addingNote}
+                  accessibilityLabel="Add note"
+                  accessibilityRole="button"
                 >
                   {addingNote ? (
                     <ActivityIndicator color="#fff" />
@@ -532,6 +559,9 @@ const QRFIncidentDetailScreen = () => {
                   key={type}
                   style={[styles.resolutionOption, resolutionType === type && styles.resolutionOptionSelected]}
                   onPress={() => setResolutionType(type)}
+                  accessibilityLabel={type}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: resolutionType === type }}
                 >
                   <Text style={[styles.resolutionOptionText, resolutionType === type && styles.resolutionOptionTextSelected]}>
                     {type}
@@ -569,13 +599,20 @@ const QRFIncidentDetailScreen = () => {
             />
 
             <View style={styles.modalButtons}>
-              <TouchableOpacity style={styles.cancelButton} onPress={() => setShowCloseModal(false)}>
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={() => setShowCloseModal(false)}
+                accessibilityLabel="Cancel"
+                accessibilityRole="button"
+              >
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.confirmButton}
                 onPress={handleClose}
                 disabled={closing}
+                accessibilityLabel="Confirm close incident"
+                accessibilityRole="button"
               >
                 {closing ? (
                   <ActivityIndicator color="#fff" />
