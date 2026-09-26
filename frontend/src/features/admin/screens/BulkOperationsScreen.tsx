@@ -9,19 +9,24 @@ import {
   Alert,
   Image,
   Share,
+  Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { apiSlice, useUploadUsersCsvMutation, useGetBulkUserImportJobQuery, useGetBroadcastsQuery, BulkImportRowResult } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import { tempPasswordMessage } from '../../../utils/tempPasswordShare';
+import { toCSV, parseCSV } from '../../../utils/csv';
 
 type AppTheme = ReturnType<typeof useAppTheme>;
 
 const TEMPLATE_COLUMNS = ['firstname', 'lastname', 'email', 'phone', 'role'];
+const REQUIRED_COLUMNS = ['firstname', 'lastname', 'phone'];
 
 const Header = ({ user }: { user: any }) => {
   const theme = useAppTheme();
@@ -140,6 +145,18 @@ const BulkOperationsScreen = () => {
 
   const lastResults = (job?.status === 'completed' ? (job.results as BulkImportRowResult[]) : null) || null;
 
+  // G10b: preview before import - the file is now read and parsed
+  // client-side first, so the admin sees real header/row data before any
+  // account gets created, instead of only confirming a bare filename.
+  const [pendingImport, setPendingImport] = useState<{
+    name: string;
+    uri: string;
+    mimeType?: string;
+    headers: string[];
+    rows: string[][];
+    totalRows: number;
+  } | null>(null);
+
   const handleFilePick = async () => {
     if (!isAuthenticated) {
       Alert.alert('Authentication Required', 'You must be logged in to upload files.');
@@ -151,44 +168,66 @@ const BulkOperationsScreen = () => {
       });
       if (!result.canceled && result.assets?.[0]) {
         const asset = result.assets[0];
-        const doImport = async () => {
-          try {
-            const formData = new FormData();
-            formData.append('csvFile', {
-              uri: asset.uri,
-              name: asset.name || 'users.csv',
-              type: asset.mimeType || 'text/csv',
-            } as any);
-
-            const startedJob = await uploadUsersCsv(formData).unwrap();
-            setLastUpload({ name: asset.name || 'file', time: new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) });
-            setJobDone(false);
-            setActiveJobId(startedJob.id);
-          } catch (e: any) {
-            Alert.alert('Upload Failed', e?.data?.message || 'Could not upload the file. Please try again.');
-          }
-        };
-        // Accounts are created the moment this runs, with generated
-        // passwords, one per row - confirm the file name first, since
-        // there's no preview and a wrong file can't be bulk-undone.
-        Alert.alert(
-          'Import this file?',
-          `${asset.name || 'This file'} will be imported now. Every row creates a new account with a generated password. This cannot be undone in bulk.`,
-          [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Import', onPress: doImport },
-          ]
-        );
+        const text = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.UTF8 });
+        const parsed = parseCSV(text);
+        if (parsed.length === 0) {
+          Alert.alert('Empty File', 'That file has no rows to import.');
+          return;
+        }
+        const [headerRow, ...dataRows] = parsed;
+        const lowerHeaders = headerRow.map(h => h.trim().toLowerCase());
+        const missing = REQUIRED_COLUMNS.filter(c => !lowerHeaders.includes(c));
+        if (missing.length > 0) {
+          Alert.alert('Missing Columns', `This file is missing required column(s): ${missing.join(', ')}.`);
+          return;
+        }
+        setPendingImport({
+          name: asset.name || 'file',
+          uri: asset.uri,
+          mimeType: asset.mimeType,
+          headers: headerRow,
+          rows: dataRows.slice(0, 20),
+          totalRows: dataRows.length,
+        });
       }
     } catch {
-      Alert.alert('Error', 'Failed to select file.');
+      Alert.alert('Error', 'Failed to select or read the file.');
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!pendingImport) return;
+    const { uri, name, mimeType } = pendingImport;
+    setPendingImport(null);
+    try {
+      const formData = new FormData();
+      formData.append('csvFile', {
+        uri,
+        name: name || 'users.csv',
+        type: mimeType || 'text/csv',
+      } as any);
+
+      const startedJob = await uploadUsersCsv(formData).unwrap();
+      setLastUpload({ name: name || 'file', time: new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) });
+      setJobDone(false);
+      setActiveJobId(startedJob.id);
+    } catch (e: any) {
+      Alert.alert('Upload Failed', e?.data?.message || 'Could not upload the file. Please try again.');
     }
   };
 
   const handleDownloadTemplate = async () => {
-    const csv = TEMPLATE_COLUMNS.join(',') + '\n';
+    const csv = toCSV(TEMPLATE_COLUMNS, []);
     try {
-      await Share.share({ title: 'members_import_template.csv', message: csv });
+      const filename = 'members_import_template.csv';
+      const fileUri = `${FileSystem.documentDirectory}${filename}`;
+      await FileSystem.writeAsStringAsync(fileUri, csv, { encoding: FileSystem.EncodingType.UTF8 });
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(fileUri, { mimeType: 'text/csv', dialogTitle: filename, UTI: 'public.comma-separated-values-text' });
+      } else {
+        await Share.share({ title: filename, message: csv });
+      }
     } catch (e: any) {
       if (e?.message !== 'The user did not share') {
         Alert.alert('Error', 'Could not share the template.');
@@ -439,6 +478,51 @@ const BulkOperationsScreen = () => {
         {activeTab === 'Upload' && renderUploadTab()}
         {activeTab === 'Export' && renderExportTab()}
       </ScrollView>
+
+      {/* G10b: real preview before import - shows the actual parsed header
+          and first 20 rows, not just a filename confirm. */}
+      <Modal visible={!!pendingImport} animationType="slide" transparent onRequestClose={() => setPendingImport(null)}>
+        <View style={styles.previewOverlay}>
+          <View style={styles.previewCard}>
+            <Text style={styles.previewTitle}>Preview Import</Text>
+            <Text style={styles.previewSubtitle}>
+              {pendingImport?.name} · {pendingImport?.totalRows} row{pendingImport?.totalRows === 1 ? '' : 's'}
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View>
+                <View style={styles.previewHeaderRow}>
+                  {pendingImport?.headers.map((h, i) => (
+                    <Text key={i} style={styles.previewHeaderCell}>{h}</Text>
+                  ))}
+                </View>
+                <ScrollView style={{ maxHeight: 260 }}>
+                  {pendingImport?.rows.map((r, ri) => (
+                    <View key={ri} style={styles.previewDataRow}>
+                      {r.map((cell, ci) => (
+                        <Text key={ci} style={styles.previewDataCell} numberOfLines={1}>{cell}</Text>
+                      ))}
+                    </View>
+                  ))}
+                </ScrollView>
+              </View>
+            </ScrollView>
+            {!!pendingImport && pendingImport.totalRows > pendingImport.rows.length && (
+              <Text style={styles.previewMore}>…and {pendingImport.totalRows - pendingImport.rows.length} more rows in the file</Text>
+            )}
+            <Text style={styles.previewWarning}>
+              Every row creates a new account with a generated password. This cannot be undone in bulk.
+            </Text>
+            <View style={styles.previewActions}>
+              <TouchableOpacity style={styles.previewCancelBtn} onPress={() => setPendingImport(null)}>
+                <Text style={styles.previewCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.previewImportBtn} onPress={confirmImport}>
+                <Text style={styles.previewImportText}>Import {pendingImport?.totalRows} Row{pendingImport?.totalRows === 1 ? '' : 's'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -446,6 +530,22 @@ const BulkOperationsScreen = () => {
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: theme.colors.background },
   container: { padding: 16, paddingBottom: 40 },
+  // G10b: import preview modal
+  previewOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  previewCard: { backgroundColor: theme.colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, maxHeight: '80%' },
+  previewTitle: { fontSize: 18, fontWeight: '800', color: theme.colors.text },
+  previewSubtitle: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 14 },
+  previewHeaderRow: { flexDirection: 'row', backgroundColor: `${theme.colors.primary}15`, borderRadius: 8 },
+  previewHeaderCell: { width: 110, paddingHorizontal: 8, paddingVertical: 8, fontSize: 11, fontWeight: '700', color: theme.colors.textSecondary, textTransform: 'uppercase' },
+  previewDataRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  previewDataCell: { width: 110, paddingHorizontal: 8, paddingVertical: 8, fontSize: 12, color: theme.colors.text },
+  previewMore: { fontSize: 12, color: theme.colors.textSecondary, fontStyle: 'italic', marginTop: 8 },
+  previewWarning: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 12, marginBottom: 4 },
+  previewActions: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  previewCancelBtn: { flex: 1, paddingVertical: 13, borderRadius: 12, alignItems: 'center', backgroundColor: `${theme.colors.textSecondary}20` },
+  previewCancelText: { color: theme.colors.text, fontWeight: '700', fontSize: 14 },
+  previewImportBtn: { flex: 1, paddingVertical: 13, borderRadius: 12, alignItems: 'center', backgroundColor: theme.colors.primary },
+  previewImportText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
   // Header
   header: {
     flexDirection: 'row', alignItems: 'center',

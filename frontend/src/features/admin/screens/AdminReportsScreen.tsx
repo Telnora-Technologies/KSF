@@ -15,7 +15,7 @@ import {
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, router } from 'expo-router';
 import { RootState } from '../../../state/store';
 import { Operation, OperationReport, ResolutionType } from '../../../types';
 import {
@@ -28,6 +28,7 @@ import {
   useReassignIncidentMutation,
   useGetBlacklistQuery,
   useLinkIncidentToBlacklistMutation,
+  useGetSpecialRoleAssignmentsQuery,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
@@ -136,6 +137,21 @@ const AdminReportsScreen = () => {
     { operationId: selectedOp ? parseInt(selectedOp.id, 10) : 0 },
     { skip: !selectedOp }
   );
+
+  // G10b: this screen had no visibility into who was actually on an
+  // operation's roster at all - reusing the same roster query
+  // OperationRosterScreen already uses, just to read who the lead is per
+  // team, not to manage the roster from here.
+  const { data: rosterEntries = [] } = useGetSpecialRoleAssignmentsQuery(
+    selectedOp ? parseInt(selectedOp.id, 10) : 0,
+    { skip: !selectedOp }
+  );
+  const teamLeadFor = (reportType?: string) => {
+    if (!reportType) return null;
+    const entry = (rosterEntries as any[]).find(r => r.role === reportType && r.is_lead);
+    if (!entry?.user) return null;
+    return [entry.user.firstname, entry.user.lastname].filter(Boolean).join(' ') || entry.user.user_name || null;
+  };
 
   const incidentSummary = useMemo(() => {
     const list = incidentReports || [];
@@ -315,7 +331,26 @@ const AdminReportsScreen = () => {
 
   return (
     <ScreenContainer edges={['top']} scrollable={false}>
-      <AppHeader title="Reports" subtitle="Operations overview" icon="bar-chart" showBackButton userAvatar={user?.avatar} />
+      <AppHeader
+        title="Reports"
+        subtitle="Operations overview"
+        icon="bar-chart"
+        showBackButton
+        userAvatar={user?.avatar}
+        rightElement={
+          // G10b: this screen had no export affordance at all, despite being
+          // the obvious place to reach it from - the dedicated incident
+          // export screen already existed, just never linked from here.
+          <TouchableOpacity
+            onPress={() => router.push('/(app)/exportIncidents' as any)}
+            accessibilityLabel="Export incident data"
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
+            <Ionicons name="download-outline" size={22} color={theme.colors.text} />
+          </TouchableOpacity>
+        }
+      />
 
       <ScrollView
         style={s.scroll}
@@ -529,6 +564,19 @@ const AdminReportsScreen = () => {
                   <Text style={s.detailValue}>
                     {selectedOp.created_at ? new Date(selectedOp.created_at).toLocaleString() : 'Not available'}
                   </Text>
+                  {/* G10b: this modal had no way to see who was actually on
+                      this operation's roster - links out to the existing
+                      roster screen rather than duplicating it here. */}
+                  <TouchableOpacity
+                    style={s.rosterLinkBtn}
+                    onPress={() => router.push({ pathname: '/(app)/operationRoster' as any, params: { opId: selectedOp.id, opTitle: selectedOp.title } })}
+                    accessibilityLabel="View operation roster"
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="people-outline" size={16} color={theme.colors.primary} />
+                    <Text style={s.rosterLinkText}>View Roster</Text>
+                    <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />
+                  </TouchableOpacity>
                 </DashboardSection>
 
                 <DashboardSection title="Incident Summary">
@@ -656,6 +704,17 @@ const AdminReportsScreen = () => {
               <DashboardSection title="Report">
                 <Text style={s.detailLabel}>Filed By</Text>
                 <Text style={s.detailValue}>{selectedIncident.creator?.firstname} {selectedIncident.creator?.lastname}</Text>
+                {/* G10b: report detail had no way to see which team the
+                    reporter belongs to, or who currently leads it on this
+                    operation - a real gap when deciding who to reassign to. */}
+                {!!selectedIncident.report_type && (
+                  <>
+                    <Text style={s.detailLabel}>Team Lead</Text>
+                    <Text style={s.detailValue}>
+                      {teamLeadFor(selectedIncident.report_type) || `No lead currently set for ${selectedIncident.report_type}`}
+                    </Text>
+                  </>
+                )}
                 <Text style={s.detailLabel}>When</Text>
                 <Text style={s.detailValue}>{new Date(selectedIncident.created_at).toLocaleString()}</Text>
                 <Text style={s.detailLabel}>Location</Text>
@@ -918,6 +977,8 @@ const styles = (theme: AppTheme) => StyleSheet.create({
 
   detailLabel: { fontSize: 12, fontWeight: '800', color: theme.colors.textSecondary, marginTop: 14, textTransform: 'uppercase', letterSpacing: 0.6 },
   detailValue: { fontSize: 15, color: theme.colors.text, marginTop: 6 },
+  rosterLinkBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 16, alignSelf: 'flex-start' },
+  rosterLinkText: { fontSize: 14, fontWeight: '700', color: theme.colors.primary },
 
   summaryRow: { flexDirection: 'row', gap: 10, marginBottom: 10 },
   summaryTile: {

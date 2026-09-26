@@ -1337,6 +1337,9 @@ export interface OperationReport {
   // up which operation a bare incident id belongs to, for notification
   // deep-linking (the single-incident lookup has no operation context yet).
   operation_id?: number;
+  // G10b: real field on every row (same reason as above) - needed to look
+  // up the reporter's team/roster lead in AdminReportsScreen's report detail.
+  report_type?: UnitReportType;
 }
 
 export interface NewOperationPayload {

@@ -156,8 +156,12 @@ export default function VerificationLogsScreen() {
           <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
-          <Text style={styles.title}>Verification Logs</Text>
-          <Text style={styles.subtitle}>Check personnel blacklist status</Text>
+          {/* G10b: this was never really a "log" - it's a one-time,
+              right-now blacklist check with no server-side record of the
+              check ever being created. Renamed away from "Logs" so nobody
+              mistakes the list below for a persisted audit trail. */}
+          <Text style={styles.title}>Verify Personnel</Text>
+          <Text style={styles.subtitle}>Check current blacklist status</Text>
         </View>
       </View>
 
@@ -228,14 +232,19 @@ export default function VerificationLogsScreen() {
           </View>
         )}
 
-        {/* Session log */}
+        {/* This session's checks - deliberately NOT called a "log": nothing
+            here is saved anywhere, it's held only in this screen's own
+            memory and is gone the moment you leave or the app restarts. */}
         <View style={styles.logSection}>
-          <Text style={styles.sectionTitle}>Session Log</Text>
+          <Text style={styles.sectionTitle}>This Session Only</Text>
+          <Text style={styles.sectionNote}>
+            Not saved anywhere - these checks disappear once you leave this screen.
+          </Text>
           {sessionLog.length === 0 ? (
             <View style={styles.emptyCard}>
               <Ionicons name="scan-outline" size={32} color={theme.colors.textSecondary} />
-              <Text style={styles.emptyText}>No verifications yet this session</Text>
-              <Text style={[styles.emptyText, { fontSize: 13, marginTop: 3 }]}>Select a person and run verification above</Text>
+              <Text style={styles.emptyText}>No checks yet this session</Text>
+              <Text style={[styles.emptyText, { fontSize: 13, marginTop: 3 }]}>Select a person and run a check above</Text>
             </View>
           ) : (
             sessionLog.map(entry => (
@@ -361,6 +370,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
 
   logSection: { gap: 10 },
   sectionTitle: { fontSize: 17, fontWeight: '800', color: theme.colors.text, marginBottom: 4 },
+  sectionNote: { fontSize: 12, color: theme.colors.textSecondary, marginTop: -4, marginBottom: 4 },
   emptyCard: {
     alignItems: 'center', paddingVertical: 40, gap: 8,
     backgroundColor: theme.colors.card, borderRadius: 14,
