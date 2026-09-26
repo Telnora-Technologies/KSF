@@ -110,6 +110,12 @@ const TransportLeadDashboardScreen = () => {
   const activeRouteCount = routes.filter((route) => route.status === 'active' || route.status === 'loading').length
   const flaggedRouteCount = flaggedRoutes.length
 
+  // C19b: same real, already-fetched alert data this screen has always
+  // pulled (with a working refetch wired to pull-to-refresh) - it just never
+  // rendered anywhere. Matches the Coordinator Dashboard's own working
+  // Alerts section, built from the exact same query.
+  const criticalAlerts = alerts.filter((a) => a.severity === 'critical' || a.severity === 'high')
+
   const unreadBroadcasts = useMemo(
     () => broadcasts.filter((broadcast) => !isRead(String(broadcast.id))).length,
     [broadcasts, isRead]
@@ -282,6 +288,52 @@ const TransportLeadDashboardScreen = () => {
              <Text style={styles.emptyStateText}>All routes within capacity</Text>
            </View>
          )}
+      </View>
+
+      <View style={styles.section}>
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionTitle}>
+            Alerts - {criticalAlerts.length} Critical / {alerts.length - criticalAlerts.length} Pending
+          </Text>
+          <TouchableOpacity
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+            onPress={() => router.push('/(app)/transportAlertsTasks')}
+          >
+            <Text style={styles.counterText}>View All</Text>
+            <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
+          </TouchableOpacity>
+        </View>
+
+        {criticalAlerts.length > 0 ? (
+          <View style={styles.alertCard}>
+            <View style={styles.alertHeader}>
+              <View style={styles.alertHeaderLeft}>
+                <Ionicons name="warning" size={18} color="#EF4444" />
+                <Text style={styles.alertSectionHeading}>{criticalAlerts[0].title}</Text>
+              </View>
+              <View style={styles.urgentBadge}>
+                <Text style={styles.urgentBadgeText}>{criticalAlerts[0].severity.toUpperCase()}</Text>
+              </View>
+            </View>
+            <Text style={styles.priorityRouteSub}>{criticalAlerts[0].description}</Text>
+            <View style={styles.actionRow}>
+              <Text style={styles.metaLine}>
+                {new Date(criticalAlerts[0].created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </Text>
+              <TouchableOpacity
+                style={[styles.resolutionBtn, styles.resolutionBtnPrimary, { flex: 0, paddingHorizontal: 16 }]}
+                onPress={() => router.push('/(app)/transportAlertsTasks')}
+              >
+                <Text style={styles.resolutionBtnText}>Check Issue</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.emptyStateContainer}>
+            <Ionicons name="checkmark-done-circle" size={48} color="#10B981" />
+            <Text style={styles.emptyStateText}>No critical alerts</Text>
+          </View>
+        )}
       </View>
 
       <View style={styles.section}>
