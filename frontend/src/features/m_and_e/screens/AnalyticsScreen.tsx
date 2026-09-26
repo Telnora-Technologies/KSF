@@ -212,6 +212,8 @@ const MEAnalyticsScreen = () => {
                                 <TouchableOpacity
                                     style={styles.reviewBtn}
                                     onPress={() => router.push('/(app)/blacklist/add')}
+                                    accessibilityLabel={`Suggest review for ${s.subject}`}
+                                    accessibilityRole="button"
                                 >
                                     <Text style={styles.reviewBtnText}>Suggest Review</Text>
                                 </TouchableOpacity>
@@ -240,6 +242,8 @@ const MEAnalyticsScreen = () => {
                         style={[styles.exportBtn, { flexDirection: 'row', gap: 8 }, isSendingToAdmin && { opacity: 0.6 }]}
                         onPress={handleSendToAdmin}
                         disabled={isSendingToAdmin}
+                        accessibilityLabel="Send intelligence report to Admin"
+                        accessibilityRole="button"
                     >
                         {isSendingToAdmin ? (
                             <ActivityIndicator color={theme.colors.primary} />
@@ -255,11 +259,21 @@ const MEAnalyticsScreen = () => {
 
             <DashboardSection title="Export Insights">
                 <View style={styles.exportGrid}>
-                    <TouchableOpacity style={styles.exportBtn} onPress={handleExportSummary}>
+                    <TouchableOpacity
+                        style={styles.exportBtn}
+                        onPress={handleExportSummary}
+                        accessibilityLabel="Export summary"
+                        accessibilityRole="button"
+                    >
                         <Ionicons name="document-text" size={24} color={theme.colors.error} />
                         <Text style={styles.exportText}>SUMMARY</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.exportBtn} onPress={handleExportCsv}>
+                    <TouchableOpacity
+                        style={styles.exportBtn}
+                        onPress={handleExportCsv}
+                        accessibilityLabel="Export raw CSV"
+                        accessibilityRole="button"
+                    >
                         <Ionicons name="stats-chart" size={24} color={theme.colors.success} />
                         <Text style={styles.exportText}>RAW CSV</Text>
                     </TouchableOpacity>

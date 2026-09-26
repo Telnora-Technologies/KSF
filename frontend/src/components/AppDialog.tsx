@@ -82,9 +82,10 @@ const AppDialog: React.FC<AppDialogProps> = ({
 
   return (
     <Modal transparent visible={visible} animationType="none" onRequestClose={onCancel} statusBarTranslucent>
-      {/* Backdrop */}
+      {/* Backdrop: only exists to catch tap-outside-to-dismiss - no spoken label needed. */}
       <Pressable style={styles.backdrop} onPress={!loading ? onCancel : undefined}>
-        {/* Card — stop propagation so tapping inside doesn't close */}
+        {/* Card — stop propagation so tapping inside doesn't close.
+            Backdrop: only exists to catch tap-outside-to-dismiss - no spoken label needed. */}
         <Pressable onPress={(e) => e.stopPropagation()}>
           <Animated.View style={[styles.card, { transform: [{ scale: scaleAnim }], opacity: opacityAnim }]}>
 
@@ -107,6 +108,8 @@ const AppDialog: React.FC<AppDialogProps> = ({
                   onPress={onCancel}
                   activeOpacity={0.7}
                   disabled={loading}
+                  accessibilityLabel={cancelLabel}
+                  accessibilityRole="button"
                 >
                   <Text style={[styles.cancelLabel, { color: theme.colors.textSecondary }]}>
                     {cancelLabel}
@@ -120,6 +123,8 @@ const AppDialog: React.FC<AppDialogProps> = ({
                 onPress={onConfirm}
                 activeOpacity={0.85}
                 disabled={loading}
+                accessibilityLabel={confirmLabel}
+                accessibilityRole="button"
               >
                 <LinearGradient
                   colors={gradient}

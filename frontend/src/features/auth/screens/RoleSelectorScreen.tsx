@@ -95,7 +95,13 @@ const RoleSelectorScreen = () => {
               <Text style={styles.noRoleText}>
                 Your access returns when an admin puts you on an operation that is running. This screen checks by itself every minute, or you can check now. You can still change your password below.
               </Text>
-              <TouchableOpacity style={styles.checkAgainButton} onPress={handleCheckAgain} disabled={checking}>
+              <TouchableOpacity
+                style={styles.checkAgainButton}
+                onPress={handleCheckAgain}
+                disabled={checking}
+                accessibilityLabel="Check again"
+                accessibilityRole="button"
+              >
                 {checking ? <ActivityIndicator color={theme.colors.primary} /> : <Text style={styles.checkAgainText}>Check again</Text>}
               </TouchableOpacity>
               {checkedNothing && <Text style={styles.noRoleText}>Still not on an active operation.</Text>}
@@ -104,7 +110,13 @@ const RoleSelectorScreen = () => {
           {availableRoles.map((role) => {
             const details = roleDetails[role]!;
             return (
-              <TouchableOpacity key={role} style={styles.card} onPress={() => handleRoleSelect(role)}>
+              <TouchableOpacity
+                key={role}
+                style={styles.card}
+                onPress={() => handleRoleSelect(role)}
+                accessibilityLabel={`Select role ${details.title}`}
+                accessibilityRole="button"
+              >
                 <View style={styles.iconBox}>
                   <Ionicons name={details.icon} size={32} color={theme.colors.primary} />
                 </View>
@@ -117,17 +129,32 @@ const RoleSelectorScreen = () => {
 
       {/* Reachable even with no role right now — chat shows nobody until an active
           team exists (its own scoping), but there is no reason to hide it. */}
-      <TouchableOpacity style={styles.passwordButton} onPress={() => router.push('/(app)/chat')}>
+      <TouchableOpacity
+        style={styles.passwordButton}
+        onPress={() => router.push('/(app)/chat')}
+        accessibilityLabel="Chat"
+        accessibilityRole="button"
+      >
         <Ionicons name="chatbubbles-outline" size={18} color={theme.colors.primary} />
         <Text style={styles.passwordButtonText}>Chat</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.passwordButton} onPress={() => setPasswordModalVisible(true)}>
+      <TouchableOpacity
+        style={styles.passwordButton}
+        onPress={() => setPasswordModalVisible(true)}
+        accessibilityLabel="Change password"
+        accessibilityRole="button"
+      >
         <Ionicons name="key-outline" size={18} color={theme.colors.primary} />
         <Text style={styles.passwordButtonText}>Change password</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.backButton} onPress={handleBackToLogin}>
+      <TouchableOpacity
+        style={styles.backButton}
+        onPress={handleBackToLogin}
+        accessibilityLabel="Back to Login"
+        accessibilityRole="button"
+      >
         <Ionicons name="arrow-back" size={18} color={theme.colors.textSecondary} />
         <Text style={styles.backButtonText}>Back to Login</Text>
       </TouchableOpacity>

@@ -112,6 +112,8 @@ const TagButton = ({
     <TouchableOpacity
       style={[tagStyles.button, { backgroundColor: styles.bg }]}
       onPress={onPress}
+      accessibilityLabel={label}
+      accessibilityRole="button"
     >
       <Text style={[tagStyles.text, { color: styles.text }]}>{label}</Text>
     </TouchableOpacity>
@@ -326,6 +328,8 @@ const UpdateReportScreen = () => {
                   missionStatus === opt.value && { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary + '10' }
                 ]}
                 onPress={() => setMissionStatus(opt.value)}
+                accessibilityLabel={`Set mission stage to ${opt.label}`}
+                accessibilityRole="button"
               >
                 <Ionicons 
                   name={opt.icon as any} 
@@ -372,6 +376,9 @@ const UpdateReportScreen = () => {
             <TouchableOpacity
               style={styles.attachButton}
               onPress={handleAttachFile}
+              accessibilityLabel="Attach photo"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
               <Ionicons name="attach" size={24} color={theme.colors.textSecondary} />
             </TouchableOpacity>
@@ -429,9 +436,12 @@ const UpdateReportScreen = () => {
                 <Text style={styles.attachedFileSize}>{(attachedFile.size / 1024).toFixed(0)} KB</Text>
               </View>
             </View>
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={() => setAttachedFile(null)}
               style={styles.attachedFileRemove}
+              accessibilityLabel={`Remove attached file ${attachedFile.fileName}`}
+              accessibilityRole="button"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
               <Ionicons name="close-circle" size={24} color={theme.colors.error} />
             </TouchableOpacity>
@@ -443,6 +453,8 @@ const UpdateReportScreen = () => {
             style={styles.cancelButton}
             onPress={handleCancel}
             disabled={isSubmitting}
+            accessibilityLabel="Cancel"
+            accessibilityRole="button"
           >
             <Text style={styles.cancelButtonText}>Cancel</Text>
           </TouchableOpacity>
@@ -453,6 +465,8 @@ const UpdateReportScreen = () => {
             ]}
             onPress={handleSendReport}
             disabled={isSubmitting}
+            accessibilityLabel="Send Report"
+            accessibilityRole="button"
           >
             {isSubmitting ? (
               <ActivityIndicator color={theme.colors.white} size="small" />

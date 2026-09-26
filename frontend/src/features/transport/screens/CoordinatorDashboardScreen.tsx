@@ -144,9 +144,11 @@ const CoordinatorDashboardScreen = () => {
       {assignedRoute && (
         <View style={styles.primaryActionContainer}>
           <Text style={styles.actionPrompt}>Current Task</Text>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.primaryMissionBtn, { backgroundColor: missionAction?.color }]}
             onPress={() => router.push({ pathname: '/(app)/transportUpdateReport', params: { routeId: assignedRoute.route_id } })}
+            accessibilityLabel={missionAction?.label || 'Update Status'}
+            accessibilityRole="button"
           >
             <Ionicons name={missionAction?.icon as any} size={24} color={theme.colors.white} />
             <Text style={styles.primaryMissionBtnText}>{missionAction?.label}</Text>
@@ -156,10 +158,12 @@ const CoordinatorDashboardScreen = () => {
 
       <DashboardSection title="Route Overview" actionText="Details" onActionPress={handleRouteNavigation}>
         {assignedRoute ? (
-          <TouchableOpacity 
-            style={styles.routeCard} 
+          <TouchableOpacity
+            style={styles.routeCard}
             onPress={handleRouteNavigation}
             disabled={!canAccessRoute}
+            accessibilityLabel={`View details for ${assignedRoute.route_name}`}
+            accessibilityRole="button"
           >
             <View style={styles.routeHeader}>
                 <View style={styles.routeNameContainer}>
@@ -201,9 +205,11 @@ const CoordinatorDashboardScreen = () => {
                         <Ionicons name="add-circle" size={16} color={theme.colors.warning} />
                         <Text style={styles.loadingText}>{assignedRoute.route_status === 'loading' ? 'Loading' : 'Status'}</Text>
                     </View>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                         style={styles.capacityStatusBtn}
                         onPress={() => router.push({ pathname: '/(app)/transportUpdateReport', params: { routeId: assignedRoute.route_id } })}
+                        accessibilityLabel="Capacity Status"
+                        accessibilityRole="button"
                     >
                         <Text style={styles.capacityStatusBtnText}>Capacity Status</Text>
                     </TouchableOpacity>
@@ -240,9 +246,11 @@ const CoordinatorDashboardScreen = () => {
                     
                     <View style={styles.alertFooterLarge}>
                         <Text style={styles.alertTimeLarge}>{new Date(criticalAlerts[0].created_at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})} Warned. Awaiting Reassignment</Text>
-                        <TouchableOpacity 
+                        <TouchableOpacity
                             style={styles.checkIssueBtn}
                             onPress={() => router.push('/(app)/transportAlertsTasks')}
+                            accessibilityLabel="Check Issue"
+                            accessibilityRole="button"
                         >
                             <Text style={styles.checkIssueBtnText}>Check Issue</Text>
                         </TouchableOpacity>
