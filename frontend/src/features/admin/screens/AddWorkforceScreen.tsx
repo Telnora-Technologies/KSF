@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -46,6 +46,18 @@ const AddWorkforceScreen = () => {
   const lockDepartment = initialDepartmentId !== null;
   const lockBranch = initialRegionId !== null;
 
+  // The screen stays mounted in the background when you navigate away (shared
+  // tab navigator), so reopening it for a different department/branch would
+  // otherwise keep showing the previous person's form values. Reset whenever
+  // the department or branch this screen was opened for changes.
+  useEffect(() => {
+    setDepartmentId(initialDepartmentId);
+    setBranchId(initialRegionId);
+    setName('');
+    setAge('');
+    setPhone('');
+  }, [initialDepartmentId, initialRegionId]);
+
   const [createWorkforce, { isLoading }] = useCreateWorkforceMutation();
   const { data: departmentsData, isLoading: isLoadingDepartments } = useGetDepartmentsQuery();
   const { data: regionsData, isLoading: isLoadingRegions } = useGetRegionsQuery();
@@ -66,7 +78,7 @@ const AddWorkforceScreen = () => {
 
   return (
     <ScreenContainer edges={['top']}>
-      <AppHeader title="Creator" subtitle="Add Workforce Person" icon="people" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
+      <AppHeader title="Add Workforce" subtitle="Add Workforce Person" icon="people" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
       <DashboardSection title="Person" containerStyle={{ marginTop: -20 }}>
         <Text style={styles.label}>Full name</Text>

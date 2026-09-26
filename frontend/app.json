@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/logoksf.png",
-    "scheme": "myapp",
+    "scheme": "ksf",
     "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/images/logoksf.png",
@@ -14,7 +14,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.yourcompany.churchapp",
+      "bundleIdentifier": "com.koinoniaspecialforces.ksf",
       "config": {
         "googleMapsApiKey": "AIzaSyALocaLdU2Zkq_Ka590XnURQyqw9WxlDLE"
       }
@@ -24,7 +24,7 @@
         "foregroundImage": "./assets/images/logoksf.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.yourcompany.churchapp",
+      "package": "com.koinoniaspecialforces.ksf",
       "config": {
         "googleMaps": {
           "apiKey": "AIzaSyALocaLdU2Zkq_Ka590XnURQyqw9WxlDLE"

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -24,7 +24,6 @@ import * as FileSystem from 'expo-file-system';
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
-import { StatusBadge } from '../../shared/components/StatusBadge';
 
 // Incident types per spec: stampede risk, aggression, blocking access, congestion, other
 const INCIDENT_TYPES = ['Stampede Risk', 'Aggression', 'Blocking Access', 'Congestion', 'Other'];
@@ -150,7 +149,7 @@ const ReportIncidentScreen = () => {
                         description: description.trim(),
                         severity: finalSeverity as 'minor' | 'moderate' | 'critical',
                         location: location.trim(),
-                        region: region.trim() || user?.unit?.name || 'Field',
+                        region: region.trim() || 'Field',
                         media_urls: uploadedMediaUrls,
                         reporting_officer: officerName.trim(),
                         officer_contact: officerContact.trim() || undefined,
@@ -175,7 +174,7 @@ const ReportIncidentScreen = () => {
                     severity: finalSeverity as any,
                     incident_location: {
                         address: location.trim(),
-                        region: region.trim() || user?.unit?.name || 'Field'
+                        region: region.trim() || 'Field'
                     },
                     media_urls: uploadedMediaUrls.join(','),
                     notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`
@@ -198,7 +197,7 @@ const ReportIncidentScreen = () => {
             <AppHeader title="Incident Report" subtitle="Crowd Intelligence" icon="document-text" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
             <DashboardSection title="Incident Category" containerStyle={{ marginTop: -20 }}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.typeScroll}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.typeScroll} keyboardShouldPersistTaps="handled">
                     {INCIDENT_TYPES.map(t => (
                         <TouchableOpacity key={t} style={[styles.typeChip, selectedType === t && styles.chipActive]} onPress={() => setSelectedType(t)}>
                             <Text style={[styles.chipText, selectedType === t && styles.chipTextActive]}>{t.toUpperCase()}</Text>
@@ -221,7 +220,7 @@ const ReportIncidentScreen = () => {
                 <TextInput style={styles.input} value={location} onChangeText={setLocation} placeholder="e.g. Near North Gate" placeholderTextColor={theme.colors.textSecondary} />
 
                 <Text style={styles.label}>Region / Zone</Text>
-                <TextInput style={styles.input} value={region} onChangeText={setRegion} placeholder={user?.unit?.name || 'e.g. Main Arena'} placeholderTextColor={theme.colors.textSecondary} />
+                <TextInput style={styles.input} value={region} onChangeText={setRegion} placeholder="e.g. Main Arena" placeholderTextColor={theme.colors.textSecondary} />
 
                 <Text style={styles.label}>Incident Narrative</Text>
                 <TextInput style={[styles.input, styles.textArea]} value={description} onChangeText={setDescription} placeholder="Describe the crowd dynamics..." multiline placeholderTextColor={theme.colors.textSecondary} />
@@ -262,10 +261,15 @@ const ReportIncidentScreen = () => {
             </DashboardSection>
 
             <View style={{ padding: 20 }}>
-                <TouchableOpacity style={[styles.submitBtn, isReporting && { opacity: 0.6 }]} onPress={() => handleSubmit(false)}>
+                {/* G8: these two used to only dim to 60% opacity while
+                    sending, with no `disabled` prop - a fast double-tap
+                    still fired twice and filed the same report twice. This
+                    is also the app's highest-pressure screen, exactly where
+                    a double-tap is most likely. */}
+                <TouchableOpacity style={[styles.submitBtn, isReporting && { opacity: 0.6 }]} onPress={() => handleSubmit(false)} disabled={isReporting}>
                     {isReporting ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="send" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>TRANSMIT REPORT</Text></>}
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.emergencyBtn, isReporting && { opacity: 0.6 }]} onPress={() => handleSubmit(true)}>
+                <TouchableOpacity style={[styles.emergencyBtn, isReporting && { opacity: 0.6 }]} onPress={() => handleSubmit(true)} disabled={isReporting}>
                     <Ionicons name="warning" size={20} color="#FFFFFF" />
                     <Text style={styles.submitBtnText}>SOS: CROWD EMERGENCY</Text>
                 </TouchableOpacity>

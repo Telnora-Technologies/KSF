@@ -66,10 +66,17 @@ const BlacklistCard = ({
             <Text style={styles.cardType}>{item.blacklist_type || 'person'}</Text>
           </View>
         </View>
-        <View style={[styles.threatBadge, { backgroundColor: threat.bg }]}>
-          <Text style={[styles.threatText, { color: threat.text }]}>
-            {item.threat_level || 'Low'}
-          </Text>
+        <View style={styles.badgeStack}>
+          <View style={[styles.threatBadge, { backgroundColor: threat.bg }]}>
+            <Text style={[styles.threatText, { color: threat.text }]}>
+              {item.threat_level || 'Low'}
+            </Text>
+          </View>
+          <View style={[styles.statusBadge, item.is_active === false ? styles.statusBadgeInactive : styles.statusBadgeActive]}>
+            <Text style={[styles.statusBadgeText, item.is_active === false ? styles.statusBadgeTextInactive : styles.statusBadgeTextActive]}>
+              {item.is_active === false ? 'Inactive' : 'Active'}
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -127,6 +134,7 @@ const BlacklistItemsScreen = () => {
     const { data: blacklistData, isLoading } = useGetBlacklistQuery();
     const [removeFromBlacklist] = useRemoveFromBlacklistMutation();
     const [searchText, setSearchText] = useState('');
+    const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
 
     const handleRemove = (id: number, name: string) => {
         Alert.alert(
@@ -151,6 +159,8 @@ const BlacklistItemsScreen = () => {
     };
 
     const filteredItems = blacklistData?.filter((item: any) => {
+        if (statusFilter === 'active' && item.is_active === false) return false;
+        if (statusFilter === 'inactive' && item.is_active !== false) return false;
         const search = searchText.toLowerCase();
         return (
             item.name?.toLowerCase().includes(search) ||
@@ -220,6 +230,20 @@ const BlacklistItemsScreen = () => {
                             <Ionicons name="close-circle" size={20} color={theme.colors.textSecondary} />
                         </TouchableOpacity>
                     )}
+                </View>
+
+                <View style={styles.filterRow}>
+                    {(['all', 'active', 'inactive'] as const).map((f) => (
+                        <TouchableOpacity
+                            key={f}
+                            style={[styles.filterChip, statusFilter === f && styles.filterChipActive]}
+                            onPress={() => setStatusFilter(f)}
+                        >
+                            <Text style={[styles.filterChipText, statusFilter === f && styles.filterChipTextActive]}>
+                                {f === 'all' ? 'All' : f === 'active' ? 'Active' : 'Inactive'}
+                            </Text>
+                        </TouchableOpacity>
+                    ))}
                 </View>
 
                 {filteredItems.length === 0 ? (
@@ -327,8 +351,27 @@ const createStyles = (theme: any) => StyleSheet.create({
     cardMainInfo: { flex: 1 },
     cardName: { fontSize: 16, fontWeight: '700', color: theme.colors.text },
     cardType: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2, textTransform: 'capitalize' },
+    badgeStack: { alignItems: 'flex-end', gap: 4 },
     threatBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
     threatText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
+    statusBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 8 },
+    statusBadgeActive: { backgroundColor: '#DCFCE7' },
+    statusBadgeInactive: { backgroundColor: theme.colors.background },
+    statusBadgeText: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase' },
+    statusBadgeTextActive: { color: '#16A34A' },
+    statusBadgeTextInactive: { color: theme.colors.textSecondary },
+    filterRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+    filterChip: {
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 20,
+        backgroundColor: theme.colors.card,
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+    },
+    filterChipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+    filterChipText: { fontSize: 12, fontWeight: '600', color: theme.colors.textSecondary },
+    filterChipTextActive: { color: theme.colors.white },
     cardReason: { fontSize: 13, color: theme.colors.textSecondary, lineHeight: 18, marginBottom: 10 },
     cardMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 12 },
     metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },

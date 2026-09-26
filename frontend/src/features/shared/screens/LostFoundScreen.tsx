@@ -12,8 +12,6 @@ import {
   Modal
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSelector, useDispatch } from 'react-redux';
-import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
 import { useGetLostFoundItemsQuery, useClaimLostFoundItemMutation } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
@@ -120,8 +118,6 @@ const LostFoundScreen = () => {
   const styles = React.useMemo(() => createStyles(theme), [theme]);
   const [activeFilter, setActiveFilter] = useState('All Items');
   const [searchText, setSearchText] = useState('');
-  const dispatch = useDispatch();
-  const { user } = useSelector((state: RootState) => state.auth);
 
   const filters = ['All Items', 'Awaiting', 'High Value', 'Returned'];
 
@@ -179,7 +175,7 @@ const LostFoundScreen = () => {
       setClaimingItemId(null);
       setClaimerName('');
       setClaimerPhone('');
-    } catch (err) {
+    } catch {
       Alert.alert('Error', 'Failed to update item status');
     }
   };
@@ -211,11 +207,11 @@ const LostFoundScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-              <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+              <Ionicons name="chevron-back" size={24} color={theme.colors.text} />
             </TouchableOpacity>
             <View>
               <Text style={styles.headerTitle}>Lost & Found</Text>
@@ -224,10 +220,10 @@ const LostFoundScreen = () => {
           </View>
           <View style={styles.headerIcons}>
             <TouchableOpacity style={styles.headerIconButton} onPress={() => router.push('/(app)/lost_and_found/add')}>
-              <Ionicons name="add" size={20} color="#FFFFFF" />
+              <Ionicons name="add" size={20} color={theme.colors.text} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.headerIconButton} onPress={() => router.push('/(app)/notifications')}>
-              <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
+              <Ionicons name="notifications-outline" size={20} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
         </View>
@@ -250,7 +246,7 @@ const LostFoundScreen = () => {
         </View>
 
         <View style={styles.filtersSection}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filtersContainer}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filtersContainer} keyboardShouldPersistTaps="handled">
             {filters.map((filter) => (
               <FilterTab
                 key={filter}
@@ -358,10 +354,14 @@ const LostFoundScreen = () => {
   );
 };
 
+// H7: safeArea/loadingContainer/errorContainer/header/backButton/headerIconButton
+// used to be hardcoded to a dark navy (#2C3E50/#34495E) no matter the app's
+// actual light/dark theme setting, making this screen's top always look dark
+// even when everything else was light. Now follows theme.colors instead.
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#2C3E50',
+    backgroundColor: theme.colors.background,
   },
   container: {
     flexGrow: 1,
@@ -371,10 +371,10 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#2C3E50',
+    backgroundColor: theme.colors.background,
   },
   loadingText: {
-    color: '#FFFFFF',
+    color: theme.colors.text,
     marginTop: 16,
     fontSize: 16,
   },
@@ -382,7 +382,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#2C3E50',
+    backgroundColor: theme.colors.background,
     padding: 20,
   },
   errorText: {
@@ -403,7 +403,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     fontWeight: 'bold',
   },
   header: {
-    backgroundColor: '#2C3E50',
+    backgroundColor: theme.colors.foreground,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -443,7 +443,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#34495E',
+    backgroundColor: theme.colors.card,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -451,7 +451,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#FFFFFF',
+    color: theme.colors.text,
   },
   headerSubtitle: {
     fontSize: 14,
@@ -466,7 +466,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#34495E',
+    backgroundColor: theme.colors.card,
     justifyContent: 'center',
     alignItems: 'center',
   },

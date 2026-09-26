@@ -218,6 +218,7 @@ const NotificationScreen = () => {
       read: n.is_read,
       serverNotificationId: n.id,
       referenceType: n.reference_type,
+      referenceId: n.reference_id,
     }));
 
   const transformedNotifications = [...serverNotifications, ...broadcastNotifications].sort(
@@ -236,7 +237,7 @@ const NotificationScreen = () => {
       markAppNotificationRead(item.serverNotificationId);
     }
     if (item.referenceType) {
-      router.push(getNotificationRoute(item.referenceType, selectedRole) as any);
+      router.push(getNotificationRoute(item.referenceType, selectedRole, item.referenceId) as any);
     }
   };
 

@@ -22,7 +22,7 @@ import { useAppTheme, AppTheme } from '../../../theme/useAppTheme'
 const TransportCreateProgramScreen = () => {
   const theme = useAppTheme()
   const styles = useMemo(() => createStyles(theme), [theme])
-  const { user } = useSelector((state: RootState) => state.auth)
+  const { selectedRole } = useSelector((state: RootState) => state.auth)
   const [createProgram, { isLoading }] = useCreateTransportProgramMutation()
   const { data: creatableOperations = [], isLoading: isLoadingOperations } = useGetProgramCreatableOperationsQuery()
 
@@ -35,10 +35,11 @@ const TransportCreateProgramScreen = () => {
   const [notes, setNotes] = useState('')
   const [selectedOperationId, setSelectedOperationId] = useState<string | null>(null)
 
+  // C18b: was user?.role, not selectedRole - same mistake as C18.
   const canCreatePrograms = useMemo(() => {
-    if (!user?.role) return false
-    return ['transport_lead', 'admin'].includes(user.role)
-  }, [user?.role])
+    if (!selectedRole) return false
+    return ['transport_lead', 'admin'].includes(selectedRole)
+  }, [selectedRole])
 
   const handleCreateProgram = async () => {
     if (!canCreatePrograms) {
@@ -87,7 +88,7 @@ const TransportCreateProgramScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
             <Ionicons name="arrow-back" size={20} color={theme.colors.text} />

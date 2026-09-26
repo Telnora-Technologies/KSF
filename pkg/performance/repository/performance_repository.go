@@ -8,7 +8,6 @@ import (
 	incidentModel "github.com/ksf-service/pkg/incident/model"
 	performanceModel "github.com/ksf-service/pkg/performance/model"
 	shiftsModel "github.com/ksf-service/pkg/shifts/model"
-	unitModel "github.com/ksf-service/pkg/units/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -102,104 +101,6 @@ func GetUnitMemberPerformance(userID uint, startDate, endDate time.Time) (*perfo
 	metrics.PerformanceScore = calculatePerformanceScore(metrics)
 
 	return metrics, nil
-}
-
-// GetUnitPerformanceReport retrieves performance data for all members of a unit
-func GetUnitPerformanceReport(unitID uint, startDate, endDate time.Time) (*performanceModel.UnitPerformanceReport, error) {
-	db := database.GetDB()
-
-	// Get unit details
-	var unit unitModel.Units
-	if err := db.First(&unit, unitID).Error; err != nil {
-		return nil, fmt.Errorf("unit not found: %w", err)
-	}
-
-	// Get all users in the unit
-	var userUnits []unitModel.UserUnits
-	if err := db.Preload(clause.Associations).Where("unit_id = ?", unitID).Find(&userUnits).Error; err != nil {
-		return nil, fmt.Errorf("failed to fetch unit members: %w", err)
-	}
-
-	report := &performanceModel.UnitPerformanceReport{
-		UnitID:     unitID,
-		UnitName:   unit.Name,
-		ReportedAt: time.Now(),
-		Members:    []performanceModel.PerformanceMetrics{},
-		Summary:    &performanceModel.PerformanceSummary{},
-	}
-
-	var totalScore float64
-	var highestScore float64 = -1
-	var lowestScore float64 = 101
-	var highestPerformer, lowestPerformer string
-
-	for _, userUnit := range userUnits {
-		metrics, err := GetUnitMemberPerformance(userUnit.UserId, startDate, endDate)
-		if err != nil {
-			continue // Skip users with errors
-		}
-
-		report.Members = append(report.Members, *metrics)
-
-		// Aggregate summary
-		report.Summary.TotalTasksCompleted += metrics.TasksCompleted
-		report.Summary.TotalTasksPending += metrics.TasksPending
-		report.Summary.TotalIncidentsReported += metrics.IncidentsReported
-		report.Summary.TotalIncidentsResolved += metrics.IncidentsResolved
-		report.Summary.AverageAttendanceRate += metrics.AttendanceRate
-		report.Summary.AverageResponseTime += metrics.AverageResponseTime
-
-		totalScore += metrics.PerformanceScore
-
-		// Track highest and lowest performers
-		if metrics.PerformanceScore > highestScore {
-			highestScore = metrics.PerformanceScore
-			if metrics.User != nil {
-				highestPerformer = metrics.User.Firstname + " " + metrics.User.Lastname
-			}
-		}
-		if metrics.PerformanceScore < lowestScore {
-			lowestScore = metrics.PerformanceScore
-			if metrics.User != nil {
-				lowestPerformer = metrics.User.Firstname + " " + metrics.User.Lastname
-			}
-		}
-	}
-
-	report.MemberCount = len(report.Members)
-
-	// Calculate averages
-	if report.MemberCount > 0 {
-		report.AveragePerformanceScore = totalScore / float64(report.MemberCount)
-		report.Summary.AverageAttendanceRate = report.Summary.AverageAttendanceRate / float64(report.MemberCount)
-		report.Summary.AverageResponseTime = report.Summary.AverageResponseTime / float64(report.MemberCount)
-	}
-
-	report.Summary.HighestPerformer = highestPerformer
-	report.Summary.LowestPerformer = lowestPerformer
-
-	return report, nil
-}
-
-// GetAllUnitsPerformance retrieves performance reports for all units
-func GetAllUnitsPerformance(startDate, endDate time.Time) ([]performanceModel.UnitPerformanceReport, error) {
-	db := database.GetDB()
-
-	var units []unitModel.Units
-	if err := db.Find(&units).Error; err != nil {
-		return nil, fmt.Errorf("failed to fetch units: %w", err)
-	}
-
-	var reports []performanceModel.UnitPerformanceReport
-	for _, unit := range units {
-		report, err := GetUnitPerformanceReport(unit.ID, startDate, endDate)
-		if err != nil {
-			continue // Skip units with errors
-		}
-		reports = append(reports, *report)
-	}
-
-	return reports, nil
 }
 
 // Helper functions

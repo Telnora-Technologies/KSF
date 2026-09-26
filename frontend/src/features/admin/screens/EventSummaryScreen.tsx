@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
   ActivityIndicator, Alert, TextInput, Platform, KeyboardAvoidingView,
@@ -7,7 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useGetOperationsQuery , useAddEventSummaryMutation } from '../../../state/features/apiSlice';
-import type { Operation } from '../../../types';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
@@ -37,24 +36,61 @@ export default function EventSummaryScreen() {
   const [addEventSummary, { isLoading: isSaving }] = useAddEventSummaryMutation();
 
   useEffect(() => {
-    if (operation && operation.event_summary) {
-      const prefilled: Record<string, string> = {};
-      SUMMARY_FIELDS.forEach(f => {
-        if (operation.event_summary![f.key] !== undefined) {
-          prefilled[f.key] = String(operation.event_summary![f.key]);
-        }
-      });
-      setForm(prefilled);
-    }
+    if (!operation) return;
+    // The screen stays mounted in the background when you navigate away
+    // (shared tab navigator), so reopening it for a DIFFERENT operation would
+    // otherwise still show whatever was typed for the last one. Always reset
+    // the form when the operation changes - including to blank when the new
+    // operation has no summary yet - instead of only resetting when one exists.
+    //
+    // Stats data lives under event_summary.stats (namespaced alongside
+    // Gideon's event_summary.gideon_report so the two features no longer
+    // overwrite each other in the same JSONB column). An operation saved
+    // before this change has the old flat shape instead — no "stats"
+    // wrapper, fields directly on event_summary — so fall back to reading
+    // those top-level keys directly for it.
+    const source = operation.event_summary
+      ? ((operation.event_summary as any).stats || operation.event_summary)
+      : {};
+    const prefilled: Record<string, string> = {};
+    SUMMARY_FIELDS.forEach(f => {
+      if (source[f.key] !== undefined) {
+        prefilled[f.key] = String(source[f.key]);
+      }
+    });
+    setForm(prefilled);
   }, [operation]);
 
-  const handleSave = async () => {
+  const doSave = async (summary: Record<string, any>) => {
+    try {
+      await addEventSummary({ operationId: parseInt(opId as string, 10), summary }).unwrap();
+      Alert.alert('Summary Saved', 'The event summary has been recorded successfully.', [
+        { text: 'OK', onPress: () => router.back() },
+      ]);
+    } catch (err: any) {
+      Alert.alert('Save Failed', err?.data?.message || 'Failed to save event summary.');
+    }
+  };
+
+  const handleSave = () => {
     if (!opId) return;
+    // G10: the numeric keyboard is only a hint - a pasted or hardware-typed
+    // value could still be non-numeric, and `Number(val) || val` used to
+    // silently fall back to saving the raw text into a number field instead
+    // of catching it. Refuse to save with a clear message instead.
+    for (const f of SUMMARY_FIELDS) {
+      if (f.keyboardType !== 'numeric') continue;
+      const val = form[f.key]?.trim();
+      if (val && Number.isNaN(Number(val))) {
+        Alert.alert('Invalid Number', `"${f.label}" must be a number (you entered "${val}").`);
+        return;
+      }
+    }
     const summary: Record<string, any> = {};
     SUMMARY_FIELDS.forEach(f => {
       const val = form[f.key]?.trim();
       if (val) {
-        summary[f.key] = f.keyboardType === 'numeric' ? Number(val) || val : val;
+        summary[f.key] = f.keyboardType === 'numeric' ? Number(val) : val;
       }
     });
     if (Object.keys(summary).length === 0) {
@@ -63,14 +99,25 @@ export default function EventSummaryScreen() {
     }
     summary.submitted_at = new Date().toISOString();
 
-    try {
-      await addEventSummary({ operationId: parseInt(opId, 10), summary }).unwrap();
-      Alert.alert('Summary Saved', 'The event summary has been recorded successfully.', [
-        { text: 'OK', onPress: () => router.back() },
-      ]);
-    } catch (err: any) {
-      Alert.alert('Save Failed', err?.data?.message || 'Failed to save event summary.');
+    // Saving over an EXISTING summary replaces the old numbers with no way
+    // to get them back - confirm specifically in that case. A first-time
+    // save has nothing to lose, so it doesn't need the extra step.
+    const existingSource = operation?.event_summary
+      ? ((operation.event_summary as any).stats || operation.event_summary)
+      : {};
+    const hasExistingStats = SUMMARY_FIELDS.some(f => existingSource[f.key] !== undefined);
+    if (hasExistingStats) {
+      Alert.alert(
+        'Update summary?',
+        `This replaces the previously saved statistics for ${operation?.title || 'this operation'} - the old numbers cannot be recovered.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Update', onPress: () => doSave(summary) },
+        ]
+      );
+      return;
     }
+    doSave(summary);
   };
 
   const completedFields = SUMMARY_FIELDS.filter(f => form[f.key]?.trim()).length;

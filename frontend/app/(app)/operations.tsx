@@ -1,8 +1,7 @@
 import { useSelector } from 'react-redux';
 import { RootState } from '../../src/state/store';
 import AdminOperationsScreen from '../../src/features/admin/screens/OperationsScreen';
-import UnitHeadScheduleScreen from '../../src/features/unit_head/screens/ScheduleScreen';
-import SurveillanceActivityLogScreen from 
+import SurveillanceActivityLogScreen from
 '../../src/features/surveillance/screens/SurveillanceLogScreen'
 import PlaceholderScreen from '../../src/features/shared/placeholder/PlaceholderScreen';
 
@@ -13,8 +12,6 @@ export default function OperationsPage() {
   switch (selectedRole) {
     case 'admin':
       return <AdminOperationsScreen />;
-    case 'unit_head':
-      return <UnitHeadScheduleScreen />;
     case 'monitoring_evaluation':
       return <PlaceholderScreen />;
     case 'surveillance':

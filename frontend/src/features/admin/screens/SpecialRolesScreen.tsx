@@ -89,7 +89,7 @@ export default function SpecialRolesScreen() {
 
   const { data: users = [], isLoading: usersLoading } = useGetActiveUsersQuery();
   const { data: operations = [], isLoading: operationsLoading } = useGetOperationsQuery();
-  const { data: assignments = [], isLoading: assignmentsLoading } = useGetSpecialRoleAssignmentsQuery();
+  const { data: assignments = [], isLoading: assignmentsLoading, error: assignmentsError } = useGetSpecialRoleAssignmentsQuery();
   const [createAssignment, { isLoading: isCreating }] = useCreateSpecialRoleAssignmentMutation();
   const [deleteAssignment] = useDeleteSpecialRoleAssignmentMutation();
   const loading = usersLoading || operationsLoading || assignmentsLoading;
@@ -108,6 +108,16 @@ export default function SpecialRolesScreen() {
     const q = search.toLowerCase();
     return users.filter(u => u.name.toLowerCase().includes(q));
   }, [users, search]);
+
+  // An operation that has already ended (completed/archived/cancelled) is
+  // left off this picker entirely — adding someone to an ended operation's
+  // roster is refused by the backend now (C15). A still-active operation
+  // with a future event date is unaffected: pre-assigning personnel to it is
+  // intentional, not a bug, and it stays in this list exactly as before.
+  const assignableOperations = useMemo(
+    () => operations.filter((op) => !['Completed', 'Archived', 'Cancelled'].includes(op.status)),
+    [operations]
+  );
 
   const handleConfirmAssign = async () => {
     if (!selRole || !selUser || !selOp) {
@@ -185,7 +195,7 @@ export default function SpecialRolesScreen() {
           <Text style={styles.loadingText}>Loading data…</Text>
         </View>
       ) : (
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 
           {/* Role overview grid */}
           <Text style={styles.sectionTitle}>Role Overview</Text>
@@ -205,7 +215,13 @@ export default function SpecialRolesScreen() {
           <Text style={styles.sectionTitle}>
             Active Assignments · {assignments.length}
           </Text>
-          {assignments.length === 0 ? (
+          {assignmentsError ? (
+            <View style={styles.emptyCard}>
+              <Ionicons name="cloud-offline-outline" size={36} color={theme.colors.textSecondary} />
+              <Text style={styles.emptyTitle}>Failed to load assignments</Text>
+              <Text style={styles.emptySub}>Please try again shortly.</Text>
+            </View>
+          ) : assignments.length === 0 ? (
             <View style={styles.emptyCard}>
               <Ionicons name="shield-outline" size={36} color={theme.colors.textSecondary} />
               <Text style={styles.emptyTitle}>No special role assignments yet</Text>
@@ -242,7 +258,7 @@ export default function SpecialRolesScreen() {
 
           {/* Step 1: Choose role */}
           {step === 1 && (
-            <ScrollView contentContainerStyle={styles.modalContent}>
+            <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
               <Text style={styles.modalInstruction}>Choose the role for this assignment:</Text>
               {SPECIAL_ROLES.map(role => (
                 <TouchableOpacity
@@ -316,7 +332,7 @@ export default function SpecialRolesScreen() {
                 </View>
               </View>
               <FlatList
-                data={operations}
+                data={assignableOperations}
                 keyExtractor={item => item.id}
                 renderItem={({ item }) => (
                   <TouchableOpacity
@@ -335,6 +351,7 @@ export default function SpecialRolesScreen() {
                   </TouchableOpacity>
                 )}
                 contentContainerStyle={{ paddingBottom: 100 }}
+                ListEmptyComponent={<View style={{ padding: 32, alignItems: 'center' }}><Text style={{ color: theme.colors.textSecondary }}>No active or upcoming operations to assign to</Text></View>}
               />
               {selOp && (
                 <View style={styles.confirmFooter}>

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -49,11 +49,17 @@ const QRFDashboardScreen = () => {
   const closedTodayCount = closedToday?.length || 0;
   const queueItems = queue || [];
 
+  // G4: "qrf" was missing here - a QRF member's own self-filed report (e.g.
+  // the Camera Grid's own panic-alert button) always fell through to the
+  // generic 'Unknown Unit' fallback below, no matter what the alert was
+  // actually about, since its report_type is genuinely "qrf" and nothing
+  // ever handed that back a real label.
   const REPORT_TYPE_LABELS: Record<string, string> = {
     access_control: 'Access Control',
     surveillance: 'Surveillance',
     crowd_control: 'Crowd Control',
     traffic: 'Traffic',
+    qrf: 'Quick Response',
   };
 
   const handleAccept = async (incidentId: number) => {
@@ -85,12 +91,6 @@ const QRFDashboardScreen = () => {
       default:
         return '#6B7280';
     }
-  };
-
-  const formatTime = (dateString?: string) => {
-    if (!dateString) return '';
-    const date = new Date(dateString);
-    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
   };
 
   const formatDate = (dateString?: string) => {

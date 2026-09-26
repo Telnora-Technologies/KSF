@@ -7,6 +7,7 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  Switch,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
@@ -18,6 +19,7 @@ import {
 } from '../../../state/features/apiSlice';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAppTheme } from '../../../theme/useAppTheme';
+import { dateToEventDateString, dateToTimeOfDayString } from '../../../utils/eventDate';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -33,13 +35,28 @@ const AddOperationScreen = () => {
   const [venue, setVenue] = useState(getStrParam(params.templateVenue));
   const [eventDate, setEventDate] = useState<Date | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
+  // C14a: real start/end time, plus an optional end date for a multi-day
+  // event. isMultiDay is off by default - most operations are single-day,
+  // and turning it on is what reveals the end-date picker below.
+  const [startTime, setStartTime] = useState<Date | null>(null);
+  const [endTime, setEndTime] = useState<Date | null>(null);
+  const [showStartTimePicker, setShowStartTimePicker] = useState(false);
+  const [showEndTimePicker, setShowEndTimePicker] = useState(false);
+  const [isMultiDay, setIsMultiDay] = useState(false);
+  const [endDate, setEndDate] = useState<Date | null>(null);
+  const [showEndDatePicker, setShowEndDatePicker] = useState(false);
 
   const { user } = useSelector((state: RootState) => state.auth);
   const { data: broadcasts } = useGetBroadcastsQuery();
   const [createOperation, { isLoading: isCreating }] = useCreateOperationMutation();
 
   const handleAddOperation = async () => {
-    if (!name || !venue || !eventDate) return Alert.alert('Error', 'Please fill all fields.');
+    if (!name || !venue || !eventDate || !startTime || !endTime) {
+      return Alert.alert('Error', 'Please fill all fields, including start and end time.');
+    }
+    if (isMultiDay && !endDate) {
+      return Alert.alert('Error', 'Please pick an end date, or turn off "Multi-day event".');
+    }
 
     try {
       // Zones are not part of the APK 1 operation workflow — operational_zone_id
@@ -48,7 +65,13 @@ const AddOperationScreen = () => {
       await createOperation({
         name,
         venue,
-        event_date: eventDate.toISOString().split('T')[0],
+        // Read the picker's own calendar day/time directly - never round-trip
+        // through toISOString()/UTC, which can silently shift the day
+        // depending on the time of day and the phone's time zone.
+        event_date: dateToEventDateString(eventDate),
+        start_time: dateToTimeOfDayString(startTime),
+        end_time: dateToTimeOfDayString(endTime),
+        end_date: isMultiDay && endDate ? dateToEventDateString(endDate) : undefined,
       }).unwrap();
       Alert.alert('Success', 'Operation activated.');
       router.back();
@@ -59,7 +82,7 @@ const AddOperationScreen = () => {
 
   return (
     <ScreenContainer edges={['top']}>
-      <AppHeader title="Creator" subtitle="New Strategic Operation" icon="flag" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
+      <AppHeader title="Add Operation" subtitle="New Strategic Operation" icon="flag" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
       <DashboardSection title="Operation Details" containerStyle={{ marginTop: 8 }}>
         <Text style={styles.label}>Operation Title</Text>
@@ -73,6 +96,37 @@ const AddOperationScreen = () => {
             <Text style={{ color: eventDate ? theme.colors.text : theme.colors.textSecondary }}>{eventDate ? eventDate.toDateString() : 'Select Force Date'}</Text>
             <Ionicons name="calendar" size={18} color={theme.colors.textSecondary} style={styles.inputIcon} />
         </TouchableOpacity>
+
+        <Text style={styles.label}>Start Time</Text>
+        <TouchableOpacity style={styles.input} onPress={() => setShowStartTimePicker(true)}>
+            <Text style={{ color: startTime ? theme.colors.text : theme.colors.textSecondary }}>{startTime ? dateToTimeOfDayString(startTime) : 'Select Start Time'}</Text>
+            <Ionicons name="time" size={18} color={theme.colors.textSecondary} style={styles.inputIcon} />
+        </TouchableOpacity>
+
+        <Text style={styles.label}>End Time</Text>
+        <TouchableOpacity style={styles.input} onPress={() => setShowEndTimePicker(true)}>
+            <Text style={{ color: endTime ? theme.colors.text : theme.colors.textSecondary }}>{endTime ? dateToTimeOfDayString(endTime) : 'Select End Time'}</Text>
+            <Ionicons name="time" size={18} color={theme.colors.textSecondary} style={styles.inputIcon} />
+        </TouchableOpacity>
+
+        <View style={styles.switchRow}>
+          <Text style={styles.label}>Multi-day Event</Text>
+          <Switch
+            value={isMultiDay}
+            onValueChange={(v) => { setIsMultiDay(v); if (!v) setEndDate(null); }}
+            trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+          />
+        </View>
+
+        {isMultiDay && (
+          <>
+            <Text style={styles.label}>End Date</Text>
+            <TouchableOpacity style={styles.input} onPress={() => setShowEndDatePicker(true)}>
+                <Text style={{ color: endDate ? theme.colors.text : theme.colors.textSecondary }}>{endDate ? endDate.toDateString() : 'Select End Date'}</Text>
+                <Ionicons name="calendar" size={18} color={theme.colors.textSecondary} style={styles.inputIcon} />
+            </TouchableOpacity>
+          </>
+        )}
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
@@ -82,7 +136,16 @@ const AddOperationScreen = () => {
       </View>
 
       {showDatePicker && (
-        <DateTimePicker value={eventDate ?? new Date()} mode="date" display="default" onChange={(e, d) => { setShowDatePicker(false); if (d) setEventDate(d); }} />
+        <DateTimePicker value={eventDate ?? new Date()} mode="date" display="default" minimumDate={new Date()} onChange={(e, d) => { setShowDatePicker(false); if (d) setEventDate(d); }} />
+      )}
+      {showStartTimePicker && (
+        <DateTimePicker value={startTime ?? new Date()} mode="time" display="default" onChange={(e, d) => { setShowStartTimePicker(false); if (d) setStartTime(d); }} />
+      )}
+      {showEndTimePicker && (
+        <DateTimePicker value={endTime ?? new Date()} mode="time" display="default" onChange={(e, d) => { setShowEndTimePicker(false); if (d) setEndTime(d); }} />
+      )}
+      {showEndDatePicker && (
+        <DateTimePicker value={endDate ?? eventDate ?? new Date()} mode="date" display="default" minimumDate={eventDate ?? new Date()} onChange={(e, d) => { setShowEndDatePicker(false); if (d) setEndDate(d); }} />
       )}
     </ScreenContainer>
   );
@@ -90,6 +153,7 @@ const AddOperationScreen = () => {
 
 const createStyles = (theme: any) => StyleSheet.create({
   label: { fontSize: 13, fontWeight: '800', color: theme.colors.text, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
   input: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.colors.card, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 20, fontSize: 15 },
   inputIcon: { marginLeft: 10 },
   submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.colors.primary, padding: 18, borderRadius: 16 },

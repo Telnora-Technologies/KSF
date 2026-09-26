@@ -21,7 +21,6 @@ import {
   useUpdateVipVehicleMutation,
   useGetVipVehicleByIdQuery,
   CreateVipVehiclePayload,
-  UpdateVipVehiclePayload,
 } from '../../../state/features/apiSlice';
 
 const VEHICLE_TYPES = ['Sedan', 'SUV', 'Van', 'Bus', 'Motorcycle', 'Truck', 'Other'];
@@ -218,6 +217,7 @@ const AddVIPVehicleScreen = () => {
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           {/* Vehicle Information */}
           <View style={styles.section}>
@@ -238,7 +238,7 @@ const AddVIPVehicleScreen = () => {
               <Text style={styles.inputLabel}>
                 Vehicle Type<Text style={styles.required}> *</Text>
               </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 <View style={styles.chipContainer}>
                   {VEHICLE_TYPES.map((type) => (
                     <TouchableOpacity

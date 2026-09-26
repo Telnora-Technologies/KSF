@@ -45,7 +45,7 @@ func GetLostPassRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	passRequest, err := usecase.GetLostPassRequestByID(uint(id64))
+	passRequest, err := usecase.GetLostPassRequestByID(uint(id64), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusNotFound)
 		return

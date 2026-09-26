@@ -1,8 +1,6 @@
 export type UserRole =
   | 'admin'
   | 'gideon'
-  | 'unit_head'
-  | 'team_member'
   | 'monitoring_evaluation'
   | 'surveillance'
   | 'traffic_unit'
@@ -18,12 +16,12 @@ export interface User {
   id: string;
   name: string;
   roles: UserRole[];
-  role: UserRole;
+  // null when the person genuinely holds no role (see AuthState.selectedRole
+  // and app/(app)/_layout.tsx's NO_ROLE_ALLOWED_ROUTES for how this is
+  // handled) — never a fake role literal.
+  role: UserRole | null;
   avatar: string; // URL to avatar image
-  details?: string; // e.g., 'Security Officer • Unit Alpha'
-  unit?: Unit;
-  subUnit?: SubUnit;
-  units?: { id: number; name: string }[];
+  details?: string; // e.g., 'Security Officer'
   // Added from API responses
   firstname?: string;
   lastname?: string;
@@ -94,6 +92,11 @@ export interface Notification {
   // own behavior (playing the audio message). Drives where tapping the item
   // navigates; see notificationNavigation.ts.
   referenceType?: string;
+  // B13b: the ONE specific item this notification is about (e.g. this exact
+  // incident's id) - previously never carried through from the server row,
+  // so a tap could only ever open the general topic screen, never the exact
+  // item. Only wired through where a real per-item screen exists to send it to.
+  referenceId?: number;
 }
 
 // Real server-side notification (pkg/notifications) — distinct from the
@@ -148,6 +151,9 @@ export interface CreateDirectChatPayload {
 export interface CreateGroupChatPayload {
   name: string;
   user_ids: number[];
+  // E5b: optional - links this group chat to one of the creator's own
+  // operations, so it archives automatically once that operation ends.
+  operation_id?: number;
 }
 
 export interface SendChatMessagePayload {
@@ -169,7 +175,6 @@ export interface Broadcast {
   message: string; // This can be text or a data URI for audio
   creator: User;
   creator_id: number;
-  unit_id: number;
 }
 
 // One recipient's read state for a broadcast — sourced from the real
@@ -179,70 +184,6 @@ export interface BroadcastReceipt {
   name: string;
   is_read: boolean;
   created_at: string;
-}
-
-// unit and sub unit types
-export interface Unit {
-  id: number;
-  name: string;
-  description: string;
-  created_at: string;
-  updated_at: string;
-  created_by: number;
-  user_count: number;
-  unit_head_id?: number;
-  unit_type?: string;
-  unit_head?: {
-    id: number;
-    firstname: string;
-    lastname: string;
-    photo?: string;
-  };
-}
-
-export interface SubUnit {
-  id: number;
-  name: string;
-  description: string;
-  unit_id: number;
-  unit: Unit;
-  created_at: string;
-  updated_at: string;
-  created_by: number;
-  user_count: number;
-}
-
-export interface NewUnitPayload {
-  name: string;
-  description: string;
-}
-
-export interface UpdateUnitPayload {
-  id: number;
-  name: string;
-  description: string;
-}
-
-export interface AttachUnitPayload {
-  user_id: number;
-  units: number[];
-}
-
-export interface NewSubUnitPayload {
-  name: string;
-  description: string;
-  unit_id: number;
-}
-
-export interface UpdateSubUnitPayload {
-  id: number;
-  name: string;
-  description: string;
-}
-
-export interface AttachSubUnitPayload {
-  user_id: number;
-  units: number[]; // Backend docs refer to this as "units" for sub-units as well
 }
 
 
@@ -433,7 +374,6 @@ export interface TrainingMaterial {
   message: string;
   creator: User;
   creator_id: number;
-  unit_id: number;
 }
 
 export interface CreateTrainingMaterialRequest {
@@ -636,9 +576,15 @@ export interface Incident {
   time_resolved?: string;
   notes?: string;
   resolution_type?: ResolutionType;
+  // The operation this incident was filed against, if any (server sends the
+  // full Operations row via Preload(clause.Associations); only the fields
+  // actually used on the frontend — e.g. the export CSV's Operation column —
+  // are declared here).
+  operation_id?: number;
+  operation?: { id: number; name: string } | null;
 }
 
-export type UnitReportType = 'access_control' | 'surveillance' | 'crowd_control' | 'qrf' | 'traffic' | 'me' | 'gideon' | 'unit_head';
+export type UnitReportType = 'access_control' | 'surveillance' | 'crowd_control' | 'qrf' | 'traffic' | 'me' | 'gideon';
 
 export interface CreateIncidentPayload {
   title?: string;
@@ -760,6 +706,9 @@ export interface Shift {
   hours_worked?: number;
   is_late_check_in?: boolean;
   is_early_check_out?: boolean;
+  // C8b: optional - links this shift to the operation it happened on, so a
+  // real personnel/check-in count can finally be computed per operation.
+  operation_id?: number | null;
 }
 
 export interface CreateShiftPayload {
@@ -770,6 +719,7 @@ export interface CreateShiftPayload {
   location?: string;
   user_id?: number; // Some screens use user_id
   special_duty?: string; // Some screens use special_duty
+  operation_id?: number | null;
 }
 
 export interface ModifyShiftTimePayload {
@@ -842,6 +792,12 @@ export interface UpdateBlacklistPayload {
   incident_video?: string;
   incident_date?: string;
   incident_location?: string;
+  // C13: who this entry is linked to (never a raw id typed by the user —
+  // resolved by PersonLinkPicker before submit).
+  user_id?: number;
+  other_user_id?: number;
+  // C13: deactivate/reactivate without hard-deleting.
+  is_active?: boolean;
 }
 
 export interface BlacklistCheck {
@@ -1306,6 +1262,11 @@ export interface Operation {
   date: string;
   time: string;
   event_date_raw?: string;
+  // C14a: real start/end time ("HH:MM", 24-hour) and an optional end date for
+  // a multi-day event — end_date is undefined/null for a single-day event.
+  start_time?: string;
+  end_time?: string;
+  end_date?: string | null;
   location: string;
   venue?: string;
   gideon: string;
@@ -1359,6 +1320,11 @@ export interface NewOperationPayload {
   name: string;
   venue: string;
   event_date: string;
+  // C14a: real start/end time ("HH:MM", 24-hour) and an optional end date for
+  // a multi-day event (undefined/null means it ends the same day it starts).
+  start_time?: string;
+  end_time?: string;
+  end_date?: string | null;
   // Optional: APK 1's UI doesn't expose Zones. The field (and full Zone
   // backend support) still exists for when it's reintroduced.
   operational_zone_id?: number;

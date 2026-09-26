@@ -2,17 +2,15 @@ import React from 'react';
 import {
     View,
     Text,
-    StyleSheet,
-    ActivityIndicator
+    StyleSheet
 } from 'react-native';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import { 
-    useGetBroadcastsQuery, 
-    useGetBlacklistQuery, 
-    useGetTriggersQuery, 
-    useGetTriggerLogsQuery, 
+    useGetBroadcastsQuery,
+    useGetBlacklistQuery,
+    useGetTriggerLogsQuery,
     useGetIncidentsQuery 
 } from '../../../state/features/apiSlice';
 
@@ -31,7 +29,6 @@ const MEDashboardScreen = () => {
     const { user } = useSelector((state: RootState) => state.auth);
     const { data: broadcasts } = useGetBroadcastsQuery();
     const { data: blacklist } = useGetBlacklistQuery();
-    const { data: triggers } = useGetTriggersQuery();
     const { data: triggerLogs } = useGetTriggerLogsQuery();
     const { data: incidents } = useGetIncidentsQuery();
 

@@ -1,24 +1,16 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
-  Image,
   ActivityIndicator,
-  Alert,
-  ScrollView
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { User, Zone } from '../../../types';
-import { router } from 'expo-router';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
-import { 
-    useGetParkingZonesQuery, 
+import {
+    useGetParkingZonesQuery,
     useGetVehiclesQuery,
-    useAssignParkingZoneMutation,
     useGetUserInfoQuery,
     useGetBroadcastsQuery
 } from '../../../state/features/apiSlice';
@@ -29,7 +21,6 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
-import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
 const ParkingZoneMapScreen = () => {

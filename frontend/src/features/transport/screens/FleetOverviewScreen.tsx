@@ -10,6 +10,7 @@ import {
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
+import { useSelector } from 'react-redux'
 
 import {
   useGetTransportProgramsQuery,
@@ -18,6 +19,10 @@ import {
   useGetVehicleAssignmentsByProgramQuery,
 } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
+import { RootState } from '../../../state/store'
+import { ScreenContainer } from '../../shared/components/ScreenContainer'
+import { AppHeader } from '../../shared/components/AppHeader'
+import { StatusBadge } from '../../shared/components/StatusBadge'
 
 const STATUS_LABELS: Record<string, string> = {
   assigned: 'Assigned',
@@ -34,6 +39,7 @@ const STATUS_LABELS: Record<string, string> = {
 const FleetOverviewScreen = () => {
   const theme = useAppTheme()
   const styles = createStyles(theme)
+  const { user } = useSelector((state: RootState) => state.auth)
   const [refreshing, setRefreshing] = useState(false)
 
   const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
@@ -93,49 +99,49 @@ const FleetOverviewScreen = () => {
     setRefreshing(false)
   }, [refetchAssignments, refetchRoutes, refetchVehicles])
 
-  if (isLoading) {
-    return (
-      <View style={styles.centerState}>
-        <ActivityIndicator color={theme.colors.primary} size="large" />
-      </View>
-    )
-  }
-
   return (
+    <ScreenContainer edges={['top']} scrollable={false}>
+      <AppHeader title="Fleet Overview" subtitle={activeProgram?.name} icon="bus" showBackButton userAvatar={user?.avatar} />
+      {isLoading ? (
+        <View style={styles.centerState}>
+          <ActivityIndicator color={theme.colors.primary} size="large" />
+        </View>
+      ) : (
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
       <View style={styles.header}>
-        <Text style={styles.routeTitle}>
-          {routes[0]?.name || 'Lugbe Express'} {routes[0] ? ` ${routes[0].meeting_point_address}` : ''}
-        </Text>
-        <Text style={styles.subtitle}>{activeProgram?.name || 'Morning Shift'} · {routes[0]?.pickup_time_window || 'Today 05:30 - 08:30'}</Text>
+        {activeProgram ? (
+          <>
+            <Text style={styles.routeTitle}>
+              {routes[0]?.name || 'Fleet'}{routes[0] ? ` ${routes[0].meeting_point_address}` : ''}
+            </Text>
+            <Text style={styles.subtitle}>{activeProgram.name}{routes[0]?.pickup_time_window ? ` · ${routes[0].pickup_time_window}` : ''}</Text>
+          </>
+        ) : (
+          <>
+            {/* H6: this used to fall back to made-up example text ("Lugbe
+                Express", "Morning Shift 05:30 - 08:30") that looked like a
+                real, currently-running route even when nothing was actually
+                happening - now says plainly that nothing is active. */}
+            <Text style={styles.routeTitle}>Fleet</Text>
+            <Text style={styles.subtitle}>No active pickup program right now</Text>
+          </>
+        )}
       </View>
 
       <View style={styles.totalFleetCard}>
         <View style={styles.totalFleetHeader}>
           <Text style={styles.totalFleetTitle}>Total Fleet: {vehicles.length} Vehicles</Text>
-          {shortageCount > 0 && (
-            <View style={styles.shortageBadge}>
-              <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
-            </View>
-          )}
+          {shortageCount > 0 && <StatusBadge label="SHORTAGE" type="warning" />}
         </View>
         <View style={styles.statRow}>
-          <View style={[styles.statPill, styles.activePill]}>
-            <Text style={styles.activePillText}>{activeVehicles} Active</Text>
-          </View>
-          <View style={[styles.statPill, styles.idlePill]}>
-            <Text style={styles.idlePillText}>{idleVehicles} Idle</Text>
-          </View>
-          <View style={[styles.statPill, styles.flaggedPill]}>
-            <Text style={styles.flaggedPillText}>{flaggedVehicles.length} Flagged</Text>
-          </View>
-          <View style={[styles.statPill, styles.pressurePill]}>
-            <Text style={styles.pressurePillText}>{underPressureVehicles} Under Pressure</Text>
-          </View>
+          <StatusBadge label={`${activeVehicles} Active`} type="info" />
+          <StatusBadge label={`${idleVehicles} Idle`} type="neutral" />
+          <StatusBadge label={`${flaggedVehicles.length} Flagged`} type="error" />
+          <StatusBadge label={`${underPressureVehicles} Under Pressure`} type="warning" />
         </View>
       </View>
 
@@ -143,7 +149,7 @@ const FleetOverviewScreen = () => {
         <View style={styles.alertCard}>
           <View style={styles.rowHeader}>
             <View style={styles.rowHeaderLeft}>
-              <Ionicons name="warning" size={16} color="#D97706" />
+              <Ionicons name="warning" size={16} color={theme.colors.warning} />
               <Text style={styles.cardTitle}>Fleet-Priority Alert</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
@@ -159,7 +165,6 @@ const FleetOverviewScreen = () => {
           const route = assignment ? routeById.get(assignment.route_id) : undefined
           const isFlagged = !!route && route.capacity_gap < 0
           const pressureLabel = assignment ? STATUS_LABELS[assignment.status] || assignment.status : 'Idle'
-          const pressureStyle = isFlagged ? styles.responseBadge : styles.normalBadge
 
           return (
             <TouchableOpacity
@@ -173,16 +178,12 @@ const FleetOverviewScreen = () => {
               }
             >
               <View style={styles.vehicleBullet}>
-                <Ionicons name="bus" size={16} color="#1D4ED8" />
+                <Ionicons name="bus" size={16} color={theme.colors.info} />
               </View>
               <View style={styles.vehicleInfo}>
                 <View style={styles.vehicleTitleRow}>
                   <Text style={styles.vehicleTitle}>{route?.name || vehicle.make}</Text>
-                  <View style={[styles.statusBadge, pressureStyle]}>
-                    <Text style={[styles.statusBadgeText, isFlagged ? styles.responseBadgeText : styles.normalBadgeText]}>
-                      {pressureLabel}
-                    </Text>
-                  </View>
+                  <StatusBadge label={pressureLabel} type={isFlagged ? 'warning' : 'success'} />
                 </View>
                 <Text style={styles.vehicleMeta}>
                   {route ? `${route.name} · ${vehicle.capacity} seats` : `${vehicle.capacity} seats · not currently assigned`}
@@ -203,6 +204,8 @@ const FleetOverviewScreen = () => {
         </TouchableOpacity>
       </View>
     </ScrollView>
+      )}
+    </ScreenContainer>
   )
 }
 
@@ -224,18 +227,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     totalFleetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     totalFleetTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
-    shortageBadge: { backgroundColor: '#FDE68A', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-    shortageBadgeText: { color: '#92400E', fontSize: 10, fontWeight: '800' },
     statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    statPill: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 },
-    activePill: { backgroundColor: '#DBEAFE' },
-    idlePill: { backgroundColor: '#E5E7EB' },
-    flaggedPill: { backgroundColor: '#FEE2E2' },
-    pressurePill: { backgroundColor: '#FEF3C7' },
-    activePillText: { color: '#1D4ED8', fontSize: 11, fontWeight: '700' },
-    idlePillText: { color: '#4B5563', fontSize: 11, fontWeight: '700' },
-    flaggedPillText: { color: '#B91C1C', fontSize: 11, fontWeight: '700' },
-    pressurePillText: { color: '#92400E', fontSize: 11, fontWeight: '700' },
     metaText: { fontSize: 11, color: theme.colors.textSecondary },
     alertCard: {
       backgroundColor: theme.colors.card,
@@ -248,7 +240,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     rowHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     rowHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     cardTitle: { fontSize: 14, fontWeight: '700', color: theme.colors.text },
-    alertHeadline: { fontSize: 13, fontWeight: '700', color: '#92400E' },
+    alertHeadline: { fontSize: 13, fontWeight: '700', color: theme.colors.warning },
     listBlock: { gap: 10 },
     blockTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.text },
     vehicleRow: {
@@ -264,30 +256,24 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       width: 32,
       height: 32,
       borderRadius: 16,
-      backgroundColor: '#DBEAFE',
+      backgroundColor: theme.colors.card,
       justifyContent: 'center',
       alignItems: 'center',
     },
     vehicleInfo: { flex: 1 },
     vehicleTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4 },
     vehicleTitle: { fontSize: 13, fontWeight: '700', color: theme.colors.text, flex: 1 },
-    statusBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-    statusBadgeText: { fontSize: 10, fontWeight: '800' },
-    responseBadge: { backgroundColor: '#FDE68A' },
-    responseBadgeText: { color: '#92400E' },
-    normalBadge: { backgroundColor: '#DCFCE7' },
-    normalBadgeText: { color: '#166534' },
     vehicleMeta: { fontSize: 11, color: theme.colors.textSecondary, marginBottom: 2 },
     bottomActions: { flexDirection: 'row', gap: 10 },
     bottomButton: {
       flex: 1,
-      backgroundColor: '#4338CA',
+      backgroundColor: theme.colors.primary,
       borderRadius: 10,
       paddingVertical: 12,
       alignItems: 'center',
     },
-    bottomButtonPrimary: { backgroundColor: '#4F46E5' },
-    bottomButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+    bottomButtonPrimary: { backgroundColor: theme.colors.primaryDark },
+    bottomButtonText: { color: theme.colors.white, fontSize: 12, fontWeight: '700' },
   })
 
 export default FleetOverviewScreen

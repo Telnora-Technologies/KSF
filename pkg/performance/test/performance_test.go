@@ -5,66 +5,7 @@ import (
 	"time"
 
 	performanceModel "github.com/ksf-service/pkg/performance/model"
-	"github.com/ksf-service/pkg/performance/usecase"
-	userModel "github.com/ksf-service/pkg/users/model"
 )
-
-func actorWithRole(role userModel.Role) userModel.Users {
-	return userModel.Users{
-		ID:    1,
-		Roles: []userModel.UserRoles{{Role: &userModel.Roles{Name: role}}},
-	}
-}
-
-// TestAuthorizePerformanceAccess_AccessControlDenied exercises the real,
-// exported usecase.AuthorizePerformanceAccess directly (unlike
-// TestAuthorizationCheck below, which only tests a local mock copy of the
-// logic) — this guards against the audit-confirmed gap where Access Control
-// could pull org-wide performance data via /performance/all-units and
-// /performance/units/{id} despite the frontend's performanceMetrics/
-// performanceOwnUnit/performanceGlobal all being false for that role.
-func TestAuthorizePerformanceAccess_AccessControlDenied(t *testing.T) {
-	if usecase.AuthorizePerformanceAccess(actorWithRole(userModel.ROLE_ACCESS_CONTROL), 0) {
-		t.Error("Access Control must not have org-wide performance access")
-	}
-	if usecase.AuthorizePerformanceAccess(actorWithRole(userModel.ROLE_ACCESS_CONTROL), 42) {
-		t.Error("Access Control must not have access to an arbitrary unit's performance data")
-	}
-}
-
-// TestAuthorizePerformanceAccess_UnrestrictedRolesAllowed preserves existing
-// intended access for Admin and Monitoring.
-func TestAuthorizePerformanceAccess_UnrestrictedRolesAllowed(t *testing.T) {
-	for _, role := range []userModel.Role{userModel.ROLE_ADMIN, userModel.ROLE_MONITORING} {
-		if !usecase.AuthorizePerformanceAccess(actorWithRole(role), 0) {
-			t.Errorf("role %s must retain org-wide performance access", role)
-		}
-	}
-}
-
-// TestAuthorizePerformanceAccess_GideonDenied: Gideon is an operation-only
-// role and has no organisation-wide performance access.
-func TestAuthorizePerformanceAccess_GideonDenied(t *testing.T) {
-	if usecase.AuthorizePerformanceAccess(actorWithRole(userModel.ROLE_GIDEON), 0) {
-		t.Error("Gideon must not have org-wide performance access")
-	}
-	if usecase.AuthorizePerformanceAccess(actorWithRole(userModel.ROLE_GIDEON), 42) {
-		t.Error("Gideon must not have access to an arbitrary unit's performance data")
-	}
-}
-
-// TestAuthorizePerformanceAccess_OtherRolesDenied confirms roles that never
-// had access still don't.
-func TestAuthorizePerformanceAccess_OtherRolesDenied(t *testing.T) {
-	for _, role := range []userModel.Role{
-		userModel.ROLE_TEAM_MEMBER, userModel.ROLE_SURVEILLANCE,
-		userModel.ROLE_TRAFFIC_UNIT, userModel.ROLE_CROWD_CONTROL, userModel.ROLE_QUICK_RESPONSE,
-	} {
-		if usecase.AuthorizePerformanceAccess(actorWithRole(role), 0) {
-			t.Errorf("role %s must not have performance access", role)
-		}
-	}
-}
 
 // TestPerformanceScoreCalculation tests the performance score calculation
 func TestPerformanceScoreCalculation(t *testing.T) {
@@ -184,61 +125,6 @@ func TestAttendanceRateCalculation(t *testing.T) {
 	}
 }
 
-// TestAuthorizationCheck tests role-based authorization
-func TestAuthorizationCheck(t *testing.T) {
-	tests := []struct {
-		name        string
-		userRoles   []userModel.UserRoles
-		shouldAllow bool
-	}{
-		{
-			name: "Gideon can access",
-			userRoles: []userModel.UserRoles{
-				{
-					Role: &userModel.Roles{Name: userModel.ROLE_GIDEON},
-				},
-			},
-			shouldAllow: true,
-		},
-		{
-			name: "Admin can access",
-			userRoles: []userModel.UserRoles{
-				{
-					Role: &userModel.Roles{Name: userModel.ROLE_ADMIN},
-				},
-			},
-			shouldAllow: true,
-		},
-		{
-			name: "Unit Head can access",
-			userRoles: []userModel.UserRoles{
-				{
-					Role: &userModel.Roles{Name: userModel.ROLE_UNIT_HEAD},
-				},
-			},
-			shouldAllow: true,
-		},
-		{
-			name: "Team member cannot access",
-			userRoles: []userModel.UserRoles{
-				{
-					Role: &userModel.Roles{Name: userModel.ROLE_TEAM_MEMBER},
-				},
-			},
-			shouldAllow: false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			user := userModel.Users{Roles: tt.userRoles}
-			canAccess := testAuthorizePerformanceAccess(user, 1)
-			if canAccess != tt.shouldAllow {
-				t.Errorf("Expected access=%v, got %v", tt.shouldAllow, canAccess)
-			}
-		})
-	}
-}
 
 // TestDateRangeValidation tests date range validation
 func TestDateRangeValidation(t *testing.T) {
@@ -337,24 +223,6 @@ func calculateTestPerformanceScore(metrics *performanceModel.PerformanceMetrics)
 	}
 
 	return score
-}
-
-func testAuthorizePerformanceAccess(viewer userModel.Users, targetUnitID uint) bool {
-	// Gideon and Admin can view all performance data
-	for _, userRole := range viewer.Roles {
-		if userRole.Role != nil && (userRole.Role.Name == userModel.ROLE_GIDEON || userRole.Role.Name == userModel.ROLE_ADMIN) {
-			return true
-		}
-	}
-
-	// Unit heads can view their own unit's performance
-	for _, userRole := range viewer.Roles {
-		if userRole.Role != nil && userRole.Role.Name == userModel.ROLE_UNIT_HEAD {
-			return true
-		}
-	}
-
-	return false
 }
 
 // BenchmarkPerformanceScoreCalculation benchmarks the score calculation

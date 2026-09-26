@@ -133,13 +133,31 @@ func (r *chatRepository) UpdateMemberLastRead(memberID uint, lastReadAt time.Tim
 
 // ============== Message Operations ==============
 
+// messageHistoryCap bounds how many messages a single conversation open ever
+// loads (E5): this used to load a conversation's ENTIRE history, oldest
+// first, every single time it was opened - for a long-lived, busy
+// conversation that only gets slower to open over time. Capped to the most
+// recent messages, which covers what any real "open a chat" screen needs;
+// a real "load older messages" scroll-back feature is a separate, bigger
+// frontend change, not attempted here.
+const messageHistoryCap = 200
+
 func (r *chatRepository) GetMessagesByConversationID(conversationID uint) ([]chatModel.ChatMessage, error) {
+	// Fetch the most recent messageHistoryCap messages (newest first), then
+	// reverse to oldest-first before returning - the caller and every
+	// existing consumer expect chronological order, unchanged.
 	var messages []chatModel.ChatMessage
+	// id DESC as a tie-breaker: two messages can share the same created_at
+	// at this timestamp column's precision, and id order is real send order.
 	if err := r.db.Preload("Sender").
 		Where("conversation_id = ?", conversationID).
-		Order("created_at ASC").
+		Order("created_at DESC, id DESC").
+		Limit(messageHistoryCap).
 		Find(&messages).Error; err != nil {
 		return nil, err
+	}
+	for i, j := 0, len(messages)-1; i < j; i, j = i+1, j-1 {
+		messages[i], messages[j] = messages[j], messages[i]
 	}
 	return messages, nil
 }

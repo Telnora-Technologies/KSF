@@ -26,12 +26,21 @@ type Shift struct {
 	AssignedPersonnel   *userModel.Users `gorm:"foreignKey:AssignedPersonnelId" json:"assigned_personnel,omitempty"`
 	AssignedPersonnelId *uint            `json:"assigned_personnel_id,omitempty"`
 	SpecialDutyTag      string           `json:"special_duty_tag"`
-	Status              string           `gorm:"type:enum('Upcoming','Active','Completed','Cancelled','MissedCheckIn');default:'Upcoming'" json:"status"`
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too (this is the field the
+	// tracker item was originally filed about).
+	Status              string           `gorm:"type:varchar(20);default:'Upcoming'" json:"status"`
 	CheckInTime         *time.Time       `json:"check_in_time,omitempty"`
 	CheckOutTime        *time.Time       `json:"check_out_time,omitempty"`
 	HoursWorked         float64          `json:"hours_worked"`
 	IsLateCheckIn       bool             `gorm:"default:false" json:"is_late_check_in"`
 	IsEarlyCheckOut     bool             `gorm:"default:false" json:"is_early_check_out"`
+	// C8b: nullable - most shifts are general duty, not tied to any specific
+	// operation, and must stay creatable without one. Only a shift someone
+	// deliberately links to an operation (via the Operation picker on
+	// creation) gets this set; that's what lets a real personnel/check-in
+	// count finally be computed per operation.
+	OperationId         *uint            `json:"operation_id,omitempty"`
 }
 
 const (
@@ -51,6 +60,9 @@ type BatchShiftRequest struct {
 	StartTime      time.Time `json:"start_time"`
 	EndTime        time.Time `json:"end_time"`
 	SpecialDutyTag string    `json:"special_duty_tag"`
+	// C8b: optional, same as Shift.OperationId - links every shift created
+	// in this batch to one operation.
+	OperationId    *uint     `json:"operation_id,omitempty"`
 }
 
 func (b *BatchShiftRequest) Validate() error {

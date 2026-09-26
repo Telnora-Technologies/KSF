@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  TextInput, ActivityIndicator, Alert, Platform,
+  TextInput, ActivityIndicator, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,7 +13,14 @@ import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
-type FilterValue = 'all' | 'Active' | 'Standby';
+type FilterValue = 'all' | 'Active';
+
+// G10: same list RosterOperationPickerScreen.tsx already uses to keep an
+// ended operation's roster out of reach there - this screen's own "Roster"
+// button had no such check, so a finished operation's roster could still be
+// opened and edited from here even though the other, correct entry point
+// already refuses it.
+const ENDED_STATUSES = ['Completed', 'Archived', 'Cancelled'];
 
 const FilterPill = ({
   label, active, onPress, theme,
@@ -99,14 +106,16 @@ const HistoryCard = ({
               {op.event_summary ? 'View Summary' : 'Add Summary'}
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            style={s.viewSummaryBtn}
-            onPress={() => router.push({ pathname: '/(app)/operationRoster' as any, params: { opId: op.id, opTitle: op.title } })}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="people-outline" size={14} color={theme.colors.primary} />
-            <Text style={s.viewSummaryText}>Roster</Text>
-          </TouchableOpacity>
+          {!ENDED_STATUSES.includes(op.status) && (
+            <TouchableOpacity
+              style={s.viewSummaryBtn}
+              onPress={() => router.push({ pathname: '/(app)/operationRoster' as any, params: { opId: op.id, opTitle: op.title } })}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="people-outline" size={14} color={theme.colors.primary} />
+              <Text style={s.viewSummaryText}>Roster</Text>
+            </TouchableOpacity>
+          )}
           {canAssignGideon && op.gideon === 'Not Assigned' && (
             <TouchableOpacity
               style={s.assignBtn}
@@ -150,7 +159,6 @@ export default function OperationHistoryScreen() {
   const stats = useMemo(() => ({
     total: operations.length,
     active: operations.filter(o => o.status === 'Active').length,
-    standby: operations.filter(o => o.status === 'Standby').length,
     assigned: operations.filter(o => o.gideon !== 'Not Assigned').length,
   }), [operations]);
 
@@ -179,7 +187,6 @@ export default function OperationHistoryScreen() {
         {[
           { label: 'Total', val: stats.total, color: theme.colors.primary },
           { label: 'Active', val: stats.active, color: theme.colors.success },
-          { label: 'Standby', val: stats.standby, color: theme.colors.warning },
           { label: 'Assigned', val: stats.assigned, color: '#8B5CF6' },
         ].map(s => (
           <View key={s.label} style={styles.statBox}>
@@ -208,7 +215,11 @@ export default function OperationHistoryScreen() {
 
       {/* Filters */}
       <View style={styles.filterRow}>
-        {(['all', 'Active', 'Standby'] as FilterValue[]).map(f => (
+        {/* G10: "Standby" removed - it's not a real operation status
+            anywhere in the backend (the only real ones are Active,
+            Completed, Archived, Cancelled), so this filter and its stat
+            tile above were guaranteed to always show zero results. */}
+        {(['all', 'Active'] as FilterValue[]).map(f => (
           <FilterPill key={f} label={f === 'all' ? 'All' : f} active={filter === f} onPress={() => setFilter(f)} theme={theme} />
         ))}
       </View>
@@ -234,6 +245,7 @@ export default function OperationHistoryScreen() {
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           <Text style={styles.resultCount}>{filtered.length} result{filtered.length !== 1 ? 's' : ''}</Text>
           {filtered.map(op => (

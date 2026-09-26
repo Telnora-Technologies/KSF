@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React from 'react'
 import {
   View,
   Text,
@@ -9,7 +9,6 @@ import {
 import { Ionicons } from '@expo/vector-icons'
 import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
-import { router } from 'expo-router'
 import {
   useGetVipMembersQuery,
   useGetVehiclesQuery,
@@ -25,7 +24,6 @@ import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
-import { ActionRow } from '../../shared/components/ActionRow';
 import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
 import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
 
@@ -55,7 +53,7 @@ const DashboardScreen = () => {
         targets: [{ role_name: 'admin' }, { role_name: 'gideon' }],
       }).unwrap()
       Alert.alert('Sent', 'Command center notified.')
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Failed to alert.')
     }
   }

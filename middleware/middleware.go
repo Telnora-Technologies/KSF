@@ -77,14 +77,24 @@ func Cors() *cors.Cors {
 }
 
 // secure the application
+// G7: FrameDeny was explicitly off (this API serves no HTML frames anyone
+// legitimate would ever need to embed), STSSeconds was never set - so
+// STSIncludeSubdomains/STSPreload were modifiers on a Strict-Transport-
+// Security header that the library never actually sent - and there was no
+// Content-Security-Policy at all. This backend only ever serves JSON (the
+// phone/web clients render everything themselves), so a maximally strict
+// CSP costs nothing real.
 func Secure() *secure.Secure {
 	options := secure.Options{
-		BrowserXssFilter:     true,
-		ContentTypeNosniff:   true,
-		FrameDeny:            false,
-		SSLForceHost:         false,
-		STSIncludeSubdomains: true,
-		STSPreload:           true,
+		BrowserXssFilter:      true,
+		ContentTypeNosniff:    true,
+		FrameDeny:             true,
+		SSLForceHost:          false,
+		STSSeconds:            31536000, // 1 year
+		STSIncludeSubdomains:  true,
+		STSPreload:            true,
+		ContentSecurityPolicy: "default-src 'none'",
+		ReferrerPolicy:        "no-referrer",
 	}
 
 	if os.Getenv("ENVIRONMENT") != "production" {

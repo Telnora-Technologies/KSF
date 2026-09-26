@@ -148,18 +148,12 @@ func GetShiftsByUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Security Check: Only allow users to view their own shifts unless they are Admin or Unit Head
+	// Security check: own shifts always; anyone else's only for Admin, or a
+	// Unit Head/Team Lead actually scoped to that person - not, as before,
+	// any account holding the Unit Head role viewing ANY employee's shifts.
 	user := req.GetLoggedInUser(r)
-	isPrivileged := false
-	for _, role := range user.Roles {
-		if role.Role != nil && (role.Role.Name == "admin" || role.Role.Name == "unit_head") {
-			isPrivileged = true
-			break
-		}
-	}
-
-	if !isPrivileged && user.ID != uint(intID) {
-		req.SendSuccessResponse(w, false, nil, "Unauthorized access: You can only view your own shifts", http.StatusForbidden)
+	if err := usecase.AuthorizeViewShifts(user, uint(intID)); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
 		return
 	}
 

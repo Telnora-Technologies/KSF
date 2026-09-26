@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, TextInput, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useUpdateRegionMutation } from '../src/state/features/apiSlice';
+import { useRequireAuth } from '../src/state/hooks/useRequireAuth';
 
 export default function EditRegionScreen() {
+  // This screen lives at the app's root, outside the (app) layout that
+  // normally guards every screen - see useRequireAuth for why.
+  const authReady = useRequireAuth();
   const params = useLocalSearchParams();
   const nameParam = typeof params.title === 'string' ? params.title : Array.isArray(params.title) ? params.title[0] : typeof params.region === 'string' ? params.region : Array.isArray(params.region) ? params.region[0] : '';
   const [name, setName] = useState(nameParam);
@@ -36,6 +40,14 @@ export default function EditRegionScreen() {
       Alert.alert('Error', err?.data?.message || 'Failed to update location.');
     }
   };
+
+  if (!authReady) {
+    return (
+      <SafeAreaView style={[styles.safeArea, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>

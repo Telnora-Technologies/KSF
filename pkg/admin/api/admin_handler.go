@@ -2,12 +2,15 @@ package api
 
 import (
 	"errors"
+	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/admin/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	req "github.com/ksf-service/utils/http"
@@ -44,10 +47,34 @@ func AdminGetUser(w http.ResponseWriter, r *http.Request) {
 func AdminGetAllUsers(w http.ResponseWriter, r *http.Request) {
 	users, err := usecase.GetAllUsers(req.GetLoggedInUser(r))
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	req.SendSuccessResponse(w, true, users, "Users retrieved successfully", http.StatusOK)
+}
+
+// AdminGetAllUsersForExport backs the Admin-wide Export Personnel screen. It
+// returns exactly what AdminGetAllUsers returns (same usecase, same scoping,
+// same fields) but additionally records an audit line, mirroring incident's
+// GetAllIncidentsForExport. This export has no filters of its own (the phone
+// screen filters client-side over the full list), so the audit line only
+// ever records actor + row count.
+func AdminGetAllUsersForExport(w http.ResponseWriter, r *http.Request) {
+	actor := req.GetLoggedInUser(r)
+	users, err := usecase.GetAllUsers(actor)
+	if err != nil {
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
+		return
+	}
+	userrepo.UpdateAuditLogAbout(actor, 0, "personnel_export", personnelExportAuditText(actor, len(users)))
+	req.SendSuccessResponse(w, true, users, "Users retrieved successfully", http.StatusOK)
+}
+
+// personnelExportAuditText is the audit sentence for a personnel export.
+func personnelExportAuditText(actor userModel.Users, count int) string {
+	return fmt.Sprintf("%s exported %d personnel record(s)", actor.AuditName(), count)
 }
 
 // AdminSearchUsers is the paginated counterpart to AdminGetAllUsers — see
@@ -60,7 +87,8 @@ func AdminSearchUsers(w http.ResponseWriter, r *http.Request) {
 
 	users, total, err := usecase.SearchUsers(req.GetLoggedInUser(r), page, limit, search)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	req.SendSuccessResponse(w, true, map[string]interface{}{"users": users, "total": total}, "Users retrieved successfully", http.StatusOK)
@@ -86,6 +114,9 @@ func AdminCreateOtherUser(w http.ResponseWriter, r *http.Request) {
 
 func AdminGetAllOtherUsers(w http.ResponseWriter, r *http.Request) {
 	query := req.GetRequestQueryItem(r, "tag")
+	// Name search, used by the blacklist add/edit screens' outsider picker
+	// (C13) to find an existing OtherUsers record by name instead of a raw id.
+	search := req.GetRequestQueryItem(r, "search")
 	lim := req.GetRequestQueryItem(r, "limit")
 	limit, err := strconv.Atoi(lim)
 	if err != nil {
@@ -98,9 +129,10 @@ func AdminGetAllOtherUsers(w http.ResponseWriter, r *http.Request) {
 	if err != nil || page < 0 {
 		page = 0
 	}
-	otherUsers, err := usecase.GetAllOtherUsers(query, page, limit)
+	otherUsers, err := usecase.GetAllOtherUsers(query, search, page, limit)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	req.SendSuccessResponse(w, true, otherUsers, "Other users retrieved successfully", http.StatusOK)
@@ -182,7 +214,8 @@ func AdminGetAuditLogsForUser(w http.ResponseWriter, r *http.Request) {
 	}
 	audits, err := usecase.AdminGetAuditLogsForUser(uint(intID))
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	req.SendSuccessResponse(w, true, audits, "Audit logs retrieved successfully", http.StatusOK)
@@ -196,12 +229,21 @@ func AdminGetAllAuditLogs(w http.ResponseWriter, r *http.Request) {
 	action := req.GetRequestQueryItem(r, "action")
 	audits, total, err := usecase.AdminGetAllAuditLogs(page, limit, action)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
+		return
+	}
+	// A17c: a real, system-wide count of failures, not just the current page.
+	failedTotal, err := usecase.AdminCountAuditFailures(action)
+	if err != nil {
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	data := map[string]interface{}{
-		"audits": audits,
-		"total":  total,
+		"audits":       audits,
+		"total":        total,
+		"failed_total": failedTotal,
 	}
 	req.SendSuccessResponse(w, true, data, "Audit logs retrieved successfully", http.StatusOK)
 }
@@ -210,7 +252,8 @@ func AdminGetAllAuditLogs(w http.ResponseWriter, r *http.Request) {
 func AdminAnalytics(w http.ResponseWriter, r *http.Request) {
 	stats, err := usecase.GetAnalytics()
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	req.SendSuccessResponse(w, true, stats, "analytics retrieved", http.StatusOK)

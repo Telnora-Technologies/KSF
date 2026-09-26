@@ -3,13 +3,19 @@ import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LoginResponse } from '../types';
 import { extractRenewedToken } from '../utils/sessionRenewal';
+import { FALLBACK_AVATAR_URL } from '../utils/userAvatar';
 
 const API_HOST = process.env.EXPO_PUBLIC_API_HOST || 'api.koinoniaspecialforces.com';
 const API_PROTOCOL = process.env.EXPO_PUBLIC_API_PROTOCOL || 'https';
 
 // Create an Axios instance with the base URL
+// G7: no timeout at all used to mean a stalled or dropped connection left a
+// screen spinning forever, with no way for the app to give up and tell the
+// person something went wrong. 45s comfortably covers a slow-network photo/
+// video upload while still eventually giving up on a truly stuck request.
 export const apiClient = axios.create({
   baseURL: `${API_PROTOCOL}://${API_HOST}/api/v1`,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -145,11 +151,11 @@ export const apiLogin = async (username: string, password: string, remember: boo
                 ...rawUser,
                 id: String(rawUser.id),
                 name: rawUser.name || `${rawUser.firstname || ''} ${rawUser.lastname || ''}`.trim(),
-                role: rawUser.roles?.[0]?.role?.name?.toLowerCase().replace(/\s+/g, '_') || 'team_member',
+                role: rawUser.roles?.[0]?.role?.name?.toLowerCase().replace(/\s+/g, '_') || null,
                 roles: (rawUser.roles || []).map((r: any) =>
                     r.role?.name?.toLowerCase().replace(/\s+/g, '_')
                 ).filter(Boolean),
-                avatar: rawUser.avatar || rawUser.photo || `https://i.pravatar.cc/150?u=${rawUser.id}`,
+                avatar: rawUser.avatar || rawUser.photo || FALLBACK_AVATAR_URL,
                 details: rawUser.details || rawUser.user_name,
                 units,
             };

@@ -41,7 +41,12 @@ type Location struct {
 	CreatorId uint             `gorm:"not null" bson:"creator_id" json:"creator_id"`
 	Name      string           `gorm:"not null" bson:"name" json:"name"`
 	Expression string          `gorm:"not null;index:idx_parent_expr,unique" bson:"expression" json:"expression"`
-	Type      string           `gorm:"type:enum('COUNTRY','STATE','CITY','OPERATIONAL_REGION');not null;default:'OPERATIONAL_REGION'" bson:"type" json:"type"`
+	// C6b: type was a MySQL-only enum(...) column - switched to a plain
+	// varchar so SQLite-backed tests can build this table too. Go-level
+	// validation already restricts the real values written here; MySQL and
+	// SQLite treat varchar identically, so this changes nothing about what
+	// can actually be stored.
+	Type      string           `gorm:"type:varchar(30);not null;default:'OPERATIONAL_REGION'" bson:"type" json:"type"`
 	ParentId  *uint            `gorm:"index:idx_parent_expr,unique" bson:"parent_id" json:"parent_id,omitempty"`
 	Parent    *Location        `gorm:"foreignKey:ParentId" json:"parent,omitempty"`
 	// IssuedCount is populated the same way Operations.IncidentCount is — a
@@ -117,7 +122,8 @@ type WorkforceIDSlot struct {
 	LocationId      uint       `gorm:"not null;index:idx_slot_scope,unique" bson:"location_id" json:"location_id"`
 	Sequence        uint       `gorm:"not null;index:idx_slot_scope,unique" bson:"sequence" json:"sequence"`
 	Label           string     `gorm:"unique;not null" bson:"label" json:"label"`
-	Status          string     `gorm:"type:enum('AVAILABLE','ACTIVE','REVOKED');not null;default:'AVAILABLE'" bson:"status" json:"status"`
+	// C6b: see the identical Type field's comment above.
+	Status          string     `gorm:"type:varchar(20);not null;default:'AVAILABLE'" bson:"status" json:"status"`
 	AvailableAt     *time.Time `bson:"available_at" json:"available_at,omitempty"`
 	CurrentHolderId *uint      `bson:"current_holder_id" json:"current_holder_id,omitempty"`
 	// Filled in when listing (not stored): who holds the ID now.

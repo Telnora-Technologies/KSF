@@ -40,6 +40,15 @@ func GetLoggedInUser(r *http.Request) userModel.Users {
 	return user
 }
 
+// WithLoggedInUserForTest attaches user to r's context exactly as an
+// AuthMiddleware* would after a successful JWT/Redis check. Exported so
+// handler-level tests elsewhere in the codebase can call a handler function
+// directly (real DB, real usecase, real audit write) without also having to
+// stand up the token/Redis pipeline just to get past auth.
+func WithLoggedInUserForTest(r *http.Request, user userModel.Users) *http.Request {
+	return withLoggedInUser(r, user)
+}
+
 func GetRequestBody(r *http.Request, item interface{}) error {
 	err := json.NewDecoder(r.Body).Decode(&item)
 	if err != nil {
@@ -808,80 +817,13 @@ func AuthMiddlewareAdminOrGideon(next http.Handler) http.Handler {
 	})
 }
 
-func AuthMiddlewareAdminOrGideonOrUnitHead(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, _, err := fetchUserFromToken(r)
-		if err != nil {
-			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
-			return
-		}
-		err = user.GetRoles()
-		if err != nil {
-			log.Println("error getting user roles", err)
-			SendSuccessResponse(w, false, nil, "Invalid user", 405)
-			return
-		}
-		if len(user.Roles) == 0 {
-			log.Println("user does not have required role")
-			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
-			return
-		}
-		isAuthorized := false
-		for _, role := range user.Roles {
-			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON || role.Role.Name == userModel.ROLE_UNIT_HEAD) {
-				isAuthorized = true
-				break
-			}
-		}
-		if !isAuthorized {
-			log.Println("user does not have admin, gideon, or unit head role")
-			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
-			return
-		}
-
-		next.ServeHTTP(w, withLoggedInUser(r, user))
-	})
-}
-
-// AuthMiddlewareAdminOrGideonOrUnitHeadOrMonitoring is
-// AuthMiddlewareAdminOrGideonOrUnitHead plus Monitoring/M&E — for the one
-// route (saving an operation's event summary) M&E legitimately needs to
-// write to as part of assessing how an operation went, without opening the
-// rest of that Gideon-route group (reading Gideon's own operations, sending
-// an operation report) to them too.
-func AuthMiddlewareAdminOrGideonOrUnitHeadOrMonitoring(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, _, err := fetchUserFromToken(r)
-		if err != nil {
-			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
-			return
-		}
-		err = user.GetRoles()
-		if err != nil {
-			log.Println("error getting user roles", err)
-			SendSuccessResponse(w, false, nil, "Invalid user", 405)
-			return
-		}
-		if len(user.Roles) == 0 {
-			log.Println("user does not have required role")
-			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
-			return
-		}
-		isAuthorized := false
-		for _, role := range user.Roles {
-			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON || role.Role.Name == userModel.ROLE_UNIT_HEAD || role.Role.Name == userModel.ROLE_MONITORING) {
-				isAuthorized = true
-				break
-			}
-		}
-		if !isAuthorized {
-			log.Println("user does not have admin, gideon, unit head, or monitoring/evaluation role")
-			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
-			return
-		}
-
-		next.ServeHTTP(w, withLoggedInUser(r, user))
-	})
-}
+// C2c: AuthMiddlewareAdminOrGideonOrUnitHead and
+// AuthMiddlewareAdminOrGideonOrUnitHeadOrMonitoring used to live here - their
+// Unit Head branch was removed along with the rest of the retired units
+// system, at which point each was identical to the already-existing
+// AuthMiddlewareAdminOrGideon / AuthMiddlewareAdminOrGideonOrMonitoring
+// above, so their one real caller (pkg/operations/api/operations_router.go)
+// now uses those directly instead of carrying a duplicate. Already confirmed
+// functionally inert for Unit Head specifically on that route group anyway:
+// every handler behind it self-scopes to the actual Gideon of the operation
+// regardless of what this middleware lets through.

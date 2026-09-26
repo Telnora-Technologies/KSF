@@ -5,16 +5,12 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
-  Modal,
-  FlatList,
   ScrollView,
   Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { User, Incident } from '../../../types';
-import { router } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import {
     useGetBroadcastsQuery,

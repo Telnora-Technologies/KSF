@@ -18,7 +18,7 @@ import {
   useGetRolesQuery,
   useUpdateUserRolesMutation,
 } from '../../../state/features/apiSlice';
-import { User, Role } from '../../../types';
+import { User } from '../../../types';
 import { formatRoleName, getRoleIdsFromUserRoles } from '../../../utils/roleUtils';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
@@ -26,13 +26,15 @@ import type { AppTheme } from '../../../theme/theme';
 const RoleAssignment: React.FC = () => {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { data: users = [], isLoading: usersLoading, refetch: refetchUsers } = useGetUsersQuery()
+  const { data: users = [], isLoading: usersLoading, error: usersError, refetch: refetchUsers } = useGetUsersQuery()
   const { data: roles = [], isLoading: rolesLoading } = useGetRolesQuery()
   // Admin and Monitoring/M&E are the only two permanent, organization-wide
   // roles left — every operational role (access_control, surveillance,
-  // crowd_control, quick_response, traffic_unit, transport, gideon,
-  // unit_head) is granted only through an operation's roster or its own
-  // dedicated assignment screen now, not from this generic picker.
+  // crowd_control, quick_response, traffic_unit, transport, gideon) is
+  // granted only through an operation's roster or its own dedicated
+  // assignment screen now, not from this generic picker. Unit Head, the
+  // last role that used to be granted this same way, was fully retired
+  // (C2c).
   const assignableRoles = useMemo(
     () => roles.filter(r => r.name === 'admin' || r.name === 'monitoring_evaluation'),
     [roles]
@@ -71,7 +73,7 @@ const RoleAssignment: React.FC = () => {
     setRefreshing(false);
   }, [refetchUsers]);
 
-  const performSave = async () => {
+  const doSave = async () => {
     if (!selectedUser) return;
     try {
       await updateUserRoles({ userId: parseInt(selectedUser!.id), roles: userRoles }).unwrap()
@@ -82,6 +84,20 @@ const RoleAssignment: React.FC = () => {
       const errorMessage = error?.data?.message || error?.message || 'Failed to update roles';
       Alert.alert('Error', errorMessage);
     }
+  };
+
+  const performSave = () => {
+    if (!selectedUser) return;
+    const originalRoleIds = getRoleIdsFromUserRoles(selectedUser.roles, roles);
+    const gainedAdmin = userRoles.includes(assignableRoles.find(r => r.name === 'admin')?.id ?? -1)
+      && !originalRoleIds.includes(assignableRoles.find(r => r.name === 'admin')?.id ?? -1);
+    const message = gainedAdmin
+      ? `Give ${selectedUser.name} the Admin role? They will get full system access, including the ability to change other people's roles and status.`
+      : `Save the role changes for ${selectedUser.name}?`;
+    Alert.alert('Confirm role change', message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Save', onPress: doSave },
+    ]);
   };
 
   const renderUser = ({ item }: { item: User }) => (
@@ -100,8 +116,8 @@ const RoleAssignment: React.FC = () => {
 
   const renderEmptyList = () => (
     <View style={styles.emptyContainer}>
-      <Ionicons name="people-outline" size={64} color={theme.colors.textSecondary} />
-      <Text style={styles.emptyText}>No users found</Text>
+      <Ionicons name={usersError ? "cloud-offline-outline" : "people-outline"} size={64} color={theme.colors.textSecondary} />
+      <Text style={styles.emptyText}>{usersError ? "Failed to load users" : "No users found"}</Text>
       <Text style={styles.emptySubtext}>Pull down to refresh</Text>
     </View>
   );
@@ -132,7 +148,7 @@ const RoleAssignment: React.FC = () => {
           />
         }
       />
-      <Modal visible={modalVisible} animationType="slide" transparent>
+      <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={closeModal}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContainer}>
             <Text style={styles.modalTitle}>
@@ -140,7 +156,7 @@ const RoleAssignment: React.FC = () => {
             </Text>
             <Text style={styles.modalSubtitle}>
               Only Admin and Monitoring/M&E are granted here — every other role comes from an
-              operation's roster instead.
+              operation&apos;s roster instead.
             </Text>
             <ScrollView style={styles.modalScroll}>
               {assignableRoles.map(role => (
@@ -169,7 +185,7 @@ const RoleAssignment: React.FC = () => {
                 <Text style={styles.buttonText}>Save</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.button, styles.cancelButton]} onPress={closeModal}>
-                <Text style={styles.buttonText}>Cancel</Text>
+                <Text style={styles.cancelButtonText}>Cancel</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -259,7 +275,12 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     padding: theme.spacing.m,
   },
   modalContainer: {
-    flex: 1,
+    // Sized to its own content (title/roles/buttons), not flex: 1 - that
+    // used to force this card to stretch to the full screen height even
+    // though it only ever holds a couple of checkboxes, leaving a huge
+    // empty gap and pushing Save/Cancel out of easy reach.
+    maxHeight: '80%',
+    borderRadius: 16,
     padding: 20,
     backgroundColor: theme.colors.card,
   },
@@ -329,10 +350,22 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     backgroundColor: theme.colors.primary,
   },
   cancelButton: {
-    backgroundColor: theme.colors.foreground,
+    // Was theme.colors.foreground (pure white in light mode) with the same
+    // white button TEXT as Save - a white-on-white button that's really
+    // there and tappable, just invisible. Now a bordered, theme-aware
+    // secondary button instead, matching the Cancel/Close pattern already
+    // used elsewhere in this app (e.g. IdManagementScreen's modals).
+    backgroundColor: theme.colors.card,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
   },
   buttonText: {
     color: theme.colors.white,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  cancelButtonText: {
+    color: theme.colors.text,
     fontSize: 16,
     fontWeight: '600',
   },

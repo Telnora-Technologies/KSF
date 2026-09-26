@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"fmt"
 	"log"
 	"mime/multipart"
 	"strconv"
@@ -11,7 +12,6 @@ import (
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
-	"github.com/ksf-service/utils/safego"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -33,8 +33,6 @@ func GetUser(id uint, actor userModel.Users) (userModel.Users, error) {
 		return userModel.Users{}, err
 	}
 	user.GetRoles()
-	user.AttachUnit()
-	user.AttachSubUnit()
 	return user, nil
 }
 
@@ -59,11 +57,12 @@ func GetAllUsers(user userModel.Users) ([]userModel.Users, error) {
 		return nil, err
 	}
 
-	for i := range users {
-		users[i].GetRoles()
-		users[i].AttachSubUnit()
-		users[i].AttachUnit()
-	}
+	// E3: batch-loaded in a handful of fixed queries instead of the former
+	// per-user loop (GetRoles/AttachUnit/AttachSubUnit, each its own query,
+	// once per user) - this endpoint is hit on every open of the Users list
+	// and several other screens' pickers (Roles, Special Roles, Add
+	// Workforce, Wizard), so the old per-user cost was paid constantly.
+	users = userUsecase.AttachUsersLocationDetails(users)
 	// Opening the list is not written to the audit log: it used to add a row on every
 	// open, which buried the real actions and inflated the dashboard's activity count.
 	return users, nil
@@ -99,8 +98,19 @@ func SearchUsers(user userModel.Users, page, limit int, search string) ([]userMo
 	}
 
 	if search != "" {
-		like := "%" + search + "%"
-		query = query.Where("firstname LIKE ? OR lastname LIKE ? OR user_name LIKE ?", like, like, like)
+		// G10: a % or _ typed into the search box used to be read as a real
+		// wildcard instead of a literal character.
+		like := "%" + misc.EscapeLikeWildcards(search) + "%"
+		// G10b: each field was only ever checked separately, so a full name
+		// typed together ("John Smith") matched nothing even though the
+		// person exists - firstname is "John", lastname is "Smith", and
+		// neither one alone contains "John Smith". Added as an extra OR
+		// branch, not a replacement, so single-word searches keep matching
+		// exactly as before.
+		query = query.Where(
+			"firstname LIKE ? ESCAPE '\\\\' OR lastname LIKE ? ESCAPE '\\\\' OR user_name LIKE ? ESCAPE '\\\\' OR CONCAT(firstname, ' ', lastname) LIKE ? ESCAPE '\\\\'",
+			like, like, like, like,
+		)
 	}
 
 	var total int64
@@ -111,57 +121,34 @@ func SearchUsers(user userModel.Users, page, limit int, search string) ([]userMo
 		return nil, 0, err
 	}
 
-	for i := range users {
-		users[i].GetRoles()
-		users[i].AttachSubUnit()
-		users[i].AttachUnit()
-	}
+	// E3: same batching as GetAllUsers above, applied to this paginated page
+	// of users instead of a per-user loop.
+	users = userUsecase.AttachUsersLocationDetails(users)
 	return users, total, nil
 }
 
 func CreateOtherUser(otherUser userModel.OtherUsers, user userModel.Users) (person userModel.OtherUsers, err error) {
 	db := database.GetDB()
 	otherUser.Creator = &user
+	// A7c: the photo used to upload in a background goroutine, only ever
+	// logged on failure - the caller always got back "created" even when the
+	// photo never made it to S3, leaving the record with no photo and nobody
+	// ever told. Uploading here, before the save, means a failure is a real
+	// error the caller sees immediately.
 	photo := otherUser.Photo
-	otherUser.Photo = ""
-	save := db.Save(&otherUser)
 	if photo != "" {
-		// Was reading otherUser.Photo here — the struct field cleared to ""
-		// two lines above — instead of the captured photo variable, so
-		// ParseBase64Image always got an empty string and the upload
-		// silently never ran. Also now closes over just the ID instead of
-		// the shared otherUser struct (mirrors AttachMediaToIncident's
-		// fix): fetches its own local copy before saving, so it can't race
-		// the caller reading/returning the same struct concurrently.
-		otherUserID := otherUser.ID
-		go func() {
-			defer safego.Recover("usecase.CreateOtherUser")
-
-			data, contentType, err := misc.ParseBase64Image(photo)
-			if err != nil {
-				log.Println("Error parsing base64 image:", err)
-				return
-			}
-			link, err := misc.UploadItemToS3(data, contentType)
-			if err != nil {
-				log.Println("Error uploading image to S3:", err)
-				return
-			}
-			log.Println("Image uploaded successfully:", link)
-
-			var dbUser userModel.OtherUsers
-			if err := db.First(&dbUser, otherUserID).Error; err != nil {
-				log.Println("Error loading other-user before saving photo:", err)
-				return
-			}
-			dbUser.Photo = link
-			if err := db.Save(&dbUser).Error; err != nil {
-				log.Println("Error saving user:", err)
-			}
-		}()
+		data, contentType, err := misc.ParseBase64Image(photo)
+		if err != nil {
+			return userModel.OtherUsers{}, fmt.Errorf("could not read the photo: %w", err)
+		}
+		link, err := misc.UploadItemToS3(data, contentType)
+		if err != nil {
+			return userModel.OtherUsers{}, fmt.Errorf("photo could not be attached: %w", err)
+		}
+		otherUser.Photo = link
 	}
-	if save.Error != nil {
-		return userModel.OtherUsers{}, save.Error
+	if err := db.Save(&otherUser).Error; err != nil {
+		return userModel.OtherUsers{}, err
 	}
 	userrepo.UpdateAuditLog(user, "create", "created other user category with ID "+strconv.Itoa(int(otherUser.ID)))
 	return otherUser, nil
@@ -181,7 +168,12 @@ func EditOtherUser(otherUser userModel.OtherUsers, user_id uint, editor userMode
 	return otherUser, nil
 }
 
-func GetAllOtherUsers(tag string, page int, limit int) (map[string]interface{}, error) {
+// GetAllOtherUsers lists OtherUsers rows, optionally filtered by tag and/or a
+// free-text search matched against name, identity and contact (a `name LIKE
+// ?`-style filter, mirroring SearchUsers/SearchWorkforce elsewhere) — added so
+// callers (e.g. the blacklist add screen) can type-ahead search existing
+// outsiders instead of only filtering by tag.
+func GetAllOtherUsers(tag string, search string, page int, limit int) (map[string]interface{}, error) {
 	var otherUsers []userModel.OtherUsers
 	var count int64
 	offset := page * limit
@@ -190,6 +182,10 @@ func GetAllOtherUsers(tag string, page int, limit int) (map[string]interface{}, 
 	query := db.Model(&userModel.OtherUsers{})
 	if tag != "" {
 		query = query.Where("tag = ?", tag)
+	}
+	if search != "" {
+		like := "%" + misc.EscapeLikeWildcards(search) + "%"
+		query = query.Where("name LIKE ? ESCAPE '\\\\' OR identity LIKE ? ESCAPE '\\\\' OR contact LIKE ? ESCAPE '\\\\'", like, like, like)
 	}
 	// Count on its own query, before Limit/Offset are applied — chaining
 	// Count() after Find() with Limit/Offset already applied is a known GORM
@@ -275,6 +271,27 @@ func AdminGetAllAuditLogs(page, limit int, action string) ([]userModel.Audit, in
 		return nil, 0, exception.HandleDBError(err)
 	}
 	return audits, total, nil
+}
+
+// AdminCountAuditFailures returns the real, system-wide count of failed/
+// locked/refused audit entries matching the same action filter
+// AdminGetAllAuditLogs uses (empty action = all). A17c: the Audit Logs
+// screen's "Failures" stat card used to count only the current page of
+// loaded rows instead of this - a real total across every page. The
+// "failed|locked|refused" match must stay in sync with the frontend's own
+// isAuditFailure (frontend/src/features/admin/auditLabels.ts).
+func AdminCountAuditFailures(action string) (int64, error) {
+	db := database.GetDB()
+	query := realActivity(db.Model(&userModel.Audit{}))
+	if action != "" {
+		query = query.Where("action = ?", action)
+	}
+	query = query.Where("action REGEXP ?", "failed|locked|refused")
+	var count int64
+	if err := query.Count(&count).Error; err != nil {
+		return 0, exception.HandleDBError(err)
+	}
+	return count, nil
 }
 
 type Analytics struct {

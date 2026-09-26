@@ -41,7 +41,16 @@ func ConnectDB() {
 		os.Getenv("DB_NAME"))
 
 	// Connect to the database
-	db, err := gorm.Open(mysql.Open(con), &gorm.Config{})
+	// G8b: CreateBatchSize makes GORM split a `Create(&slice)` call into
+	// several INSERTs of at most this many rows each, instead of one INSERT
+	// holding every row's values. Unset (the default before this), a single
+	// bulk insert past ~7,280 rows (e.g. broadcasting a notification to
+	// "Everyone" once the organisation grows past that many active people)
+	// hit MySQL's own hard ceiling on how many bound values one statement
+	// can hold - not a missing batching step exactly, but the practical
+	// effect was the same, and this fixes it everywhere in the app a bulk
+	// create like that happens, not just broadcasts.
+	db, err := gorm.Open(mysql.Open(con), &gorm.Config{CreateBatchSize: 1000})
 	if err != nil {
 		panic("failed to connect database")
 	}
@@ -52,13 +61,20 @@ func ConnectDB() {
 // connect redis
 func ConnectRedis() {
 
-	// Create the Redis client
+	// G7b: session tokens are used as the literal Redis key, so an
+	// unauthenticated Redis connection meant anyone who could reach the
+	// Redis port could read every live session. REDIS_USER/REDIS_PASSWORD
+	// were already present in .env.example but never actually wired up -
+	// this makes them real. Left blank (as in a fresh local dev setup with
+	// no password set on the Redis server itself), this is a no-op, exactly
+	// as before.
 	client := redis.NewClient(&redis.Options{
 		Addr:         os.Getenv("REDIS_ADDR"),
+		Username:     os.Getenv("REDIS_USER"),
+		Password:     os.Getenv("REDIS_PASSWORD"),
 		DialTimeout:  time.Second * 30,
 		ReadTimeout:  time.Second * 30,
 		WriteTimeout: time.Second * 30,
-		// No Password or TLSConfig needed
 	})
 
 	// Ping the Redis server to test the connection

@@ -11,14 +11,11 @@ import (
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	operationsModel "github.com/ksf-service/pkg/operations/model"
 	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
-	unitModel "github.com/ksf-service/pkg/units/model"
-	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
-	"github.com/ksf-service/utils/safego"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -27,12 +24,15 @@ import (
 // all — the route itself only required generic authentication, so any
 // authenticated user (regardless of role) could previously reach
 // resolveRecipientUserIds' "everyone" or "every admin/gideon" paths. A Team
-// Lead gets the same broadcast privilege a permanent Unit Head has, scoped
-// down to their own team the same way (see validateUnitHeadBroadcastScope).
+// Lead gets the same broadcast privilege a permanent Unit Head used to have.
+//
+// C2c: the explicit Unit Head branch was removed here — Team Lead was
+// already built as its deliberate, independent equivalent (this exact
+// pairing is what the original comment above described), so removing it
+// changes nothing for anyone who only ever had it through Team Lead standing.
 func CanCreateBroadcast(user userModel.Users) bool {
 	if userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) ||
-		userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) ||
-		userUsecase.CallerHasRole(user, userModel.ROLE_UNIT_HEAD) {
+		userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) {
 		return true
 	}
 	isLead, err := specialRolesUsecase.IsCurrentlyATeamLead(user.ID)
@@ -85,9 +85,6 @@ func IsFieldResponseRole(user userModel.Users) bool {
 // just adding them to CanCreateBroadcast, which would hand them the same
 // unrestricted arbitrary-targeting privilege Admin/Gideon/Unit Head have.
 func ValidateFieldAlert(item model.Broadcast) error {
-	if item.UnitId != 0 {
-		return fmt.Errorf("field roles cannot target a specific unit")
-	}
 	if len(item.Targets) == 0 {
 		if item.Type != "emergency" {
 			return fmt.Errorf("field roles can only broadcast an emergency-type alert to everyone")
@@ -95,8 +92,8 @@ func ValidateFieldAlert(item model.Broadcast) error {
 		return nil
 	}
 	for _, t := range item.Targets {
-		if t.UserId != nil || t.UnitId != nil {
-			return fmt.Errorf("field roles can only notify by role, not a specific user or unit")
+		if t.UserId != nil {
+			return fmt.Errorf("field roles can only notify by role, not a specific user")
 		}
 		if t.RoleName == nil || !fieldAlertNotifyRoles[*t.RoleName] {
 			return fmt.Errorf("field roles can only notify quick_response, gideon, admin, or monitoring_evaluation")
@@ -109,9 +106,8 @@ func ValidateFieldAlert(item model.Broadcast) error {
 // scoping — only Admin broadcasts across everyone by design. Gideon used to
 // be unconditionally unrestricted too, but a Gideon is assigned to one
 // operation at a time and should only be able to reach that operation's own
-// personnel (see validateGideonBroadcastScope); a plain Unit Head or Team
-// Lead must have their targets scoped the same way (see
-// validateUnitHeadBroadcastScope).
+// personnel (see validateGideonBroadcastScope); a plain Team Lead must have
+// their targets scoped the same way (see validateTeamBroadcastScope).
 func isBroadcastUnrestricted(user userModel.Users) bool {
 	for _, r := range user.Roles {
 		if r.Role != nil && r.Role.Name == userModel.ROLE_ADMIN {
@@ -155,14 +151,9 @@ func validateGideonBroadcastScope(item model.Broadcast, user userModel.Users) er
 			return fmt.Errorf("you cannot broadcast to a whole operation by id — target its personnel instead")
 		}
 	}
-	hasUnitTarget := item.UnitId != 0
 	hasUserTarget := false
 	onlyRoleTargets := len(item.Targets) > 0
 	for _, t := range item.Targets {
-		if t.UnitId != nil {
-			hasUnitTarget = true
-			onlyRoleTargets = false
-		}
 		if t.UserId != nil {
 			hasUserTarget = true
 			onlyRoleTargets = false
@@ -171,10 +162,7 @@ func validateGideonBroadcastScope(item model.Broadcast, user userModel.Users) er
 	if onlyRoleTargets {
 		return nil
 	}
-	if hasUnitTarget {
-		return fmt.Errorf("you can only broadcast to specific personnel on the operation you command, not by unit")
-	}
-	if item.UnitId == 0 && len(item.Targets) == 0 {
+	if len(item.Targets) == 0 {
 		return fmt.Errorf("you can only broadcast to personnel on the operation you command, not the whole organization")
 	}
 	if !hasUserTarget {
@@ -204,39 +192,36 @@ func validateGideonBroadcastScope(item model.Broadcast, user userModel.Users) er
 // ValidateUserComposedBroadcast applies to broadcasts a PERSON composes
 // through the API. A Gideon (operation-only) may address only individual
 // people on their operation's roster: a whole-role target reaches everyone
-// holding that role organisation-wide, and "unit heads only" carries no
-// recipients on its own (it only works inside a unit target), so it used to
-// report success while reaching nobody. System-generated alerts call
+// holding that role organisation-wide. System-generated alerts call
 // BroadCastMessage directly and are not affected.
+//
+// C2c: TeamLeadsOnly is deliberately NOT restricted here: an operation-scoped
+// Gideon reaching every currently active team lead org-wide (a command-tier
+// notice, not a personnel roster) is intentional, working behavior for this
+// target - not the same "operation-only" boundary that applies to addressing
+// an arbitrary role. The old UnitHeadsOnly restriction (and the Unit Head
+// exemption above it) were removed along with the rest of the retired units
+// system.
 func ValidateUserComposedBroadcast(item model.Broadcast, user userModel.Users) error {
-	if !userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) ||
-		isBroadcastUnrestricted(user) ||
-		userUsecase.CallerHasRole(user, userModel.ROLE_UNIT_HEAD) {
+	if !userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) || isBroadcastUnrestricted(user) {
 		return nil
 	}
 	for _, t := range item.Targets {
 		if t.RoleName != nil && *t.RoleName != "" {
 			return fmt.Errorf("you can only broadcast to people on the operation you command, not to a whole role")
 		}
-		if t.UnitHeadsOnly {
-			return fmt.Errorf("you can only broadcast to people on the operation you command, not to unit heads")
-		}
 	}
 	return nil
 }
 
-// validateUnitHeadBroadcastScope ensures a plain Unit Head, or a Team Lead,
-// can only target units/teams they actually head/lead with a broadcast —
-// the two are independent (a caller only needs one). Every target shape
-// resolveRecipientUserIds understands must be checked here — UnitId=0 with no
-// Targets is the legacy "broadcast to everyone" case, and Targets[].UserId /
-// Targets[].RoleName are just as capable of reaching users outside the
-// caller's scope as Targets[].UnitId is, so all of them need checking, not
-// just the one that happened to be checked originally. There's no
-// operation-scoped equivalent of UnitId targeting, so a Team Lead reaches
-// their team via one Targets[].UserId entry per member, same mechanism a
-// Unit Head uses for a single member outside a whole-unit broadcast.
-func validateUnitHeadBroadcastScope(item model.Broadcast, user userModel.Users) error {
+// validateTeamBroadcastScope ensures a plain Team Lead can only target their
+// own team with a broadcast. Every target shape resolveRecipientUserIds
+// understands must be checked here — no Targets at all is the "broadcast to
+// everyone" case, and Targets[].UserId / Targets[].RoleName are just as
+// capable of reaching users outside the caller's scope, so all of them need
+// checking. A Team Lead reaches their team via one Targets[].UserId entry
+// per member.
+func validateTeamBroadcastScope(item model.Broadcast, user userModel.Users) error {
 	if isBroadcastUnrestricted(user) {
 		return nil
 	}
@@ -247,59 +232,39 @@ func validateUnitHeadBroadcastScope(item model.Broadcast, user userModel.Users) 
 			return fmt.Errorf("you cannot broadcast to a whole operation by id")
 		}
 	}
-	if item.UnitId == 0 && len(item.Targets) == 0 {
-		return fmt.Errorf("you can only broadcast to a unit you head or a team you lead")
-	}
-	checkUnit := func(unitId uint) error {
-		headed, err := unitsUsecase.IsUnitHeadOf(user.ID, unitId)
-		if err != nil {
-			return err
-		}
-		if !headed {
-			return fmt.Errorf("you can only broadcast to a unit you head")
-		}
-		return nil
-	}
-	if item.UnitId != 0 {
-		if err := checkUnit(item.UnitId); err != nil {
-			return err
-		}
+	if len(item.Targets) == 0 {
+		return fmt.Errorf("you can only broadcast to a team you lead")
 	}
 	for _, t := range item.Targets {
-		if t.UnitId != nil {
-			if err := checkUnit(*t.UnitId); err != nil {
-				return err
-			}
-		}
 		if t.UserId != nil {
-			inScope, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(user.ID, *t.UserId)
+			isLed, err := specialRolesUsecase.IsUserMemberOfGroupsLedBy(user.ID, *t.UserId)
 			if err != nil {
 				return err
 			}
-			if !inScope {
-				isLed, err := specialRolesUsecase.IsUserMemberOfGroupsLedBy(user.ID, *t.UserId)
-				if err != nil {
-					return err
-				}
-				if !isLed {
-					return fmt.Errorf("you can only broadcast to members of a unit you head or a team you lead")
-				}
+			if !isLed {
+				return fmt.Errorf("you can only broadcast to members of a team you lead")
 			}
 		}
 		if t.RoleName != nil && *t.RoleName != "" {
 			// Role-based targeting matches every holder of that role across
-			// the whole system, regardless of unit/team — there's no scoped
-			// version of "everyone with role X" for a plain Unit Head or
-			// Team Lead to use.
-			return fmt.Errorf("you cannot broadcast to a role — only to units/teams you lead or their members")
+			// the whole system, regardless of team — there's no scoped
+			// version of "everyone with role X" for a plain Team Lead to use.
+			return fmt.Errorf("you cannot broadcast to a role — only to a team you lead or its members")
+		}
+		if t.TeamLeadsOnly {
+			// Same reasoning as RoleName above: "every team lead org-wide" is
+			// a command-tier action, not something scoped to the caller's own
+			// team — a plain Team Lead never gets this, only an unrestricted
+			// broadcaster (Admin) or Gideon.
+			return fmt.Errorf("you cannot broadcast to every team lead — only to a team you lead or its members")
 		}
 	}
 	return nil
 }
 
-// resolveRecipientUserIds figures out which users should be notified of a broadcast:
-// everyone (legacy UnitId=0 with no targets), a legacy single unit, or any combination
-// of explicit unit/user/unit-heads-only targets.
+// resolveRecipientUserIds figures out which users should be notified of a
+// broadcast: everyone (no Targets at all), or any combination of explicit
+// user/role/operation/team-leads-only targets.
 func resolveRecipientUserIds(item model.Broadcast) []uint {
 	return onlyActiveUserIds(resolveAllRecipientUserIds(item))
 }
@@ -325,34 +290,21 @@ func resolveAllRecipientUserIds(item model.Broadcast) []uint {
 	db := database.GetDB()
 	userIdSet := map[uint]bool{}
 
-	if item.UnitId == 0 && len(item.Targets) == 0 {
+	if len(item.Targets) == 0 {
 		var ids []uint
 		db.Model(&userModel.Users{}).Pluck("id", &ids)
 		return ids
-	}
-
-	if item.UnitId != 0 {
-		var ids []uint
-		db.Model(&unitModel.UserUnits{}).Where("unit_id = ?", item.UnitId).Pluck("user_id", &ids)
-		for _, id := range ids {
-			userIdSet[id] = true
-		}
 	}
 
 	for _, t := range item.Targets {
 		if t.UserId != nil {
 			userIdSet[*t.UserId] = true
 		}
-		if t.UnitId != nil {
-			var ids []uint
-			q := db.Model(&unitModel.UserUnits{}).Where("unit_id = ?", *t.UnitId)
-			if t.UnitHeadsOnly {
-				q = q.Where("user_id IN (?)", db.Model(&userModel.UserRoles{}).
-					Select("user_id").
-					Joins("JOIN roles ON roles.id = user_roles.role_id").
-					Where("roles.name = ?", userModel.ROLE_UNIT_HEAD))
+		if t.TeamLeadsOnly {
+			ids, err := specialRolesUsecase.GetAllCurrentTeamLeadUserIds()
+			if err != nil {
+				log.Println("resolveAllRecipientUserIds: team-leads-only lookup failed:", err)
 			}
-			q.Pluck("user_id", &ids)
 			for _, id := range ids {
 				userIdSet[id] = true
 			}
@@ -412,13 +364,11 @@ func NewBroadcastFromRequest(in model.Broadcast) model.Broadcast {
 		Title:   in.Title,
 		Type:    in.Type,
 		Message: in.Message,
-		UnitId:  in.UnitId,
 	}
 	for _, t := range in.Targets {
 		out.Targets = append(out.Targets, model.BroadcastTarget{
-			UnitId:        t.UnitId,
 			UserId:        t.UserId,
-			UnitHeadsOnly: t.UnitHeadsOnly,
+			TeamLeadsOnly: t.TeamLeadsOnly,
 			RoleName:      t.RoleName,
 			OperationId:   t.OperationId,
 		})
@@ -430,13 +380,12 @@ func NewBroadcastFromRequest(in model.Broadcast) model.Broadcast {
 func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadcast, error) {
 	item.Creator = &user
 	item.CreatorId = user.ID
-	db := database.GetDB()
 
 	// An alert sounded from the ground (a field officer's emergency or "notify
 	// command", or a Gideon's own emergency) is not a normal broadcast: it has its
 	// own recipients (the sender's team, its lead, the operation's Gideon and the
-	// command roles) and skips the unit-head scope check, which no field person
-	// can ever pass. See field_alert.go.
+	// command roles) and skips the team scope check, which no field person can
+	// ever pass. See field_alert.go.
 	if recipients, isAlert, err := fieldAlertRecipientIds(item, user); isAlert {
 		if err != nil {
 			return model.Broadcast{}, err
@@ -447,23 +396,11 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 		return deliverBroadcast(alertWithRecipients(item, recipients), user, "sounded an alert: "+item.Title)
 	}
 
-	//check that the unit id parsed exists
-	if item.UnitId != 0 {
-		unit := unitModel.Units{ID: item.UnitId}
-		err := db.Find(&unit)
-		if err.Error != nil {
-			return model.Broadcast{}, exception.HandleDBError(err.Error)
-		}
-		if err.RowsAffected == 0 {
-			return model.Broadcast{}, fmt.Errorf("invalid unit found")
-		}
-	}
-
 	if userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) && !userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) {
 		if err := validateGideonBroadcastScope(item, user); err != nil {
 			return model.Broadcast{}, err
 		}
-	} else if err := validateUnitHeadBroadcastScope(item, user); err != nil {
+	} else if err := validateTeamBroadcastScope(item, user); err != nil {
 		return model.Broadcast{}, err
 	}
 	if !CanCreateBroadcast(user) {
@@ -481,7 +418,7 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 				return model.Broadcast{}, err
 			}
 		default:
-			return model.Broadcast{}, fmt.Errorf("only admin, gideon, unit head, a field-response role, or monitoring/evaluation (notify only) can send broadcasts")
+			return model.Broadcast{}, fmt.Errorf("only admin, gideon, team lead, a field-response role, or monitoring/evaluation (notify only) can send broadcasts")
 		}
 	}
 	return deliverBroadcast(item, user, "admin created a broadcast message: "+item.Title)
@@ -492,17 +429,25 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 // the activity log says about it.
 func deliverBroadcast(item model.Broadcast, user userModel.Users, auditText string) (model.Broadcast, error) {
 	db := database.GetDB()
-	// audio upload used to spawn its goroutine here and let it write
-	// item.Message/db.Save(&item) directly on this shared struct — the same
-	// variable the code below keeps mutating (item.Targets = nil, another
-	// db.Save, item.Targets = targets again) with no synchronization. Two
-	// goroutines racing on the same struct's fields. Deferred to after
-	// item.ID exists (below) and rewritten to only ever touch its own local
-	// copy, mirroring the fix already applied to AttachMediaToIncident.
-	var pendingAudio string
-	if item.Type == "audio" {
-		pendingAudio = item.Message
-		item.Message = ""
+	// A7c: audio upload used to happen in a background goroutine, only ever
+	// logged on failure - the caller always got back "broadcast sent" even
+	// when the audio never made it to S3, leaving a broadcast with an empty
+	// voice message and nobody ever told. Uploading here, before the save,
+	// means a failure is a real error the sender sees immediately instead of
+	// a silent gap.
+	if item.Type == "audio" && item.Message != "" {
+		data, contentType, err := misc.ParseBase64Image(item.Message)
+		if err != nil {
+			return model.Broadcast{}, fmt.Errorf("could not read the audio recording: %w", err)
+		}
+		link, err := misc.UploadItemToS3(data, contentType, map[string]string{
+			"path_prefix": "audios/",
+			"extension":   ".mp3",
+		})
+		if err != nil {
+			return model.Broadcast{}, fmt.Errorf("audio could not be attached: %w", err)
+		}
+		item.Message = link
 	}
 
 	// Preserve targets separately — GORM would otherwise try to save them before item.ID exists
@@ -557,39 +502,6 @@ func deliverBroadcast(item model.Broadcast, user userModel.Users, auditText stri
 	// doesn't need but Expo's build step does).
 	if item.Type == "emergency" {
 		notificationsUsecase.SendExpoPush(recipientIds, item.Title, item.Message, map[string]string{"type": "broadcast", "broadcast_id": fmt.Sprint(item.ID)})
-	}
-
-	if pendingAudio != "" {
-		broadcastID := item.ID
-		go func() {
-			defer safego.Recover("usecase.BroadCastMessage")
-
-			log.Println("=============== uploading to s3 audio in go routine ===========")
-			data, contentType, err := misc.ParseBase64Image(pendingAudio)
-			if err != nil {
-				log.Println("Error parsing base64:", err)
-				return
-			}
-			link, err := misc.UploadItemToS3(data, contentType, map[string]string{
-				"path_prefix": "audios/",
-				"extension":   ".mp3",
-			})
-			if err != nil {
-				log.Println("Error uploading audio to S3:", err)
-				return
-			}
-			log.Println("audio uploaded successfully:", link)
-
-			var dbItem model.Broadcast
-			if err := db.First(&dbItem, broadcastID).Error; err != nil {
-				log.Println("Error loading broadcast before saving audio link:", err)
-				return
-			}
-			dbItem.Message = link
-			if err := db.Save(&dbItem).Error; err != nil {
-				log.Println("Error saving broadcast audio link:", err)
-			}
-		}()
 	}
 
 	return item, nil
@@ -694,35 +606,37 @@ func nameOnlySenders(list []model.Broadcast) {
 	}
 }
 
+// C2c: this used to also compute unit_ids from user.Units and match
+// unit_id-based targets/legacy unit broadcasts, plus an isUnitHead-gated
+// unit_heads_only branch - all removed along with the rest of the retired
+// units system. One real behavior change on old data: a historical broadcast
+// that was targeted at a specific unit (the legacy UnitId field, now unused)
+// is no longer unit-scoped on read, so it surfaces the same as any other
+// broadcast with no explicit Targets rows - the units table that used to
+// scope it no longer has any code path reading it.
 func GetBroadcast(user userModel.Users) ([]model.Broadcast, error) {
-	//first get all the broadcast
 	db := database.GetDB()
 	var BroadCasts []model.Broadcast
-	var unit_ids []interface{}
-	//get the unit ids
-	log.Println("========== no of unit ids ===========", len(user.Units))
-	for _, items := range user.Units {
-		unit_ids = append(unit_ids, items.UnitID)
-	}
-	log.Println("------ unit ids for the user ----------", unit_ids)
 
-	isUnitHead := false
 	var roleNames []string
 	for _, ur := range user.Roles {
 		if ur.Role == nil {
 			continue
 		}
 		roleNames = append(roleNames, string(ur.Role.Name))
-		if ur.Role.Name == userModel.ROLE_UNIT_HEAD {
-			isUnitHead = true
-		}
+	}
+	isTeamLead, err := specialRolesUsecase.IsCurrentlyATeamLead(user.ID)
+	if err != nil {
+		log.Println("GetBroadcast: could not check team-lead status:", err)
 	}
 
 	targetQuery := db.Model(&model.BroadcastTarget{}).
 		Select("broadcast_id").
-		Where("user_id = ? OR unit_id IN ?", user.ID, unit_ids)
-	if isUnitHead {
-		targetQuery = targetQuery.Or("unit_heads_only = ? AND unit_id IN ?", true, unit_ids)
+		Where("user_id = ?", user.ID)
+	if isTeamLead {
+		// A Team Lead isn't scoped to any single unit or operation, so this
+		// reaches every currently active team lead org-wide.
+		targetQuery = targetQuery.Or("team_leads_only = ?", true)
 	}
 	if len(roleNames) > 0 {
 		targetQuery = targetQuery.Or("role_name IN ?", roleNames)
@@ -734,19 +648,14 @@ func GetBroadcast(user userModel.Users) ([]model.Broadcast, error) {
 		targetQuery = targetQuery.Or("operation_id IN ?", opIds)
 	}
 
-	// A broadcast with no explicit Targets rows falls back to the legacy
-	// UnitId-based rule: UnitId=0 means everyone, UnitId=N means that unit.
-	// A broadcast WITH explicit Targets must match one of those targets —
-	// UnitId defaults to 0 whenever a broadcast is scoped purely by role/user
-	// Targets, so treating "unit_id = 0" as "everyone" regardless of Targets
-	// would leak every role-scoped broadcast to the entire system.
+	// A broadcast with no explicit Targets rows at all reaches everyone.
 	noTargetsQuery := db.Model(&model.Broadcast{}).
 		Select("broadcasts.id").
 		Joins("LEFT JOIN broadcast_targets ON broadcast_targets.broadcast_id = broadcasts.id").
 		Where("broadcast_targets.id IS NULL")
 
-	err := db.Preload(clause.Associations).
-		Where(db.Where("unit_id = 0 OR unit_id IN ?", unit_ids).Where("id IN (?)", noTargetsQuery)).
+	err = db.Preload(clause.Associations).
+		Where("id IN (?)", noTargetsQuery).
 		Or("id IN (?)", targetQuery).
 		Find(&BroadCasts).Error
 	if err != nil {

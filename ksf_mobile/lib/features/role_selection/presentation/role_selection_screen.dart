@@ -11,7 +11,6 @@ const _roleIcons = <String, IconData>{
   'gideon': Icons.military_tech_outlined,
   'admin': Icons.admin_panel_settings_outlined,
   'unit_head': Icons.groups_outlined,
-  'team_member': Icons.badge_outlined,
   'monitoring_evaluation': Icons.insights_outlined,
   'surveillance': Icons.visibility_outlined,
   'traffic_unit': Icons.traffic_outlined,

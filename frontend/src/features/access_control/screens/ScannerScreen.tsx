@@ -98,10 +98,10 @@ const ScannerScreen = () => {
         ) : results.length === 0 ? (
           <View style={styles.placeholderBox}>
             <Ionicons name="alert-circle-outline" size={60} color={theme.colors.textSecondary} />
-            <Text style={styles.placeholderText}>NO VIP MATCHES "{search.toUpperCase()}"</Text>
+            <Text style={styles.placeholderText}>NO VIP MATCHES &quot;{search.toUpperCase()}&quot;</Text>
           </View>
         ) : (
-          <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>
+          <ScrollView contentContainerStyle={{ paddingBottom: 20 }} keyboardShouldPersistTaps="handled">
             {results.map((member) => (
               <View key={member.id} style={styles.resultCard}>
                 <View style={styles.resultTop}>

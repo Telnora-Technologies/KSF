@@ -11,6 +11,9 @@ func Router(router *mux.Router) {
 	//add auth middleware
 	baseRoute.Use(req.AuthMiddleware)
 	baseRoute.HandleFunc("", CreateIncident).Methods("POST")
+	// Upload one captured photo/video/audio file up front, so its real URL
+	// can be included when the report itself is filed right after.
+	baseRoute.HandleFunc("/media", UploadIncidentMedia).Methods("POST")
 	baseRoute.HandleFunc("", GetUserIncidents).Methods("GET")
 	// "what am I leading right now" dashboard — every operation+role group
 	// the caller is currently the team lead of, with membership and
@@ -22,8 +25,9 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/my-operations", GetMyActiveOperations).Methods("GET")
 	// fetch incidents by creator user id
 	baseRoute.HandleFunc("/{user_id:[0-9]+}", GetIncidentsByUserID).Methods("GET")
-	// fetch incidents by unit id
-	baseRoute.HandleFunc("/unit/{unit_id:[0-9]+}", GetIncidentsByUnitID).Methods("GET")
+	// fetch incidents filed by anyone the caller currently leads - no id,
+	// always "my own team"
+	baseRoute.HandleFunc("/my-team", GetIncidentsByTeamLead).Methods("GET")
 	baseRoute.HandleFunc("/status/{incident_id:[0-9]+}", UpdateIncidentStatus).Methods("PUT")
 	baseRoute.HandleFunc("/details/{incident_id:[0-9]+}", UpdateIncidentDetails).Methods("PUT")
 	// escalate incident to admin
@@ -49,6 +53,7 @@ func Router(router *mux.Router) {
 	qrfRoute.HandleFunc("/incidents/queue/{role}", GetRoleEscalationQueue).Methods("GET")
 	qrfRoute.HandleFunc("/incidents/closed-today", GetClosedTodayIncidents).Methods("GET")
 	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/accept", AcceptIncident).Methods("POST")
+	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/release", ReleaseIncident).Methods("POST")
 	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/enroute", MarkEnRoute).Methods("POST")
 	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/onscene", MarkOnScene).Methods("POST")
 	qrfRoute.HandleFunc("/incident/{incident_id:[0-9]+}/close", CloseIncident).Methods("POST")

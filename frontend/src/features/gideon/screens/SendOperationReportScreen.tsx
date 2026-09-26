@@ -83,7 +83,7 @@ const SendOperationReportScreen = () => {
         ) : operations.length === 0 ? (
           <Text style={styles.emptyText}>No operations assigned to you yet.</Text>
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.opScroll}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.opScroll} keyboardShouldPersistTaps="handled">
             {operations.map((op) => (
               <TouchableOpacity
                 key={op.id}

@@ -13,13 +13,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { useReportIncidentMutation, useCreateBroadcastMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
+import { useReportIncidentMutation, useCreateBroadcastMutation, useUploadIncidentMediaMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
 import { reportAlreadyExplained } from '../../../utils/operationChoice';
 import { alertFailureText, createReportFlow, type FlowOutcome } from '../../../utils/reportFlow';
 import { router } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system';
 
 const IncidentTypeCard = ({ 
   type, 
@@ -99,6 +100,23 @@ const TagIncidentScreen = () => {
 
   const [reportIncident, { isLoading: isSubmitting }] = useReportIncidentMutation();
   const [createBroadcast] = useCreateBroadcastMutation();
+  const [uploadIncidentMedia] = useUploadIncidentMediaMutation();
+
+  // G3: this used to join the phone's own local, temporary file paths
+  // straight into media_urls as if they were already real links - they
+  // worked nowhere outside this one device. Uploads each captured file to
+  // real storage first and submits the real URLs instead.
+  const uploadMediaFiles = async (uris: string[]): Promise<string[]> => {
+      const urls: string[] = [];
+      for (const uri of uris) {
+          const isVideo = /\.(mp4|mov|m4v)$/i.test(uri);
+          const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+          const mediaDataUri = isVideo ? `data:video/mp4;base64,${base64}` : `data:image/jpeg;base64,${base64}`;
+          const result = await uploadIncidentMedia({ media: mediaDataUri }).unwrap();
+          urls.push(result.url);
+      }
+      return urls;
+  };
 
   const incidentTypes = [
     {
@@ -188,6 +206,7 @@ const TagIncidentScreen = () => {
       const levelInfo = escalationLevels.find(l => l.id === escalationLevel);
 
       try {
+          const uploadedMediaUrls = mediaFiles.length > 0 ? await uploadMediaFiles(mediaFiles) : [];
           const outcome = await flow.submit(async () => {
               await reportIncident({
                   payload: {
@@ -200,7 +219,7 @@ const TagIncidentScreen = () => {
                           address: location,
                           region: 'External Observation',
                       },
-                      media_urls: mediaFiles.join(','),
+                      media_urls: uploadedMediaUrls.join(','),
                       notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`,
                   },
               }).unwrap();
@@ -233,7 +252,7 @@ const TagIncidentScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>

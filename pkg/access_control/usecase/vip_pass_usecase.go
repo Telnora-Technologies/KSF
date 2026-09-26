@@ -2,7 +2,6 @@ package usecase
 
 import (
 	"fmt"
-	"log"
 	"strings"
 	"time"
 
@@ -13,7 +12,6 @@ import (
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
-	"github.com/ksf-service/utils/safego"
 )
 
 // CreateVIPPass creates a new VIP pass
@@ -33,7 +31,26 @@ func CreateVIPPass(req acModel.VIPPassRequest, issuer userModel.Users) (acModel.
 
 	db := database.GetDB()
 
-	// Create VIP pass with photo (will upload to S3 in goroutine)
+	// A7c: the photo used to upload in a background goroutine, only ever
+	// logged on failure - the caller always got back "created" even when the
+	// photo never made it to S3 (and the pass briefly held the raw,
+	// un-uploaded data in the meantime). Uploading here, before the save,
+	// means a failure is a real error the caller sees immediately.
+	photo := req.Photo
+	if photo != "" {
+		data, contentType, err := misc.ParseBase64Image(photo)
+		if err != nil {
+			return acModel.VIPPass{}, fmt.Errorf("could not read the photo: %w", err)
+		}
+		link, err := misc.UploadItemToS3(data, contentType, map[string]string{
+			"path_prefix": "vip_passes/",
+		})
+		if err != nil {
+			return acModel.VIPPass{}, fmt.Errorf("photo could not be attached: %w", err)
+		}
+		photo = link
+	}
+
 	vipPass := acModel.VIPPass{
 		Prefix:                       req.Prefix,
 		FirstName:                    req.FirstName,
@@ -65,8 +82,8 @@ func CreateVIPPass(req acModel.VIPPassRequest, issuer userModel.Users) (acModel.
 		Motorcade:                    req.Motorcade,
 		NumberOfCarsInMotorcade:      req.NumberOfCarsInMotorcade,
 		PlateNumberOfPriorityCar:     req.PlateNumberOfPriorityCar,
-		AccessLevel:                  "VIP",     // Always VIP
-		Photo:                        req.Photo, // Store base64 temporarily
+		AccessLevel:                  "VIP", // Always VIP
+		Photo:                        photo,
 		Status:                       "active",
 		ExpiresAt:                    req.ExpiresAt,
 		IssuedById:                   issuer.ID,
@@ -84,40 +101,6 @@ func CreateVIPPass(req acModel.VIPPassRequest, issuer userModel.Users) (acModel.
 	if err := db.Save(&vipPass).Error; err != nil {
 		return acModel.VIPPass{}, exception.HandleDBError(err)
 	}
-
-	// Upload photo to S3 in goroutine. Closes over just the ID, not the
-	// shared vipPass struct — the caller re-reads vipPass via First() a few
-	// lines below, concurrently with whatever this goroutine does to the
-	// same variable, which is a real data race under -race.
-	photo := req.Photo
-	vipPassID := vipPass.ID
-	go func() {
-		defer safego.Recover("usecase.CreateVIPPass")
-
-		data, contentType, err := misc.ParseBase64Image(photo)
-		if err != nil {
-			log.Println("Error parsing base64 image for VIP pass:", err)
-			return
-		}
-		link, err := misc.UploadItemToS3(data, contentType, map[string]string{
-			"path_prefix": "vip_passes/",
-		})
-		if err != nil {
-			log.Println("Error uploading VIP pass image to S3:", err)
-			return
-		}
-		log.Println("VIP pass image uploaded successfully:", link)
-
-		var dbPass acModel.VIPPass
-		if err := db.First(&dbPass, vipPassID).Error; err != nil {
-			log.Println("Error loading VIP pass before saving photo:", err)
-			return
-		}
-		dbPass.Photo = link
-		if err := db.Save(&dbPass).Error; err != nil {
-			log.Println("Error saving VIP pass photo URL:", err)
-		}
-	}()
 
 	// Load relationships
 	if err := db.Preload("IssuedBy").First(&vipPass, vipPass.ID).Error; err != nil {
@@ -231,40 +214,20 @@ func UpdateVIPPass(id uint, req acModel.VIPPassRequest, updater userModel.Users)
 	vipPass.Notes = req.Notes
 	vipPass.AllowedAreas = req.AllowedAreas
 
-	// Update photo if provided. Closes over just the ID, not the shared
-	// vipPass struct — the caller does its own db.Save(&vipPass) a few
-	// lines below, concurrently with whatever this goroutine does to the
-	// same variable, which is a real data race under -race.
+	// A7c: same fix as CreateVIPPass above - upload synchronously, before
+	// the save, so a failure is a real error instead of a silent gap.
 	if req.Photo != "" && req.Photo != vipPass.Photo {
-		vipPass.Photo = req.Photo
-		photo := req.Photo
-		vipPassID := vipPass.ID
-		go func() {
-			defer safego.Recover("usecase.UpdateVIPPass")
-
-			data, contentType, err := misc.ParseBase64Image(photo)
-			if err != nil {
-				log.Println("Error parsing base64 image for VIP pass update:", err)
-				return
-			}
-			link, err := misc.UploadItemToS3(data, contentType, map[string]string{
-				"path_prefix": "vip_passes/",
-			})
-			if err != nil {
-				log.Println("Error uploading VIP pass image to S3:", err)
-				return
-			}
-
-			var dbPass acModel.VIPPass
-			if err := db.First(&dbPass, vipPassID).Error; err != nil {
-				log.Println("Error loading VIP pass before saving photo:", err)
-				return
-			}
-			dbPass.Photo = link
-			if err := db.Save(&dbPass).Error; err != nil {
-				log.Println("Error saving VIP pass photo URL:", err)
-			}
-		}()
+		data, contentType, err := misc.ParseBase64Image(req.Photo)
+		if err != nil {
+			return acModel.VIPPass{}, fmt.Errorf("could not read the photo: %w", err)
+		}
+		link, err := misc.UploadItemToS3(data, contentType, map[string]string{
+			"path_prefix": "vip_passes/",
+		})
+		if err != nil {
+			return acModel.VIPPass{}, fmt.Errorf("photo could not be attached: %w", err)
+		}
+		vipPass.Photo = link
 	}
 
 	if err := db.Save(&vipPass).Error; err != nil {

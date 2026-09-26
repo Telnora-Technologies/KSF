@@ -54,7 +54,7 @@ const VisitHistoryModal = ({ member, onClose, styles, theme }: { member: VipMemb
           {isLoading ? (
             <ActivityIndicator color={theme.colors.primary} style={{ padding: 24 }} />
           ) : (
-            <ScrollView contentContainerStyle={{ paddingBottom: 12 }}>
+            <ScrollView contentContainerStyle={{ paddingBottom: 12 }} keyboardShouldPersistTaps="handled">
               {(visits ?? []).length === 0 ? (
                 <Text style={styles.modalSubtitle}>No visits recorded yet.</Text>
               ) : (
@@ -104,11 +104,21 @@ const BadgePassScreen = () => {
     </View>
   )
 
-  const { user } = useSelector((state: RootState) => state.auth)
+  const { user, selectedRole } = useSelector((state: RootState) => state.auth)
   // Gideon has read-only VIP access (list, detail, visit history) — every
   // create/edit/delete/flag/check-in/out action below is hidden for them,
   // since the backend rejects those calls for the gideon role outright.
-  const canManageVip = user?.role ? hasFeature(user.role, 'vipManagement') : false
+  //
+  // Checked against selectedRole (the role the person deliberately picked to
+  // act as right now), not user.role — that field is just whichever role
+  // happened to be listed first in the database when the account was set up,
+  // completely unrelated to what a multi-role person (e.g. someone who is
+  // both Gideon and Access Control) has actually chosen to act as. Using it
+  // here meant a person who switched to Access Control could still be wrongly
+  // treated as Gideon on this one screen and have every write control hidden
+  // from them (tracker C18) — every other screen already correctly reads
+  // selectedRole, this was the one place that didn't.
+  const canManageVip = selectedRole ? hasFeature(selectedRole, 'vipManagement') : false
 
   const [vipFirstName, setVipFirstName] = useState('')
   const [vipLastName, setVipLastName] = useState('')
@@ -306,7 +316,7 @@ const BadgePassScreen = () => {
         if (!result.canceled && result.assets[0].base64) {
           onCapture(`data:image/jpeg;base64,${result.assets[0].base64}`)
         }
-      } catch (error) {
+      } catch {
         Alert.alert('Error', 'Failed to capture photo.')
       } finally {
         setLoading(false)
@@ -407,6 +417,7 @@ const BadgePassScreen = () => {
           style={styles.vipList}
           contentContainerStyle={styles.vipListContent}
           refreshControl={undefined}
+          keyboardShouldPersistTaps="handled"
         >
           {filteredMembers.map((member) => (
             <View key={member.id} style={styles.vipCard}>
@@ -567,7 +578,7 @@ const BadgePassScreen = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Flag {flagTarget?.first_name} {flagTarget?.last_name}</Text>
-            <Text style={styles.modalSubtitle}>This just adds a visible warning marker — it won't block check-in.</Text>
+            <Text style={styles.modalSubtitle}>This just adds a visible warning marker — it will not block check-in.</Text>
             <TextInput
               style={styles.modalInput}
               placeholder="Reason (optional)"

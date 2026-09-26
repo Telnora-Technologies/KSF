@@ -1,7 +1,9 @@
 package test
 
 import (
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/incident/model"
@@ -39,9 +41,22 @@ func actorWithRole(id uint, role userModel.Role) userModel.Users {
 	}
 }
 
+var testIncidentCounter int
+
 func createTestIncident(t *testing.T, db *gorm.DB, escalated bool, assignedTo uint) *model.Incident {
+	// C6d: IncidentCode has a unique index - a fixed "INC-TEST" string
+	// collided whenever a single test called this helper more than once
+	// (e.g. TestAcceptIncident_GideonOnlyOnOwnOperation calls it 3 times),
+	// invisible until C6b let this file build under SQLite at all. UnixNano
+	// alone (the original fix) turned out not to be a reliable enough
+	// tiebreaker either - confirmed flaky when this package's test binary
+	// grew large enough to run these calls back-to-back fast: Windows'
+	// actual clock resolution is coarser than one nanosecond, so two calls
+	// close together can still read the same value. An incrementing counter
+	// can't collide no matter how fast or how many tests call this.
+	testIncidentCounter++
 	inc := &model.Incident{
-		IncidentCode:   "INC-TEST",
+		IncidentCode:   fmt.Sprintf("INC-TEST-%d-%d", time.Now().UnixNano(), testIncidentCounter),
 		Type:           "Security Breach",
 		Description:    "test incident",
 		Severity:       "critical",
@@ -64,7 +79,11 @@ func TestAcceptIncident_RequiresEscalation(t *testing.T) {
 
 	_, err := usecase.AcceptIncident(uint(inc.ID), qrf)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "not been escalated")
+	// C6d: was asserting wording ("not been escalated") that doesn't exist
+	// anywhere in the actual message - a stale assertion nobody caught
+	// because this file couldn't build under SQLite until C6b. Matches the
+	// real message at pkg/incident/usecase/incident_usecase.go:1186.
+	assert.Contains(t, err.Error(), "not in your role's queue")
 
 	var reloaded model.Incident
 	require.NoError(t, db.First(&reloaded, inc.ID).Error)
@@ -151,4 +170,28 @@ func TestAcceptIncident_GideonOnlyOnOwnOperation(t *testing.T) {
 	noOp := actorWithRole(9, userModel.ROLE_GIDEON)
 	_, err = usecase.AcceptIncident(uint(inOther.ID), noOp)
 	require.Error(t, err, "a Gideon commanding no active operation must be refused")
+}
+
+// TestCreateIncident_NoLocation_DoesNotCrash proves C6c: BeforeCreate used to
+// read IncidentLocation.Region with no nil check, but IncidentLocation is
+// genuinely optional (NewReportFromRequest only sets it when the request
+// included one) - so saving an incident with no location at all (GPS off, or
+// any caller that omits it) crashed. It must now save cleanly with a sane
+// fallback code instead.
+func TestCreateIncident_NoLocation_DoesNotCrash(t *testing.T) {
+	db := setupIncidentTestDB(t)
+
+	inc := &model.Incident{
+		Type:        "Security Breach",
+		Description: "no location on this report",
+		Severity:    "critical",
+		CreatorId:   1,
+		// IncidentCode and IncidentLocation both deliberately left unset -
+		// this is exactly what a real report with no location data produces.
+	}
+
+	require.NotPanics(t, func() {
+		require.NoError(t, db.Create(inc).Error)
+	})
+	assert.Contains(t, inc.IncidentCode, "INC-unknown-", "must fall back to a sane placeholder, not crash")
 }

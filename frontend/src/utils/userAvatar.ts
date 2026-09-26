@@ -5,6 +5,15 @@ interface User {
   photo?: string;
 }
 
+// G10: this used to build the fallback as `https://i.pravatar.cc/{size}?u=${userId}`
+// - the person's own internal database id, sent as part of a public web
+// address to an outside image service, every single time someone with no
+// real photo appeared anywhere in the app. The fallback is now one fixed,
+// generic placeholder with nothing person-specific in it at all - everyone
+// without a photo gets the same neutral image instead of a "personalized"
+// one that quietly handed their internal id to a third party.
+export const FALLBACK_AVATAR_URL = 'https://i.pravatar.cc/150?u=default-avatar';
+
 /**
  * Gets the avatar URL for a user with fallback
  */
@@ -12,10 +21,7 @@ export const getUserAvatarUrl = (user?: User, size: number = 40): string => {
   if (user?.photo) {
     return user.photo;
   }
-  
-  // Fallback to generated avatar based on user ID
-  const userId = user?.id || 0;
-  return `https://i.pravatar.cc/${size}?u=${userId}`;
+  return FALLBACK_AVATAR_URL;
 };
 
 /**

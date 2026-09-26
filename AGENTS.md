@@ -222,7 +222,6 @@ func NewUserRepository(db *gorm.DB) UserRepository {
 - GIDEON (highest)
 - ADMIN
 - UNIT_HEAD
-- TEAM_MEMBER
 - MONITORING
 - SURVEILLANCE
 - ACCESS_CONTROL

@@ -32,8 +32,6 @@ const roleLabel = (roles: string[]) => {
   if (!roles?.length) return 'Personnel';
   if (roles.includes('gideon')) return 'Gideon';
   if (roles.includes('admin')) return 'Admin';
-  if (roles.includes('unit_head')) return 'Unit Head';
-  if (roles.includes('team_member')) return 'Team Member';
   return roles[0];
 };
 
@@ -163,7 +161,7 @@ export default function VerificationLogsScreen() {
         </View>
       </View>
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 
         {/* Verification panel */}
         <View style={styles.cameraCard}>

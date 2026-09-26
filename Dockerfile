@@ -25,8 +25,10 @@ WORKDIR /ksf
 COPY config ./config
 COPY --from=builder /ksf/ksfgeneral .
 
-# Copy the .env file
-COPY .env /ksf/.env
+# Real secrets (DB password, AWS keys, etc.) are NEVER baked into this image
+# (tracker item R4) - they're supplied at container start time instead, via
+# `docker run --env-file .env ...` (see deploy.sh). This means the built
+# image itself carries no secrets and is safe to store/push anywhere.
 # Copy any migration or static files if needed
 # COPY migrations ./migrations
 

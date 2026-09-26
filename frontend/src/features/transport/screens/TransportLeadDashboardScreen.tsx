@@ -4,7 +4,6 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native'
@@ -16,7 +15,6 @@ import { useNotificationReadStatus } from '../../../../hooks/useNotificationRead
 import {
   useGetBroadcastsQuery,
   useGetTransportAlertsQuery,
-  useGetTransportMessagesQuery,
   useGetTransportProgramsQuery,
   useGetTransportRoutesByProgramQuery,
   useGetTransportShiftsByProgramQuery,
@@ -55,14 +53,15 @@ const formatTimeAgo = (iso?: string) => {
 const TransportLeadDashboardScreen = () => {
   const theme = useAppTheme()
   const styles = createStyles(theme)
-  const { user } = useSelector((state: RootState) => state.auth)
+  const { user, selectedRole } = useSelector((state: RootState) => state.auth)
   const { isRead } = useNotificationReadStatus()
   const [refreshing, setRefreshing] = useState(false)
 
+  // C18b: was user?.role, not selectedRole - same mistake as C18.
   const canAdvanceProgramStatus = useMemo(() => {
-    if (!user?.role) return false
-    return ['transport_lead', 'admin'].includes(user.role)
-  }, [user?.role])
+    if (!selectedRole) return false
+    return ['transport_lead', 'admin'].includes(selectedRole)
+  }, [selectedRole])
 
   const [updateProgramStatus, { isLoading: isUpdatingProgramStatus }] = useUpdateTransportProgramStatusMutation()
   const [advancingProgramId, setAdvancingProgramId] = useState<number | null>(null)

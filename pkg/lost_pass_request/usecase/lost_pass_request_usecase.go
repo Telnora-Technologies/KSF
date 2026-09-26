@@ -44,8 +44,32 @@ func CreateLostPassRequest(payload model.CreateLostPassRequestPayload, creator u
 }
 
 // GetLostPassRequestByID retrieves a lost pass request by ID
-func GetLostPassRequestByID(id uint) (model.LostPassRequest, error) {
-	return repository.GetLostPassRequestByID(id)
+// G7: this had no scoping at all - any of the 10 roles could read any other
+// person's lost-pass request just by walking ids. Same visibility rule
+// GetLostPassRequestList already uses: the requester themselves, or anyone
+// VisibleUserIds says the actor may see (Admin/Gideon unrestricted, a Unit
+// Head's own unit, a Team Lead's own currently-led team).
+func GetLostPassRequestByID(id uint, actor userModel.Users) (model.LostPassRequest, error) {
+	item, err := repository.GetLostPassRequestByID(id)
+	if err != nil {
+		return model.LostPassRequest{}, err
+	}
+	if item.CreatorID == actor.ID {
+		return item, nil
+	}
+	memberIDs, unrestricted, err := userUsecase.VisibleUserIds(actor)
+	if err != nil {
+		return model.LostPassRequest{}, err
+	}
+	if unrestricted {
+		return item, nil
+	}
+	for _, mid := range memberIDs {
+		if mid == item.CreatorID {
+			return item, nil
+		}
+	}
+	return model.LostPassRequest{}, fmt.Errorf("you are not authorized to view this lost-pass request")
 }
 
 // GetLostPassRequestByPassNumber retrieves a lost pass request by pass number

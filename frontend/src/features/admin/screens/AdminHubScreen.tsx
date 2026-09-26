@@ -227,28 +227,39 @@ const AdminHubScreen = () => {
             payload = { title, message: messageData, type: 'audio', targets };
         }
 
-        try {
-            await createBroadcast(payload).unwrap();
-            // In-app notification records were created for recipients — this
-            // system has no APNs/FCM device push, so "sent"/"delivered" would
-            // overclaim what actually happened.
-            Alert.alert("Success", `Broadcast created and notifications recorded for: ${recipientSummary}.`);
-            setTitle('');
-            setMessage('');
-            setRecordedUri(null);
-            setRecipientMode('everyone');
-            setSelectedRole(null);
-            setSelectedOperationId(null);
-            setSelectedUserIds([]);
-            refetch();
-        } catch (error) {
-            Alert.alert("Broadcast Failed", (error as any).data?.message || "An error occurred.");
-        }
+        const doSend = async () => {
+            try {
+                await createBroadcast(payload).unwrap();
+                // In-app notification records were created for recipients — this
+                // system has no APNs/FCM device push, so "sent"/"delivered" would
+                // overclaim what actually happened.
+                Alert.alert("Success", `Broadcast created and notifications recorded for: ${recipientSummary}.`);
+                setTitle('');
+                setMessage('');
+                setRecordedUri(null);
+                setRecipientMode('everyone');
+                setSelectedRole(null);
+                setSelectedOperationId(null);
+                setSelectedUserIds([]);
+                refetch();
+            } catch (error) {
+                Alert.alert("Broadcast Failed", (error as any).data?.message || "An error occurred.");
+            }
+        };
+
+        Alert.alert(
+            "Send broadcast?",
+            `Send this broadcast to ${recipientSummary}${recipientMode === 'everyone' ? ' — every account in the system' : ''}? This creates an in-app notification for each recipient and can only be recalled before anyone reads it.`,
+            [
+                { text: "Cancel", style: "cancel" },
+                { text: "Send", onPress: doSend },
+            ]
+        );
     };
 
     return (
         <SafeAreaView style={styles.safeArea}>
-            <ScrollView contentContainerStyle={styles.container}>
+            <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
                 <View style={styles.header}>
                   <View style={styles.headerLeft}>
                     <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
@@ -309,7 +320,7 @@ const AdminHubScreen = () => {
                         </View>
 
                         {recipientMode === 'role' && (
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }} keyboardShouldPersistTaps="handled">
                                 {Object.entries(roleDetails).map(([role, details]) => (
                                     <TouchableOpacity
                                         key={role}
@@ -323,7 +334,7 @@ const AdminHubScreen = () => {
                         )}
 
                         {recipientMode === 'operation' && (
-                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }} keyboardShouldPersistTaps="handled">
                                 {(operations ?? []).map(op => (
                                     <TouchableOpacity
                                         key={op.id}
@@ -338,7 +349,7 @@ const AdminHubScreen = () => {
                         )}
 
                         {recipientMode === 'people' && (
-                            <ScrollView style={{ maxHeight: 180, marginBottom: 14 }}>
+                            <ScrollView style={{ maxHeight: 180, marginBottom: 14 }} keyboardShouldPersistTaps="handled">
                                 {(chatUsers ?? []).map(u => {
                                     const picked = selectedUserIds.includes(u.id);
                                     return (
@@ -444,7 +455,7 @@ const ReceiptsModal = ({ broadcast, onClose }: { broadcast: { id: number; title:
                         <Text style={styles.headerSubtitle}>Who read it</Text>
                     </View>
                 </View>
-                <ScrollView contentContainerStyle={{ padding: 20 }}>
+                <ScrollView contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
                     {isLoading ? (
                         <ActivityIndicator color={theme.colors.primary} />
                     ) : (

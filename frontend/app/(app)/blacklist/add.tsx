@@ -16,11 +16,13 @@ import { useSelector } from 'react-redux';
 import { RootState } from '@/src/state/store';
 import { User, AddToBlacklistPayload } from '@/src/types';
 import { router } from 'expo-router';
-import { useAddToBlacklistMutation } from '@/src/state/features/apiSlice';
+import { useAddToBlacklistMutation, useCreateBlacklistOtherUserMutation } from '@/src/state/features/apiSlice';
 import { useAppTheme } from '@/src/theme/useAppTheme';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system';
 import { Video, ResizeMode } from 'expo-av';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import PersonLinkPicker, { BlacklistLinkValue } from '@/src/features/m_and_e/components/PersonLinkPicker';
 
 const Header = ({ user, title, styles, theme }: { user: User | null, title: string, styles: any, theme: any }) => (
     <View style={styles.header}>
@@ -34,24 +36,20 @@ const Header = ({ user, title, styles, theme }: { user: User | null, title: stri
     </View>
 );
 
-type BlacklistFormData = Omit<AddToBlacklistPayload, 'user_id' | 'other_user_id'> & {
-    user_id?: string;
-    other_user_id?: string;
-};
+type BlacklistFormData = Omit<AddToBlacklistPayload, 'user_id' | 'other_user_id'>;
 
 const BlacklistAddScreen = () => {
     const theme = useAppTheme();
     const styles = createStyles(theme);
     const { user } = useSelector((state: RootState) => state.auth);
     const [addToBlacklist, { isLoading }] = useAddToBlacklistMutation();
+    const [createOtherUser, { isLoading: isCreatingOutsider }] = useCreateBlacklistOtherUserMutation();
 
     const [formData, setFormData] = useState<BlacklistFormData>({
         name: '',
         identification: '',
         reason: '',
         contact: '',
-        user_id: '',
-        other_user_id: '',
         blacklist_type: 'person',
         threat_level: 'Low',
         notes: '',
@@ -60,6 +58,7 @@ const BlacklistAddScreen = () => {
         incident_date: '',
         incident_location: '',
     });
+    const [linkValue, setLinkValue] = useState<BlacklistLinkValue>({ type: 'none' });
     const [showDatePicker, setShowDatePicker] = useState(false);
 
     const onDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
@@ -125,6 +124,34 @@ const BlacklistAddScreen = () => {
         }));
     };
 
+    // The picked/recorded video is only ever a `file://...` path meaningful on
+    // THIS phone — same problem incident_images already solves by base64
+    // encoding before sending. This reads the file into base64 (expo-video-picker
+    // doesn't return video base64 the way it does for images) and builds the
+    // same `data:<mime>;base64,...` shape misc.ParseBase64Image expects on the
+    // backend, so the async S3 upload there can actually process it.
+    const [isProcessingVideo, setIsProcessingVideo] = useState(false);
+    // The local file:// uri is kept only for the on-screen <Video> preview
+    // (expo-av does not reliably play a base64 data: uri); the base64 data
+    // URI in formData.incident_video is what actually gets submitted.
+    const [videoPreviewUri, setVideoPreviewUri] = useState('');
+    const encodeVideoAsset = async (uri: string, mimeType?: string) => {
+        setIsProcessingVideo(true);
+        try {
+            const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+            const type = mimeType || 'video/mp4';
+            setVideoPreviewUri(uri);
+            setFormData(prev => ({
+                ...prev,
+                incident_video: `data:${type};base64,${base64}`
+            }));
+        } catch {
+            Alert.alert('Error', 'Failed to process the video. Please try a shorter clip.');
+        } finally {
+            setIsProcessingVideo(false);
+        }
+    };
+
     const pickIncidentVideo = async () => {
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (status !== 'granted') {
@@ -139,10 +166,7 @@ const BlacklistAddScreen = () => {
         });
 
         if (!result.canceled && result.assets?.[0]?.uri) {
-            setFormData(prev => ({
-                ...prev,
-                incident_video: result.assets[0].uri
-            }));
+            await encodeVideoAsset(result.assets[0].uri, result.assets[0].mimeType);
         }
     };
 
@@ -160,15 +184,13 @@ const BlacklistAddScreen = () => {
         });
 
         if (!result.canceled && result.assets?.[0]?.uri) {
-            setFormData(prev => ({
-                ...prev,
-                incident_video: result.assets[0].uri
-            }));
+            await encodeVideoAsset(result.assets[0].uri, result.assets[0].mimeType);
         }
     };
 
     const removeIncidentVideo = () => {
         setFormData(prev => ({ ...prev, incident_video: '' }));
+        setVideoPreviewUri('');
     };
 
     const handleSubmit = async () => {
@@ -180,27 +202,39 @@ const BlacklistAddScreen = () => {
             Alert.alert('Error', 'Reason is required');
             return;
         }
-        const userIdRaw = formData.user_id?.trim();
-        const otherUserIdRaw = formData.other_user_id?.trim();
-        if (userIdRaw && otherUserIdRaw) {
-            Alert.alert('Error', 'Provide only one of User ID or Other User ID');
-            return;
-        }
-        const parsedUserId = userIdRaw ? Number(userIdRaw) : undefined;
-        const parsedOtherUserId = otherUserIdRaw ? Number(otherUserIdRaw) : undefined;
-        if ((userIdRaw && !Number.isFinite(parsedUserId)) || (otherUserIdRaw && !Number.isFinite(parsedOtherUserId))) {
-            Alert.alert('Error', 'User ID must be a valid number');
-            return;
+        if (linkValue.type === 'outsider_new') {
+            if (!linkValue.name.trim() || !linkValue.identity.trim() || !linkValue.contact.trim()) {
+                Alert.alert('Error', 'New person needs a name, identification and contact');
+                return;
+            }
         }
 
         try {
+            let userId: number | undefined;
+            let otherUserId: number | undefined;
+            if (linkValue.type === 'staff') {
+                userId = linkValue.userId;
+            } else if (linkValue.type === 'outsider_existing') {
+                otherUserId = linkValue.otherUserId;
+            } else if (linkValue.type === 'outsider_new') {
+                // Create the outsider record first, then link the blacklist
+                // entry to its real id — never a guessed/raw number.
+                const created = await createOtherUser({
+                    name: linkValue.name.trim(),
+                    identity: linkValue.identity.trim(),
+                    contact: linkValue.contact.trim(),
+                    tag: linkValue.tag,
+                }).unwrap();
+                otherUserId = Number(created.id);
+            }
+
             // Prepare payload - serialize incident_images array to JSON string for backend
             const payload = {
                 ...formData,
-                user_id: parsedUserId,
-                other_user_id: parsedOtherUserId,
-                incident_images: formData.incident_images && formData.incident_images.length > 0 
-                    ? JSON.stringify(formData.incident_images) 
+                user_id: userId,
+                other_user_id: otherUserId,
+                incident_images: formData.incident_images && formData.incident_images.length > 0
+                    ? JSON.stringify(formData.incident_images)
                     : undefined,
             };
             await addToBlacklist(payload as any).unwrap();
@@ -251,27 +285,8 @@ const BlacklistAddScreen = () => {
                 </View>
 
                 <View style={styles.formSection}>
-                    <Text style={styles.label}>User ID (workforce) - optional</Text>
-                    <TextInput
-                        style={styles.input}
-                        placeholder="Enter user ID"
-                        placeholderTextColor={theme.colors.textSecondary}
-                        keyboardType="number-pad"
-                        value={formData.user_id}
-                        onChangeText={(text) => setFormData({ ...formData, user_id: text })}
-                    />
-                </View>
-
-                <View style={styles.formSection}>
-                    <Text style={styles.label}>Other User ID (external) - optional</Text>
-                    <TextInput
-                        style={styles.input}
-                        placeholder="Enter other user ID"
-                        placeholderTextColor={theme.colors.textSecondary}
-                        keyboardType="number-pad"
-                        value={formData.other_user_id}
-                        onChangeText={(text) => setFormData({ ...formData, other_user_id: text })}
-                    />
+                    <Text style={styles.label}>Link to a Person (optional)</Text>
+                    <PersonLinkPicker theme={theme} value={linkValue} onChange={setLinkValue} />
                 </View>
 
                 <View style={styles.formSection}>
@@ -404,10 +419,12 @@ const BlacklistAddScreen = () => {
                             <Text style={styles.mediaButtonText}>Record</Text>
                         </TouchableOpacity>
                     </View>
-                    {formData.incident_video ? (
+                    {isProcessingVideo ? (
+                        <Text style={styles.mediaButtonText}>Processing video...</Text>
+                    ) : formData.incident_video && videoPreviewUri ? (
                         <View style={styles.videoPreviewWrapper}>
                             <Video
-                                source={{ uri: formData.incident_video }}
+                                source={{ uri: videoPreviewUri }}
                                 style={styles.videoPreview}
                                 useNativeControls
                                 resizeMode={ResizeMode.CONTAIN}
@@ -433,14 +450,14 @@ const BlacklistAddScreen = () => {
                     />
                 </View>
 
-                <TouchableOpacity 
-                    style={[styles.submitButton, isLoading && styles.submitButtonDisabled]}
+                <TouchableOpacity
+                    style={[styles.submitButton, (isLoading || isCreatingOutsider) && styles.submitButtonDisabled]}
                     onPress={handleSubmit}
-                    disabled={isLoading}
+                    disabled={isLoading || isCreatingOutsider}
                 >
                     <Ionicons name="checkmark-circle-outline" size={20} color={theme.colors.white} />
                     <Text style={styles.submitButtonText}>
-                        {isLoading ? 'Adding...' : 'Add to Blacklist'}
+                        {isLoading || isCreatingOutsider ? 'Adding...' : 'Add to Blacklist'}
                     </Text>
                 </TouchableOpacity>
             </ScrollView>

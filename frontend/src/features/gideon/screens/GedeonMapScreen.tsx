@@ -1,26 +1,21 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   Image,
   ActivityIndicator,
-  ScrollView,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { User, Unit } from '../../../types';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
-import { useGetUsersLocationsQuery, useGetUserInfoQuery, useGetUnitsQuery, useGetBroadcastsQuery, useGetUsersQuery } from '../../../state/features/apiSlice';
+import { useGetUsersLocationsQuery, useGetUserInfoQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
-import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
@@ -28,26 +23,17 @@ const GedeonMapScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const { user } = useSelector((state: RootState) => state.auth);
-  const [activeUnitFilter, setActiveUnitFilter] = useState<Unit | null>(null);
 
   const { data: usersData, isLoading: isLoadingUsers } = useGetUsersLocationsQuery();
   const { data: userInfo } = useGetUserInfoQuery();
-  const { data: unitsData } = useGetUnitsQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
-  const { data: allUsers } = useGetUsersQuery();
 
   const initialRegion = useMemo(() => {
     const userLoc = userInfo?.current_location;
     return { latitude: userLoc?.latitude || 9.0596301, longitude: userLoc?.longitude || 7.4855197, latitudeDelta: 0.1, longitudeDelta: 0.1 };
   }, [userInfo]);
 
-  const filteredPersonnel = useMemo(() => {
-    if (!usersData) return [];
-    return (usersData || []).map(u => {
-      const full = (allUsers || []).find(au => au.id === u.id);
-      return { ...u, unit: full?.unit || u.unit };
-    }).filter(u => !activeUnitFilter || u.unit?.id === activeUnitFilter.id);
-  }, [usersData, activeUnitFilter, allUsers]);
+  const filteredPersonnel = usersData || [];
 
   const getUserStatus = (user: any) => {
     if (!user.last_login) return { label: 'UNKNOWN', type: 'warning' as const };
@@ -71,19 +57,6 @@ const GedeonMapScreen = () => {
     <ScreenContainer edges={['top']}>
       <AppHeader title="Tactical Map" subtitle="Force Live View" icon="navigate" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
-      <View style={styles.filterBar}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
-            <TouchableOpacity style={[styles.chip, !activeUnitFilter && styles.chipActive]} onPress={() => setActiveUnitFilter(null)}>
-                <Text style={[styles.chipText, !activeUnitFilter && styles.chipTextActive]}>ALL UNITS</Text>
-            </TouchableOpacity>
-            {unitsData?.map(u => (
-                <TouchableOpacity key={u.id} style={[styles.chip, activeUnitFilter?.id === u.id && styles.chipActive]} onPress={() => setActiveUnitFilter(u)}>
-                    <Text style={[styles.chipText, activeUnitFilter?.id === u.id && styles.chipTextActive]}>{u.name}</Text>
-                </TouchableOpacity>
-            ))}
-        </ScrollView>
-      </View>
-
       <View style={styles.mapCard}>
         <MapView provider={PROVIDER_GOOGLE} style={styles.map} initialRegion={initialRegion} mapType="hybrid">
             {filteredPersonnel.map(p => p.current_location && (
@@ -94,7 +67,7 @@ const GedeonMapScreen = () => {
         </MapView>
       </View>
 
-      <DashboardSection title="Units in Sector">
+      <DashboardSection title="Personnel in Sector">
         {isLoadingUsers ? <ActivityIndicator color={theme.colors.primary} /> :
          filteredPersonnel.slice(0, 5).map(p => {
             const status = getUserStatus(p);
@@ -103,7 +76,6 @@ const GedeonMapScreen = () => {
                   <Image source={{ uri: p.avatar }} style={styles.personAvatar} />
                   <View style={styles.personInfo}>
                       <Text style={styles.personName}>{p.name}</Text>
-                      <Text style={styles.personUnit}>{p.unit?.name || 'Assigned'}</Text>
                   </View>
                   <StatusBadge label={status.label} type={status.type} />
               </View>

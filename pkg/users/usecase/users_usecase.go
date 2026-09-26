@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"mime/multipart"
 	"strings"
 	"time"
@@ -15,8 +16,6 @@ import (
 	bulkjobModel "github.com/ksf-service/pkg/bulkjob/model"
 	bulkjobUsecase "github.com/ksf-service/pkg/bulkjob/usecase"
 	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
-	unitModel "github.com/ksf-service/pkg/units/model"
-	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	crypt "github.com/ksf-service/utils/encryption"
@@ -26,6 +25,7 @@ import (
 	"github.com/ksf-service/utils/session"
 	"github.com/ksf-service/utils/token"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // ErrForbidden marks an authorization failure specifically (as opposed to a
@@ -47,6 +47,13 @@ func forbidden(msg string) error { return forbiddenError{msg: msg} }
 // Forbidden lets other packages return the same clean refusal (plain message,
 // still recognised as ErrForbidden so it maps to 403).
 func Forbidden(msg string) error { return forbidden(msg) }
+
+// DisconnectChatSockets forcibly closes every live chat WebSocket connection
+// belonging to a user. pkg/chat/usecase already imports this package, so this
+// package can't import pkg/chat back without a cycle - cmd/intialize.go wires
+// this to the real Hub.DisconnectUser at startup instead. Left nil (a no-op)
+// only in tests that never set it.
+var DisconnectChatSockets = func(userID uint, reason string) {}
 
 // Lookups that hit the database in production; package variables so the
 // authorization rules that depend on them can be unit-tested with stubs.
@@ -87,13 +94,15 @@ func gideonRosterContains(actor userModel.Users, targetUserId uint) (bool, error
 // AuthorizeActingOnUser reports whether actor is allowed to view/modify
 // targetUserId's account. Admin acts system-wide. A Gideon is operation-only:
 // they may act on people rostered on an ACTIVE operation they command. A
-// Unit Head is scoped to members of the unit(s) they actually head —
-// permanent, applies regardless of any operation. A Team Lead gets the same
-// kind of scoping, but per-operation instead of permanent: they may act on
-// anyone who shares an (operation, role) group they currently lead (see
-// IsUserMemberOfGroupsLedBy). The checks are independent — a caller only
-// needs to satisfy one of them, not all, and none requires another role to
-// also be held.
+// Team Lead may act on anyone who shares an (operation, role) group they
+// currently lead (see IsUserMemberOfGroupsLedBy). The checks are independent
+// — a caller only needs to satisfy one of them, not all, and none requires
+// another role to also be held.
+//
+// C2c: the permanent Unit Head's equivalent, unit-scoped branch
+// (IsUserMemberOfUnitsHeadedBy) was removed here — Team Lead's per-operation
+// scoping already covers the same kind of case independently, so removing it
+// changes nothing for anyone who only ever had it through Team Lead standing.
 func AuthorizeActingOnUser(actor userModel.Users, targetUserId uint) error {
 	if CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		return nil
@@ -108,15 +117,6 @@ func AuthorizeActingOnUser(actor userModel.Users, targetUserId uint) error {
 	if onRoster {
 		return nil
 	}
-	if CallerHasRole(actor, userModel.ROLE_UNIT_HEAD) {
-		inScope, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(actor.ID, targetUserId)
-		if err != nil {
-			return err
-		}
-		if inScope {
-			return nil
-		}
-	}
 	isLead, err := groupLeadLookup(actor.ID, targetUserId)
 	if err != nil {
 		return err
@@ -128,11 +128,16 @@ func AuthorizeActingOnUser(actor userModel.Users, targetUserId uint) error {
 }
 
 // AuthorizeAccountChange is the narrower sibling of AuthorizeActingOnUser,
-// used specifically by UpdateUser/DeleteUser: editing or deleting an
-// account is deliberately NOT something a Team Lead's per-operation
-// authority extends to — only Admin or a permanent Unit Head may do it (or
-// the account's own owner, editing themselves). Gideon is an operation-only
-// role and has no account authority.
+// used specifically by UpdateUser/DeleteUser: editing or deleting an account
+// is deliberately NOT something a Team Lead's per-operation authority
+// extends to — only Admin may do it (or the account's own owner, editing
+// themselves). Gideon is an operation-only role and has no account authority.
+//
+// C2c: a permanent Unit Head used to have an independent branch here too
+// (IsUserMemberOfUnitsHeadedBy) - removed along with the rest of the retired
+// units system, with no Team Lead replacement, matching this function's own
+// standing rule that per-operation authority was never meant to reach
+// account edit/delete in the first place.
 func AuthorizeAccountChange(actor userModel.Users, targetUserId uint) error {
 	if CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		return nil
@@ -140,52 +145,29 @@ func AuthorizeAccountChange(actor userModel.Users, targetUserId uint) error {
 	if actor.ID == targetUserId {
 		return nil
 	}
-	if CallerHasRole(actor, userModel.ROLE_UNIT_HEAD) {
-		inScope, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(actor.ID, targetUserId)
-		if err != nil {
-			return err
-		}
-		if inScope {
-			return nil
-		}
-	}
 	return fmt.Errorf("unauthorized: %w", ErrForbidden)
 }
 
 // VisibleUserIds returns the set of user IDs actor may see on a list-style
 // endpoint (GetAllUsers, GetAllUsersLocations, GetUserCounts). Admin gets
 // unrestricted=true (no ID filtering — sees everyone). Everyone else always
-// sees themselves, plus members of any unit they permanently head, plus
-// members of any (operation, role) group they currently lead as Team Lead,
-// plus — for a Gideon — the people rostered on the ACTIVE operations they
-// command. The scoping mechanisms are independent and additive, so a caller
-// with none of them still sees just themselves rather than erroring.
+// sees themselves, plus members of any (operation, role) group they
+// currently lead as Team Lead, plus — for a Gideon — the people rostered on
+// the ACTIVE operations they command. The scoping mechanisms are independent
+// and additive, so a caller with none of them still sees just themselves
+// rather than erroring.
+//
+// C2c: the permanent Unit Head's equivalent, unit-scoped branch
+// (GetUnitsHeadedByUser + unit membership lookup) was removed here — Team
+// Lead's per-operation scoping already covers the same kind of case
+// independently, so removing it changes nothing for anyone who only ever had
+// it through Team Lead standing.
 func VisibleUserIds(actor userModel.Users) (ids []uint, unrestricted bool, err error) {
 	if CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		return nil, true, nil
 	}
 
 	idSet := map[uint]bool{actor.ID: true}
-
-	headedUnits, hErr := unitsUsecase.GetUnitsHeadedByUser(actor.ID)
-	if hErr != nil {
-		return nil, false, hErr
-	}
-	if len(headedUnits) > 0 {
-		unitIds := make([]uint, len(headedUnits))
-		for i, u := range headedUnits {
-			unitIds[i] = u.ID
-		}
-		var memberIds []uint
-		if err := database.GetDB().Model(&unitModel.UserUnits{}).
-			Where("unit_id IN ?", unitIds).
-			Pluck("user_id", &memberIds).Error; err != nil {
-			return nil, false, err
-		}
-		for _, id := range memberIds {
-			idSet[id] = true
-		}
-	}
 
 	ledIds, lErr := specialRolesUsecase.GetUserIdsLedBy(actor.ID)
 	if lErr != nil {
@@ -287,7 +269,15 @@ func GetUserActivityLogs(userID *uint, action, from, to string, actor userModel.
 		q = q.Where("created_at >= ?", from)
 	}
 	if to != "" {
-		q = q.Where("created_at <= ?", to)
+		// G8: a bare "YYYY-MM-DD" date compares as that day's midnight
+		// (00:00:00), so "to=2026-09-21" used to exclude every audit line
+		// actually logged ON the 21st. If the caller sent only a date (no
+		// time component), extend it to the last instant of that day.
+		toBound := to
+		if len(to) == len("2006-01-02") {
+			toBound = to + " 23:59:59"
+		}
+		q = q.Where("created_at <= ?", toBound)
 	}
 	if err := q.Order("created_at DESC").Find(&logs).Error; err != nil {
 		return nil, err
@@ -556,6 +546,23 @@ func generateTempPassword() (string, error) {
 
 func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err error) {
 	//hash the password
+	// A leading/trailing space is easy to pick up from a phone keyboard's
+	// autocorrect and invisible once typed - trim it here, once, at the one
+	// place every account-creation path (Add User, CSV import, first admin)
+	// funnels through, so a username can never be SAVED with hidden
+	// whitespace baked in.
+	user.UserName = strings.TrimSpace(user.UserName)
+	// G8c: refuse a username/email that belonged to a recently (<90 days)
+	// deleted account with a clear, specific message - before this, that
+	// value's own Users row had already been renamed away (see
+	// reserveUsernameAndEmailForDeletion), so the database's own unique
+	// constraint no longer caught this at all, and a bulk import in
+	// particular would only ever have failed later with a confusing,
+	// unexplained duplicate-key error for a name collision the importer
+	// couldn't see anywhere in their own data.
+	if err := CheckUsernameEmailNotRecentlyDeleted(user.UserName, user.Email); err != nil {
+		return userModel.Users{}, err
+	}
 	var db = database.GetDB()
 	// Same rule as Add User / Change Password, and never store a password that
 	// could not be locked properly (an empty lock would end that account).
@@ -646,6 +653,12 @@ func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err
 var dummyPasswordHash = crypt.HashText("not-a-real-password-timing-placeholder")
 
 func LoginUser(user userModel.Users) (userModel.Users, string, error) {
+	// Trim BEFORE the lockout check and the lookup below, so both use the
+	// exact same normalized username - the lockout bucket already trimmed its
+	// own key (normalizeLoginKey), but the actual credential lookup did not,
+	// which meant a stray space could pass the lockout check as one account
+	// while the real lookup treated it as a different, nonexistent one.
+	user.UserName = strings.TrimSpace(user.UserName)
 	// Refuse a locked username BEFORE any lookup or password hashing: it costs
 	// nothing, and a guessing attack gets no answer at all while locked.
 	if err := defaultLoginGuard.Check(user.UserName); err != nil {
@@ -657,15 +670,13 @@ func LoginUser(user userModel.Users) (userModel.Users, string, error) {
 		// Same generic message and a dummy hash comparison as a wrong
 		// password, below — a distinct "user not found" message (or a
 		// suspiciously fast response) lets an attacker enumerate valid
-		// usernames straight from the login form. The role/unit/sub-unit
-		// lookups below (run on a zero-value user, which is safe — they're
-		// read-only and simply return empty) exist so this path costs the
-		// same number of DB round trips as a real user's, closing the
-		// smaller timing gap those extra queries would otherwise reopen.
+		// usernames straight from the login form. The role lookup below (run
+		// on a zero-value user, which is safe — it's read-only and simply
+		// returns empty) exists so this path costs the same number of DB
+		// round trips as a real user's, closing the smaller timing gap that
+		// extra query would otherwise reopen.
 		var dummyUser userModel.Users
 		dummyUser.GetRoles()
-		dummyUser.AttachUnit()
-		dummyUser.AttachSubUnit()
 		crypt.CheckTextHash(user.Password, dummyPasswordHash)
 		// Unknown usernames are counted too, so lock behaviour cannot be used to
 		// tell which usernames exist.
@@ -675,8 +686,6 @@ func LoginUser(user userModel.Users) (userModel.Users, string, error) {
 		return userModel.Users{}, "", fmt.Errorf("invalid username or password")
 	}
 	users.GetRoles()
-	users.AttachUnit()
-	users.AttachSubUnit()
 	//hash and compare password
 	compare := crypt.CheckTextHash(user.Password, users.Password)
 	if !compare {
@@ -725,10 +734,54 @@ func NewLocationFromRequest(in userModel.CurrentLocation) userModel.CurrentLocat
 	}
 }
 
+// AddOrUpdateAddress is hit by a routine GPS ping every 30 seconds from every
+// signed-in phone - one of the highest-frequency writes in the whole app, so
+// it deliberately does the least possible work per call (see E1's tracker
+// entry for the same discipline applied to chat).
+//
+// Two things it used to do, and no longer does: (1) it re-saved the WHOLE
+// user row (every column, including the base64 photo) via GORM's Save,
+// TWICE per ping (once directly, once again as a side effect of the audit
+// write's association save) to update three numbers - now it updates only
+// current_locations' own row. (2) it inserted a brand-new current_locations
+// row on every single ping, abandoning the previous one forever with no
+// cleanup - now it reuses the same row, since "where you are right now" only
+// ever needs to hold the one latest position (separate, unbounded location
+// history for replay is still recorded below, unchanged).
+//
+// It also no longer writes an audit-log entry for this: an audit log is for
+// things an Admin might need to review ("who reset this password", "who
+// deleted this user"), not a routine telemetry event repeating every 30
+// seconds for every person signed in - writing one here just buried the
+// entries that actually matter under thousands of identical, meaningless
+// "User updated their address" lines.
+// movementThresholdMeters matches the phone's own existing rule for when a
+// location change is "real" (see frontend's getDistance/50m check before it
+// bothers re-fetching a street address) - reused here so a new
+// location_histories replay row is only recorded on real movement, not on
+// every fixed 30-second tick while someone stands still. E2b.
+const movementThresholdMeters = 50.0
+
+// haversineMeters returns the great-circle distance between two lat/lon
+// points in meters.
+func haversineMeters(lat1, lon1, lat2, lon2 float64) float64 {
+	const earthRadiusMeters = 6371000.0
+	toRad := func(deg float64) float64 { return deg * math.Pi / 180 }
+	dLat := toRad(lat2 - lat1)
+	dLon := toRad(lon2 - lon1)
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) +
+		math.Cos(toRad(lat1))*math.Cos(toRad(lat2))*math.Sin(dLon/2)*math.Sin(dLon/2)
+	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
+	return earthRadiusMeters * c
+}
+
 func AddOrUpdateAddress(address userModel.CurrentLocation, user userModel.Users) (userModel.Users, error) {
 	db := database.GetDB()
 
-	// Start transaction
+	// Captured BEFORE it's overwritten below, so the history-write decision
+	// afterward can tell whether this ping represents real movement.
+	previousLocation := user.CurrentLocation
+
 	tx := db.Begin()
 	if tx.Error != nil {
 		return user, exception.HandleDBError(tx.Error)
@@ -741,36 +794,75 @@ func AddOrUpdateAddress(address userModel.CurrentLocation, user userModel.Users)
 		}
 	}()
 
-	// Update user with new location
-	user.CurrentLocation = &address
-	result := tx.Save(&user)
-	if result.Error != nil {
-		tx.Rollback()
-		return user, exception.HandleDBError(result.Error)
+	if user.CurrentLocationID != nil && *user.CurrentLocationID != 0 {
+		if err := tx.Model(&userModel.CurrentLocation{}).Where("id = ?", *user.CurrentLocationID).
+			Updates(map[string]interface{}{
+				"longitude": address.Longitude,
+				"latitude":  address.Latitude,
+				"address":   address.Address,
+			}).Error; err != nil {
+			tx.Rollback()
+			return user, exception.HandleDBError(err)
+		}
+		address.ID = *user.CurrentLocationID
+	} else {
+		// First-ever ping for this person: nothing existing to reuse yet.
+		if err := tx.Create(&address).Error; err != nil {
+			tx.Rollback()
+			return user, exception.HandleDBError(err)
+		}
+		if err := tx.Model(&userModel.Users{}).Where("id = ?", user.ID).
+			Update("current_location_id", address.ID).Error; err != nil {
+			tx.Rollback()
+			return user, exception.HandleDBError(err)
+		}
 	}
 
-	// Update audit log
-	if err := userrepo.UpdateAuditLogWithTx(tx, user, "update_address", "User updated their address"); err != nil {
-		tx.Rollback()
-		return user, err
-	}
-
-	// Commit transaction
 	if err := tx.Commit().Error; err != nil {
 		return user, exception.HandleDBError(err)
 	}
 
-	// Best-effort: log this ping to history so it can be replayed later. Not
-	// part of the transaction above — a failure here shouldn't roll back the
-	// actual location update.
-	db.Create(&userModel.LocationHistory{
-		UserId:    user.ID,
-		Longitude: address.Longitude,
-		Latitude:  address.Latitude,
-		Address:   address.Address,
-	})
+	user.CurrentLocation = &address
+	user.CurrentLocationID = &address.ID
+
+	// Only record a new history row when the person has actually moved a
+	// meaningful distance since their last recorded position - not on every
+	// fixed 30-second tick regardless of whether they moved at all. E2b: this
+	// is what keeps location_histories from growing forever even for someone
+	// standing still with the app open all day; a 90-day cleanup (see
+	// cmd/scheduler.go's PruneOldLocationHistory) is the other half.
+	moved := previousLocation == nil ||
+		haversineMeters(previousLocation.Latitude, previousLocation.Longitude, address.Latitude, address.Longitude) > movementThresholdMeters
+	if moved {
+		// Best-effort: log this ping to history so it can be replayed later. Not
+		// part of the transaction above — a failure here shouldn't roll back the
+		// actual location update.
+		db.Create(&userModel.LocationHistory{
+			UserId:    user.ID,
+			Longitude: address.Longitude,
+			Latitude:  address.Latitude,
+			Address:   address.Address,
+		})
+	}
 
 	return user, nil
+}
+
+// PruneOldLocationHistory deletes location_histories rows older than
+// retentionDays - the backstop half of E2b (the other half is the
+// movement-gating in AddOrUpdateAddress above, which already stops most of
+// the growth; this handles the rest, so even continuously-moving staff don't
+// accumulate replay data forever). Returns how many rows were removed.
+func PruneOldLocationHistory(retentionDays int) (int64, error) {
+	if retentionDays <= 0 {
+		return 0, fmt.Errorf("retentionDays must be positive")
+	}
+	cutoff := time.Now().AddDate(0, 0, -retentionDays)
+	result := database.GetDB().Where("created_at < ?", cutoff).Delete(&userModel.LocationHistory{})
+	if result.Error != nil {
+		return 0, exception.HandleDBError(result.Error)
+	}
+	return result.RowsAffected, nil
 }
 
 // GetUserLocationHistory returns a user's most recent location pings,
@@ -792,17 +884,6 @@ func GetUserLocationHistory(userId uint, limit int, actor userModel.Users) ([]us
 		return nil, exception.HandleDBError(err)
 	}
 	return history, nil
-}
-
-func LogoutUser(user userModel.Users) error {
-	db := database.GetDB()
-	now := time.Now()
-	user.LastLogin = &now
-	result := db.Save(&user)
-	if result.Error != nil {
-		return exception.HandleDBError(result.Error)
-	}
-	return nil
 }
 
 func UpdateUserLogoutAudit(user userModel.Users) {
@@ -836,16 +917,130 @@ func GetAllUsersLocations(actor userModel.Users) ([]userModel.Users, error) {
 		return nil, exception.HandleDBError(result.Error)
 	}
 
-	for i := range users {
-		db.Preload("Unit").Where("user_id = ?", users[i].ID).Find(&users[i].Units)
-		db.Preload("SubUnit").Where("user_id = ?", users[i].ID).Find(&users[i].SubUnits)
-		// Roles is gorm:"-" (not a real column) and was never populated here,
-		// so every user on the live tracking map showed up client-side as a
-		// hardcoded "team_member" regardless of their actual role.
-		users[i].GetRoles()
-	}
+	// Units/SubUnits/Roles (including roster-granted roles) are batch-loaded
+	// for every user in a handful of fixed queries instead of the former
+	// per-user loop (1 + 3N+ queries), which mattered here because this
+	// endpoint is polled every 10 seconds by the Tracking screen.
+	users = AttachUsersLocationDetails(users)
 
 	return users, nil
+}
+
+// AttachUsersLocationDetails batch-loads effective Roles (permanent
+// user_roles rows plus in-memory roster-granted roles — see Users.GetRoles /
+// addRosterRoles) for every user in one pass, using the same batch-query
+// shape as attachGideonNames / attachIncidentCounts (pkg/operations/usecase)
+// and attachOrganizationIssuedCounts (pkg/workforce/usecase). Exported so any
+// package with a user list to enrich can reuse it instead of writing its own
+// per-user loop (see E3: pkg/admin/usecase's GetAllUsers/SearchUsers used to
+// do exactly that).
+//
+// C2c: this used to also batch-load Units and SubUnits (hence the name,
+// despite never actually touching location data) - removed along with the
+// rest of the retired units system. Kept the name and signature so its 3
+// existing callers didn't need to change.
+func AttachUsersLocationDetails(users []userModel.Users) []userModel.Users {
+	return AttachUserRoles(users)
+}
+
+// AttachUserRoles fills in Roles (permanent + roster-granted, exactly the
+// same rule addRosterRoles/GetRoles uses for one user) for a whole slice of
+// users in a handful of batched queries instead of calling GetRoles() once
+// per user - the same pattern attachUsersLocationDetails already uses for
+// units/sub-units, pulled out on its own so other packages (e.g. chat's
+// conversation list, polled by every phone every 15s) can reuse just the
+// roles part without also paying for units/sub-units they don't need.
+func AttachUserRoles(users []userModel.Users) []userModel.Users {
+	if len(users) == 0 {
+		return users
+	}
+	db := database.GetDB()
+
+	ids := make([]uint, len(users))
+	for i, u := range users {
+		ids[i] = u.ID
+	}
+
+	// Permanent roles (user_roles table).
+	var userRoles []userModel.UserRoles
+	if err := db.Preload(clause.Associations).Where("user_id IN ?", ids).Find(&userRoles).Error; err != nil {
+		log.Println("AttachUserRoles: failed to batch-load roles:", err)
+	}
+	rolesByUser := make(map[uint][]userModel.UserRoles, len(users))
+	for _, ur := range userRoles {
+		rolesByUser[ur.UserId] = append(rolesByUser[ur.UserId], ur)
+	}
+
+	// Roster-granted roles: identical rule to addRosterRoles (a roster row
+	// whose role is in RosterGrantedRoles counts as that role for as long as
+	// its operation is still "active"), evaluated for every user in one query
+	// instead of one query per user. Raw table names for the same reason
+	// addRosterRoles uses them: pkg/special_roles imports this package.
+	granted := make([]string, len(userModel.RosterGrantedRoles))
+	for i, r := range userModel.RosterGrantedRoles {
+		granted[i] = string(r)
+	}
+	var rosterRows []struct {
+		UserId uint
+		Role   string
+	}
+	if err := db.Table("special_role_assignments AS sra").
+		Select("DISTINCT sra.user_id AS user_id, sra.role AS role").
+		Joins("JOIN operations AS o ON o.id = sra.operation_id").
+		Where("sra.user_id IN ? AND o.status = ? AND sra.role IN ?", ids, "active", granted).
+		Scan(&rosterRows).Error; err != nil {
+		log.Println("AttachUserRoles: could not read the roster:", err)
+	}
+	rosterRoleNamesByUser := make(map[uint][]string, len(users))
+	roleNameSet := make(map[string]struct{})
+	for _, r := range rosterRows {
+		rosterRoleNamesByUser[r.UserId] = append(rosterRoleNamesByUser[r.UserId], r.Role)
+		roleNameSet[r.Role] = struct{}{}
+	}
+
+	// Resolve every distinct roster role name to its Roles row once, instead
+	// of once per (user, role) pair as the old per-user addRosterRoles did.
+	roleByName := make(map[string]userModel.Roles, len(roleNameSet))
+	if len(roleNameSet) > 0 {
+		names := make([]string, 0, len(roleNameSet))
+		for n := range roleNameSet {
+			names = append(names, n)
+		}
+		var roleRows []userModel.Roles
+		if err := db.Where("name IN ?", names).Find(&roleRows).Error; err != nil {
+			log.Println("AttachUserRoles: failed to resolve roster role names:", err)
+		}
+		for _, r := range roleRows {
+			roleByName[string(r.Name)] = r
+		}
+	}
+
+	for i := range users {
+		uid := users[i].ID
+		users[i].Roles = rolesByUser[uid]
+
+		held := make(map[userModel.Role]bool, len(users[i].Roles))
+		for _, ur := range users[i].Roles {
+			if ur.Role != nil {
+				held[ur.Role.Name] = true
+			}
+		}
+		for _, name := range rosterRoleNamesByUser[uid] {
+			if held[userModel.Role(name)] {
+				continue
+			}
+			role, ok := roleByName[name]
+			if !ok {
+				continue
+			}
+			roleCopy := role
+			roleID := roleCopy.ID
+			users[i].Roles = append(users[i].Roles, userModel.UserRoles{UserId: uid, RoleID: &roleID, Role: &roleCopy})
+			held[userModel.Role(name)] = true
+		}
+	}
+
+	return users
 }
 
 func InvalidateUserToken(token string) error {
@@ -854,10 +1049,7 @@ func InvalidateUserToken(token string) error {
 	return nil
 }
 
-// CallerHasRole reports whether caller currently holds the named role —
-// used to gate which roles a caller may grant, since the route itself
-// (AuthMiddlewareAdminOrGideonOrUnitHead) only checks membership in the
-// {admin, gideon, unit_head} set, not which of those three is calling.
+// CallerHasRole reports whether caller currently holds the named role.
 func CallerHasRole(caller userModel.Users, name userModel.Role) bool {
 	for _, ur := range caller.Roles {
 		if ur.Role != nil && ur.Role.Name == name {
@@ -871,13 +1063,12 @@ func CallerHasRole(caller userModel.Users, name userModel.Role) bool {
 // account-level path other than Admin or Monitoring/M&E. Every operational
 // role (access_control, surveillance, crowd_control, quick_response,
 // traffic_unit, transport, etc.) is granted only by rostering someone onto
-// an operation (special_role_assignments); Gideon and Unit Head are granted
-// only as side effects of operation command / unit-head assignment
-// (syncGideonRoleGrant, AssignUnitHead) and must never be settable here.
-// This check applies unconditionally, including to an Admin caller — the
-// route being Admin-only restricts WHO can call this, not WHICH roles are
-// safe to hand out through a full-replace account-role editor, so the
-// allow-list has to be enforced here regardless of caller.
+// an operation (special_role_assignments); Gideon is granted only as a side
+// effect of operation command (syncGideonRoleGrant) and must never be
+// settable here. This check applies unconditionally, including to an Admin
+// caller — the route being Admin-only restricts WHO can call this, not WHICH
+// roles are safe to hand out through a full-replace account-role editor, so
+// the allow-list has to be enforced here regardless of caller.
 func ValidatePrivilegedRoleGrant(caller userModel.Users, roleIDs []uint) error {
 	var roles []userModel.Roles
 	if err := database.GetDB().Where("id IN ?", roleIDs).Find(&roles).Error; err != nil {
@@ -885,7 +1076,7 @@ func ValidatePrivilegedRoleGrant(caller userModel.Users, roleIDs []uint) error {
 	}
 	for _, r := range roles {
 		if r.Name != userModel.ROLE_ADMIN && r.Name != userModel.ROLE_MONITORING {
-			return fmt.Errorf("the %q role can't be assigned here — operational roles are granted by rostering someone onto an operation, and gideon/unit_head are granted automatically", r.Name)
+			return fmt.Errorf("the %q role can't be assigned here — operational roles are granted by rostering someone onto an operation, and gideon is granted automatically", r.Name)
 		}
 	}
 	return nil
@@ -893,10 +1084,10 @@ func ValidatePrivilegedRoleGrant(caller userModel.Users, roleIDs []uint) error {
 
 // UpdateUserRole edits only the account-level roles this editor manages
 // (Admin and Monitoring/M&E). Any other role the user already holds — gideon
-// and unit_head (granted automatically), or a legacy operational role — is
-// left exactly as it is, so the client can send the user's full role list
-// without the editor stripping or rejecting the roles it can't manage.
-// Asking for a non-managed role the user does NOT already hold is rejected.
+// (granted automatically), or a legacy operational role — is left exactly as
+// it is, so the client can send the user's full role list without the editor
+// stripping or rejecting the roles it can't manage. Asking for a non-managed
+// role the user does NOT already hold is rejected.
 // The route is Admin-only (see adminOnlyRoute in users_router.go).
 func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 	if err := AuthorizeActingOnUser(admin, userID); err != nil {
@@ -948,7 +1139,7 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 			continue
 		}
 		if !heldSet[id] {
-			return fmt.Errorf("that role can't be assigned here — operational roles come from the operation roster, and gideon/unit_head are granted automatically")
+			return fmt.Errorf("that role can't be assigned here — operational roles come from the operation roster, and gideon is granted automatically")
 		}
 	}
 
@@ -1029,29 +1220,49 @@ func UpdateUser(userID uint, request userModel.UserRequest, admin userModel.User
 	if request.Rank != "" {
 		user.Rank = request.Rank
 	}
+	statusChanging := request.Status != "" && request.Status != user.Status
 	if request.Status != "" {
 		if err := authorizeStatusChange(admin, userID, user.Status, request.Status); err != nil {
 			return userModel.Users{}, err
-		}
-		if request.Status != user.Status {
-			// Only needed when the account is being switched off.
-			targetIsAdmin := false
-			if request.Status != userModel.USER_STATUS_ACTIVE {
-				if err := user.GetRoles(); err != nil {
-					return userModel.Users{}, err
-				}
-				targetIsAdmin = CallerHasRole(user, userModel.ROLE_ADMIN)
-			}
-			if err := guardAdminLockout(admin.ID, userID, targetIsAdmin, request.Status, countOtherActiveAdmins); err != nil {
-				return userModel.Users{}, err
-			}
 		}
 		user.Status = request.Status
 	}
 
 	// Update in database
 	db := database.GetDB()
-	if err := db.Save(&user).Error; err != nil {
+	if statusChanging {
+		// G8: guardAdminLockout used to run as a plain, unlocked count
+		// BEFORE this save - two concurrent requests deactivating two
+		// different Admins could each see "someone else is still active"
+		// and both go through, leaving zero active Admins with no way back
+		// in. Now the count and the save happen inside one transaction,
+		// against a count that takes a row lock on every currently active
+		// Admin first - a second, concurrent attempt on a different Admin
+		// can't read its own count until this transaction has committed (or
+		// rolled back) the change that count depends on.
+		targetIsAdmin := false
+		if request.Status != userModel.USER_STATUS_ACTIVE {
+			if err := user.GetRoles(); err != nil {
+				return userModel.Users{}, err
+			}
+			targetIsAdmin = CallerHasRole(user, userModel.ROLE_ADMIN)
+		}
+		err := db.Transaction(func(tx *gorm.DB) error {
+			lockedCount := func(excludeUserID uint) (int64, error) {
+				return countOtherActiveAdminsLocked(tx, excludeUserID)
+			}
+			if err := guardAdminLockout(admin.ID, userID, targetIsAdmin, request.Status, lockedCount); err != nil {
+				return err
+			}
+			return tx.Save(&user).Error
+		})
+		if err != nil {
+			if errors.Is(err, ErrForbidden) {
+				return userModel.Users{}, err
+			}
+			return userModel.Users{}, exception.HandleDBError(err)
+		}
+	} else if err := db.Save(&user).Error; err != nil {
 		return userModel.Users{}, exception.HandleDBError(err)
 	}
 
@@ -1061,6 +1272,7 @@ func UpdateUser(userID uint, request userModel.UserRequest, admin userModel.User
 		if err := token.InvalidateUserTokens(user.ID); err != nil {
 			log.Println("UpdateUser: could not end the user's sessions:", err)
 		}
+		DisconnectChatSockets(user.ID, "account_deactivated")
 	}
 
 	// Update audit log
@@ -1127,6 +1339,43 @@ func countOtherActiveAdmins(excludeUserID uint) (int64, error) {
 	return n, nil
 }
 
+// countOtherActiveAdminsLocked is countOtherActiveAdmins' race-safe sibling,
+// used inside a transaction that goes on to change an Admin's status or
+// delete their account. G8: the plain count above reads a snapshot with no
+// lock at all, so two concurrent requests each targeting a DIFFERENT Admin
+// could both read "at least one other active Admin" and both proceed,
+// together leaving zero. This takes a row lock on every currently active
+// Admin's own user row first (not just excludeUserID's) — a second,
+// concurrent call from another transaction has to wait for this one to
+// commit or roll back before it can take the same lock and read its own
+// count, so the two can no longer both see a stale, too-generous number.
+func countOtherActiveAdminsLocked(tx *gorm.DB, excludeUserID uint) (int64, error) {
+	var adminUserIDs []uint
+	if err := tx.Table("user_roles").
+		Joins("JOIN roles ON roles.id = user_roles.role_id").
+		Where("roles.name = ?", userModel.ROLE_ADMIN).
+		Distinct().
+		Pluck("user_roles.user_id", &adminUserIDs).Error; err != nil {
+		return 0, exception.HandleDBError(err)
+	}
+	if len(adminUserIDs) == 0 {
+		return 0, nil
+	}
+	var locked []userModel.Users
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("id IN ? AND deleted_at IS NULL AND (status = ? OR status = '' OR status IS NULL)", adminUserIDs, userModel.USER_STATUS_ACTIVE).
+		Find(&locked).Error; err != nil {
+		return 0, exception.HandleDBError(err)
+	}
+	var n int64
+	for _, u := range locked {
+		if u.ID != excludeUserID {
+			n++
+		}
+	}
+	return n, nil
+}
+
 // authorizeStatusChange stops anyone below Admin from changing their OWN
 // account status. AuthorizeAccountChange lets every user edit their own
 // profile, so without this a suspended or deactivated user could simply set
@@ -1164,18 +1413,38 @@ func DeleteUser(userID uint, admin userModel.Users) error {
 	if err := user.GetRoles(); err != nil {
 		return err
 	}
-	if err := guardAccountDeletion(admin.ID, userID, CallerHasRole(user, userModel.ROLE_ADMIN), countOtherActiveAdmins); err != nil {
-		return err
-	}
-
-	// Log the deletion (before deleting)
-	userrepo.UpdateAuditLogAbout(admin, user.ID, "delete_user", fmt.Sprintf("%s deleted the account of %s", AuditPerson(admin), AuditPerson(user)))
-
-	// Delete user from database (soft delete via gorm.DeletedAt)
+	// G8: same race as UpdateUser's status change - the guard's count and
+	// the actual delete now happen inside one transaction, against a count
+	// that locks every currently active Admin's row first, so two
+	// concurrent deletes targeting two different Admins can't both read
+	// "someone else is still active" and both go through.
 	db := database.GetDB()
-	if err := db.Delete(&user).Error; err != nil {
+	err = db.Transaction(func(tx *gorm.DB) error {
+		lockedCount := func(excludeUserID uint) (int64, error) {
+			return countOtherActiveAdminsLocked(tx, excludeUserID)
+		}
+		if err := guardAccountDeletion(admin.ID, userID, CallerHasRole(user, userModel.ROLE_ADMIN), lockedCount); err != nil {
+			return err
+		}
+		// G8c: reserve the real username/email (with today's date) and rename
+		// this row's own copies away, so the unique constraint never blocks a
+		// brand-new signup/import reusing the same value during the grace
+		// period, and CheckUsernameEmailNotRecentlyDeleted below has a real
+		// timestamp to measure the grace period from.
+		if err := reserveUsernameAndEmailForDeletion(tx, user); err != nil {
+			return err
+		}
+		return tx.Delete(&user).Error
+	})
+	if err != nil {
+		if errors.Is(err, ErrForbidden) {
+			return err
+		}
 		return exception.HandleDBError(err)
 	}
+
+	// Log the deletion (after deleting: the guard above may have refused it)
+	userrepo.UpdateAuditLogAbout(admin, user.ID, "delete_user", fmt.Sprintf("%s deleted the account of %s", AuditPerson(admin), AuditPerson(user)))
 
 	// The deleted person is signed out now, not when their token runs out.
 	if err := token.InvalidateUserTokens(user.ID); err != nil {
@@ -1222,6 +1491,77 @@ func releaseCommandOnDelete(actor userModel.Users, deleted userModel.Users) {
 		deleted.ID, userModel.ROLE_GIDEON).Error; err != nil {
 		log.Println("releaseCommandOnDelete: could not take back the Gideon role:", err)
 	}
+}
+
+// deletedAccountGracePeriod (G8c, owner's decision) is how long a deleted
+// account's username/email stays reserved (blocked from reuse) before it
+// frees up automatically.
+const deletedAccountGracePeriod = 90 * 24 * time.Hour
+
+// reserveUsernameAndEmailForDeletion captures user's real username/email
+// (with today's date) in a DeletedAccountReservation row, then renames THIS
+// ROW's own UserName/Email columns to something unique-but-hidden — the
+// deleted account's own history stays fully intact under its numeric id, but
+// its username/email no longer occupy the real, clean value at the database
+// level, so a brand-new signup or import reusing that value is never
+// blocked by the unique constraint itself; CheckUsernameEmailNotRecentlyDeleted
+// (below) is what actually enforces the 90-day grace period, with a clear
+// message instead of a raw duplicate-key error.
+func reserveUsernameAndEmailForDeletion(tx *gorm.DB, user userModel.Users) error {
+	reservation := userModel.DeletedAccountReservation{
+		UserName:         user.UserName,
+		Email:            user.Email,
+		AccountDeletedAt: time.Now(),
+	}
+	if err := tx.Create(&reservation).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	updates := map[string]interface{}{
+		"user_name": fmt.Sprintf("_deleted_%d", user.ID),
+	}
+	if user.Email != nil {
+		mangled := fmt.Sprintf("deleted+%d@deleted.invalid", user.ID)
+		updates["email"] = mangled
+	}
+	if err := tx.Model(&userModel.Users{}).Where("id = ?", user.ID).Updates(updates).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// CheckUsernameEmailNotRecentlyDeleted refuses userName/email if either
+// belonged to an account deleted less than deletedAccountGracePeriod ago —
+// with a clear, specific message naming which one and when it frees up,
+// instead of a raw duplicate-key error surfacing from the Users table's own
+// unique constraint later (which reserveUsernameAndEmailForDeletion above has
+// already renamed away, so that constraint would never catch this on its
+// own). A reservation whose grace period has already passed is deleted here
+// too, so it's never checked again and never needs a separate cleanup job.
+func CheckUsernameEmailNotRecentlyDeleted(userName string, email *string) error {
+	db := database.GetDB()
+	q := db.Where("user_name = ?", userName)
+	if email != nil && *email != "" {
+		q = db.Where("user_name = ? OR email = ?", userName, *email)
+	}
+	var reservations []userModel.DeletedAccountReservation
+	if err := q.Find(&reservations).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	cutoff := time.Now().Add(-deletedAccountGracePeriod)
+	for _, r := range reservations {
+		if r.AccountDeletedAt.After(cutoff) {
+			which := "username"
+			if email != nil && r.Email != nil && *email == *r.Email && r.UserName != userName {
+				which = "email"
+			}
+			freeOn := r.AccountDeletedAt.Add(deletedAccountGracePeriod).Format("2006-01-02")
+			return fmt.Errorf("this %s belonged to a recently deleted account and cannot be reused until %s", which, freeOn)
+		}
+		if err := db.Delete(&r).Error; err != nil {
+			log.Println("CheckUsernameEmailNotRecentlyDeleted: could not clear a stale reservation:", err)
+		}
+	}
+	return nil
 }
 
 func ChangePassword(userID uint, oldPassword, newPassword string) error {
@@ -1313,23 +1653,43 @@ func AdminResetPassword(userID uint, admin userModel.Users) (string, error) {
 	return temp, nil
 }
 
-func UpdateUserPhoto(userID uint, photoURL string) (userModel.Users, error) {
-	// Get user
+// UpdateUserPhoto changes an existing user's own profile photo (Settings ->
+// change photo). E4: this used to save whatever raw string the phone sent
+// directly onto the user row - in practice a giant base64-encoded image, not
+// a real link, the same class of problem RegisterUser already avoids for a
+// brand-new account. That base64 blob then flowed straight into the Admin's
+// Edit User "Photo URL" text box (the actual freeze risk U6 named), and was
+// re-sent in full on every future save of that user row.
+//
+// Fixed the same way RegisterUser handles a new account's photo: upload the
+// real bytes to S3 and store only the resulting link. Done SYNCHRONOUSLY
+// here, unlike RegisterUser's fire-and-forget goroutine, because changing
+// your OWN photo is the whole point of this request - the phone already
+// shows a loading spinner and waits for a result, so the response should
+// carry the real link, not an empty field that fills in later.
+func UpdateUserPhoto(userID uint, photo string) (userModel.Users, error) {
 	user, err := userrepo.GetUserById(userID)
 	if err != nil {
 		return userModel.Users{}, err
 	}
 
-	// Update photo
-	user.Photo = photoURL
-
-	// Update in database
-	db := database.GetDB()
-	if err := db.Save(&user).Error; err != nil {
-		return userModel.Users{}, exception.HandleDBError(err)
+	data, contentType, err := misc.ParseBase64Image(photo)
+	if err != nil {
+		return userModel.Users{}, fmt.Errorf("could not read the photo: %w", err)
+	}
+	link, err := misc.UploadItemToS3(data, contentType)
+	if err != nil {
+		return userModel.Users{}, fmt.Errorf("could not upload the photo: %w", err)
 	}
 
-	// Update audit log
+	// A scoped, single-column update - not a full-row Save - so changing a
+	// photo never risks re-writing every other field on the user row.
+	if err := database.GetDB().Model(&userModel.Users{}).Where("id = ?", userID).
+		Update("photo", link).Error; err != nil {
+		return userModel.Users{}, exception.HandleDBError(err)
+	}
+	user.Photo = link
+
 	userrepo.UpdateAuditLog(user, "update_photo", "User profile photo updated")
 
 	return user, nil

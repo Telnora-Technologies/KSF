@@ -2,7 +2,6 @@ package usecase
 
 import (
 	"fmt"
-	"log"
 	"strings"
 	"time"
 
@@ -13,7 +12,6 @@ import (
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
-	"github.com/ksf-service/utils/safego"
 )
 
 // CreateVipMember registers a new VIP in the permanent directory. This is
@@ -33,36 +31,34 @@ func CreateVipMember(req acModel.VipMemberRequest, creator userModel.Users) (acM
 	}
 	db := database.GetDB()
 
+	// A7c: the photo used to upload in a background goroutine, only ever
+	// logged on failure - the caller always got back "registered" even when
+	// the photo never made it to S3, leaving a VIP member with no photo and
+	// nobody ever told. Uploading here, before the save, means a failure is
+	// a real error the caller sees immediately instead of a silent gap.
+	photo := req.Photo
+	if photo != "" {
+		data, contentType, err := misc.ParseBase64Image(photo)
+		if err != nil {
+			return acModel.VipMember{}, fmt.Errorf("could not read the photo: %w", err)
+		}
+		link, err := misc.UploadItemToS3(data, contentType, map[string]string{"path_prefix": "vip_members/"})
+		if err != nil {
+			return acModel.VipMember{}, fmt.Errorf("photo could not be attached: %w", err)
+		}
+		photo = link
+	}
+
 	member := acModel.VipMember{
 		FirstName:   req.FirstName,
 		LastName:    req.LastName,
 		Title:       req.Title,
 		Contact:     req.Contact,
-		Photo:       req.Photo,
+		Photo:       photo,
 		CreatedById: creator.ID,
 	}
 	if err := db.Save(&member).Error; err != nil {
 		return acModel.VipMember{}, exception.HandleDBError(err)
-	}
-
-	if req.Photo != "" {
-		photo := req.Photo
-		memberId := member.ID
-		go func() {
-			defer safego.Recover("usecase.CreateVipMember")
-
-			data, contentType, err := misc.ParseBase64Image(photo)
-			if err != nil {
-				log.Println("Error parsing base64 image for VIP member:", err)
-				return
-			}
-			link, err := misc.UploadItemToS3(data, contentType, map[string]string{"path_prefix": "vip_members/"})
-			if err != nil {
-				log.Println("Error uploading VIP member photo to S3:", err)
-				return
-			}
-			database.GetDB().Model(&acModel.VipMember{}).Where("id = ?", memberId).Update("photo", link)
-		}()
 	}
 
 	userrepo.UpdateAuditLog(creator, "create_vip_member", fmt.Sprintf("Registered VIP member: %s %s", member.FirstName, member.LastName))
@@ -107,8 +103,8 @@ func SearchVipMembers(page, limit int, search string) ([]acModel.VipMember, int6
 
 	query := db.Model(&acModel.VipMember{})
 	if search != "" {
-		like := "%" + search + "%"
-		query = query.Where("first_name LIKE ? OR last_name LIKE ? OR title LIKE ? OR contact LIKE ?", like, like, like, like)
+		like := "%" + misc.EscapeLikeWildcards(search) + "%"
+		query = query.Where("first_name LIKE ? ESCAPE '\\\\' OR last_name LIKE ? ESCAPE '\\\\' OR title LIKE ? ESCAPE '\\\\' OR contact LIKE ? ESCAPE '\\\\'", like, like, like, like)
 	}
 
 	var total int64

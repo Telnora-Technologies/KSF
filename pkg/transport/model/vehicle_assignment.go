@@ -31,7 +31,9 @@ type VehicleAssignment struct {
 	Route          *TransportRoute         `gorm:"foreignKey:RouteID" json:"route,omitempty"`
 	VehicleID      uint                    `json:"vehicle_id" gorm:"not null;index"`
 	Vehicle        *TransportVehicle       `gorm:"foreignKey:VehicleID" json:"vehicle,omitempty"`
-	Status         VehicleAssignmentStatus `json:"status" gorm:"type:enum('assigned','dispatched','arrived_pickup','loading','departed_pickup','arrived_venue','return_loading','return_departed','return_completed');default:'assigned'"`
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too.
+	Status         VehicleAssignmentStatus `json:"status" gorm:"type:varchar(30);default:'assigned'"`
 	AssignedBy     uint                    `json:"assigned_by" gorm:"not null"`
 	AssignedByUser *userModel.Users        `gorm:"foreignKey:AssignedBy" json:"assigned_by_user,omitempty"`
 	AssignedAt     time.Time               `json:"assigned_at" gorm:"autoCreateTime"`

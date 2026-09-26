@@ -22,7 +22,9 @@ type TransportMessage struct {
 	RouteID   uint                 `json:"route_id" gorm:"not null;index"`
 	SenderID  uint                 `json:"sender_id" gorm:"not null;index"`
 	Sender    *userModel.Users     `gorm:"foreignKey:SenderID" json:"sender,omitempty"`
-	Type      TransportMessageType `json:"type" gorm:"type:enum('info','urgent','system');default:'info'"`
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too.
+	Type      TransportMessageType `json:"type" gorm:"type:varchar(20);default:'info'"`
 	Content   string               `json:"content" gorm:"type:text;not null"`
 	IsRead    bool                 `json:"is_read" gorm:"default:false"`
 }

@@ -72,14 +72,14 @@ const OnboardingWizardScreen = () => {
   const [newLocationType, setNewLocationType] = useState<'COUNTRY' | 'STATE' | 'CITY' | 'OPERATIONAL_REGION'>('OPERATIONAL_REGION');
   const [selectedParentId, setSelectedParentId] = useState<number | null>(null);
 
-  const { data: organizations = [], isLoading: loadingOrgs, refetch: refetchOrgs } = useGetOrganizationsQuery();
+  const { data: organizations = [], isLoading: loadingOrgs } = useGetOrganizationsQuery();
   const [createOrganization, { isLoading: creatingOrg }] = useCreateOrganizationMutation();
 
-  const { data: allDepartments = [], isLoading: loadingDepts, refetch: refetchDepts } = useGetDepartmentsQuery(undefined, { skip: stepIndex < 1 });
+  const { data: allDepartments = [], isLoading: loadingDepts } = useGetDepartmentsQuery(undefined, { skip: stepIndex < 1 });
   const [createDepartment, { isLoading: creatingDept }] = useCreateDepartmentMutation();
   const departmentsInOrg = allDepartments.filter((d: any) => d.organization_id === organizationId);
 
-  const { data: locations = [], isLoading: loadingLocations, refetch: refetchLocations } = useGetRegionsQuery(undefined, { skip: stepIndex < 2 });
+  const { data: locations = [], isLoading: loadingLocations } = useGetRegionsQuery(undefined, { skip: stepIndex < 2 });
   const [createRegion, { isLoading: creatingLocation }] = useCreateRegionMutation();
 
   const [createWorkforce, { isLoading: assigning }] = useCreateWorkforceMutation();
@@ -282,7 +282,7 @@ const OnboardingWizardScreen = () => {
           </>
         ) : (
           <Text style={styles.warningText}>
-            No {requiredParentType} exists yet. Change "Level" above to {requiredParentType} and create that first — then come back and create this {newLocationType.replace('_', ' ').toLowerCase()}.
+            No {requiredParentType} exists yet. Change &quot;Level&quot; above to {requiredParentType} and create that first — then come back and create this {newLocationType.replace('_', ' ').toLowerCase()}.
           </Text>
         )
       )}
@@ -299,7 +299,7 @@ const OnboardingWizardScreen = () => {
         ))}
       </View>
 
-      <ScrollView>
+      <ScrollView keyboardShouldPersistTaps="handled">
         <DashboardSection title={`${stepIndex + 1}. ${step}`} containerStyle={{ marginTop: 4 }}>
           {organizationLabel && stepIndex > 0 && <Text style={styles.summaryText}>Organization: {organizationLabel}</Text>}
           {departmentLabel && stepIndex > 1 && <Text style={styles.summaryText}>Department: {departmentLabel}</Text>}
@@ -323,7 +323,10 @@ const OnboardingWizardScreen = () => {
                   <Ionicons name="checkmark-circle" size={32} color="#10B981" />
                   <Text style={styles.successTitle}>Setup Complete</Text>
                   <Text style={styles.successLabel}>{assignedLabel}</Text>
-                  <Text style={styles.summaryText}>This ID was actually created and verified — it now exists in the system.</Text>
+                  {/* G10: "verified" overstated what actually happened -
+                      nothing re-checks the new record back; this is just
+                      the server confirming the create request succeeded. */}
+                  <Text style={styles.summaryText}>This ID was created — it now exists in the system.</Text>
                 </View>
               )}
             </>

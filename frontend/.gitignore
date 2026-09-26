@@ -15,6 +15,14 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 
+# real release-signing keystore + credentials (R2) - debug.keystore is fine to
+# keep committed (it's the public, non-secret Android SDK default), but a real
+# release keystore and its passwords must never be. keystore.properties.example
+# (no real secrets) stays committed as the template.
+android/app/*.keystore
+!android/app/debug.keystore
+android/app/keystore.properties
+
 # metro
 .metro-health-check*
 

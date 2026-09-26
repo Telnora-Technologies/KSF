@@ -9,7 +9,6 @@ import (
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	"github.com/ksf-service/pkg/shifts/model"
 	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
-	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
@@ -29,24 +28,21 @@ func isAdmin(u userModel.Users) bool {
 	return false
 }
 
-// validateAssigneeInScope enforces that a Unit Head can only schedule shifts
-// for members of a unit they actually head, or a Team Lead only for members
-// of an operation+role group they currently lead — the two are independent
-// (a caller only needs one). Only Admin is exempt. Gideon used to be exempt
-// here too (via isAdminOrGideon), letting a Gideon create or reassign a
-// shift for any personnel in the system — shifts aren't linked to an
-// operation at all (no OperationId field on the model), so there's no way to
-// scope a Gideon's shift authority to "their operation" the way incidents
-// and broadcasts are scoped; Gideon simply doesn't manage shifts for now.
+// validateAssigneeInScope enforces that a Team Lead may only schedule shifts
+// for members of an operation+role group they currently lead. Only Admin is
+// exempt. Gideon used to be exempt here too (via isAdminOrGideon), letting a
+// Gideon create or reassign a shift for any personnel in the system — shifts
+// aren't linked to an operation at all (no OperationId field on the model),
+// so there's no way to scope a Gideon's shift authority to "their operation"
+// the way incidents and broadcasts are scoped; Gideon simply doesn't manage
+// shifts for now.
+//
+// C2c: the permanent Unit Head's equivalent, unit-scoped branch
+// (IsUserMemberOfUnitsHeadedBy) was removed here — Team Lead's per-operation
+// scoping already covers the same kind of case independently, so removing it
+// changes nothing for anyone who only ever had it through Team Lead standing.
 func validateAssigneeInScope(creator userModel.Users, assigneeId uint) error {
 	if creator.ID == 0 || isAdmin(creator) {
-		return nil
-	}
-	inScope, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(creator.ID, assigneeId)
-	if err != nil {
-		return err
-	}
-	if inScope {
 		return nil
 	}
 	isLead, err := specialRolesUsecase.IsUserMemberOfGroupsLedBy(creator.ID, assigneeId)
@@ -54,7 +50,7 @@ func validateAssigneeInScope(creator userModel.Users, assigneeId uint) error {
 		return err
 	}
 	if !isLead {
-		return fmt.Errorf("you can only schedule shifts for members of a unit you head or a team you lead")
+		return fmt.Errorf("you can only schedule shifts for members of a team you lead")
 	}
 	return nil
 }
@@ -65,9 +61,24 @@ func validateAssigneeInScope(creator userModel.Users, assigneeId uint) error {
 // be hand-duplicated across CheckConflicts, AssignShiftToPersonnel, and
 // BatchCreateShifts — kept in one place now so a future fix to the overlap
 // rule can't be applied to one copy and missed in the others.
+//
+// G1: the old predicate used <= / >= at the boundaries, so a shift ending
+// exactly when the next one starts (a normal back-to-back handover, not a
+// real clash) was wrongly flagged as an overlap. Strict < / > only flags a
+// genuine overlap. Also used to check against every shift regardless of
+// status, so a Cancelled or already-Completed shift kept "occupying" its old
+// time slot forever — excluded here since neither one is actually happening.
+// formatShiftTime renders a shift time for a person-facing notification.
+// G1: notification/reminder text used to show the raw time.RFC3339 form
+// (e.g. "2026-09-24T09:00:00Z"), which reads like debug output, not
+// something a person glances at on their phone.
+func formatShiftTime(t time.Time) string {
+	return t.Format("2006-01-02 15:04")
+}
+
 func shiftOverlapQuery(tx *gorm.DB, personnelId uint, start, end time.Time, excludeShiftId uint) *gorm.DB {
-	q := tx.Where("assigned_personnel_id = ? AND ((start_time <= ? AND end_time >= ?) OR (start_time <= ? AND end_time >= ?) OR (start_time >= ? AND end_time <= ?))",
-		personnelId, start, start, end, end, start, end)
+	q := tx.Where("assigned_personnel_id = ? AND status NOT IN (?, ?) AND start_time < ? AND end_time > ?",
+		personnelId, model.ShiftStatusCancelled, model.ShiftStatusCompleted, end, start)
 	if excludeShiftId != 0 {
 		q = q.Where("id != ?", excludeShiftId)
 	}
@@ -103,6 +114,7 @@ func NewShiftFromRequest(in model.Shift) model.Shift {
 		EndTime:             in.EndTime,
 		AssignedPersonnelId: in.AssignedPersonnelId,
 		SpecialDutyTag:      in.SpecialDutyTag,
+		OperationId:         in.OperationId,
 	}
 }
 
@@ -159,6 +171,15 @@ func CreateShift(shift model.Shift) (model.Shift, error) {
 			return model.Shift{}, err
 		}
 		shift.AssignedPersonnel = &us
+
+		// G1: creating a shift with someone already assigned used to be the
+		// one way a person's very first shift could land on them completely
+		// silently — AssignShiftToPersonnel (assigning to an EXISTING shift)
+		// already notified, this path just never did.
+		shiftId64 := shift.ID
+		notificationsUsecase.CreateNotification(us.ID, notificationsModel.NotifNewAssignment,
+			"New shift assignment", fmt.Sprintf("You have been assigned a shift from %s to %s", formatShiftTime(shift.StartTime), formatShiftTime(shift.EndTime)),
+			"shift", &shiftId64)
 	} else {
 		db := database.GetDB()
 		if err := db.Save(&shift).Error; err != nil {
@@ -167,7 +188,7 @@ func CreateShift(shift model.Shift) (model.Shift, error) {
 	}
 
 	if shift.Creator != nil {
-		userrepo.UpdateAuditLog(*shift.Creator, "shift", fmt.Sprintf("admin created a new shift: %s to %s", shift.StartTime.Format(time.RFC3339), shift.EndTime.Format(time.RFC3339)))
+		userrepo.UpdateAuditLog(*shift.Creator, "shift", fmt.Sprintf("admin created a new shift: %s to %s", formatShiftTime(shift.StartTime), formatShiftTime(shift.EndTime)))
 	}
 	return shift, nil
 }
@@ -229,7 +250,16 @@ func ModifyShiftTime(shiftId uint, start time.Time, end time.Time, actor userMod
 	shift.StartTime = start
 	shift.EndTime = end
 	if shift.Creator != nil {
-		userrepo.UpdateAuditLog(*shift.Creator, "shift", fmt.Sprintf("admin modified shift time to: %s - %s", start.Format(time.RFC3339), end.Format(time.RFC3339)))
+		userrepo.UpdateAuditLog(*shift.Creator, "shift", fmt.Sprintf("admin modified shift time to: %s - %s", formatShiftTime(start), formatShiftTime(end)))
+	}
+	// G1: retiming a shift used to leave the assigned person to find out only
+	// by re-opening the app - nothing told them their already-scheduled shift
+	// had actually moved.
+	if shift.AssignedPersonnelId != nil {
+		shiftId64 := shift.ID
+		notificationsUsecase.CreateNotification(*shift.AssignedPersonnelId, notificationsModel.NotifOperationalUpdate,
+			"Shift time changed", fmt.Sprintf("Your shift has been rescheduled to %s - %s", formatShiftTime(start), formatShiftTime(end)),
+			"shift", &shiftId64)
 	}
 	return shift, nil
 }
@@ -306,7 +336,7 @@ func AssignShiftToPersonnel(shiftId uint, userId uint, actor userModel.Users) (m
 	}
 	shiftId64 := shift.ID
 	notificationsUsecase.CreateNotification(us.ID, notificationsModel.NotifNewAssignment,
-		"New shift assignment", fmt.Sprintf("You have been assigned a shift from %s to %s", shift.StartTime.Format(time.RFC3339), shift.EndTime.Format(time.RFC3339)),
+		"New shift assignment", fmt.Sprintf("You have been assigned a shift from %s to %s", formatShiftTime(shift.StartTime), formatShiftTime(shift.EndTime)),
 		"shift", &shiftId64)
 	return shift, nil
 }
@@ -348,6 +378,22 @@ func ValidateTimeRange(start, end time.Time) error {
 	}
 	if !end.After(start) {
 		return fmt.Errorf("end_time must be after start_time")
+	}
+	return nil
+}
+
+// AuthorizeViewShifts reports whether viewer may see targetUserId's full
+// shift list: their own shifts always; anyone else's only for Admin, or the
+// same unit-head/team-lead scoping validateAssigneeInScope already enforces
+// for scheduling that person's shifts in the first place. Replaces a former
+// unscoped check that let anyone holding the Unit Head role view ANY
+// employee's shifts org-wide, not just their own unit's.
+func AuthorizeViewShifts(viewer userModel.Users, targetUserId uint) error {
+	if viewer.ID == targetUserId {
+		return nil
+	}
+	if err := validateAssigneeInScope(viewer, targetUserId); err != nil {
+		return fmt.Errorf("you can only view your own shifts, or those of someone in a unit or team you lead")
 	}
 	return nil
 }
@@ -434,6 +480,7 @@ func BatchCreateShifts(creator userModel.Users, req model.BatchShiftRequest) ([]
 				AssignedPersonnelId: &pid,
 				SpecialDutyTag:      req.SpecialDutyTag,
 				Status:              "Upcoming",
+				OperationId:         req.OperationId,
 			}
 			if err := tx.Create(&shift).Error; err != nil {
 				return err
@@ -442,8 +489,25 @@ func BatchCreateShifts(creator userModel.Users, req model.BatchShiftRequest) ([]
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
 
-	return createdShifts, err
+	// G1: batch-created shifts used to notify nobody at all - sent only
+	// after the whole transaction commits, so a batch that fails partway
+	// through (a later personnel's conflict rolling everything back) never
+	// notifies anyone about shifts that no longer exist.
+	for _, shift := range createdShifts {
+		if shift.AssignedPersonnelId == nil {
+			continue
+		}
+		shiftId64 := shift.ID
+		notificationsUsecase.CreateNotification(*shift.AssignedPersonnelId, notificationsModel.NotifNewAssignment,
+			"New shift assignment", fmt.Sprintf("You have been assigned a shift from %s to %s", formatShiftTime(shift.StartTime), formatShiftTime(shift.EndTime)),
+			"shift", &shiftId64)
+	}
+
+	return createdShifts, nil
 }
 
 // CompleteShift marks a shift as completed (admin override).
@@ -595,19 +659,19 @@ func GetOnDutyPersonnel(unit string, actor userModel.Users) ([]model.Shift, erro
 	return shifts, nil
 }
 
-// onDutyScopeIds is the shared "self + unit I head + team I lead" ID set
-// used by GetAllShifts and GetOnDutyPersonnel.
+// onDutyScopeIds is the shared "self + team I lead" ID set used by
+// GetAllShifts and GetOnDutyPersonnel.
+//
+// C2c: the permanent Unit Head's equivalent, unit-scoped branch
+// (GetMemberIDsOfUnitsHeadedBy) was removed here — Team Lead's per-operation
+// scoping already covers the same kind of case independently, so removing it
+// changes nothing for anyone who only ever had it through Team Lead standing.
 func onDutyScopeIds(actor userModel.Users) ([]uint, error) {
-	memberIds, err := unitsUsecase.GetMemberIDsOfUnitsHeadedBy(actor.ID)
-	if err != nil {
-		return nil, err
-	}
 	ledIds, err := specialRolesUsecase.GetUserIdsLedBy(actor.ID)
 	if err != nil {
 		return nil, err
 	}
-	scopeIds := append(memberIds, ledIds...)
-	return append(scopeIds, actor.ID), nil
+	return append(ledIds, actor.ID), nil
 }
 
 // scopeTargetOf returns the user ID a shift is scoped by for Unit Head
@@ -633,6 +697,13 @@ func DeleteShift(shiftId uint, actor userModel.Users) error {
 	}
 	if err := db.Delete(&model.Shift{}, shiftId).Error; err != nil {
 		return exception.HandleDBError(err)
+	}
+	// G1: a deleted shift used to just vanish from the assigned person's list
+	// with no explanation - they'd only notice it was gone, not why.
+	if shift.AssignedPersonnelId != nil {
+		notificationsUsecase.CreateNotification(*shift.AssignedPersonnelId, notificationsModel.NotifOperationalUpdate,
+			"Shift cancelled", fmt.Sprintf("Your shift from %s to %s has been removed from the schedule", formatShiftTime(shift.StartTime), formatShiftTime(shift.EndTime)),
+			"shift", nil)
 	}
 	return nil
 }

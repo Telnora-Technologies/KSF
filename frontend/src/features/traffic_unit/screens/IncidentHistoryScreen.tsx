@@ -112,7 +112,7 @@ const IncidentHistoryScreen = () => {
             </View>
 
             <View style={styles.filterSection}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll} keyboardShouldPersistTaps="handled">
                     <TouchableOpacity 
                         style={[styles.filterChip, !filterSeverity && styles.filterChipActive]} 
                         onPress={() => setFilterSeverity(null)}

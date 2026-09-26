@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo} from 'react';
-import { useFocusEffect } from 'expo-router';
+import React, { useState, useEffect} from 'react';
 import { 
   View, 
   Text, 
@@ -9,8 +8,10 @@ import {
   TouchableOpacity,
   Modal,
   TextInput,
+  Switch,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { dateToEventDateString, dateToTimeOfDayString, timeOfDayStringToDate, eventDateStringToLocalDate } from '../../../utils/eventDate';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { Operation } from '../../../types';
@@ -22,6 +23,9 @@ import {
   useDeleteOperationMutation,
   useSearchOperationsQuery,
   useArchiveOperationMutation,
+  useCancelOperationMutation,
+  useReactivateOperationMutation,
+  useEndOperationNowMutation,
   useGetOperationReportsQuery,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
@@ -39,11 +43,14 @@ const OperationsScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   
-  const { data: operations = [], isLoading: loading, refetch: fetchOperations } = useGetOperationsQuery();
+  const { data: operations = [] } = useGetOperationsQuery();
 
   const [updateOperation, { isLoading: saving }] = useUpdateOperationMutation();
   const [deleteOperation] = useDeleteOperationMutation();
   const [archiveOperation, { isLoading: isArchiving }] = useArchiveOperationMutation();
+  const [cancelOperation, { isLoading: isCancelling }] = useCancelOperationMutation();
+  const [reactivateOperation, { isLoading: isReactivating }] = useReactivateOperationMutation();
+  const [endOperationNow, { isLoading: isEndingNow }] = useEndOperationNowMutation();
 
   // The browsable operations list below is now server-searched and
   // server-paginated (same pattern as the Admin Users list) — it no longer
@@ -63,7 +70,7 @@ const OperationsScreen = () => {
     setOpsPage(1);
   }, [debouncedSearchTerm]);
 
-  const { data: searchResult, isFetching: isFetchingOps } = useSearchOperationsQuery({
+  const { data: searchResult, isFetching: isFetchingOps, error: opsError } = useSearchOperationsQuery({
     name: debouncedSearchTerm || undefined,
     page: opsPage,
     limit: OPS_PAGE_SIZE,
@@ -84,6 +91,14 @@ const OperationsScreen = () => {
   const [editVenue, setEditVenue] = useState('');
   const [editDate, setEditDate] = useState<Date>(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
+  // C14a: real start/end time, plus an optional end date for a multi-day event.
+  const [editStartTime, setEditStartTime] = useState<Date | null>(null);
+  const [editEndTime, setEditEndTime] = useState<Date | null>(null);
+  const [showEditStartTimePicker, setShowEditStartTimePicker] = useState(false);
+  const [showEditEndTimePicker, setShowEditEndTimePicker] = useState(false);
+  const [editIsMultiDay, setEditIsMultiDay] = useState(false);
+  const [editEndDate, setEditEndDate] = useState<Date | null>(null);
+  const [showEditEndDatePicker, setShowEditEndDatePicker] = useState(false);
   const { user } = useSelector((state: RootState) => state.auth);
   
   const { data: incidents } = useGetIncidentsQuery();
@@ -119,6 +134,59 @@ const OperationsScreen = () => {
     ]);
   };
 
+  const handleCancel = (op: Operation) => {
+    Alert.alert('Cancel Operation', `Cancel "${op.title}"? This marks it as cancelled and cannot be undone by editing status alone — use Reactivate to bring it back.`, [
+      { text: 'Back', style: 'cancel' },
+      {
+        text: 'Cancel Operation',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await cancelOperation(parseInt(op.id, 10)).unwrap();
+            Alert.alert('Cancelled', 'Operation cancelled successfully.');
+          } catch (error) {
+            Alert.alert('Error', (error as any).data?.message || 'Failed to cancel operation.');
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleReactivate = (op: Operation) => {
+    Alert.alert('Reactivate Operation', `Reactivate "${op.title}"? It will move back to the active list.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Reactivate',
+        onPress: async () => {
+          try {
+            await reactivateOperation(parseInt(op.id, 10)).unwrap();
+            Alert.alert('Reactivated', 'Operation reactivated successfully.');
+          } catch (error) {
+            Alert.alert('Error', (error as any).data?.message || 'Failed to reactivate operation.');
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleEndNow = (op: Operation) => {
+    Alert.alert('End Operation Now', `End "${op.title}" right now, instead of waiting for its scheduled end time? This marks it Completed.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'End Now',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await endOperationNow(parseInt(op.id, 10)).unwrap();
+            Alert.alert('Ended', 'Operation ended successfully.');
+          } catch (error) {
+            Alert.alert('Error', (error as any).data?.message || 'Failed to end operation.');
+          }
+        },
+      },
+    ]);
+  };
+
   const openEdit = (op: Operation) => {
     setSelectedOp(op);
     setEditName(op.title || '');
@@ -128,6 +196,11 @@ const OperationsScreen = () => {
     const m = op.event_date_raw ? /^(\d{4})-(\d{2})-(\d{2})/.exec(op.event_date_raw) : null;
     const dateVal = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12) : new Date();
     setEditDate(dateVal);
+    setEditStartTime(timeOfDayStringToDate(op.start_time));
+    setEditEndTime(timeOfDayStringToDate(op.end_time));
+    const endDateVal = op.end_date ? eventDateStringToLocalDate(op.end_date) : null;
+    setEditIsMultiDay(!!endDateVal);
+    setEditEndDate(endDateVal);
     setShowEditModal(true);
   };
 
@@ -151,8 +224,12 @@ const OperationsScreen = () => {
 
   const handleUpdate = async () => {
     if (!selectedOp) return;
-    if (!editName.trim() || !editVenue.trim()) {
-      Alert.alert('Missing Info', 'Please fill all fields.');
+    if (!editName.trim() || !editVenue.trim() || !editStartTime || !editEndTime) {
+      Alert.alert('Missing Info', 'Please fill all fields, including start and end time.');
+      return;
+    }
+    if (editIsMultiDay && !editEndDate) {
+      Alert.alert('Missing Info', 'Please pick an end date, or turn off "Multi-day event".');
       return;
     }
     try {
@@ -169,6 +246,9 @@ const OperationsScreen = () => {
           name: editName.trim(),
           venue: editVenue.trim(),
           event_date: editDate.toISOString().split('T')[0],
+          start_time: dateToTimeOfDayString(editStartTime),
+          end_time: dateToTimeOfDayString(editEndTime),
+          end_date: editIsMultiDay && editEndDate ? dateToEventDateString(editEndDate) : null,
           status: selectedOp.status_raw,
         }
       }).unwrap();
@@ -215,6 +295,8 @@ const OperationsScreen = () => {
           />
           {isFetchingOps ? (
               <ActivityIndicator color={theme.colors.primary} />
+          ) : opsError ? (
+              <Text style={styles.emptyText}>Failed to load operations. Please try again shortly.</Text>
           ) : displayedOperations.length > 0 ? (
               displayedOperations.map(op => (
                   <View key={op.id} style={styles.opCard}>
@@ -235,6 +317,21 @@ const OperationsScreen = () => {
                             {op.status !== 'Archived' && (
                               <TouchableOpacity style={styles.actionBtn} disabled={isArchiving} onPress={() => handleArchive(op)}>
                                 <Text style={styles.actionText}>Archive</Text>
+                              </TouchableOpacity>
+                            )}
+                            {op.status === 'Active' && (
+                              <TouchableOpacity style={styles.actionBtn} disabled={isCancelling} onPress={() => handleCancel(op)}>
+                                <Text style={styles.actionText}>Cancel</Text>
+                              </TouchableOpacity>
+                            )}
+                            {op.status === 'Active' && (
+                              <TouchableOpacity style={styles.actionBtn} disabled={isEndingNow} onPress={() => handleEndNow(op)}>
+                                <Text style={styles.actionText}>End Now</Text>
+                              </TouchableOpacity>
+                            )}
+                            {(op.status === 'Archived' || op.status === 'Cancelled') && (
+                              <TouchableOpacity style={styles.actionBtn} disabled={isReactivating} onPress={() => handleReactivate(op)}>
+                                <Text style={styles.actionText}>Reactivate</Text>
                               </TouchableOpacity>
                             )}
                             <TouchableOpacity style={styles.deleteActionBtn} onPress={() => handleDelete(op)}>
@@ -267,6 +364,7 @@ const OperationsScreen = () => {
 
       <DashboardSection title="Resource Management">
           <ActionRow icon="star" iconColor="#8B5CF6" title="Special Roles" subtitle="Roles for an operation" href="/(app)/specialRoles" />
+          <ActionRow icon="people" iconColor="#3B82F6" title="Roster" subtitle="Pick an operation, view its roster" href="/(app)/rosterPicker" />
       </DashboardSection>
 
       <DashboardSection title="Operations Center">
@@ -286,7 +384,7 @@ const OperationsScreen = () => {
           <ActionRow icon="download" iconColor="#EF4444" title="Export Incidents" subtitle="CSV of incident reports" href="/(app)/exportIncidents" />
       </DashboardSection>
 
-      <Modal visible={showViewModal} animationType="slide">
+      <Modal visible={showViewModal} animationType="slide" onRequestClose={() => setShowViewModal(false)}>
         <View style={styles.modalWrap}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Operation Details</Text>
@@ -303,7 +401,12 @@ const OperationsScreen = () => {
               <Text style={styles.detailValue}>{selectedOp.venue || selectedOp.location}</Text>
 
               <Text style={styles.detailLabel}>Date</Text>
-              <Text style={styles.detailValue}>{selectedOp.date}</Text>
+              <Text style={styles.detailValue}>
+                {selectedOp.date}{selectedOp.end_date ? ` – ${selectedOp.end_date}` : ''}
+              </Text>
+
+              <Text style={styles.detailLabel}>Time</Text>
+              <Text style={styles.detailValue}>{selectedOp.time || 'Not set'}</Text>
 
               <Text style={styles.detailLabel}>Status</Text>
               <Text style={styles.detailValue}>{selectedOp.status}</Text>
@@ -312,7 +415,7 @@ const OperationsScreen = () => {
         </View>
       </Modal>
 
-      <Modal visible={showEditModal} animationType="slide">
+      <Modal visible={showEditModal} animationType="slide" onRequestClose={() => setShowEditModal(false)}>
         <View style={styles.modalWrap}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Edit Operation</Text>
@@ -334,6 +437,40 @@ const OperationsScreen = () => {
               </Text>
             </TouchableOpacity>
 
+            <Text style={styles.detailLabel}>Start Time</Text>
+            <TouchableOpacity style={styles.input} onPress={() => setShowEditStartTimePicker(true)}>
+              <Text style={{ color: editStartTime ? theme.colors.text : theme.colors.textSecondary }}>
+                {editStartTime ? dateToTimeOfDayString(editStartTime) : 'Select start time'}
+              </Text>
+            </TouchableOpacity>
+
+            <Text style={styles.detailLabel}>End Time</Text>
+            <TouchableOpacity style={styles.input} onPress={() => setShowEditEndTimePicker(true)}>
+              <Text style={{ color: editEndTime ? theme.colors.text : theme.colors.textSecondary }}>
+                {editEndTime ? dateToTimeOfDayString(editEndTime) : 'Select end time'}
+              </Text>
+            </TouchableOpacity>
+
+            <View style={styles.switchRow}>
+              <Text style={styles.detailLabel}>Multi-day Event</Text>
+              <Switch
+                value={editIsMultiDay}
+                onValueChange={(v) => { setEditIsMultiDay(v); if (!v) setEditEndDate(null); }}
+                trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+              />
+            </View>
+
+            {editIsMultiDay && (
+              <>
+                <Text style={styles.detailLabel}>End Date</Text>
+                <TouchableOpacity style={styles.input} onPress={() => setShowEditEndDatePicker(true)}>
+                  <Text style={{ color: editEndDate ? theme.colors.text : theme.colors.textSecondary }}>
+                    {editEndDate ? editEndDate.toDateString() : 'Select end date'}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
+
             <TouchableOpacity style={[styles.saveBtn, saving && { opacity: 0.6 }]} onPress={handleUpdate} disabled={saving}>
               {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveBtnText}>SAVE CHANGES</Text>}
             </TouchableOpacity>
@@ -341,7 +478,7 @@ const OperationsScreen = () => {
         </View>
       </Modal>
 
-      <Modal visible={showReportsModal} animationType="slide">
+      <Modal visible={showReportsModal} animationType="slide" onRequestClose={() => setShowReportsModal(false)}>
         <View style={styles.modalWrap}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Reports — {selectedOp?.title}</Text>
@@ -381,10 +518,36 @@ const OperationsScreen = () => {
           value={editDate ?? new Date()}
           mode="date"
           display="default"
+          minimumDate={new Date()}
           onChange={(e, d) => {
             setShowDatePicker(false);
             if (d) setEditDate(d);
           }}
+        />
+      )}
+      {showEditStartTimePicker && (
+        <DateTimePicker
+          value={editStartTime ?? new Date()}
+          mode="time"
+          display="default"
+          onChange={(e, d) => { setShowEditStartTimePicker(false); if (d) setEditStartTime(d); }}
+        />
+      )}
+      {showEditEndTimePicker && (
+        <DateTimePicker
+          value={editEndTime ?? new Date()}
+          mode="time"
+          display="default"
+          onChange={(e, d) => { setShowEditEndTimePicker(false); if (d) setEditEndTime(d); }}
+        />
+      )}
+      {showEditEndDatePicker && (
+        <DateTimePicker
+          value={editEndDate ?? editDate ?? new Date()}
+          mode="date"
+          display="default"
+          minimumDate={editDate ?? new Date()}
+          onChange={(e, d) => { setShowEditEndDatePicker(false); if (d) setEditEndDate(d); }}
         />
       )}
 
@@ -418,6 +581,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   detailLabel: { fontSize: 12, fontWeight: '800', color: theme.colors.textSecondary, marginTop: 14, textTransform: 'uppercase', letterSpacing: 0.6 },
   detailValue: { fontSize: 15, color: theme.colors.text, marginTop: 6 },
   input: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: theme.colors.border, marginTop: 8, color: theme.colors.text },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
   pickerWrap: { backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, marginTop: 8 },
   saveBtn: { marginTop: 20, backgroundColor: theme.colors.primary, padding: 16, borderRadius: 14, alignItems: 'center' },
   saveBtnText: { color: '#FFFFFF', fontWeight: '800', letterSpacing: 0.6 },

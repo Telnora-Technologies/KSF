@@ -16,10 +16,12 @@ import { StatusBadge } from '../../shared/components/StatusBadge';
 
 /**
  * Read-only training materials view for any non-Admin role granted the
- * `trainingCenter` screen (currently `unit_head`). Unlike the Admin
- * `TrainingCenterScreen`, this never calls an Admin-only endpoint — it only
- * uses `useGetUnitTrainingsQuery` (`GET training`), which any authenticated
- * user can reach.
+ * `trainingCenter` screen - currently unreachable by any real role (Unit
+ * Head, the only one that had it, was retired in C2c), kept ready for
+ * whenever a role does get it. Unlike the Admin `TrainingCenterScreen`, this
+ * never calls an Admin-only endpoint — it only uses
+ * `useGetUnitTrainingsQuery` (`GET training`), which any authenticated user
+ * can reach.
  */
 const UnitTrainingViewScreen = () => {
   const theme = useAppTheme();

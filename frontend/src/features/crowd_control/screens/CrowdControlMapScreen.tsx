@@ -15,7 +15,7 @@ import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import {
     useGetIncidentsQuery,
     useGetUsersLocationsQuery,
-    useGetUsersByUnitQuery,
+    useGetMyLeadershipDashboardQuery,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
@@ -32,7 +32,7 @@ const CrowdControlMapScreen = () => {
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'incidents' | 'team'>('all');
 
   const { data: incidentsData, isLoading: isLoadingIncidents, refetch: refetchIncidents } = useGetIncidentsQuery();
-  const { data: unitUsers } = useGetUsersByUnitQuery(user?.unit?.id || 0);
+  const { data: leadershipGroups } = useGetMyLeadershipDashboardQuery();
   const { data: usersLocations } = useGetUsersLocationsQuery();
 
   // Crowd Control's own active incidents only (not closed)
@@ -41,23 +41,25 @@ const CrowdControlMapScreen = () => {
     return incidentsData.filter(inc => inc.status !== 'Closed' && inc.report_type === 'crowd_control');
   }, [incidentsData]);
 
-  // Team members with locations
+  // Team members (whichever operation+role group this person currently
+  // leads, if any) with locations.
   const teamOnMap = useMemo(() => {
-    if (!unitUsers || !usersLocations) return [];
-    return unitUsers
+    if (!leadershipGroups || !usersLocations) return [];
+    const teamIds = new Set(leadershipGroups.flatMap(g => g.members.map(m => m.user_id)));
+    return usersLocations
+      .filter(u => teamIds.has(Number(u.id)))
       .map(u => {
-        const loc = usersLocations.find(l => l.id === u.id);
-        if (!loc?.current_location?.latitude) return null;
+        if (!u.current_location?.latitude) return null;
         return {
           id: u.id,
           name: u.name,
-          lat: loc.current_location.latitude,
-          lon: loc.current_location.longitude,
+          lat: u.current_location.latitude,
+          lon: u.current_location.longitude,
           avatar: u.avatar,
         };
       })
       .filter(Boolean);
-  }, [unitUsers, usersLocations]);
+  }, [leadershipGroups, usersLocations]);
 
   // Incident markers
   const incidentMarkers = useMemo(() => {

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"log"
 	"net/http"
 	"strconv"
 
@@ -125,7 +126,8 @@ func SearchWorkforce(w http.ResponseWriter, r *http.Request) {
 	search := r.URL.Query().Get("search")
 	work, total, err := usecase.SearchWorkforce(page, limit, search)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	req.SendSuccessResponse(w, true, map[string]interface{}{"workforce": work, "total": total}, "workforce retrieved successfully", http.StatusOK)
@@ -137,7 +139,8 @@ func SearchDepartments(w http.ResponseWriter, r *http.Request) {
 	search := r.URL.Query().Get("search")
 	depts, total, err := usecase.SearchDepartments(page, limit, search)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	req.SendSuccessResponse(w, true, map[string]interface{}{"departments": depts, "total": total}, "departments retrieved successfully", http.StatusOK)
@@ -149,7 +152,8 @@ func SearchOrganizations(w http.ResponseWriter, r *http.Request) {
 	search := r.URL.Query().Get("search")
 	orgs, total, err := usecase.SearchOrganizations(page, limit, search)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	req.SendSuccessResponse(w, true, map[string]interface{}{"organizations": orgs, "total": total}, "organizations retrieved successfully", http.StatusOK)

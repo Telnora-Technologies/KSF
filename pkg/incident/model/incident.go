@@ -42,7 +42,6 @@ const (
 	ReportTypeTraffic       = "traffic"
 	ReportTypeME            = "me"
 	ReportTypeGideon        = "gideon"
-	ReportTypeUnitHead      = "unit_head"
 	ReportTypeTransport     = "transport"
 	// ReportTypeGeneral is the safe fallback for any role reportTypeFromRole
 	// doesn't recognize (deliberately, like Admin, or simply because a new
@@ -57,7 +56,9 @@ type Incident struct {
 	ID                 int               `json:"id" gorm:"primaryKey;autoIncrement"`
 	IncidentCode       string            `json:"incident_code" gorm:"size:191;uniqueIndex"`
 	Title              string            `json:"title"`
-	ReportType         string            `json:"report_type" gorm:"type:enum('access_control','surveillance','crowd_control','qrf','traffic','me','gideon','unit_head','transport','general')"`
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too.
+	ReportType         string            `json:"report_type" gorm:"type:varchar(30)"`
 	Unit               string            `json:"unit"`
 	Type               string            `json:"type"`
 	Description        string            `json:"description"`
@@ -76,7 +77,9 @@ type Incident struct {
 	UpdatedAt          time.Time         `json:"updated_at"`
 	Creator            *userModel.Users  `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
 	CreatorId          uint              `gorm:"not null" bson:"creator_id" json:"creator_id"`
-	Status             string            `json:"status" gorm:"type:enum('Open','In Progress','Resolved','Closed');default:'Open'"`
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too.
+	Status             string            `json:"status" gorm:"type:varchar(20);default:'Open'"`
 	TimeResolved       *time.Time        `json:"time_resolved,omitempty"`
 	TimeAccepted       *time.Time        `json:"time_accepted,omitempty"`
 	TimeEnRoute        *time.Time        `json:"time_en_route,omitempty"`
@@ -86,7 +89,9 @@ type Incident struct {
 	NameOfResponder    string            `json:"name_of_responder"`
 	Outcome            string            `json:"outcome"`
 	Notes              string            `json:"notes"`
-	QRFStatus          string            `json:"qrf_status" gorm:"type:enum('Pending','Accepted','EnRoute','OnScene','Completed');default:'Pending'"`
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too.
+	QRFStatus          string            `json:"qrf_status" gorm:"type:varchar(20);default:'Pending'"`
 	// EscalatedToQRF marks that a Unit Head deliberately pushed this incident
 	// into the shared QRF queue — QRFStatus alone can't signal that, since it
 	// defaults to "Pending" on every incident regardless of QRF involvement.
@@ -97,17 +102,32 @@ type Incident struct {
 	// incident isn't currently queued for any of them. QRF keeps its own
 	// dedicated boolean rather than sharing this field, since that queue
 	// predates this one and other code already depends on its exact shape.
-	EscalatedRole *string                     `json:"escalated_role,omitempty" gorm:"type:enum('access_control','surveillance','crowd_control','traffic')"`
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too.
+	EscalatedRole *string                     `json:"escalated_role,omitempty" gorm:"type:varchar(30)"`
 	Operation     *operationsModel.Operations `gorm:"foreignKey:OperationId" json:"operation,omitempty"`
 	OperationId   *uint                       `json:"operation_id,omitempty"`
 	ReviewedBy     *userModel.Users            `gorm:"foreignKey:ReviewedById" json:"reviewed_by,omitempty"`
 	ReviewedById   *uint                       `json:"reviewed_by_id,omitempty"`
 	Remarks        string                      `json:"remarks"`
+	// Archived (E5): incidents are the real operational record and are NEVER
+	// deleted - this only hides an old one (from an operation that ended long
+	// ago) from the default active list, so that list stays a manageable,
+	// currently-relevant size instead of growing with the org's entire
+	// history. An archived incident's row and all its data are untouched.
+	Archived bool `json:"archived" gorm:"default:false;index"`
 }
 
 func (i *Incident) BeforeCreate(*gorm.DB) (err error) {
 	if i.IncidentCode == "" {
-		location := i.IncidentLocation.Region
+		// C6c: IncidentLocation is genuinely optional - NewReportFromRequest
+		// only sets it when the request actually included one - so reading
+		// .Region off it unconditionally crashed every report filed with no
+		// location data at all (GPS off, or any caller that omits it).
+		location := "unknown"
+		if i.IncidentLocation != nil {
+			location = i.IncidentLocation.Region
+		}
 
 		timestamp := time.Now().UnixNano()
 		i.IncidentCode = fmt.Sprintf("INC-%s-%d", location, timestamp)
@@ -124,9 +144,9 @@ func (i Incident) Validate() error {
 		validation.Field(&i.ReportType,
 			validation.In(
 				"", ReportTypeAccessControl, ReportTypeSurveillance, ReportTypeCrowdControl,
-				ReportTypeQRF, ReportTypeTraffic, ReportTypeME, ReportTypeGideon, ReportTypeUnitHead,
+				ReportTypeQRF, ReportTypeTraffic, ReportTypeME, ReportTypeGideon,
 				ReportTypeTransport, ReportTypeGeneral,
-			).Error("report_type must be one of: access_control, surveillance, crowd_control, qrf, traffic, me, gideon, unit_head, transport, general"),
+			).Error("report_type must be one of: access_control, surveillance, crowd_control, qrf, traffic, me, gideon, transport, general"),
 		),
 		validation.Field(&i.Type, validation.Required.Error("incident type is required")),
 		validation.Field(&i.Description, validation.Required.Error("description is required")),

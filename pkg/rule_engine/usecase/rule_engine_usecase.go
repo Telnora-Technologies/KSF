@@ -15,12 +15,22 @@ import (
 	"github.com/ksf-service/pkg/rule_engine/model"
 	shiftsModel "github.com/ksf-service/pkg/shifts/model"
 	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/geo"
 	"github.com/ksf-service/utils/safego"
 )
 
-func CreateTrigger(req model.CreateTriggerRequest, creatorId uint) (model.Trigger, error) {
+// auditTrigger writes a single audit-trail line for something that happened
+// to a Trigger. Mirrors blacklist_usecase.go's auditBlacklist helper. Trigger
+// actions aren't about any one person, so targetUserID is always 0 — same
+// convention already used for the non-person-targeted organization/department
+// audit lines.
+func auditTrigger(actor userModel.Users, trigger *model.Trigger, action, text string) {
+	userrepo.UpdateAuditLogAbout(actor, 0, action, text)
+}
+
+func CreateTrigger(req model.CreateTriggerRequest, actor userModel.Users) (model.Trigger, error) {
 	if err := req.Validate(); err != nil {
 		return model.Trigger{}, err
 	}
@@ -35,11 +45,16 @@ func CreateTrigger(req model.CreateTriggerRequest, creatorId uint) (model.Trigge
 		ThresholdValue:   req.ThresholdValue,
 		EscalationTarget: req.EscalationTarget,
 		IsActive:         isActive,
-		CreatorID:        creatorId,
+		CreatorID:        actor.ID,
 	}
 	if err := db.Create(&trigger).Error; err != nil {
 		return model.Trigger{}, exception.HandleDBError(err)
 	}
+
+	auditTrigger(actor, &trigger, "trigger_create",
+		fmt.Sprintf("%s created the trigger %q (%s, threshold %q, escalates to %s)",
+			actor.AuditName(), trigger.Name, trigger.ConditionType, trigger.ThresholdValue, trigger.EscalationTarget))
+
 	return trigger, nil
 }
 
@@ -52,12 +67,14 @@ func ListTriggers() ([]model.Trigger, error) {
 	return triggers, nil
 }
 
-func UpdateTrigger(id uint, req model.CreateTriggerRequest) (model.Trigger, error) {
+func UpdateTrigger(id uint, req model.CreateTriggerRequest, actor userModel.Users) (model.Trigger, error) {
 	db := database.GetDB()
 	var trigger model.Trigger
 	if err := db.First(&trigger, id).Error; err != nil {
 		return model.Trigger{}, exception.HandleDBError(err)
 	}
+
+	before := trigger // shallow copy for the before -> after audit wording
 
 	if req.Name != "" {
 		trigger.Name = req.Name
@@ -81,7 +98,55 @@ func UpdateTrigger(id uint, req model.CreateTriggerRequest) (model.Trigger, erro
 	if err := db.Save(&trigger).Error; err != nil {
 		return model.Trigger{}, exception.HandleDBError(err)
 	}
+
+	var changes []string
+	if before.Name != trigger.Name {
+		changes = append(changes, fmt.Sprintf("name %q -> %q", before.Name, trigger.Name))
+	}
+	if before.ConditionType != trigger.ConditionType {
+		changes = append(changes, fmt.Sprintf("condition_type %q -> %q", before.ConditionType, trigger.ConditionType))
+	}
+	if before.ThresholdValue != trigger.ThresholdValue {
+		changes = append(changes, fmt.Sprintf("threshold %q -> %q", before.ThresholdValue, trigger.ThresholdValue))
+	}
+	if before.EscalationTarget != trigger.EscalationTarget {
+		changes = append(changes, fmt.Sprintf("escalation target %q -> %q", before.EscalationTarget, trigger.EscalationTarget))
+	}
+	if before.IsActive != trigger.IsActive {
+		changes = append(changes, fmt.Sprintf("active %t -> %t", before.IsActive, trigger.IsActive))
+	}
+	changeText := "no fields changed"
+	if len(changes) > 0 {
+		changeText = strings.Join(changes, ", ")
+	}
+	auditTrigger(actor, &trigger, "trigger_edit",
+		fmt.Sprintf("%s edited the trigger %q: %s", actor.AuditName(), trigger.Name, changeText))
+
 	return trigger, nil
+}
+
+// DeleteTrigger removes a Trigger. TriggerLog rows referencing it are
+// historical records, not live dependents, and are left in place — matching
+// how other historical logs in this codebase survive their parent's deletion.
+// A hard FK constraint from an earlier AutoMigrate does still exist on
+// trigger_logs.trigger_id, so the database itself can refuse a delete while
+// logs exist; that DB error is translated into a clear message instead of a
+// raw SQL error rather than being pre-emptively blocked here.
+func DeleteTrigger(id uint, actor userModel.Users) error {
+	db := database.GetDB()
+	var trigger model.Trigger
+	if err := db.First(&trigger, id).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+
+	if err := db.Delete(&trigger).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+
+	auditTrigger(actor, &trigger, "trigger_delete",
+		fmt.Sprintf("%s deleted the trigger %q", actor.AuditName(), trigger.Name))
+
+	return nil
 }
 
 func GetTriggerLogs() ([]model.TriggerLog, error) {
@@ -177,24 +242,53 @@ func evaluateBlacklistMatch(trigger model.Trigger, incident incidentModel.Incide
 	}
 }
 
+// evaluateIncidentFrequency counts how many incidents have been reported in
+// the SAME real-world zone (IncidentLocation.Region) within the time window,
+// including the incident that just triggered this evaluation.
+//
+// It deliberately does NOT group by incident_location_id: every incident
+// report creates a brand-new IncidentLocation row (see NewReportFromRequest's
+// own comment — "The location record gets a fresh id too"), so
+// incident_location_id is a unique-per-report surrogate key that is never
+// shared across two different incidents even when they happened at the exact
+// same address. Grouping by that column meant this query could only ever
+// count the incident against itself (count == 1), so with any threshold >= 2
+// the rule could never fire. Region is the coarser, more likely-to-match
+// "same zone" concept (Address is more prone to minor formatting variance),
+// so it's used as the grouping key here.
 func evaluateIncidentFrequency(trigger model.Trigger, incident incidentModel.Incident) {
 	threshold, _ := strconv.Atoi(trigger.ThresholdValue)
 	if threshold == 0 {
 		threshold = 3 // Default
 	}
 
+	region := ""
+	if incident.IncidentLocation != nil {
+		region = incident.IncidentLocation.Region
+	} else if incident.IncidentLocationID != nil {
+		// Defensive fallback for a caller that only populated the ID, not the
+		// in-memory association — look the region up by that id.
+		var loc incidentModel.IncidentLocation
+		db := database.GetDB()
+		if err := db.First(&loc, *incident.IncidentLocationID).Error; err == nil {
+			region = loc.Region
+		}
+	}
+	if region == "" {
+		return
+	}
+
 	db := database.GetDB()
 	var count int64
 	window := time.Now().Add(-15 * time.Minute)
 
-	if incident.IncidentLocationID != nil {
-		db.Model(&incidentModel.Incident{}).
-			Where("incident_location_id = ? AND created_at > ?", *incident.IncidentLocationID, window).
-			Count(&count)
+	db.Model(&incidentModel.Incident{}).
+		Joins("JOIN incident_locations ON incident_locations.id = incidents.incident_location_id").
+		Where("incident_locations.region = ? AND incidents.created_at > ?", region, window).
+		Count(&count)
 
-		if int(count) >= threshold {
-			fireTrigger(trigger, &incident.ID, nil, fmt.Sprintf("High frequency: %d incidents in this zone within 15 mins", count))
-		}
+	if int(count) >= threshold {
+		fireTrigger(trigger, &incident.ID, nil, fmt.Sprintf("High frequency: %d incidents in this zone within 15 mins", count))
 	}
 }
 
@@ -308,6 +402,20 @@ func fireTrigger(trigger model.Trigger, incidentID *int, userID *uint, details s
 		log.Printf("TRIGGER FIRED but failed to persist its TriggerLog: [%s] %s -> %v", trigger.Name, details, err)
 	}
 	log.Printf("TRIGGER FIRED: [%s] %s -> Escalating to %s", trigger.Name, details, trigger.EscalationTarget)
+
+	// A rule actually firing/escalating is itself audit-worthy. It isn't about
+	// any one person (targetUserID 0, same convention as the non-person-targeted
+	// organization/department audit lines), but every audit row must still be
+	// filed under a real actor, so it's attributed to whoever created the rule.
+	// (auditTrigger/UpdateAuditLogAbout already persists asynchronously, so this
+	// only needs to block on looking the creator up.)
+	var creator userModel.Users
+	if err := db.First(&creator, trigger.CreatorID).Error; err != nil {
+		log.Printf("TRIGGER FIRED: [%s] could not find creator user #%d to attribute audit trail to: %v", trigger.Name, trigger.CreatorID, err)
+	} else {
+		auditTrigger(creator, &trigger, "trigger_fired",
+			fmt.Sprintf("Trigger %q fired: %s (escalated to %s)", trigger.Name, details, trigger.EscalationTarget))
+	}
 
 	// Escalate to exactly the role the trigger names — never system-wide.
 	// EscalationTarget is the display value picked in the Add Trigger form

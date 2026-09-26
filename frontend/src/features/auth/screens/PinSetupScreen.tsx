@@ -6,7 +6,6 @@ import { router } from 'expo-router'
 import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme'
-import { theme } from '../../../theme/theme'
 import { setUserPin, setPinEnabled, isPinEnabled, getUserPin } from '../../../utils/pinStorage'
 import { needsCurrentPin, pinStatusFrom, PinStatus } from '../../../utils/pinLockRules'
 import PinEntryPanel from '../components/PinEntryPanel'
@@ -83,7 +82,7 @@ export default function PinSetupScreen() {
               onPress: () => router.replace('/(app)/dashboard'),
             },
           ])
-        } catch (error) {
+        } catch {
           Alert.alert('Error', 'Failed to save PIN')
         }
       } else {

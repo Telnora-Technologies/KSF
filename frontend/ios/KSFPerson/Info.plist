@@ -27,8 +27,8 @@
       <dict>
         <key>CFBundleURLSchemes</key>
         <array>
-          <string>myapp</string>
-          <string>com.yourcompany.churchapp</string>
+          <string>ksf</string>
+          <string>com.koinoniaspecialforces.ksf</string>
         </array>
       </dict>
     </array>

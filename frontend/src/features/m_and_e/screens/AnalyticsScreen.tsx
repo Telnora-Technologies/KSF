@@ -4,7 +4,6 @@ import {
     Text,
     StyleSheet,
     TouchableOpacity,
-    ScrollView,
     ActivityIndicator,
     Alert,
     Share
@@ -16,7 +15,6 @@ import { router } from 'expo-router';
 import {
     useGetBroadcastsQuery,
     useGetIncidentsQuery,
-    useGetAllUnitsPerformanceQuery,
     useGetRecurringRiskPatternsQuery,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
@@ -34,7 +32,6 @@ const MEAnalyticsScreen = () => {
     const { user } = useSelector((state: RootState) => state.auth);
     const { data: broadcasts } = useGetBroadcastsQuery();
     const { data: incidents } = useGetIncidentsQuery();
-    const { data: perf } = useGetAllUnitsPerformanceQuery();
     const { data: riskPatterns, isLoading: riskLoading } = useGetRecurringRiskPatternsQuery();
 
     const stats = React.useMemo(() => {
@@ -188,21 +185,6 @@ const MEAnalyticsScreen = () => {
                     ) : (
                         <Text style={[styles.chartTitle, { marginBottom: 0 }]}>No repeat subjects found.</Text>
                     )}
-                </View>
-            </DashboardSection>
-
-            <DashboardSection title="Performance Distribution">
-                <View style={styles.chartCard}>
-                    <Text style={styles.chartTitle}>UNIT READINESS SCORE</Text>
-                    {perf?.units?.map((u: any, i: number) => (
-                        <View key={i} style={styles.unitRow}>
-                            <Text style={styles.unitName}>{u.unit_name}</Text>
-                            <View style={styles.barBg}>
-                                <View style={[styles.barFill, { width: `${u.performance_score}%`, backgroundColor: theme.colors.primary }]} />
-                            </View>
-                            <Text style={styles.unitVal}>{Math.round(u.performance_score)}%</Text>
-                        </View>
-                    ))}
                 </View>
             </DashboardSection>
 

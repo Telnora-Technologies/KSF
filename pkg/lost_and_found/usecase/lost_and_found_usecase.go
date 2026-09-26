@@ -2,7 +2,6 @@ package usecase
 
 import (
 	"fmt"
-	"log"
 	"strconv"
 	"strings"
 
@@ -10,50 +9,36 @@ import (
 	lfModel "github.com/ksf-service/pkg/lost_and_found/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/misc"
-	"github.com/ksf-service/utils/safego"
 )
 
-// CreateLostFound stores a lost/found item and uploads photo async
+// CreateLostFound stores a lost/found item, uploading its photo synchronously
+// first (A7c) so a failed upload is a real error the caller sees immediately,
+// instead of the old background goroutine that only ever logged a failure and
+// left the item with no photo and nobody told.
 func CreateLostFound(req lfModel.LostFoundRequest, creator userModel.Users) (lfModel.LostFound, error) {
 	db := database.GetDB()
+	photo := ""
+	if req.Photo != "" {
+		data, contentType, err := misc.ParseBase64Image(req.Photo)
+		if err != nil {
+			return lfModel.LostFound{}, fmt.Errorf("could not read the photo: %w", err)
+		}
+		link, err := misc.UploadItemToS3(data, contentType)
+		if err != nil {
+			return lfModel.LostFound{}, fmt.Errorf("photo could not be attached: %w", err)
+		}
+		photo = link
+	}
 	item := lfModel.LostFound{
 		Type:        req.Type,
 		Description: req.Description,
 		Address:     req.Address,
-		Photo:       "",
+		Photo:       photo,
 		Creator:     &creator,
 		CreatorId:   creator.ID,
 	}
 	if err := db.Save(&item).Error; err != nil {
 		return lfModel.LostFound{}, err
-	}
-	// async image upload if provided
-	if req.Photo != "" {
-		go func(id uint, b64 string) {
-			defer safego.Recover("usecase.CreateLostFound")
-
-			data, contentType, err := misc.ParseBase64Image(b64)
-			if err != nil {
-				log.Println("error parsing base64 image:", err)
-				return
-			}
-			link, err := misc.UploadItemToS3(data, contentType)
-			if err != nil {
-				log.Println("error uploading image to S3:", err)
-				return
-			}
-			// update record with photo link
-			var rec lfModel.LostFound
-			if err := db.First(&rec, id).Error; err != nil {
-				log.Println("error refetching record:", err)
-				return
-			}
-			rec.Photo = link
-			if err := db.Save(&rec).Error; err != nil {
-				log.Println("error saving photo link:", err)
-				return
-			}
-		}(item.ID, req.Photo)
 	}
 	return item, nil
 }

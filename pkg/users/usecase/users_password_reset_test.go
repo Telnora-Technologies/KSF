@@ -20,7 +20,6 @@ func TestAuthorizeAdminPasswordReset(t *testing.T) {
 		{"admin resets someone else", actorWithRole(1, userModel.ROLE_ADMIN), 9, false, false},
 		{"admin cannot reset themselves", actorWithRole(1, userModel.ROLE_ADMIN), 1, true, false},
 		{"gideon is refused", actorWithRole(2, userModel.ROLE_GIDEON), 9, true, true},
-		{"unit head is refused", actorWithRole(3, userModel.ROLE_UNIT_HEAD), 9, true, true},
 		{"M&E is refused", actorWithRole(4, userModel.ROLE_MONITORING), 9, true, true},
 		{"a person with no role is refused", actorWithRole(5, ""), 9, true, true},
 	}

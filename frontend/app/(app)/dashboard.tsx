@@ -7,8 +7,6 @@ import { View, Text, StyleSheet } from 'react-native';
 // Import all the role-specific dashboard screens
 import AdminDashboard from '../../src/features/admin/screens/DashboardScreen';
 import GideonDashboard from '../../src/features/gideon/screens/CommandScreen';
-import UnitHeadDashboard from '../../src/features/unit_head/screens/CommandScreen';
-import TeamMemberDashboard from '../../src/features/team_member/screens/DashboardScreen';
 import MandEDashboard from '../../src/features/m_and_e/screens/DashboardScreen';
 import SurveillanceDashboard from '../../src/features/surveillance/screens/SurveillanceLogScreen'; // Updated from LiveFeedScreen
 import TrafficUnitDashboard from '../../src/features/traffic_unit/screens/TrafficControlScreen';
@@ -30,10 +28,6 @@ const AppDashboard = () => {
       return <AdminDashboard />;
     case 'gideon':
       return <GideonDashboard />;
-    case 'unit_head':
-      return <UnitHeadDashboard />;
-    case 'team_member':
-      return <TeamMemberDashboard />;
     case 'monitoring_evaluation':
       return <MandEDashboard />;
     case 'surveillance':

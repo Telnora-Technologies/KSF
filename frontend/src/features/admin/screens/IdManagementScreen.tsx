@@ -31,10 +31,10 @@ const STATUS_COLORS: Record<string, { color: string; bg: string }> = {
     REVOKED: { color: '#991B1B', bg: '#FEE2E2' },
 };
 
-const Header = ({ styles }: { styles: Styles }) => (
+const Header = ({ styles, iconColor }: { styles: Styles; iconColor: string }) => (
     <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+            <Ionicons name="arrow-back" size={24} color={iconColor} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>ID Management</Text>
         <View style={{ width: 32 }} />
@@ -76,7 +76,7 @@ const IdManagementScreen = () => {
     const [organizationId, setOrganizationId] = useState<number | null>(null);
     const activeOrgId = organizationId ?? organizations[0]?.id ?? null;
 
-    const { data: slots = [], isLoading: loadingSlots } = useGetIdSlotsQuery(activeOrgId as number, { skip: !activeOrgId });
+    const { data: slots = [], isLoading: loadingSlots, error: slotsError } = useGetIdSlotsQuery(activeOrgId as number, { skip: !activeOrgId });
     const [revokeWorkforceId] = useRevokeWorkforceIdMutation();
 
     const [historySlotId, setHistorySlotId] = useState<number | null>(null);
@@ -101,8 +101,8 @@ const IdManagementScreen = () => {
 
     return (
         <SafeAreaView style={styles.safeArea}>
-            <Header styles={styles} />
-            <ScrollView contentContainerStyle={styles.container}>
+            <Header styles={styles} iconColor={theme.colors.text} />
+            <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
                 <View style={styles.orgTabBar}>
                     {loadingOrgs ? <ActivityIndicator color={theme.colors.primary} /> : organizations.map(org => (
                         <TouchableOpacity
@@ -120,12 +120,14 @@ const IdManagementScreen = () => {
                         <Text style={styles.sectionTitle}>ID Slots — {organizations.find(o => o.id === activeOrgId)?.name || 'No organization selected'}</Text>
                     </View>
                     <Text style={styles.helperText}>
-                        Each ID's status moves through AVAILABLE → ACTIVE → REVOKED → AVAILABLE. Revoked IDs
+                        Each ID&apos;s status moves through AVAILABLE → ACTIVE → REVOKED → AVAILABLE. Revoked IDs
                         automatically become reassignable 72 hours after revocation — the lowest eligible ID is
                         always reused before a new one is created.
                     </Text>
                     {loadingSlots ? <ActivityIndicator style={{ marginTop: 20 }} color={theme.colors.primary} /> : (
-                        slots.length === 0 ? (
+                        slotsError ? (
+                            <Text style={styles.emptyText}>Failed to load IDs. Please try again shortly.</Text>
+                        ) : slots.length === 0 ? (
                             <Text style={styles.emptyText}>No IDs have been assigned in this organization yet.</Text>
                         ) : slots.map(slot => (
                             <SlotRow
@@ -169,7 +171,7 @@ const IdManagementScreen = () => {
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalCard}>
                         <Text style={styles.modalTitle}>ID History</Text>
-                        <ScrollView style={{ maxHeight: 320 }}>
+                        <ScrollView style={{ maxHeight: 320 }} keyboardShouldPersistTaps="handled">
                             {history.length === 0 ? <Text style={styles.helperText}>No assignments yet.</Text> : history.map(h => (
                                 <View key={h.id} style={styles.historyRow}>
                                     <Text style={styles.historyMain}>{h.person_name || `Person #${h.workforce_id}`}</Text>
@@ -198,7 +200,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     container: { backgroundColor: theme.colors.background, paddingBottom: 30 },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: theme.colors.background },
     backButton: { padding: 4 },
-    headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#FFFFFF' },
+    headerTitle: { fontSize: 20, fontWeight: 'bold', color: theme.colors.text },
     orgTabBar: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 8, flexWrap: 'wrap' },
     orgTab: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 10, backgroundColor: theme.colors.card },
     orgTabText: { fontWeight: '700', color: theme.colors.text },

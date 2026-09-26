@@ -65,6 +65,21 @@ func notifyRosterChange(a model.SpecialRoleAssignment, title, body string) {
 	}
 }
 
+// notifyGideonOfRosterChange (C15b) tells the operation's own commander when
+// their roster changes under them — the affected person already gets their
+// own notice from notifyRosterChange above; the Gideon previously heard
+// nothing unless they opened the app and checked. Silent no-op when the
+// operation has no Gideon assigned, or its Operation wasn't preloaded.
+func notifyGideonOfRosterChange(a model.SpecialRoleAssignment, title, body string) {
+	if a.Operation == nil || a.Operation.GideonId == 0 {
+		return
+	}
+	refId := a.ID
+	if _, err := notificationsUsecase.CreateNotification(a.Operation.GideonId, notificationsModel.NotifOperationalUpdate, title, body, "special_role_assignment", &refId); err != nil {
+		log.Printf("roster change on assignment %d: could not notify gideon %d: %v", a.ID, a.Operation.GideonId, err)
+	}
+}
+
 func operationName(a model.SpecialRoleAssignment) string {
 	if a.Operation != nil && a.Operation.Name != "" {
 		return a.Operation.Name
@@ -82,10 +97,34 @@ func loadRosterRow(id uint) (model.SpecialRoleAssignment, error) {
 	return a, nil
 }
 
+// requireOperationNotEnded refuses to let a roster ADD proceed once its
+// operation is over (completed/archived/cancelled). It deliberately does not
+// look at the event date — pre-assigning someone to a future, still-active
+// operation is intentional (see the comment on SpecialRoleAssignment) and
+// must keep working exactly as before; only a genuinely-ended operation is
+// blocked. Removal (DeleteSpecialRoleAssignment/UnsetRosterLead) never calls
+// this — cleaning up an ended operation's roster must always stay possible.
+func requireOperationNotEnded(operationId uint) error {
+	var op operationsModel.Operations
+	if err := database.GetDB().Select("id", "status").First(&op, operationId).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	switch op.Status {
+	case operationsModel.OperationStatusCompleted, operationsModel.OperationStatusArchived, operationsModel.OperationStatusCancelled:
+		return fmt.Errorf("cannot assign a roster role: this operation has already ended (%s)", op.Status)
+	}
+	return nil
+}
+
 func CreateSpecialRoleAssignment(req model.CreateSpecialRoleAssignmentRequest, assigner userModel.Users) (model.SpecialRoleAssignment, error) {
 	db := database.GetDB()
 	// Nobody suspended or deactivated goes on a roster.
 	if err := userrepo.RequireActiveAccount(req.UserID); err != nil {
+		return model.SpecialRoleAssignment{}, err
+	}
+	// A future, still-active operation is fine (pre-assignment); an already
+	// ended one is not.
+	if err := requireOperationNotEnded(req.OperationID); err != nil {
 		return model.SpecialRoleAssignment{}, err
 	}
 	assignedById := assigner.ID
@@ -110,7 +149,19 @@ func CreateSpecialRoleAssignment(req model.CreateSpecialRoleAssignmentRequest, a
 	auditRoster(assigner, assignment, "roster_add", "added to the roster:")
 	notifyRosterChange(assignment, "Added to a roster",
 		fmt.Sprintf("You were added to %s as %s.", operationName(assignment), assignment.Role))
+	notifyGideonOfRosterChange(assignment, "Roster changed",
+		fmt.Sprintf("%s was added to %s as %s.", rosterPersonName(assignment), operationName(assignment), assignment.Role))
 	return assignment, nil
+}
+
+// rosterPersonName names the person a roster assignment concerns, for a
+// message read by someone ELSE (the Gideon) — same "user #<id>" fallback
+// rosterAuditText already uses when User wasn't preloaded.
+func rosterPersonName(a model.SpecialRoleAssignment) string {
+	if a.User != nil {
+		return a.User.AuditName()
+	}
+	return fmt.Sprintf("user #%d", a.UserID)
 }
 
 // isDuplicateKeyError reports whether err is a MySQL unique-constraint
@@ -170,6 +221,8 @@ func DeleteSpecialRoleAssignment(id uint, actor userModel.Users) error {
 	auditRoster(actor, named, "roster_remove", "removed from the roster:")
 	notifyRosterChange(named, "Removed from a roster",
 		fmt.Sprintf("You were removed from %s as %s.", operationName(named), named.Role))
+	notifyGideonOfRosterChange(named, "Roster changed",
+		fmt.Sprintf("%s was removed from %s as %s.", rosterPersonName(named), operationName(named), named.Role))
 	return nil
 }
 
@@ -201,6 +254,9 @@ func SetRosterLead(assignmentId uint, actor userModel.Users) (model.SpecialRoleA
 	if err := authorizeRosterOperationAccess(assignment.OperationID, actor); err != nil {
 		return model.SpecialRoleAssignment{}, err
 	}
+	if err := requireOperationNotEnded(assignment.OperationID); err != nil {
+		return model.SpecialRoleAssignment{}, err
+	}
 
 	txErr := db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&model.SpecialRoleAssignment{}).
@@ -218,6 +274,8 @@ func SetRosterLead(assignmentId uint, actor userModel.Users) (model.SpecialRoleA
 	auditRoster(actor, assignment, "roster_lead_set", "made team lead:")
 	notifyRosterChange(assignment, "You are now a team lead",
 		fmt.Sprintf("You are now the team lead for %s on %s.", assignment.Role, operationName(assignment)))
+	notifyGideonOfRosterChange(assignment, "Roster changed",
+		fmt.Sprintf("%s is now the team lead for %s on %s.", rosterPersonName(assignment), assignment.Role, operationName(assignment)))
 	return assignment, nil
 }
 
@@ -240,6 +298,8 @@ func UnsetRosterLead(assignmentId uint, actor userModel.Users) error {
 		auditRoster(actor, named, "roster_lead_unset", "is no longer team lead:")
 		notifyRosterChange(named, "No longer a team lead",
 			fmt.Sprintf("You are no longer the team lead for %s on %s.", named.Role, operationName(named)))
+		notifyGideonOfRosterChange(named, "Roster changed",
+			fmt.Sprintf("%s is no longer the team lead for %s on %s.", rosterPersonName(named), named.Role, operationName(named)))
 	}
 	return nil
 }
@@ -510,6 +570,21 @@ func IsCurrentlyATeamLead(userId uint) (bool, error) {
 		return false, exception.HandleDBError(err)
 	}
 	return count > 0, nil
+}
+
+// GetAllCurrentTeamLeadUserIds returns the distinct ids of every person
+// currently leading any (operation, role) group org-wide - the "team leads
+// only" broadcast target's recipient list, same standing IsCurrentlyATeamLead
+// checks for one person at a time.
+func GetAllCurrentTeamLeadUserIds() ([]uint, error) {
+	var ids []uint
+	if err := database.GetDB().Model(&model.SpecialRoleAssignment{}).
+		Joins("JOIN operations ON operations.id = special_role_assignments.operation_id AND operations.status = ?", operationsModel.OperationStatusActive).
+		Where("special_role_assignments.is_lead = ?", true).
+		Distinct().Pluck("special_role_assignments.user_id", &ids).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return ids, nil
 }
 
 // EnsureOperationRosterEntry records that a user contributed to an operation

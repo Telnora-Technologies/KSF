@@ -11,7 +11,6 @@ import (
 
 	validation "github.com/go-ozzo/ozzo-validation"
 	"github.com/ksf-service/config/database"
-	unitModel "github.com/ksf-service/pkg/units/model"
 	"github.com/ksf-service/utils/exception"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -29,8 +28,6 @@ const (
 const (
 	ROLE_GIDEON                Role = "gideon"
 	ROLE_ADMIN                 Role = "admin"
-	ROLE_UNIT_HEAD             Role = "unit_head"
-	ROLE_TEAM_MEMBER           Role = "team_member"
 	ROLE_MONITORING            Role = "monitoring_evaluation"
 	ROLE_SURVEILLANCE          Role = "surveillance"
 	ROLE_ACCESS_CONTROL        Role = "access_control"
@@ -83,10 +80,12 @@ type Users struct {
 	Contact           string                   `gorm:"not null" json:"contact"`
 	Email             *string                  `gorm:"unique" bson:"email" json:"email,omitempty"`
 	Rank              string                   `bson:"rank" json:"rank"`
-	Status            string                   `gorm:"type:enum('active','inactive','suspended');default:'active'" bson:"status" json:"status"`
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too (this is what broke
+	// pkg/shifts/test and others). Go-level validation (ValidateUpdateUser)
+	// already restricts the real values written here.
+	Status            string                   `gorm:"type:varchar(20);default:'active'" bson:"status" json:"status"`
 	Roles             []UserRoles              `gorm:"-" json:"roles,omitempty"`
-	Units             []unitModel.UserUnits    `gorm:"-" json:"units,omitempty"`
-	SubUnits          []unitModel.UserSubUnits `gorm:"-" json:"sub_units,omitempty"`
 	LastLogin         *time.Time               `json:"last_login" bson:"last_login"`
 	// Soft delete: without this, db.Delete(&user) hard-deletes the row, which
 	// fails with a foreign key violation for any user referenced by shifts,
@@ -94,6 +93,27 @@ type Users struct {
 	// user). Soft-deleting preserves those historical records' accountability
 	// trail and GORM automatically excludes soft-deleted users from queries.
 	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+// DeletedAccountReservation (G8c) records a deleted account's username/email
+// so a brand-new signup or bulk import can be refused with a clear, specific
+// message ("this belonged to a recently deleted account") instead of a raw
+// duplicate-key error - and so that value automatically frees up for reuse
+// once the owner's chosen 90-day grace period has passed, rather than being
+// blocked forever (the deleted Users row itself keeps its history under its
+// own numeric id; only its own UserName/Email columns are renamed away, see
+// usecase.reserveUsernameAndEmailForDeletion, so the real unique constraint
+// on Users never blocks a new signup during the grace period either).
+type DeletedAccountReservation struct {
+	ID uint `json:"id,omitempty"`
+	// Named AccountDeletedAt, not DeletedAt: this is a plain time.Time
+	// recording when the ASSOCIATED Users account was deleted — a bare
+	// "DeletedAt" name invites confusion with GORM's own soft-delete
+	// convention (which only actually applies to a gorm.DeletedAt-typed
+	// field; this row itself is never soft-deleted).
+	AccountDeletedAt time.Time `gorm:"not null" json:"account_deleted_at"`
+	UserName         string    `gorm:"not null;index" json:"user_name"`
+	Email            *string   `gorm:"index" json:"email,omitempty"`
 }
 
 const (
@@ -203,8 +223,8 @@ type Roles struct {
 
 // FunctionalRoles lists the roles that represent an operational function and
 // can therefore have a designated head. Excludes org-wide roles (gideon,
-// admin, unit_head, team_member) since "head of Admin" isn't a meaningful
-// per-role headship the same way "head of Traffic Unit" is.
+// admin, unit_head) since "head of Admin" isn't a meaningful per-role
+// headship the same way "head of Traffic Unit" is.
 //
 // Transport is a single unit with Transport Lead at its head — dispatcher,
 // coordinator, and conductor are positions within that one unit, not
@@ -232,15 +252,14 @@ func IsFunctionalRole(name Role) bool {
 
 // OperationalRoles is the canonical list of "real" field/operational roles —
 // the ones worth recording on an operation's roster and categorizing a
-// report by. Deliberately excludes Admin and Team Member, which aren't
-// operational functions in that sense. This is the single source of truth:
+// report by. Deliberately excludes Admin, which isn't an operational
+// function in that sense. This is the single source of truth:
 // other packages (incident categorization, the operation roster/special
 // roles system) build their own role lookups FROM this list rather than
 // retyping the role names, so the set can't silently drift out of sync
 // between packages.
 var OperationalRoles = []Role{
 	ROLE_GIDEON,
-	ROLE_UNIT_HEAD,
 	ROLE_MONITORING,
 	ROLE_SURVEILLANCE,
 	ROLE_ACCESS_CONTROL,
@@ -285,7 +304,12 @@ type UserRoles struct {
 	UpdatedAt time.Time `bson:"updated_at" json:"updated_at"`
 	Role      *Roles    `gorm:"foreignKey:RoleID" json:"role,omitempty"`
 	RoleID    *uint     `json:"-"`
-	UserId    uint      `gorm:"not null" bson:"user_id" json:"user_id"`
+	// GetRoles (below) runs "WHERE user_id = ?" on every authenticated
+	// request in the app (it's the core of the shared auth-check path) -
+	// without an index this was a full table scan every time. Confirmed live
+	// against the real database before this fix: no index existed on this
+	// column at all.
+	UserId uint `gorm:"not null;index" bson:"user_id" json:"user_id"`
 }
 
 type UserRequest struct {
@@ -401,26 +425,6 @@ func (u *Users) addRosterRoles() {
 	}
 }
 
-func (u *Users) AttachUnit() error {
-	if roles := database.GetDB().Preload(clause.Associations).Where("user_id = ?", u.ID).Find(&u.Units); roles.Error != nil {
-		return exception.HandleDBError(roles.Error)
-	}
-	if len(u.Units) == 0 {
-		return errors.New("no units found for user")
-	}
-	return nil
-}
-
-func (u *Users) AttachSubUnit() error {
-	if roles := database.GetDB().Preload(clause.Associations).Where("user_id = ?", u.ID).Find(&u.SubUnits); roles.Error != nil {
-		return exception.HandleDBError(roles.Error)
-	}
-	if len(u.SubUnits) == 0 {
-		return errors.New("no sub units found for user")
-	}
-	return nil
-}
-
 func (u UserRequest) ValidateCreateUser() error {
 	return validation.ValidateStruct(&u,
 		validation.Field(&u.Firstname, validation.Required),
@@ -524,13 +528,14 @@ func Init() {
 	dbmigrate.Check(db.AutoMigrate(&OtherUsers{}))
 	dbmigrate.Check(db.AutoMigrate(&Audit{}))
 	dbmigrate.Check(db.AutoMigrate(&LocationHistory{}))
+	dbmigrate.Check(db.AutoMigrate(&DeletedAccountReservation{}))
 	// Seed roles idempotently, per-role — not just "if the table is
 	// completely empty". A one-time empty-table check meant a role added
 	// after go-live (like transport_conductor) would never get seeded into
 	// an already-running database, only a brand-new one.
 	if db.Migrator().HasTable(&Roles{}) {
 		allRoleNames := []Role{
-			ROLE_GIDEON, ROLE_ADMIN, ROLE_UNIT_HEAD, ROLE_TEAM_MEMBER,
+			ROLE_GIDEON, ROLE_ADMIN,
 			ROLE_MONITORING, ROLE_SURVEILLANCE, ROLE_ACCESS_CONTROL,
 			ROLE_TRAFFIC_UNIT, ROLE_CROWD_CONTROL, ROLE_QUICK_RESPONSE,
 			ROLE_TRANSPORT_LEAD, ROLE_TRANSPORT_DISPATCHER, ROLE_TRANSPORT_COORDINATOR,

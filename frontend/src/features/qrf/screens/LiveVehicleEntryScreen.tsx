@@ -1,12 +1,10 @@
 import React, { useState , useMemo} from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  TouchableOpacity, 
-  TextInput, 
-  ActivityIndicator,
-  ScrollView
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  ActivityIndicator
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useGetBroadcastsQuery, useGetVehiclesQuery } from '@/src/state/features/apiSlice';
@@ -54,7 +52,7 @@ const LiveVehicleEntryScreen = () => {
 
                 {isLoading ? <ActivityIndicator color={theme.colors.primary} /> :
                  filteredVehicles.length === 0 ? (
-                    <Text style={styles.emptyText}>No vehicles match "{searchPlate}"</Text>
+                    <Text style={styles.emptyText}>No vehicles match &quot;{searchPlate}&quot;</Text>
                  ) :
                  filteredVehicles.slice(0, 10).map((v: any) => (
                     <View key={v.id} style={styles.vehicleCard}>

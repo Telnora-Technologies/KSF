@@ -14,9 +14,10 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { UpdateBlacklistPayload } from '../../../src/types';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useGetBlacklistQuery, useUpdateBlacklistMutation } from '../../../src/state/features/apiSlice';
+import { useGetBlacklistQuery, useUpdateBlacklistMutation, useCreateBlacklistOtherUserMutation } from '../../../src/state/features/apiSlice';
 import { useAppTheme } from '../../../src/theme/useAppTheme';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import PersonLinkPicker, { BlacklistLinkValue } from '../../../src/features/m_and_e/components/PersonLinkPicker';
 
 const Header = ({ title, styles, theme }: { title: string, styles: any, theme: any }) => (
     <View style={styles.header}>
@@ -28,10 +29,7 @@ const Header = ({ title, styles, theme }: { title: string, styles: any, theme: a
     </View>
 );
 
-type EditFormData = UpdateBlacklistPayload & {
-    user_id?: string;
-    other_user_id?: string;
-};
+type EditFormData = UpdateBlacklistPayload;
 
 const BlacklistEditScreen = () => {
     const { id } = useLocalSearchParams<{ id: string }>();
@@ -39,6 +37,7 @@ const BlacklistEditScreen = () => {
     const styles = createStyles(theme);
     const { data: blacklistData, isLoading: isLoadingEntry } = useGetBlacklistQuery();
     const [updateBlacklist, { isLoading: isUpdating }] = useUpdateBlacklistMutation();
+    const [createOtherUser, { isLoading: isCreatingOutsider }] = useCreateBlacklistOtherUserMutation();
 
     const entry = blacklistData?.find((item: any) => item.id === Number(id));
 
@@ -47,14 +46,13 @@ const BlacklistEditScreen = () => {
         identification: '',
         reason: '',
         contact: '',
-        user_id: '',
-        other_user_id: '',
         blacklist_type: 'person',
         notes: '',
         threat_level: 'Low',
         incident_date: '',
         incident_location: '',
     });
+    const [linkValue, setLinkValue] = useState<BlacklistLinkValue>({ type: 'none' });
 
     useEffect(() => {
         if (entry) {
@@ -63,14 +61,21 @@ const BlacklistEditScreen = () => {
                 identification: entry.identification || '',
                 reason: entry.reason || '',
                 contact: entry.contact || '',
-                user_id: entry.user_id ? String(entry.user_id) : '',
-                other_user_id: entry.other_user_id ? String(entry.other_user_id) : '',
                 blacklist_type: entry.blacklist_type || 'person',
                 notes: entry.notes || '',
                 threat_level: (entry.threat_level as any) || 'Low',
                 incident_date: entry.incident_date || '',
                 incident_location: entry.incident_location || '',
             });
+            // Pre-select whichever this entry is already linked to, so editing
+            // doesn't silently unlink it unless the guard actively changes it.
+            if (entry.user_id && entry.user) {
+                setLinkValue({ type: 'staff', userId: entry.user_id, label: entry.user.name || `User #${entry.user_id}` });
+            } else if (entry.other_user_id && entry.other_user) {
+                setLinkValue({ type: 'outsider_existing', otherUserId: entry.other_user_id, label: entry.other_user.name || `Person #${entry.other_user_id}` });
+            } else {
+                setLinkValue({ type: 'none' });
+            }
         }
     }, [entry]);
 
@@ -93,21 +98,30 @@ const BlacklistEditScreen = () => {
             Alert.alert('Error', 'Reason is required');
             return;
         }
-
-        const userIdRaw = formData.user_id?.trim();
-        const otherUserIdRaw = formData.other_user_id?.trim();
-        if (userIdRaw && otherUserIdRaw) {
-            Alert.alert('Error', 'Provide only one of User ID or Other User ID');
-            return;
-        }
-        const parsedUserId = userIdRaw ? Number(userIdRaw) : undefined;
-        const parsedOtherUserId = otherUserIdRaw ? Number(otherUserIdRaw) : undefined;
-        if ((userIdRaw && !Number.isFinite(parsedUserId)) || (otherUserIdRaw && !Number.isFinite(parsedOtherUserId))) {
-            Alert.alert('Error', 'User ID must be a valid number');
-            return;
+        if (linkValue.type === 'outsider_new') {
+            if (!linkValue.name.trim() || !linkValue.identity.trim() || !linkValue.contact.trim()) {
+                Alert.alert('Error', 'New person needs a name, identification and contact');
+                return;
+            }
         }
 
         try {
+            let userId: number | undefined;
+            let otherUserId: number | undefined;
+            if (linkValue.type === 'staff') {
+                userId = linkValue.userId;
+            } else if (linkValue.type === 'outsider_existing') {
+                otherUserId = linkValue.otherUserId;
+            } else if (linkValue.type === 'outsider_new') {
+                const created = await createOtherUser({
+                    name: linkValue.name.trim(),
+                    identity: linkValue.identity.trim(),
+                    contact: linkValue.contact.trim(),
+                    tag: linkValue.tag,
+                }).unwrap();
+                otherUserId = Number(created.id);
+            }
+
             const payload: UpdateBlacklistPayload = {
                 name: formData.name,
                 identification: formData.identification || undefined,
@@ -118,6 +132,8 @@ const BlacklistEditScreen = () => {
                 threat_level: formData.threat_level,
                 incident_date: formData.incident_date || undefined,
                 incident_location: formData.incident_location || undefined,
+                user_id: userId,
+                other_user_id: otherUserId,
             };
             await updateBlacklist({ id: Number(id), body: payload }).unwrap();
             Alert.alert('Success', 'Blacklist entry updated successfully', [
@@ -175,6 +191,11 @@ const BlacklistEditScreen = () => {
                         value={formData.identification}
                         onChangeText={(text) => setFormData({ ...formData, identification: text })}
                     />
+                </View>
+
+                <View style={styles.formSection}>
+                    <Text style={styles.label}>Link to a Person (optional)</Text>
+                    <PersonLinkPicker theme={theme} value={linkValue} onChange={setLinkValue} />
                 </View>
 
                 <View style={styles.formSection}>
@@ -295,13 +316,13 @@ const BlacklistEditScreen = () => {
                 </View>
 
                 <TouchableOpacity
-                    style={[styles.submitButton, isUpdating && styles.submitButtonDisabled]}
+                    style={[styles.submitButton, (isUpdating || isCreatingOutsider) && styles.submitButtonDisabled]}
                     onPress={handleSubmit}
-                    disabled={isUpdating}
+                    disabled={isUpdating || isCreatingOutsider}
                 >
                     <Ionicons name="checkmark-circle-outline" size={20} color={theme.colors.white} />
                     <Text style={styles.submitButtonText}>
-                        {isUpdating ? 'Saving...' : 'Save Changes'}
+                        {isUpdating || isCreatingOutsider ? 'Saving...' : 'Save Changes'}
                     </Text>
                 </TouchableOpacity>
             </ScrollView>

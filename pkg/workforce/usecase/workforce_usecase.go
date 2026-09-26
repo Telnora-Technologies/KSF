@@ -13,6 +13,7 @@ import (
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	workforceModel "github.com/ksf-service/pkg/workforce/model"
 	workforceRepo "github.com/ksf-service/pkg/workforce/repository"
+	"github.com/ksf-service/utils/misc"
 )
 
 // auditWorkforce files an ID or structure change under the Admin who made it.
@@ -22,8 +23,19 @@ func auditWorkforce(actor userModel.Users, targetUserID uint, action, text strin
 	userrepo.UpdateAuditLogAbout(actor, targetUserID, action, text)
 }
 
+// normalizeCode trims and uppercases an organisation/department/location
+// code so "ksf", " KSF ", "Ksf" all end up the same, real value - these
+// codes are concatenated into the badge label prefix, and the database
+// otherwise treats "ksf" and "KSF" as two entirely different values.
+// Deliberately only applied going forward (create/edit); existing rows are
+// left exactly as they already are.
+func normalizeCode(s string) string {
+	return strings.ToUpper(strings.TrimSpace(s))
+}
+
 // WorkforceUseCase handles business logic
 func CreateDepartment(dept workforceModel.Departments) (workforceModel.Departments, error) {
+	dept.Expression = normalizeCode(dept.Expression)
 	var org workforceModel.Organization
 	result := database.GetDB().First(&org, dept.OrganizationId)
 	if result.Error != nil {
@@ -90,6 +102,7 @@ func validateLocationHierarchy(location *workforceModel.Location) error {
 }
 
 func CreateLocation(location workforceModel.Location) (workforceModel.Location, error) {
+	location.Expression = normalizeCode(location.Expression)
 	err := location.ValidateCreateLocation()
 	if err != nil {
 		return workforceModel.Location{}, err
@@ -110,6 +123,7 @@ func CreateLocation(location workforceModel.Location) (workforceModel.Location, 
 }
 
 func CreateOrganization(org workforceModel.Organization) (workforceModel.Organization, error) {
+	org.Code = normalizeCode(org.Code)
 	err := org.ValidateCreateOrganization()
 	if err != nil {
 		return workforceModel.Organization{}, err
@@ -283,8 +297,8 @@ func SearchWorkforce(page, limit int, search string) ([]workforceModel.Workforce
 
 	query := db.Model(&workforceModel.Workforce{})
 	if search != "" {
-		like := "%" + search + "%"
-		query = query.Where("label LIKE ? OR name LIKE ? OR phone_number LIKE ?", like, like, like)
+		like := "%" + misc.EscapeLikeWildcards(search) + "%"
+		query = query.Where("label LIKE ? ESCAPE '\\\\' OR name LIKE ? ESCAPE '\\\\' OR phone_number LIKE ? ESCAPE '\\\\'", like, like, like)
 	}
 
 	var total int64
@@ -307,8 +321,8 @@ func SearchDepartments(page, limit int, search string) ([]workforceModel.Departm
 
 	query := db.Model(&workforceModel.Departments{})
 	if search != "" {
-		like := "%" + search + "%"
-		query = query.Where("name LIKE ? OR expression LIKE ?", like, like)
+		like := "%" + misc.EscapeLikeWildcards(search) + "%"
+		query = query.Where("name LIKE ? ESCAPE '\\\\' OR expression LIKE ? ESCAPE '\\\\'", like, like)
 	}
 
 	var total int64
@@ -334,8 +348,8 @@ func SearchOrganizations(page, limit int, search string) ([]workforceModel.Organ
 
 	query := db.Model(&workforceModel.Organization{})
 	if search != "" {
-		like := "%" + search + "%"
-		query = query.Where("name LIKE ? OR code LIKE ?", like, like)
+		like := "%" + misc.EscapeLikeWildcards(search) + "%"
+		query = query.Where("name LIKE ? ESCAPE '\\\\' OR code LIKE ? ESCAPE '\\\\'", like, like)
 	}
 
 	var total int64
@@ -454,14 +468,17 @@ func UpdateDepartment(id uint, updates map[string]interface{}, actor userModel.U
 	if name, ok := updates["name"].(string); ok {
 		dept.Name = name
 	}
-	if code, ok := updates["expression"].(string); ok && code != dept.Expression {
-		// Once badges have been issued under this department's Expression,
-		// changing it would silently break the "KSF/SEC/LAG/0001"-style
-		// labels already handed out — so it's locked, not just renamed.
-		if issued := countIssuedSlotsForDepartment(dept.ID); issued > 0 {
-			return nil, fmt.Errorf("cannot change code: %d badge(s) already issued under this code", issued)
+	if code, ok := updates["expression"].(string); ok {
+		code = normalizeCode(code)
+		if code != dept.Expression {
+			// Once badges have been issued under this department's Expression,
+			// changing it would silently break the "KSF/SEC/LAG/0001"-style
+			// labels already handed out — so it's locked, not just renamed.
+			if issued := countIssuedSlotsForDepartment(dept.ID); issued > 0 {
+				return nil, fmt.Errorf("cannot change code: %d badge(s) already issued under this code", issued)
+			}
+			dept.Expression = code
 		}
-		dept.Expression = code
 	}
 	if dept.Name == "" || dept.Expression == "" {
 		return nil, fmt.Errorf("name and expression are required")
@@ -484,14 +501,17 @@ func UpdateLocation(id uint, updates map[string]interface{}, actor userModel.Use
 	if name, ok := updates["name"].(string); ok {
 		location.Name = name
 	}
-	if code, ok := updates["expression"].(string); ok && code != location.Expression {
-		// Once badges have been issued under this location's Expression,
-		// changing it would silently break the "KSF/SEC/LAG/0001"-style
-		// labels already handed out — so it's locked, not just renamed.
-		if issued := countIssuedSlotsForLocation(location.ID); issued > 0 {
-			return nil, fmt.Errorf("cannot change code: %d badge(s) already issued under this code", issued)
+	if code, ok := updates["expression"].(string); ok {
+		code = normalizeCode(code)
+		if code != location.Expression {
+			// Once badges have been issued under this location's Expression,
+			// changing it would silently break the "KSF/SEC/LAG/0001"-style
+			// labels already handed out — so it's locked, not just renamed.
+			if issued := countIssuedSlotsForLocation(location.ID); issued > 0 {
+				return nil, fmt.Errorf("cannot change code: %d badge(s) already issued under this code", issued)
+			}
+			location.Expression = code
 		}
-		location.Expression = code
 	}
 	if location.Name == "" || location.Expression == "" {
 		return nil, fmt.Errorf("name and expression are required")
@@ -544,11 +564,14 @@ func UpdateOrganization(id uint, updates map[string]interface{}, actor userModel
 	if name, ok := updates["name"].(string); ok {
 		org.Name = name
 	}
-	if code, ok := updates["code"].(string); ok && code != org.Code {
-		if issued := countIssuedSlotsForOrganization(org.ID); issued > 0 {
-			return nil, fmt.Errorf("cannot change code: %d badge(s) already issued under this code", issued)
+	if code, ok := updates["code"].(string); ok {
+		code = normalizeCode(code)
+		if code != org.Code {
+			if issued := countIssuedSlotsForOrganization(org.ID); issued > 0 {
+				return nil, fmt.Errorf("cannot change code: %d badge(s) already issued under this code", issued)
+			}
+			org.Code = code
 		}
-		org.Code = code
 	}
 	if org.Name == "" || org.Code == "" {
 		return nil, fmt.Errorf("name and code are required")

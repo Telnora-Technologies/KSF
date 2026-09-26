@@ -20,8 +20,13 @@ import { canAccessScreen } from './rolePermissions';
  * list, the schedule, the transport alerts screen), not the one specific
  * item — jumping straight to one exact report/alert/shift needs a
  * per-role detail screen that doesn't exist yet for most roles.
+ *
+ * B13b: one real exception - a QRF team member already has a genuine
+ * per-incident detail screen (qrfIncidentDetail) used elsewhere in the app,
+ * so an incident notification for that role goes straight to the exact
+ * report instead of the general list, when the id is known.
  */
-export const getNotificationRoute = (referenceType: string | undefined, role: UserRole | undefined | null): string => {
+export const getNotificationRoute = (referenceType: string | undefined, role: UserRole | undefined | null, referenceId?: number): string => {
   if (!role) return '/(app)/dashboard';
 
   switch (referenceType) {
@@ -29,6 +34,9 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
       // The chat screen is reachable by every role (see canAccessScreen).
       return '/(app)/chat';
     case 'incident':
+      if (role === 'quick_response' && referenceId && canAccessScreen(role, 'qrfIncidentDetail')) {
+        return `/(app)/qrfIncidentDetail?id=${referenceId}`;
+      }
       return canAccessScreen(role, 'reports') ? '/(app)/reports' : '/(app)/dashboard';
     case 'shift':
       return canAccessScreen(role, 'schedule') ? '/(app)/schedule' : '/(app)/dashboard';

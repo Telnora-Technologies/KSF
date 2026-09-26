@@ -32,27 +32,29 @@ func Router(router *mux.Router) {
 	programsRoute.HandleFunc("/creatable-operations", GetProgramCreatableOperationsHandler).Methods("GET")
 	// Create program - requires transport lead role
 	programsRoute.HandleFunc("", AuthMiddlewareTransportLead(CreateProgramHandler)).Methods("POST")
-	// Get all programs
-	programsRoute.HandleFunc("", GetAllProgramsHandler).Methods("GET")
-	// Get program by ID
-	programsRoute.HandleFunc("/{id:[0-9]+}", GetProgramHandler).Methods("GET")
+	// Get all programs - transport staff (Lead/Dispatcher/Coordinator) + M&E only.
+	// G5: previously had no role check at all beyond being signed in.
+	programsRoute.HandleFunc("", AuthMiddlewareTransportViewer(GetAllProgramsHandler)).Methods("GET")
+	// Get program by ID - same scope as above.
+	programsRoute.HandleFunc("/{id:[0-9]+}", AuthMiddlewareTransportViewer(GetProgramHandler)).Methods("GET")
 	// Update program - requires transport lead role
 	programsRoute.HandleFunc("/{id:[0-9]+}", AuthMiddlewareTransportLead(UpdateProgramHandler)).Methods("PUT")
 	// Update program status - requires transport lead role
 	programsRoute.HandleFunc("/{id:[0-9]+}/status", AuthMiddlewareTransportLead(UpdateProgramStatusHandler)).Methods("PUT")
 	// Delete program - requires transport lead role
 	programsRoute.HandleFunc("/{id:[0-9]+}", AuthMiddlewareTransportLead(DeleteProgramHandler)).Methods("DELETE")
-	// Get program overview/metrics
-	programsRoute.HandleFunc("/{id:[0-9]+}/overview", GetProgramOverviewHandler).Methods("GET")
-	// Get routes by program
-	programsRoute.HandleFunc("/{program_id:[0-9]+}/routes", GetRoutesByProgramHandler).Methods("GET")
+	// Get routes by program - same scope as the program endpoints above.
+	programsRoute.HandleFunc("/{program_id:[0-9]+}/routes", AuthMiddlewareTransportViewer(GetRoutesByProgramHandler)).Methods("GET")
 
 	// ==================== ROUTE ROUTES ====================
 	routesRoute := baseRoute.PathPrefix("/routes").Subrouter()
 	// Create route - requires transport lead role
 	routesRoute.HandleFunc("", AuthMiddlewareTransportLead(CreateRouteHandler)).Methods("POST")
-	// Get all routes
-	routesRoute.HandleFunc("", GetAllRoutesHandler).Methods("GET")
+	// Get all routes - Lead/Dispatcher only (Coordinator only ever needs their
+	// own assigned route, via the id-scoped endpoint below). G5: previously
+	// had no role check at all - any signed-in account, transport or not,
+	// could read every route in the organisation.
+	routesRoute.HandleFunc("", AuthMiddlewareTransportLeadOrDispatcher(GetAllRoutesHandler)).Methods("GET")
 	// Get route by ID - coordinators can only view their assigned route
 	routesRoute.HandleFunc("/{id:[0-9]+}", AuthMiddlewareRouteAccess(GetRouteHandler)).Methods("GET")
 	// Update route - requires transport lead role
@@ -134,14 +136,21 @@ func Router(router *mux.Router) {
 
 	// ==================== ALERT ROUTES ====================
 	alertsRoute := baseRoute.PathPrefix("/alerts").Subrouter()
-	// Create alert - any authenticated user
-	alertsRoute.HandleFunc("", CreateAlertHandler).Methods("POST")
+	// Create alert - Lead/Dispatcher/Coordinator only. G5, owner's decision
+	// 2026-09-25: this used to allow any authenticated account regardless of
+	// role - narrowed to actual transport staff only.
+	alertsRoute.HandleFunc("", AuthMiddlewareTransportStaff(CreateAlertHandler)).Methods("POST")
 	// Get alerts by program
 	alertsRoute.HandleFunc("/program/{program_id:[0-9]+}", GetAlertsByProgramHandler).Methods("GET")
 	// Get alert by ID
 	alertsRoute.HandleFunc("/{id:[0-9]+}", GetAlertHandler).Methods("GET")
-	// Resolve alert - requires transport lead role
-	alertsRoute.HandleFunc("/{id:[0-9]+}/resolve", AuthMiddlewareTransportLead(ResolveAlertHandler)).Methods("PUT")
+	// Resolve alert - Lead or Dispatcher. G5: the app's own permission model
+	// (frontend transportPermissions.ts: canResolveAlerts = isTransportLead ||
+	// isDispatcher) already says Dispatcher should be able to do this, and the
+	// Dispatcher's own Alerts screen shows a working Resolve button - but this
+	// route was Lead-only, so every Dispatcher tap failed with a permission
+	// error. AuthMiddlewareDispatcher grants exactly Lead/Admin or Dispatcher.
+	alertsRoute.HandleFunc("/{id:[0-9]+}/resolve", AuthMiddlewareDispatcher(ResolveAlertHandler)).Methods("PUT")
 	// Mark alert in progress - the dispatcher dashboard's own action, distinct
 	// from resolving it
 	alertsRoute.HandleFunc("/{id:[0-9]+}/in-progress", AuthMiddlewareDispatcher(MarkAlertInProgressHandler)).Methods("POST")
@@ -431,6 +440,59 @@ func AuthMiddlewareConductor(handler http.HandlerFunc) http.HandlerFunc {
 		}
 
 		req.SendSuccessResponse(w, false, nil, "Unauthorized - Conductor access required", http.StatusForbidden)
+	}
+}
+
+// AuthMiddlewareTransportLeadOrDispatcher wraps a handler for read actions
+// meant for Transport Lead or Dispatcher only (e.g. browsing every route in
+// the organisation) — not Coordinator (who only ever needs their own
+// assigned route) or any non-transport role.
+func AuthMiddlewareTransportLeadOrDispatcher(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user := req.GetLoggedInUser(r)
+		if isTransportLead(user) || userUsecase.CallerHasRole(user, userModel.ROLE_TRANSPORT_DISPATCHER) {
+			handler(w, r)
+			return
+		}
+		req.SendSuccessResponse(w, false, nil, "Unauthorized - Transport Lead or Dispatcher access required", http.StatusForbidden)
+	}
+}
+
+// AuthMiddlewareTransportStaff wraps a handler for an action any of the 3
+// working transport roles (Lead, Dispatcher, Coordinator) may take — not
+// Conductor, not M&E, and not every other signed-in account. G5: used for
+// raising a transport alert, which previously had no role check at all.
+func AuthMiddlewareTransportStaff(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user := req.GetLoggedInUser(r)
+		if isTransportLead(user) ||
+			userUsecase.CallerHasRole(user, userModel.ROLE_TRANSPORT_DISPATCHER) ||
+			userUsecase.CallerHasRole(user, userModel.ROLE_TRANSPORT_COORDINATOR) {
+			handler(w, r)
+			return
+		}
+		req.SendSuccessResponse(w, false, nil, "Unauthorized - Transport staff access required", http.StatusForbidden)
+	}
+}
+
+// AuthMiddlewareTransportViewer wraps a handler for read-only transport
+// program/route data meant for anyone actually working transport (Lead,
+// Dispatcher, Coordinator) plus M&E, who reviews transport activity without
+// holding a transport role themselves. G5: these program/route-list
+// endpoints previously had no role check at all beyond being signed in, so
+// any authenticated account of any role — not just transport staff —
+// could read every transport route and program in the organisation.
+func AuthMiddlewareTransportViewer(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user := req.GetLoggedInUser(r)
+		if isTransportLead(user) ||
+			userUsecase.CallerHasRole(user, userModel.ROLE_TRANSPORT_DISPATCHER) ||
+			userUsecase.CallerHasRole(user, userModel.ROLE_TRANSPORT_COORDINATOR) ||
+			userUsecase.CallerHasRole(user, userModel.ROLE_MONITORING) {
+			handler(w, r)
+			return
+		}
+		req.SendSuccessResponse(w, false, nil, "Unauthorized - Transport staff access required", http.StatusForbidden)
 	}
 }
 

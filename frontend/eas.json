@@ -8,6 +8,11 @@
     "production": {
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_HOST": "api.koinoniaspecialforces.com",
+        "EXPO_PUBLIC_API_PROTOCOL": "https",
+        "EXPO_PUBLIC_WS_PROTOCOL": "wss"
       }
     }
   }

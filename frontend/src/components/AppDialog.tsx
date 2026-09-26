@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import {
   Modal, View, Text, TouchableOpacity, StyleSheet,
-  Animated, Pressable, ActivityIndicator, Platform,
+  Animated, Pressable, ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';

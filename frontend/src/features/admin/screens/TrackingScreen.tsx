@@ -15,7 +15,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
-import type { AppTheme } from '../../../theme/theme';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { useGetUsersLocationsQuery, useGetUserInfoQuery, useGetUserLocationHistoryQuery } from '../../../state/features/apiSlice';
 import * as Location from 'expo-location';
@@ -26,16 +25,13 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { ActionGrid } from '../../shared/components/ActionGrid';
-import { ActionRow } from '../../shared/components/ActionRow';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
-const HISTORY_CSV_HEADERS = ['Time', 'Latitude', 'Longitude', 'Address'];
 const PERSONNEL_CSV_HEADERS = ['Name', 'Role', 'Status', 'Last Seen', 'Latitude', 'Longitude', 'Address'];
 
 const TrackingScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const [activeFilter, setActiveFilter] = useState('All Units');
   const { user: authUser } = useSelector((state: RootState) => state.auth);
 
   const { data: usersData, isLoading: loading } = useGetUsersLocationsQuery(undefined, { pollingInterval: 10000 });
@@ -61,7 +57,7 @@ const TrackingScreen = () => {
       try {
         let location = await Location.getCurrentPositionAsync({});
         setCurrentLocation({ latitude: location.coords.latitude, longitude: location.coords.longitude });
-      } catch (e) {}
+      } catch {}
     })();
   }, []);
 
@@ -137,12 +133,12 @@ const TrackingScreen = () => {
 
       <DashboardSection title="Active Personnel">
         {loading ? <ActivityIndicator color={theme.colors.primary} /> :
-         teamMembers.slice(0, 5).map(m => (
+         teamMembers.map(m => (
             <View key={m.id} style={[styles.memberRow, { borderBottomColor: theme.colors.border }]}>
                 <Image source={{ uri: m.avatar }} style={styles.avatar} />
                 <View style={styles.memberInfo}>
                     <Text style={[styles.memberName, { color: theme.colors.text }]}>{m.name}</Text>
-                    <Text style={[styles.memberRole, { color: theme.colors.textSecondary }]}>{m.role.replace(/_/g, ' ')} • {m.lastSeen}</Text>
+                    <Text style={[styles.memberRole, { color: theme.colors.textSecondary }]}>{(m.role ? m.role.replace(/_/g, ' ') : 'No role')} • {m.lastSeen}</Text>
                 </View>
                 <StatusBadge label={m.status} type={m.status === 'Alert' ? 'error' : m.status === 'Active' ? 'success' : 'warning'} />
                 <TouchableOpacity
@@ -159,7 +155,6 @@ const TrackingScreen = () => {
 
       <DashboardSection title="Tracking Commands">
         <ActionGrid items={[
-            { icon: "reload", iconColor: "#3B82F6", title: "History", subtitle: "Replay path", href: "#", onPress: () => handleOpenHistory(teamMembers[0] ? { id: teamMembers[0].id, name: teamMembers[0].name } : null) },
             { icon: "download", iconColor: "#10B981", title: exporting ? "Exporting…" : "Export", subtitle: "CSV data", href: "#", onPress: handleExport },
             { icon: "megaphone", iconColor: "#EF4444", title: "Alert Unit", subtitle: "Broadcast", href: "/(app)/broadcast" },
         ]} />

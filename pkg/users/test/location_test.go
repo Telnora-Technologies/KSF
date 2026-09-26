@@ -111,6 +111,15 @@ func TestCurrentLocation_ValidateUpdateLocation(t *testing.T) {
 func TestAddOrUpdateAddress_UseCase_Success(t *testing.T) {
 	// Setup
 	db := setupTestDB()
+	// C6d: AddOrUpdateAddress reads the global database.GetDB() internally
+	// (see pkg/users/usecase/users_usecase.go) - without registering this
+	// test's own db as that global handle, it was nil, and the usecase
+	// panicked on db.Begin(). Same pattern TestUserLocation_Integration
+	// below already uses correctly.
+	originalDB := database.GetDB()
+	database.SetTestDB(db)
+	defer database.SetTestDB(originalDB)
+
 	user := createTestUser(db)
 
 	location := model.CurrentLocation{
@@ -130,12 +139,11 @@ func TestAddOrUpdateAddress_UseCase_Success(t *testing.T) {
 	assert.Equal(t, location.Latitude, result.CurrentLocation.Latitude)
 	assert.Equal(t, location.Address, result.CurrentLocation.Address)
 
-	// Verify audit log was created
-	var audit model.Audit
-	db.Where("user_id = ? AND action = ?", user.ID, "update_address").First(&audit)
-	assert.NotZero(t, audit.ID)
-	assert.Equal(t, "update_address", audit.Action)
-	assert.Equal(t, "User updated their address", audit.Details)
+	// A routine 30-second GPS ping is NOT an audit-worthy event (E2) - no
+	// audit row should be written for it, unlike a real reviewable action.
+	var auditCount int64
+	db.Model(&model.Audit{}).Where("user_id = ? AND action = ?", user.ID, "update_address").Count(&auditCount)
+	assert.Zero(t, auditCount)
 }
 
 func TestUpdateAuditLogWithTx(t *testing.T) {
@@ -187,7 +195,14 @@ func TestUserLocation_Integration(t *testing.T) {
 		Address:   "Second Address, Ikeja, Nigeria",
 	}
 
-	updatedUser2, err := usecase.AddOrUpdateAddress(location2, user)
+	// C6e: was passing the original, stale `user` (CurrentLocationID still
+	// nil) instead of updatedUser1 - AddOrUpdateAddress decides whether to
+	// reuse a row by checking the user it's given, so this made every ping
+	// look like a person's first-ever one and created a second row. A real
+	// request never has this problem: every request re-fetches the user
+	// fresh, already carrying the ID a prior ping set. Using updatedUser1
+	// here matches that real flow.
+	updatedUser2, err := usecase.AddOrUpdateAddress(location2, updatedUser1)
 	assert.NoError(t, err)
 	assert.NotNil(t, updatedUser2.CurrentLocation)
 	assert.Equal(t, location2.Address, updatedUser2.CurrentLocation.Address)
@@ -201,10 +216,18 @@ func TestUserLocation_Integration(t *testing.T) {
 	assert.Equal(t, location2.Latitude, finalUser.CurrentLocation.Latitude)
 	assert.Equal(t, location2.Address, finalUser.CurrentLocation.Address)
 
-	// Verify both audit entries exist
+	// E2: a location ping reuses the SAME current_locations row instead of
+	// inserting a new one every time - "where you are right now" is one
+	// fact, not a growing list (that's what location_histories is for).
+	// Both updates should share one row, and no audit rows for either.
+	assert.Equal(t, updatedUser1.CurrentLocation.ID, updatedUser2.CurrentLocation.ID)
+	var locationRowCount int64
+	db.Model(&model.CurrentLocation{}).Count(&locationRowCount)
+	assert.Equal(t, int64(1), locationRowCount, "expected the second ping to reuse the first ping's row, not create a new one")
+
 	var auditCount int64
 	db.Model(&model.Audit{}).Where("user_id = ? AND action = ?", user.ID, "update_address").Count(&auditCount)
-	assert.Equal(t, int64(2), auditCount)
+	assert.Zero(t, auditCount)
 }
 
 func TestCurrentLocation_Model_Creation(t *testing.T) {

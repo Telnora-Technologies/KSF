@@ -13,9 +13,18 @@ export function exportToCsv(filename: string, rows: Record<string, unknown>[]) {
     }, new Set<string>())
   );
 
+  // Guards against CSV/formula injection: a value beginning with =, +, -, or
+  // @ is treated as a live formula by Excel/Sheets when the file is opened
+  // (e.g. a name of `=HYPERLINK("http://evil.com","click")`). Prefixing such
+  // a value with a leading `'` is the standard mitigation.
+  const FORMULA_TRIGGER_CHARS = ['=', '+', '-', '@'];
+
   const escapeCell = (value: unknown) => {
     if (value === null || value === undefined) return '';
-    const str = typeof value === 'object' ? JSON.stringify(value) : String(value);
+    let str = typeof value === 'object' ? JSON.stringify(value) : String(value);
+    if (FORMULA_TRIGGER_CHARS.includes(str[0])) {
+      str = `'${str}`;
+    }
     if (str.includes(',') || str.includes('"') || str.includes('\n')) {
       return `"${str.replace(/"/g, '""')}"`;
     }

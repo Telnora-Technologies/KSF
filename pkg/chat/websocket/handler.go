@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gorilla/websocket"
 	chatRepo "github.com/ksf-service/pkg/chat/repository"
@@ -12,6 +13,20 @@ import (
 	httputil "github.com/ksf-service/utils/http"
 	"gorm.io/gorm"
 )
+
+// extractBearerToken pulls the raw token string out of the Authorization
+// header the same way the REST AuthMiddleware does. By the time this is
+// called, GetLoggedInUser has already succeeded, so the header is known to
+// be well-formed; this just needs the underlying string to hand to
+// token.VerifyToken later for the periodic re-check.
+func extractBearerToken(r *http.Request) string {
+	header := httputil.GetRequestHeaderItem(r, "Authorization")
+	const bearerPrefix = "Bearer "
+	if len(header) < len(bearerPrefix) || header[:len(bearerPrefix)] != bearerPrefix {
+		return ""
+	}
+	return strings.TrimSpace(header[len(bearerPrefix):])
+}
 
 var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
@@ -78,8 +93,13 @@ func (h *Handler) HandleChatConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// G7d: captured so WriteMessage's keep-alive ticker can periodically
+	// re-verify this connection's token is still active (see hub.go) - the
+	// handshake above only ever checks it once.
+	authToken := extractBearerToken(r)
+
 	// Create and register client
-	client := NewClient(h.hub, conn, &currentUser, uint(conversationID))
+	client := NewClientWithToken(h.hub, conn, &currentUser, uint(conversationID), authToken)
 	h.hub.register <- client
 
 	// Start reading and writing goroutines

@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
     View,
     Text,
@@ -14,7 +14,6 @@ import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import {
-    useGetAllUnitsPerformanceQuery,
     useGetIncidentsQuery,
     useCreateBroadcastMutation,
 } from '../../../state/features/apiSlice';
@@ -40,75 +39,30 @@ const MEComplianceScreen = () => {
     const { user } = useSelector((state: RootState) => state.auth);
     const [refreshing, setRefreshing] = useState(false);
 
-    const { data: performance, refetch: refetchPerformance } = useGetAllUnitsPerformanceQuery();
-    const { data: incidents, refetch: refetchIncidents } = useGetIncidentsQuery();
+    const { refetch: refetchIncidents } = useGetIncidentsQuery();
     const [createBroadcast, { isLoading: isSending }] = useCreateBroadcastMutation();
 
     const onRefresh = useCallback(async () => {
         setRefreshing(true);
-        await Promise.all([refetchPerformance(), refetchIncidents()]);
+        await refetchIncidents();
         setRefreshing(false);
-    }, [refetchPerformance, refetchIncidents]);
+    }, [refetchIncidents]);
 
-    // Calculate compliance metrics from real per-unit data — attendance_rate
-    // and completed/total shifts are genuine fields the backend computes
-    // from actual shift records, not derived guesses off performance_score.
-    const metrics = useMemo((): ComplianceMetric[] => {
-        const units = performance?.units || [];
-        const totalUnits = units.length || 1;
-
-        const avgPerformance = units.reduce((sum: number, u: any) => sum + (u.performance_score || 0), 0) / totalUnits;
-        const avgAttendance = units.reduce((sum: number, u: any) => sum + (u.attendance_rate || 0), 0) / totalUnits;
-
-        // Missed check-ins: units with real attendance below threshold
-        const missedCheckIns = units.filter((u: any) => (u.attendance_rate || 0) < 70).length;
-
-        // Shift completion: real completed/total shift ratio, not a fabricated multiplier
-        const totalShifts = units.reduce((sum: number, u: any) => sum + (u.total_shifts || 0), 0);
-        const completedShifts = units.reduce((sum: number, u: any) => sum + (u.completed_shifts || 0), 0);
-        const shiftCompletionRate = totalShifts > 0 ? Math.round((completedShifts / totalShifts) * 100) : 0;
-
-        const overallPerformance = Math.round(avgPerformance);
-        const attendanceRate = Math.round(avgAttendance);
-
-        return [
-            {
-                id: 'overall-performance',
-                title: 'Overall Performance',
-                value: `${overallPerformance}%`,
-                subtitle: 'Composite score across all units',
-                status: overallPerformance >= 85 ? 'good' : overallPerformance >= 70 ? 'warning' : 'critical',
-                icon: 'checkmark-circle'
-            },
-            {
-                id: 'missed-checkins',
-                title: 'Missed Check-ins',
-                value: missedCheckIns,
-                subtitle: 'Units with attendance below 70%',
-                status: missedCheckIns === 0 ? 'good' : missedCheckIns <= 2 ? 'warning' : 'critical',
-                icon: 'alert-circle'
-            },
-            {
-                id: 'attendance',
-                title: 'Attendance Rate',
-                value: `${attendanceRate}%`,
-                subtitle: 'Average real attendance across units',
-                status: attendanceRate >= 90 ? 'good' : attendanceRate >= 75 ? 'warning' : 'critical',
-                icon: 'people'
-            },
-            {
-                id: 'shift-completion',
-                title: 'Shift Completion',
-                value: `${shiftCompletionRate}%`,
-                subtitle: 'Completed vs. scheduled shifts',
-                status: shiftCompletionRate >= 85 ? 'good' : shiftCompletionRate >= 70 ? 'warning' : 'critical',
-                icon: 'navigate'
-            }
-        ];
-    }, [performance]);
+    // G6/C2c: this screen used to read per-unit performance data from the
+    // old units system, which the whole app has now fully retired (see
+    // C2c) - there is no longer any backend endpoint to read from at all,
+    // not just an empty one. A real rebuild onto today's roster/operation
+    // data is its own separate, not-yet-scoped project (tracked as C2b).
+    // hasUnitData stays permanently false until that rebuild exists, so this
+    // says "no data" plainly instead of showing a misleading flat 0%/red
+    // that looks like every metric is failing.
+    const hasUnitData = false;
+    const metrics: ComplianceMetric[] = [];
 
     const buildReportText = () =>
-        `M&E Compliance Report\n\n${metrics.map(m => `${m.title}: ${m.value} (${m.status.toUpperCase()})\n${m.subtitle}`).join('\n\n')}`;
+        `M&E Compliance Report\n\n${hasUnitData
+            ? metrics.map(m => `${m.title}: ${m.value} (${m.status.toUpperCase()})\n${m.subtitle}`).join('\n\n')
+            : 'No data available yet.'}`;
 
     const handleExportReport = async () => {
         try {
@@ -169,35 +123,51 @@ const MEComplianceScreen = () => {
                 style={{ flex: 1 }}
                 ListHeaderComponent={
                     <>
-                        {/* Stats Summary */}
-                        <View style={styles.statsRow}>
-                            <StatCard 
-                                count={`${metrics[0]?.value || '0%'}`} 
-                                label="Compliance" 
-                                color="#10B981" 
-                            />
-                            <StatCard 
-                                count={metrics[1]?.value || 0} 
-                                label="Missed" 
-                                color="#EF4444" 
-                            />
-                            <StatCard 
-                                count={`${metrics[2]?.value || '0%'}`} 
-                                label="Attendance" 
-                                color="#3B82F6" 
-                            />
-                        </View>
+                        {hasUnitData ? (
+                            <>
+                                {/* Stats Summary */}
+                                <View style={styles.statsRow}>
+                                    <StatCard
+                                        count={`${metrics[0]?.value || '0%'}`}
+                                        label="Compliance"
+                                        color="#10B981"
+                                    />
+                                    <StatCard
+                                        count={metrics[1]?.value || 0}
+                                        label="Missed"
+                                        color="#EF4444"
+                                    />
+                                    <StatCard
+                                        count={`${metrics[2]?.value || '0%'}`}
+                                        label="Attendance"
+                                        color="#3B82F6"
+                                    />
+                                </View>
 
-                        {/* Compliance Metrics Grid */}
-                        <DashboardSection title="Compliance Metrics">
-                            <View style={styles.metricsGrid}>
-                                {metrics.map((metric) => (
-                                    <View key={metric.id} style={styles.metricWrapper}>
-                                        {renderMetricCard({ item: metric })}
+                                {/* Compliance Metrics Grid */}
+                                <DashboardSection title="Compliance Metrics">
+                                    <View style={styles.metricsGrid}>
+                                        {metrics.map((metric) => (
+                                            <View key={metric.id} style={styles.metricWrapper}>
+                                                {renderMetricCard({ item: metric })}
+                                            </View>
+                                        ))}
                                     </View>
-                                ))}
-                            </View>
-                        </DashboardSection>
+                                </DashboardSection>
+                            </>
+                        ) : (
+                            // G6: no real unit data to compute performance/attendance from
+                            // anymore (units were removed elsewhere in the app) - say so
+                            // plainly instead of showing a misleading flat 0%/red that
+                            // looks like every metric is failing.
+                            <DashboardSection title="Compliance Metrics">
+                                <View style={styles.emptyState}>
+                                    <Ionicons name="bar-chart-outline" size={48} color={theme.colors.textSecondary} />
+                                    <Text style={styles.emptyStateText}>No data available yet</Text>
+                                    <Text style={styles.emptyStateSubtext}>Compliance metrics will appear here once real activity data is available</Text>
+                                </View>
+                            </DashboardSection>
+                        )}
 
                         {/* SOP Visibility */}
                         <DashboardSection title="SOP Documents">

@@ -126,21 +126,35 @@ const BulkOperationsScreen = () => {
         type: ['text/csv', 'text/comma-separated-values', 'application/csv'],
       });
       if (!result.canceled && result.assets?.[0]) {
-        try {
-          const formData = new FormData();
-          formData.append('csvFile', {
-            uri: result.assets[0].uri,
-            name: result.assets[0].name || 'users.csv',
-            type: result.assets[0].mimeType || 'text/csv',
-          } as any);
+        const asset = result.assets[0];
+        const doImport = async () => {
+          try {
+            const formData = new FormData();
+            formData.append('csvFile', {
+              uri: asset.uri,
+              name: asset.name || 'users.csv',
+              type: asset.mimeType || 'text/csv',
+            } as any);
 
-          const startedJob = await uploadUsersCsv(formData).unwrap();
-          setLastUpload({ name: result.assets[0].name || 'file', time: new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) });
-          setJobDone(false);
-          setActiveJobId(startedJob.id);
-        } catch (e: any) {
-          Alert.alert('Upload Failed', e?.data?.message || 'Could not upload the file. Please try again.');
-        }
+            const startedJob = await uploadUsersCsv(formData).unwrap();
+            setLastUpload({ name: asset.name || 'file', time: new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) });
+            setJobDone(false);
+            setActiveJobId(startedJob.id);
+          } catch (e: any) {
+            Alert.alert('Upload Failed', e?.data?.message || 'Could not upload the file. Please try again.');
+          }
+        };
+        // Accounts are created the moment this runs, with generated
+        // passwords, one per row - confirm the file name first, since
+        // there's no preview and a wrong file can't be bulk-undone.
+        Alert.alert(
+          'Import this file?',
+          `${asset.name || 'This file'} will be imported now. Every row creates a new account with a generated password. This cannot be undone in bulk.`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Import', onPress: doImport },
+          ]
+        );
       }
     } catch {
       Alert.alert('Error', 'Failed to select file.');

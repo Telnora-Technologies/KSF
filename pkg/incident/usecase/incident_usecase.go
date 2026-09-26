@@ -16,7 +16,6 @@ import (
 	ruleEngine "github.com/ksf-service/pkg/rule_engine/usecase"
 	specialRolesModel "github.com/ksf-service/pkg/special_roles/model"
 	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
-	unitsUsecase "github.com/ksf-service/pkg/units/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
@@ -233,13 +232,16 @@ func IsIncidentInGideonScope(incident model.Incident, actor userModel.Users) (bo
 }
 
 // isScopedGideon reports whether actor's incident access must be limited to
-// the operations they command: a Gideon who is not also Admin, a permanent
-// Unit Head, or a holder of a field-response role (those keep their own,
-// broader-by-design scope).
+// the operations they command: a Gideon who is not also Admin or a holder of
+// a field-response role (those keep their own, broader-by-design scope).
+//
+// C2c: a permanent Unit Head used to widen a Gideon's scope here too -
+// removed along with the rest of the retired units system, with no Team
+// Lead replacement (a Team Lead's own scope is already operation-bound, so
+// there's nothing broader to grant a Gideon who also happens to lead a team).
 func isScopedGideon(actor userModel.Users) bool {
 	return userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) &&
 		!userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) &&
-		!userUsecase.CallerHasRole(actor, userModel.ROLE_UNIT_HEAD) &&
 		len(actorRoleCategories(actor)) == 0
 }
 
@@ -442,7 +444,6 @@ var reportTypeRoleMap = map[userModel.Role]string{
 	userModel.ROLE_TRAFFIC_UNIT:          model.ReportTypeTraffic,
 	userModel.ROLE_MONITORING:            model.ReportTypeME,
 	userModel.ROLE_GIDEON:                model.ReportTypeGideon,
-	userModel.ROLE_UNIT_HEAD:             model.ReportTypeUnitHead,
 	userModel.ROLE_TRANSPORT_LEAD:        model.ReportTypeTransport,
 	userModel.ROLE_TRANSPORT_DISPATCHER:  model.ReportTypeTransport,
 	userModel.ROLE_TRANSPORT_COORDINATOR: model.ReportTypeTransport,
@@ -580,66 +581,46 @@ func ReportIncident(incident model.Incident, user userModel.Users) (model.Incide
 		}
 	}
 
+	// G2: AssignedTo is a USER id everywhere else this incident is read
+	// (AcceptIncident, CloseIncident's authorization, the notification right
+	// below) - this used to validate it against UserRoles.ID instead (a
+	// different table's own row id), so a real, valid user id could be
+	// wrongly refused if it didn't also happen to match a role-assignment
+	// row, or in principle let through a bogus id that happened to collide
+	// with one.
 	if incident.AssignedTo != 0 {
-		role := userModel.UserRoles{ID: incident.AssignedTo}
-		err := db.Find(&role)
+		assignee := userModel.Users{ID: incident.AssignedTo}
+		err := db.Find(&assignee)
 		if err.Error != nil {
 			return model.Incident{}, exception.HandleDBError(err.Error)
 		}
 		if err.RowsAffected == 0 {
-			return model.Incident{}, fmt.Errorf("invalid assignment role found")
+			return model.Incident{}, fmt.Errorf("invalid assignment: no such user")
 		}
 	}
 
-	pendingMediaUpload := incident.MediaURLs
-	incident.MediaURLs = ""
+	// A7c: media riding along in the report body used to upload in a
+	// background goroutine, only ever logged on failure - the reporter
+	// always got back "report submitted" even when the attached photo/video
+	// never made it to S3, leaving a report with no media and nobody ever
+	// told. Uploading here, before the save, means a failure is a real error
+	// the reporter sees immediately instead of a silent gap.
+	if incident.MediaURLs != "" {
+		data, contentType, err := misc.ParseBase64Image(incident.MediaURLs)
+		if err != nil {
+			return model.Incident{}, fmt.Errorf("could not read the attached media: %w", err)
+		}
+		link, err := misc.UploadItemToS3(data, contentType, map[string]string{
+			"path_prefix": "incident_media/",
+		})
+		if err != nil {
+			return model.Incident{}, fmt.Errorf("media could not be attached: %w", err)
+		}
+		incident.MediaURLs = link
+	}
 
 	if err := db.Save(&incident).Error; err != nil {
 		return model.Incident{}, exception.HandleDBError(err)
-	}
-
-	if pendingMediaUpload != "" {
-		// Runs after the row is saved and incident.ID is assigned, and only
-		// ever touches its own local dbInc copy — never the shared incident
-		// struct above — so it can't race the save that just happened. It
-		// re-fetches by ID and checks that lookup's error before saving
-		// (mirrors AttachMediaToIncident's fix): saving a zero-valued struct
-		// on a failed lookup would otherwise make GORM Create an orphan row.
-		incidentID := incident.ID
-		go func() {
-			defer safego.Recover("usecase.ReportIncident")
-
-			log.Println("=============== uploading to s3 media in go routine ===========")
-			// Same fix as AttachMediaToIncident: pendingMediaUpload arrives as
-			// a "data:<mime>;base64,...." URI and must be decoded before
-			// upload — passing the base64 TEXT itself as the file bytes (the
-			// prior behavior here) produced an S3 object containing the
-			// encoded string instead of a real image/video, and always
-			// tagged it "image/jpeg" regardless of the actual media type.
-			data, contentType, err := misc.ParseBase64Image(pendingMediaUpload)
-			if err != nil {
-				fmt.Println("Error parsing base64 media for incident:", err)
-				return
-			}
-			link, err := misc.UploadItemToS3(data, contentType, map[string]string{
-				"path_prefix": "incident_media/",
-			})
-			if err != nil {
-				fmt.Println("Error uploading media to S3:", err)
-				return
-			}
-			fmt.Println("media uploaded successfully:", link)
-
-			var dbInc model.Incident
-			if err := db.First(&dbInc, incidentID).Error; err != nil {
-				fmt.Println("Error loading incident before attaching media:", err)
-				return
-			}
-			dbInc.MediaURLs = link
-			if err := db.Save(&dbInc).Error; err != nil {
-				fmt.Println("Error saving incident media URL:", err)
-			}
-		}()
 	}
 
 	// Trigger Rule Engine Processing asynchronously
@@ -671,7 +652,10 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 	// cross-operation performance/quality evaluation, which requires seeing
 	// completed and in-progress reports from every operation, not just one.
 	if userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(user, userModel.ROLE_MONITORING) {
-		if err := db.Preload(clause.Associations).Find(&incidents).Error; err != nil {
+		// Archived incidents (E5) are excluded from this default view - they
+		// still exist, in full, just not in the everyday list. See
+		// ArchiveOldIncidents/GetArchivedIncidents.
+		if err := db.Preload(clause.Associations).Where("archived = ?", false).Find(&incidents).Error; err != nil {
 			return nil, exception.HandleDBError(err)
 		}
 		return incidents, nil
@@ -718,6 +702,33 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 	// colleagues: they see who filed it (name), nothing more.
 	redactIncidentPeople(incidents, user.ID)
 	return incidents, nil
+}
+
+// ArchiveOldIncidents (E5) marks incidents as archived - never deleted, see
+// Incident.Archived - once the operation they belong to ended (any
+// non-active status) more than afterDays ago; an incident with no operation
+// link at all is archived once the incident itself is that old. Keeps
+// Admin/M&E's default incidents view (GetIncidents) from growing with the
+// organisation's entire history. Returns how many were newly archived.
+func ArchiveOldIncidents(afterDays int) (int64, error) {
+	if afterDays <= 0 {
+		return 0, fmt.Errorf("afterDays must be positive")
+	}
+	db := database.GetDB()
+	dateCutoff := time.Now().AddDate(0, 0, -afterDays).Format("2006-01-02")
+	timeCutoff := time.Now().AddDate(0, 0, -afterDays)
+
+	result := db.Model(&model.Incident{}).
+		Where("archived = ?", false).
+		Where(
+			"(operation_id IS NOT NULL AND operation_id IN (SELECT id FROM operations WHERE status <> ? AND event_date < ?)) OR (operation_id IS NULL AND created_at < ?)",
+			operationsModel.OperationStatusActive, dateCutoff, timeCutoff,
+		).
+		Update("archived", true)
+	if result.Error != nil {
+		return 0, exception.HandleDBError(result.Error)
+	}
+	return result.RowsAffected, nil
 }
 
 // ordinaryVisibleIncidentClause builds the WHERE clause for the reports an
@@ -870,26 +881,31 @@ func authorizeCloseIncident(incident model.Incident, actor userModel.Users) erro
 			return nil
 		}
 	}
-	if userUsecase.CallerHasRole(actor, userModel.ROLE_QUICK_RESPONSE) {
-		if incident.AssignedTo == 0 || incident.AssignedTo != actor.ID {
-			return fmt.Errorf("you can only close an incident assigned to you")
-		}
+	// G2: the actual assigned responder may always close their own incident —
+	// this used to be checked ONLY inside the Quick Response branch below
+	// (and that branch returned immediately either way), so a field officer
+	// who filed a report about something they then also handled themselves,
+	// and was legitimately assigned to it, still hit the "cannot close your
+	// own report" refusal further down purely because they were also its
+	// creator — being the genuine assignee didn't matter outside of QRF.
+	if incident.AssignedTo != 0 && incident.AssignedTo == actor.ID {
 		return nil
 	}
 	if actor.ID == incident.CreatorId {
-		return fmt.Errorf("you cannot close your own report — your unit head or the team it was escalated to must close it")
-	}
-	isHead, err := unitsUsecase.IsUserMemberOfUnitsHeadedBy(actor.ID, incident.CreatorId)
-	if err != nil {
-		return err
-	}
-	if isHead {
-		return nil
+		return fmt.Errorf("you cannot close your own report — the team it was escalated to must close it")
 	}
 	// This operation's team lead for whatever role the reporter is actually
-	// serving under on this operation — separate from, and independent of,
-	// the permanent Unit Head check above (a different person can hold this
-	// per operation). An incident with no linked operation has no such lead.
+	// serving under on this operation. An incident with no linked operation
+	// has no such lead.
+	// G2: a Quick Response team lead used to never reach this far - holding
+	// the quick_response role alone used to return an early refusal above
+	// unless they were the exact assignee, so a QRF team lead could never
+	// close a report assigned to one of their own members, unlike every
+	// other role's team lead.
+	//
+	// C2c: the reporter's permanent Unit Head used to have an independent
+	// branch here too (IsUserMemberOfUnitsHeadedBy) — removed now that Team
+	// Lead is the real, permanent equivalent.
 	if incident.OperationId != nil {
 		isOperationLead, err := specialRolesUsecase.IsRosterLeadOfReporter(*incident.OperationId, actor.ID, incident.CreatorId)
 		if err != nil {
@@ -899,7 +915,7 @@ func authorizeCloseIncident(incident model.Incident, actor userModel.Users) erro
 			return nil
 		}
 	}
-	return fmt.Errorf("only the reporter's unit head or team lead for this operation, admin, gideon, or the assigned quick response responder can close this incident")
+	return fmt.Errorf("only the reporter's team lead for this operation, admin, gideon, or the assigned quick response responder can close this incident")
 }
 
 // Lookups that hit the database in production; package variables so the rule in
@@ -907,7 +923,6 @@ func authorizeCloseIncident(incident model.Incident, actor userModel.Users) erro
 var (
 	incidentInGideonScope = isIncidentInGideonScope
 	rosterLeadOfReporter  = specialRolesUsecase.IsRosterLeadOfReporter
-	unitHeadOfMember      = unitsUsecase.IsUserMemberOfUnitsHeadedBy
 )
 
 // validIncidentStatuses are the only values a report's status may take (they
@@ -922,12 +937,16 @@ func validateIncidentStatus(status string) error {
 }
 
 // authorizeManageIncident decides who may change a report's status: Admin, the
-// Gideon of the operation it was filed on, the person it is assigned to, the
-// team lead of whoever filed it (on that operation), and — until unit code is
-// removed — the reporter's unit head. Everyone else is refused: previously any
-// signed-in account could set any status on any report except Closed/Resolved.
-// M&E only reads. Closing / resolving has its own stricter rule on top
-// (authorizeCloseIncident), applied by the caller.
+// Gideon of the operation it was filed on, the person it is assigned to, and
+// the team lead of whoever filed it (on that operation). Everyone else is
+// refused: previously any signed-in account could set any status on any
+// report except Closed/Resolved. M&E only reads. Closing / resolving has its
+// own stricter rule on top (authorizeCloseIncident), applied by the caller.
+//
+// C2c: the reporter's permanent Unit Head used to have a branch here too,
+// explicitly marked in this comment as transitional ("until unit code is
+// removed") — removed now that Team Lead (rosterLeadOfReporter above) is the
+// real, permanent equivalent.
 func authorizeManageIncident(incident model.Incident, actor userModel.Users) error {
 	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		return nil
@@ -950,15 +969,6 @@ func authorizeManageIncident(incident model.Incident, actor userModel.Users) err
 			return err
 		}
 		if isLead {
-			return nil
-		}
-	}
-	if incident.CreatorId != 0 {
-		isHead, err := unitHeadOfMember(actor.ID, incident.CreatorId)
-		if err != nil {
-			return err
-		}
-		if isHead {
 			return nil
 		}
 	}
@@ -1003,6 +1013,14 @@ func UpdateIncidentStatus(id uint, status string, actor userModel.Users) error {
 	}
 
 	incident.Status = status
+	// G2: this path (the status screen) used to leave TimeResolved unset even
+	// when closing/resolving a report - CloseIncident (the other close path)
+	// already stamped it, so a report closed from here looked exactly like
+	// one still open whenever anything read TimeResolved.
+	if closing && incident.TimeResolved == nil {
+		now := time.Now()
+		incident.TimeResolved = &now
+	}
 	err = db.Save(&incident)
 	if err.Error != nil {
 		return exception.HandleDBError(err.Error)
@@ -1164,6 +1182,62 @@ func AcceptIncident(incidentID uint, actor userModel.Users) (model.Incident, err
 		return model.Incident{}, exception.HandleDBError(err)
 	}
 	notifyIncidentStatus(incident, actor, "Accepted")
+	return incident, nil
+}
+
+// ReleaseIncident reverses AcceptIncident: an accepted-then-abandoned report
+// (the responder can't actually get to it, was reassigned elsewhere, or the
+// operation it was on has since ended) goes back to unassigned in whichever
+// queue it came from (escalated_to_qrf / escalated_role are left exactly as
+// they were), instead of staying permanently stuck on that one person with
+// no way for anyone else to pick it up. G2: this capability did not exist at
+// all before — there was no way back to the queue once accepted.
+// Conditional UPDATE (WHERE assigned_to = the caller) so releasing can't
+// race a status change out from under a close happening at the same moment,
+// mirroring AcceptIncident's own claim-race guard.
+func ReleaseIncident(incidentID uint, actor userModel.Users) (model.Incident, error) {
+	db := database.GetDB()
+	var incident model.Incident
+	if err := db.First(&incident, incidentID).Error; err != nil {
+		return model.Incident{}, exception.HandleDBError(err)
+	}
+	if incident.Status == "Closed" {
+		return model.Incident{}, fmt.Errorf("incident is already closed")
+	}
+	if incident.AssignedTo == 0 {
+		return model.Incident{}, fmt.Errorf("incident is not currently assigned to anyone")
+	}
+
+	query := db.Model(&model.Incident{}).Where("id = ? AND assigned_to != 0", incidentID)
+	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		if userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+			inScope, err := isIncidentInGideonScope(incident, actor)
+			if err != nil {
+				return model.Incident{}, err
+			}
+			if !inScope {
+				return model.Incident{}, fmt.Errorf("you can only release incidents on an operation you command")
+			}
+		} else if incident.AssignedTo != actor.ID {
+			return model.Incident{}, fmt.Errorf("you can only release an incident assigned to you")
+		}
+	}
+
+	result := query.Updates(map[string]interface{}{
+		"qrf_status":  "Pending",
+		"assigned_to": 0,
+	})
+	if result.Error != nil {
+		return model.Incident{}, exception.HandleDBError(result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return model.Incident{}, fmt.Errorf("incident is no longer assigned to you")
+	}
+
+	if err := db.First(&incident, incidentID).Error; err != nil {
+		return model.Incident{}, exception.HandleDBError(err)
+	}
+	userrepo.UpdateAuditLog(actor, "incident_release", fmt.Sprintf("released incident %s back to the queue", incident.IncidentCode))
 	return incident, nil
 }
 
@@ -1335,6 +1409,30 @@ func AddIncidentNote(incidentID uint, note string, actor userModel.Users) (model
 	return incident, nil
 }
 
+// UploadIncidentMedia decodes a base64 data URI and uploads it to S3,
+// returning the public URL, so a report screen can upload each captured
+// photo/video/audio file up front and submit real URLs in its media_urls
+// field — instead of what several report screens were doing (traffic,
+// access control, surveillance): sending the phone's own local, temporary
+// file path straight through as if it were already a real link, which
+// worked nowhere outside that one phone and vanished the moment the app's
+// cache was cleared. Synchronous, same as crowd_control's own equivalent
+// (crowd_control.UploadMedia) this mirrors, because the caller needs the
+// real URL back before it can be included in the report it's about to file.
+func UploadIncidentMedia(mediaDataURI string) (string, error) {
+	data, contentType, err := misc.ParseBase64Image(mediaDataURI)
+	if err != nil {
+		return "", fmt.Errorf("invalid media data: %w", err)
+	}
+	link, err := misc.UploadItemToS3(data, contentType, map[string]string{
+		"path_prefix": "incident_media/",
+	})
+	if err != nil {
+		return "", fmt.Errorf("failed to upload media: %w", err)
+	}
+	return link, nil
+}
+
 func AttachMediaToIncident(incidentID uint, mediaBase64 string, mediaType string, actor userModel.Users) (model.Incident, error) {
 	db := database.GetDB()
 	var incident model.Incident
@@ -1349,49 +1447,29 @@ func AttachMediaToIncident(incidentID uint, mediaBase64 string, mediaType string
 		return model.Incident{}, err
 	}
 
-	go func() {
-		defer safego.Recover("usecase.AttachMediaToIncident")
-
-		log.Println("=============== uploading incident media to s3 ===========")
-		// mediaBase64 arrives as a "data:<mime>;base64,...." URI (matching
-		// every other base64 upload path in this codebase, e.g. VIP member
-		// photos) and must be decoded before upload — passing the base64
-		// TEXT itself as the file bytes (the prior behavior here) produced
-		// an S3 object containing the encoded string instead of a real
-		// image/video, unreadable by any viewer.
-		data, contentType, err := misc.ParseBase64Image(mediaBase64)
-		if err != nil {
-			fmt.Println("Error parsing base64 media for incident:", err)
-			return
-		}
-		link, err := misc.UploadItemToS3(data, contentType, map[string]string{
-			"path_prefix": "incident_media/",
-		})
-		if err != nil {
-			fmt.Println("Error uploading media to S3:", err)
-			return
-		}
-		fmt.Println("media uploaded successfully:", link)
-
-		var dbInc model.Incident
-		if err := db.First(&dbInc, incidentID).Error; err != nil {
-			// If the incident is gone (or the lookup fails for any other
-			// reason) dbInc stays zero-valued, and Save on a struct with no
-			// primary key is treated by GORM as a Create — silently
-			// inserting an orphan incident row instead of updating the
-			// intended one. Bail out instead.
-			fmt.Println("Error loading incident before attaching media:", err)
-			return
-		}
-		if dbInc.MediaURLs != "" {
-			dbInc.MediaURLs = dbInc.MediaURLs + "," + link
-		} else {
-			dbInc.MediaURLs = link
-		}
-		if err := db.Save(&dbInc).Error; err != nil {
-			fmt.Println("Error saving incident media URLs:", err)
-		}
-	}()
+	// A7c: this used to upload in a background goroutine, only ever logged
+	// on failure - the caller always got back the incident as if the media
+	// were attached even when it never made it to S3, and nobody was ever
+	// told. Uploading here, before the save, means a failure is a real error
+	// the caller sees immediately.
+	data, contentType, err2 := misc.ParseBase64Image(mediaBase64)
+	if err2 != nil {
+		return model.Incident{}, fmt.Errorf("could not read the attached media: %w", err2)
+	}
+	link, err2 := misc.UploadItemToS3(data, contentType, map[string]string{
+		"path_prefix": "incident_media/",
+	})
+	if err2 != nil {
+		return model.Incident{}, fmt.Errorf("media could not be attached: %w", err2)
+	}
+	if incident.MediaURLs != "" {
+		incident.MediaURLs = incident.MediaURLs + "," + link
+	} else {
+		incident.MediaURLs = link
+	}
+	if err := db.Save(&incident).Error; err != nil {
+		return model.Incident{}, exception.HandleDBError(err)
+	}
 
 	return incident, nil
 }
@@ -1416,22 +1494,52 @@ func CalculateResponseDuration(incident model.Incident) time.Duration {
 	return time.Since(startTime)
 }
 
-// GetIncidentsByUnitID returns incidents created by users in a specific
-// unit. Had no ownership check at all — any authenticated user could read
-// any unit's incident reports by iterating unit IDs. Admin/Gideon, or the
-// unit's own head, only.
-func GetIncidentsByUnitID(unitID uint, actor userModel.Users) ([]model.Incident, error) {
-	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
-		isHead, err := unitsUsecase.IsUnitHeadOf(actor.ID, unitID)
-		if err != nil {
-			return nil, err
-		}
-		if !isHead && !userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
-			return nil, fmt.Errorf("you can only view incidents for a unit you head")
-		}
+// incidentsByCreatorIDs is the shared "every incident filed by one of these
+// people" query behind GetIncidentsByTeamLead (a Team Lead's own team) -
+// scopedOpIds/scoped narrow it further for a scoped Gideon.
+//
+// C2c: GetIncidentsByUnitID (the Unit Head equivalent this helper used to
+// also serve) was removed outright along with the rest of the retired units
+// system, rather than swapped - it was inherently unit-scoped (took a unit
+// id), with no Team Lead equivalent to swap in; GetIncidentsByTeamLead is a
+// genuinely separate function, not a drop-in replacement for this one.
+func incidentsByCreatorIDs(userIDs []uint, scopedOpIds []uint, scoped bool) ([]model.Incident, error) {
+	db := database.GetDB()
+	var incidents []model.Incident
+	q := db.Preload(clause.Associations).Where("creator_id IN ?", userIDs)
+	if scoped {
+		q = q.Where("operation_id IN ?", scopedOpIds)
 	}
-	// A Gideon (operation-only) sees a unit's reports only where they were
-	// filed on an operation they command.
+	if err := q.Order("created_at DESC").Find(&incidents).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return incidents, nil
+}
+
+// GetIncidentsByTeamLead returns every incident filed by a member of any
+// operation+role group actor currently leads - the Team Lead equivalent of
+// GetIncidentsByUnitID, which only a permanent Unit Head could use. Unlike
+// that function, there is no separate id to pass in: it's always "whoever
+// actor currently leads", the same scope GetMyLeadershipDashboardQuery
+// already shows them on the frontend.
+func GetIncidentsByTeamLead(actor userModel.Users) ([]model.Incident, error) {
+	isLead, err := specialRolesUsecase.IsCurrentlyATeamLead(actor.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !isLead {
+		return nil, fmt.Errorf("you are not currently leading a team")
+	}
+	memberIDs, err := specialRolesUsecase.GetUserIdsLedBy(actor.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(memberIDs) == 0 {
+		return []model.Incident{}, nil
+	}
+
+	// A scoped Gideon who also happens to be leading a team sees only the
+	// overlap - same narrowing GetIncidentsByUnitID applies for a Unit Head.
 	scopedOpIds, scoped, sErr := scopedGideonOperationIds(actor)
 	if sErr != nil {
 		return nil, sErr
@@ -1439,38 +1547,7 @@ func GetIncidentsByUnitID(unitID uint, actor userModel.Users) ([]model.Incident,
 	if scoped && len(scopedOpIds) == 0 {
 		return []model.Incident{}, nil
 	}
-	db := database.GetDB()
-
-	// First, get all user IDs belonging to this unit
-	var userUnits []struct {
-		UserId uint
-	}
-	err := db.Table("user_units").Select("user_id").Where("unit_id = ?", unitID).Find(&userUnits).Error
-	if err != nil {
-		return nil, exception.HandleDBError(err)
-	}
-
-	if len(userUnits) == 0 {
-		return []model.Incident{}, nil
-	}
-
-	// Extract user IDs
-	var userIDs []uint
-	for _, uu := range userUnits {
-		userIDs = append(userIDs, uu.UserId)
-	}
-
-	// Get incidents created by these users
-	var incidents []model.Incident
-	q := db.Preload(clause.Associations).Where("creator_id IN ?", userIDs)
-	if scoped {
-		q = q.Where("operation_id IN ?", scopedOpIds)
-	}
-	err = q.Order("created_at DESC").Find(&incidents).Error
-	if err != nil {
-		return nil, exception.HandleDBError(err)
-	}
-	return incidents, nil
+	return incidentsByCreatorIDs(memberIDs, scopedOpIds, scoped)
 }
 
 // EscalateIncidentToAdmin escalates an incident to admin level
@@ -1488,6 +1565,12 @@ func EscalateIncidentToAdmin(incidentID uint, escalatedBy userModel.Users) (mode
 	}
 	if err.RowsAffected == 0 {
 		return model.Incident{}, fmt.Errorf("incident not found")
+	}
+	// G2: EscalateIncidentToQRF (right below) already refuses a Closed
+	// incident - this sibling function never got the same guard, so a
+	// closed, already-resolved report could still be escalated to Admin.
+	if incident.Status == "Closed" {
+		return model.Incident{}, fmt.Errorf("incident is already closed")
 	}
 
 	if escalatedBy.ID == incident.CreatorId {

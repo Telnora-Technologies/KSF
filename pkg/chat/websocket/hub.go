@@ -9,6 +9,7 @@ import (
 	"github.com/gorilla/websocket"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/safego"
+	"github.com/ksf-service/utils/token"
 )
 
 // WebSocketMessage represents a message sent over WebSocket
@@ -52,6 +53,7 @@ type Client struct {
 	send           chan interface{}
 	user           *userModel.Users
 	conversationID uint
+	token          string
 	done           chan struct{}
 	sendMu         sync.Mutex
 	sendClosed     bool
@@ -253,6 +255,89 @@ func NewClient(hub *Hub, conn *websocket.Conn, user *userModel.Users, conversati
 	}
 }
 
+// NewClientWithToken is NewClient plus the sign-in token this connection was
+// opened with, so WriteMessage's keep-alive ticker can periodically re-check
+// it (see the ticker case below) - a plain WebSocket connection is otherwise
+// only ever authenticated once, at handshake time.
+func NewClientWithToken(hub *Hub, conn *websocket.Conn, user *userModel.Users, conversationID uint, authToken string) *Client {
+	c := NewClient(hub, conn, user, conversationID)
+	c.token = authToken
+	return c
+}
+
+// tokenStillActive reports whether c.token is still valid in Redis. Split out
+// from WriteMessage's ticker case so it can be proven directly against a real
+// Redis instance without waiting on the 54-second ticker.
+func (c *Client) tokenStillActive() bool {
+	active, err := token.VerifyToken(c.token)
+	return err == nil && active
+}
+
+// clientsForUser returns every live connection belonging to userID, mirroring
+// the scan IsUserOnline already does.
+func (h *Hub) clientsForUser(userID uint) []*Client {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	var clients []*Client
+	for client := range h.clients {
+		if client.user != nil && client.user.ID == userID {
+			clients = append(clients, client)
+		}
+	}
+	return clients
+}
+
+// disconnectClient ends one connection from outside the client's own
+// goroutines: queue a best-effort notice, then unregister, which closes
+// c.send (see Run's unregister case). WriteMessage drains whatever was
+// already queued - so the notice actually reaches the client - then sees the
+// channel closed, writes a proper close frame, and only THEN closes the
+// underlying connection itself as it returns. Closing c.conn directly here
+// instead, before WriteMessage has had a chance to flush, was tried and
+// dropped: it raced the notice off the wire before the client ever saw it.
+// h.unregister is sent to outside of any lock, same as everywhere else in
+// this file, since Run's own loop locks h.mu before reading from it.
+func (h *Hub) disconnectClient(c *Client, reason string) {
+	c.trySend(map[string]interface{}{
+		"type":   "session_ended",
+		"reason": reason,
+	})
+	h.unregister <- c
+}
+
+// DisconnectUser forcibly closes every live chat connection belonging to
+// userID. Used when a person's session should end for a reason the REST API
+// already knows about but a live WebSocket connection - checked only once,
+// at handshake time - never finds out about on its own: logging out, or an
+// Admin suspending/deactivating the account.
+func (h *Hub) DisconnectUser(userID uint, reason string) {
+	for _, c := range h.clientsForUser(userID) {
+		h.disconnectClient(c, reason)
+	}
+}
+
+// DisconnectUserFromConversation forcibly closes userID's connection(s) to
+// one specific conversation, leaving any other conversation they have open
+// untouched. Nothing calls this yet - there is no "remove a member from a
+// conversation" feature in the app today - but the app-level function this
+// would sit behind should have something ready to call once that feature
+// exists, rather than that feature needing this plumbing built from scratch.
+func (h *Hub) DisconnectUserFromConversation(userID, conversationID uint, reason string) {
+	h.mu.RLock()
+	var clients []*Client
+	for client := range h.clients {
+		if client.user != nil && client.user.ID == userID && client.conversationID == conversationID {
+			clients = append(clients, client)
+		}
+	}
+	h.mu.RUnlock()
+
+	for _, c := range clients {
+		h.disconnectClient(c, reason)
+	}
+}
+
 // ReadMessage reads messages from the client WebSocket connection
 func (c *Client) ReadMessage() {
 	defer safego.Recover("chat.Client.ReadMessage")
@@ -261,6 +346,14 @@ func (c *Client) ReadMessage() {
 		c.conn.Close()
 	}()
 
+	// G7d: this socket only ever carries small control messages (ping,
+	// typing) - real chat messages are created through the regular HTTP
+	// endpoint, which already caps message length. Nothing bounded how
+	// large a single frame on this connection could be, unlike every
+	// regular HTTP request (LimitRequestBody, which explicitly skips
+	// websocket upgrades). 8KB is generous headroom over the largest real
+	// payload (ChatMessagePayload) this connection ever sends out.
+	c.conn.SetReadLimit(8192)
 	c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
 	c.conn.SetPongHandler(func(string) error {
 		c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
@@ -342,6 +435,21 @@ func (c *Client) WriteMessage() {
 			}
 
 		case <-ticker.C:
+			// G7d: catches a sign-in pass that simply expires on its own -
+			// logout and suspension already disconnect this connection
+			// directly (Hub.DisconnectUser), but nothing tells a live socket
+			// its token just timed out. Piggybacks on the existing keep-alive
+			// tick instead of running its own goroutine/timer, so the worst
+			// case lag is one tick (54s).
+			if c.token != "" && !c.tokenStillActive() {
+				// Don't return here: disconnectClient only queued the notice
+				// and unregistered (which closes c.send) - looping back to
+				// select is what actually drains that queued message and
+				// then the send-channel-closed case below, which is what
+				// sends the close frame and returns.
+				c.hub.disconnectClient(c, "token_expired")
+				continue
+			}
 			c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 			if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
 				return

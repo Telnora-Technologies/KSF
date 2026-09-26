@@ -16,7 +16,9 @@ type LostPassRequest struct {
 	PassType          string           `json:"pass_type"` // e.g., VIP, Standard, Premium
 	Description       string           `json:"description"`
 	ReportedAt        time.Time        `json:"reported_at"`
-	Status            string           `json:"status" gorm:"type:enum('Pending','Approved','Rejected','Resolved');default:'Pending'"` // Pending, Approved, Rejected, Resolved
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too.
+	Status            string           `json:"status" gorm:"type:varchar(20);default:'Pending'"` // Pending, Approved, Rejected, Resolved
 	ReplacementIssued bool             `json:"replacement_issued" gorm:"default:false"`
 	ReplacementDate   *time.Time       `json:"replacement_date,omitempty"`
 	ApprovedBy        *userModel.Users `gorm:"foreignKey:ApprovedByID" json:"approved_by,omitempty"`

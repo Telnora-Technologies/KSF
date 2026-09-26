@@ -33,14 +33,14 @@ func TestValidateUserComposedBroadcast(t *testing.T) {
 			[]model.BroadcastTarget{{RoleName: &adminRole}}, true},
 		{"gideon may not mix a role into a user list", broadcastActor(userModel.ROLE_GIDEON),
 			[]model.BroadcastTarget{{UserId: &userID}, {RoleName: &adminRole}}, true},
-		{"gideon 'unit heads only' would reach nobody and is rejected", broadcastActor(userModel.ROLE_GIDEON),
-			[]model.BroadcastTarget{{UnitHeadsOnly: true}}, true},
+		{"gideon 'team leads only' is intentionally allowed (a command-tier notice, not a personnel roster)", broadcastActor(userModel.ROLE_GIDEON),
+			[]model.BroadcastTarget{{TeamLeadsOnly: true}}, false},
 		{"admin may target a role", broadcastActor(userModel.ROLE_ADMIN),
 			[]model.BroadcastTarget{{RoleName: &adminRole}}, false},
 		{"a gideon who is also admin keeps admin reach", broadcastActor(userModel.ROLE_GIDEON, userModel.ROLE_ADMIN),
 			[]model.BroadcastTarget{{RoleName: &adminRole}}, false},
-		{"non-gideon is not affected here", broadcastActor(userModel.ROLE_UNIT_HEAD),
-			[]model.BroadcastTarget{{UnitHeadsOnly: true}}, false},
+		{"non-gideon is not affected here", broadcastActor(userModel.ROLE_MONITORING),
+			[]model.BroadcastTarget{{TeamLeadsOnly: true}}, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

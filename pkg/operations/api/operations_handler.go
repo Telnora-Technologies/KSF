@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -8,6 +9,8 @@ import (
 
 	"github.com/ksf-service/pkg/operations/model"
 	"github.com/ksf-service/pkg/operations/usecase"
+	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
 	req "github.com/ksf-service/utils/http"
 )
 
@@ -48,7 +51,8 @@ func RestrictUnrestrictZone(w http.ResponseWriter, r *http.Request) {
 	}
 	reqq := Rest{}
 	req.GetRequestBody(r, &reqq)
-	zone, err := usecase.RestricUnrestrictZone(uint(intID), reqq.Restrict)
+	actor := req.GetLoggedInUser(r)
+	zone, err := usecase.RestricUnrestrictZone(uint(intID), reqq.Restrict, actor)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -85,7 +89,8 @@ func UpdateOperationZone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	zone, err := usecase.UpdateOperationZone(uint(intID), request)
+	actor := req.GetLoggedInUser(r)
+	zone, err := usecase.UpdateOperationZone(uint(intID), request, actor)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -105,7 +110,8 @@ func DeleteOperationZone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := usecase.DeleteOperationZone(uint(intID)); err != nil {
+	actor := req.GetLoggedInUser(r)
+	if err := usecase.DeleteOperationZone(uint(intID), actor); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -140,7 +146,8 @@ func AttachOperationToUser(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	operation, err := usecase.AttachOperationToUser(request.UserId, request.OperationId)
+	actor := req.GetLoggedInUser(r)
+	operation, err := usecase.AttachOperationToUser(request.UserId, request.OperationId, actor)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -155,6 +162,29 @@ func GetAllOperations(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.SendSuccessResponse(w, true, operations, "Operations retrieved successfully", http.StatusOK)
+}
+
+// GetAllOperationsForExport backs the Admin-wide Export Operations screen.
+// It returns exactly what GetAllOperations returns (same usecase, same
+// data/fields, same access tier — AuthMiddlewareAdminOrMonitoring on the
+// shared readRoute) but additionally records an audit line, mirroring
+// incident's GetAllIncidentsForExport. This export currently has no
+// filters of its own (the phone screen filters client-side over the full
+// list), so the audit line only ever records actor + row count.
+func GetAllOperationsForExport(w http.ResponseWriter, r *http.Request) {
+	operations, err := usecase.GetAllOperations()
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	actor := req.GetLoggedInUser(r)
+	userrepo.UpdateAuditLogAbout(actor, 0, "operation_export", operationExportAuditText(actor, len(operations)))
+	req.SendSuccessResponse(w, true, operations, "Operations retrieved successfully", http.StatusOK)
+}
+
+// operationExportAuditText is the audit sentence for an operations export.
+func operationExportAuditText(actor userModel.Users, count int) string {
+	return fmt.Sprintf("%s exported %d operation(s)", actor.AuditName(), count)
 }
 
 func UpdateOperation(w http.ResponseWriter, r *http.Request) {
@@ -176,11 +206,15 @@ func UpdateOperation(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if request.Status == "" {
-		request.Status = "active"
-	}
+	// C14b: this used to default a blank Status to "active" right here,
+	// before the usecase ever saw it - silently re-creating the exact bug
+	// C14 said it fixed ("leaving status out of a save always means don't
+	// touch it"), because UpdateOperation's own "only apply status if
+	// non-empty" check never saw a blank value in the first place. Leaving
+	// it blank lets that check do its actual job.
 
-	operation, err := usecase.UpdateOperation(uint(intID), request)
+	actor := req.GetLoggedInUser(r)
+	operation, err := usecase.UpdateOperation(uint(intID), request, actor)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -200,7 +234,8 @@ func DeleteOperation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := usecase.DeleteOperation(uint(intID)); err != nil {
+	actor := req.GetLoggedInUser(r)
+	if err := usecase.DeleteOperation(uint(intID), actor); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -251,12 +286,79 @@ func ArchiveOperation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	operation, err := usecase.ArchiveOperation(uint(intID))
+	actor := req.GetLoggedInUser(r)
+	operation, err := usecase.ArchiveOperation(uint(intID), actor)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
 	req.SendSuccessResponse(w, true, operation, "Operation archived successfully", http.StatusOK)
+}
+
+// CancelOperation moves an operation to the cancelled status (C14).
+func CancelOperation(w http.ResponseWriter, r *http.Request) {
+	item, err := req.GetRequestParams(r, "operation_id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid operation ID", http.StatusBadRequest)
+		return
+	}
+	actor := req.GetLoggedInUser(r)
+	operation, err := usecase.CancelOperation(uint(intID), actor)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, operation, "Operation cancelled successfully", http.StatusOK)
+}
+
+// ReactivateOperation moves an archived/cancelled operation back to active
+// (C14). Reactivating a naturally-completed operation is refused by the
+// usecase itself.
+func ReactivateOperation(w http.ResponseWriter, r *http.Request) {
+	item, err := req.GetRequestParams(r, "operation_id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid operation ID", http.StatusBadRequest)
+		return
+	}
+	actor := req.GetLoggedInUser(r)
+	operation, err := usecase.ReactivateOperation(uint(intID), actor)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, operation, "Operation reactivated successfully", http.StatusOK)
+}
+
+// EndOperationNow ends a still-active operation on the spot (C14a), instead
+// of waiting for its real end time (or the legacy grace-day rule) to pass.
+func EndOperationNow(w http.ResponseWriter, r *http.Request) {
+	item, err := req.GetRequestParams(r, "operation_id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid operation ID", http.StatusBadRequest)
+		return
+	}
+	actor := req.GetLoggedInUser(r)
+	operation, err := usecase.EndOperationNow(uint(intID), actor)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, operation, "Operation ended successfully", http.StatusOK)
 }
 
 func SearchOperations(w http.ResponseWriter, r *http.Request) {

@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -38,7 +39,11 @@ func GetProgramCreatableOperationsHandler(w http.ResponseWriter, r *http.Request
 	user := req.GetLoggedInUser(r)
 	ops, err := usecase.GetProgramCreatableOperations(user)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	req.SendSuccessResponse(w, true, ops, "Operations retrieved", http.StatusOK)
@@ -55,7 +60,11 @@ func GetEligibleCoordinatorsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	users, err := usecase.GetEligibleCoordinators(uint(operationId))
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	req.SendSuccessResponse(w, true, users, "Eligible coordinators retrieved", http.StatusOK)
@@ -72,7 +81,11 @@ func GetEligibleConductorsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	users, err := usecase.GetEligibleConductors(uint(operationId))
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	req.SendSuccessResponse(w, true, users, "Eligible conductors retrieved", http.StatusOK)
@@ -117,7 +130,11 @@ func GetAllProgramsHandler(w http.ResponseWriter, r *http.Request) {
 
 	programs, total, err := usecase.GetAllPrograms(status, page, limit)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -201,24 +218,6 @@ func DeleteProgramHandler(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, nil, "Program deleted successfully", http.StatusOK)
 }
 
-// GetProgramOverviewHandler gets dashboard metrics for a program
-func GetProgramOverviewHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	id, err := strconv.ParseUint(vars["id"], 10, 32)
-	if err != nil {
-		req.SendSuccessResponse(w, false, nil, "Invalid program ID", http.StatusBadRequest)
-		return
-	}
-
-	metrics, err := usecase.GetProgramOverview(uint(id))
-	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	req.SendSuccessResponse(w, true, metrics, "Program overview retrieved successfully", http.StatusOK)
-}
-
 // ==================== ROUTE HANDLERS ====================
 
 // CreateRouteHandler creates a new route
@@ -268,7 +267,11 @@ func GetRoutesByProgramHandler(w http.ResponseWriter, r *http.Request) {
 
 	routes, err := usecase.GetRoutesByProgram(uint(programID))
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -294,7 +297,11 @@ func GetAllRoutesHandler(w http.ResponseWriter, r *http.Request) {
 
 	routes, total, err := usecase.GetAllRoutes(page, limit)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -477,7 +484,11 @@ func GetCoordinatorRouteHandler(w http.ResponseWriter, r *http.Request) {
 
 	view, err := usecase.GetCoordinatorRoute(user.ID)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -576,7 +587,11 @@ func GetAllVehiclesHandler(w http.ResponseWriter, r *http.Request) {
 
 	vehicles, total, err := usecase.GetAllVehicles(page, limit, isActive)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -729,7 +744,11 @@ func GetVehicleAssignmentsByRouteHandler(w http.ResponseWriter, r *http.Request)
 
 	assignments, err := usecase.GetVehicleAssignmentsByRoute(uint(routeID), isReturnTrip)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -748,7 +767,11 @@ func GetVehicleAssignmentsByProgramHandler(w http.ResponseWriter, r *http.Reques
 
 	assignments, err := usecase.GetVehicleAssignmentsByProgram(uint(programID))
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -828,7 +851,11 @@ func GetAlertsByProgramHandler(w http.ResponseWriter, r *http.Request) {
 
 	alerts, total, err := usecase.GetAlertsByProgram(uint(programID), isResolved, severity, page, limit)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -941,7 +968,11 @@ func GetMessagesHandler(w http.ResponseWriter, r *http.Request) {
 
 	messages, err := usecase.GetMessages(uint(routeID), limit)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -959,7 +990,11 @@ func GetActiveAlertCountHandler(w http.ResponseWriter, r *http.Request) {
 
 	count, err := usecase.GetActiveAlertCount(uint(programID))
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -996,7 +1031,11 @@ func GetOperationsLogsHandler(w http.ResponseWriter, r *http.Request) {
 
 	logs, total, err := usecase.GetOperationsLogs(entityType, entityID, page, limit)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -1072,7 +1111,11 @@ func GetShiftsByProgramHandler(w http.ResponseWriter, r *http.Request) {
 
 	shifts, total, err := usecase.GetShiftsByProgram(uint(programID), page, limit)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -1105,7 +1148,11 @@ func GetMyShiftsHandler(w http.ResponseWriter, r *http.Request) {
 
 	shifts, total, err := usecase.GetShiftsByUser(user.ID, page, limit)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -1211,7 +1258,11 @@ func GetShiftHandoversByProgramHandler(w http.ResponseWriter, r *http.Request) {
 
 	handovers, err := usecase.GetShiftHandoversByProgram(uint(programID))
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -1225,7 +1276,11 @@ func GetMyIncomingHandoversHandler(w http.ResponseWriter, r *http.Request) {
 
 	handovers, err := usecase.GetMyIncomingHandovers(user.ID, onlyPending)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -1313,7 +1368,11 @@ func GetReturnStatusHandler(w http.ResponseWriter, r *http.Request) {
 
 	status, err := usecase.GetReturnStatus(uint(routeID))
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -1393,7 +1452,11 @@ func CreateVehicleRequestHandler(w http.ResponseWriter, r *http.Request) {
 func GetPendingVehicleRequestsHandler(w http.ResponseWriter, r *http.Request) {
 	requests, err := usecase.GetPendingVehicleRequests()
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -1411,7 +1474,11 @@ func GetVehicleRequestsByRouteHandler(w http.ResponseWriter, r *http.Request) {
 
 	requests, err := usecase.GetVehicleRequestsByRoute(uint(routeID))
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -1499,7 +1566,11 @@ func GetMyConductorAssignmentsHandler(w http.ResponseWriter, r *http.Request) {
 
 	assignments, err := usecase.GetMyConductorAssignments(user.ID)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -1522,7 +1593,11 @@ func GetDashboardOverviewHandler(w http.ResponseWriter, r *http.Request) {
 
 	metrics, err := usecase.GetProgramOverview(uint(programID))
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 

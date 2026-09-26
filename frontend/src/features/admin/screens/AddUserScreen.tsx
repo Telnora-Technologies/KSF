@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,8 +8,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import {
@@ -22,6 +21,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
+import { PasswordInput } from '../../shared/components/PasswordInput';
 import { passwordProblem } from '../../../utils/passwordRules';
 
 const AddUserScreen = () => {
@@ -35,23 +35,48 @@ const AddUserScreen = () => {
   const [lastname, setLastname] = useState('');
   const [user_name, setUser_name] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [contact, setContact] = useState('');
   const [email, setEmail] = useState('');
   const [rank, setRank] = useState('');
 
+  // The screen stays mounted in the background when you navigate away (shared
+  // tab navigator), so reopening it later to add a DIFFERENT person would
+  // otherwise still show whatever was typed for the last one - including a
+  // leftover password. Clear every field each time this screen is opened.
+  useFocusEffect(
+    useCallback(() => {
+      setFirstname('');
+      setLastname('');
+      setUser_name('');
+      setPassword('');
+      setConfirmPassword('');
+      setContact('');
+      setEmail('');
+      setRank('');
+    }, [])
+  );
+
   const handleAddUser = async () => {
-    if (!firstname || !lastname || !user_name || !password) {
+    // A leading/trailing space is easy to pick up from a phone keyboard's
+    // autocorrect and invisible once typed - trim it here so the username
+    // that's actually saved is exactly what it looks like on screen.
+    const trimmedUsername = user_name.trim();
+    if (!firstname || !lastname || !trimmedUsername || !password) {
       return Alert.alert('Error', 'Please fill all required fields.');
     }
-    const problem = passwordProblem(password, user_name);
+    const problem = passwordProblem(password, trimmedUsername);
     if (problem) {
       return Alert.alert('Error', problem);
+    }
+    if (password !== confirmPassword) {
+      return Alert.alert('Error', 'Password and confirmation do not match.');
     }
     try {
       await createUser({
         firstname,
         lastname,
-        user_name,
+        user_name: trimmedUsername,
         password,
         contact: contact || undefined,
         email: email || undefined,
@@ -70,7 +95,7 @@ const AddUserScreen = () => {
 
   return (
     <ScreenContainer edges={['top']}>
-      <AppHeader title="Creator" subtitle="Add New Personnel" icon="person-add" showBackButton userAvatar={currentUser?.avatar} notificationCount={broadcasts?.length} />
+      <AppHeader title="Add User" subtitle="Add New Personnel" icon="person-add" showBackButton userAvatar={currentUser?.avatar} notificationCount={broadcasts?.length} />
 
       <DashboardSection title="Basic Information">
         <View style={styles.inputRow}>
@@ -88,7 +113,10 @@ const AddUserScreen = () => {
         <TextInput style={[styles.input, { backgroundColor: theme.colors.card, color: theme.colors.text, borderColor: theme.colors.border }]} value={user_name} onChangeText={setUser_name} autoCapitalize="none" placeholder="j.doe" placeholderTextColor={theme.colors.textSecondary} />
 
         <Text style={[styles.label, { color: theme.colors.text }]}>Access Password (8 or more characters)</Text>
-        <TextInput style={[styles.input, { backgroundColor: theme.colors.card, color: theme.colors.text, borderColor: theme.colors.border }]} value={password} onChangeText={setPassword} secureTextEntry placeholder="••••••••" placeholderTextColor={theme.colors.textSecondary} />
+        <PasswordInput containerStyle={[styles.input, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]} style={{ color: theme.colors.text, fontSize: 15 }} value={password} onChangeText={setPassword} placeholder="••••••••" placeholderTextColor={theme.colors.textSecondary} />
+
+        <Text style={[styles.label, { color: theme.colors.text }]}>Confirm Password</Text>
+        <PasswordInput containerStyle={[styles.input, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]} style={{ color: theme.colors.text, fontSize: 15 }} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="••••••••" placeholderTextColor={theme.colors.textSecondary} />
 
         <Text style={[styles.label, { color: theme.colors.text }]}>Phone Number (Optional)</Text>
         <TextInput style={[styles.input, { backgroundColor: theme.colors.card, color: theme.colors.text, borderColor: theme.colors.border }]} value={contact} onChangeText={setContact} keyboardType="phone-pad" placeholder="e.g. +234 801 234 5678" placeholderTextColor={theme.colors.textSecondary} />
@@ -108,8 +136,8 @@ const AddUserScreen = () => {
       <View style={{ paddingHorizontal: 20 }}>
         <Text style={{ fontSize: 13, color: theme.colors.textSecondary }}>
           No role is assigned here — this account starts bare. Personnel roles (access control,
-          surveillance, etc.) are granted by putting this person on an operation's roster; Admin
-          or M&E standing can be granted afterward from that user's profile.
+          surveillance, etc.) are granted by putting this person on an operation&apos;s roster; Admin
+          or M&E standing can be granted afterward from that user&apos;s profile.
         </Text>
       </View>
 

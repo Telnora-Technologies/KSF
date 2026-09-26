@@ -42,6 +42,30 @@ type ReassignIncidentRequest struct {
 	Role string `json:"role"`
 }
 
+// UploadMediaRequest is the body for POST /incident/media. Media is carried
+// as a base64 data URI ("data:<mime>;base64,...."), matching the same
+// convention crowd_control's own equivalent upload endpoint already uses.
+type UploadMediaRequest struct {
+	Media string `json:"media"`
+}
+
+// UploadIncidentMedia handles POST /incident/media — uploads one captured
+// file up front and returns its real URL, for a report screen to include in
+// media_urls when it files the report right after.
+func UploadIncidentMedia(w http.ResponseWriter, r *http.Request) {
+	var body UploadMediaRequest
+	if err := req.GetRequestBody(r, &body); err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	url, err := usecase.UploadIncidentMedia(body.Media)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, map[string]string{"url": url}, "Media uploaded", http.StatusOK)
+}
+
 func CreateIncident(w http.ResponseWriter, r *http.Request) {
 	incident := model.Incident{}
 	req.GetRequestBody(r, &incident)
@@ -90,7 +114,6 @@ func GetMyActiveOperations(w http.ResponseWriter, r *http.Request) {
 
 func GetUserIncidents(w http.ResponseWriter, r *http.Request) {
 	user := req.GetLoggedInUser(r)
-	user.AttachUnit()
 	incidents, err := usecase.GetIncidents(user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -210,6 +233,22 @@ func AcceptIncident(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, inc, "Incident accepted", 200)
 }
 
+func ReleaseIncident(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser(r)
+	item, _ := req.GetRequestParams(r, "incident_id")
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
+		return
+	}
+	inc, err := usecase.ReleaseIncident(uint(intID), user)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, inc, "Incident released back to the queue", 200)
+}
+
 func MarkEnRoute(w http.ResponseWriter, r *http.Request) {
 	item, _ := req.GetRequestParams(r, "incident_id")
 	intID, err := strconv.Atoi(item)
@@ -312,22 +351,17 @@ func GetEscalations(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, incidents, "Escalated incidents retrieved", 200)
 }
 
-// GetIncidentsByUnitID fetches incidents created by users in a specific unit
-func GetIncidentsByUnitID(w http.ResponseWriter, r *http.Request) {
+// GetIncidentsByTeamLead fetches incidents filed by anyone the caller
+// currently leads. No id in the URL: always "whoever I
+// currently lead", same as GetMyLeadershipDashboardQuery.
+func GetIncidentsByTeamLead(w http.ResponseWriter, r *http.Request) {
 	user := req.GetLoggedInUser(r)
-	item, _ := req.GetRequestParams(r, "unit_id")
-	intID, err := strconv.Atoi(item)
-	if err != nil {
-		log.Println("============= invalid unit id was passed ===========")
-		req.SendSuccessResponse(w, false, nil, "invalid unit id", http.StatusBadRequest)
-		return
-	}
-	incidents, err := usecase.GetIncidentsByUnitID(uint(intID), user)
+	incidents, err := usecase.GetIncidentsByTeamLead(user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	req.SendSuccessResponse(w, true, incidents, "Unit incidents retrieved", 200)
+	req.SendSuccessResponse(w, true, incidents, "Team incidents retrieved", 200)
 }
 
 // EscalateIncidentToAdmin escalates an incident to admin level
@@ -438,12 +472,19 @@ func GetAllIncidentsForExport(w http.ResponseWriter, r *http.Request) {
 			req.SendSuccessResponse(w, false, nil, "Invalid to date; use format YYYY-MM-DD", http.StatusBadRequest)
 			return
 		}
+		// G8: a bare date parses as that day's midnight (00:00:00), and the
+		// usecase compares created_at <= to - so without this, "to=2026-09-21"
+		// excluded every report actually filed ON the 21st, only including
+		// ones from before it started. Extend to the very last instant of
+		// that calendar day instead.
+		t = t.Add(24*time.Hour - time.Nanosecond)
 		to = &t
 	}
 
 	incidents, err := usecase.GetAllIncidentsForExport(status, severity, from, to)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	// An export copies every report out of the system: record who did it and
@@ -503,7 +544,8 @@ func GetMyLeadershipDashboard(w http.ResponseWriter, r *http.Request) {
 
 	leaderships, err := specialRolesUsecase.GetMyLeadershipGroups(actor.ID)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -516,7 +558,8 @@ func GetMyLeadershipDashboard(w http.ResponseWriter, r *http.Request) {
 
 		memberRows, err := specialRolesUsecase.GetGroupMembers(lead.OperationID, lead.Role)
 		if err != nil {
-			req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+			log.Println("internal server error:", err)
+			req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 			return
 		}
 
@@ -533,7 +576,8 @@ func GetMyLeadershipDashboard(w http.ResponseWriter, r *http.Request) {
 
 		incidents, err := usecase.GetIncidentsByOperationAndCreators(lead.OperationID, memberIds)
 		if err != nil {
-			req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+			log.Println("internal server error:", err)
+			req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 			return
 		}
 
@@ -552,7 +596,8 @@ func GetMyLeadershipDashboard(w http.ResponseWriter, r *http.Request) {
 func GetRecurringRiskPatterns(w http.ResponseWriter, r *http.Request) {
 	report, err := usecase.GetRecurringRiskPatterns()
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	req.SendSuccessResponse(w, true, report, "Recurring risk patterns retrieved successfully", http.StatusOK)

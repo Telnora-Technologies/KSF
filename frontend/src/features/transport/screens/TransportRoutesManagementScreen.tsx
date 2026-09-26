@@ -10,6 +10,7 @@ import {
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { router, useLocalSearchParams } from 'expo-router'
+import { useSelector } from 'react-redux'
 
 import {
   useGetTransportAlertsQuery,
@@ -17,11 +18,16 @@ import {
   useGetTransportRoutesByProgramQuery,
 } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
+import { RootState } from '../../../state/store'
+import { ScreenContainer } from '../../shared/components/ScreenContainer'
+import { AppHeader } from '../../shared/components/AppHeader'
+import { StatusBadge } from '../../shared/components/StatusBadge'
 
 const TransportRoutesManagementScreen = () => {
   const theme = useAppTheme()
   const styles = createStyles(theme)
   const params = useLocalSearchParams<{ programId?: string }>()
+  const { user } = useSelector((state: RootState) => state.auth)
   const [refreshing, setRefreshing] = useState(false)
 
   const { data: programs = [], isLoading: isLoadingPrograms, refetch: refetchPrograms } = useGetTransportProgramsQuery({})
@@ -55,15 +61,14 @@ const TransportRoutesManagementScreen = () => {
     setRefreshing(false)
   }, [activeProgram, refetchAlerts, refetchPrograms, refetchRoutes])
 
-  if (isLoadingPrograms || isLoadingRoutes) {
-    return (
-      <View style={styles.centerState}>
-        <ActivityIndicator color={theme.colors.primary} size="large" />
-      </View>
-    )
-  }
-
   return (
+    <ScreenContainer edges={['top']} scrollable={false}>
+      <AppHeader title="Routes Management" subtitle={activeProgram?.name} icon="map" showBackButton userAvatar={user?.avatar} />
+      {isLoadingPrograms || isLoadingRoutes ? (
+        <View style={styles.centerState}>
+          <ActivityIndicator color={theme.colors.primary} size="large" />
+        </View>
+      ) : (
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
@@ -76,21 +81,20 @@ const TransportRoutesManagementScreen = () => {
               <Ionicons
                 name={activeProgram.status === 'pickup_active' ? 'warning' : 'checkmark-circle'}
                 size={16}
-                color={activeProgram.status === 'pickup_active' ? '#D97706' : '#16A34A'}
+                color={activeProgram.status === 'pickup_active' ? theme.colors.warning : theme.colors.success}
               />
               <Text style={styles.programTitle}>{activeProgram.name}</Text>
               <Text style={styles.programTime}>{activeProgram.pickup_window || 'Today'}</Text>
             </View>
-            <View style={styles.activeBadge}>
-              <Text style={styles.activeBadgeText}>
-                {activeProgram.status === 'pickup_active' ? 'ACTIVE' : activeProgram.status.toUpperCase()}
-              </Text>
-            </View>
+            <StatusBadge
+              label={activeProgram.status === 'pickup_active' ? 'ACTIVE' : activeProgram.status.toUpperCase()}
+              type="warning"
+            />
           </View>
 
           <View style={styles.heroSubsection}>
             <View style={styles.subsectionHeader}>
-              <Ionicons name="warning" size={16} color="#B91C1C" />
+              <Ionicons name="warning" size={16} color={theme.colors.error} />
               <Text style={styles.subsectionTitle}>Route Alerts & Tasks ({alerts.length})</Text>
               <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
             </View>
@@ -102,9 +106,7 @@ const TransportRoutesManagementScreen = () => {
                 <Text style={styles.priorityName}>
                   {routes[0].name} {routes[0].meeting_point_address}
                 </Text>
-                <View style={styles.shortageBadge}>
-                  <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
-                </View>
+                <StatusBadge label="SHORTAGE" type="warning" />
               </View>
               <Text style={styles.priorityMeta}>
                 {Math.abs(routes[0].capacity_gap)} seats short{alerts.length ? ` | ${alerts.length} alert${alerts.length > 1 ? 's' : ''}` : ''}
@@ -128,25 +130,32 @@ const TransportRoutesManagementScreen = () => {
       <View style={styles.sectionBlock}>
         <Text style={styles.sectionTitle}>Routes Overview</Text>
 
+        {!activeProgram ? (
+          <View style={styles.emptyState}>
+            <Ionicons name="calendar-outline" size={28} color={theme.colors.textSecondary} />
+            <Text style={styles.emptyStateText}>No active pickup program right now</Text>
+          </View>
+        ) : routes.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Ionicons name="map-outline" size={28} color={theme.colors.textSecondary} />
+            <Text style={styles.emptyStateText}>No routes set up for this program yet</Text>
+          </View>
+        ) : null}
+
         {routes.map((route) => {
           const routeIssues = groupedAlertsByRoute.get(route.id) || 0
           const hasShortage = route.capacity_gap < 0
           const statusLabel = hasShortage ? 'SHORTAGE' : route.status === 'active' ? 'OK' : route.status.toUpperCase()
-          const statusStyle = hasShortage ? styles.shortageStatus : styles.okStatus
 
           return (
             <View key={route.id} style={styles.routeCard}>
               <View style={styles.routeTopRow}>
                 <View style={styles.routeNameWrap}>
-                  <Ionicons name="checkmark-circle" size={15} color={hasShortage ? '#D97706' : '#16A34A'} />
+                  <Ionicons name="checkmark-circle" size={15} color={hasShortage ? theme.colors.warning : theme.colors.success} />
                   <Text style={styles.routeName}>{route.name}</Text>
                   <Text style={styles.routeAddress}>{route.meeting_point_address}</Text>
                 </View>
-                <View style={[styles.statusTag, statusStyle]}>
-                  <Text style={[styles.statusTagText, hasShortage ? styles.shortageStatusText : styles.okStatusText]}>
-                    {statusLabel}
-                  </Text>
-                </View>
+                <StatusBadge label={statusLabel} type={hasShortage ? 'warning' : 'success'} />
               </View>
 
               <Text style={styles.routeCounts}>
@@ -188,6 +197,8 @@ const TransportRoutesManagementScreen = () => {
         </TouchableOpacity>
       </View>
     </ScrollView>
+      )}
+    </ScreenContainer>
   )
 }
 
@@ -238,17 +249,6 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       fontSize: 12,
       color: theme.colors.textSecondary,
     },
-    activeBadge: {
-      backgroundColor: '#FDE68A',
-      borderRadius: 8,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-    },
-    activeBadgeText: {
-      color: '#92400E',
-      fontSize: 10,
-      fontWeight: '800',
-    },
     heroSubsection: { marginBottom: 10 },
     subsectionHeader: {
       flexDirection: 'row',
@@ -262,7 +262,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       color: theme.colors.text,
     },
     priorityCard: {
-      backgroundColor: theme.isDark ? '#111827' : '#F8FAFC',
+      backgroundColor: theme.colors.card,
       borderRadius: 14,
       padding: 12,
       gap: 8,
@@ -279,17 +279,6 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       fontWeight: '700',
       color: theme.colors.text,
     },
-    shortageBadge: {
-      backgroundColor: '#FDE68A',
-      borderRadius: 8,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-    },
-    shortageBadgeText: {
-      color: '#92400E',
-      fontSize: 10,
-      fontWeight: '800',
-    },
     priorityMeta: {
       fontSize: 12,
       fontWeight: '600',
@@ -305,35 +294,35 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flexWrap: 'wrap',
     },
     followButton: {
-      backgroundColor: '#FDE68A',
+      backgroundColor: theme.colors.warning,
       borderRadius: 8,
       paddingHorizontal: 12,
       paddingVertical: 8,
     },
     followButtonText: {
-      color: '#92400E',
+      color: theme.colors.white,
       fontSize: 11,
       fontWeight: '700',
     },
     messageButton: {
-      backgroundColor: '#3730A3',
+      backgroundColor: theme.colors.primaryDark,
       borderRadius: 8,
       paddingHorizontal: 12,
       paddingVertical: 8,
     },
     messageButtonText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontSize: 11,
       fontWeight: '700',
     },
     broadcastButton: {
-      backgroundColor: '#4F46E5',
+      backgroundColor: theme.colors.primary,
       borderRadius: 8,
       paddingHorizontal: 12,
       paddingVertical: 8,
     },
     broadcastButtonText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontSize: 11,
       fontWeight: '700',
     },
@@ -344,6 +333,16 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       fontSize: 17,
       fontWeight: '700',
       color: theme.colors.text,
+    },
+    emptyState: {
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 24,
+    },
+    emptyStateText: {
+      fontSize: 13,
+      color: theme.colors.textSecondary,
+      textAlign: 'center',
     },
     routeCard: {
       backgroundColor: theme.colors.card,
@@ -374,19 +373,6 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       fontSize: 12,
       color: theme.colors.textSecondary,
     },
-    statusTag: {
-      borderRadius: 8,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-    },
-    statusTagText: {
-      fontSize: 10,
-      fontWeight: '800',
-    },
-    shortageStatus: { backgroundColor: '#FDE68A' },
-    shortageStatusText: { color: '#92400E' },
-    okStatus: { backgroundColor: '#DCFCE7' },
-    okStatusText: { color: '#166534' },
     routeCounts: {
       fontSize: 12,
       color: theme.colors.text,
@@ -409,13 +395,13 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       color: theme.colors.textSecondary,
     },
     viewRoutesButton: {
-      backgroundColor: '#2563EB',
+      backgroundColor: theme.colors.primary,
       borderRadius: 8,
       paddingHorizontal: 12,
       paddingVertical: 8,
     },
     viewRoutesButtonText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontSize: 11,
       fontWeight: '700',
     },
@@ -425,16 +411,16 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     bottomButton: {
       flex: 1,
-      backgroundColor: '#4338CA',
+      backgroundColor: theme.colors.primary,
       borderRadius: 10,
       paddingVertical: 12,
       alignItems: 'center',
     },
     bottomButtonPrimary: {
-      backgroundColor: '#4F46E5',
+      backgroundColor: theme.colors.primaryDark,
     },
     bottomButtonText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontWeight: '700',
       fontSize: 12,
     },

@@ -9,20 +9,23 @@ import { router } from 'expo-router';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import type { User } from '../../../types';
-import { useGetUsersQuery } from '../../../state/features/apiSlice';
+import { useGetUsersForExportQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 import { toCSV } from '../../../utils/csv';
 
-const CSV_HEADERS = ['ID', 'First Name', 'Last Name', 'Username/Email', 'Role', 'Unit', 'Status', 'Rank'];
+const CSV_HEADERS = ['ID', 'First Name', 'Last Name', 'Username/Email', 'Role', 'Status', 'Rank'];
 
+// u.roles is the full list of roles this person holds; u.role is only ever
+// the first one (see mapApiUserToUser), so it must be preferred whenever the
+// full list is available or a multi-role person's other roles are silently
+// dropped from the export.
 const userToRow = (u: User): string[] => [
   u.id,
   u.firstname || u.name?.split(' ')[0] || '',
   u.lastname || u.name?.split(' ').slice(1).join(' ') || '',
   u.email || '',
-  u.role || (u.roles || []).join('; '),
-  u.unit?.name || (u.units && u.units[0]?.name) || '',
+  u.roles && u.roles.length > 0 ? u.roles.join('; ') : u.role || '',
   u.status || 'active',
   u.rank || '',
 ];
@@ -33,7 +36,6 @@ const FILTERS: FilterOption[] = [
   { id: 'all', label: 'All Personnel', icon: 'people-outline', filter: () => true },
   { id: 'active', label: 'Active Only', icon: 'pulse-outline', filter: u => (u.status || 'active') === 'active' },
   { id: 'inactive', label: 'Inactive/Suspended', icon: 'pause-circle-outline', filter: u => (u.status || 'active') !== 'active' },
-  { id: 'no_unit', label: 'No Unit Assigned', icon: 'person-remove-outline', filter: u => !u.unit && !(u.units && u.units.length) },
 ];
 
 const StatChip = ({ label, value, color, theme: t }: { label: string; value: number; color: string; theme: AppTheme }) => {
@@ -50,7 +52,7 @@ export default function ExportPersonnelScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { data: users = [], isLoading: loading } = useGetUsersQuery();
+  const { data: users = [], isLoading: loading } = useGetUsersForExportQuery();
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [exporting, setExporting] = useState(false);
 
@@ -61,7 +63,7 @@ export default function ExportPersonnelScreen() {
   const stats = useMemo(() => ({
     total: users.length,
     active: users.filter(u => (u.status || 'active') === 'active').length,
-    noUnit: users.filter(u => !u.unit && !(u.units && u.units.length)).length,
+    inactive: users.filter(u => (u.status || 'active') !== 'active').length,
   }), [users]);
 
   const handleShare = useCallback(async () => {
@@ -111,7 +113,7 @@ export default function ExportPersonnelScreen() {
             <View style={styles.statsRow}>
               <StatChip label="Total" value={stats.total} color={theme.colors.primary} theme={theme} />
               <StatChip label="Active" value={stats.active} color={theme.colors.success} theme={theme} />
-              <StatChip label="No Unit" value={stats.noUnit} color="#F59E0B" theme={theme} />
+              <StatChip label="Inactive" value={stats.inactive} color="#F59E0B" theme={theme} />
             </View>
 
             <Text style={styles.sectionTitle}>Export Scope</Text>

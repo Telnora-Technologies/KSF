@@ -5,20 +5,14 @@ import {
   StyleSheet,
   TouchableOpacity,
   Image,
-  ActivityIndicator,
   FlatList,
   RefreshControl,
-  ScrollView,
-  Modal,
-  TextInput,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { User, AuditLog } from '../../../types';
+import { AuditLog } from '../../../types';
 import { useGetAuditLogsQuery, useGetAllAuditLogsQuery, useGetUsersQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
@@ -65,8 +59,8 @@ const AuditLogsScreen = () => {
     const PAGE_SIZE = 25;
     const [page, setPage] = useState(1);
 
-    const { data: users = [], isLoading: isLoadingUsers } = useGetUsersQuery();
-    const { data: userLogs = [], isLoading: isLoadingUserLogs, refetch: refetchUserLogs } = useGetAuditLogsQuery(selectedUserId!, {
+    const { data: users = [] } = useGetUsersQuery();
+    const { data: userLogs = [], error: userLogsError, refetch: refetchUserLogs } = useGetAuditLogsQuery(selectedUserId!, {
       skip: selectedUserId === null,
     });
     // "All Activity" is the only feed the backend can actually page through —
@@ -74,12 +68,12 @@ const AuditLogsScreen = () => {
     // single fetch. Resetting to page 1 whenever the selection changes keeps
     // the page number from silently pointing past the end of a shorter,
     // newly-selected result set.
-    const { data: allLogsData, isLoading: isLoadingAllLogs, refetch: refetchAllLogs } = useGetAllAuditLogsQuery({ page, limit: PAGE_SIZE }, {
+    const { data: allLogsData, error: allLogsError, refetch: refetchAllLogs } = useGetAllAuditLogsQuery({ page, limit: PAGE_SIZE }, {
       skip: selectedUserId !== null,
     });
 
     const logs = selectedUserId === null ? (allLogsData?.audits ?? []) : userLogs;
-    const isLoadingLogs = selectedUserId === null ? isLoadingAllLogs : isLoadingUserLogs;
+    const logsError = selectedUserId === null ? allLogsError : userLogsError;
     const refetch = selectedUserId === null ? refetchAllLogs : refetchUserLogs;
     const totalLogs = allLogsData?.total ?? 0;
     const totalPages = Math.max(1, Math.ceil(totalLogs / PAGE_SIZE));
@@ -93,10 +87,16 @@ const AuditLogsScreen = () => {
         refetch().finally(() => setRefreshing(false));
     }, [refetch]);
 
+    // A17c: "Failures" used to count only the current page's loaded rows -
+    // misleading right next to "Total Actions", which already used the real
+    // system-wide number. The single-user feed (below) has no pagination at
+    // all, so counting its own loaded rows is still the real total there.
     const stats = useMemo(() => ({
         total: selectedUserId === null ? totalLogs : logs.length,
-        failed: logs.filter((l: AuditLog) => isAuditFailure(l.action)).length,
-    }), [logs, totalLogs, selectedUserId]);
+        failed: selectedUserId === null
+            ? (allLogsData?.failed_total ?? 0)
+            : logs.filter((l: AuditLog) => isAuditFailure(l.action)).length,
+    }), [logs, totalLogs, selectedUserId, allLogsData]);
 
     return (
         <ScreenContainer edges={['top']} scrollable={false}>
@@ -146,8 +146,8 @@ const AuditLogsScreen = () => {
                 contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
                 ListEmptyComponent={() => (
                     <View style={styles.empty}>
-                        <Ionicons name="document-text-outline" size={48} color="#9CA3AF" />
-                        <Text style={styles.emptyText}>No activity found</Text>
+                        <Ionicons name={logsError ? "cloud-offline-outline" : "document-text-outline"} size={48} color="#9CA3AF" />
+                        <Text style={styles.emptyText}>{logsError ? "Failed to load activity. Pull down to retry." : "No activity found"}</Text>
                     </View>
                 )}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}

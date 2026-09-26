@@ -85,7 +85,7 @@ const AddRegionScreen = () => {
 
   return (
     <ScreenContainer edges={['top']}>
-      <AppHeader title="Creator" subtitle="New Location" icon="globe" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
+      <AppHeader title="Add Region" subtitle="New Location" icon="globe" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
       <DashboardSection title="Location Definition" containerStyle={{ marginTop: -20 }}>
         <Text style={styles.label}>Location Type</Text>

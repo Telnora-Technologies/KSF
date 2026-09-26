@@ -16,7 +16,6 @@ import (
 	TrainingInit "github.com/ksf-service/pkg/Training/init"
 	accessControlInit "github.com/ksf-service/pkg/access_control/init"
 	adminInit "github.com/ksf-service/pkg/admin/init"
-	aiAssistanceInit "github.com/ksf-service/pkg/ai_assistance/init"
 	blacklistInit "github.com/ksf-service/pkg/blacklist/init"
 	bulkJobInit "github.com/ksf-service/pkg/bulkjob/init"
 	chatInit "github.com/ksf-service/pkg/chat/init"
@@ -35,8 +34,8 @@ import (
 	systemSettingsInit "github.com/ksf-service/pkg/system_settings/init"
 	trafficControlInit "github.com/ksf-service/pkg/traffic_control/init"
 	transportInit "github.com/ksf-service/pkg/transport/init"
-	unitsInit "github.com/ksf-service/pkg/units/init"
 	userInit "github.com/ksf-service/pkg/users/init"
+	usersUsecase "github.com/ksf-service/pkg/users/usecase"
 	workforceInit "github.com/ksf-service/pkg/workforce/init"
 
 	sentrynegroni "github.com/getsentry/sentry-go/negroni"
@@ -80,6 +79,7 @@ func InitializeLogger() {
 // register middleare and default routing
 func RegisterMiddleware(router *mux.Router) http.Handler {
 	n := negroni.Classic()
+	n.Use(negroni.HandlerFunc(middleware.LimitRequestBody))
 	n.Use(sentrynegroni.New(sentrynegroni.Options{Repanic: true}))
 	n.Use(negroni.HandlerFunc(middleware.Secure().HandlerFuncWithNext))
 	n.Use(middleware.Cors())
@@ -132,13 +132,19 @@ func RegisterServices(router *mux.Router) {
 	bulkJobInit.InitBulkJob()
 	userInit.InitUsers(router)
 	adminInit.InitUsers(router)
-	unitsInit.Initunits(router)
 	operationsInit.InitOperations(router)
 	broadcastInit.InitBroadCast(router)
 	notificationsInit.InitNotifications(router)
 	workforceInit.InitWorkforce(router)
 	incidentInit.InitIncident(router)
 	chatInit.InitChat(router)
+	// G7d: pkg/chat/usecase already imports pkg/users/usecase, so that package
+	// can't import pkg/chat back without a cycle - wire the hook here instead,
+	// where both are already in scope, so logout/suspension can forcibly close
+	// a person's live chat connections.
+	usersUsecase.DisconnectChatSockets = func(userID uint, reason string) {
+		chatInit.GetWebSocketHub().DisconnectUser(userID, reason)
+	}
 	// new service
 	crowdControlInit.InitCrowdControl(router)
 	trafficControlInit.InitTrafficControl(router)
@@ -154,7 +160,6 @@ func RegisterServices(router *mux.Router) {
 	lostPassRequestInit.InitLostPassRequest(router)
 	parkingInit.InitParking(router)
 	transportInit.InitTransport(router)
-	aiAssistanceInit.InitAIAssistance(router)
 	geofencingInit.InitGeofencing(router)
 	systemSettingsInit.InitSystemSettings(router)
 }

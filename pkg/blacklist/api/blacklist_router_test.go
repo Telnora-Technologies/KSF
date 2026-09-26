@@ -23,6 +23,8 @@ func TestBlacklistRoutesResolveAndRequireAuth(t *testing.T) {
 		{http.MethodPost, "/api/v1/blacklist"},
 		{http.MethodPut, "/api/v1/blacklist/5"},
 		{http.MethodDelete, "/api/v1/blacklist/5"},
+		{http.MethodGet, "/api/v1/blacklist/other-users/search"},
+		{http.MethodPost, "/api/v1/blacklist/other-users"},
 	}
 	for _, rt := range routes {
 		t.Run(rt.method+" "+rt.path, func(t *testing.T) {

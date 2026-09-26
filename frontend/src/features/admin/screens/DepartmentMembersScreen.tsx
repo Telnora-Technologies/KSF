@@ -171,8 +171,8 @@ const DepartmentMembersScreen = () => {
           onPress: async () => {
             try {
               await deleteWorkforce(memberId).unwrap();
-            } catch {
-              Alert.alert('Error', 'Failed to revoke the ID badge.');
+            } catch (err: any) {
+              Alert.alert('Error', err?.data?.message || 'Failed to revoke the ID badge.');
             }
           },
         },

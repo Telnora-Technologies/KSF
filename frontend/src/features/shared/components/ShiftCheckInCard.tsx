@@ -21,9 +21,9 @@ import {
 interface ShiftCheckInCardProps {
   // Rendered instead of the default "No shift assigned right now" text when
   // the user has neither a current nor an upcoming shift — lets a screen
-  // (e.g. team_member's, which also offers a general GPS-based attendance
-  // check-in unrelated to any specific shift) plug in its own fallback
-  // without this component needing to know about that unrelated feature.
+  // that also offers a general GPS-based attendance check-in unrelated to
+  // any specific shift plug in its own fallback without this component
+  // needing to know about that unrelated feature.
   noShiftFallback?: React.ReactNode;
 }
 
@@ -93,7 +93,7 @@ export const ShiftCheckInCard: React.FC<ShiftCheckInCardProps> = ({ noShiftFallb
     return (
       <View style={[styles.card, styles.loadingCard]}>
         <Ionicons name="alert-circle-outline" size={24} color={theme.colors.textSecondary} />
-        <Text style={styles.noShiftText}>Couldn't load your shift status.</Text>
+        <Text style={styles.noShiftText}>Could not load your shift status.</Text>
         <TouchableOpacity onPress={() => refetch()}>
           <Text style={[styles.noShiftText, { color: theme.colors.primary, fontWeight: '700' }]}>Retry</Text>
         </TouchableOpacity>

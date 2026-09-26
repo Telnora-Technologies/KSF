@@ -11,9 +11,14 @@ import {
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
+import { useSelector } from 'react-redux'
 
 import { useGetTransportOperationsLogQuery } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
+import { RootState } from '../../../state/store'
+import { ScreenContainer } from '../../shared/components/ScreenContainer'
+import { AppHeader } from '../../shared/components/AppHeader'
+import { StatusBadge } from '../../shared/components/StatusBadge'
 
 type LogTab = 'all' | 'route' | 'vehicle' | 'program' | 'alert' | 'shift_handover'
 
@@ -28,6 +33,7 @@ const formatTimeAgo = (iso?: string) => {
 const OperationsLogScreen = () => {
   const theme = useAppTheme()
   const styles = createStyles(theme)
+  const { user } = useSelector((state: RootState) => state.auth)
   const [refreshing, setRefreshing] = useState(false)
   const [activeTab, setActiveTab] = useState<LogTab>('all')
   const [searchQuery, setSearchQuery] = useState('')
@@ -57,21 +63,21 @@ const OperationsLogScreen = () => {
     [activeTab, logs, searchQuery]
   )
 
-  if (isLoading && !logs.length) {
-    return (
-      <View style={styles.centerState}>
-        <ActivityIndicator color={theme.colors.primary} size="large" />
-      </View>
-    )
-  }
-
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-    >
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
+    <ScreenContainer edges={['top']} scrollable={false}>
+      <AppHeader title="Operations Log" subtitle="Transport activity feed" icon="list" showBackButton userAvatar={user?.avatar} />
+      {isLoading && !logs.length ? (
+        <View style={styles.centerState}>
+          <ActivityIndicator color={theme.colors.primary} size="large" />
+        </View>
+      ) : (
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        keyboardShouldPersistTaps="handled"
+      >
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow} keyboardShouldPersistTaps="handled">
         {(['all', 'route', 'vehicle', 'program', 'alert', 'shift_handover'] as LogTab[]).map((tab) => (
           <TouchableOpacity
             key={tab}
@@ -107,11 +113,7 @@ const OperationsLogScreen = () => {
                 <View style={styles.logBody}>
                   <View style={styles.logHeader}>
                     <Text style={styles.logAuthor}>{authorName}</Text>
-                    <View style={[styles.statusBadge, styles.newStatus]}>
-                      <Text style={[styles.statusBadgeText, styles.newText]}>
-                        {log.entity_type.toUpperCase()}
-                      </Text>
-                    </View>
+                    <StatusBadge label={log.entity_type.toUpperCase()} type="info" />
                   </View>
                   <Text style={styles.logAction}>{log.action}{log.entity_name ? ` · ${log.entity_name}` : ''}</Text>
                   <Text style={styles.logDetails}>{log.details || 'No additional details'}</Text>
@@ -134,7 +136,9 @@ const OperationsLogScreen = () => {
           <Text style={styles.bottomButtonText}>Alerts</Text>
         </TouchableOpacity>
       </View>
-    </ScrollView>
+      </ScrollView>
+      )}
+    </ScreenContainer>
   )
 }
 
@@ -144,9 +148,9 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) => StyleSheet.creat
   centerState: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.background },
   tabsRow: { flexDirection: 'row', gap: 8 },
   tabButton: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border },
-  tabButtonActive: { backgroundColor: '#EDE9FE', borderColor: '#C4B5FD' },
+  tabButtonActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   tabText: { fontSize: 12, fontWeight: '700', color: theme.colors.textSecondary },
-  tabTextActive: { color: '#5B21B6' },
+  tabTextActive: { color: theme.colors.white },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 12 },
   searchInput: { flex: 1, color: theme.colors.text, paddingVertical: 12, fontSize: 14 },
   summaryText: { fontSize: 11, color: theme.colors.textSecondary },
@@ -157,18 +161,14 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) => StyleSheet.creat
   logBody: { flex: 1 },
   logHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4 },
   logAuthor: { fontSize: 13, fontWeight: '700', color: theme.colors.text, flex: 1 },
-  statusBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-  statusBadgeText: { fontSize: 10, fontWeight: '800' },
-  newStatus: { backgroundColor: '#DBEAFE' },
-  newText: { color: '#1D4ED8' },
   logAction: { fontSize: 12, fontWeight: '700', color: theme.colors.text, marginBottom: 4 },
   logDetails: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 17, marginBottom: 4 },
   logMeta: { fontSize: 11, color: theme.colors.textSecondary },
   bottomActionRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  bottomButton: { flex: 1, minWidth: 96, backgroundColor: '#4338CA', borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
-  bottomPrimary: { backgroundColor: '#4F46E5' },
-  bottomDanger: { backgroundColor: '#DC2626' },
-  bottomButtonText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+  bottomButton: { flex: 1, minWidth: 96, backgroundColor: theme.colors.primary, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
+  bottomPrimary: { backgroundColor: theme.colors.primaryDark },
+  bottomDanger: { backgroundColor: theme.colors.error },
+  bottomButtonText: { color: theme.colors.white, fontSize: 11, fontWeight: '700' },
 })
 
 export default OperationsLogScreen

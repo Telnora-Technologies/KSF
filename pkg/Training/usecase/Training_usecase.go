@@ -2,16 +2,13 @@ package usecase
 
 import (
 	"fmt"
-	"log"
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/Training/model"
-	unitModel "github.com/ksf-service/pkg/units/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
-	"github.com/ksf-service/utils/safego"
 	"gorm.io/gorm/clause"
 )
 
@@ -23,7 +20,6 @@ func NewTrainingFromRequest(in model.Training) model.Training {
 		Title:   in.Title,
 		Type:    in.Type,
 		Message: in.Message,
-		UnitId:  in.UnitId,
 	}
 }
 
@@ -31,60 +27,27 @@ func NewTrainingFromRequest(in model.Training) model.Training {
 func CreateTraining(item model.Training, user userModel.Users) (model.Training, error) {
 	item.Creator = &user
 	db := database.GetDB()
-	//check that the unit id parsed exists
-	if item.UnitId != 0 {
-		unit := unitModel.Units{ID: item.UnitId}
-		err := db.Find(&unit)
-		if err.Error != nil {
-			return model.Training{}, exception.HandleDBError(err.Error)
+	// A7c: the media upload used to happen in a background goroutine, only
+	// ever logged on failure - the uploader always got back "created" even
+	// when the file never made it to S3, leaving a training item with no
+	// media and nobody ever told. Uploading here, before the save, means a
+	// failure is a real error the uploader sees immediately instead of a
+	// silent gap.
+	if item.Type != "text" && item.Message != "" {
+		data, contentType, err := misc.ParseBase64Image(item.Message)
+		if err != nil {
+			return model.Training{}, fmt.Errorf("could not read the attached file: %w", err)
 		}
-		if err.RowsAffected == 0 {
-			return model.Training{}, fmt.Errorf("invalid unit found")
+		link, err := misc.UploadItemToS3(data, contentType, map[string]string{
+			"path_prefix": "trainings/",
+		})
+		if err != nil {
+			return model.Training{}, fmt.Errorf("file could not be attached: %w", err)
 		}
+		item.Message = link
 	}
-	// Upload deferred until after item.ID exists (below), and now closes
-	// over just the ID — not the shared item struct. Previously the
-	// goroutine was spawned before db.Save(&item) ever ran, so item.ID was
-	// still 0 when the goroutine's own db.Save(&item) fired: GORM treats a
-	// zero-PK Save as a Create, producing a duplicate orphan row instead of
-	// updating the real one, on top of the plain data race of two
-	// goroutines mutating the same struct.
-	var pendingMedia string
-	if item.Type != "text" {
-		pendingMedia = item.Message
-		item.Message = ""
-	}
-	db.Save(&item)
-	if pendingMedia != "" {
-		trainingID := item.ID
-		go func() {
-			defer safego.Recover("usecase.CreateTraining")
-
-			log.Println("=============== uploading to s3 audio in go routine ===========")
-			data, contentType, err := misc.ParseBase64Image(pendingMedia)
-			if err != nil {
-				log.Println("Error parsing base64:", err)
-				return
-			}
-			link, err := misc.UploadItemToS3(data, contentType, map[string]string{
-				"path_prefix": "trainings/",
-			})
-			if err != nil {
-				log.Println("Error uploading media to S3:", err)
-				return
-			}
-			log.Println("media uploaded successfully:", link)
-
-			var dbItem model.Training
-			if err := db.First(&dbItem, trainingID).Error; err != nil {
-				log.Println("Error loading training before saving media:", err)
-				return
-			}
-			dbItem.Message = link
-			if err := db.Save(&dbItem).Error; err != nil {
-				log.Println("Error saving training media:", err)
-			}
-		}()
+	if err := db.Save(&item).Error; err != nil {
+		return model.Training{}, exception.HandleDBError(err)
 	}
 	userrepo.UpdateAuditLog(user, "training", "admin created a training material: "+item.Title)
 	return item, nil

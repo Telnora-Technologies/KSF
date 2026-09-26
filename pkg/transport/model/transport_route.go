@@ -34,7 +34,9 @@ type TransportRoute struct {
 	ExpectedAttendance  int               `json:"expected_attendance" gorm:"not null;default:0"`
 	EstimatedArrival    string            `json:"estimated_arrival"`
 	Notes               string            `json:"notes" gorm:"type:text"`
-	Status              RouteStatus       `json:"status" gorm:"type:enum('planned','active','pickup_done','return','completed','paused');default:'planned'"`
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too.
+	Status              RouteStatus       `json:"status" gorm:"type:varchar(20);default:'planned'"`
 	Creator             *userModel.Users  `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
 	CreatorId           uint              `json:"creator_id" gorm:"not null"`
 	LastUpdateTime      *time.Time        `json:"last_update_time"`
@@ -42,7 +44,8 @@ type TransportRoute struct {
 	RiskLevel           string            `json:"risk_level" gorm:"-"`   // Calculated field
 	// PausedFromStatus remembers which status to restore on resume — pausing
 	// doesn't lose the route's place in its pickup/return journey.
-	PausedFromStatus *RouteStatus `json:"paused_from_status,omitempty" gorm:"type:enum('planned','active','pickup_done','return','completed')"`
+	// C6b: see the identical Status field's comment above.
+	PausedFromStatus *RouteStatus `json:"paused_from_status,omitempty" gorm:"type:varchar(20)"`
 	PauseReason      string       `json:"pause_reason,omitempty"`
 }
 

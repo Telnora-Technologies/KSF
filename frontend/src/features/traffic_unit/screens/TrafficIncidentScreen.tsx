@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo} from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
@@ -13,18 +13,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
-import { useGetBroadcastsQuery, useReportIncidentMutation } from '../../../state/features/apiSlice';
+import { useGetBroadcastsQuery, useReportIncidentMutation, useUploadIncidentMediaMutation } from '../../../state/features/apiSlice';
 import { reportAlreadyExplained } from '../../../utils/operationChoice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
+import * as FileSystem from 'expo-file-system';
 import { Audio } from 'expo-av';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
-import { StatusBadge } from '../../shared/components/StatusBadge';
 
 const TrafficIncidentScreen = () => {
     const theme = useAppTheme();
@@ -35,6 +35,7 @@ const TrafficIncidentScreen = () => {
     const [incidentType, setIncidentType] = useState('Traffic');
     const { data: broadcasts } = useGetBroadcastsQuery();
     const [reportIncident, { isLoading: isCreating }] = useReportIncidentMutation();
+    const [uploadIncidentMedia] = useUploadIncidentMediaMutation();
     const [mediaFiles, setMediaFiles] = useState<string[]>([]);
     const [currentLocation, setCurrentLocation] = useState<{ address: string; region: string } | null>(null);
     const [recording, setRecording] = useState<Audio.Recording | null>(null);
@@ -107,9 +108,30 @@ const TrafficIncidentScreen = () => {
         }
     };
 
+    // G3: this used to join the phone's own local, temporary file paths
+    // straight into media_urls as if they were already real links - they
+    // looked fine in the confirmation, then led nowhere for anyone else,
+    // since that path only ever existed on this one device. Uploads each
+    // captured file to real storage first and submits the real URLs
+    // instead, the same fix already made for crowd_control's own report
+    // screens.
+    const uploadMediaFiles = async (uris: string[]): Promise<string[]> => {
+        const urls: string[] = [];
+        for (const uri of uris) {
+            const isVideo = /\.(mp4|mov|m4v)$/i.test(uri);
+            const isAudio = /\.(m4a|mp3|aac|wav|caf)$/i.test(uri);
+            const mimeType = isVideo ? 'video/mp4' : isAudio ? 'audio/m4a' : 'image/jpeg';
+            const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+            const result = await uploadIncidentMedia({ media: `data:${mimeType};base64,${base64}` }).unwrap();
+            urls.push(result.url);
+        }
+        return urls;
+    };
+
     const handleSubmitReport = async () => {
         if (!description) return Alert.alert('Error', 'Provide description');
         try {
+            const uploadedMediaUrls = mediaFiles.length > 0 ? await uploadMediaFiles(mediaFiles) : [];
             await reportIncident({ payload: {
                 title: incidentType,
                 report_type: 'traffic',
@@ -117,7 +139,7 @@ const TrafficIncidentScreen = () => {
                 description,
                 severity: severity as any,
                 incident_location: currentLocation || { address: 'Location unavailable', region: 'Unknown Zone' },
-                media_urls: mediaFiles.join(',')
+                media_urls: uploadedMediaUrls.join(',')
             }}).unwrap();
             Alert.alert('Success', 'Report filed');
             setMediaFiles([]);
@@ -130,7 +152,7 @@ const TrafficIncidentScreen = () => {
       <AppHeader title="Incident Capture" subtitle="Evidence & Reporting" icon="camera" showBackButton userAvatar={user?.avatar} notificationCount={broadcastCount} />
 
       <DashboardSection title="Incident Type" containerStyle={{ marginTop: -20 }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.typeScroll}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.typeScroll} keyboardShouldPersistTaps="handled">
             {['Traffic', 'Medical', 'Security', 'Accident', 'Fire'].map(t => (
                 <TouchableOpacity key={t} style={[styles.typeChip, incidentType === t && styles.chipActive]} onPress={() => setIncidentType(t)}>
                     <Text style={[styles.chipText, incidentType === t && styles.chipTextActive]}>{t.toUpperCase()}</Text>

@@ -29,6 +29,7 @@ func Router(router *mux.Router) {
 	userRoute.Use(req.AuthMiddleware)
 	userRoute.HandleFunc("/user/{user_id}", AdminGetUser).Methods("GET")
 	userRoute.HandleFunc("/users", AdminGetAllUsers).Methods("GET")
+	userRoute.HandleFunc("/users/export", AdminGetAllUsersForExport).Methods("GET")
 	userRoute.HandleFunc("/users/search", AdminSearchUsers).Methods("GET")
 
 	// Other-user listing is also needed by Access Control (e.g. vehicle owner lookups)

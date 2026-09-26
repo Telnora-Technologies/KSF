@@ -32,7 +32,6 @@ func TestAuthorizeStatusChange(t *testing.T) {
 		{"editing someone else is left to AuthorizeAccountChange", actorWithRole(5, ""), 9, "active", "suspended", false},
 		{"admin may change their own status", actorWithRole(5, userModel.ROLE_ADMIN), 5, "active", "inactive", false},
 		{"gideon cannot change their own status", actorWithRole(5, userModel.ROLE_GIDEON), 5, "suspended", "active", true},
-		{"unit head cannot reactivate themselves", actorWithRole(5, userModel.ROLE_UNIT_HEAD), 5, "suspended", "active", true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

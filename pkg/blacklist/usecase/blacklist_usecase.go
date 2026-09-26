@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
+	"github.com/ksf-service/utils/misc"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -37,6 +39,17 @@ func AddToBlacklist(req model.CreateBlacklistRequest, actor userModel.Users) (mo
 	if req.IsActive != nil {
 		isActive = *req.IsActive
 	}
+	// A7c: evidence (incident_images/incident_video) arrives from the phone
+	// as base64 data URIs. These used to be saved empty and uploaded by a
+	// background goroutine that only ever logged a failure - including
+	// silently dropping any one bad image out of a batch with a bare
+	// `continue`, so the entry could end up missing evidence with nobody
+	// told. Uploading here, before the save, means any failure is a real
+	// error the caller sees immediately.
+	images, video, err := uploadBlacklistEvidence(req.IncidentImages, req.IncidentVideo)
+	if err != nil {
+		return model.BlacklistEntry{}, err
+	}
 	entry := model.BlacklistEntry{
 		Name:             req.Name,
 		Identification:   req.Identification,
@@ -48,8 +61,8 @@ func AddToBlacklist(req model.CreateBlacklistRequest, actor userModel.Users) (mo
 		ThreatLevel:      req.ThreatLevel,
 		Notes:            req.Notes,
 		Evidence:         req.Evidence,
-		IncidentImages:   req.IncidentImages,
-		IncidentVideo:    req.IncidentVideo,
+		IncidentImages:   images,
+		IncidentVideo:    video,
 		IncidentDate:     req.IncidentDate,
 		IncidentLocation: req.IncidentLocation,
 		IsActive:         isActive,
@@ -60,6 +73,57 @@ func AddToBlacklist(req model.CreateBlacklistRequest, actor userModel.Users) (mo
 	}
 	auditBlacklist(actor, entry, "blacklist_add", "added to the blacklist:")
 	return entry, nil
+}
+
+// uploadBlacklistEvidence uploads an entry's newly-submitted incident images
+// (a JSON array of base64 data URIs) and/or incident video (a single base64
+// data URI) to S3, returning the real link(s) to store. Any item in
+// imagesJSON that is NOT a fresh "data:" URI (e.g. a URL already uploaded on
+// a prior save) is passed through unchanged. Empty/non-"data:" input is a
+// no-op returning "".
+func uploadBlacklistEvidence(imagesJSON string, videoB64 string) (string, string, error) {
+	uploadedImages := ""
+	if imagesJSON != "" {
+		var items []string
+		if err := json.Unmarshal([]byte(imagesJSON), &items); err != nil {
+			return "", "", fmt.Errorf("could not read the incident images: %w", err)
+		}
+		uploaded := make([]string, 0, len(items))
+		for _, item := range items {
+			if !strings.HasPrefix(item, "data:") {
+				uploaded = append(uploaded, item)
+				continue
+			}
+			data, contentType, err := misc.ParseBase64Image(item)
+			if err != nil {
+				return "", "", fmt.Errorf("could not read an incident image: %w", err)
+			}
+			link, err := misc.UploadItemToS3(data, contentType)
+			if err != nil {
+				return "", "", fmt.Errorf("an incident image could not be attached: %w", err)
+			}
+			uploaded = append(uploaded, link)
+		}
+		encoded, err := json.Marshal(uploaded)
+		if err != nil {
+			return "", "", fmt.Errorf("could not encode the uploaded incident images: %w", err)
+		}
+		uploadedImages = string(encoded)
+	}
+
+	video := ""
+	if videoB64 != "" && strings.HasPrefix(videoB64, "data:") {
+		data, contentType, err := misc.ParseBase64Image(videoB64)
+		if err != nil {
+			return "", "", fmt.Errorf("could not read the incident video: %w", err)
+		}
+		link, err := misc.UploadItemToS3(data, contentType)
+		if err != nil {
+			return "", "", fmt.Errorf("incident video could not be attached: %w", err)
+		}
+		video = link
+	}
+	return uploadedImages, video, nil
 }
 
 func UpdateBlacklistEntry(id uint, req model.CreateBlacklistRequest, actor userModel.Users) (model.BlacklistEntry, error) {
@@ -78,6 +142,16 @@ func UpdateBlacklistEntry(id uint, req model.CreateBlacklistRequest, actor userM
 	if req.Contact != "" {
 		entry.Contact = req.Contact
 	}
+	// Who this entry is linked to (staff vs outsider) — only touched when the
+	// caller actually supplied one, so an edit that doesn't mention linking
+	// leaves the existing link untouched.
+	if req.UserId != nil {
+		entry.UserId = req.UserId
+		entry.OtherUserId = nil
+	} else if req.OtherUserId != nil {
+		entry.OtherUserId = req.OtherUserId
+		entry.UserId = nil
+	}
 	if req.Reason != "" {
 		entry.Reason = req.Reason
 	}
@@ -90,11 +164,23 @@ func UpdateBlacklistEntry(id uint, req model.CreateBlacklistRequest, actor userM
 	if req.Evidence != "" {
 		entry.Evidence = req.Evidence
 	}
+	// Fresh base64 data ("data:...") is uploaded to S3 asynchronously below
+	// (mirrors AddToBlacklist); anything else provided is already a plain
+	// value (e.g. a JSON array of existing URLs) and is assigned directly.
+	var pendingImages, pendingVideo string
 	if req.IncidentImages != "" {
-		entry.IncidentImages = req.IncidentImages
+		if strings.Contains(req.IncidentImages, "data:") {
+			pendingImages = req.IncidentImages
+		} else {
+			entry.IncidentImages = req.IncidentImages
+		}
 	}
 	if req.IncidentVideo != "" {
-		entry.IncidentVideo = req.IncidentVideo
+		if strings.HasPrefix(req.IncidentVideo, "data:") {
+			pendingVideo = req.IncidentVideo
+		} else {
+			entry.IncidentVideo = req.IncidentVideo
+		}
 	}
 	if req.IncidentDate != "" {
 		entry.IncidentDate = req.IncidentDate
@@ -107,6 +193,21 @@ func UpdateBlacklistEntry(id uint, req model.CreateBlacklistRequest, actor userM
 	}
 	if req.BlacklistType != "" {
 		entry.BlacklistType = req.BlacklistType
+	}
+
+	// A7c: same fix as AddToBlacklist above - upload synchronously, before
+	// the save, so a failure is a real error instead of a silent gap.
+	if pendingImages != "" || pendingVideo != "" {
+		images, video, err := uploadBlacklistEvidence(pendingImages, pendingVideo)
+		if err != nil {
+			return model.BlacklistEntry{}, err
+		}
+		if pendingImages != "" {
+			entry.IncidentImages = images
+		}
+		if pendingVideo != "" {
+			entry.IncidentVideo = video
+		}
 	}
 
 	if err := db.Save(&entry).Error; err != nil {

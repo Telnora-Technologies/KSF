@@ -30,7 +30,9 @@ type VehicleRequest struct {
 	Coordinator     *userModel.Users     `gorm:"foreignKey:CoordinatorID" json:"coordinator,omitempty"`
 	RequestedCount  int                  `json:"requested_count" gorm:"not null"`
 	FulfilledCount  int                  `json:"fulfilled_count" gorm:"default:0"`
-	Status          VehicleRequestStatus `json:"status" gorm:"type:enum('pending','fulfilled','cancelled');default:'pending'"`
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too.
+	Status          VehicleRequestStatus `json:"status" gorm:"type:varchar(20);default:'pending'"`
 	Notes           string               `json:"notes"`
 	FulfilledBy     *uint                `json:"fulfilled_by,omitempty"`
 	FulfilledByUser *userModel.Users     `gorm:"foreignKey:FulfilledBy" json:"fulfilled_by_user,omitempty"`

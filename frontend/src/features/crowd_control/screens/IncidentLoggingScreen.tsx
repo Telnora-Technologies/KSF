@@ -473,7 +473,7 @@ const IncidentLoggingScreen = () => {
     return (
         <SafeAreaView style={styles.safeArea}>
             <Header user={user} styles={styles} />
-            <ScrollView contentContainerStyle={styles.container}>
+            <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
                 <View style={styles.statsContainer}>
                     <StatCard count={activeIncidents.length} label="Active Incidents" isLoading={isLoading} styles={styles} />
                     <StatCard count={pendingIncidents.length} label="Pending" isLoading={isLoading} styles={styles} />

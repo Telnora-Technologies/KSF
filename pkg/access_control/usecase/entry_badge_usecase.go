@@ -2,7 +2,6 @@ package usecase
 
 import (
 	"fmt"
-	"log"
 	"strings"
 	"time"
 
@@ -13,7 +12,6 @@ import (
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
-	"github.com/ksf-service/utils/safego"
 )
 
 // CreateEntryBadge creates a new entry badge
@@ -33,7 +31,26 @@ func CreateEntryBadge(req acModel.EntryBadgeRequest, issuer userModel.Users) (ac
 
 	db := database.GetDB()
 
-	// Create badge with photo (will upload to S3 in goroutine)
+	// A7c: the photo used to upload in a background goroutine, only ever
+	// logged on failure - the caller always got back "created" even when the
+	// photo never made it to S3 (and the badge briefly held the raw,
+	// un-uploaded data in the meantime). Uploading here, before the save,
+	// means a failure is a real error the caller sees immediately.
+	photo := req.Photo
+	if photo != "" {
+		data, contentType, err := misc.ParseBase64Image(photo)
+		if err != nil {
+			return acModel.EntryBadge{}, fmt.Errorf("could not read the photo: %w", err)
+		}
+		link, err := misc.UploadItemToS3(data, contentType, map[string]string{
+			"path_prefix": "entry_badges/",
+		})
+		if err != nil {
+			return acModel.EntryBadge{}, fmt.Errorf("photo could not be attached: %w", err)
+		}
+		photo = link
+	}
+
 	badge := acModel.EntryBadge{
 		Prefix:                       req.Prefix,
 		FirstName:                    req.FirstName,
@@ -66,7 +83,7 @@ func CreateEntryBadge(req acModel.EntryBadgeRequest, issuer userModel.Users) (ac
 		NumberOfCarsInMotorcade:      req.NumberOfCarsInMotorcade,
 		PlateNumberOfPriorityCar:     req.PlateNumberOfPriorityCar,
 		AccessType:                   acModel.AccessType(req.AccessType),
-		Photo:                        req.Photo,
+		Photo:                        photo,
 		Status:                       "active",
 		ExpiresAt:                    req.ExpiresAt,
 		IssuedById:                   issuer.ID,
@@ -83,40 +100,6 @@ func CreateEntryBadge(req acModel.EntryBadgeRequest, issuer userModel.Users) (ac
 	if err := db.Save(&badge).Error; err != nil {
 		return acModel.EntryBadge{}, exception.HandleDBError(err)
 	}
-
-	// Upload photo to S3 in goroutine. Closes over just the ID, not the
-	// shared badge struct — the caller re-reads badge via a fresh query a
-	// few lines below, concurrently with whatever this goroutine does to
-	// the same variable, which is a real data race under -race.
-	photo := req.Photo
-	badgeID := badge.ID
-	go func() {
-		defer safego.Recover("usecase.CreateEntryBadge")
-
-		data, contentType, err := misc.ParseBase64Image(photo)
-		if err != nil {
-			log.Println("Error parsing base64 image for entry badge:", err)
-			return
-		}
-		link, err := misc.UploadItemToS3(data, contentType, map[string]string{
-			"path_prefix": "entry_badges/",
-		})
-		if err != nil {
-			log.Println("Error uploading entry badge image to S3:", err)
-			return
-		}
-		log.Println("Entry badge image uploaded successfully:", link)
-
-		var dbBadge acModel.EntryBadge
-		if err := db.First(&dbBadge, badgeID).Error; err != nil {
-			log.Println("Error loading entry badge before saving photo:", err)
-			return
-		}
-		dbBadge.Photo = link
-		if err := db.Save(&dbBadge).Error; err != nil {
-			log.Println("Error saving entry badge photo URL:", err)
-		}
-	}()
 
 	// Load relationships
 	if err := db.Preload("IssuedBy").First(&badge, badge.ID).Error; err != nil {
@@ -228,38 +211,20 @@ func UpdateEntryBadge(id uint, req acModel.EntryBadgeRequest, updater userModel.
 	badge.ExpiresAt = req.ExpiresAt
 	badge.Notes = req.Notes
 
-	// Update photo if provided. Closes over just the ID, not the shared
-	// badge struct — same race shape as CreateEntryBadge's upload.
+	// A7c: same fix as CreateEntryBadge above - upload synchronously, before
+	// the save, so a failure is a real error instead of a silent gap.
 	if req.Photo != "" && req.Photo != badge.Photo {
-		badge.Photo = req.Photo
-		photo := req.Photo
-		badgeID := badge.ID
-		go func() {
-			defer safego.Recover("usecase.UpdateEntryBadge")
-
-			data, contentType, err := misc.ParseBase64Image(photo)
-			if err != nil {
-				log.Println("Error parsing base64 image for entry badge update:", err)
-				return
-			}
-			link, err := misc.UploadItemToS3(data, contentType, map[string]string{
-				"path_prefix": "entry_badges/",
-			})
-			if err != nil {
-				log.Println("Error uploading entry badge image to S3:", err)
-				return
-			}
-
-			var dbBadge acModel.EntryBadge
-			if err := db.First(&dbBadge, badgeID).Error; err != nil {
-				log.Println("Error loading entry badge before saving photo:", err)
-				return
-			}
-			dbBadge.Photo = link
-			if err := db.Save(&dbBadge).Error; err != nil {
-				log.Println("Error saving entry badge photo URL:", err)
-			}
-		}()
+		data, contentType, err := misc.ParseBase64Image(req.Photo)
+		if err != nil {
+			return acModel.EntryBadge{}, fmt.Errorf("could not read the photo: %w", err)
+		}
+		link, err := misc.UploadItemToS3(data, contentType, map[string]string{
+			"path_prefix": "entry_badges/",
+		})
+		if err != nil {
+			return acModel.EntryBadge{}, fmt.Errorf("photo could not be attached: %w", err)
+		}
+		badge.Photo = link
 	}
 
 	if err := db.Save(&badge).Error; err != nil {

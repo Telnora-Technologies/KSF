@@ -2,8 +2,6 @@ import React from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../src/state/store';
 import GideonIncidentScreen from '../../src/features/gideon/screens/IncidentScreen';
-import UnitHeadIncidentScreen from '../../src/features/unit_head/screens/IncidentScreen';
-import ReportIncidentScreen from '../../src/features/team_member/screens/ReportIncidentScreen';
 import TagIncidentScreen from '../../src/features/surveillance/screens/TagIncidentScreen';
 import TrafficIncidentScreen from '../../src/features/traffic_unit/screens/TrafficIncidentScreen';
 import CrowdControlReportScreen from '../../src/features/crowd_control/screens/ReportIncidentScreen';
@@ -19,10 +17,6 @@ export default function ReportsScreen() {
       return <AdminReportsScreen />;
     case 'gideon':
       return <GideonIncidentScreen />;
-    case 'unit_head':
-      return <UnitHeadIncidentScreen />;
-    case 'team_member':
-      return <ReportIncidentScreen />;
     case 'surveillance':
       return <TagIncidentScreen />;
     case 'traffic_unit':

@@ -1,8 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   ActivityIndicator, Platform, KeyboardAvoidingView,
-  ScrollView, Alert,
+  ScrollView,
 } from 'react-native';
 import AppDialog from '../../../components/AppDialog';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,14 +10,10 @@ import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { theme as defaultTheme } from '../../../theme/theme';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import { apiLogin } from '../../../api';
 import { loginSuccess } from '../../../state/features/authSlice';
 import { isPinEnabled, getUserPin } from '../../../utils/pinStorage';
-
-type AppTheme = ReturnType<typeof useAppTheme>;
 
 type DialogConfig = {
   icon: React.ComponentProps<typeof import('@expo/vector-icons').Ionicons>['name'];
@@ -26,49 +22,7 @@ type DialogConfig = {
   danger?: boolean;
 };
 
-//  Focused Input 
-const InputField = ({
-  label, value, onChangeText, placeholder, secureTextEntry,
-  keyboardType, autoCapitalize, icon, rightElement, theme,
-}: {
-  label: string; value: string; onChangeText: (v: string) => void;
-  placeholder: string; secureTextEntry?: boolean; keyboardType?: any;
-  autoCapitalize?: any; icon: keyof typeof Ionicons.glyphMap;
-  rightElement?: React.ReactNode; theme: AppTheme;
-}) => {
-  const [focused, setFocused] = useState(false);
-  return (
-    <View style={{ marginBottom: 20 }}>
-      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8 }}>
-        {label}
-      </Text>
-      <View style={{
-        flexDirection: 'row', alignItems: 'center',
-        backgroundColor: theme.colors.card,
-        borderRadius: 14, borderWidth: 1.5,
-        borderColor: focused ? theme.colors.primary : theme.colors.border,
-        paddingHorizontal: 16, height: 54,
-      }}>
-        <Ionicons name={icon} size={18} color={focused ? theme.colors.primary : theme.colors.textSecondary} style={{ marginRight: 12 }} />
-        <TextInput
-          style={{ flex: 1, fontSize: 15, color: theme.colors.text, fontWeight: '500' }}
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor={theme.colors.textSecondary}
-          secureTextEntry={secureTextEntry}
-          keyboardType={keyboardType}
-          autoCapitalize={autoCapitalize || 'none'}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-        />
-        {rightElement}
-      </View>
-    </View>
-  );
-};
-
-//  Main Screen 
+//  Main Screen
 const LoginScreen = () => {
   const theme = useAppTheme();
   const dispatch = useDispatch();
@@ -102,7 +56,10 @@ const LoginScreen = () => {
     }
     setLoading(true);
     try {
-      const response = await apiLogin(username, password, rememberMe);
+      // A leading/trailing space is easy to pick up from a phone keyboard's
+      // autocorrect and invisible once typed - trim it here so it can't turn
+      // a correct username into one the server no longer recognizes.
+      const response = await apiLogin(username.trim(), password, rememberMe);
       const userId = response.user?.id;
 
       // Check if PIN is already set up — scoped to this specific account so
@@ -161,7 +118,7 @@ const LoginScreen = () => {
           </View>
 
           {/* Login Form Section - Adaptive Background */}
-          <ScrollView style={styles.formScrollView} showsVerticalScrollIndicator={false}>
+          <ScrollView style={styles.formScrollView} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={styles.formSection}>
               <Text style={styles.welcomeTitle}>Welcome Back</Text>
               <Text style={styles.welcomeSubtitle}>Sign in to access your dashboard</Text>

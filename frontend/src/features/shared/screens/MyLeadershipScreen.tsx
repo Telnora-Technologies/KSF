@@ -14,7 +14,6 @@ import type { AppTheme } from '../../../theme/theme';
 // Shared Components
 import { ScreenContainer } from '../components/ScreenContainer';
 import { AppHeader } from '../components/AppHeader';
-import { DashboardSection } from '../components/DashboardSection';
 import { StatusBadge } from '../components/StatusBadge';
 
 // Mirrors OperationRosterScreen's ROLE_LABELS so the same names read
@@ -153,7 +152,7 @@ const GroupCard: React.FC<{ group: LeadershipGroup; styles: ReturnType<typeof cr
 const MyLeadershipScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const { data: groups = [], isLoading, isError, refetch } = useGetMyLeadershipDashboardQuery();
+  const { data: groups = [], isLoading, isError } = useGetMyLeadershipDashboardQuery();
 
   return (
     <ScreenContainer edges={['top']}>
@@ -183,6 +182,16 @@ const MyLeadershipScreen = () => {
           >
             <Ionicons name="calendar" size={18} color="#FFFFFF" />
             <Text style={styles.scheduleButtonText}>Schedule a Shift</Text>
+          </TouchableOpacity>
+          {/* C2c: the Team Lead equivalent of a Unit Head's own incident
+              list - everyone this person currently leads, same "one button
+              covers every group" reasoning as Schedule a Shift above. */}
+          <TouchableOpacity
+            style={[styles.scheduleButton, { backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border, marginTop: 12 }]}
+            onPress={() => router.push('/(app)/teamIncidents')}
+          >
+            <Ionicons name="warning" size={18} color={theme.colors.text} />
+            <Text style={[styles.scheduleButtonText, { color: theme.colors.text }]}>View Team Incidents</Text>
           </TouchableOpacity>
           {groups.map((g) => (
             <GroupCard key={`${g.operation_id}-${g.role}`} group={g} styles={styles} theme={theme} />

@@ -27,6 +27,8 @@ func HandleDBError(err error) error {
 			return errors.New("duplicate entry: this record already exists") // Unique constraint
 		case 1452:
 			return errors.New("foreign key constraint failed") // FK violation
+		case 1451:
+			return errors.New("cannot delete: other records still reference this one") // FK violation on delete (parent row referenced)
 		case 1406:
 			return errors.New("data too long for column") // Exceeding max length
 		}

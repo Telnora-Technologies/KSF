@@ -23,6 +23,21 @@ import (
 	userModel "github.com/ksf-service/pkg/users/model"
 )
 
+// EscapeLikeWildcards escapes MySQL LIKE's own wildcard characters (% and _,
+// plus the escape character itself) so a search value that merely CONTAINS
+// one of them is matched literally instead of as a pattern. Pair with
+// `... LIKE ? ESCAPE '\\\\'` in the query. G10: several searches across the
+// app built a LIKE pattern straight from user input with no escaping, so
+// typing a literal % or _ into a search box silently widened (or narrowed)
+// the match in a way nobody typing it intended - not a SQL injection risk
+// (values are already passed as parameters, never interpolated into the
+// query text), just a wildcard-matching one. Already used, under a local
+// copy of this same function, by pkg/rule_engine's blacklist-name matching.
+func EscapeLikeWildcards(s string) string {
+	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return replacer.Replace(s)
+}
+
 func GenerateRandomDigits(length int) string {
 	SeededRand := math.New(math.NewSource(time.Now().UnixNano()))
 	numberCharSet := "0123456789"

@@ -36,6 +36,10 @@ import {
 } from '../../../state/features/apiSlice'
 import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme'
+import { canPerformTransportAction } from '../utils/transportPermissions'
+import { ScreenContainer } from '../../shared/components/ScreenContainer'
+import { AppHeader } from '../../shared/components/AppHeader'
+import { StatusBadge } from '../../shared/components/StatusBadge'
 
 const formatRouteCode = (routeId?: number) => `KSF-${String(routeId || 0).padStart(4, '0')}`
 
@@ -53,7 +57,7 @@ type LogTab = 'unread' | 'all' | 'summary'
 const RouteDetailScreen = () => {
   const theme = useAppTheme()
   const styles = createStyles(theme)
-  const { selectedRole } = useSelector((state: RootState) => state.auth)
+  const { selectedRole, user } = useSelector((state: RootState) => state.auth)
   const { routeId } = useLocalSearchParams<{ routeId: string }>()
   const parsedRouteId = Number(routeId || 0)
 
@@ -307,19 +311,24 @@ const RouteDetailScreen = () => {
 
   if (isLoadingRoute || !route) {
     return (
-      <View style={styles.centerState}>
-        <ActivityIndicator color={theme.colors.primary} size="large" />
-      </View>
+      <ScreenContainer edges={['top']} scrollable={false}>
+        <AppHeader title="Route Detail" showBackButton userAvatar={user?.avatar} />
+        <View style={styles.centerState}>
+          <ActivityIndicator color={theme.colors.primary} size="large" />
+        </View>
+      </ScreenContainer>
     )
   }
 
   if (selectedRole === 'transport_lead') {
     return (
-      <>
+      <ScreenContainer edges={['top']} scrollable={false}>
+      <AppHeader title={route.name} subtitle={formatRouteCode(route.id)} icon="map" showBackButton userAvatar={user?.avatar} />
         <ScrollView
           style={styles.screen}
           contentContainerStyle={styles.content}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          keyboardShouldPersistTaps="handled"
         >
           <View style={styles.header}>
             <Text style={styles.routeTitle}>
@@ -331,14 +340,10 @@ const RouteDetailScreen = () => {
           <View style={styles.shortageCard}>
             <View style={styles.shortageHeader}>
               <View style={styles.shortageLabelRow}>
-                <Ionicons name={seatShortfall > 0 ? 'warning' : 'checkmark-circle'} size={16} color={seatShortfall > 0 ? '#D97706' : '#16A34A'} />
+                <Ionicons name={seatShortfall > 0 ? 'warning' : 'checkmark-circle'} size={16} color={seatShortfall > 0 ? theme.colors.warning : theme.colors.success} />
                 <Text style={styles.shortageTitle}>{seatShortfall > 0 ? `${seatShortfall} Over Capacity` : `${Math.abs(seatShortfall)} Spare Seats`}</Text>
               </View>
-              {seatShortfall > 0 && (
-                <View style={styles.shortageBadge}>
-                  <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
-                </View>
-              )}
+              {seatShortfall > 0 && <StatusBadge label="SHORTAGE" type="warning" />}
             </View>
             <Text style={styles.shortageBody}>
               {confirmedCount}/{totalAssignedSeats} Riders{seatShortfall > 0 ? ' · SHORTAGE' : ''}
@@ -348,10 +353,10 @@ const RouteDetailScreen = () => {
                 {coordinator ? `${coordinator.firstname} ${coordinator.lastname}` : 'Unassigned'} · Expediter · {assignments[0]?.vehicle?.driver_name || 'Driver pending'}
               </Text>
               <TouchableOpacity
-                style={{ backgroundColor: '#4338CA', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                style={{ backgroundColor: theme.colors.primary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
                 onPress={() => openComposer('assign_coordinator')}
               >
-                <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
+                <Text style={{ color: theme.colors.white, fontSize: 11, fontWeight: '700' }}>
                   {coordinator ? 'Reassign' : 'Assign'}
                 </Text>
               </TouchableOpacity>
@@ -361,16 +366,14 @@ const RouteDetailScreen = () => {
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionHeaderLeft}>
-                <Ionicons name="person" size={16} color="#4338CA" />
+                <Ionicons name="person" size={16} color={theme.colors.primary} />
                 <Text style={styles.sectionTitle}>Coordinator Report</Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
             </View>
             {latestMessage ? (
               <>
-                <View style={styles.criticalInfoPill}>
-                  <Text style={styles.criticalInfoPillText}>URGENT</Text>
-                </View>
+                <StatusBadge label="URGENT" type="error" />
                 <Text style={styles.messageSender}>{latestMessage.sender?.name || 'Coordinator'} · {formatTimeAgo(latestMessage.created_at)}</Text>
                 <Text style={styles.messageText}>{latestMessage.content}</Text>
                 <TouchableOpacity style={styles.secondaryAction} onPress={() => openComposer('request_update')}>
@@ -385,7 +388,7 @@ const RouteDetailScreen = () => {
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionHeaderLeft}>
-                <Ionicons name="chatbubble-ellipses" size={16} color="#4338CA" />
+                <Ionicons name="chatbubble-ellipses" size={16} color={theme.colors.primary} />
                 <Text style={styles.sectionTitle}>Dispatcher Status</Text>
               </View>
             </View>
@@ -405,13 +408,13 @@ const RouteDetailScreen = () => {
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionHeaderLeft}>
-                <Ionicons name="analytics" size={16} color="#4338CA" />
+                <Ionicons name="analytics" size={16} color={theme.colors.primary} />
                 <Text style={styles.sectionTitle}>Risk Analysis & Controls</Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
             </View>
             <View style={styles.checkRow}>
-              <Ionicons name={seatShortfall > 0 ? 'close-circle' : 'checkmark-circle'} size={16} color={seatShortfall > 0 ? '#DC2626' : '#16A34A'} />
+              <Ionicons name={seatShortfall > 0 ? 'close-circle' : 'checkmark-circle'} size={16} color={seatShortfall > 0 ? theme.colors.error : theme.colors.success} />
               <Text style={styles.checkRowText}>
                 {seatShortfall > 0
                   ? `Capacity exceeded — ${confirmedCount}/${route.expected_attendance} expected, ${seatShortfall} short on seats`
@@ -419,13 +422,13 @@ const RouteDetailScreen = () => {
               </Text>
             </View>
             <View style={styles.checkRow}>
-              <Ionicons name={seatShortfall > 0 ? 'warning' : 'square-outline'} size={16} color={seatShortfall > 0 ? '#D97706' : theme.colors.textSecondary} />
+              <Ionicons name={seatShortfall > 0 ? 'warning' : 'square-outline'} size={16} color={seatShortfall > 0 ? theme.colors.warning : theme.colors.textSecondary} />
               <Text style={styles.checkRowText}>
                 {seatShortfall > 0 ? 'Capacity gap detected — request an additional vehicle or pause the route' : 'No capacity action needed'}
               </Text>
             </View>
             <View style={styles.checkRow}>
-              <Ionicons name={pendingVehicleRequest ? 'time' : 'checkmark-circle'} size={16} color={pendingVehicleRequest ? '#D97706' : '#16A34A'} />
+              <Ionicons name={pendingVehicleRequest ? 'time' : 'checkmark-circle'} size={16} color={pendingVehicleRequest ? theme.colors.warning : theme.colors.success} />
               <Text style={styles.checkRowText}>
                 {pendingVehicleRequest
                   ? `Vehicle request pending — ${pendingVehicleRequest.requested_count - pendingVehicleRequest.fulfilled_count} of ${pendingVehicleRequest.requested_count} still needed`
@@ -435,7 +438,7 @@ const RouteDetailScreen = () => {
             {route.status === 'paused' ? (
               <View style={{ gap: 8 }}>
                 {!!route.pause_reason && (
-                  <Text style={[styles.checkRowText, { color: '#D97706' }]}>Paused: {route.pause_reason}</Text>
+                  <Text style={[styles.checkRowText, { color: theme.colors.warning }]}>Paused: {route.pause_reason}</Text>
                 )}
                 <TouchableOpacity
                   style={[styles.pauseButton, isResuming && { opacity: 0.6 }]}
@@ -505,7 +508,7 @@ const RouteDetailScreen = () => {
                 {composerMode === 'assign_coordinator' ? 'Assign Coordinator' : composerMode === 'pause_route' ? 'Pause Route' : 'Lead Message'}
               </Text>
               {composerMode === 'assign_coordinator' ? (
-                <ScrollView style={{ maxHeight: 300 }}>
+                <ScrollView style={{ maxHeight: 300 }} keyboardShouldPersistTaps="handled">
                   {transportStaff.map((staff) => (
                     <TouchableOpacity
                       key={staff.id}
@@ -552,16 +555,18 @@ const RouteDetailScreen = () => {
             </View>
           </View>
         </Modal>
-      </>
+      </ScreenContainer>
     )
   }
 
   return (
-    <>
+    <ScreenContainer edges={['top']} scrollable={false}>
+    <AppHeader title={route.name} subtitle={formatRouteCode(route.id)} icon="map" showBackButton userAvatar={user?.avatar} />
       <ScrollView
         style={styles.screen}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.header}>
           <Text style={styles.routeTitle}>
@@ -574,12 +579,10 @@ const RouteDetailScreen = () => {
           <View style={styles.shortageCard}>
             <View style={styles.shortageHeader}>
               <View style={styles.shortageLabelRow}>
-                <Ionicons name="warning" size={16} color="#D97706" />
+                <Ionicons name="warning" size={16} color={theme.colors.warning} />
                 <Text style={styles.shortageTitle}>Capacity Shortage</Text>
               </View>
-              <View style={styles.shortageBadge}>
-                <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
-              </View>
+              <StatusBadge label="SHORTAGE" type="warning" />
             </View>
             <Text style={styles.shortageBody}>
               {seatShortfall} Over Capacity | {confirmedCount}/{totalAssignedSeats} Riders
@@ -595,7 +598,7 @@ const RouteDetailScreen = () => {
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionHeaderLeft}>
-              <Ionicons name="chatbubble-ellipses" size={16} color="#2563EB" />
+              <Ionicons name="chatbubble-ellipses" size={16} color={theme.colors.primary} />
               <Text style={styles.sectionTitle}>Coordinator Communication</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
@@ -604,9 +607,7 @@ const RouteDetailScreen = () => {
           {latestMessage ? (
             <>
               <View style={styles.infoRow}>
-                <View style={styles.infoPill}>
-                  <Text style={styles.infoPillText}>{latestMessage.type.toUpperCase()}</Text>
-                </View>
+                <StatusBadge label={latestMessage.type.toUpperCase()} type="info" />
                 <Text style={styles.infoTime}>Last · {formatTimeAgo(latestMessage.created_at)}</Text>
               </View>
               <View style={styles.messageCard}>
@@ -631,10 +632,10 @@ const RouteDetailScreen = () => {
 
           <TouchableOpacity style={styles.escalateRow} onPress={handleEscalate} disabled={!primaryAlert || isEscalating}>
             <View style={styles.sectionHeaderLeft}>
-              <Ionicons name="warning" size={16} color="#B91C1C" />
+              <Ionicons name="warning" size={16} color={theme.colors.error} />
               <Text style={styles.escalateRowText}>Escalate to Transport Lead</Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color="#B91C1C" />
+            <Ionicons name="chevron-forward" size={16} color={theme.colors.error} />
           </TouchableOpacity>
         </View>
 
@@ -643,10 +644,10 @@ const RouteDetailScreen = () => {
 
           <TouchableOpacity style={styles.proceedRow} onPress={handleProceedAsPlanned} disabled={isConfirmingPlan}>
             <View style={styles.sectionHeaderLeft}>
-              <Ionicons name="checkmark-circle" size={16} color="#166534" />
+              <Ionicons name="checkmark-circle" size={16} color={theme.colors.success} />
               <Text style={styles.proceedText}>{isConfirmingPlan ? 'Confirming...' : 'Proceed as Planned'}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color="#166534" />
+            <Ionicons name="chevron-forward" size={16} color={theme.colors.success} />
           </TouchableOpacity>
 
           <View style={styles.actionTiles}>
@@ -655,13 +656,20 @@ const RouteDetailScreen = () => {
               <Text style={styles.tileSubtitle}>Ahead</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.tile, styles.amberTile]}
-              onPress={() => openComposer('request_vehicles')}
-            >
-              <Text style={[styles.tileTitle, styles.amberTileText]}>Request Additional</Text>
-              <Text style={[styles.tileSubtitle, styles.amberTileText]}>Vehicle</Text>
-            </TouchableOpacity>
+            {/* G5b: this tile had no permission check at all - every role
+                could see and press it, only to be refused by the server
+                (coordinator-only) with a confusing "Unauthorized" error.
+                canRequestVehicles already existed for exactly this but was
+                never actually wired to anything. */}
+            {canPerformTransportAction(selectedRole || null, 'canRequestVehicles') && (
+              <TouchableOpacity
+                style={[styles.tile, styles.amberTile]}
+                onPress={() => openComposer('request_vehicles')}
+              >
+                <Text style={[styles.tileTitle, styles.amberTileText]}>Request Additional</Text>
+                <Text style={[styles.tileSubtitle, styles.amberTileText]}>Vehicle</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
@@ -694,7 +702,7 @@ const RouteDetailScreen = () => {
         </View>
 
         <View style={styles.footerFlag}>
-          <Ionicons name="flag" size={14} color="#991B1B" />
+          <Ionicons name="flag" size={14} color={theme.colors.error} />
           <Text style={styles.footerFlagText}>Flag for Lead Attention</Text>
         </View>
 
@@ -733,7 +741,7 @@ const RouteDetailScreen = () => {
                 style={styles.modalInput}
               />
             ) : composerMode === 'assign_conductor' ? (
-              <ScrollView style={{ maxHeight: 300 }}>
+              <ScrollView style={{ maxHeight: 300 }} keyboardShouldPersistTaps="handled">
                 {transportConductors.length ? (
                   transportConductors.map((staff) => (
                     <TouchableOpacity
@@ -787,7 +795,7 @@ const RouteDetailScreen = () => {
           </View>
         </View>
       </Modal>
-    </>
+    </ScreenContainer>
   )
 }
 
@@ -821,9 +829,9 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       color: theme.colors.textSecondary,
     },
     shortageCard: {
-      backgroundColor: '#FFF7ED',
+      backgroundColor: theme.colors.card,
       borderWidth: 1,
-      borderColor: '#FED7AA',
+      borderColor: theme.colors.warning,
       borderRadius: 16,
       padding: 14,
       gap: 8,
@@ -842,22 +850,11 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     shortageTitle: {
       fontSize: 15,
       fontWeight: '700',
-      color: '#9A3412',
-    },
-    shortageBadge: {
-      backgroundColor: '#FDE68A',
-      borderRadius: 8,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-    },
-    shortageBadgeText: {
-      color: '#92400E',
-      fontSize: 10,
-      fontWeight: '800',
+      color: theme.colors.warning,
     },
     shortageBody: {
       fontSize: 13,
-      color: '#9A3412',
+      color: theme.colors.warning,
       fontWeight: '600',
     },
     shortageFooter: {
@@ -870,17 +867,6 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flex: 1,
       fontSize: 12,
       color: theme.colors.textSecondary,
-    },
-    progressBadge: {
-      backgroundColor: '#2563EB',
-      borderRadius: 8,
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-    },
-    progressBadgeText: {
-      color: '#FFFFFF',
-      fontSize: 11,
-      fontWeight: '700',
     },
     sectionCard: {
       backgroundColor: theme.colors.card,
@@ -910,35 +896,12 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       alignItems: 'center',
       gap: 8,
     },
-    infoPill: {
-      backgroundColor: '#DBEAFE',
-      borderRadius: 8,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-    },
-    infoPillText: {
-      color: '#1D4ED8',
-      fontSize: 10,
-      fontWeight: '800',
-    },
-    criticalInfoPill: {
-      alignSelf: 'flex-start',
-      backgroundColor: '#FEE2E2',
-      borderRadius: 8,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-    },
-    criticalInfoPillText: {
-      color: '#B91C1C',
-      fontSize: 10,
-      fontWeight: '800',
-    },
     infoTime: {
       fontSize: 12,
       color: theme.colors.textSecondary,
     },
     messageCard: {
-      backgroundColor: theme.isDark ? '#111827' : '#F8FAFC',
+      backgroundColor: theme.colors.card,
       borderRadius: 12,
       padding: 12,
       gap: 6,
@@ -958,33 +921,33 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     primaryAction: {
       flex: 1,
-      backgroundColor: '#2563EB',
+      backgroundColor: theme.colors.primary,
       borderRadius: 10,
       paddingVertical: 10,
       alignItems: 'center',
     },
     primaryActionText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontSize: 12,
       fontWeight: '700',
     },
     secondaryAction: {
       flex: 1,
-      backgroundColor: '#F3F4F6',
+      backgroundColor: theme.colors.card,
       borderRadius: 10,
       paddingVertical: 10,
       alignItems: 'center',
     },
     secondaryActionText: {
-      color: '#374151',
+      color: theme.colors.text,
       fontSize: 12,
       fontWeight: '700',
     },
     escalateRow: {
-      backgroundColor: '#FFF7ED',
+      backgroundColor: theme.colors.card,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: '#FED7AA',
+      borderColor: theme.colors.error,
       paddingHorizontal: 12,
       paddingVertical: 12,
       flexDirection: 'row',
@@ -992,7 +955,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       alignItems: 'center',
     },
     escalateRowText: {
-      color: '#B91C1C',
+      color: theme.colors.error,
       fontWeight: '700',
       fontSize: 13,
     },
@@ -1005,10 +968,10 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       color: theme.colors.text,
     },
     proceedRow: {
-      backgroundColor: '#ECFDF5',
+      backgroundColor: theme.colors.card,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: '#A7F3D0',
+      borderColor: theme.colors.success,
       paddingHorizontal: 12,
       paddingVertical: 12,
       flexDirection: 'row',
@@ -1016,7 +979,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       alignItems: 'center',
     },
     proceedText: {
-      color: '#166534',
+      color: theme.colors.success,
       fontWeight: '700',
       fontSize: 13,
     },
@@ -1032,22 +995,26 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       justifyContent: 'flex-end',
     },
     blueTile: {
-      backgroundColor: '#2563EB',
+      backgroundColor: theme.colors.primary,
     },
     amberTile: {
-      backgroundColor: '#FCD34D',
+      backgroundColor: theme.colors.warning,
     },
     tileTitle: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontSize: 13,
       fontWeight: '800',
       marginBottom: 4,
     },
     tileSubtitle: {
-      color: '#DBEAFE',
+      color: theme.colors.white,
       fontSize: 11,
       fontWeight: '600',
     },
+    // amberTile's background is a fixed warning amber regardless of
+    // light/dark mode, so its text needs to stay a fixed dark color for
+    // real contrast - not a light/dark-mode bug, the same reasoning the
+    // shared StatusBadge component itself already uses for its own colors.
     amberTileText: {
       color: '#78350F',
     },
@@ -1058,7 +1025,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     footerFlagText: {
       fontSize: 13,
-      color: '#991B1B',
+      color: theme.colors.error,
       fontWeight: '700',
     },
     checkRow: {
@@ -1075,13 +1042,13 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     pauseButton: {
       alignSelf: 'flex-start',
       marginTop: 8,
-      backgroundColor: '#E5E7EB',
+      backgroundColor: theme.colors.card,
       borderRadius: 8,
       paddingHorizontal: 12,
       paddingVertical: 8,
     },
     pauseButtonText: {
-      color: '#6B7280',
+      color: theme.colors.textSecondary,
       fontSize: 12,
       fontWeight: '700',
     },
@@ -1121,20 +1088,20 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     bottomPrimary: {
       flex: 1,
-      backgroundColor: '#4338CA',
+      backgroundColor: theme.colors.primary,
       borderRadius: 10,
       paddingVertical: 12,
       alignItems: 'center',
     },
     bottomSecondary: {
       flex: 1,
-      backgroundColor: '#4F46E5',
+      backgroundColor: theme.colors.primaryDark,
       borderRadius: 10,
       paddingVertical: 12,
       alignItems: 'center',
     },
     bottomPrimaryText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontSize: 12,
       fontWeight: '700',
     },
@@ -1200,13 +1167,13 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       fontWeight: '700',
     },
     modalSend: {
-      backgroundColor: '#2563EB',
+      backgroundColor: theme.colors.primary,
       borderRadius: 10,
       paddingHorizontal: 16,
       paddingVertical: 10,
     },
     modalSendText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontWeight: '700',
     },
     messageSender: {
@@ -1230,8 +1197,8 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderColor: theme.colors.border,
     },
     tabChipActive: {
-      backgroundColor: '#DBEAFE',
-      borderColor: '#93C5FD',
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
     },
     tabChipText: {
       fontSize: 12,
@@ -1240,7 +1207,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     tabChipTextActive: {
       fontSize: 12,
-      color: '#1D4ED8',
+      color: theme.colors.white,
       fontWeight: '700',
     },
     conductorRow: {
@@ -1261,13 +1228,13 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       marginBottom: 2,
     },
     assignConductorBtn: {
-      backgroundColor: '#4338CA',
+      backgroundColor: theme.colors.primary,
       paddingHorizontal: 12,
       paddingVertical: 8,
       borderRadius: 8,
     },
     assignConductorBtnText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontSize: 11,
       fontWeight: '700',
     },

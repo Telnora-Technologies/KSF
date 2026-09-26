@@ -3,15 +3,9 @@ import { createApi } from '@reduxjs/toolkit/query/react';
 import {
   User,
   UserRole,
-  Notification,
   AppNotification,
-  Unit,
-  SubUnit,
-  NewSubUnitPayload,
-  UpdateSubUnitPayload,
   Workforce,
   Department,
-  Region,
   Location,
   Organization,
   NewOrganizationPayload,
@@ -23,7 +17,6 @@ import {
   UpdateWorkforcePayload,
   NewDepartmentPayload,
   UpdateDepartmentPayload,
-  NewRegionPayload,
   NewLocationPayload,
   TrainingMaterial,
   CreateTrainingMaterialRequest,
@@ -33,24 +26,16 @@ import {
   CreateIncidentPayload,
   CloseIncidentPayload,
   UpdateIncidentStatusPayload,
-  UpdateIncidentDetailsPayload,
   ParkingZone,
-  CreateParkingZonePayload,
-  VehicleOwner,
   ParkingAssignment,
   AssignParkingZonePayload,
   LostFoundItem,
   CreateLostFoundPayload,
   Vehicle,
-  CreateVehiclePayload,
-  AttachOwnerToVehiclePayload,
   UpdateParkingZoneCapacityPayload,
   SetParkingZoneOpenPayload,
   Shift,
-  CreateShiftPayload,
-  ModifyShiftTimePayload,
   AssignShiftPayload,
-  AddShiftTagPayload,
   BlacklistEntry,
   AddToBlacklistPayload,
   UpdateBlacklistPayload,
@@ -70,19 +55,12 @@ import {
   ResolveAlertPayload,
   DashboardOverview,
   TransportShift,
-  CreateTransportShiftPayload,
   ShiftHandover,
   CreateShiftHandoverPayload,
   VehicleHistoryView,
-  ReturnTransportData,
-  SubmitReturnDataPayload,
   CreateProgramPayload,
-  UpdateProgramPayload,
-  CreateRoutePayload,
   CreateTransportVehiclePayload,
   AssignVehiclePayload,
-  UpdateVehicleStatusPayload,
-  AssignReturnVehiclePayload,
   TransportOperationsLog,
   TransportProgramStatus,
   TransportRouteStatus,
@@ -100,7 +78,6 @@ import {
   SendChatMessagePayload,
   NewUserPayload,
   ChangePasswordPayload,
-  NewVipUserPayload,
   NewOperationPayload,
   UpdateOperationPayload,
   NewZonePayload,
@@ -116,6 +93,8 @@ import { Alert } from 'react-native';
 import { sessionExpired, passwordChangeRequired } from './authSlice';
 import { isPasswordChangeRefusal } from '../../utils/entryRoute';
 import { askWhichOperation, REFUSAL_SHOWN_FLAG } from '../../utils/operationChoice';
+import { eventDateStringToLocalDate } from '../../utils/eventDate';
+import { FALLBACK_AVATAR_URL } from '../../utils/userAvatar';
 
 // Bulk user import (CSV) result — one entry per row
 export interface BulkImportRowResult {
@@ -368,36 +347,6 @@ export interface PerformanceMember {
   period: string;
 }
 
-export interface PerformanceUnit {
-  id: number;
-  unit_id: number;
-  unit_name: string;
-  total_members: number;
-  active_members: number;
-  total_shifts: number;
-  completed_shifts: number;
-  attendance_rate: number;
-  incidents_handled: number;
-  performance_score: number;
-  period: string;
-}
-
-export interface PerformanceUnitMember {
-  user_id: number;
-  user_name: string;
-  unit_id: number;
-  attendance_rate: number;
-  incidents_reported: number;
-  response_time_avg: number;
-  performance_score: number;
-}
-
-export interface AllUnitsPerformance {
-  units: PerformanceUnit[];
-  overall_score: number;
-  period: string;
-}
-
 // VIP Vehicle Types
 export interface VipVehicle {
   id: number;
@@ -526,9 +475,8 @@ export interface ResolveLostPassRequestPayload {
 
 // Add this interface for the broadcast payload
 export interface BroadcastTargetPayload {
-  unit_id?: number;
   user_id?: number;
-  unit_heads_only?: boolean;
+  team_leads_only?: boolean;
   role_name?: string;
   operation_id?: number;
 }
@@ -537,7 +485,6 @@ export interface NewBroadcastPayload {
   title: string;
   type: 'text' | 'audio' | 'emergency';
   message: string;
-  unit_id?: number;
   targets?: BroadcastTargetPayload[];
 }
 
@@ -578,35 +525,86 @@ const mapApiUserToUser = (apiUser: any): User => {
   const primaryRole =
     apiUser.roles && apiUser.roles.length > 0
       ? apiUser.roles[0].role.name.toLowerCase().replace(/\s+/g, '_')
-      : 'team_member';
-
-  const userUnit = apiUser.units && apiUser.units.length > 0
-    ? apiUser.units[0].unit
-    : undefined;
-
-  const userSubUnit = apiUser.sub_units && apiUser.sub_units.length > 0
-    ? apiUser.sub_units[0].sub_unit
-    : undefined;
+      : null;
 
   return {
     id: apiUser.id.toString(),
-    name: apiUser.name || `${apiUser.firstname} ${apiUser.lastname}`,
+    // H3: firstname+lastname both blank used to silently produce a single
+    // space (still "truthy", so the `||` never caught it) - the user's row
+    // just showed a gap where a name should be, everywhere this shared
+    // mapper feeds a screen (Users list, audit log picker, Gideon dropdown,
+    // shift availability). Falls back to the username, then a clear label,
+    // matching the same fallback the backend's own AuditName() already uses.
+    name: apiUser.name?.trim()
+      || `${apiUser.firstname || ''} ${apiUser.lastname || ''}`.trim()
+      || apiUser.user_name
+      || `Unnamed user #${apiUser.id}`,
     role: primaryRole as UserRole,
     roles: (apiUser.roles || []).map((r: any) =>
       r.role?.name?.toLowerCase().replace(/\s+/g, '_')
     ).filter(Boolean) as UserRole[],
-    avatar: apiUser.avatar || apiUser.photo || `https://i.pravatar.cc/150?u=${apiUser.id}`,
+    avatar: apiUser.avatar || apiUser.photo || FALLBACK_AVATAR_URL,
     details: apiUser.details || apiUser.user_name,
     contact: apiUser.contact,
     photo: apiUser.photo,
-    unit: userUnit,
-    subUnit: userSubUnit,
     firstname: apiUser.firstname,
     lastname: apiUser.lastname,
     email: apiUser.email,
     rank: apiUser.rank,
     status: apiUser.status,
   };
+};
+
+// Shared by getOperations and getOperationsForExport so both endpoints map
+// the raw API operation shape to the frontend `Operation` type identically.
+const mapApiOperationToOperation = (op: any): Operation => ({
+  id: op.id.toString(),
+  title: op.title || op.name,
+  event_date_raw: op.event_date,
+  // event_date is a bare "YYYY-MM-DD" with no time of day - read it as the
+  // literal calendar day it is, never as a UTC instant (that parsing would
+  // display the PREVIOUS day for anyone west of UTC, always, not just near
+  // midnight). No fabricated "time" either - operations don't have one.
+  date: op.date || (eventDateStringToLocalDate(op.event_date)?.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }) ?? ''),
+  // C14a: a real start/end time now exists — show it instead of the always-
+  // blank op.time this used to read (the backend never sent that field).
+  time: formatOperationTimeRange(op.start_time, op.end_time),
+  start_time: op.start_time || undefined,
+  end_time: op.end_time || undefined,
+  end_date: op.end_date || null,
+  location: op.location || op.venue,
+  gideon: op.gideon_id
+    ? (op.gideon ? `${op.gideon.firstname} ${op.gideon.lastname}` : `Gideon #${op.gideon_id}`)
+    : 'Not Assigned',
+  gideon_id: op.gideon_id || null,
+  status:
+    op.status === 'pending' ? 'Standby' :
+    op.status === 'completed' ? 'Completed' :
+    op.status === 'archived' ? 'Archived' :
+    op.status === 'cancelled' ? 'Cancelled' : 'Active',
+  status_raw: op.status,
+  // C8b: was always "1 if there's a Gideon, else 0" - a placeholder, not a
+  // real headcount. Now a real batch-computed count (see
+  // usecase.attachPersonnelAndCheckinCounts on the backend).
+  personnel: op.personnelCount || 0,
+  incidents: op.incidentCount || 0,
+  checkins: op.checkinCount || 0,
+  event_summary: op.event_summary || null,
+  created_at: op.created_at,
+});
+
+// C14a: renders a "HH:MM" pair as "18:00 - 22:00", just the start time as
+// "18:00", or '' if neither is set (an operation created before this fix,
+// still not edited). Values are shown exactly as entered — they're a plain
+// 24-hour wall-clock string with no timezone attached, same convention the
+// date already uses.
+const formatOperationTimeRange = (startTime?: string, endTime?: string): string => {
+  if (startTime && endTime) return `${startTime} - ${endTime}`;
+  return startTime || '';
 };
 
 // Filing a report (POST incident, POST crowd_control/report) links it to an
@@ -695,8 +693,6 @@ export const apiSlice = createApi({
     'Notification',
     'Broadcast',
     'SystemSettings',
-    'Unit',
-    'SubUnit',
     'Workforce',
     'Department',
     'Region',
@@ -787,21 +783,21 @@ export const apiSlice = createApi({
           providesTags: [{ type: 'Users', id: 'LIST' }],
         }),
 
-        getUserActivityLogs: builder.query<AuditLog[], { user_id?: number; action?: string; from?: string; to?: string }>({
-          query: (params) => {
-            const q = new URLSearchParams();
-            if (params?.user_id) q.append('user_id', params.user_id.toString());
-            if (params?.action) q.append('action', params.action);
-            if (params?.from) q.append('from', params.from);
-            if (params?.to) q.append('to', params.to);
-            return `admin/users/activity-logs?${q.toString()}`;
-          },
-          transformResponse: (response: { success: boolean; data: AuditLog[] }) => response.data,
-          providesTags: ['AuditLogs'],
-        }),
     // USERS ---
     getUsers: builder.query<User[], void>({
       query: () => 'admin/users',
+      transformResponse: (response: { data: any[] }) => (response.data || []).map(mapApiUserToUser),
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Users' as const, id })), { type: 'Users', id: 'LIST' }]
+          : [{ type: 'Users', id: 'LIST' }],
+    }),
+    // Admin-wide personnel export — same data/shape as getUsers above (same
+    // backend usecase, same scoping), but hits the dedicated /export route
+    // so the server also records an audit line. Used by ExportPersonnelScreen
+    // instead of getUsers so every personnel export leaves a permanent trail.
+    getUsersForExport: builder.query<User[], void>({
+      query: () => 'admin/users/export',
       transformResponse: (response: { data: any[] }) => (response.data || []).map(mapApiUserToUser),
       providesTags: (result) =>
         result
@@ -828,48 +824,6 @@ export const apiSlice = createApi({
       providesTags: [{ type: 'Users', id: 'LIST' }],
     }),
 
-    getUsersByUnit: builder.query<User[], number>({
-        query: (unitId) => `units/user/${unitId}`,
-        transformResponse: (response: any) => {
-            const apiUsers = response?.data?.users || response?.data || response || [];
-            if (!Array.isArray(apiUsers)) {
-                return [];
-            }
-            return apiUsers.map((apiUser: any): User => {
-                 const primaryRole = (apiUser.roles && apiUser.roles.length > 0)
-                ? apiUser.roles[0].role.name.toLowerCase().replace(/\s+/g, '_')
-                : 'team_member';
-                return {
-                    id: apiUser.id?.toString(),
-                    name: `${apiUser.firstname || ''} ${apiUser.lastname || ''}`.trim(),
-                    role: primaryRole as UserRole,
-                    roles: apiUser.roles?.map((r: any) => r.role?.name?.toLowerCase().replace(/\s+/g, '_')).filter(Boolean) as UserRole[] || [],
-                    avatar: apiUser.photo || `https://i.pravatar.cc/150?u=${apiUser.id}`,
-                    details: apiUser.user_name,
-                }
-            });
-        },
-        providesTags: (result, error, unitId) => [{ type: 'User', id: `LIST_UNIT_${unitId}` }],
-    }),
-
-    getUsersBySubUnit: builder.query<{ users: User[], total: number }, number>({
-        query: (subUnitId) => `units/user/sub/${subUnitId}`,
-        providesTags: (result, error, subUnitId) => [{ type: 'Users', id: `subunit-${subUnitId}` }],
-        transformResponse: (response: { data: { users: any[], total: number } }): { users: User[], total: number } => {
-            const userList = response.data.users || [];
-            const total = response.data.total || 0;
-            const transformedUsers = userList.map(user => ({
-                id: user.id.toString(),
-                name: `${user.firstname} ${user.lastname}`,
-              avatar: user.photo || `https://i.pravatar.cc/150?u=${user.id}`,
-              role: 'team_member' as UserRole,
-              roles: [] as UserRole[],
-                details: user.user_name,
-            }));
-            return { users: transformedUsers, total };
-        },
-    }),
-
     getChatUsers: builder.query<ChatParticipant[], void>({
       query: () => 'chat/users',
       transformResponse: (response: any) => {
@@ -888,7 +842,7 @@ export const apiSlice = createApi({
           id: Number(user.id),
           name: user.name,
           user_name: user.user_name,
-          avatar: user.avatar || `https://i.pravatar.cc/150?u=${user.id}`,
+          avatar: user.avatar || FALLBACK_AVATAR_URL,
           roles: (user.roles || []) as UserRole[],
         }));
       },
@@ -922,7 +876,7 @@ export const apiSlice = createApi({
             id: Number(member.id),
             name: member.name,
             user_name: member.user_name,
-            avatar: member.avatar || `https://i.pravatar.cc/150?u=${member.id}`,
+            avatar: member.avatar || FALLBACK_AVATAR_URL,
             roles: (member.roles || []) as UserRole[],
           })),
           last_message: conversation.last_message
@@ -937,7 +891,7 @@ export const apiSlice = createApi({
                       id: Number(conversation.last_message.sender.id),
                       name: `${conversation.last_message.sender.firstname || ''} ${conversation.last_message.sender.lastname || ''}`.trim(),
                       user_name: conversation.last_message.sender.user_name,
-                      avatar: conversation.last_message.sender.photo || `https://i.pravatar.cc/150?u=${conversation.last_message.sender.id}`,
+                      avatar: conversation.last_message.sender.photo || FALLBACK_AVATAR_URL,
                       roles: [],
                     }
                   : undefined,
@@ -1000,7 +954,7 @@ export const apiSlice = createApi({
                 id: Number(message.sender.id),
                 name: `${message.sender.firstname || ''} ${message.sender.lastname || ''}`.trim(),
                 user_name: message.sender.user_name,
-                avatar: message.sender.photo || `https://i.pravatar.cc/150?u=${message.sender.id}`,
+                avatar: message.sender.photo || FALLBACK_AVATAR_URL,
                 roles: [],
               }
             : undefined,
@@ -1089,37 +1043,7 @@ export const apiSlice = createApi({
       }),
     }),
 
-    assignUnitsToUser: builder.mutation<{ success: boolean; message: string }, { user_id: number; units: number[] }>({
-      query: (body) => ({
-        url: 'units',
-        method: 'PATCH',
-        body,
-      }),
-      invalidatesTags: [{ type: 'Users', id: 'LIST' }],
-    }),
 
-    assignSubUnitsToUser: builder.mutation<{ success: boolean; message: string }, { user_id: number; units: number[] }>({
-      query: (body) => ({
-        url: 'units/subunits',
-        method: 'PATCH',
-        body,
-      }),
-      invalidatesTags: [{ type: 'Users', id: 'LIST' }],
-    }),
-    removeUserFromUnit: builder.mutation<{ success: boolean; message: string }, { userId: number; unitId: number }>({
-      query: ({ userId, unitId }) => ({
-        url: `units/user/${userId}/${unitId}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: [{ type: 'Users', id: 'LIST' }],
-    }),
-    removeUserFromSubUnit: builder.mutation<{ success: boolean; message: string }, { userId: number; subUnitId: number }>({
-      query: ({ userId, subUnitId }) => ({
-        url: `units/subunit-user/${userId}/${subUnitId}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: [{ type: 'Users', id: 'LIST' }],
-    }),
     uploadUsersCsv: builder.mutation<BulkImportJob, FormData>({
         query: (formData) => ({
             url: 'admin/register/bulk',
@@ -1142,53 +1066,11 @@ export const apiSlice = createApi({
     }),
 
     // BADGES ---
-    createBadge: builder.mutation<Badge, CreateBadgePayload>({
-      query: (payload) => ({
-        url: 'access_control/badges',
-        method: 'POST',
-        body: payload,
-      }),
-      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
-    }),
 
     // VIP PASSES ---
-    createVipPass: builder.mutation<VipPass, CreateVipPassPayload>({
-      query: (payload) => ({
-        url: 'access_control/vip-passes',
-        method: 'POST',
-        body: payload,
-      }),
-      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
-    }),
 
-    getVipPasses: builder.query<VipPass[], void>({
-      query: () => 'access_control/vip-passes',
-      transformResponse: (response: { data: VipPass[] }) => response.data || [],
-      providesTags: (result) =>
-        result
-          ? [
-              ...result.map(({ id }) => ({ type: 'Badge' as const, id })),
-              { type: 'Badge', id: 'LIST' },
-            ]
-          : [{ type: 'Badge', id: 'LIST' }],
-    }),
 
-    updateVipPass: builder.mutation<VipPass, { id: number; payload: Partial<CreateVipPassPayload> }>({
-      query: ({ id, payload }) => ({
-        url: `access_control/vip-passes/${id}`,
-        method: 'PUT',
-        body: payload,
-      }),
-      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
-    }),
 
-    deleteVipPass: builder.mutation<VipPass, number>({
-      query: (id) => ({
-        url: `access_control/vip-passes/${id}/revoke`,
-        method: 'POST',
-      }),
-      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
-    }),
 
     // VIP MEMBERS (directory + check-in/check-out) ---
     createVipMember: builder.mutation<VipMember, CreateVipMemberPayload>({
@@ -1309,131 +1191,34 @@ export const apiSlice = createApi({
           : [{ type: 'Badge', id: 'LIST' }],
     }),
 
-    getBadgeById: builder.query<Badge, number>({
-      query: (id) => `access_control/badges/${id}`,
-      providesTags: (result, error, id) => [{ type: 'Badge', id }],
-    }),
 
-    getBadgeByNumber: builder.query<Badge, string>({
-      query: (badgeNumber) => `access_control/badges/badge-number/${badgeNumber}`,
-      // Bare 'Badge' never matched the per-id/LIST tags the mutations below
-      // invalidate — tag by this badge's own id (once known) plus LIST so
-      // both a targeted change and a list-level one refetch it.
-      providesTags: (result) =>
-        result ? [{ type: 'Badge', id: result.id }, { type: 'Badge', id: 'LIST' }] : [{ type: 'Badge', id: 'LIST' }],
-    }),
 
-    updateBadge: builder.mutation<Badge, UpdateBadgePayload>({
-      query: (payload) => ({
-        url: `access_control/badges/${payload.id}`,
-        method: 'PUT',
-        body: payload,
-      }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'Badge', id }, { type: 'Badge', id: 'LIST' }],
-    }),
 
-    revokeBadge: builder.mutation<void, number>({
-      query: (id) => ({
-        url: `access_control/badges/${id}/revoke`,
-        method: 'POST',
-      }),
-      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }, { type: 'Badge', id: 'LIST' }],
-    }),
 
-    activateBadge: builder.mutation<void, number>({
-      query: (id) => ({
-        url: `access_control/badges/${id}/activate`,
-        method: 'POST',
-      }),
-      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }, { type: 'Badge', id: 'LIST' }],
-    }),
 
-    reportLostBadge: builder.mutation<void, number>({
-      query: (id) => ({
-        url: `access_control/badges/${id}/report-lost`,
-        method: 'POST',
-      }),
-      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }, { type: 'Badge', id: 'LIST' }],
-    }),
 
-    reprintBadge: builder.mutation<void, number>({
-      query: (id) => ({
-        url: `access_control/badges/${id}/reprint`,
-        method: 'POST',
-      }),
-      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }, { type: 'Badge', id: 'LIST' }],
-    }),
 
-    markBadgePrinted: builder.mutation<void, number>({
-      query: (id) => ({
-        url: `access_control/badges/${id}/mark-printed`,
-        method: 'POST',
-      }),
-      invalidatesTags: (result, error, id) => [{ type: 'Badge', id }, { type: 'Badge', id: 'LIST' }],
-    }),
 
-    getExpiredBadges: builder.query<Badge[], void>({
-      query: () => 'access_control/badges/expired',
-      transformResponse: (response: { data: Badge[] }) => response.data || [],
-      providesTags: (result) =>
-        result
-          ? [...result.map(({ id }) => ({ type: 'Badge' as const, id })), { type: 'Badge', id: 'LIST' }]
-          : [{ type: 'Badge', id: 'LIST' }],
-    }),
 
-    getBadgeActivities: builder.query<BadgeActivity[], void>({
-      query: () => 'access_control/badges/activities',
-      transformResponse: (response: { data: BadgeActivity[] }) => response.data || [],
-      // An activity log, not a list of badges — no per-row badge id to tag
-      // by, so LIST is the whole fix: it refetches whenever any badge
-      // mutation above invalidates {type:'Badge', id:'LIST'}.
-      providesTags: [{ type: 'Badge', id: 'LIST' }],
-    }),
 
-    getBadgeActivitiesById: builder.query<BadgeActivity[], number>({
-      query: (id) => `access_control/badges/${id}/activities`,
-      transformResponse: (response: { data: BadgeActivity[] }) => response.data || [],
-      providesTags: (result, error, id) => [{ type: 'Badge', id }],
-    }),
 
     // OPERATIONS ---
     getOperations: builder.query<Operation[], void>({
       query: () => 'operations',
-      transformResponse: (response: { data: any[] }) => {
-        const apiOperations = response.data || [];
-        return apiOperations.map(
-          (op: any): Operation => ({
-            id: op.id.toString(),
-            title: op.title || op.name,
-            event_date_raw: op.event_date,
-            date: op.date || new Date(op.event_date).toLocaleDateString('en-US', {
-              year: 'numeric',
-              month: 'short',
-              day: 'numeric',
-            }),
-            time: op.time || new Date(op.event_date).toLocaleTimeString('en-US', {
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
-            location: op.location || op.venue,
-            gideon: op.gideon_id
-              ? (op.gideon ? `${op.gideon.firstname} ${op.gideon.lastname}` : `Gideon #${op.gideon_id}`)
-              : 'Not Assigned',
-            gideon_id: op.gideon_id || null,
-            status:
-              op.status === 'pending' ? 'Standby' :
-              op.status === 'completed' ? 'Completed' :
-              op.status === 'archived' ? 'Archived' :
-              op.status === 'cancelled' ? 'Cancelled' : 'Active',
-            status_raw: op.status,
-            personnel: op.gideon_id ? 1 : 0,
-            incidents: op.incidentCount || 0,
-            checkins: op.checkinCount || 0,
-            event_summary: op.event_summary || null,
-            created_at: op.created_at,
-          })
-        );
-      },
+      transformResponse: (response: { data: any[] }) => (response.data || []).map(mapApiOperationToOperation),
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'Operation' as const, id })), { type: 'Operation', id: 'LIST' }]
+          : [{ type: 'Operation', id: 'LIST' }],
+    }),
+    // Admin-wide operations export — same data/shape as getOperations above
+    // (same backend usecase, same fields), but hits the dedicated /export
+    // route so the server also records an audit line (who exported, how many
+    // rows). Used by ExportDataScreen instead of getOperations so every
+    // operations export leaves a permanent trail.
+    getOperationsForExport: builder.query<Operation[], void>({
+      query: () => 'operations/export',
+      transformResponse: (response: { data: any[] }) => (response.data || []).map(mapApiOperationToOperation),
       providesTags: (result) =>
         result
           ? [...result.map(({ id }) => ({ type: 'Operation' as const, id })), { type: 'Operation', id: 'LIST' }]
@@ -1449,15 +1234,17 @@ export const apiSlice = createApi({
           (op: any): Operation => ({
             id: op.id.toString(),
             title: op.title || op.name,
-            date: op.date || new Date(op.event_date).toLocaleDateString('en-US', {
+            // See mapApiOperationToOperation above for why this reads the
+            // literal calendar day instead of parsing event_date as UTC.
+            date: op.date || (eventDateStringToLocalDate(op.event_date)?.toLocaleDateString('en-US', {
               year: 'numeric',
               month: 'short',
               day: 'numeric',
-            }),
-            time: op.time || new Date(op.event_date).toLocaleTimeString('en-US', {
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
+            }) ?? ''),
+            time: formatOperationTimeRange(op.start_time, op.end_time),
+            start_time: op.start_time || undefined,
+            end_time: op.end_time || undefined,
+            end_date: op.end_date || null,
             location: op.location || op.venue,
             gideon: op.gideon_id
               ? (op.gideon ? `${op.gideon.firstname} ${op.gideon.lastname}` : `Gideon #${op.gideon_id}`)
@@ -1469,7 +1256,10 @@ export const apiSlice = createApi({
               op.status === 'archived' ? 'Archived' :
               op.status === 'cancelled' ? 'Cancelled' : 'Active',
             status_raw: op.status,
-            personnel: op.gideon_id ? 1 : 0,
+            // C8b: was always "1 if there's a Gideon, else 0" - a placeholder, not a
+  // real headcount. Now a real batch-computed count (see
+  // usecase.attachPersonnelAndCheckinCounts on the backend).
+  personnel: op.personnelCount || 0,
             incidents: op.incidentCount || 0,
             checkins: op.checkinCount || 0,
             event_summary: op.event_summary || null,
@@ -1516,8 +1306,13 @@ export const apiSlice = createApi({
             id: op.id.toString(),
             title: op.title || op.name,
             event_date_raw: op.event_date,
-            date: op.date || new Date(op.event_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
-            time: op.time || new Date(op.event_date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+            // See mapApiOperationToOperation above for why this reads the
+            // literal calendar day instead of parsing event_date as UTC.
+            date: op.date || (eventDateStringToLocalDate(op.event_date)?.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) ?? ''),
+            time: formatOperationTimeRange(op.start_time, op.end_time),
+            start_time: op.start_time || undefined,
+            end_time: op.end_time || undefined,
+            end_date: op.end_date || null,
             location: op.location || op.venue,
             gideon: op.gideon_id ? (op.gideon ? `${op.gideon.firstname} ${op.gideon.lastname}` : `Gideon #${op.gideon_id}`) : 'Not Assigned',
             gideon_id: op.gideon_id || null,
@@ -1527,7 +1322,10 @@ export const apiSlice = createApi({
               op.status === 'archived' ? 'Archived' :
               op.status === 'cancelled' ? 'Cancelled' : 'Active',
             status_raw: op.status,
-            personnel: op.gideon_id ? 1 : 0,
+            // C8b: was always "1 if there's a Gideon, else 0" - a placeholder, not a
+  // real headcount. Now a real batch-computed count (see
+  // usecase.attachPersonnelAndCheckinCounts on the backend).
+  personnel: op.personnelCount || 0,
             incidents: op.incidentCount || 0,
             checkins: op.checkinCount || 0,
             event_summary: op.event_summary || null,
@@ -1547,6 +1345,42 @@ export const apiSlice = createApi({
       // only the Admin list was invalidated, so a Gideon's own operations
       // screen wouldn't reflect an Admin archiving one of their operations
       // without a manual refresh.
+      invalidatesTags: (result, error, id) => [
+        { type: 'Operation', id },
+        { type: 'Operation', id: 'LIST' },
+        { type: 'Operation', id: 'GIDEON_LIST' },
+      ],
+    }),
+    // C14: Cancel/Reactivate, mirroring archiveOperation's exact shape above.
+    cancelOperation: builder.mutation<any, number>({
+      query: (id) => ({
+        url: `operations/${id}/cancel`,
+        method: 'PATCH',
+      }),
+      invalidatesTags: (result, error, id) => [
+        { type: 'Operation', id },
+        { type: 'Operation', id: 'LIST' },
+        { type: 'Operation', id: 'GIDEON_LIST' },
+      ],
+    }),
+    reactivateOperation: builder.mutation<any, number>({
+      query: (id) => ({
+        url: `operations/${id}/reactivate`,
+        method: 'PATCH',
+      }),
+      invalidatesTags: (result, error, id) => [
+        { type: 'Operation', id },
+        { type: 'Operation', id: 'LIST' },
+        { type: 'Operation', id: 'GIDEON_LIST' },
+      ],
+    }),
+    // C14a: ends a still-active operation on the spot, mirroring
+    // archiveOperation's exact shape above.
+    endOperationNow: builder.mutation<any, number>({
+      query: (id) => ({
+        url: `operations/${id}/end-now`,
+        method: 'PATCH',
+      }),
       invalidatesTags: (result, error, id) => [
         { type: 'Operation', id },
         { type: 'Operation', id: 'LIST' },
@@ -1629,14 +1463,6 @@ export const apiSlice = createApi({
           : [{ type: 'Zone', id: 'LIST' }],
     }),
 
-    updateZoneRestriction: builder.mutation<Zone, { id: number; restrict: boolean }>({
-      query: ({ id, ...body }) => ({
-        url: `operations/zone/${id}`,
-        method: 'PUT',
-        body,
-      }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'Zone', id }, { type: 'Zone', id: 'LIST' }],
-    }),
 
     updateZone: builder.mutation<Zone, { id: number; data: Partial<NewZonePayload> }>({
       query: ({ id, data }) => ({
@@ -1677,72 +1503,6 @@ export const apiSlice = createApi({
       invalidatesTags: [{ type: 'Users', id: 'LIST' }],
     }),
 
-    // units and sub units
-    getUnits: builder.query<Unit[], void>({
-      query: () => 'units',
-      transformResponse: (response: { data: Unit[] }) => response.data || [],
-      providesTags: (result) =>
-        result
-          ? [...result.map(({ id }) => ({ type: 'Unit' as const, id })), { type: 'Unit', id: 'LIST' }]
-          : [{ type: 'Unit', id: 'LIST' }],
-    }),
-    assignUnitHead: builder.mutation<{ unit: Unit; unit_head?: User }, { unit_id: number; user_id: number }>({
-      query: (payload) => ({
-        url: 'units/assign-head',
-        method: 'POST',
-        body: payload,
-      }),
-      transformResponse: (response: { data: { unit: Unit; unit_head?: User } }) => response.data,
-      invalidatesTags: (result) => [
-        { type: 'Unit', id: result?.unit.id },
-        { type: 'Unit', id: 'LIST' },
-        { type: 'Users', id: 'LIST' },
-      ],
-    }),
-    removeUnitHead: builder.mutation<Unit, number>({
-      query: (unitId) => ({
-        url: `units/remove-head/${unitId}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: (result, error, unitId) => [
-        { type: 'Unit', id: unitId },
-        { type: 'Unit', id: 'LIST' },
-        { type: 'Users', id: 'LIST' },
-      ],
-    }),
-
-    // --- SUB-UNITS ---
-    getSubUnits: builder.query<SubUnit[], void>({
-      query: () => 'units/subunits',
-      transformResponse: (response: { data: SubUnit[] }) => response.data || [],
-      providesTags: (result) =>
-        result
-          ? [...result.map(({ id }) => ({ type: 'SubUnit' as const, id })), { type: 'SubUnit', id: 'LIST' }]
-          : [{ type: 'SubUnit', id: 'LIST' }],
-    }),
-    createSubUnit: builder.mutation<SubUnit, NewSubUnitPayload>({
-      query: (newSubUnit) => ({
-        url: 'units/subunits',
-        method: 'POST',
-        body: newSubUnit,
-      }),
-      invalidatesTags: [{ type: 'SubUnit', id: 'LIST' }],
-    }),
-    updateSubUnit: builder.mutation<SubUnit, UpdateSubUnitPayload>({
-      query: ({ id, ...body }) => ({
-        url: `units/subunits/${id}`,
-        method: 'PUT',
-        body,
-      }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'SubUnit', id }],
-    }),
-    deleteSubUnit: builder.mutation<{ success: boolean; id: number }, number>({
-      query: (id) => ({
-        url: `units/subunits/${id}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: (result, error, id) => [{ type: 'SubUnit', id }],
-    }),
     // --- WORKFORCE, DEPARTMENTS, REGIONS ---
     getWorkforce: builder.query<Workforce[], void>({
       query: () => 'workforce',
@@ -1949,11 +1709,6 @@ export const apiSlice = createApi({
     }),
 
     // --- NOTIFICATIONS & BROADCASTS ---
-    getNotifications: builder.query<Notification[], void>({
-      query: () => 'notifications',
-      transformResponse: (response: { data: Notification[] }) => response.data || [],
-      providesTags: ['Notification'],
-    }),
     // Real server-side notifications feed (pkg/notifications) — separate from
     // the legacy broadcast-derived `getNotifications` above, which predates
     // the notifications module and only ever showed broadcasts.
@@ -1971,13 +1726,6 @@ export const apiSlice = createApi({
         method: 'PATCH',
       }),
       invalidatesTags: (result, error, id) => [{ type: 'Notification', id }, { type: 'Notification', id: 'LIST' }],
-    }),
-    markAllAppNotificationsRead: builder.mutation<any, void>({
-      query: () => ({
-        url: 'notifications/read-all',
-        method: 'PATCH',
-      }),
-      invalidatesTags: [{ type: 'Notification', id: 'LIST' }],
     }),
     // Tells the server which phone (Expo push token) belongs to the signed-in
     // account, so a real push can reach it — the route already existed
@@ -2018,23 +1766,13 @@ export const apiSlice = createApi({
       transformResponse: (response: { data: any[] }) => {
         const apiUsers = response.data || [];
         return apiUsers.map((apiUser: any): User => {
-          const fullName = apiUser.firstname && apiUser.lastname 
-            ? `${apiUser.firstname} ${apiUser.lastname}` 
+          const fullName = apiUser.firstname && apiUser.lastname
+            ? `${apiUser.firstname} ${apiUser.lastname}`
             : apiUser.name || apiUser.user_name || 'Unknown';
-          
-          // Extract unit info from preloaded Units array
-          const userUnit = apiUser.units && apiUser.units.length > 0 
-            ? apiUser.units[0].unit 
-            : null;
-          
-          // Extract subunit info from preloaded SubUnits array
-          const userSubUnit = apiUser.sub_units && apiUser.sub_units.length > 0
-            ? apiUser.sub_units[0].sub_unit
-            : null;
-          
+
           const primaryRole = (apiUser.roles && apiUser.roles.length > 0)
             ? apiUser.roles[0].role?.name?.toLowerCase().replace(/\s+/g, '_')
-            : 'team_member';
+            : null;
 
           return {
             id: apiUser.id.toString(),
@@ -2043,44 +1781,8 @@ export const apiSlice = createApi({
             lastname: apiUser.lastname,
             role: primaryRole as UserRole,
             roles: (apiUser.roles || []).map((r: any) => r.role?.name?.toLowerCase().replace(/\s+/g, '_')).filter(Boolean) as UserRole[],
-            avatar: apiUser.photo || `https://i.pravatar.cc/150?u=${apiUser.id}`,
+            avatar: apiUser.photo || FALLBACK_AVATAR_URL,
             details: apiUser.user_name,
-            unit: userUnit ? {
-              id: userUnit.id,
-              name: userUnit.name,
-              description: userUnit.description || '',
-              created_at: userUnit.created_at || new Date().toISOString(),
-              updated_at: userUnit.updated_at || new Date().toISOString(),
-              created_by: userUnit.created_by || 0,
-              user_count: userUnit.user_count || 0,
-            } : undefined,
-            subUnit: userSubUnit ? {
-              id: userSubUnit.id,
-              name: userSubUnit.name,
-              description: userSubUnit.description || '',
-              unit_id: userSubUnit.unit_id || 0,
-              unit: userUnit ? {
-                id: userUnit.id,
-                name: userUnit.name,
-                description: userUnit.description || '',
-                created_at: userUnit.created_at || new Date().toISOString(),
-                updated_at: userUnit.updated_at || new Date().toISOString(),
-                created_by: userUnit.created_by || 0,
-                user_count: userUnit.user_count || 0,
-              } : {
-                id: 0,
-                name: '',
-                description: '',
-                created_at: '',
-                updated_at: '',
-                created_by: 0,
-                user_count: 0,
-              },
-              created_at: userSubUnit.created_at || new Date().toISOString(),
-              updated_at: userSubUnit.updated_at || new Date().toISOString(),
-              created_by: userSubUnit.created_by || 0,
-              user_count: userSubUnit.user_count || 0,
-            } : undefined,
             current_location: apiUser.current_location ? {
               longitude: apiUser.current_location.longitude,
               latitude: apiUser.current_location.latitude,
@@ -2150,7 +1852,7 @@ export const apiSlice = createApi({
 
     // System-wide activity feed — AdminGetAuditLogsForUser above only
     // supports looking up one user's history at a time.
-    getAllAuditLogs: builder.query<{ audits: AuditLog[]; total: number }, { page?: number; limit?: number; action?: string } | void>({
+    getAllAuditLogs: builder.query<{ audits: AuditLog[]; total: number; failed_total: number }, { page?: number; limit?: number; action?: string } | void>({
       query: (params) => {
         const p = params || {};
         const qs = new URLSearchParams();
@@ -2161,18 +1863,12 @@ export const apiSlice = createApi({
         return `admin/audit-logs${query ? `?${query}` : ''}`;
       },
       providesTags: [{ type: 'AuditLogs', id: 'ALL' }],
-      transformResponse: (response: { success: boolean; data: { audits: AuditLog[]; total: number } }) => response.data,
+      // A17c: failed_total is a real, system-wide count of failures (added
+      // server-side alongside the existing total), not just the current page.
+      transformResponse: (response: { success: boolean; data: { audits: AuditLog[]; total: number; failed_total: number } }) => response.data,
     }),
 
     // --- Traffic Control Endpoints (Updated) ---
-    createParkingZone: builder.mutation<ParkingZone, CreateParkingZonePayload>({
-      query: (body) => ({
-        url: 'traffic_control/parking_zones', // Corrected endpoint
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: [{ type: 'ParkingZone', id: 'LIST' }],
-    }),
 
     checkPlate: builder.query<PlateCheckResponse, string>({ 
       query: (plateNumber) => `traffic_control/plate/${plateNumber}`,
@@ -2197,26 +1893,8 @@ export const apiSlice = createApi({
       invalidatesTags: [{ type: 'ParkingAssignment', id: 'LIST' }],
     }),
 
-    updateParkingAssignment: builder.mutation<ParkingAssignment, number>({
-      query: (assignmentId) => ({
-        url: `traffic_control/assignments/${assignmentId}`,
-        method: 'PUT',
-      }),
-      invalidatesTags: (result, error, assignmentId) => [
-        { type: 'ParkingAssignment', id: assignmentId },
-        { type: 'ParkingAssignment', id: 'LIST' }
-      ],
-    }),
 
     // --- NEW Traffic Control Endpoints ---
-    registerVehicle: builder.mutation<Vehicle, CreateVehiclePayload>({
-        query: (body) => ({
-            url: 'traffic_control/vehicles',
-            method: 'POST',
-            body,
-        }),
-        invalidatesTags: [{ type: 'Vehicle', id: 'LIST' }],
-    }),
     
     getVehicles: builder.query<Vehicle[], void>({
         query: () => 'traffic_control/vehicles',
@@ -2227,23 +1905,7 @@ export const apiSlice = createApi({
             : [{ type: 'Vehicle', id: 'LIST' }],
     }),
 
-    attachOwnerToVehicle: builder.mutation<Vehicle, { vehicleId: number; payload: AttachOwnerToVehiclePayload }>({
-        query: ({ vehicleId, payload }) => ({
-            url: `traffic_control/vehicles/${vehicleId}/owner`,
-            method: 'PATCH',
-            body: payload,
-        }),
-        invalidatesTags: (result, error, { vehicleId }) => [{ type: 'Vehicle', id: vehicleId }],
-    }),
 
-    updateVehicleStatus: builder.mutation<Vehicle, { vehicleId: number; status: 'pending' | 'cleared' | 'blocked' }>({
-        query: ({ vehicleId, status }) => ({
-            url: `traffic_control/vehicles/${vehicleId}/status`,
-            method: 'PATCH',
-            body: { status },
-        }),
-        invalidatesTags: (result, error, { vehicleId }) => [{ type: 'Vehicle', id: vehicleId }, { type: 'Vehicle', id: 'LIST' }],
-    }),
 
     updateParkingZoneCapacity: builder.mutation<ParkingZone, { zoneId: number; payload: UpdateParkingZoneCapacityPayload }>({
         query: ({ zoneId, payload }) => ({
@@ -2354,6 +2016,14 @@ export const apiSlice = createApi({
         providesTags: (result, error, unitId) => [{ type: 'Incident', id: `UNIT_${unitId}` }],
     }),
 
+    // Get incidents filed by anyone the caller currently leads (Team Lead
+    // equivalent of getIncidentsByUnit above) - no id, always "my own team"
+    getIncidentsByTeamLead: builder.query<Incident[], void>({
+        query: () => 'incident/my-team',
+        transformResponse: (response: { data: Incident[] }) => response.data || [],
+        providesTags: [{ type: 'Incident', id: 'MY_TEAM' }],
+    }),
+
     // Escalate incident to admin (for Gideon)
     escalateIncidentToAdmin: builder.mutation<Incident, number>({
         query: (incidentId) => ({
@@ -2419,6 +2089,20 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: { url: string } }) => response.data,
     }),
 
+    // G3: generic version of the above for report screens outside crowd
+    // control (traffic, access control, surveillance) - these used to send
+    // the phone's own local, temporary file path straight through as
+    // media_urls, which looked like a real link but worked nowhere outside
+    // that one device and vanished the moment the app's cache was cleared.
+    uploadIncidentMedia: builder.mutation<{ url: string }, { media: string }>({
+        query: (body) => ({
+            url: `incident/media`,
+            method: 'POST',
+            body,
+        }),
+        transformResponse: (response: { data: { url: string } }) => response.data,
+    }),
+
     // Atomic report+notify — creates the incident and fires the selected
     // broadcast notification(s) in one request.
     // When the report is saved but the alert is not, the server says why in
@@ -2468,18 +2152,6 @@ export const apiSlice = createApi({
       invalidatesTags: (result, error, { id }) => [{ type: 'Incident', id: id }, { type: 'Incident', id: 'LIST' }],
     }),
 
-    updateIncidentDetails: builder.mutation<Incident, { id: number; payload: UpdateIncidentDetailsPayload }>({
-      query: ({ id, payload }) => ({
-        url: `incident/details/${id}`, // Corrected endpoint
-        method: 'PUT',
-        body: payload,
-      }),
-      transformResponse: (response: { data: Incident }) => response.data,
-      // Details can include suspect/vehicle/location fields that feed the
-      // risk-patterns computation, so this one (unlike status updates) needs
-      // to invalidate that aggregate too.
-      invalidatesTags: (result, error, { id }) => [{ type: 'Incident', id: id }, { type: 'Incident', id: 'LIST' }, { type: 'Incident', id: 'RISK_PATTERNS' }],
-    }),
 
     // --- QRF Endpoints ---
     getQRFAssignedIncidents: builder.query<Incident[], void>({
@@ -2500,6 +2172,18 @@ export const apiSlice = createApi({
     acceptIncident: builder.mutation<Incident, number>({
       query: (incidentId) => ({
         url: `qrf/incident/${incidentId}/accept`,
+        method: 'POST',
+      }),
+      transformResponse: (response: { data: Incident }) => response.data,
+      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }, { type: 'Incident', id: 'QRF_QUEUE' }, { type: 'Incident', id: 'ROLE_QUEUE' }],
+    }),
+
+    // G2: releasing an accepted-then-abandoned report back to its queue -
+    // this capability didn't exist anywhere before, so an accepted report
+    // that nobody could actually get to just sat stuck on that one person.
+    releaseIncident: builder.mutation<Incident, number>({
+      query: (incidentId) => ({
+        url: `qrf/incident/${incidentId}/release`,
         method: 'POST',
       }),
       transformResponse: (response: { data: Incident }) => response.data,
@@ -2612,23 +2296,7 @@ export const apiSlice = createApi({
     }),
 
     // --- NEW Shift Endpoints ---
-    createShift: builder.mutation<Shift, CreateShiftPayload>({
-        query: (body) => ({
-            url: 'shifts',
-            method: 'POST',
-            body,
-        }),
-        invalidatesTags: [{ type: 'Shift', id: 'LIST' }],
-    }),
     
-    modifyShiftTime: builder.mutation<Shift, { shiftId: number; payload: ModifyShiftTimePayload }>({
-        query: ({ shiftId, payload }) => ({
-            url: `shifts/${shiftId}`,
-            method: 'PUT',
-            body: payload,
-        }),
-        invalidatesTags: (result, error, { shiftId }) => [{ type: 'Shift', id: shiftId }],
-    }),
 
     assignShift: builder.mutation<Shift, { shiftId: number; payload: AssignShiftPayload }>({
         query: ({ shiftId, payload }) => ({
@@ -2639,16 +2307,8 @@ export const apiSlice = createApi({
         invalidatesTags: (result, error, { shiftId }) => [{ type: 'Shift', id: shiftId }],
     }),
 
-    addShiftTag: builder.mutation<Shift, { shiftId: number; payload: AddShiftTagPayload }>({
-        query: ({ shiftId, payload }) => ({
-            url: `shifts/${shiftId}/tag`,
-            method: 'PATCH',
-            body: payload,
-        }),
-        invalidatesTags: (result, error, { shiftId }) => [{ type: 'Shift', id: shiftId }],
-    }),
 
-    batchCreateShifts: builder.mutation<Shift[], { personnel_ids: number[]; start_time: string; end_time: string; special_duty_tag?: string }>({
+    batchCreateShifts: builder.mutation<Shift[], { personnel_ids: number[]; start_time: string; end_time: string; special_duty_tag?: string; operation_id?: number }>({
         query: (body) => ({
             url: 'shifts/batch',
             method: 'POST',
@@ -2657,21 +2317,7 @@ export const apiSlice = createApi({
         invalidatesTags: [{ type: 'Shift', id: 'LIST' }],
     }),
 
-    deleteShift: builder.mutation<{ success: boolean }, number>({
-        query: (id) => ({
-            url: `shifts/${id}`,
-            method: 'DELETE',
-        }),
-        invalidatesTags: [{ type: 'Shift', id: 'LIST' }],
-    }),
 
-    completeShift: builder.mutation<Shift, number>({
-        query: (id) => ({
-            url: `shifts/${id}/complete`,
-            method: 'PATCH',
-        }),
-        invalidatesTags: (result, error, id) => [{ type: 'Shift', id }],
-    }),
 
     batchDeleteShifts: builder.mutation<{ success: boolean }, number[]>({
         query: (ids) => ({
@@ -2781,13 +2427,24 @@ export const apiSlice = createApi({
         invalidatesTags: [{ type: 'Blacklist', id: 'LIST' }],
     }),
 
-    // AI Chat endpoint
-    queryAI: builder.mutation<{ success: boolean; data: { question: string; answer: string; data_fetched?: any } }, { query: string }>({
+    // C13: outsider (OtherUsers) search/create for the blacklist add/edit
+    // screens' PersonLinkPicker — same Admin-or-Monitoring write gate as the
+    // rest of the blacklist routes.
+    searchBlacklistOtherUsers: builder.query<{ users: any[]; total: number }, { search?: string; limit?: number; page?: number }>({
+        query: (params) => ({
+            url: 'blacklist/other-users/search',
+            params,
+        }),
+        transformResponse: (response: { data: { users: any[]; total: number } }) => response.data || { users: [], total: 0 },
+    }),
+
+    createBlacklistOtherUser: builder.mutation<{ id: number; name: string }, { name: string; identity: string; contact: string; tag: 'regular' | 'VIP' }>({
         query: (body) => ({
-            url: 'ai/query',
+            url: 'blacklist/other-users',
             method: 'POST',
             body,
         }),
+        transformResponse: (response: { data: { id: number; name: string } }) => response.data,
     }),
 
     // --- RULE ENGINE ---
@@ -2811,6 +2468,14 @@ export const apiSlice = createApi({
         url: `rules/triggers/${id}`,
         method: 'PUT',
         body,
+      }),
+      invalidatesTags: ['Blacklist'],
+    }),
+
+    deleteTrigger: builder.mutation<any, number>({
+      query: (id) => ({
+        url: `rules/triggers/${id}`,
+        method: 'DELETE',
       }),
       invalidatesTags: ['Blacklist'],
     }),
@@ -2915,15 +2580,17 @@ export const apiSlice = createApi({
             id: op.id.toString(),
             title: op.title || op.name,
             event_date_raw: op.event_date,
-            date: op.date || new Date(op.event_date).toLocaleDateString('en-US', {
+            // See mapApiOperationToOperation above for why this reads the
+            // literal calendar day instead of parsing event_date as UTC.
+            date: op.date || (eventDateStringToLocalDate(op.event_date)?.toLocaleDateString('en-US', {
               year: 'numeric',
               month: 'short',
               day: 'numeric',
-            }),
-            time: op.time || new Date(op.event_date).toLocaleTimeString('en-US', {
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
+            }) ?? ''),
+            time: formatOperationTimeRange(op.start_time, op.end_time),
+            start_time: op.start_time || undefined,
+            end_time: op.end_time || undefined,
+            end_date: op.end_date || null,
             location: op.location || op.venue,
             gideon: op.gideon_id
               ? (op.gideon ? `${op.gideon.firstname} ${op.gideon.lastname}` : `Gideon #${op.gideon_id}`)
@@ -2935,7 +2602,10 @@ export const apiSlice = createApi({
               op.status === 'archived' ? 'Archived' :
               op.status === 'cancelled' ? 'Cancelled' : 'Active',
             status_raw: op.status,
-            personnel: op.gideon_id ? 1 : 0,
+            // C8b: was always "1 if there's a Gideon, else 0" - a placeholder, not a
+  // real headcount. Now a real batch-computed count (see
+  // usecase.attachPersonnelAndCheckinCounts on the backend).
+  personnel: op.personnelCount || 0,
             incidents: op.incidentCount || 0,
             checkins: op.checkinCount || 0,
             event_summary: op.event_summary || null,
@@ -2955,14 +2625,6 @@ export const apiSlice = createApi({
       transformResponse: (response: { data: User[] }) => response.data || [],
     }),
 
-    updateTransportProgram: builder.mutation<TransportProgram, { id: number; payload: UpdateProgramPayload }>({
-      query: ({ id, payload }) => ({
-        url: `transport/programs/${id}`,
-        method: 'PUT',
-        body: payload,
-      }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'TransportProgram', id }],
-    }),
 
     updateTransportProgramStatus: builder.mutation<TransportProgram, { id: number; status: TransportProgramStatus }>({
       query: ({ id, status }) => ({
@@ -2976,26 +2638,8 @@ export const apiSlice = createApi({
       ],
     }),
 
-    deleteTransportProgram: builder.mutation<void, number>({
-      query: (id) => ({
-        url: `transport/programs/${id}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: [{ type: 'TransportProgram', id: 'LIST' }],
-    }),
 
     // Routes
-    getTransportRoutes: builder.query<TransportRoute[], { page?: number; limit?: number }>({
-      query: (params) => ({
-        url: 'transport/routes',
-        params,
-      }),
-      transformResponse: (response: { data: TransportRoute[] }) => response.data || [],
-      providesTags: (result) =>
-        result
-          ? [...result.map(({ id }) => ({ type: 'TransportRoute' as const, id })), { type: 'TransportRoute', id: 'LIST' }]
-          : [{ type: 'TransportRoute', id: 'LIST' }],
-    }),
 
     getTransportRoutesByProgram: builder.query<TransportRoute[], number>({
       query: (programId) => `transport/programs/${programId}/routes`,
@@ -3009,26 +2653,7 @@ export const apiSlice = createApi({
       providesTags: (result, error, id) => [{ type: 'TransportRoute', id }],
     }),
 
-    createTransportRoute: builder.mutation<TransportRoute, CreateRoutePayload>({
-      query: (body) => ({
-        url: 'transport/routes',
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: (result, error, body) => [
-        { type: 'TransportRoute', id: 'LIST' },
-        { type: 'TransportRoute', id: `PROGRAM_${body.program_id}` },
-      ],
-    }),
 
-    updateTransportRoute: builder.mutation<TransportRoute, { id: number; payload: Partial<TransportRoute> }>({
-      query: ({ id, payload }) => ({
-        url: `transport/routes/${id}`,
-        method: 'PUT',
-        body: payload,
-      }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'TransportRoute', id }],
-    }),
 
     updateTransportRouteStatus: builder.mutation<TransportRoute, { id: number; status: TransportRouteStatus }>({
       query: ({ id, status }) => ({
@@ -3056,16 +2681,6 @@ export const apiSlice = createApi({
       invalidatesTags: (result, error, id) => [{ type: 'TransportRoute', id }],
     }),
 
-    deleteTransportRoute: builder.mutation<void, number>({
-      query: (id) => ({
-        url: `transport/routes/${id}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: (result, error, id) => [
-        { type: 'TransportRoute', id: 'LIST' },
-        { type: 'TransportDashboard' },
-      ],
-    }),
 
     // Coordinators
     getMyAssignedRoute: builder.query<CoordinatorAssignedRoute, void>({
@@ -3121,13 +2736,6 @@ export const apiSlice = createApi({
       ],
     }),
 
-    removeCoordinator: builder.mutation<void, number>({
-      query: (routeId) => ({
-        url: `transport/routes/${routeId}/coordinators`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: (result, error, routeId) => [{ type: 'TransportRoute', id: routeId }],
-    }),
 
     // Fleet/Vehicles
     getTransportVehicles: builder.query<TransportVehicle[], { is_active?: boolean; page?: number; limit?: number }>({
@@ -3154,14 +2762,6 @@ export const apiSlice = createApi({
       providesTags: (result, error, id) => [{ type: 'TransportVehicle', id: `HISTORY_${id}` }],
     }),
 
-    createTransportVehicle: builder.mutation<TransportVehicle, CreateTransportVehiclePayload>({
-      query: (body) => ({
-        url: 'transport/fleet/vehicles',
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: [{ type: 'TransportVehicle', id: 'LIST' }],
-    }),
 
     updateTransportVehicle: builder.mutation<TransportVehicle, { id: number; payload: Partial<CreateTransportVehiclePayload> }>({
       query: ({ id, payload }) => ({
@@ -3172,13 +2772,6 @@ export const apiSlice = createApi({
       invalidatesTags: (result, error, { id }) => [{ type: 'TransportVehicle', id }],
     }),
 
-    deleteTransportVehicle: builder.mutation<void, number>({
-      query: (id) => ({
-        url: `transport/fleet/vehicles/${id}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: [{ type: 'TransportVehicle', id: 'LIST' }],
-    }),
 
     // Vehicle Assignments
     assignVehicleToRoute: builder.mutation<VehicleAssignment, AssignVehiclePayload>({
@@ -3208,25 +2801,7 @@ export const apiSlice = createApi({
       providesTags: [{ type: 'VehicleAssignment', id: 'LIST' }],
     }),
 
-    updateVehicleAssignmentStatus: builder.mutation<VehicleAssignment, { assignmentId: number; payload: UpdateVehicleStatusPayload }>({
-      query: ({ assignmentId, payload }) => ({
-        url: `transport/vehicle-assignments/${assignmentId}/status`,
-        method: 'PUT',
-        body: payload,
-      }),
-      invalidatesTags: (result, error, { assignmentId }) => [
-        { type: 'VehicleAssignment', id: assignmentId },
-        'TransportDashboard',
-      ],
-    }),
 
-    removeVehicleAssignment: builder.mutation<void, number>({
-      query: (assignmentId) => ({
-        url: `transport/vehicle-assignments/${assignmentId}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: [{ type: 'VehicleAssignment', id: 'LIST' }],
-    }),
 
     // Alerts
     getTransportAlerts: builder.query<TransportAlert[], { programId: number; isResolved?: boolean; severity?: string; page?: number; limit?: number }>({
@@ -3241,11 +2816,6 @@ export const apiSlice = createApi({
           : [{ type: 'TransportAlert', id: 'LIST' }],
     }),
 
-    getTransportAlertById: builder.query<TransportAlert, number>({
-      query: (id) => `transport/alerts/${id}`,
-      transformResponse: (response: { data: TransportAlert }) => response.data,
-      providesTags: (result, error, id) => [{ type: 'TransportAlert', id }],
-    }),
 
     createTransportAlert: builder.mutation<TransportAlert, CreateAlertPayload>({
       query: (body) => ({
@@ -3290,24 +2860,8 @@ export const apiSlice = createApi({
       ],
     }),
 
-    getActiveAlertCount: builder.query<number, number>({
-      query: (programId) => `transport/alerts/program/${programId}/active-count`,
-      transformResponse: (response: { data: number }) => response.data,
-      // Matches the {type,id:'LIST'} tag every TransportAlert mutation
-      // invalidates — the previous bare tag never matched, so this count
-      // never updated after an alert was created or resolved.
-      providesTags: [{ type: 'TransportAlert', id: 'LIST' }],
-    }),
 
     // Shifts
-    getTransportShifts: builder.query<TransportShift[], void>({
-      query: () => 'transport/shifts',
-      transformResponse: (response: { data: TransportShift[] }) => response.data || [],
-      providesTags: (result) =>
-        result
-          ? [...result.map(({ id }) => ({ type: 'TransportShift' as const, id })), { type: 'TransportShift', id: 'LIST' }]
-          : [{ type: 'TransportShift', id: 'LIST' }],
-    }),
 
     getTransportShiftsByProgram: builder.query<TransportShift[], number>({
       query: (programId) => `transport/shifts/program/${programId}`,
@@ -3315,53 +2869,10 @@ export const apiSlice = createApi({
       providesTags: (result, error, programId) => [{ type: 'TransportShift', id: `PROGRAM_${programId}` }],
     }),
 
-    getMyTransportShifts: builder.query<TransportShift[], void>({
-      query: () => 'transport/shifts/my-shifts',
-      transformResponse: (response: { data: TransportShift[] }) => response.data || [],
-      // Object-form per-row + {type,id:'LIST'} tags, matching create/update/
-      // checkInOut/delete below — the previous bare 'TransportShift' tag
-      // matched none of them, so a user's own-shifts view never refreshed
-      // after a check-in/out or edit.
-      providesTags: (result) =>
-        result
-          ? [...result.map(({ id }) => ({ type: 'TransportShift' as const, id })), { type: 'TransportShift', id: 'LIST' }]
-          : [{ type: 'TransportShift', id: 'LIST' }],
-    }),
 
-    createTransportShift: builder.mutation<TransportShift, CreateTransportShiftPayload>({
-      query: (body) => ({
-        url: 'transport/shifts',
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: [{ type: 'TransportShift', id: 'LIST' }],
-    }),
 
-    updateTransportShift: builder.mutation<TransportShift, { id: number; payload: Partial<CreateTransportShiftPayload> }>({
-      query: ({ id, payload }) => ({
-        url: `transport/shifts/${id}`,
-        method: 'PUT',
-        body: payload,
-      }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'TransportShift', id }],
-    }),
 
-    checkInOutShift: builder.mutation<TransportShift, { shiftId: number; action: 'check_in' | 'check_out' }>({
-      query: ({ shiftId, action }) => ({
-        url: `transport/shifts/${shiftId}/checkin`,
-        method: 'POST',
-        body: { action },
-      }),
-      invalidatesTags: (result, error, { shiftId }) => [{ type: 'TransportShift', id: shiftId }],
-    }),
 
-    deleteTransportShift: builder.mutation<void, number>({
-      query: (id) => ({
-        url: `transport/shifts/${id}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: [{ type: 'TransportShift', id: 'LIST' }],
-    }),
 
     // Shift Handovers
     createShiftHandover: builder.mutation<ShiftHandover, { shiftId: number; payload: CreateShiftHandoverPayload }>({
@@ -3379,11 +2890,6 @@ export const apiSlice = createApi({
       providesTags: [{ type: 'ShiftHandover', id: 'LIST' }],
     }),
 
-    getMyIncomingHandovers: builder.query<ShiftHandover[], { pending?: boolean } | void>({
-      query: (args) => `transport/shift-handovers/my-incoming${args?.pending ? '?pending=true' : ''}`,
-      transformResponse: (response: { data: ShiftHandover[] }) => response.data || [],
-      providesTags: [{ type: 'ShiftHandover', id: 'LIST' }],
-    }),
 
     acknowledgeShiftHandover: builder.mutation<void, number>({
       query: (id) => ({
@@ -3394,38 +2900,9 @@ export const apiSlice = createApi({
     }),
 
     // Return Transport
-    getReturnTransportStatus: builder.query<ReturnTransportData, number>({
-      query: (routeId) => `transport/return/routes/${routeId}`,
-      transformResponse: (response: { data: ReturnTransportData }) => response.data,
-      providesTags: (result, error, routeId) => [{ type: 'ReturnTransport', id: routeId }],
-    }),
 
-    submitReturnData: builder.mutation<ReturnTransportData, { routeId: number; payload: SubmitReturnDataPayload }>({
-      query: ({ routeId, payload }) => ({
-        url: `transport/return/routes/${routeId}/data`,
-        method: 'POST',
-        body: payload,
-      }),
-      invalidatesTags: (result, error, { routeId }) => [{ type: 'ReturnTransport', id: routeId }],
-    }),
 
-    assignReturnVehicle: builder.mutation<void, AssignReturnVehiclePayload>({
-      query: (body) => ({
-        url: 'transport/return/assign-vehicle',
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['ReturnTransport', 'VehicleAssignment'],
-    }),
 
-    updateReturnVehicleStatus: builder.mutation<void, { assignmentId: number; status: string }>({
-      query: ({ assignmentId, status }) => ({
-        url: `transport/return/assignments/${assignmentId}/status`,
-        method: 'PUT',
-        body: { status },
-      }),
-      invalidatesTags: ['ReturnTransport', 'VehicleAssignment'],
-    }),
 
     // Operations Log
     getTransportOperationsLog: builder.query<TransportOperationsLog[], { entityType?: string; entityId?: number; page?: number; limit?: number }>({
@@ -3507,118 +2984,14 @@ export const apiSlice = createApi({
     }),
 
     // Performance Endpoints
-    getMemberPerformance: builder.query<PerformanceMember, number>({
-      query: (memberId) => `performance/members/${memberId}`,
-      providesTags: (result, error, id) => [{ type: 'Performance', id }],
-    }),
-
-    getUnitPerformance: builder.query<PerformanceUnit, number>({
-      query: (unitId) => `performance/units/${unitId}`,
-      providesTags: (result, error, id) => [{ type: 'Performance', id }],
-    }),
-
-    getUnitMemberPerformance: builder.query<PerformanceUnitMember, { unitId: number; memberId: number }>({
-      query: ({ unitId, memberId }) => `performance/units/${unitId}/members/${memberId}`,
-      providesTags: (result, error, { unitId, memberId }) => [{ type: 'Performance', id: `UNIT_${unitId}_MEMBER_${memberId}` }],
-    }),
-
-    getAllUnitsPerformance: builder.query<AllUnitsPerformance, void>({
-      query: () => 'performance/all-units',
-      transformResponse: (response: { data: any[] }): AllUnitsPerformance => {
-        const reports = response.data || [];
-        const transformedUnits: PerformanceUnit[] = reports.map((report: any): PerformanceUnit => ({
-          id: report.unit_id,
-          unit_id: report.unit_id,
-          unit_name: report.unit_name,
-          total_members: report.member_count,
-          active_members: report.member_count,
-          // shifts_worked is now real check-ins (backend fix); shifts_missed
-          // is assigned-but-never-checked-in — summing both gives the true
-          // total assigned, so completion is a real fraction instead of the
-          // same number divided by itself (which was always ~100%).
-          total_shifts: report.members?.reduce((sum: number, m: any) => sum + (m.shifts_worked || 0) + (m.shifts_missed || 0), 0) || 0,
-          completed_shifts: report.members?.reduce((sum: number, m: any) => sum + (m.shifts_worked || 0), 0) || 0,
-          attendance_rate: report.summary?.average_attendance_rate || 0,
-          incidents_handled: report.summary?.total_incidents_reported || 0,
-          performance_score: report.average_performance_score || 0,
-          period: 'Last 30 Days'
-        }));
-
-        const overallScore = transformedUnits.length > 0 
-          ? transformedUnits.reduce((sum, u) => sum + u.performance_score, 0) / transformedUnits.length 
-          : 0;
-
-        return {
-          units: transformedUnits,
-          overall_score: overallScore,
-          period: 'Last 30 Days'
-        };
-      },
-      providesTags: [{ type: 'Performance', id: 'ALL_UNITS' }],
-    }),
 
     // Lost Pass Request Endpoints
-    createLostPassRequest: builder.mutation<LostPassRequest, CreateLostPassRequestPayload>({
-      query: (payload) => ({
-        url: 'lost-pass-request',
-        method: 'POST',
-        body: payload,
-      }),
-      invalidatesTags: [{ type: 'LostPassRequest', id: 'LIST' }],
-    }),
 
-    getLostPassRequests: builder.query<LostPassRequest[], { status?: string; pass_type?: string; pass_number?: string; page?: number; limit?: number }>({
-      query: (params) => ({
-        url: 'lost-pass-request',
-        params,
-      }),
-      transformResponse: (response: { success: boolean; data: LostPassRequest[] }) => response.data || [],
-      providesTags: (result) =>
-        result
-          ? [...result.map(({ id }) => ({ type: 'LostPassRequest' as const, id })), { type: 'LostPassRequest', id: 'LIST' }]
-          : [{ type: 'LostPassRequest', id: 'LIST' }],
-    }),
 
-    getMyLostPassRequests: builder.query<LostPassRequest[], void>({
-      query: () => 'lost-pass-request/my-requests',
-      transformResponse: (response: { success: boolean; data: LostPassRequest[] }) => response.data || [],
-      providesTags: (result) =>
-        result
-          ? [...result.map(({ id }) => ({ type: 'LostPassRequest' as const, id })), { type: 'LostPassRequest', id: 'MY_LIST' }]
-          : [{ type: 'LostPassRequest', id: 'MY_LIST' }],
-    }),
 
-    getLostPassRequestById: builder.query<LostPassRequest, number>({
-      query: (id) => `lost-pass-request/${id}`,
-      providesTags: (result, error, id) => [{ type: 'LostPassRequest', id }],
-    }),
 
-    approveLostPassRequest: builder.mutation<LostPassRequest, { id: number; payload?: ApproveLostPassRequestPayload }>({
-      query: ({ id, payload }) => ({
-        url: `lost-pass-request/${id}/approve`,
-        method: 'POST',
-        body: payload,
-      }),
-      invalidatesTags: [{ type: 'LostPassRequest', id: 'LIST' }, { type: 'LostPassRequest', id: 'MY_LIST' }],
-    }),
 
-    rejectLostPassRequest: builder.mutation<LostPassRequest, { id: number; payload: RejectLostPassRequestPayload }>({
-      query: ({ id, payload }) => ({
-        url: `lost-pass-request/${id}/reject`,
-        method: 'POST',
-        body: payload,
-      }),
-      invalidatesTags: [{ type: 'LostPassRequest', id: 'LIST' }, { type: 'LostPassRequest', id: 'MY_LIST' }],
-    }),
 
-    resolveLostPassRequest: builder.mutation<LostPassRequest, { id: number; payload: ResolveLostPassRequestPayload }>({
-      query: ({ id, payload }) => ({
-        url: `lost-pass-request/${id}/resolve`,
-        method: 'POST',
-        body: payload,
-      }),
-      invalidatesTags: [{ type: 'LostPassRequest', id: 'LIST' }, { type: 'LostPassRequest', id: 'MY_LIST' }],
-    }),
 
     // VIP VEHICLES ---
     getVipVehicles: builder.query<VipVehicle[], void>({
@@ -3636,15 +3009,6 @@ export const apiSlice = createApi({
       providesTags: (result, error, id) => [{ type: 'VipVehicle', id }],
     }),
 
-    getVipVehicleByPlate: builder.query<VipVehicle, string>({
-      query: (plateNumber) => `access_control/vip-vehicles/plate/${plateNumber}`,
-      transformResponse: (response: { data: VipVehicle }) => response.data,
-      // Bare tag never matched the object-shape {type,id}/{type,id:'LIST'}
-      // tags every VipVehicle mutation invalidates — tag by this vehicle's
-      // own id plus LIST.
-      providesTags: (result) =>
-        result ? [{ type: 'VipVehicle', id: result.id }, { type: 'VipVehicle', id: 'LIST' }] : [{ type: 'VipVehicle', id: 'LIST' }],
-    }),
 
     createVipVehicle: builder.mutation<VipVehicle, CreateVipVehiclePayload>({
       query: (payload) => ({
@@ -3713,11 +3077,6 @@ export const apiSlice = createApi({
       invalidatesTags: (result, error, id) => [{ type: 'VipVehicle', id }, { type: 'VipVehicle', id: 'LIST' }],
     }),
 
-    getVipVehiclesOnPremises: builder.query<VipVehicle[], void>({
-      query: () => 'access_control/vip-vehicles/on-premises',
-      transformResponse: (response: { data: VipVehicle[] }) => response.data || [],
-      providesTags: [{ type: 'VipVehicle', id: 'ON_PREMISES' }],
-    }),
 
     getVipVehicleActivities: builder.query<VipVehicleActivity[], number>({
       query: (vehicleId) => `access_control/vip-vehicles/${vehicleId}/activities`,
@@ -3733,11 +3092,9 @@ export const {
     useUpdateDepartmentMutation,
     useUpdateWorkforceMutation,
   useGetUserCountsQuery,
-  useGetUserActivityLogsQuery,
   useGetUsersQuery,
+  useGetUsersForExportQuery,
   useSearchUsersQuery,
-  useGetUsersByUnitQuery,
-  useGetUsersBySubUnitQuery,
   useGetChatUsersQuery,
   useGetChatConversationsQuery,
   useCreateDirectChatMutation,
@@ -3753,36 +3110,24 @@ export const {
   useDeleteOperationMutation,
   useUpdateZoneMutation,
   useDeleteZoneMutation,
-  useAssignUnitsToUserMutation,
-  useAssignSubUnitsToUserMutation,
-  useRemoveUserFromUnitMutation,
-  useRemoveUserFromSubUnitMutation,
   useUploadUsersCsvMutation,
   useGetBulkUserImportJobQuery,
   // Operations
   useGetOperationsQuery,
+  useGetOperationsForExportQuery,
   useCreateOperationMutation,
   useAttachGideonToOperationMutation,
   useAddEventSummaryMutation,
   useGetZonesQuery,
   useCreateZoneMutation,
-  useUpdateZoneRestrictionMutation,
   // Roles
   useGetRolesQuery,
   useUpdateUserRolesMutation,
-  useGetNotificationsQuery,
   useRegisterPushTokenMutation,
   useCreateBroadcastMutation,
   useGetBroadcastReceiptsQuery,
   useRecallBroadcastMutation,
   useGetBroadcastsQuery,
-  useGetUnitsQuery,
-  useAssignUnitHeadMutation,
-  useRemoveUnitHeadMutation,
-  useGetSubUnitsQuery,
-  useCreateSubUnitMutation,
-  useUpdateSubUnitMutation,
-  useDeleteSubUnitMutation,
   useGetWorkforceQuery,
   useSearchWorkforceQuery,
   useCreateWorkforceMutation,
@@ -3817,16 +3162,11 @@ export const {
   useGetAuditLogsQuery,
   useGetAllAuditLogsQuery,
   // Traffic Control
- useCreateParkingZoneMutation,
   useCheckPlateQuery,
   useLazyCheckPlateQuery, // <-- *** THIS IS THE FIX ***
   useGetParkingZonesQuery,
   useAssignParkingZoneMutation,
-  useUpdateParkingAssignmentMutation,
-  useRegisterVehicleMutation,
   useGetVehiclesQuery,
-  useAttachOwnerToVehicleMutation,
-  useUpdateVehicleStatusMutation,
   useUpdateParkingZoneCapacityMutation,
   useSetParkingZoneOpenMutation,
   // Incidents
@@ -3838,11 +3178,11 @@ export const {
   useGetIncidentsByUserQuery,
   useGetAssignedIncidentsQuery,
   useGetIncidentsByUnitQuery,
+  useGetIncidentsByTeamLeadQuery,
   useEscalateIncidentToAdminMutation,
   useEscalateIncidentToQRFMutation,
   useReassignIncidentMutation,
   useUpdateIncidentStatusMutation,
-  useUpdateIncidentDetailsMutation,
   // Crowd Control
   useEscalateCrowdControlSeverityMutation,
   useAddCrowdControlNoteMutation,
@@ -3854,6 +3194,8 @@ export const {
   useGetRoleEscalationQueueQuery,
   useGetClosedTodayIncidentsQuery,
   useAcceptIncidentMutation,
+  useReleaseIncidentMutation,
+  useUploadIncidentMediaMutation,
   useMarkEnRouteMutation,
   useMarkOnSceneMutation,
   useCloseIncidentMutation,
@@ -3868,13 +3210,8 @@ export const {
   // Shifts
   useGetShiftsQuery,
   useGetShiftsByUserQuery,
-  useCreateShiftMutation,
-  useModifyShiftTimeMutation,
   useAssignShiftMutation,
-  useAddShiftTagMutation,
   useBatchCreateShiftsMutation,
-  useDeleteShiftMutation,
-  useCompleteShiftMutation,
   useBatchDeleteShiftsMutation,
   useBatchCompleteShiftsMutation,
 
@@ -3887,45 +3224,33 @@ export const {
   useCheckBlacklistQuery,
   useRemoveFromBlacklistMutation,
   useUpdateBlacklistMutation,
-
-  // AI Chat
-  useQueryAIMutation,
+  useSearchBlacklistOtherUsersQuery,
+  useCreateBlacklistOtherUserMutation,
 
   // Transport Unit
   useGetTransportDashboardOverviewQuery,
   useGetTransportProgramsQuery,
   useGetTransportProgramByIdQuery,
   useCreateTransportProgramMutation,
-  useUpdateTransportProgramMutation,
   useUpdateTransportProgramStatusMutation,
-  useDeleteTransportProgramMutation,
   useGetProgramCreatableOperationsQuery,
   useGetEligibleCoordinatorsQuery,
   useGetEligibleConductorsQuery,
-  useGetTransportRoutesQuery,
   useGetTransportRoutesByProgramQuery,
   useGetTransportRouteByIdQuery,
-  useCreateTransportRouteMutation,
-  useUpdateTransportRouteMutation,
   useUpdateTransportRouteStatusMutation,
   usePauseTransportRouteMutation,
   useResumeTransportRouteMutation,
-  useDeleteTransportRouteMutation,
   useGetMyAssignedRouteQuery,
   useSubmitCoordinatorDataMutation,
   useAssignCoordinatorMutation,
-  useRemoveCoordinatorMutation,
   useGetTransportVehiclesQuery,
   useGetTransportVehicleByIdQuery,
   useGetTransportVehicleHistoryQuery,
-  useCreateTransportVehicleMutation,
   useUpdateTransportVehicleMutation,
-  useDeleteTransportVehicleMutation,
   useAssignVehicleToRouteMutation,
   useGetVehicleAssignmentsByRouteQuery,
   useGetVehicleAssignmentsByProgramQuery,
-  useUpdateVehicleAssignmentStatusMutation,
-  useRemoveVehicleAssignmentMutation,
   useCreateVehicleRequestMutation,
   useGetPendingVehicleRequestsQuery,
   useGetVehicleRequestsByRouteQuery,
@@ -3934,50 +3259,21 @@ export const {
   useSubmitConductorReportMutation,
   useGetMyConductorAssignmentsQuery,
   useGetTransportAlertsQuery,
-  useGetTransportAlertByIdQuery,
   useCreateTransportAlertMutation,
   useResolveTransportAlertMutation,
   useMarkTransportAlertInProgressMutation,
-  useGetActiveAlertCountQuery,
-  useGetTransportShiftsQuery,
   useGetTransportShiftsByProgramQuery,
-  useGetMyTransportShiftsQuery,
-  useCreateTransportShiftMutation,
-  useUpdateTransportShiftMutation,
-  useCheckInOutShiftMutation,
-  useDeleteTransportShiftMutation,
   useCreateShiftHandoverMutation,
   useGetShiftHandoversByProgramQuery,
-  useGetMyIncomingHandoversQuery,
   useAcknowledgeShiftHandoverMutation,
-  useGetReturnTransportStatusQuery,
-  useSubmitReturnDataMutation,
-  useAssignReturnVehicleMutation,
-  useUpdateReturnVehicleStatusMutation,
   useGetTransportOperationsLogQuery,
   useGetTransportMessagesQuery,
   useSubmitTransportMessageMutation,
   useEscalateTransportAlertMutation,
 
   // Badges
-  useCreateBadgeMutation,
   useGetBadgesQuery,
-  useGetBadgeByIdQuery,
-  useGetBadgeByNumberQuery,
-  useUpdateBadgeMutation,
-  useRevokeBadgeMutation,
-  useActivateBadgeMutation,
-  useReportLostBadgeMutation,
-  useReprintBadgeMutation,
-  useMarkBadgePrintedMutation,
-  useGetExpiredBadgesQuery,
-  useGetBadgeActivitiesQuery,
-  useGetBadgeActivitiesByIdQuery,
   // VIP Passes
-  useCreateVipPassMutation,
-  useGetVipPassesQuery,
-  useUpdateVipPassMutation,
-  useDeleteVipPassMutation,
   useCreateVipMemberMutation,
   useGetVipMembersQuery,
   useSearchVipMembersQuery,
@@ -3988,23 +3284,12 @@ export const {
   useCheckInVipMemberMutation,
   useCheckOutVipMemberMutation,
   useGetVipVisitHistoryQuery,
-  // Performance
-  useGetMemberPerformanceQuery,
-  useGetUnitPerformanceQuery,
-  useGetUnitMemberPerformanceQuery,
-  useGetAllUnitsPerformanceQuery,
   // Lost Pass Request
-  useCreateLostPassRequestMutation,
-  useGetLostPassRequestsQuery,
-  useGetMyLostPassRequestsQuery,
-  useGetLostPassRequestByIdQuery,
-  useApproveLostPassRequestMutation,
-  useRejectLostPassRequestMutation,
-  useResolveLostPassRequestMutation,
   // Rule Engine
   useGetTriggersQuery,
   useCreateTriggerMutation,
   useUpdateTriggerMutation,
+  useDeleteTriggerMutation,
   useGetTriggerLogsQuery,
   useGetSpecialRoleAssignmentsQuery,
   useCreateSpecialRoleAssignmentMutation,
@@ -4014,8 +3299,6 @@ export const {
   // VIP Vehicles
   useGetVipVehiclesQuery,
   useGetVipVehicleByIdQuery,
-  useGetVipVehicleByPlateQuery,
-  useLazyGetVipVehicleByPlateQuery,
   useCreateVipVehicleMutation,
   useUpdateVipVehicleMutation,
   useDeleteVipVehicleMutation,
@@ -4023,18 +3306,19 @@ export const {
   useMarkVipVehicleExitMutation,
   useBlockVipVehicleMutation,
   useUnblockVipVehicleMutation,
-  useGetVipVehiclesOnPremisesQuery,
   useGetVipVehicleActivitiesQuery,
   // Operations: search / archive / linked reports
   useSearchOperationsQuery,
   useArchiveOperationMutation,
+  useCancelOperationMutation,
+  useReactivateOperationMutation,
+  useEndOperationNowMutation,
   useGetOperationReportsQuery,
   useGetGideonOperationsQuery,
   useSendOperationReportMutation,
   // Real server-side notifications
   useGetAppNotificationsQuery,
   useMarkAppNotificationReadMutation,
-  useMarkAllAppNotificationsReadMutation,
   // Shift check-in/check-out
   useStartShiftMutation,
   useEndShiftMutation,

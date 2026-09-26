@@ -87,13 +87,17 @@ export interface RolePermissions {
 
 export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
-  // ADMIN - System authority. Keeps everything except CCTV, facial recognition
+  // ADMIN - System authority. Keeps everything except CCTV, facial recognition.
+  // Owner rule (2026-09-24): Admin has no business with transport's own
+  // operational screens (routes, fleet, vehicle detail, shift roster) - only
+  // with assigning transport roles to people, which is handled entirely
+  // separately via roleAssignment/specialRoles below, unaffected by this.
   // ═══════════════════════════════════════════════════
   admin: {
     allowedScreens: [
       'dashboard', 'users', 'operations', 'tracking', 'map', 'broadcast', 'reports',
-      'addUser', 'addOperation', 'incidentHistory', 'operationHistory', 'operationRoster', 'eventSummary', 'addVip', 'assignGideon',
-      'operationControl', 'specialRoles',
+      'addUser', 'addOperation', 'incidentHistory', 'operationHistory', 'operationRoster', 'rosterPicker', 'eventSummary', 'addVip', 'assignGideon',
+      'operationControl', 'specialRoles', 'personnelStatus',
       'rule_engine/index', 'rule_engine/logs', 'verificationLogs', 'onboardingWizard',
       'exportData', 'exportPersonnel', 'exportIncidents',
       'shiftScheduler', 'badgePass',
@@ -105,9 +109,6 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'alerts', 'sops', 'trainingCenter',
       'blacklist/index', 'blacklist/add', 'blacklist/details', 'blacklist/edit', 'blacklist/items',
       'lost_and_found/index', 'lost_and_found/add', 'lost_and_found/[id]',
-      'transportRoutesManagement', 'transportFleet',
-      'transportVehicleDetail', 'transportShiftRoster',
-      'transportRouteDetail',
       'centralMap',
     ],
     features: {
@@ -127,7 +128,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       analytics: true, auditLogs: true, trainingSOPs: true,
       emergencyAlerts: true, sosButton: true, alertQRF: true, alertGideon: true, alertAdmin: true,
       badgeManagement: false, qrGeneration: false,
-      parkingManagement: true, transportFeatures: true,
+      parkingManagement: false, transportFeatures: false,
       operationManagement: true,
       performanceMetrics: true, performanceOwnUnit: true, performanceGlobal: true,
     },
@@ -166,75 +167,6 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       parkingManagement: false, transportFeatures: false,
       operationManagement: false,
       performanceMetrics: true, performanceOwnUnit: true, performanceGlobal: false,
-    },
-  },
-
-  // ═══════════════════════════════════════════════════
-  // UNIT HEAD - Tactical leader of ONE unit
-  // ═══════════════════════════════════════════════════
-  unit_head: {
-    allowedScreens: [
-      // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
-      'blacklist/index', 'blacklist/details', 'blacklist/items',
-      'dashboard', 'team', 'status', 'reports', 'settings', 'shiftScheduler',
-      'map', 'incidentHistory', 'createShift',
-      'emergencyPush', 'trainingCenter',
-      'notifications', 'gps_checkin', 'alerts', 'broadcast',
-    ],
-    features: {
-      incidentReporting: true, incidentManagement: true, incidentClose: true,
-      incidentEscalate: true, incidentReassign: false, incidentDelete: false,
-      incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: false,
-      viewAssignedIncidents: true,
-      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
-      cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      zoneControl: false,
-      liveGPS: true, gpsTrackOthers: true, gpsTrackSelf: true,
-      broadcastSend: true, broadcastReceive: true,
-      communication: true, commandChannel: false, qrfChannel: false, unitChat: false,
-      shiftManagement: true, shiftCreate: true, shiftView: true,
-      teamManagement: true, teamViewOwn: true, teamViewAll: false,
-      userManagement: false, roleManagement: false, systemConfig: false,
-      analytics: false, auditLogs: false, trainingSOPs: true,
-      emergencyAlerts: true, sosButton: true, alertQRF: true, alertGideon: true, alertAdmin: false,
-      badgeManagement: false, qrGeneration: false,
-      parkingManagement: false, transportFeatures: false,
-      operationManagement: false,
-      performanceMetrics: true, performanceOwnUnit: true, performanceGlobal: false,
-    },
-  },
-
-  // ═══════════════════════════════════════════════════
-  // TEAM MEMBER - Field operator
-  // ═══════════════════════════════════════════════════
-  team_member: {
-    allowedScreens: [
-      // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
-      'blacklist/index', 'blacklist/details', 'blacklist/items',
-      'dashboard', 'reports', 'tracking', 'map',
-      'gps_checkin', 'emergencyPush', 'notifications', 'settings',
-      'schedule',
-    ],
-    features: {
-      incidentReporting: true, incidentManagement: false, incidentClose: false,
-      incidentEscalate: true, incidentReassign: false, incidentDelete: false,
-      incidentReopenClosed: false, viewOwnIncidents: true, viewAllIncidents: false,
-      viewAssignedIncidents: false,
-      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
-      cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
-      zoneControl: false,
-      liveGPS: true, gpsTrackOthers: false, gpsTrackSelf: true,
-      broadcastSend: false, broadcastReceive: true,
-      communication: true, commandChannel: false, qrfChannel: false, unitChat: false,
-      shiftManagement: false, shiftCreate: false, shiftView: true,
-      teamManagement: false, teamViewOwn: false, teamViewAll: false,
-      userManagement: false, roleManagement: false, systemConfig: false,
-      analytics: false, auditLogs: false, trainingSOPs: false,
-      emergencyAlerts: true, sosButton: true, alertQRF: true, alertGideon: false, alertAdmin: false,
-      badgeManagement: false, qrGeneration: false,
-      parkingManagement: false, transportFeatures: false,
-      operationManagement: false,
-      performanceMetrics: false, performanceOwnUnit: false, performanceGlobal: false,
     },
   },
 
@@ -576,30 +508,10 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
 };
 
 /**
- * Screens explicitly excluded from Unit Head's functional-role inheritance
- * below, regardless of what the headed unit type's own allowedScreens
- * contains. VIP access is restricted to Admin, Access Control, and Gideon
- * only — a Unit Head must not gain it just by heading an access_control-type
- * unit.
- */
-const UNIT_HEAD_INHERITANCE_BLOCKLIST = ['badgePass', 'addVip'];
-
-/**
- * Screens available to whatever functional role(s) a Unit Head actually
- * heads (looked up by their unit's `unit_type`, e.g. "access_control") — so
- * heading a unit unlocks the same operational screens a regular member of
- * that role sees. Callers merge this into the Unit Head's own screens.
- */
-export const getFunctionalScreensForUnitTypes = (unitTypes: string[]): string[] => {
-  const screens = unitTypes.flatMap((type) => rolePermissions[type as UserRole]?.allowedScreens || []);
-  return Array.from(new Set(screens)).filter((screen) => !UNIT_HEAD_INHERITANCE_BLOCKLIST.includes(screen));
-};
-
-/**
  * Check if a role has access to a specific screen
  * Handles nested routes like 'blacklist/index', 'blacklist/add', etc.
- * `extraScreens` (e.g. from getFunctionalScreensForUnitTypes) are merged in
- * on top of the role's own allowedScreens.
+ * `extraScreens` (e.g. a Team Lead's currently-led functional screens) are
+ * merged in on top of the role's own allowedScreens.
  */
 export const canAccessScreen = (role: UserRole, screenName: string, extraScreens: string[] = []): boolean => {
   const perms = rolePermissions[role];

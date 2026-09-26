@@ -14,5 +14,6 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/triggers", CreateTrigger).Methods("POST")
 	baseRoute.HandleFunc("/triggers", ListTriggers).Methods("GET")
 	baseRoute.HandleFunc("/triggers/{id:[0-9]+}", UpdateTrigger).Methods("PUT")
+	baseRoute.HandleFunc("/triggers/{id:[0-9]+}", DeleteTrigger).Methods("DELETE")
 	baseRoute.HandleFunc("/logs", GetTriggerLogs).Methods("GET")
 }

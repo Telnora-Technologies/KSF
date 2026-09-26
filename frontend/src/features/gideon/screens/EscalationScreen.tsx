@@ -169,7 +169,7 @@ const GideonEscalationScreen = () => {
   const filters = ['All', 'Open', 'In Progress', 'Resolved'];
 
   const { data: escalationsData, isLoading, refetch } = useGetEscalationsQuery();
-  const [escalateToAdmin, { isLoading: isEscalating }] = useEscalateIncidentToAdminMutation();
+  const [escalateToAdmin] = useEscalateIncidentToAdminMutation();
   const [reassignIncident, { isLoading: isReassigning }] = useReassignIncidentMutation();
 
   const handleEscalateToAdmin = async (incidentId: number, incidentTitle: string) => {
@@ -186,7 +186,7 @@ const GideonEscalationScreen = () => {
               await escalateToAdmin(incidentId).unwrap();
               Alert.alert('Success', 'Incident has been escalated to Admin.');
               refetch();
-            } catch (error) {
+            } catch {
               Alert.alert('Error', 'Failed to escalate incident. Please try again.');
             }
           },

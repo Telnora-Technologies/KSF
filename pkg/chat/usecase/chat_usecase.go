@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -117,27 +118,104 @@ func chatDirectoryUserIds(currentUser userModel.Users) (ids []uint, scoped bool,
 	return out, true, nil
 }
 
+// GetConversations answers "what are my chats" - polled by every signed-in
+// phone every 15 seconds, so this is one of the busiest calls in the app.
+// It used to build each conversation's summary one at a time (a loop over
+// every conversation, each doing 5+ of its own queries, one of them itself
+// looping over every member to fetch their roles) - for a handful of
+// conversations with real membership sizes that was hundreds of separate
+// SQL statements for a single poll. This batches every one of those steps
+// into a small, fixed number of queries regardless of how many conversations
+// or members there are.
 func GetConversations(currentUser userModel.Users) ([]ConversationSummary, error) {
-	repo := chatRepo.NewChatRepository(database.GetDB())
 	db := database.GetDB()
 
-	conversations, err := repo.GetConversationsByUserID(currentUser.ID)
-	if err != nil {
+	var memberships []chatModel.ChatConversationMember
+	if err := db.
+		Preload("Conversation").
+		Preload("Conversation.Members.User").
+		Where("user_id = ?", currentUser.ID).
+		Find(&memberships).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
+	if len(memberships) == 0 {
+		return []ConversationSummary{}, nil
+	}
 
-	summaries := make([]ConversationSummary, 0, len(conversations))
-	for _, conversation := range conversations {
-		membership, err := repo.GetMembershipByConversationAndUserID(conversation.ID, currentUser.ID)
-		if err != nil {
+	convIDs := make([]uint, 0, len(memberships))
+	membershipByConv := make(map[uint]chatModel.ChatConversationMember, len(memberships))
+	for _, m := range memberships {
+		if m.Conversation == nil {
+			continue
+		}
+		// E5b: an archived conversation (its linked operation has ended)
+		// drops out of the normal chat list - its messages are never
+		// deleted, just no longer surfaced as an active conversation to chat in.
+		if m.Conversation.IsArchived {
+			continue
+		}
+		convIDs = append(convIDs, m.ConversationID)
+		membershipByConv[m.ConversationID] = m
+	}
+
+	unreadByConv := attachUnreadCounts(db, convIDs, currentUser.ID, membershipByConv)
+	lastMessageByConv := attachLastMessages(db, convIDs)
+
+	// Every member's roles, across every conversation, in one batch - the
+	// original per-member-per-conversation GetRoles() calls were the largest
+	// single share of the query count this fix closes.
+	memberUserByID := make(map[uint]*userModel.Users)
+	for _, convID := range convIDs {
+		conversation := membershipByConv[convID].Conversation
+		if conversation == nil {
+			continue
+		}
+		for i := range conversation.Members {
+			if u := conversation.Members[i].User; u != nil {
+				memberUserByID[u.ID] = u
+			}
+		}
+	}
+	memberUsers := make([]userModel.Users, 0, len(memberUserByID))
+	for _, u := range memberUserByID {
+		memberUsers = append(memberUsers, *u)
+	}
+	memberUsers = userUsecase.AttachUserRoles(memberUsers)
+	rolesByUserID := make(map[uint][]userModel.UserRoles, len(memberUsers))
+	for _, u := range memberUsers {
+		rolesByUserID[u.ID] = u.Roles
+	}
+
+	summaries := make([]ConversationSummary, 0, len(convIDs))
+	for _, convID := range convIDs {
+		membership := membershipByConv[convID]
+		conversation := membership.Conversation
+		if conversation == nil {
 			continue
 		}
 
-		summary, err := buildConversationSummary(db, conversation, *membership, repo)
-		if err != nil {
-			return nil, err
+		chatUsers := make([]ChatUser, 0, len(conversation.Members))
+		for _, member := range conversation.Members {
+			if member.User == nil {
+				continue
+			}
+			u := *member.User
+			u.Roles = rolesByUserID[u.ID]
+			chatUsers = append(chatUsers, formatChatUser(u))
 		}
-		summaries = append(summaries, summary)
+
+		summaries = append(summaries, ConversationSummary{
+			ID:            conversation.ID,
+			Type:          conversation.Type,
+			Name:          conversation.Name,
+			CreatedAt:     conversation.CreatedAt,
+			UpdatedAt:     conversation.UpdatedAt,
+			LastMessageAt: conversation.LastMessageAt,
+			UnreadCount:   unreadByConv[convID],
+			LastReadAt:    membership.LastReadAt,
+			Members:       chatUsers,
+			LastMessage:   lastMessageByConv[convID],
+		})
 	}
 
 	sort.Slice(summaries, func(i, j int) bool {
@@ -153,6 +231,132 @@ func GetConversations(currentUser userModel.Users) ([]ConversationSummary, error
 	})
 
 	return summaries, nil
+}
+
+// attachUnreadCounts counts, in one query instead of one per conversation,
+// how many messages in each conversation the current user hasn't read yet
+// (sent by someone else, after their own last-read time for THAT specific
+// conversation - each conversation has its own cutoff). Pulls every
+// candidate row from the earliest cutoff across all of them, then applies
+// each conversation's own exact cutoff in memory.
+func attachUnreadCounts(db *gorm.DB, convIDs []uint, currentUserID uint, membershipByConv map[uint]chatModel.ChatConversationMember) map[uint]int64 {
+	result := make(map[uint]int64, len(convIDs))
+	if len(convIDs) == 0 {
+		return result
+	}
+
+	query := db.Model(&chatModel.ChatMessage{}).
+		Where("conversation_id IN ? AND sender_id <> ?", convIDs, currentUserID)
+
+	var noFloor bool
+	var earliest *time.Time
+	for _, id := range convIDs {
+		lastReadAt := membershipByConv[id].LastReadAt
+		if lastReadAt == nil {
+			noFloor = true
+			break
+		}
+		if earliest == nil || lastReadAt.Before(*earliest) {
+			earliest = lastReadAt
+		}
+	}
+	if !noFloor && earliest != nil {
+		query = query.Where("created_at > ?", *earliest)
+	}
+
+	var rows []struct {
+		ConversationID uint
+		CreatedAt      time.Time
+	}
+	if err := query.Select("conversation_id, created_at").Scan(&rows).Error; err != nil {
+		log.Println("attachUnreadCounts: failed to batch-load unread messages:", err)
+		return result
+	}
+
+	for _, row := range rows {
+		lastReadAt := membershipByConv[row.ConversationID].LastReadAt
+		if lastReadAt != nil && !row.CreatedAt.After(*lastReadAt) {
+			continue
+		}
+		result[row.ConversationID]++
+	}
+	return result
+}
+
+// attachLastMessages fetches the single most recent message for every
+// conversation in two queries total (one to find each conversation's latest
+// timestamp, one to fetch exactly those rows) instead of one query per
+// conversation, then batch-attaches each message's sender the same way (one
+// query for every sender needed, not one per message).
+func attachLastMessages(db *gorm.DB, convIDs []uint) map[uint]*chatModel.ChatMessage {
+	result := make(map[uint]*chatModel.ChatMessage, len(convIDs))
+	if len(convIDs) == 0 {
+		return result
+	}
+
+	var maxRows []struct {
+		ConversationID uint
+		MaxCreatedAt   time.Time
+	}
+	if err := db.Model(&chatModel.ChatMessage{}).
+		Select("conversation_id, MAX(created_at) AS max_created_at").
+		Where("conversation_id IN ?", convIDs).
+		Group("conversation_id").
+		Scan(&maxRows).Error; err != nil {
+		log.Println("attachLastMessages: failed to find latest message times:", err)
+		return result
+	}
+	if len(maxRows) == 0 {
+		return result
+	}
+
+	// Exact (conversation_id, created_at) pairs, OR'd together, so a shared
+	// timestamp between two different conversations can never cross-match -
+	// each condition only matches its own conversation's own latest row.
+	query := db.Model(&chatModel.ChatMessage{})
+	for i, row := range maxRows {
+		cond := db.Where("conversation_id = ? AND created_at = ?", row.ConversationID, row.MaxCreatedAt)
+		if i == 0 {
+			query = query.Where(cond)
+		} else {
+			query = query.Or(cond)
+		}
+	}
+	var messages []chatModel.ChatMessage
+	if err := query.Find(&messages).Error; err != nil {
+		log.Println("attachLastMessages: failed to load latest messages:", err)
+		return result
+	}
+
+	senderIDs := make([]uint, 0, len(messages))
+	seenSender := make(map[uint]bool, len(messages))
+	for _, msg := range messages {
+		if !seenSender[msg.SenderID] {
+			seenSender[msg.SenderID] = true
+			senderIDs = append(senderIDs, msg.SenderID)
+		}
+	}
+	sendersByID := make(map[uint]userModel.Users, len(senderIDs))
+	if len(senderIDs) > 0 {
+		var senders []userModel.Users
+		if err := db.Where("id IN ?", senderIDs).Find(&senders).Error; err != nil {
+			log.Println("attachLastMessages: failed to batch-load senders:", err)
+		}
+		for _, s := range senders {
+			sendersByID[s.ID] = s
+		}
+	}
+
+	for i := range messages {
+		msg := messages[i]
+		if sender, ok := sendersByID[msg.SenderID]; ok {
+			senderCopy := sender
+			msg.Sender = &senderCopy
+		}
+		msgCopy := msg
+		result[msg.ConversationID] = &msgCopy
+	}
+	return result
 }
 
 func CreateOrGetDirectConversation(currentUser userModel.Users, targetUserID uint) (ConversationSummary, error) {
@@ -255,7 +459,7 @@ func authorizeDirectChatTarget(currentUser userModel.Users, targetUserID uint) e
 
 func CreateGroupConversation(currentUser userModel.Users, request chatModel.CreateGroupChatRequest) (ConversationSummary, error) {
 	if !canCreateGroup(currentUser) {
-		return ConversationSummary{}, fmt.Errorf("only admin, gideon, and unit head can create group chats")
+		return ConversationSummary{}, fmt.Errorf("only admin, gideon, unit head, and a currently active team lead can create group chats")
 	}
 	// A Gideon's group is scoped the same as their direct chats and
 	// broadcasts — Admin and (legacy) Unit Head are unrestricted here, same
@@ -286,6 +490,19 @@ func CreateGroupConversation(currentUser userModel.Users, request chatModel.Crea
 		return ConversationSummary{}, fmt.Errorf("group chat must contain at least two members")
 	}
 
+	// E5b: an operation link is optional, and only ever set deliberately by
+	// the creator — a real, currently-active operation must exist, so this
+	// group can't be silently tied to a made-up or already-ended one.
+	if request.OperationID != nil && *request.OperationID != 0 {
+		var op operationsModel.Operations
+		if err := database.GetDB().Select("id", "status").First(&op, *request.OperationID).Error; err != nil {
+			return ConversationSummary{}, fmt.Errorf("invalid operation id")
+		}
+		if op.Status != operationsModel.OperationStatusActive {
+			return ConversationSummary{}, fmt.Errorf("this operation is not active, so a new chat can't be linked to it")
+		}
+	}
+
 	for _, userID := range memberIDs {
 		member, err := userrepo.GetUserById(userID)
 		if err != nil {
@@ -305,6 +522,7 @@ func CreateGroupConversation(currentUser userModel.Users, request chatModel.Crea
 		Name:          strings.TrimSpace(request.Name),
 		CreatedByID:   currentUser.ID,
 		LastMessageAt: nil, // No message yet, will be set when first message is sent
+		OperationId:   request.OperationID,
 	}
 
 	members := make([]chatModel.ChatConversationMember, 0, len(memberIDs))
@@ -460,11 +678,18 @@ func canCreateGroup(user userModel.Users) bool {
 		if role.Role == nil {
 			continue
 		}
-		if role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON || role.Role.Name == userModel.ROLE_UNIT_HEAD {
+		if role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_GIDEON {
 			return true
 		}
 	}
-	return false
+	// A currently-active Team Lead gets the same group-chat privilege a
+	// permanent Unit Head used to have, same pairing already used for
+	// broadcasts (Broadcast_usecase.go's CanCreateBroadcast).
+	isLead, err := specialRolesUsecase.IsCurrentlyATeamLead(user.ID)
+	if err != nil {
+		return false
+	}
+	return isLead
 }
 
 func canonicalPair(a, b uint) (uint, uint) {

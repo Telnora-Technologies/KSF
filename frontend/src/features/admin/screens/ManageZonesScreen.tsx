@@ -372,7 +372,7 @@ const ManageZonesScreen = () => {
         )}
       />
 
-      <Modal visible={showMapModal} animationType="slide">
+      <Modal visible={showMapModal} animationType="slide" onRequestClose={() => setShowMapModal(false)}>
         <View style={styles.mapModal}>
           <View style={styles.mapHeader}>
             <Text style={styles.mapTitle}>Select Zone Location</Text>
@@ -414,7 +414,7 @@ const ManageZonesScreen = () => {
         </View>
       </Modal>
 
-      <Modal visible={showEditModal} animationType="slide">
+      <Modal visible={showEditModal} animationType="slide" onRequestClose={() => setShowEditModal(false)}>
         <View style={styles.editModal}>
           <View style={styles.mapHeader}>
             <Text style={styles.mapTitle}>Edit Zone</Text>

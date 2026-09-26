@@ -1,10 +1,9 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, Image, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { User } from '../../../types';
-import { Link, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import { 
     useGetUsersQuery, 
@@ -21,6 +20,7 @@ import { StatCard } from '../../shared/components/StatCard';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
 import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
+import { FALLBACK_AVATAR_URL } from '../../../utils/userAvatar';
 
 const CommandCenterScreen = () => {
   const theme = useAppTheme();
@@ -49,7 +49,7 @@ const CommandCenterScreen = () => {
         id: apiUser.id,
         name: apiUser.name,
         role: apiUser.role?.replace(/_/g, ' ').toUpperCase() || 'Member',
-        avatar: apiUser.avatar || `https://i.pravatar.cc/150?u=${apiUser.id}`,
+        avatar: apiUser.avatar || FALLBACK_AVATAR_URL,
         status,
         label,
       };

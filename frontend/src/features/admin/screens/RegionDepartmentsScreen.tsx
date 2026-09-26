@@ -30,7 +30,7 @@ const RegionDepartmentsScreen = () => {
   const organizationId = parseNumberParam(params.organizationId);
   const organizationNameParam = Array.isArray(params.organizationName) ? params.organizationName[0] : params.organizationName;
 
-  const { data: departmentsData = [], isLoading } = useGetDepartmentsQuery();
+  const { data: departmentsData = [], isLoading, error: departmentsError } = useGetDepartmentsQuery();
   const { data: organizationsData = [] } = useGetOrganizationsQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
 
@@ -89,11 +89,19 @@ const RegionDepartmentsScreen = () => {
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
-            <View style={styles.emptyState}>
-              <Ionicons name="layers-outline" size={32} color={theme.colors.textSecondary} />
-              <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>No departments yet</Text>
-              <Text style={[styles.emptySubtitle, { color: theme.colors.textSecondary }]}>Create the first department for this region.</Text>
-            </View>
+            departmentsError ? (
+              <View style={styles.emptyState}>
+                <Ionicons name="cloud-offline-outline" size={32} color={theme.colors.textSecondary} />
+                <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>Failed to load departments</Text>
+                <Text style={[styles.emptySubtitle, { color: theme.colors.textSecondary }]}>Please try again shortly.</Text>
+              </View>
+            ) : (
+              <View style={styles.emptyState}>
+                <Ionicons name="layers-outline" size={32} color={theme.colors.textSecondary} />
+                <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>No departments yet</Text>
+                <Text style={[styles.emptySubtitle, { color: theme.colors.textSecondary }]}>Create the first department for this region.</Text>
+              </View>
+            )
           }
           renderItem={({ item }) => (
             <TouchableOpacity

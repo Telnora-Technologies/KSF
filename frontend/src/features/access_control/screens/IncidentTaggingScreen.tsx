@@ -19,11 +19,13 @@ import { User } from '../../../types'
 import { router } from 'expo-router'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import * as Location from 'expo-location'
+import * as FileSystem from 'expo-file-system'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import {
   useGetBroadcastsQuery,
   useReportIncidentMutation,
   useCreateBroadcastMutation,
+  useUploadIncidentMediaMutation,
 } from '../../../state/features/apiSlice'
 import { reportAlreadyExplained } from '../../../utils/operationChoice'
 import { alertFailureText, createReportFlow, reportSuccessText, type FlowOutcome, type PendingAlert } from '../../../utils/reportFlow'
@@ -238,6 +240,7 @@ const IncidentTaggingScreen = () => {
     useReportIncidentMutation()
   const [createBroadcast, { isLoading: isSendingAlert }] =
     useCreateBroadcastMutation()
+  const [uploadIncidentMedia] = useUploadIncidentMediaMutation()
 
   const isLoading = isSubmitting || isSendingAlert
 
@@ -424,7 +427,7 @@ const IncidentTaggingScreen = () => {
         const photo = await cameraRef.current.takePictureAsync()
         setCapturedImage(photo.uri)
         setIsCameraVisible(false)
-      } catch (error) {
+      } catch {
         Alert.alert('Error', 'Failed to capture photo.')
       }
     }
@@ -484,6 +487,17 @@ const IncidentTaggingScreen = () => {
       // The report is filed once; each alert is sent on its own, so one that
       // fails does not hide the ones that went out, and trying again after a
       // failure sends only what is missing (see utils/reportFlow.ts).
+      // G3: capturedImage used to be sent straight through as media_urls -
+      // that's the phone's own local, temporary file path, which looked
+      // fine here but worked nowhere outside this one device. Upload it to
+      // real storage first and submit the real URL instead.
+      let uploadedImageUrl = ''
+      if (capturedImage) {
+        const base64 = await FileSystem.readAsStringAsync(capturedImage, { encoding: FileSystem.EncodingType.Base64 })
+        const result = await uploadIncidentMedia({ media: `data:image/jpeg;base64,${base64}` }).unwrap()
+        uploadedImageUrl = result.url
+      }
+
       const locationInfo = `Location: ${locationAddress} (${locationRegion})`
       const outcome = await flow.submit(async () => {
         // Submit incident report with dynamic location
@@ -498,7 +512,7 @@ const IncidentTaggingScreen = () => {
               region: locationRegion,
             },
             severity: severityMap[selectedPriority],
-            media_urls: capturedImage || '',
+            media_urls: uploadedImageUrl,
           },
         }).unwrap()
 
@@ -598,7 +612,7 @@ const IncidentTaggingScreen = () => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <Header user={user} broadcasts={broadcasts} />
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         {/* Location Card */}
         <View style={styles.locationCard}>
           <View style={styles.locationHeader}>

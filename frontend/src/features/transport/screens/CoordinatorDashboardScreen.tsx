@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   RefreshControl,
-  ActivityIndicator,
   Image,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
@@ -20,15 +19,12 @@ import {
   useGetBroadcastsQuery
 } from '../../../state/features/apiSlice'
 import { VehicleAssignment } from '../../../types'
-import { getTransportNavigationItems, canPerformTransportAction, canCoordinatorAccessRoute } from '../utils/transportPermissions'
+import { canCoordinatorAccessRoute } from '../utils/transportPermissions'
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
-import { StatCard } from '../../shared/components/StatCard';
-import { ActionGrid } from '../../shared/components/ActionGrid';
-import { ActionRow } from '../../shared/components/ActionRow';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
 const ROUTE_STATUS_LABELS: Record<string, { label: string; type: 'success' | 'warning' | 'info' | 'neutral' }> = {
@@ -44,7 +40,7 @@ const ROUTE_STATUS_LABELS: Record<string, { label: string; type: 'success' | 'wa
 const CoordinatorDashboardScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const { user } = useSelector((state: RootState) => state.auth)
+  const { user, selectedRole } = useSelector((state: RootState) => state.auth)
   const [refreshing, setRefreshing] = React.useState(false)
 
   const { data: broadcasts } = useGetBroadcastsQuery()
@@ -55,7 +51,6 @@ const CoordinatorDashboardScreen = () => {
 
   const {
     data: routeDetail,
-    isLoading: isLoadingDetail,
   } = useGetTransportRouteByIdQuery(assignedRoute?.route_id || 0, {
     skip: !assignedRoute?.route_id,
   })
@@ -100,15 +95,12 @@ const CoordinatorDashboardScreen = () => {
   // Vehicle image URL
   const vehicleImageUrl = assignedVehicle?.vehicle_image_url
 
-  // Get role-based navigation items
-  const navigationItems = useMemo(() => {
-    return getTransportNavigationItems(user?.role || 'team_member')
-  }, [user?.role])
-
   // Check permissions
-  const canSubmitFieldData = canPerformTransportAction(user?.role || 'team_member', 'canSubmitFieldData')
+  // C18b: was user?.role (whichever role happened to be listed first in the
+  // database), not selectedRole (the role actually picked right now) - same
+  // mistake as C18, here too.
   const canAccessRoute = canCoordinatorAccessRoute(
-    user?.role || 'team_member', 
+    selectedRole || null,
     assignedRoute?.route_id || 0, 
     assignedRoute?.route_id
   )

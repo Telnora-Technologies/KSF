@@ -18,6 +18,8 @@ import (
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
+	"github.com/ksf-service/utils/misc"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -34,7 +36,12 @@ func CreatOperationZone(zone model.OperationalZones) (zones model.OperationalZon
 	return zone, nil
 }
 
-func RestricUnrestrictZone(zoneId uint, restrict bool) (zones model.OperationalZones, error error) {
+// A17b: the audit line used to credit zone.Creator (whoever first made this
+// zone) instead of actor (whoever is actually flipping the restriction right
+// now) — misattributing every change to the original creator forever. Same
+// fix applied to UpdateOperationZone, DeleteOperationZone, UpdateOperation,
+// DeleteOperation, ArchiveOperation and AttachOperationToUser below.
+func RestricUnrestrictZone(zoneId uint, restrict bool, actor userModel.Users) (zones model.OperationalZones, error error) {
 	db := database.GetDB()
 	var zone model.OperationalZones
 	if err := db.Preload(clause.Associations).First(&zone, zoneId).Error; err != nil {
@@ -45,14 +52,7 @@ func RestricUnrestrictZone(zoneId uint, restrict bool) (zones model.OperationalZ
 	if err != nil {
 		return model.OperationalZones{}, exception.HandleDBError(err)
 	}
-	log.Println("zone creator", zone.Creator)
-	// zone.Creator can be nil even after Preload if the creating user's
-	// account has since been soft-deleted (Preload excludes soft-deleted
-	// rows by default) — same class of panic already fixed for
-	// DeleteOperation/DeleteOperationZone, guarded here too.
-	if zone.Creator != nil {
-		userrepo.UpdateAuditLog(*zone.Creator, "operation_zone", "admin changed restriction status of operational zone: "+zone.Name)
-	}
+	userrepo.UpdateAuditLog(actor, "operation_zone", "admin changed restriction status of operational zone: "+zone.Name)
 	return zone, nil
 }
 
@@ -67,7 +67,7 @@ func GetAllZones() ([]model.OperationalZones, error) {
 	return zones, nil
 }
 
-func UpdateOperationZone(zoneId uint, updates model.OperationalZones) (model.OperationalZones, error) {
+func UpdateOperationZone(zoneId uint, updates model.OperationalZones, actor userModel.Users) (model.OperationalZones, error) {
 	db := database.GetDB()
 	var zone model.OperationalZones
 	if err := db.Preload(clause.Associations).First(&zone, zoneId).Error; err != nil {
@@ -84,19 +84,13 @@ func UpdateOperationZone(zoneId uint, updates model.OperationalZones) (model.Ope
 		return model.OperationalZones{}, exception.HandleDBError(err)
 	}
 
-	if zone.Creator != nil {
-		userrepo.UpdateAuditLog(*zone.Creator, "operation_zone", "admin updated operational zone: "+zone.Name)
-	}
+	userrepo.UpdateAuditLog(actor, "operation_zone", "admin updated operational zone: "+zone.Name)
 	return zone, nil
 }
 
-func DeleteOperationZone(zoneId uint) error {
+func DeleteOperationZone(zoneId uint, actor userModel.Users) error {
 	db := database.GetDB()
 	var zone model.OperationalZones
-	// Preload needed so zone.Creator is populated for the audit log call
-	// below — First alone leaves belongs-to associations nil, which
-	// previously caused a nil-pointer panic on *zone.Creator right after
-	// the row was already deleted.
 	if err := db.Preload(clause.Associations).First(&zone, zoneId).Error; err != nil {
 		return exception.HandleDBError(err)
 	}
@@ -113,9 +107,7 @@ func DeleteOperationZone(zoneId uint) error {
 		return exception.HandleDBError(err)
 	}
 
-	if zone.Creator != nil {
-		userrepo.UpdateAuditLog(*zone.Creator, "operation_zone", "admin deleted operational zone: "+zone.Name)
-	}
+	userrepo.UpdateAuditLog(actor, "operation_zone", "admin deleted operational zone: "+zone.Name)
 	return nil
 }
 
@@ -123,6 +115,13 @@ func CreateOperations(operation model.Operations) (model.Operations, error) {
 	db := database.GetDB()
 	if operation.Status == "" {
 		operation.Status = "active"
+	}
+	// Past-date rejection only ever applies at creation — see
+	// ValidateEventDateNotPast's own comment for why editing an existing
+	// (e.g. already-completed/archived) operation must never be blocked by
+	// its own already-past date.
+	if err := model.ValidateEventDateNotPast(operation.EventDate); err != nil {
+		return model.Operations{}, err
 	}
 	err := db.Save(&operation).Error
 	if err != nil {
@@ -145,12 +144,8 @@ func CreateOperations(operation model.Operations) (model.Operations, error) {
 // the "gideon" label as a side effect of this assignment, so every existing
 // piece of code that still reads that label (route access, notification
 // targeting, report categorization) keeps working unchanged.
-func AttachOperationToUser(userId uint, operationId uint) (model.Operations, error) {
+func AttachOperationToUser(userId uint, operationId uint, actor userModel.Users) (model.Operations, error) {
 	db := database.GetDB()
-	var operation model.Operations
-	if err := db.Preload(clause.Associations).First(&operation, operationId).Error; err != nil {
-		return model.Operations{}, exception.HandleDBError(err)
-	}
 
 	us, err := userrepo.GetUserById(userId)
 	if err != nil {
@@ -160,26 +155,51 @@ func AttachOperationToUser(userId uint, operationId uint) (model.Operations, err
 		return model.Operations{}, err
 	}
 
-	// A Gideon commands ONE running operation. Naming one for an operation that
-	// is not running would hand them a permanent Gideon role nothing ever takes
-	// back (the end-of-operation job only revokes when an operation ends).
-	var alreadyCommanding []model.Operations
-	if err := db.Where("gideon_id = ? AND status = ? AND id <> ?", userId, model.OperationStatusActive, operationId).
-		Find(&alreadyCommanding).Error; err != nil {
-		return model.Operations{}, exception.HandleDBError(err)
-	}
-	if err := validateGideonAssignment(operation, alreadyCommanding); err != nil {
+	// G8: the read-check-write below used to run with no transaction and no
+	// locking at all, which allowed two real races: (a) two different
+	// people being assigned Gideon of the SAME operation at once - both
+	// read GideonId=0, both passed, and BOTH ended up granted the
+	// permanent gideon role even though only one could actually end up as
+	// the operation's own commander; (b) the SAME person being assigned
+	// Gideon of two DIFFERENT operations at once - both alreadyCommanding
+	// checks ran before either write landed, so the "one operation at a
+	// time" rule below never saw the other assignment. Locking the target
+	// person's own row (closes race b - a concurrent attempt on them can't
+	// proceed until this one commits) and the operation's own row (closes
+	// race a) for the whole check+write closes both.
+	var operation model.Operations
+	var previousGideonId uint
+	err = db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&userModel.Users{}, userId).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Preload(clause.Associations).First(&operation, operationId).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+
+		// A Gideon commands ONE running operation. Naming one for an operation that
+		// is not running would hand them a permanent Gideon role nothing ever takes
+		// back (the end-of-operation job only revokes when an operation ends).
+		var alreadyCommanding []model.Operations
+		if err := tx.Where("gideon_id = ? AND status = ? AND id <> ?", userId, model.OperationStatusActive, operationId).
+			Find(&alreadyCommanding).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		if err := validateGideonAssignment(operation, alreadyCommanding); err != nil {
+			return err
+		}
+
+		previousGideonId = operation.GideonId
+		operation.GideonId = us.ID
+		if err := tx.Save(&operation).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		return nil
+	})
+	if err != nil {
 		return model.Operations{}, err
 	}
-
-	previousGideonId := operation.GideonId
-	operation.GideonId = us.ID
-	if err := db.Save(&operation).Error; err != nil {
-		return model.Operations{}, exception.HandleDBError(err)
-	}
-	if operation.Creator != nil {
-		userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin assigned operation: "+operation.Name+" to gideon: "+us.Firstname+" "+us.Lastname)
-	}
+	userrepo.UpdateAuditLog(actor, "operation", "admin assigned operation: "+operation.Name+" to gideon: "+us.Firstname+" "+us.Lastname)
 
 	syncGideonRoleGrant(us.ID)
 	// If this operation is being handed to someone new, the previous holder
@@ -330,7 +350,7 @@ func GetAllOperations() ([]model.Operations, error) {
 	if err != nil {
 		return nil, exception.HandleDBError(err)
 	}
-	return attachIncidentCounts(attachGideonNames(operations)), nil
+	return attachPersonnelAndCheckinCounts(attachIncidentCounts(attachGideonNames(operations))), nil
 }
 
 // attachGideonNames resolves each operation's GideonId to a real display
@@ -411,7 +431,49 @@ func attachIncidentCounts(operations []model.Operations) []model.Operations {
 	return operations
 }
 
-func UpdateOperation(operationId uint, updates model.Operations) (model.Operations, error) {
+// attachPersonnelAndCheckinCounts (C8b) resolves each operation's real
+// personnel count (distinct people shifted on it) and check-in count (shifts
+// on it that were actually checked in) with one batch query — same pattern,
+// and same raw-table-name reasoning, as attachIncidentCounts above. Raw SQL
+// (not GORM's Distinct/Count helpers) so both aggregates come back in a
+// single query per list, not two.
+func attachPersonnelAndCheckinCounts(operations []model.Operations) []model.Operations {
+	ids := make([]uint, 0, len(operations))
+	for _, op := range operations {
+		ids = append(ids, op.ID)
+	}
+	if len(ids) == 0 {
+		return operations
+	}
+
+	var rows []struct {
+		OperationId uint
+		Personnel   int64
+		Checkins    int64
+	}
+	if err := database.GetDB().Table("shifts").
+		Select("operation_id, COUNT(DISTINCT assigned_personnel_id) as personnel, COUNT(check_in_time) as checkins").
+		Where("operation_id IN ?", ids).
+		Group("operation_id").
+		Scan(&rows).Error; err != nil {
+		log.Println("attachPersonnelAndCheckinCounts: failed to count shifts:", err)
+		return operations
+	}
+
+	byId := make(map[uint]struct{ Personnel, Checkins int64 }, len(rows))
+	for _, r := range rows {
+		byId[r.OperationId] = struct{ Personnel, Checkins int64 }{r.Personnel, r.Checkins}
+	}
+
+	for i := range operations {
+		counts := byId[operations[i].ID]
+		operations[i].PersonnelCount = counts.Personnel
+		operations[i].CheckinCount = counts.Checkins
+	}
+	return operations
+}
+
+func UpdateOperation(operationId uint, updates model.Operations, actor userModel.Users) (model.Operations, error) {
 	db := database.GetDB()
 	var operation model.Operations
 	if err := db.Preload(clause.Associations).First(&operation, operationId).Error; err != nil {
@@ -437,28 +499,48 @@ func UpdateOperation(operationId uint, updates model.Operations) (model.Operatio
 	operation.Name = updates.Name
 	operation.Venue = updates.Venue
 	operation.EventDate = updates.EventDate
-	operation.Status = updates.Status
+	// C14a: unlike OperationalZoneId/Status below, these are always
+	// overwritten from what the caller sent — same as Name/Venue/EventDate
+	// above. The Edit screen always resends its own current values (start
+	// time, end time, and end date or its absence), so there's no "field
+	// omitted, leave untouched" case to protect here, and this is exactly
+	// how a multi-day toggle gets turned back off (EndDate sent back as
+	// nil/empty).
+	operation.StartTime = updates.StartTime
+	operation.EndTime = updates.EndTime
+	operation.EndDate = updates.EndDate
+	if err := model.ValidateEndNotBeforeStart(operation.EventDate, operation.StartTime, operation.EndDate, operation.EndTime); err != nil {
+		return model.Operations{}, err
+	}
+	// Status is only applied when the caller actually supplied a non-empty
+	// value — same "don't clobber on omission" pattern as OperationalZoneId
+	// above. An update that omits status must leave it unchanged, not reset
+	// it to whatever the zero value implies; the handler used to default an
+	// omitted status to "active", silently un-archiving/un-cancelling/
+	// un-completing any operation edited without an explicit status.
+	if updates.Status != "" {
+		operation.Status = updates.Status
+	}
 
 	if err := db.Save(&operation).Error; err != nil {
 		return model.Operations{}, exception.HandleDBError(err)
 	}
-	if operation.Creator != nil {
-		userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin updated operation: "+operation.Name)
-	}
+	userrepo.UpdateAuditLog(actor, "operation", "admin updated operation: "+operation.Name)
 	// A direct edit can also be how an operation gets ended (e.g. setting
 	// status to cancelled) — not just the dedicated Archive action — so the
 	// same "no longer commanding this one" check has to run here too.
-	if wasActive && operation.Status != model.OperationStatusActive && operation.GideonId != 0 {
-		syncGideonRoleRevoke(operation.GideonId)
+	if wasActive && operation.Status != model.OperationStatusActive {
+		archiveChatConversationsForOperation(operation.ID)
+		if operation.GideonId != 0 {
+			syncGideonRoleRevoke(operation.GideonId)
+		}
 	}
 	return operation, nil
 }
 
-func DeleteOperation(operationId uint) error {
+func DeleteOperation(operationId uint, actor userModel.Users) error {
 	db := database.GetDB()
 	var operation model.Operations
-	// Preload needed so operation.Creator is populated for the audit log
-	// call below — see the identical fix in DeleteOperationZone.
 	if err := db.Preload(clause.Associations).First(&operation, operationId).Error; err != nil {
 		return exception.HandleDBError(err)
 	}
@@ -467,9 +549,7 @@ func DeleteOperation(operationId uint) error {
 		return exception.HandleDBError(err)
 	}
 
-	if operation.Creator != nil {
-		userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin deleted operation: "+operation.Name)
-	}
+	userrepo.UpdateAuditLog(actor, "operation", "admin deleted operation: "+operation.Name)
 	if operation.GideonId != 0 {
 		syncGideonRoleRevoke(operation.GideonId)
 	}
@@ -483,7 +563,7 @@ func GetAllOperationsByGideon(gideonId uint) ([]model.Operations, error) {
 	if err != nil {
 		return nil, exception.HandleDBError(err)
 	}
-	return attachIncidentCounts(operations), nil
+	return attachPersonnelAndCheckinCounts(attachIncidentCounts(operations)), nil
 }
 
 func GetAllOperationsByGideonById(gideonId uint, operationId uint, actor userModel.Users) (model.Operations, error) {
@@ -516,7 +596,7 @@ func GetAllOperationsByGideonById(gideonId uint, operationId uint, actor userMod
 	// the Gideon can still open their operation — and file the closing report —
 	// for the extra day after the event.
 	_ = parsedTime // the parse above only validates the "YYYY-MM-DD" layout
-	if isOperationExpired(operations.EventDate, time.Now()) {
+	if isOperationExpired(operations, time.Now()) {
 		log.Println("Event date is already expired", operations.EventDate)
 		return model.Operations{}, fmt.Errorf("event date is already expired")
 	}
@@ -524,7 +604,39 @@ func GetAllOperationsByGideonById(gideonId uint, operationId uint, actor userMod
 	return operations, nil
 }
 
-func ArchiveOperation(operationId uint) (model.Operations, error) {
+// rosterUserIds returns the distinct user ids currently on operationId's
+// roster (special_role_assignments), excluding already-notified excludeId
+// (typically the Gideon, notified separately with their own wording). Raw
+// table name, not the special_roles model package, to avoid an import cycle
+// (see attachIncidentCounts above for the same constraint).
+func rosterUserIds(operationId uint, excludeId uint) []uint {
+	var ids []uint
+	if err := database.GetDB().Table("special_role_assignments").
+		Where("operation_id = ? AND user_id <> ?", operationId, excludeId).
+		Distinct().Pluck("user_id", &ids).Error; err != nil {
+		log.Println("rosterUserIds: lookup failed:", err)
+		return nil
+	}
+	return ids
+}
+
+// archiveChatConversationsForOperation (E5b) marks every chat conversation
+// linked to operationId as archived, once that operation has ended — never
+// deletes a message, just hides the conversation from the normal chat list
+// (see chat usecase.GetConversations). Raw table name, not the chat model
+// package, to avoid an import cycle (pkg/chat already imports
+// pkg/operations/model the other way) — same constraint rosterUserIds above
+// already works around. Best effort: a failure here is logged and never
+// blocks the operation status change itself.
+func archiveChatConversationsForOperation(operationId uint) {
+	if err := database.GetDB().Table("chat_conversations").
+		Where("operation_id = ? AND is_archived = ?", operationId, false).
+		Update("is_archived", true).Error; err != nil {
+		log.Println("archiveChatConversationsForOperation: failed to archive:", err)
+	}
+}
+
+func ArchiveOperation(operationId uint, actor userModel.Users) (model.Operations, error) {
 	db := database.GetDB()
 	var operation model.Operations
 	if err := db.Preload(clause.Associations).First(&operation, operationId).Error; err != nil {
@@ -534,14 +646,120 @@ func ArchiveOperation(operationId uint) (model.Operations, error) {
 	if err := db.Save(&operation).Error; err != nil {
 		return model.Operations{}, exception.HandleDBError(err)
 	}
-	if operation.Creator != nil {
-		userrepo.UpdateAuditLog(*operation.Creator, "operation", "admin archived operation: "+operation.Name)
+	userrepo.UpdateAuditLog(actor, "operation", "admin archived operation: "+operation.Name)
+	archiveChatConversationsForOperation(operation.ID)
+	opId := operation.ID
+	// G10: this used to tell only the Gideon - nobody else rostered on the
+	// operation found out it was archived except by opening the app and
+	// checking.
+	for _, uid := range rosterUserIds(operation.ID, operation.GideonId) {
+		notificationsUsecase.CreateNotification(uid, notificationsModel.NotifOperationalUpdate,
+			"Operation archived", "Operation \""+operation.Name+"\" has been archived", "operation", &opId)
 	}
 	if operation.GideonId != 0 {
-		opId := operation.ID
 		notificationsUsecase.CreateNotification(operation.GideonId, notificationsModel.NotifOperationalUpdate,
 			"Operation archived", "Operation \""+operation.Name+"\" has been archived", "operation", &opId)
 		syncGideonRoleRevoke(operation.GideonId)
+	}
+	return operation, nil
+}
+
+// CancelOperation mirrors ArchiveOperation's shape exactly, moving an
+// operation to the terminal `cancelled` status instead of `archived`. A
+// cancelled operation's Gideon presumably shouldn't keep operation-scoped
+// authority either, so the same syncGideonRoleRevoke call ArchiveOperation
+// already makes fires here too — same reasoning, no new logic invented.
+func CancelOperation(operationId uint, actor userModel.Users) (model.Operations, error) {
+	db := database.GetDB()
+	var operation model.Operations
+	if err := db.Preload(clause.Associations).First(&operation, operationId).Error; err != nil {
+		return model.Operations{}, exception.HandleDBError(err)
+	}
+	operation.Status = model.OperationStatusCancelled
+	if err := db.Save(&operation).Error; err != nil {
+		return model.Operations{}, exception.HandleDBError(err)
+	}
+	userrepo.UpdateAuditLog(actor, "operation", "admin cancelled operation: "+operation.Name)
+	archiveChatConversationsForOperation(operation.ID)
+	opId := operation.ID
+	// G10: same fix as ArchiveOperation - the roster now hears about a
+	// cancellation too, not just the Gideon.
+	for _, uid := range rosterUserIds(operation.ID, operation.GideonId) {
+		notificationsUsecase.CreateNotification(uid, notificationsModel.NotifOperationalUpdate,
+			"Operation cancelled", "Operation \""+operation.Name+"\" has been cancelled", "operation", &opId)
+	}
+	if operation.GideonId != 0 {
+		notificationsUsecase.CreateNotification(operation.GideonId, notificationsModel.NotifOperationalUpdate,
+			"Operation cancelled", "Operation \""+operation.Name+"\" has been cancelled", "operation", &opId)
+		syncGideonRoleRevoke(operation.GideonId)
+	}
+	return operation, nil
+}
+
+// EndOperationNow (C14a) mirrors ArchiveOperation's shape, moving a running
+// operation straight to `completed` on Admin's say-so instead of waiting for
+// its real end time (or the legacy grace-day rule) to pass on its own —
+// the same natural end CompleteExpiredOperations gives an operation whose
+// time has actually run out, just triggered by a person instead of the
+// clock. Only a still-`active` operation can be ended this way; an already
+// archived/cancelled/completed one has nothing left to end.
+func EndOperationNow(operationId uint, actor userModel.Users) (model.Operations, error) {
+	db := database.GetDB()
+	var operation model.Operations
+	if err := db.Preload(clause.Associations).First(&operation, operationId).Error; err != nil {
+		return model.Operations{}, exception.HandleDBError(err)
+	}
+	if operation.Status != model.OperationStatusActive {
+		return model.Operations{}, fmt.Errorf("this operation is not active, so there is nothing to end")
+	}
+	operation.Status = model.OperationStatusCompleted
+	if err := db.Save(&operation).Error; err != nil {
+		return model.Operations{}, exception.HandleDBError(err)
+	}
+	userrepo.UpdateAuditLog(actor, "operation", "admin ended operation now: "+operation.Name)
+	archiveChatConversationsForOperation(operation.ID)
+	opId := operation.ID
+	for _, uid := range rosterUserIds(operation.ID, operation.GideonId) {
+		notificationsUsecase.CreateNotification(uid, notificationsModel.NotifOperationalUpdate,
+			"Operation ended", "Operation \""+operation.Name+"\" has been ended", "operation", &opId)
+	}
+	if operation.GideonId != 0 {
+		notificationsUsecase.CreateNotification(operation.GideonId, notificationsModel.NotifOperationalUpdate,
+			"Operation ended", "Operation \""+operation.Name+"\" has been ended", "operation", &opId)
+		syncGideonRoleRevoke(operation.GideonId)
+	}
+	return operation, nil
+}
+
+// ReactivateOperation moves an operation FROM `archived` or `cancelled` back
+// TO `active` — the reverse of what ArchiveOperation/CancelOperation do,
+// including granting the Gideon role back (syncGideonRoleGrant) if the
+// operation has a commander, mirroring the revoke those two functions make.
+// Reactivating a `completed` operation is refused: a naturally-completed
+// operation coming back needs a real decision, out of scope here (C14).
+func ReactivateOperation(operationId uint, actor userModel.Users) (model.Operations, error) {
+	db := database.GetDB()
+	var operation model.Operations
+	if err := db.Preload(clause.Associations).First(&operation, operationId).Error; err != nil {
+		return model.Operations{}, exception.HandleDBError(err)
+	}
+	if operation.Status != model.OperationStatusArchived && operation.Status != model.OperationStatusCancelled {
+		what := "is already active"
+		if operation.Status == model.OperationStatusCompleted {
+			what = "has already completed naturally and cannot be reactivated this way"
+		}
+		return model.Operations{}, fmt.Errorf("this operation %s. Only an archived or cancelled operation can be reactivated", what)
+	}
+	operation.Status = model.OperationStatusActive
+	if err := db.Save(&operation).Error; err != nil {
+		return model.Operations{}, exception.HandleDBError(err)
+	}
+	userrepo.UpdateAuditLog(actor, "operation", "admin reactivated operation: "+operation.Name)
+	if operation.GideonId != 0 {
+		opId := operation.ID
+		notificationsUsecase.CreateNotification(operation.GideonId, notificationsModel.NotifOperationalUpdate,
+			"Operation reactivated", "Operation \""+operation.Name+"\" is active again", "operation", &opId)
+		syncGideonRoleGrant(operation.GideonId)
 	}
 	return operation, nil
 }
@@ -562,11 +780,37 @@ func operationExpiryCutoff(now time.Time) string {
 	return now.UTC().AddDate(0, 0, -operationGraceDays).Format("2006-01-02")
 }
 
-// isOperationExpired reports whether an operation with this event date
-// ("YYYY-MM-DD") is over at time now. Plain string comparison is correct for
-// that layout (it sorts chronologically).
-func isOperationExpired(eventDate string, now time.Time) bool {
-	return eventDate < operationExpiryCutoff(now)
+// operationEndMoment returns op's real end instant (its end date, or its
+// start date if no end date was set, combined with its end time — both
+// interpreted in UTC, same convention as EventDate elsewhere in this
+// package) and true, or a zero time and false if op has no end time
+// recorded at all (every operation created before C14a, until edited).
+func operationEndMoment(op model.Operations) (time.Time, bool) {
+	if op.EndTime == "" {
+		return time.Time{}, false
+	}
+	endDateStr := op.EventDate
+	if op.EndDate != nil && *op.EndDate != "" {
+		endDateStr = *op.EndDate
+	}
+	end, err := time.Parse("2006-01-02 15:04", endDateStr+" "+op.EndTime)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return end, true
+}
+
+// isOperationExpired reports whether op is over at time now. An operation
+// with a real end time recorded (C14a) is over the instant that end moment
+// passes. An operation with no end time recorded yet — every operation
+// created before this fix, until someone edits it — falls back to the
+// original one-day-grace rule (operationGraceDays) based on EventDate alone,
+// so nothing already relying on that grace period changes underneath it.
+func isOperationExpired(op model.Operations, now time.Time) bool {
+	if end, ok := operationEndMoment(op); ok {
+		return !now.UTC().Before(end)
+	}
+	return op.EventDate < operationExpiryCutoff(now)
 }
 
 // CompleteExpiredOperations transitions every still-`active` operation whose
@@ -585,15 +829,31 @@ func isOperationExpired(eventDate string, now time.Time) bool {
 // used for the "is this operation expired" check on the Gideon detail view.
 // Only `active` operations are touched: an operation already `archived` or
 // `cancelled` must not be silently overwritten back to `completed`.
+//
+// C14a: a real end time can now end an operation the SAME day it starts (an
+// evening event, say), so the old SQL filter (event_date strictly before
+// yesterday) would miss it. The SQL filter below is deliberately loose — it
+// pulls in every candidate that could possibly be over, including some
+// still-active ones happening today — and isOperationExpired (the same
+// per-row rule used everywhere else) makes the precise call afterward.
 func CompleteExpiredOperations() ([]model.Operations, error) {
 	db := database.GetDB()
-	cutoff := operationExpiryCutoff(time.Now())
+	now := time.Now()
+	today := now.UTC().Format("2006-01-02")
 
-	var operations []model.Operations
+	var candidates []model.Operations
 	if err := db.Preload(clause.Associations).
-		Where("status = ? AND event_date < ?", model.OperationStatusActive, cutoff).
-		Find(&operations).Error; err != nil {
+		Where("status = ? AND (event_date <= ? OR (end_date IS NOT NULL AND end_date <= ?))",
+			model.OperationStatusActive, today, today).
+		Find(&candidates).Error; err != nil {
 		return nil, exception.HandleDBError(err)
+	}
+
+	operations := make([]model.Operations, 0, len(candidates))
+	for _, op := range candidates {
+		if isOperationExpired(op, now) {
+			operations = append(operations, op)
+		}
 	}
 	if len(operations) == 0 {
 		return nil, nil
@@ -614,6 +874,7 @@ func CompleteExpiredOperations() ([]model.Operations, error) {
 			userrepo.UpdateAuditLog(*operation.Creator, "operation",
 				"system marked operation completed (event date passed): "+operation.Name)
 		}
+		archiveChatConversationsForOperation(operation.ID)
 		if operation.GideonId != 0 {
 			opId := operation.ID
 			notificationsUsecase.CreateNotification(operation.GideonId, notificationsModel.NotifOperationalUpdate,
@@ -634,14 +895,24 @@ func SearchOperations(name, venue, status string, from, to *time.Time, zoneId *u
 	if limit <= 0 || limit > 100 {
 		limit = 25
 	}
+	// A "from" after "to" is a well-formed but unsatisfiable range - GORM
+	// would just silently return zero rows for it, which looks identical to
+	// "nothing matches your filters" rather than "you picked the dates
+	// backwards". Refuse it plainly instead.
+	if from != nil && to != nil && from.After(*to) {
+		return nil, 0, fmt.Errorf("the from date must not be after the to date")
+	}
 
 	db := database.GetDB().Model(&model.Operations{})
 
+	// G10: a % or _ typed into the search box used to be read as a real
+	// wildcard instead of a literal character - escaping it here matches
+	// what the searcher actually typed.
 	if name != "" {
-		db = db.Where("name LIKE ?", "%"+name+"%")
+		db = db.Where("name LIKE ? ESCAPE '\\\\'", "%"+misc.EscapeLikeWildcards(name)+"%")
 	}
 	if venue != "" {
-		db = db.Where("venue LIKE ?", "%"+venue+"%")
+		db = db.Where("venue LIKE ? ESCAPE '\\\\'", "%"+misc.EscapeLikeWildcards(venue)+"%")
 	}
 	if status != "" {
 		db = db.Where("status = ?", status)
@@ -675,7 +946,7 @@ func SearchOperations(name, venue, status string, from, to *time.Time, zoneId *u
 	if err != nil {
 		return nil, 0, exception.HandleDBError(err)
 	}
-	return attachIncidentCounts(attachGideonNames(operations)), total, nil
+	return attachPersonnelAndCheckinCounts(attachIncidentCounts(attachGideonNames(operations))), total, nil
 }
 
 // authorizeOperationAccess enforces that only the Gideon assigned to an
@@ -778,7 +1049,20 @@ func SendOperationReport(operationId uint, narrative string, gideon userModel.Us
 
 	// Persist it on the operation record so it's visible in the Operation
 	// Reports view (event-summary + incidents), same storage AddOperationSummary uses.
-	operation.EventSummary = model.JSONB{
+	//
+	// EventSummary is one shared JSONB column also written by
+	// AddOperationSummary (Admin/Unit Head/Monitoring's Event Summary form).
+	// Both writers used to replace the whole column, so whichever saved last
+	// silently destroyed the other's data. Fixed by namespacing: this
+	// function only ever sets its own "gideon_report" sub-key, after reading
+	// the column's current contents, so any other top-level key already
+	// there (the other writer's "stats" section, or old pre-fix flat data)
+	// is preserved untouched.
+	merged := model.JSONB{}
+	for k, v := range operation.EventSummary {
+		merged[k] = v
+	}
+	merged["gideon_report"] = map[string]interface{}{
 		"narrative":       narrative,
 		"incident_count":  len(incidents),
 		"severity_counts": severityCounts,
@@ -786,6 +1070,7 @@ func SendOperationReport(operationId uint, narrative string, gideon userModel.Us
 		"submitted_by":    fmt.Sprintf("%s %s", gideon.Firstname, gideon.Lastname),
 		"submitted_at":    time.Now().Format(time.RFC3339),
 	}
+	operation.EventSummary = merged
 	if err := db.Save(&operation).Error; err != nil {
 		return model.Operations{}, exception.HandleDBError(err)
 	}
@@ -819,7 +1104,19 @@ func AddOperationSummary(operationId uint, summary map[string]interface{}, user 
 	if err := authorizeOperationAccess(operation, user); err != nil {
 		return model.Operations{}, err
 	}
-	operation.EventSummary = summary
+	// EventSummary is one shared JSONB column also written by
+	// SendOperationReport (Gideon's closing report). Both writers used to
+	// replace the whole column, so whichever saved last silently destroyed
+	// the other's data. Fixed by namespacing: this function only ever sets
+	// its own "stats" sub-key, after reading the column's current contents,
+	// so any other top-level key already there (Gideon's "gideon_report"
+	// section, or old pre-fix flat data) is preserved untouched.
+	merged := model.JSONB{}
+	for k, v := range operation.EventSummary {
+		merged[k] = v
+	}
+	merged["stats"] = summary
+	operation.EventSummary = merged
 	if err := db.Save(&operation).Error; err != nil {
 		return model.Operations{}, exception.HandleDBError(err)
 	}

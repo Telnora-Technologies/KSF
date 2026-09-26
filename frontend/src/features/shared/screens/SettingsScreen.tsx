@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
 import * as ImagePicker from 'expo-image-picker'
+import Constants from 'expo-constants'
 
 import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
@@ -32,7 +33,7 @@ export default function SettingsScreen() {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { user } = useSelector((state: RootState) => state.auth)
   const [pinEnabled, setPinEnabled] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [, setLoading] = useState(true)
   const [updateUserPhoto, { isLoading: isUploadingPhoto }] = useUpdateUserPhotoMutation()
   const [isPasswordModalVisible, setPasswordModalVisible] = useState(false)
 
@@ -86,7 +87,7 @@ export default function SettingsScreen() {
               }
               setPinEnabled(false)
               Alert.alert('Success', 'PIN lock has been disabled.')
-            } catch (error) {
+            } catch {
               Alert.alert('Error', 'Failed to disable PIN lock.')
             }
           },
@@ -143,7 +144,7 @@ export default function SettingsScreen() {
           Alert.alert('Error', (error as any)?.data?.message || (error as Error).message || 'Failed to update photo.');
         }
       }
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Failed to pick image.');
     }
   }
@@ -303,7 +304,11 @@ export default function SettingsScreen() {
                 <View style={styles.settingText}>
                   <Text style={styles.settingTitle}>Notifications</Text>
                   <Text style={styles.settingDescription}>
-                    Manage notification preferences
+                    {/* H4: this row opens the notification inbox - there is no
+                        real "preferences" screen anywhere in the app (checked
+                        both frontend and backend), so the old caption promised
+                        something that doesn't exist. */}
+                    View your notifications
                   </Text>
                 </View>
               </View>
@@ -331,30 +336,18 @@ export default function SettingsScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>About</Text>
           <View style={styles.card}>
-            <TouchableOpacity style={styles.settingItem}>
+            {/* G10b: was a hardcoded "1.0.0" inside a tappable row that did
+                nothing when tapped - now shows the app's real version and no
+                longer looks pressable. */}
+            <View style={styles.settingItem}>
               <View style={styles.settingLeft}>
                 <Ionicons name="information-circle-outline" size={24} color={theme.colors.primary} />
                 <View style={styles.settingText}>
                   <Text style={styles.settingTitle}>App Version</Text>
-                  <Text style={styles.settingDescription}>1.0.0</Text>
+                  <Text style={styles.settingDescription}>{Constants.expoConfig?.version ?? '1.0.0'}</Text>
                 </View>
               </View>
-            </TouchableOpacity>
-
-            <View style={styles.separator} />
-
-            <TouchableOpacity style={styles.settingItem}>
-              <View style={styles.settingLeft}>
-                <Ionicons name="document-text-outline" size={24} color={theme.colors.primary} />
-                <View style={styles.settingText}>
-                  <Text style={styles.settingTitle}>Terms & Privacy</Text>
-                  <Text style={styles.settingDescription}>
-                    View our policies
-                  </Text>
-                </View>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color="#888" />
-            </TouchableOpacity>
+            </View>
           </View>
         </View>
 
@@ -414,14 +407,14 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   sectionTitle: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#888',
+    color: theme.colors.textSecondary,
     marginBottom: 8,
     marginLeft: 4,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   card: {
-    backgroundColor: '#2A2D35',
+    backgroundColor: theme.colors.card,
     borderRadius: 12,
     overflow: 'hidden',
   },
@@ -442,7 +435,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   userEmail: {
     fontSize: 14,
-    color: '#888',
+    color: theme.colors.textSecondary,
     marginBottom: 2,
   },
   userRole: {
@@ -474,7 +467,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   settingDescription: {
     fontSize: 13,
-    color: '#888',
+    color: theme.colors.textSecondary,
   },
   separator: {
     height: 1,
@@ -485,7 +478,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#2A2D35',
+    backgroundColor: theme.colors.card,
     borderRadius: 12,
     padding: 16,
     marginTop: 24,

@@ -5,7 +5,6 @@ import { RootState } from '../../src/state/store'
 import AdminHubScreen from '../../src/features/admin/screens/AdminHubScreen'
 import GideonBroadcastScreen from '../../src/features/gideon/screens/BroadcastScreen'
 import ForceAlertScreen from '../../src/features/crowd_control/screens/ForceAlertScreen'
-import UnitHeadBroadcastScreen from '../../src/features/unit_head/screens/UnitHeadBroadcastScreen'
 import PlaceholderScreen from '../../src/features/shared/placeholder/PlaceholderScreen'
 
 export default function BroadcastScreen() {
@@ -19,8 +18,6 @@ export default function BroadcastScreen() {
       return <GideonBroadcastScreen />
     case 'crowd_control':
       return <ForceAlertScreen />
-    case 'unit_head':
-      return <UnitHeadBroadcastScreen />
     default:
       return <PlaceholderScreen />
   }

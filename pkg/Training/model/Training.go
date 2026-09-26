@@ -14,11 +14,12 @@ type Training struct {
 	CreatedAt time.Time        `bson:"created_at" json:"created_at"`
 	UpdatedAt time.Time        `bson:"updated_at" json:"updated_at"`
 	Title     string           `gorm:"not null;" bson:"title" json:"title"`
-	Type      string           `gorm:"type:enum('text','audio','video','document');not null" bson:"type" json:"type"`
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too.
+	Type      string           `gorm:"type:varchar(20);not null" bson:"type" json:"type"`
 	Message   string           `gorm:"type:text;not null" bson:"message" json:"message"`
 	Creator   *userModel.Users `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
 	CreatorId uint             `gorm:"not null" bson:"creator_id" json:"creator_id"`
-	UnitId    uint             `json:"unit_id"`
 }
 
 func (u *Training) Validate() error {

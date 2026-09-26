@@ -3,7 +3,6 @@ import {
   Modal,
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   ActivityIndicator,
   Alert,
@@ -12,6 +11,7 @@ import {
 import { useAppTheme } from '../../../theme/useAppTheme';
 import { useChangePasswordMutation } from '../../../state/features/apiSlice';
 import { passwordProblem } from '../../../utils/passwordRules';
+import { PasswordInput } from './PasswordInput';
 
 interface ChangePasswordModalProps {
   visible: boolean;
@@ -74,9 +74,9 @@ export default function ChangePasswordModal({ visible, onClose, required = false
           )}
 
           <Text style={[styles.label, { color: theme.colors.textSecondary }]}>Current Password</Text>
-          <TextInput
-            style={[styles.input, { color: theme.colors.text, borderColor: theme.colors.border }]}
-            secureTextEntry
+          <PasswordInput
+            containerStyle={[styles.input, { borderColor: theme.colors.border }]}
+            style={{ color: theme.colors.text, fontSize: 15 }}
             value={oldPassword}
             onChangeText={setOldPassword}
             placeholder="Current password"
@@ -84,9 +84,9 @@ export default function ChangePasswordModal({ visible, onClose, required = false
           />
 
           <Text style={[styles.label, { color: theme.colors.textSecondary }]}>New Password</Text>
-          <TextInput
-            style={[styles.input, { color: theme.colors.text, borderColor: theme.colors.border }]}
-            secureTextEntry
+          <PasswordInput
+            containerStyle={[styles.input, { borderColor: theme.colors.border }]}
+            style={{ color: theme.colors.text, fontSize: 15 }}
             value={newPassword}
             onChangeText={setNewPassword}
             placeholder="New password (8 or more characters)"
@@ -94,9 +94,9 @@ export default function ChangePasswordModal({ visible, onClose, required = false
           />
 
           <Text style={[styles.label, { color: theme.colors.textSecondary }]}>Confirm New Password</Text>
-          <TextInput
-            style={[styles.input, { color: theme.colors.text, borderColor: theme.colors.border }]}
-            secureTextEntry
+          <PasswordInput
+            containerStyle={[styles.input, { borderColor: theme.colors.border }]}
+            style={{ color: theme.colors.text, fontSize: 15 }}
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             placeholder="Confirm new password"

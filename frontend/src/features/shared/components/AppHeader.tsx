@@ -7,7 +7,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import { useGetAppNotificationsQuery } from '../../../../src/state/features/apiSlice';
 import { RootState } from '../../../state/store';
 import { setSelectedRole } from '../../../state/features/authSlice';
-import { roleDetails } from '../../auth/screens/RoleSelectorScreen';
+import { roleDetails } from '../../auth/roleDetails';
 
 interface AppHeaderProps {
   title: string;
@@ -50,9 +50,12 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
     <View style={styles.header}>
       <View style={styles.headerLeft}>
         {showBackButton ? (
-          <TouchableOpacity 
-            style={styles.iconButton} 
+          <TouchableOpacity
+            style={styles.iconButton}
             onPress={onBackPress || (() => router.back())}
+            accessibilityLabel="Go back"
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
             <Ionicons name="arrow-back" size={24} color={theme.colors.white} />
           </TouchableOpacity>
@@ -75,6 +78,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             style={styles.notificationButton}
             onPress={() => setRolePickerVisible(true)}
             accessibilityLabel="Switch role"
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
             <Ionicons name="swap-horizontal-outline" size={24} color={theme.colors.white} />
           </TouchableOpacity>
@@ -83,6 +88,9 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           <TouchableOpacity
             style={styles.notificationButton}
             onPress={() => router.push('/(app)/notifications')}
+            accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
             <Ionicons name="notifications-outline" size={26} color={theme.colors.white} />
             {unreadCount > 0 && (
@@ -96,7 +104,12 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         )}
 
         {userAvatar && (
-          <TouchableOpacity onPress={() => router.push('/(app)/settings')}>
+          <TouchableOpacity
+            onPress={() => router.push('/(app)/settings')}
+            accessibilityLabel="Settings"
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
             <Image source={{ uri: userAvatar }} style={styles.headerAvatar} />
           </TouchableOpacity>
         )}

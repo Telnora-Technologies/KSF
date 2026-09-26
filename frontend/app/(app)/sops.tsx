@@ -73,7 +73,7 @@ const SOPsScreen = () => {
                         <TouchableOpacity
                             key={sop.id}
                             style={styles.sopCard}
-                            onPress={() => Alert.alert(sop.title, `${sop.desc}\n\nFull procedure text isn't available in-app yet — ${sop.sections} modules referenced. Contact your Unit Head for the full document.`)}
+                            onPress={() => Alert.alert(sop.title, `${sop.desc}\n\nFull procedure text isn't available in-app yet — ${sop.sections} modules referenced. Contact your team lead for the full document.`)}
                         >
                             <View style={styles.sopInfo}>
                                 <Text style={styles.sopTitle}>{sop.title}</Text>

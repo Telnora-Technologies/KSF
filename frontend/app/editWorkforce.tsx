@@ -4,11 +4,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useUpdateWorkforceMutation } from '../src/state/features/apiSlice';
 import { personProblem, personPayload } from '../src/utils/workforcePerson';
+import { useRequireAuth } from '../src/state/hooks/useRequireAuth';
 
 // Edit an outside person's details on the workforce: name, age and phone number.
 // The ID label, department and branch are fixed when the ID is issued; to move
 // someone, revoke the ID (Department Members screen) and add them again.
 export default function EditWorkforceScreen() {
+  // This screen lives at the app's root, outside the (app) layout that
+  // normally guards every screen - see useRequireAuth for why.
+  const authReady = useRequireAuth();
   const params = useLocalSearchParams();
   const getParam = (key: string) => {
     const value = params[key];
@@ -34,6 +38,14 @@ export default function EditWorkforceScreen() {
       Alert.alert('Could not save', error?.data?.message || 'Please try again.');
     }
   };
+
+  if (!authReady) {
+    return (
+      <SafeAreaView style={[styles.safeArea, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>

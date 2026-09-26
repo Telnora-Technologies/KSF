@@ -51,7 +51,7 @@ const authSlice = createSlice({
       const same = next.length === current.length && next.every(r => current.includes(r));
       if (same) return;
       state.user.roles = next;
-      state.user.role = (next[0] ?? 'team_member') as UserRole;
+      state.user.role = (next[0] ?? null) as UserRole | null;
       if (state.selectedRole && !next.includes(state.selectedRole)) {
         state.selectedRole = next.length > 0 ? next[0] : null;
       }

@@ -1,4 +1,4 @@
-import React, { useState , useMemo} from 'react';
+import React, { useState , useEffect} from 'react';
 import {
   View,
   Text,
@@ -38,6 +38,16 @@ const AddDepartmentScreen = () => {
   const { user } = useSelector((state: RootState) => state.auth);
   const lockOrganization = initialOrganizationId !== null;
 
+  // The screen stays mounted in the background when you navigate away (shared
+  // tab navigator), so reopening it for a different organization would otherwise
+  // keep showing the previous form values. Reset whenever the organization this
+  // screen was opened for changes.
+  useEffect(() => {
+    setOrganizationId(initialOrganizationId);
+    setName('');
+    setExpression('');
+  }, [initialOrganizationId]);
+
   const [createDepartment, { isLoading }] = useCreateDepartmentMutation();
   const { data: organizationsData, isLoading: isLoadingOrganizations } = useGetOrganizationsQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
@@ -48,12 +58,12 @@ const AddDepartmentScreen = () => {
       await createDepartment({ name, expression, organization_id: organizationId }).unwrap();
       Alert.alert('Success', 'Department created.');
       router.back();
-    } catch (error) { Alert.alert('Error', 'Creation failed'); }
+    } catch (error: any) { Alert.alert('Error', error?.data?.message || 'Creation failed'); }
   };
 
   return (
     <ScreenContainer edges={['top']}>
-      <AppHeader title="Creator" subtitle="New Force Department" icon="briefcase" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
+      <AppHeader title="Add Department" subtitle="New Force Department" icon="briefcase" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
       <DashboardSection title="Department Definition" containerStyle={{ marginTop: -20 }}>
         <Text style={styles.label}>Organization</Text>

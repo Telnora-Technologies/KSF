@@ -20,6 +20,9 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/{operation_id:[0-9]+}", UpdateOperation).Methods("PUT")
 	baseRoute.HandleFunc("/{operation_id:[0-9]+}", DeleteOperation).Methods("DELETE")
 	baseRoute.HandleFunc("/{operation_id:[0-9]+}/archive", ArchiveOperation).Methods("PATCH")
+	baseRoute.HandleFunc("/{operation_id:[0-9]+}/cancel", CancelOperation).Methods("PATCH")
+	baseRoute.HandleFunc("/{operation_id:[0-9]+}/reactivate", ReactivateOperation).Methods("PATCH")
+	baseRoute.HandleFunc("/{operation_id:[0-9]+}/end-now", EndOperationNow).Methods("PATCH")
 
 	// Reading operations (list/search) is also needed by M&E — they assess
 	// how operations went, so they need to see what operations exist, not
@@ -29,10 +32,13 @@ func Router(router *mux.Router) {
 	readRoute.Use(req.AuthMiddlewareAdminOrMonitoring)
 	readRoute.HandleFunc("", GetAllOperations).Methods("GET")
 	readRoute.HandleFunc("/search", SearchOperations).Methods("GET")
+	// Admin-wide export — same data/tier as the plain list above, but also
+	// writes an audit line (see GetAllOperationsForExport).
+	readRoute.HandleFunc("/export", GetAllOperationsForExport).Methods("GET")
 
 	// Gideon specific routes
 	baseRouteGideon := router.PathPrefix("/api/v1/gideon/operations").Subrouter()
-	baseRouteGideon.Use(req.AuthMiddlewareAdminOrGideonOrUnitHead)
+	baseRouteGideon.Use(req.AuthMiddlewareAdminOrGideon)
 	baseRouteGideon.HandleFunc("", GetAllOperationsByGideonId).Methods("GET")
 	baseRouteGideon.HandleFunc("/{operation_id:[0-9]+}", GetAllOperationsByGideonIdAndperationsId).Methods("GET")
 	baseRouteGideon.HandleFunc("/{operation_id:[0-9]+}/incidents", GetOperationIncidents).Methods("GET")
@@ -41,8 +47,8 @@ func Router(router *mux.Router) {
 	// Saving an event summary is also part of Monitoring/M&E's own job
 	// (assessing how an operation went) — its own subrouter, not lumped into
 	// baseRouteGideon above, so M&E doesn't also gain the read/report routes
-	// there that stay Gideon/Admin/Unit-Head only.
+	// there that stay Gideon/Admin only.
 	summaryRoute := router.PathPrefix("/api/v1/gideon/operations").Subrouter()
-	summaryRoute.Use(req.AuthMiddlewareAdminOrGideonOrUnitHeadOrMonitoring)
+	summaryRoute.Use(req.AuthMiddlewareAdminOrGideonOrMonitoring)
 	summaryRoute.HandleFunc("/{operation_id:[0-9]+}", AddOprationEventSummary).Methods("PATCH")
 }

@@ -54,7 +54,22 @@ type Operations struct {
 	Name              string            `gorm:"not null;unique" bson:"name" json:"name"`
 	Venue             string            `gorm:"not null" bson:"venue" json:"venue"`
 	EventDate         string            `gorm:"not null" bson:"venue" json:"event_date"`
-	Status            string            `gorm:"type:enum('active','completed','archived','cancelled');default:active" json:"status"`
+	// C14a: real start/end time. StartTime/EndTime are "HH:MM" 24-hour
+	// wall-clock strings, interpreted in UTC — same convention the rest of
+	// this package already uses for EventDate/the expiry job, so no new
+	// timezone concept is introduced. EndDate is only set for a multi-day
+	// event; nil means the event ends the same calendar day it starts.
+	// All three are blank on any operation created before this fix — left
+	// alone rather than backfilled, so isOperationExpired falls back to the
+	// old one-day-grace rule for those until someone edits them.
+	StartTime         string            `gorm:"type:varchar(5)" json:"start_time,omitempty"`
+	EndDate           *string           `gorm:"type:varchar(10)" json:"end_date,omitempty"`
+	EndTime           string            `gorm:"type:varchar(5)" json:"end_time,omitempty"`
+	// C6b: was a MySQL-only enum(...) column (with an unquoted default,
+	// itself a latent bug) - switched to a plain varchar so SQLite-backed
+	// tests can build this table too. Go-level validation already restricts
+	// the real values written here.
+	Status            string            `gorm:"type:varchar(20);default:'active'" json:"status"`
 	// OperationalZoneId is nullable: APK 1's UI does not expose Zones, so an
 	// Operation must be able to exist without one. The Zone model, its CRUD
 	// endpoints, and this column are all kept intact — only the requirement
@@ -80,6 +95,15 @@ type Operations struct {
 	// never existed in this response at all and silently fell back to 0 for
 	// every operation, on every screen and in the CSV export.
 	IncidentCount int64 `gorm:"-" json:"incidentCount"`
+	// PersonnelCount/CheckinCount (C8b) are populated the same way — a single
+	// batch query (see usecase.attachPersonnelAndCheckinCounts) — once a
+	// shift can actually be linked to the operation it happened on
+	// (Shift.OperationId). Before this there was no database link at all, so
+	// no real count could ever be computed; the frontend already read a
+	// checkinCount field (always missing, silently 0) and faked personnel as
+	// "1 if there's a Gideon, else 0".
+	PersonnelCount int64 `gorm:"-" json:"personnelCount"`
+	CheckinCount   int64 `gorm:"-" json:"checkinCount"`
 }
 
 // GideonSummary is the minimal, non-sensitive projection of a Gideon user
@@ -99,15 +123,128 @@ const (
 )
 
 func (u *Operations) Validate() error {
-	return validation.ValidateStruct(
+	if err := validation.ValidateStruct(
 		u,
 		validation.Field(&u.Name, validation.Required),
 		validation.Field(&u.Venue, validation.Required),
-		validation.Field(&u.EventDate, validation.Required),
+		// G8: only checked EventDate was non-empty - "tomorrow", "TBD", or a
+		// typo'd year all passed. CreateOperations separately calls
+		// ValidateEventDateNotPast, which does reject those, but editing an
+		// existing operation never went through that check at all, so a bad
+		// date saved through an edit passed silently: isOperationExpired
+		// compares EventDate as a plain string, so "tomorrow" < "2026-09-24"
+		// is false forever, and that operation would never be picked up as
+		// expired. This only checks the SHAPE (a real YYYY-MM-DD date), not
+		// whether it's in the past, so it's safe to run on every edit too.
+		validation.Field(&u.EventDate, validation.Required, validation.By(func(value interface{}) error {
+			eventDate, _ := value.(string)
+			return ValidateEventDateFormat(eventDate)
+		})),
 		validation.Field(&u.Status, validation.In(
 			OperationStatusActive, OperationStatusCompleted, OperationStatusArchived, OperationStatusCancelled,
 		)),
-	)
+		validation.Field(&u.StartTime, validation.By(func(value interface{}) error {
+			v, _ := value.(string)
+			return ValidateTimeOfDayFormat(v)
+		})),
+		validation.Field(&u.EndTime, validation.By(func(value interface{}) error {
+			v, _ := value.(string)
+			return ValidateTimeOfDayFormat(v)
+		})),
+		validation.Field(&u.EndDate, validation.By(func(value interface{}) error {
+			v, _ := value.(*string)
+			if v == nil || *v == "" {
+				return nil
+			}
+			return ValidateEventDateFormat(*v)
+		})),
+	); err != nil {
+		return err
+	}
+	// Unlike ValidateEventDateNotPast (deliberately create-only, see its own
+	// comment), an end before a start is never valid on ANY save, create or
+	// edit — there's no legitimate reason for it, so this always runs.
+	return ValidateEndNotBeforeStart(u.EventDate, u.StartTime, u.EndDate, u.EndTime)
+}
+
+// ValidateTimeOfDayFormat only checks the SHAPE of a "HH:MM" 24-hour
+// wall-clock string. Blank is accepted here (an operation created before
+// C14a, or a save that hasn't set a time yet) — Validate() only rejects a
+// value that was actually supplied but malformed.
+func ValidateTimeOfDayFormat(value string) error {
+	if value == "" {
+		return nil
+	}
+	if _, err := time.Parse("15:04", value); err != nil {
+		return fmt.Errorf("time must be in HH:MM (24-hour) format")
+	}
+	return nil
+}
+
+// ValidateEndNotBeforeStart compares the effective end moment (endDate, or
+// startDate if no end date was given, plus endTime) against the effective
+// start moment (startDate plus startTime). Either side is skipped entirely
+// when its own time is blank — a legacy operation with no times at all, or a
+// save that only ever fills in one side, is left alone rather than guessed
+// at; only a start AND end that are both actually present and backwards get
+// rejected.
+func ValidateEndNotBeforeStart(startDate, startTime string, endDate *string, endTime string) error {
+	if startTime == "" || endTime == "" {
+		return nil
+	}
+	start, err := time.Parse("2006-01-02 15:04", startDate+" "+startTime)
+	if err != nil {
+		return nil // malformed values are already reported by the field-level checks above
+	}
+	endDateStr := startDate
+	if endDate != nil && *endDate != "" {
+		endDateStr = *endDate
+	}
+	end, err := time.Parse("2006-01-02 15:04", endDateStr+" "+endTime)
+	if err != nil {
+		return nil
+	}
+	if end.Before(start) {
+		return fmt.Errorf("end date/time cannot be before the start date/time")
+	}
+	return nil
+}
+
+// ValidateEventDateFormat only checks that eventDate is a real date in
+// "YYYY-MM-DD" form - unlike ValidateEventDateNotPast, it says nothing about
+// whether that date is in the past, so it's safe to run on every edit too
+// (editing a past operation's Venue, say, must still work).
+func ValidateEventDateFormat(eventDate string) error {
+	if _, err := time.Parse("2006-01-02", eventDate); err != nil {
+		return fmt.Errorf("event date must be a valid date in YYYY-MM-DD format")
+	}
+	return nil
+}
+
+// ValidateEventDateNotPast rejects an EventDate ("YYYY-MM-DD") that falls
+// before today. Comparison is date-only (no time component exists yet), so
+// a date equal to today is allowed — an operation can reasonably start
+// today.
+//
+// Deliberately NOT called from Validate() itself: Validate() runs on both
+// create AND edit, and an edit always resends the operation's existing date
+// along with everything else — so a shared check here would also block
+// editing unrelated fields (e.g. fixing a typo in Venue) on any operation
+// whose date has already passed, which is the normal case for a completed
+// or archived operation (owner decision, C14: only block a PAST date at
+// creation time, never when editing an existing operation). Called directly
+// by usecase.CreateOperations instead.
+func ValidateEventDateNotPast(eventDate string) error {
+	d, err := time.Parse("2006-01-02", eventDate)
+	if err != nil {
+		return fmt.Errorf("event date must be a valid date in YYYY-MM-DD format")
+	}
+	now := time.Now().UTC()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	if d.Before(today) {
+		return fmt.Errorf("event date cannot be in the past")
+	}
+	return nil
 }
 
 func (u *AttachOperationalZoneRequest) Validate() error {

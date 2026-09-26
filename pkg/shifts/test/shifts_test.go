@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/ksf-service/pkg/shifts/model"
 	"github.com/ksf-service/pkg/shifts/usecase"
+	specialRolesModel "github.com/ksf-service/pkg/special_roles/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/config/database"
 	"gorm.io/driver/sqlite"
@@ -18,10 +19,16 @@ func setupTestDB(t *testing.T) *gorm.DB {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 
-	// Auto migrate models
+	// Auto migrate models. C6d/C6e: special_role_assignments was missing here
+	// - the team-lead permission check inside CreateShift queries it, and its
+	// absence made the 2 batch tests silently fail with "no such table"
+	// errors, invisible until C6b let this file build under SQLite at all.
+	// C2c: units.Units used to be needed too (GetUnitsHeadedByUser), removed
+	// along with the rest of the retired units system.
 	err = db.AutoMigrate(
 		&userModel.Users{},
 		&model.Shift{},
+		&specialRolesModel.SpecialRoleAssignment{},
 	)
 	require.NoError(t, err)
 
@@ -99,6 +106,13 @@ func TestShiftUsecase_ConflictDetection(t *testing.T) {
 func TestShiftUsecase_BatchCreateShifts(t *testing.T) {
 	db := setupTestDB(t)
 	creator := createTestUser(t, db, 1, "Admin")
+	// C6f: BatchCreateShifts (unlike CreateShift/ConflictDetection above,
+	// which never populate shift.Creator and so skip the scope check
+	// entirely) always runs validateAssigneeInScope against the actor it's
+	// given. This user is named "Admin" but never actually held the Admin
+	// role - an in-memory-only role, exactly matching what isAdmin() reads
+	// (a Go struct field, not a DB query), is enough; no roles table needed.
+	creator.Roles = []userModel.UserRoles{{Role: &userModel.Roles{Name: userModel.ROLE_ADMIN}}}
 	p1 := createTestUser(t, db, 2, "P1")
 	p2 := createTestUser(t, db, 3, "P2")
 
@@ -125,7 +139,10 @@ func TestShiftUsecase_BatchCreateShifts(t *testing.T) {
 func TestShiftUsecase_BatchDeleteAndComplete(t *testing.T) {
 	db := setupTestDB(t)
 	creator := createTestUser(t, db, 1, "Admin")
-	
+	// C6f: see the identical comment in TestShiftUsecase_BatchCreateShifts -
+	// BatchCompleteShifts/BatchDeleteShifts run the same scope check.
+	creator.Roles = []userModel.UserRoles{{Role: &userModel.Roles{Name: userModel.ROLE_ADMIN}}}
+
 	s1, _ := usecase.CreateShift(model.Shift{
 		CreatorId: creator.ID,
 		StartTime: time.Now(),

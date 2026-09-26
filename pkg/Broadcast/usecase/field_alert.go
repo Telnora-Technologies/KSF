@@ -27,7 +27,7 @@ var commandAlertRoles = []string{
 func isGideonEmergency(item model.Broadcast, user userModel.Users) bool {
 	return userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) &&
 		!isBroadcastUnrestricted(user) &&
-		item.Type == "emergency" && item.UnitId == 0 && len(item.Targets) == 0
+		item.Type == "emergency" && len(item.Targets) == 0
 }
 
 // isFieldAlert is an alert in the narrow shape ValidateFieldAlert allows, sent by
@@ -55,15 +55,12 @@ func isMonitoringNotify(item model.Broadcast, user userModel.Users) bool {
 // officer's notify checkbox uses — never an emergency to everyone, and never
 // a specific unit, user or operation.
 func ValidateMonitoringNotify(item model.Broadcast) error {
-	if item.UnitId != 0 {
-		return fmt.Errorf("monitoring/evaluation cannot broadcast to a unit")
-	}
 	if len(item.Targets) == 0 {
 		return fmt.Errorf("monitoring/evaluation can only notify a specific role, not everyone")
 	}
 	for _, t := range item.Targets {
-		if t.UserId != nil || t.UnitId != nil || t.OperationId != nil {
-			return fmt.Errorf("monitoring/evaluation can only notify by role, not a specific user, unit or operation")
+		if t.UserId != nil || t.OperationId != nil {
+			return fmt.Errorf("monitoring/evaluation can only notify by role, not a specific user or operation")
 		}
 		if t.RoleName == nil || !fieldAlertNotifyRoles[*t.RoleName] {
 			return fmt.Errorf("monitoring/evaluation can only notify quick_response, gideon, admin, or monitoring_evaluation")
@@ -160,7 +157,6 @@ func activeRecipients(ids []uint, senderId uint) []uint {
 // so it appears only in their lists (a role target would show it to everyone
 // holding that role, in every operation).
 func alertWithRecipients(item model.Broadcast, recipients []uint) model.Broadcast {
-	item.UnitId = 0
 	item.Targets = make([]model.BroadcastTarget, 0, len(recipients))
 	for _, id := range recipients {
 		uid := id

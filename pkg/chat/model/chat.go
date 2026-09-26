@@ -28,6 +28,15 @@ type ChatConversation struct {
 	DirectUserBID *uint                    `gorm:"index:idx_chat_direct_pair,unique" json:"-"`
 	DirectUserB   *userModel.Users         `gorm:"foreignKey:DirectUserBID" json:"-"`
 	Members       []ChatConversationMember `gorm:"foreignKey:ConversationID;references:ID" json:"members,omitempty"`
+	// OperationId (E5b) - nullable, only ever set for a GROUP chat explicitly
+	// linked to an operation at creation time; a direct message between two
+	// people is never linked (it isn't inherently about any one operation) and
+	// never auto-archives. When the linked operation ends, IsArchived is set
+	// (see usecase.archiveChatConversationsForOperation in pkg/operations) -
+	// an archived conversation is hidden from the normal chat list but its
+	// messages are never deleted.
+	OperationId *uint `gorm:"index" json:"operation_id,omitempty"`
+	IsArchived  bool  `gorm:"default:false;index" json:"is_archived"`
 }
 
 type ChatConversationMember struct {
@@ -59,6 +68,10 @@ type CreateDirectChatRequest struct {
 type CreateGroupChatRequest struct {
 	Name    string `json:"name"`
 	UserIDs []uint `json:"user_ids"`
+	// OperationID (E5b) is optional - only set when the creator deliberately
+	// links this group chat to one of their own operations, so it archives
+	// automatically once that operation ends.
+	OperationID *uint `json:"operation_id,omitempty"`
 }
 
 type SendMessageRequest struct {

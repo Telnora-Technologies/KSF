@@ -38,11 +38,13 @@ type TransportProgram struct {
 	VenueAddress string           `json:"venue_address" gorm:"not null"`
 	PickupWindow string           `json:"pickup_window" gorm:"not null"`
 	ReturnWindow string           `json:"return_window" gorm:"not null"`
-	ShiftType    ShiftType        `json:"shift_type" gorm:"type:enum('morning','midday','closing','special');default:'morning'"`
+	// C6b: both were MySQL-only enum(...) columns - switched to a plain
+	// varchar so SQLite-backed tests can build this table too.
+	ShiftType    ShiftType        `json:"shift_type" gorm:"type:varchar(20);default:'morning'"`
 	StartTime    *time.Time       `json:"start_time"`
 	EndTime      *time.Time       `json:"end_time"`
 	Notes        string           `json:"notes" gorm:"type:text"`
-	Status       ProgramStatus    `json:"status" gorm:"type:enum('planned','pickup_active','return_active','closed');default:'planned'"`
+	Status       ProgramStatus    `json:"status" gorm:"type:varchar(20);default:'planned'"`
 	Creator      *userModel.Users `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
 	CreatorId    uint             `json:"creator_id" gorm:"not null"`
 	ProgramDate  time.Time        `json:"program_date" gorm:"not null"`

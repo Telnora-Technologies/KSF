@@ -10,7 +10,6 @@ import {
   Switch,
   Alert,
   ActivityIndicator,
-  Image,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import * as ImagePicker from 'expo-image-picker'
@@ -132,7 +131,7 @@ const tagStyles = StyleSheet.create({
 const UpdateReportScreen = () => {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { user } = useSelector((state: RootState) => state.auth)
+  const { selectedRole } = useSelector((state: RootState) => state.auth)
   const { routeId } = useLocalSearchParams<{ routeId: string }>()
   const parsedRouteId = routeId ? parseInt(routeId, 10) : 0
 
@@ -144,24 +143,27 @@ const UpdateReportScreen = () => {
   // authoritative source of "my actual assigned route" (not just whatever
   // routeId happens to be in the URL).
   const { data: assignedRoute } = useGetMyAssignedRouteQuery(undefined, {
-    skip: user?.role !== 'transport_coordinator',
+    skip: selectedRole !== 'transport_coordinator',
   })
 
   const [submitCoordinatorData, { isLoading: isSubmitting }] = useSubmitCoordinatorDataMutation()
   const [submitMessage] = useSubmitTransportMessageMutation()
 
   // Check permissions
-  const canSubmitData = canPerformTransportAction(user?.role || 'team_member', 'canSubmitFieldData')
-  const canAccessRoute = canCoordinatorAccessRoute(user?.role || 'team_member', parsedRouteId, assignedRoute?.route_id)
+  // C18b: was user?.role everywhere here, not selectedRole - same mistake as
+  // C18 (checking the frozen, first-listed role instead of the one actually
+  // picked right now).
+  const canSubmitData = canPerformTransportAction(selectedRole || null, 'canSubmitFieldData')
+  const canAccessRoute = canCoordinatorAccessRoute(selectedRole || null, parsedRouteId, assignedRoute?.route_id)
 
   // Redirect if user doesn't have permission
   React.useEffect(() => {
-    if (!canSubmitData || (user?.role === 'transport_coordinator' && !canAccessRoute)) {
+    if (!canSubmitData || (selectedRole === 'transport_coordinator' && !canAccessRoute)) {
       Alert.alert('Access Denied', 'You do not have permission to update this route.', [
         { text: 'OK', onPress: () => router.back() }
       ])
     }
-  }, [canSubmitData, canAccessRoute, user?.role])
+  }, [canSubmitData, canAccessRoute, selectedRole])
 
   const route = routeData?.route
   const routeCode = route ? `KSF-${String(route.id).padStart(4, '0')}` : ''
@@ -225,7 +227,7 @@ const UpdateReportScreen = () => {
           size: file.fileSize || 0,
         })
       }
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Failed to pick image')
     }
   }
@@ -294,7 +296,7 @@ const UpdateReportScreen = () => {
       Alert.alert('Success', 'Report sent successfully', [
         { text: 'OK', onPress: () => router.back() },
       ])
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Failed to send report. Please try again.')
     }
   }
@@ -311,7 +313,7 @@ const UpdateReportScreen = () => {
         </View>
 
         <Section title="Current Mission Stage">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.statusScroll}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.statusScroll} keyboardShouldPersistTaps="handled">
             {statusOptions.map((opt) => (
               <TouchableOpacity
                 key={opt.value}

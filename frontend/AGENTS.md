@@ -96,8 +96,8 @@ import { SomeComponent } from '../../../features/shared';
 - API endpoints managed via RTK Query in `/src/api/`
 
 ### Role-Based Architecture
-The app supports 11 roles with different tab configurations:
-- `admin`, `gideon`, `unit_head`, `team_member`, `monitoring_evaluation`
+The app supports 10 roles with different tab configurations:
+- `admin`, `gideon`, `unit_head`, `monitoring_evaluation`
 - `surveillance`, `traffic_unit`, `crowd_control`, `access_control`, `quick_response`
 
 Navigation logic is in `/app/(app)/_layout.tsx`.

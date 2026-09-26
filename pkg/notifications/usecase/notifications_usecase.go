@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/notifications/model"
@@ -58,16 +59,43 @@ func CreateNotificationsBulkTx(tx *gorm.DB, userIds []uint, nType model.Notifica
 }
 
 // GetNotificationsForUser returns a user's notifications, newest first, optionally unread-only.
+// notificationListCap bounds how many rows a single fetch ever returns (E5):
+// this endpoint used to load every notification a person has ever received,
+// with no limit at all. Newest-first with a generous cap covers everything
+// any real screen needs (an inbox view, an unread badge) without the query
+// growing without bound as someone's history grows over months.
+const notificationListCap = 200
+
 func GetNotificationsForUser(userId uint, unreadOnly bool) ([]model.Notification, error) {
 	db := database.GetDB().Where("user_id = ?", userId)
 	if unreadOnly {
 		db = db.Where("is_read = ?", false)
 	}
 	var notifications []model.Notification
-	if err := db.Order("created_at DESC").Find(&notifications).Error; err != nil {
+	if err := db.Order("created_at DESC").Limit(notificationListCap).Find(&notifications).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
 	return notifications, nil
+}
+
+// PruneOldNotifications deletes READ notifications older than retentionDays
+// (E5): a notification is genuinely disposable once someone has actually
+// seen it, unlike an audit log entry or an incident report, which stay. An
+// UNREAD notification, however old, is never touched here - it's never
+// safe to silently remove something nobody has actually seen yet. Returns
+// how many rows were removed.
+func PruneOldNotifications(retentionDays int) (int64, error) {
+	if retentionDays <= 0 {
+		return 0, fmt.Errorf("retentionDays must be positive")
+	}
+	cutoff := time.Now().AddDate(0, 0, -retentionDays)
+	result := database.GetDB().
+		Where("is_read = ? AND created_at < ?", true, cutoff).
+		Delete(&model.Notification{})
+	if result.Error != nil {
+		return 0, exception.HandleDBError(result.Error)
+	}
+	return result.RowsAffected, nil
 }
 
 // MarkNotificationRead marks a single notification as read — only if it belongs to the caller.

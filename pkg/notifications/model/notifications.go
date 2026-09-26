@@ -25,7 +25,9 @@ type Notification struct {
 	CreatedAt     time.Time        `bson:"created_at" json:"created_at"`
 	UpdatedAt     time.Time        `bson:"updated_at" json:"updated_at"`
 	UserId        uint             `gorm:"not null;index" bson:"user_id" json:"user_id"`
-	Type          NotificationType `gorm:"type:enum('new_report','new_assignment','shift_reminder','broadcast','operational_update','message');not null" json:"type"`
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too.
+	Type          NotificationType `gorm:"type:varchar(30);not null" json:"type"`
 	Title         string           `gorm:"not null" json:"title"`
 	Body          string           `gorm:"type:text" json:"body"`
 	ReferenceType string           `json:"reference_type,omitempty"`
@@ -39,7 +41,8 @@ type PushToken struct {
 	UpdatedAt time.Time `bson:"updated_at" json:"updated_at"`
 	UserId    uint      `gorm:"not null;index" json:"user_id"`
 	Token     string    `gorm:"not null;unique" json:"token"`
-	Platform  string    `gorm:"type:enum('ios','android');not null" json:"platform"`
+	// C6b: see the identical comment on Notification.Type above.
+	Platform  string    `gorm:"type:varchar(10);not null" json:"platform"`
 }
 
 func Init() {

@@ -9,14 +9,13 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
-  Button,
   RefreshControl,
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { User, Role } from '../../../types';
+import { User } from '../../../types';
 import {
   useGetUsersQuery,
   useSearchUsersQuery,
@@ -25,7 +24,7 @@ import {
   useResetUserPasswordMutation,
   useUpdateUserMutation,
 } from '../../../state/features/apiSlice';
-import { Link, router, useFocusEffect } from 'expo-router';
+import { Link } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
 // Shared Components
@@ -59,9 +58,7 @@ const UserListItem = ({ user, onPress, onEdit, onDelete, theme }: { user: User, 
     // Delete button is not shown on your own row.
     const currentUserId = useSelector((state: RootState) => state.auth.user?.id);
     const isSelf = String(user.id) === String(currentUserId);
-    const isUnitHead = user.roles.includes('unit_head');
-    const unitName = user.subUnit ? user.subUnit.name : (user.unit ? user.unit.name : 'No Unit');
-    const roleDisplay = isUnitHead ? `Unit Head - ${unitName}` : (user.role ? user.role.replace(/_/g, ' ') : 'No Role');
+    const roleDisplay = user.role ? user.role.replace(/_/g, ' ') : 'No Role';
     const lastSeenText = formatLastSeen(user.last_login);
     return (
     <View style={[styles.userListItemContainer, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
@@ -76,7 +73,7 @@ const UserListItem = ({ user, onPress, onEdit, onDelete, theme }: { user: User, 
                     {user.status === 'active' && <StatusBadge label="Active" type="success" />}
                     {user.status === 'inactive' && <StatusBadge label="Inactive" type="neutral" />}
                     {user.status === 'suspended' && <StatusBadge label="Suspended" type="error" />}
-                    <StatusBadge label={isUnitHead ? "Unit Head" : (user.role ? user.role.replace(/_/g, ' ') : 'No Role')} type={isUnitHead ? "warning" : "info"} />
+                    <StatusBadge label={user.role ? user.role.replace(/_/g, ' ') : 'No Role'} type="info" />
                 </View>
             </View>
             <View style={styles.lastSeenContainer}>
@@ -126,7 +123,7 @@ const UsersScreen = () => {
   // the 'Users' tag and RTK Query re-fetches whatever `page` currently is —
   // with a growing accumulated list, that refetch would re-append the same
   // page's rows on top of what was already shown.
-  const { data: searchResult, isLoading: isLoadingSearch, isFetching: isFetchingSearch, error: searchError } = useSearchUsersQuery({ page, limit: PAGE_SIZE, search: debouncedSearch || undefined });
+  const { data: searchResult, isLoading: isLoadingSearch, isFetching: isFetchingSearch, error: searchError, refetch: refetchSearchUsers } = useSearchUsersQuery({ page, limit: PAGE_SIZE, search: debouncedSearch || undefined });
 
   const pageUsers = searchResult?.users ?? [];
   const totalUserCount = searchResult?.total ?? 0;
@@ -135,10 +132,10 @@ const UsersScreen = () => {
   // getUsers (unpaginated, full list) is kept only for the roll-ups below
   // (role counts, unit/sub-unit hierarchy) that genuinely need every user at
   // once — the browsable/searchable list above uses the paginated endpoint.
-  const { data: usersData, isLoading: isLoadingUsers, refetch: refetchUsers } = useGetUsersQuery();
+  const { data: usersData, refetch: refetchUsers } = useGetUsersQuery();
   const { data: rolesData } = useGetRolesQuery();
 
-  const [deleteUser, { isLoading: isDeletingUser }] = useDeleteUserMutation();
+  const [deleteUser] = useDeleteUserMutation();
   const [resetUserPassword, { isLoading: isResettingPassword, reset: forgetResetResult }] = useResetUserPasswordMutation();
   // The temporary password, held in memory only while the window showing it is open.
   const [tempShown, setTempShown] = useState<{ personName: string; info: TempPasswordInfo } | null>(null);
@@ -157,9 +154,13 @@ const UsersScreen = () => {
 
   const onRefresh = useCallback(async () => {
     setIsRefreshing(true);
-    await refetchUsers();
+    // refetchUsers only reloads the unpaginated roll-up list (role counts,
+    // unit/sub-unit hierarchy) - it was the only thing pull-to-refresh
+    // reloaded, so the actual visible/searched/paged list never refreshed.
+    // Refetch both.
+    await Promise.all([refetchUsers(), refetchSearchUsers()]);
     setIsRefreshing(false);
-  }, [refetchUsers]);
+  }, [refetchUsers, refetchSearchUsers]);
 
   const [isEditModalVisible, setEditModalVisible] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -170,7 +171,6 @@ const UsersScreen = () => {
   const [editEmail, setEditEmail] = useState('');
   const [editRank, setEditRank] = useState('');
   const [editStatus, setEditStatus] = useState<'active' | 'inactive' | 'suspended' | ''>('');
-  const [isEditingUser, setIsEditingUser] = useState(false);
 
   const roles = useMemo(() => allRoles.filter(role => role.name !== 'admin'), [allRoles]);
 
@@ -224,17 +224,38 @@ const UsersScreen = () => {
           Alert.alert("No changes", "Nothing was changed.");
           return;
       }
-      try {
-          await updateUser({
-              id: parseInt(editingUser.id, 10),
-              userData: changes,
-          }).unwrap();
-          Alert.alert("Success", "User updated successfully.");
-          setEditModalVisible(false);
-      } catch (error) {
-          const message = (error as any)?.data?.message || (error as Error)?.message || "Failed to update user.";
-          Alert.alert("Error", message);
+
+      const saveChanges = async () => {
+          try {
+              await updateUser({
+                  id: parseInt(editingUser.id, 10),
+                  userData: changes,
+              }).unwrap();
+              Alert.alert("Success", "User updated successfully.");
+              setEditModalVisible(false);
+          } catch (error) {
+              const message = (error as any)?.data?.message || (error as Error)?.message || "Failed to update user.";
+              Alert.alert("Error", message);
+          }
+      };
+
+      // A status change can take effect immediately (a Suspended/Inactive
+      // account can lose access right away) - confirm it specifically,
+      // rather than letting it slip through as one line among other,
+      // harmless edits like a phone number.
+      if (changes.status) {
+          const statusLabel = changes.status.charAt(0).toUpperCase() + changes.status.slice(1);
+          Alert.alert(
+              "Confirm status change",
+              `Set ${editingUser.name}'s status to ${statusLabel}? They may lose access immediately.`,
+              [
+                  { text: "Cancel", style: "cancel" },
+                  { text: "Confirm", onPress: saveChanges },
+              ]
+          );
+          return;
       }
+      await saveChanges();
   };
 
   // For someone who has forgotten their password. The server makes a temporary
@@ -319,6 +340,7 @@ const UsersScreen = () => {
             { icon: "person-add", iconColor: "#3B82F6", title: "Add User", subtitle: "Single entry", href: "/(app)/addUser" },
             { icon: "cloud-upload", iconColor: "#8B5CF6", title: "Bulk Import", subtitle: "CSV upload", href: "/(app)/bulkOperations" },
             { icon: "shield-checkmark", iconColor: "#EF4444", title: "Audit", subtitle: "View logs", href: "/(app)/auditLogs" },
+            { icon: "pulse", iconColor: "#10B981", title: "Live Status", subtitle: "Who's online now", href: "/(app)/personnelStatus" },
         ]} />
       </DashboardSection>
 
@@ -374,7 +396,7 @@ const UsersScreen = () => {
             <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Edit User</Text>
             <Text style={[styles.modalUser, { color: theme.colors.textSecondary }]}>{editingUser?.name}</Text>
 
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <Text style={[styles.fieldLabel, { color: theme.colors.text }]}>First Name</Text>
             <TextInput
               style={[styles.textInput, { color: theme.colors.text, borderColor: theme.colors.border }]}

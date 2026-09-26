@@ -85,19 +85,20 @@ const ScannerScreen = () => {
                 setCapturedPhoto(`data:image/jpeg;base64,${photo.base64}`);
                 Alert.alert('Photo Captured', 'This photo will be attached to the next entry logged below.');
             }
-        } catch (error) {
+        } catch {
             Alert.alert('Error', 'Failed to capture photo.');
         }
     };
 
     const handleLogEntry = (kind: 'unauthorized' | 'vip' | 'mismatch' | 'emergency' | 'manual') => {
-        const config: Record<typeof kind, { title: string; type: string; severity: 'critical' | 'moderate' | 'minor' }> = {
+        const configs: Record<typeof kind, { title: string; type: string; severity: 'critical' | 'moderate' | 'minor' }> = {
             unauthorized: { title: 'Unauthorized Entry Attempt', type: 'unauthorized_entry', severity: 'critical' },
             vip: { title: 'VIP Access Logged', type: 'vip_access', severity: 'minor' },
             mismatch: { title: 'ID Could Not Be Verified', type: 'id_mismatch', severity: 'moderate' },
             emergency: { title: 'Emergency at Entry Point', type: 'emergency', severity: 'critical' },
             manual: { title: 'Manual Entry Check', type: 'manual_check', severity: 'minor' },
-        }[kind];
+        };
+        const config = configs[kind];
 
         Alert.alert(config.title, 'Log this entry-point event now?', [
             { text: 'Cancel', style: 'cancel' },
@@ -162,7 +163,7 @@ const ScannerScreen = () => {
                         <Ionicons name="camera-outline" size={32} color="#10B981" />
                     </View>
                     <Text style={styles.scannerStatusTitle}>Manual Entry Check</Text>
-                    <Text style={styles.scannerStatusSubtitle}>Automatic face/badge recognition isn't available yet — check ID visually, capture a photo if needed, then log the outcome below</Text>
+                    <Text style={styles.scannerStatusSubtitle}>Automatic face/badge recognition is not available yet — check ID visually, capture a photo if needed, then log the outcome below</Text>
                     <View style={styles.scannerReadyIndicator}>
                         <View style={styles.readyDot} />
                         <Text style={styles.readyText}>Camera Ready</Text>

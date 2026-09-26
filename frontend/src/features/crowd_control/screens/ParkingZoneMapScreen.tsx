@@ -217,7 +217,7 @@ const ParkingZoneMapScreen = () => {
     return (
         <SafeAreaView style={styles.safeArea}>
             <Header user={user} styles={styles} />
-            <ScrollView contentContainerStyle={styles.container}>
+            <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
                 <View style={styles.statsContainer}>
                     {isLoadingZones ? (
                         <ActivityIndicator size="large" color="#3B82F6" style={{ flex: 1 }} />

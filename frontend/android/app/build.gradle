@@ -84,15 +84,29 @@ def enableProguardInReleaseBuilds = (findProperty('android.enableProguardInRelea
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// Real release signing (R2): android/app/keystore.properties holds the real
+// keystore location + passwords and is NEVER committed (see .gitignore and
+// keystore.properties.example for the format). Until that file exists, there
+// is no `release` signingConfig at all, so a release build fails loudly
+// instead of silently falling back to the public, universally-known debug
+// key - closing the actual risk, not just today's snapshot of it (same
+// approach as R1's fix).
+def keystorePropertiesFile = file('keystore.properties')
+def hasReleaseKeystore = keystorePropertiesFile.exists()
+def keystoreProperties = new Properties()
+if (hasReleaseKeystore) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace 'com.yourcompany.churchapp'
+    namespace 'com.koinoniaspecialforces.ksf'
     defaultConfig {
-        applicationId 'com.yourcompany.churchapp'
+        applicationId 'com.koinoniaspecialforces.ksf'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
@@ -105,15 +119,29 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (hasReleaseKeystore) {
+            release {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Only assign a signingConfig when a real one exists - never fall
+            // back to signingConfigs.debug here. If no real keystore is set up,
+            // this build type is left unsigned; the doFirst guard below (which
+            // only runs for an actual assembleRelease/bundleRelease attempt,
+            // not for every Gradle command) turns that into a clear, immediate
+            // failure instead of a silently-unsigned or debug-signed artifact.
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
             shrinkResources false
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
@@ -127,6 +155,25 @@ android {
     }
     androidResources {
         ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~'
+    }
+}
+
+// R2: block an actual release build (not every Gradle command - `help`,
+// `assembleDebug`, tests, etc. must keep working untouched) when no real
+// release keystore is configured, instead of letting it silently produce an
+// unsigned or debug-signed artifact. Checked against the requested task list
+// as soon as it's known (before any compiling/packaging starts), so a missing
+// keystore fails immediately instead of after a long release build.
+if (!hasReleaseKeystore) {
+    gradle.taskGraph.whenReady { graph ->
+        if (graph.allTasks.any { it.name == "assembleRelease" || it.name == "bundleRelease" }) {
+            throw new GradleException(
+                "No release keystore configured: android/app/keystore.properties is missing.\n" +
+                "A release build must never be signed with the debug key (tracker item R2).\n" +
+                "See android/app/keystore.properties.example for the format, or use EAS-managed " +
+                "credentials (`eas credentials`) instead of a local keystore."
+            )
+        }
     }
 }
 

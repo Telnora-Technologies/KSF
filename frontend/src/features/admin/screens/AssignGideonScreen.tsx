@@ -1,5 +1,5 @@
 import { useGetActiveUsersQuery } from '../../../state/hooks/useGetActiveUsersQuery';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -35,7 +35,16 @@ const AssignGideonScreen = () => {
   const lockOperation = initialOperationId !== null;
   const { user } = useSelector((state: RootState) => state.auth);
 
-  const { data: usersData, isLoading: isLoadingUsers } = useGetActiveUsersQuery();
+  // The screen stays mounted in the background when you navigate away (shared
+  // tab navigator), so reopening it for a different operation would otherwise
+  // keep showing the previous operation/leader. Reset whenever the operation
+  // this screen was opened for changes.
+  useEffect(() => {
+    setSelectedOperationId(initialOperationId);
+    setSelectedGideonId(null);
+  }, [initialOperationId]);
+
+  const { data: usersData } = useGetActiveUsersQuery();
   const { data: operationsData } = useGetOperationsQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
   const [attachGideon, { isLoading: isAssigning }] = useAttachGideonToOperationMutation();
@@ -46,13 +55,27 @@ const AssignGideonScreen = () => {
   // they're no longer commanding any active operation).
   const eligibleUsers = useMemo(() => usersData || [], [usersData]);
 
-  const handleAssignGideon = async () => {
-    if (!selectedGideonId || !selectedOperationId) return Alert.alert('Error', 'Selection required');
+  const doAssignGideon = async () => {
+    if (!selectedGideonId || !selectedOperationId) return;
     try {
       await attachGideon({ operation_id: parseInt(selectedOperationId, 10), user_id: parseInt(selectedGideonId, 10) }).unwrap();
       Alert.alert('Success', 'Commander assigned.');
       router.back();
     } catch (error: any) { Alert.alert('Error', error?.data?.message || 'Assignment failed'); }
+  };
+
+  const handleAssignGideon = () => {
+    if (!selectedGideonId || !selectedOperationId) return Alert.alert('Error', 'Selection required');
+    const operation = operationsData?.find(op => op.id === selectedOperationId);
+    const newGideon = eligibleUsers.find(u => String(u.id) === selectedGideonId);
+    const newGideonName = newGideon?.name || 'this person';
+    const message = operation?.gideon_id
+      ? `Assign ${newGideonName} as commander of ${operation.title}? This will remove ${operation.gideon} as the current commander and revoke their Gideon access.`
+      : `Assign ${newGideonName} as commander of ${operation?.title || 'this operation'}?`;
+    Alert.alert('Confirm commander assignment', message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Assign', onPress: doAssignGideon },
+    ]);
   };
 
   return (

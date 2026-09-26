@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator,
   Alert, Share, Platform,
@@ -9,21 +9,10 @@ import { router } from 'expo-router';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import type { Operation } from '../../../types';
-import { useGetOperationsQuery } from '../../../state/features/apiSlice';
+import { useGetOperationsForExportQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
-
-// ─── CSV helpers ─────────────────────────────────────────────────────────────
-const escapeCSV = (val: unknown): string => {
-  if (val === null || val === undefined) return '';
-  const s = String(val);
-  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
-};
-
-const rowToCSV = (cols: unknown[]) => cols.map(escapeCSV).join(',');
+import { rowToCSV } from '../../../utils/csv';
 
 const CSV_HEADERS = ['ID', 'Title', 'Date', 'Location', 'Status', 'Gideon', 'Personnel', 'Incidents', 'Check-ins', 'Has Summary'];
 
@@ -46,7 +35,8 @@ type FilterOption = { id: string; label: string; icon: string; filter: (op: Oper
 const FILTERS: FilterOption[] = [
   { id: 'all', label: 'All Operations', icon: 'layers-outline', filter: () => true },
   { id: 'active', label: 'Active Only', icon: 'pulse-outline', filter: op => op.status === 'Active' },
-  { id: 'standby', label: 'Standby Only', icon: 'pause-circle-outline', filter: op => op.status === 'Standby' },
+  // G10: "Standby" removed - not a real operation status anywhere in the
+  // backend, so this option was guaranteed to always export zero rows.
   { id: 'gideon', label: 'Assigned (Gideon)', icon: 'person-circle-outline', filter: op => !!op.gideon_id },
   { id: 'no_gideon', label: 'Unassigned', icon: 'person-remove-outline', filter: op => !op.gideon_id },
   { id: 'has_summary', label: 'Has Summary', icon: 'document-text-outline', filter: op => !!op.event_summary },
@@ -84,7 +74,7 @@ export default function ExportDataScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { data: operations = [], isLoading: loading, refetch: load } = useGetOperationsQuery();
+  const { data: operations = [], isLoading: loading } = useGetOperationsForExportQuery();
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [exporting, setExporting] = useState(false);
 

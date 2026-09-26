@@ -2,7 +2,7 @@ import { configureStore, combineReducers, isAnyOf } from '@reduxjs/toolkit';
 import { setupListeners } from '@reduxjs/toolkit/query';
 import { AppState, AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { persistStore, persistReducer, createTransform, PersistConfig, FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER } from 'redux-persist';
+import { persistStore, persistReducer, createTransform, PersistConfig } from 'redux-persist';
 
 import authReducer, { AuthState } from './features/authSlice';
 import { apiSlice } from './features/apiSlice';

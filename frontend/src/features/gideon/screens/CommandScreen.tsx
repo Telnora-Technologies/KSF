@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,21 +6,18 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
-  Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
-import { User, Unit, Incident } from '../../../types';
+import { User, Incident } from '../../../types';
 import { router } from 'expo-router';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import {
-  useGetBroadcastsQuery, 
-  useGetUnitsQuery, 
-  useGetIncidentsQuery, 
+  useGetBroadcastsQuery,
+  useGetIncidentsQuery,
   useGetUsersLocationsQuery, 
-  useGetEscalationsQuery, 
   useGetUserInfoQuery,
   useGetUsersQuery
 } from '../../../state/features/apiSlice';
@@ -39,22 +36,13 @@ const GideonCommandScreen = () => {
   const { user } = useSelector((state: RootState) => state.auth);
 
   // API Hooks
-  const { data: broadcasts, isLoading: isLoadingBroadcasts } = useGetBroadcastsQuery();
-  const { data: units, isLoading: isLoadingUnits } = useGetUnitsQuery();
+  const { data: broadcasts } = useGetBroadcastsQuery();
   const { data: incidents, isLoading: isLoadingIncidents } = useGetIncidentsQuery();
-  const { data: users, isLoading: isLoadingUsers, refetch: refetchUsers } = useGetUsersLocationsQuery();
-  const { data: escalationsData, isLoading: isLoadingEscalations } = useGetEscalationsQuery();
-  const { data: userInfo, refetch: refetchUserInfo } = useGetUserInfoQuery();
+  const { data: users, isLoading: isLoadingUsers } = useGetUsersLocationsQuery();
+  const { data: userInfo } = useGetUserInfoQuery();
   const { data: allUsers, isLoading: isLoadingAllUsers } = useGetUsersQuery();
 
   const broadcastCount = broadcasts?.length || 0;
-
-  const unitStatuses = units?.map((unit: Unit) => ({
-      name: unit.name,
-      details: unit.description,
-      status: 'Optimal',
-      type: 'success' as const
-  })).slice(0, 4) || [];
 
   const activeIncidents = incidents
       ?.filter((incident: Incident) => incident.status === 'Open')
@@ -72,7 +60,7 @@ const GideonCommandScreen = () => {
       return {
         id: user.id,
         name: user.name,
-        role: fullUserInfo?.unit?.name || fullUserInfo?.subUnit?.name || user.unit?.name || user.subUnit?.name || 'No Unit',
+        role: fullUserInfo?.role || user.role || 'Personnel',
         avatar: user.avatar,
       };
     });
@@ -113,7 +101,6 @@ const GideonCommandScreen = () => {
       <View style={styles.statsContainer}>
         <StatCard count={teamMembers.length} label="Personnel" color="#3B82F6" />
         <StatCard count={activeIncidents.length} label="Incidents" color="#EF4444" />
-        <StatCard count={unitStatuses.length} label="Units Active" color="#10B981" />
       </View>
 
       <DashboardSection title="Quick Actions">
@@ -203,21 +190,6 @@ const GideonCommandScreen = () => {
          )) :
          <Text style={styles.emptyText}>No active incidents.</Text>
         }
-      </DashboardSection>
-
-      <DashboardSection title="Unit Status">
-        {isLoadingUnits ? <ActivityIndicator color={theme.colors.primary} /> :
-         unitStatuses.length > 0 ?
-         unitStatuses.map((unit, index) => (
-            <View key={index} style={styles.unitRow}>
-                <View style={styles.unitInfo}>
-                    <Text style={styles.unitName}>{unit.name}</Text>
-                    <Text style={styles.unitDetails} numberOfLines={1}>{unit.details}</Text>
-                </View>
-                <StatusBadge label={unit.status} type={unit.type} />
-            </View>
-         )) :
-         <Text style={styles.emptyText}>No units to display.</Text>}
       </DashboardSection>
 
       <DashboardSection title="Team Coordination">

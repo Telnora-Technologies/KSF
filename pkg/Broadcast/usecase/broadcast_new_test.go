@@ -13,10 +13,10 @@ func TestNewBroadcastFromRequest_DropsIdsAndCreator(t *testing.T) {
 	uid := uint(7)
 	role := "gideon"
 	hostile := model.Broadcast{
-		Title: "Alert", Type: "emergency", Message: "Go", UnitId: 0,
+		Title: "Alert", Type: "emergency", Message: "Go",
 		ID: 33, CreatorId: 99, Creator: &userModel.Users{ID: 99},
 		Targets: []model.BroadcastTarget{
-			{ID: 500, BroadcastId: 12, UserId: &uid, UnitHeadsOnly: true},
+			{ID: 500, BroadcastId: 12, UserId: &uid, TeamLeadsOnly: true},
 			{ID: 501, BroadcastId: 12, RoleName: &role},
 		},
 	}
@@ -37,7 +37,7 @@ func TestNewBroadcastFromRequest_DropsIdsAndCreator(t *testing.T) {
 			t.Errorf("target %d must have fresh ids, got id=%d broadcast_id=%d", i, tg.ID, tg.BroadcastId)
 		}
 	}
-	if got.Targets[0].UserId == nil || *got.Targets[0].UserId != 7 || !got.Targets[0].UnitHeadsOnly {
+	if got.Targets[0].UserId == nil || *got.Targets[0].UserId != 7 || !got.Targets[0].TeamLeadsOnly {
 		t.Errorf("target 0 details were lost: %+v", got.Targets[0])
 	}
 	if got.Targets[1].RoleName == nil || *got.Targets[1].RoleName != "gideon" {

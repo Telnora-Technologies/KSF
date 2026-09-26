@@ -27,4 +27,10 @@ func Router(router *mux.Router) {
 	writeRoute.HandleFunc("", AddToBlacklist).Methods("POST")
 	writeRoute.HandleFunc("/{id:[0-9]+}", UpdateBlacklistEntry).Methods("PUT")
 	writeRoute.HandleFunc("/{id:[0-9]+}", RemoveFromBlacklist).Methods("DELETE")
+
+	// Outsider (OtherUsers) search/create for the add/edit screens' pickers —
+	// same Admin-or-Monitoring gate as the rest of this write route, since the
+	// Admin-only /admin/other-user route isn't reachable by M&E.
+	writeRoute.HandleFunc("/other-users/search", SearchBlacklistOtherUsers).Methods("GET")
+	writeRoute.HandleFunc("/other-users", CreateBlacklistOtherUser).Methods("POST")
 }

@@ -15,7 +15,7 @@ func CreateTrigger(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	trigger, err := usecase.CreateTrigger(body, req.GetLoggedInUser(r).ID)
+	trigger, err := usecase.CreateTrigger(body, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -45,12 +45,27 @@ func UpdateTrigger(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	trigger, err := usecase.UpdateTrigger(uint(id), body)
+	trigger, err := usecase.UpdateTrigger(uint(id), body, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
 	req.SendSuccessResponse(w, true, trigger, "trigger updated", http.StatusOK)
+}
+
+func DeleteTrigger(w http.ResponseWriter, r *http.Request) {
+	idStr, err := req.GetRequestParams(r, "id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	id, _ := strconv.ParseUint(idStr, 10, 32)
+
+	if err := usecase.DeleteTrigger(uint(id), req.GetLoggedInUser(r)); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, nil, "trigger deleted", http.StatusOK)
 }
 
 func GetTriggerLogs(w http.ResponseWriter, r *http.Request) {

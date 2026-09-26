@@ -39,9 +39,12 @@ const BlacklistScreen = () => {
     const { data: blacklistData, isLoading } = useGetBlacklistQuery();
     const [removeFromBlacklist] = useRemoveFromBlacklistMutation();
     const [searchText, setSearchText] = useState('');
+    const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
 
     const broadcastCount = broadcasts?.length || 0;
     const filteredData = blacklistData?.filter((item: any) => {
+        if (statusFilter === 'active' && item.is_active === false) return false;
+        if (statusFilter === 'inactive' && item.is_active !== false) return false;
         const search = searchText.toLowerCase();
         return (
             item.name?.toLowerCase().includes(search) ||
@@ -64,7 +67,7 @@ const BlacklistScreen = () => {
                         try {
                             await removeFromBlacklist(id).unwrap();
                             Alert.alert('Success', 'Removed from blacklist');
-                        } catch (err) {
+                        } catch {
                             Alert.alert('Error', 'Failed to remove');
                         }
                     }
@@ -108,6 +111,20 @@ const BlacklistScreen = () => {
                 )}
             </View>
 
+            <View style={styles.filterRow}>
+                {(['all', 'active', 'inactive'] as const).map((f) => (
+                    <TouchableOpacity
+                        key={f}
+                        style={[styles.filterChip, statusFilter === f && styles.filterChipActive]}
+                        onPress={() => setStatusFilter(f)}
+                    >
+                        <Text style={[styles.filterChipText, statusFilter === f && styles.filterChipTextActive]}>
+                            {f === 'all' ? 'All' : f === 'active' ? 'Active' : 'Inactive'}
+                        </Text>
+                    </TouchableOpacity>
+                ))}
+            </View>
+
             {isLoading ? (
                 <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 40 }} />
             ) : filteredData.length === 0 ? (
@@ -119,7 +136,7 @@ const BlacklistScreen = () => {
                     </Text>
                 </View>
             ) : (
-                <ScrollView style={styles.listContainer} contentContainerStyle={styles.listContent}>
+                <ScrollView style={styles.listContainer} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled">
                     {filteredData.map((person: any) => {
                         const threat = threatColors[person.threat_level] || threatColors.Low;
                         const displayName = person.name || person.other_user?.name || 'Unknown';
@@ -137,10 +154,17 @@ const BlacklistScreen = () => {
                                 <View style={styles.info}>
                                     <View style={styles.nameRow}>
                                         <Text style={styles.name} numberOfLines={1}>{displayName}</Text>
-                                        <View style={[styles.threatBadge, { backgroundColor: threat.bg }]}>
-                                            <Text style={[styles.threatText, { color: threat.text }]}>
-                                                {person.threat_level || 'Low'}
-                                            </Text>
+                                        <View style={{ flexDirection: 'row', gap: 6 }}>
+                                            <View style={[styles.threatBadge, { backgroundColor: threat.bg }]}>
+                                                <Text style={[styles.threatText, { color: threat.text }]}>
+                                                    {person.threat_level || 'Low'}
+                                                </Text>
+                                            </View>
+                                            <View style={[styles.threatBadge, person.is_active === false ? { backgroundColor: theme.colors.background } : { backgroundColor: '#DCFCE7' }]}>
+                                                <Text style={[styles.threatText, { color: person.is_active === false ? theme.colors.textSecondary : '#16A34A' }]}>
+                                                    {person.is_active === false ? 'Inactive' : 'Active'}
+                                                </Text>
+                                            </View>
                                         </View>
                                     </View>
                                     <Text style={styles.reason} numberOfLines={1}>{person.reason || 'No reason'}</Text>
@@ -220,6 +244,18 @@ const createStyles = (theme: any) => StyleSheet.create({
         marginBottom: 12,
     },
     searchInput: { flex: 1, marginLeft: 12, fontSize: 15, color: theme.colors.text },
+    filterRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 12 },
+    filterChip: {
+        paddingHorizontal: 14,
+        paddingVertical: 7,
+        borderRadius: 20,
+        backgroundColor: theme.colors.card,
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+    },
+    filterChipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+    filterChipText: { fontSize: 12, fontWeight: '600', color: theme.colors.textSecondary },
+    filterChipTextActive: { color: theme.colors.white },
     listContainer: { flex: 1 },
     listContent: { paddingHorizontal: 20, paddingBottom: 8 },
     emptyState: { alignItems: 'center', paddingVertical: 60, paddingHorizontal: 20 },

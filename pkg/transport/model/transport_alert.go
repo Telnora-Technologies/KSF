@@ -45,8 +45,10 @@ type TransportAlert struct {
 	ID               uint              `json:"id" gorm:"primaryKey;autoIncrement"`
 	CreatedAt        time.Time         `json:"created_at" gorm:"autoCreateTime"`
 	UpdatedAt        time.Time         `json:"updated_at" gorm:"autoUpdateTime"`
-	Type             AlertType         `json:"type" gorm:"type:enum('capacity_shortage','coordinator_inactive','vehicle_delay','route_issue','breakdown');not null"`
-	Severity         AlertSeverity     `json:"severity" gorm:"type:enum('low','medium','high','critical');not null"`
+	// C6b: both were MySQL-only enum(...) columns - switched to a plain
+	// varchar so SQLite-backed tests can build this table too.
+	Type             AlertType         `json:"type" gorm:"type:varchar(30);not null"`
+	Severity         AlertSeverity     `json:"severity" gorm:"type:varchar(20);not null"`
 	Title            string            `json:"title" gorm:"not null"`
 	Description      string            `json:"description" gorm:"type:text"`
 	RouteID          *uint             `json:"route_id,omitempty"`
@@ -55,7 +57,8 @@ type TransportAlert struct {
 	Vehicle          *TransportVehicle `gorm:"foreignKey:VehicleID" json:"vehicle,omitempty"`
 	ProgramID        uint              `json:"program_id" gorm:"not null;index"`
 	Program          *TransportProgram `gorm:"foreignKey:ProgramID" json:"program,omitempty"`
-	Status           AlertStatus       `json:"status" gorm:"type:enum('open','in_progress','escalated','resolved');default:'open'"`
+	// C6b: see the identical Type/Severity fields' comment above.
+	Status           AlertStatus       `json:"status" gorm:"type:varchar(20);default:'open'"`
 	InProgressAt     *time.Time        `json:"in_progress_at,omitempty"`
 	InProgressBy     *uint             `json:"in_progress_by,omitempty"`
 	InProgressByUser *userModel.Users  `gorm:"foreignKey:InProgressBy" json:"in_progress_by_user,omitempty"`

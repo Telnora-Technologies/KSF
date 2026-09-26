@@ -33,6 +33,11 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
     ? {
         contentContainerStyle: [styles.scrollContent, contentContainerStyle],
         showsVerticalScrollIndicator: false,
+        // Without this, a tap on a button while the keyboard is open is used
+        // up just closing the keyboard - the button itself needs a second
+        // tap to actually respond. A screen that genuinely wants the old
+        // behavior can still override it via scrollViewProps.
+        keyboardShouldPersistTaps: 'handled' as const,
         ...scrollViewProps,
       }
     : { style: [styles.content, contentContainerStyle] };

@@ -1,11 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  ScrollView,
-  ActivityIndicator,
-  Alert,
+import React from 'react';
+import {
+  View,
+  StyleSheet,
 } from 'react-native';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
@@ -28,7 +24,7 @@ const AdminDashboardScreen = () => {
   // This is a screen people sit and watch — pollingInterval (on top of the
   // focus/reconnect refetch every query already gets) keeps it current
   // without a manual pull, in ms.
-  const { data: stats, isLoading: loadingStats } = useGetDashboardStatsQuery(undefined, {
+  const { data: stats } = useGetDashboardStatsQuery(undefined, {
     skip: !isAuthenticated,
     pollingInterval: 60000,
   });
@@ -39,8 +35,6 @@ const AdminDashboardScreen = () => {
 
   const broadcastCount = broadcastsData?.length || 0;
   const totalUsers = stats?.total_users ?? userCounts?.total ?? 0;
-  
-  const loading = loadingStats;
 
   return (
     <ScreenContainer edges={['top']}>
@@ -69,7 +63,11 @@ const AdminDashboardScreen = () => {
 
       <DashboardSection title="Operation Oversight">
         <ActionGrid items={[
-          { icon: "flag", iconColor: "#EF4444", title: "Manage Ops", subtitle: "Create & Schedule", href: "/(app)/addOperation" },
+          // H2: was pointed at the blank "new operation" form, with no way to
+          // browse existing operations from the dashboard at all - now points
+          // at the real operations list/hub (same screen already reachable
+          // via the drawer), which has its own "New Operation" button.
+          { icon: "flag", iconColor: "#EF4444", title: "Manage Ops", subtitle: "View & Schedule", href: "/(app)/operations" },
           { icon: "diamond", iconColor: "#F59E0B", title: "Gideon", subtitle: "Commanders", href: "/(app)/assignGideon" },
           { icon: "navigate", iconColor: "#3B82F6", title: "GPS Live", subtitle: "Tracking", href: "/(app)/tracking" },
           { icon: "business", iconColor: "#F59E0B", title: "Regional", subtitle: "Structure", href: "/(app)/manageStructure" },
@@ -79,21 +77,13 @@ const AdminDashboardScreen = () => {
         ]} />
       </DashboardSection>
 
-      <DashboardSection title="Transport">
-        <ActionRow
-          icon="git-network"
-          iconColor="#2563EB"
-          title="Transport Routes"
-          subtitle="Programs, routes & coordinators"
-          href="/(app)/transportRoutesManagement"
-        />
-        <ActionRow
-          icon="car-sport"
-          iconColor="#0EA5E9"
-          title="Transport Fleet"
-          subtitle="Vehicles & assignments"
-          href="/(app)/transportFleet"
-        />
+      {/* Owner rule (2026-09-24): Admin has no business with transport's own
+          operational screens - only with assigning transport roles to people
+          (handled by the Roles tile above). The two transport-specific tiles
+          that used to sit here (Transport Routes, Transport Fleet) were
+          removed; Central Map/Vehicles/Analytics below are general-purpose,
+          not transport-specific, so they stay. */}
+      <DashboardSection title="Monitoring & Access">
         <ActionRow
           icon="map"
           iconColor="#8B5CF6"

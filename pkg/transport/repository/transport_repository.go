@@ -1261,10 +1261,34 @@ func FulfillVehicleRequestTx(requestId, routeId uint, vehicleIds []uint, dispatc
 	err := db.Transaction(func(tx *gorm.DB) error {
 		for _, vehicleId := range vehicleIds {
 			var vehicle model.TransportVehicle
-			if err := tx.First(&vehicle, vehicleId).Error; err != nil {
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&vehicle, vehicleId).Error; err != nil {
 				return fmt.Errorf("vehicle %d not found", vehicleId)
 			}
 			vehicles = append(vehicles, vehicle)
+
+			// G5: this used to create the assignment with no check at all -
+			// AssignVehicle (the Transport Lead's own single-vehicle assign
+			// path, right above) already correctly refuses a vehicle that's
+			// still actively on another route, but this separate path,
+			// used by a Dispatcher's "Fulfill" action, skipped that check
+			// entirely and could double-book the same vehicle onto two
+			// routes at once. Same check, same row-locking, here too.
+			var active []model.VehicleAssignment
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Preload("Route").
+				Where("vehicle_id = ? AND status != ?", vehicleId, model.VEHICLE_STATUS_RETURN_COMPLETED).
+				Find(&active).Error; err != nil {
+				return exception.HandleDBError(err)
+			}
+			for _, a := range active {
+				if a.Route != nil && a.Route.Status == model.ROUTE_STATUS_COMPLETED {
+					continue
+				}
+				if a.RouteID == routeId {
+					continue
+				}
+				return fmt.Errorf("vehicle %s is already assigned to another route (status: %s) — remove it from that route first", vehicle.PlateNumber, a.Status)
+			}
 
 			assignment := &model.VehicleAssignment{
 				RouteID:    routeId,

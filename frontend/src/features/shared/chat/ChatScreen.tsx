@@ -26,6 +26,8 @@ import {
   useGetChatConversationsQuery,
   useGetChatMessagesQuery,
   useGetChatUsersQuery,
+  useGetGideonOperationsQuery,
+  useGetMyLeadershipDashboardQuery,
   useMarkChatConversationReadMutation,
   useSendChatMessageMutation,
 } from '../../../state/features/apiSlice';
@@ -33,7 +35,9 @@ import { ChatConversation, ChatParticipant } from '../../../types';
 import { useWebSocket } from '../../../hooks/useWebSocket';
 import apiClient, { getStoredAuthToken } from '../../../api';
 
-const GROUP_CHAT_ROLES = new Set(['admin', 'gideon', 'unit_head']);
+// Team Lead gets the same group-chat privilege via a separate leadership
+// check below (not a role in this set) - see canCreateGroup in ChatScreen.
+const GROUP_CHAT_ROLES = new Set(['admin', 'gideon']);
 
 const formatRelativeTime = (value?: string) => {
   if (!value) return '';
@@ -80,7 +84,19 @@ export default function ChatScreen() {
   const { startUserId } = useLocalSearchParams<{ startUserId?: string }>();
   const { user, selectedRole } = useSelector((state: RootState) => state.auth);
   const currentUserId = user?.id ? Number(user.id) : undefined;
-  const canCreateGroup = selectedRole ? GROUP_CHAT_ROLES.has(selectedRole) : false;
+  // A Team Lead isn't a selectable role like admin/gideon - it's "currently
+  // leading at least one active operation's group", the same thing
+  // MyLeadershipScreen/CreateShiftScreen already check via this same query.
+  // The server has the real, authoritative check either way - this only
+  // decides whether to show the button at all.
+  const { data: leadershipGroups = [] } = useGetMyLeadershipDashboardQuery(undefined, {
+    skip: !!(selectedRole && GROUP_CHAT_ROLES.has(selectedRole)),
+  });
+  const canCreateGroup = (selectedRole ? GROUP_CHAT_ROLES.has(selectedRole) : false) || leadershipGroups.length > 0;
+  // E5b: only fetched for a Gideon - skipped otherwise, since only Gideon has
+  // an operation of their own to offer linking a new group chat to.
+  const { data: gideonOperations = [] } = useGetGideonOperationsQuery(undefined, { skip: selectedRole !== 'gideon' });
+  const activeGideonOperations = useMemo(() => gideonOperations.filter((op) => op.status === 'Active'), [gideonOperations]);
 
   const [selectedConversationId, setSelectedConversationId] = useState<number | null>(null);
   const [composerText, setComposerText] = useState('');
@@ -88,6 +104,12 @@ export default function ChatScreen() {
   const [groupMode, setGroupMode] = useState(false);
   const [groupName, setGroupName] = useState('');
   const [selectedUsers, setSelectedUsers] = useState<number[]>([]);
+  // E5b: optional - links a new group chat to one of the creator's own
+  // operations, so it archives automatically once that operation ends.
+  // Only Gideon (an operation's actual commander) has a meaningful
+  // "my operation" to link to here; Admin/Team Lead group chats simply
+  // don't get this field, same as before this fix.
+  const [selectedOperationId, setSelectedOperationId] = useState<number | null>(null);
   const [pendingConversation, setPendingConversation] = useState<ChatConversation | null>(null);
   const [wsToken, setWsToken] = useState<string | undefined>(undefined);
 
@@ -115,7 +137,6 @@ export default function ChatScreen() {
     data: conversations = [],
     isLoading: conversationsLoading,
     isError: conversationsError,
-    error: conversationsErrorDetail,
     refetch: refetchConversations,
   } = useGetChatConversationsQuery(undefined, { 
     pollingInterval: 30000,
@@ -199,6 +220,7 @@ export default function ChatScreen() {
     setGroupMode(false);
     setGroupName('');
     setSelectedUsers([]);
+    setSelectedOperationId(null);
   };
 
   const toggleUserSelection = (userId: number) => {
@@ -262,6 +284,7 @@ export default function ChatScreen() {
       const result = await createGroupChat({
         name: groupName.trim(),
         user_ids: selectedUsers,
+        operation_id: selectedOperationId ?? undefined,
       }).unwrap();
       
       // Set the selected conversation ID immediately
@@ -445,6 +468,29 @@ export default function ChatScreen() {
                   />
                 )}
 
+                {groupMode && canCreateGroup && activeGideonOperations.length > 0 && (
+                  <View style={{ marginBottom: 12 }}>
+                    <Text style={styles.userMeta}>Link to operation (optional)</Text>
+                    {activeGideonOperations.map((op) => {
+                      const opId = parseInt(op.id, 10);
+                      const selected = selectedOperationId === opId;
+                      return (
+                        <TouchableOpacity
+                          key={op.id}
+                          style={[styles.userRow, selected && styles.userRowSelected]}
+                          onPress={() => setSelectedOperationId(selected ? null : opId)}
+                        >
+                          <Ionicons name="flag-outline" size={18} color={theme.colors.textSecondary} />
+                          <View style={{ flex: 1, marginLeft: 8 }}>
+                            <Text style={styles.userName}>{op.title}</Text>
+                          </View>
+                          {selected && <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} />}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                )}
+
                 {usersLoading ? (
                   <View style={{ padding: 20, alignItems: 'center' }}>
                     <ActivityIndicator color={theme.colors.primary} />
@@ -595,6 +641,10 @@ export default function ChatScreen() {
                 placeholderTextColor={theme.colors.textSecondary}
                 style={styles.composerInput}
                 multiline
+                // G7d: matches the server's own existing 5000-character limit
+                // (SendMessageRequest.Validate) - stops someone typing past
+                // it and hitting a confusing server error on send.
+                maxLength={5000}
               />
               <TouchableOpacity
                 style={[styles.sendButton, (!composerText.trim() || sendingMessage) && styles.sendButtonDisabled]}
@@ -681,6 +731,29 @@ export default function ChatScreen() {
                   placeholderTextColor={theme.colors.textSecondary}
                   style={styles.groupNameInput}
                 />
+              )}
+
+              {groupMode && canCreateGroup && activeGideonOperations.length > 0 && (
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={styles.userMeta}>Link to operation (optional)</Text>
+                  {activeGideonOperations.map((op) => {
+                    const opId = parseInt(op.id, 10);
+                    const selected = selectedOperationId === opId;
+                    return (
+                      <TouchableOpacity
+                        key={op.id}
+                        style={[styles.userRow, selected && styles.userRowSelected]}
+                        onPress={() => setSelectedOperationId(selected ? null : opId)}
+                      >
+                        <Ionicons name="flag-outline" size={18} color={theme.colors.textSecondary} />
+                        <View style={{ flex: 1, marginLeft: 8 }}>
+                          <Text style={styles.userName}>{op.title}</Text>
+                        </View>
+                        {selected && <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} />}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               )}
 
               {usersLoading ? (

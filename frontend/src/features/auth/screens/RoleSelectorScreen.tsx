@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { router, Redirect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,23 +15,9 @@ import { AppHeader } from '../../shared/components/AppHeader';
 import ChangePasswordModal from '../../shared/components/ChangePasswordModal';
 import { useRoleRefresh } from '../../../contexts/RoleRefreshContext';
 import { ROUTE_PASSWORD_REQUIRED } from '../../../utils/entryRoute';
+import { roleDetails } from '../roleDetails';
 
-export const roleDetails: { [key in UserRole]?: { title: string; icon: keyof typeof Ionicons.glyphMap } } = {
-  admin: { title: 'Admin Control', icon: 'shield-checkmark' },
-  gideon: { title: 'Gideon Commander', icon: 'star' },
-  unit_head: { title: 'Unit Head', icon: 'people' },
-  team_member: { title: 'Team Member', icon: 'person' },
-  monitoring_evaluation: { title: 'M & E', icon: 'analytics' },
-  surveillance: { title: 'Surveillance', icon: 'videocam' },
-  traffic_unit: { title: 'Traffic Unit', icon: 'car-sport' },
-  crowd_control: { title: 'Crowd Control', icon: 'body' },
-  access_control: { title: 'Access Control', icon: 'finger-print' },
-  quick_response: { title: 'Quick Response Force', icon: 'flash' },
-  transport_coordinator: { title: 'Transport Coordinator', icon: 'car-sport' },
-  transport_dispatcher: { title: 'Transport Dispatcher', icon: 'bus' },
-  transport_conductor: { title: 'Transport Conductor', icon: 'people' },
-  transport_lead: { title: 'Transport Lead', icon: 'git-merge' },
-};
+export { roleDetails };
 
 const RoleSelectorScreen = () => {
   const theme = useAppTheme();

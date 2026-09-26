@@ -185,7 +185,7 @@ const mapMessageToQueueItem = (message: TransportMessage, theme: ReturnType<type
 const DispatcherDashboardScreen = () => {
   const theme = useAppTheme()
   const styles = createStyles(theme)
-  const { user } = useSelector((state: RootState) => state.auth)
+  const { user, selectedRole } = useSelector((state: RootState) => state.auth)
   const [refreshing, setRefreshing] = useState(false)
   const { markAsRead, isRead } = useNotificationReadStatus()
 
@@ -236,7 +236,8 @@ const DispatcherDashboardScreen = () => {
   const { data: activeVehicles = [] } = useGetTransportVehiclesQuery({ is_active: true })
   const [fulfillVehicleRequest, { isLoading: isFulfilling }] = useFulfillVehicleRequestMutation()
 
-  const canEscalate = canPerformTransportAction(user?.role || 'team_member', 'canEscalateToLead')
+  // C18b: was user?.role, not selectedRole - same mistake as C18.
+  const canEscalate = canPerformTransportAction(selectedRole || null, 'canEscalateToLead')
 
   const handleFulfillRequest = useCallback(
     async (requestId: number, requestedCount: number) => {
@@ -245,12 +246,24 @@ const DispatcherDashboardScreen = () => {
         Alert.alert('No Vehicles Available', 'There are no active vehicles in the fleet to dispatch.')
         return
       }
+      // G5: this used to silently send whatever vehicles happened to be
+      // available even when it was fewer than requested, and the server
+      // would mark the request "Fulfilled" anyway - the Coordinator was
+      // never told they were still short. Now refuses to even try, and
+      // says exactly how short the fleet is.
+      if (vehicleIds.length < requestedCount) {
+        Alert.alert(
+          'Not Enough Vehicles',
+          `This request needs ${requestedCount} vehicles, but only ${vehicleIds.length} are currently active in the fleet.`
+        )
+        return
+      }
       try {
         await fulfillVehicleRequest({ id: requestId, payload: { vehicle_ids: vehicleIds } }).unwrap()
         Alert.alert('Request Fulfilled', `${vehicleIds.length} vehicle(s) dispatched to the route.`)
-      } catch (error) {
+      } catch (error: any) {
         console.error('Failed to fulfill vehicle request:', error)
-        Alert.alert('Error', 'Failed to fulfill this request. Please try again.')
+        Alert.alert('Error', error?.data?.message || 'Failed to fulfill this request. Please try again.')
       }
     },
     [activeVehicles, fulfillVehicleRequest]
@@ -494,11 +507,20 @@ const DispatcherDashboardScreen = () => {
         userAvatar={user?.avatar}
       />
 
+      {/* G5: the "Vehicle Assignment" tile used to sit here, but directly
+          assigning a vehicle to a route is a Transport Lead-only action by
+          this app's own design (transportPermissions.ts: canAssignVehicles
+          = isTransportLead only) - a Dispatcher tapping it always hit a
+          permission error. It also needs a specific route id to work at all
+          (it's meant to be reached from within a route's own detail screen),
+          so it landed on an effectively blank screen even before the
+          permission wall. A Dispatcher's real vehicle-assignment action is
+          fulfilling a pending request, in the section further down this
+          same dashboard. */}
       <DashboardSection title="Quick Links">
         <ActionGrid items={[
           { icon: "list", iconColor: "#2563EB", title: "Operations Log", subtitle: "Activity log", href: "/(app)/transportOperationsLog" },
           { icon: "calendar", iconColor: "#10B981", title: "Shift Roster", subtitle: "On-duty staff", href: "/(app)/transportShiftRoster" },
-          { icon: "car-sport", iconColor: "#0EA5E9", title: "Vehicle Assignment", subtitle: "Assign vehicles", href: "/(app)/transportVehicleAssignment" },
         ]} />
       </DashboardSection>
 

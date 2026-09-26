@@ -2,7 +2,7 @@
 .gitignore
 logs
 *.log
-#.env
+.env
 *.md
 test/
 scripts/

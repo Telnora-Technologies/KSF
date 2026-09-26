@@ -1,11 +1,14 @@
 package api
 
 import (
+	"log"
 	"net/http"
 	"strconv"
 
+	adminUsecase "github.com/ksf-service/pkg/admin/usecase"
 	blModel "github.com/ksf-service/pkg/blacklist/model"
 	"github.com/ksf-service/pkg/blacklist/usecase"
+	userModel "github.com/ksf-service/pkg/users/model"
 	req "github.com/ksf-service/utils/http"
 )
 
@@ -104,6 +107,60 @@ func UpdateBlacklistEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.SendSuccessResponse(w, true, entry, "updated blacklist", http.StatusOK)
+}
+
+// SearchBlacklistOtherUsers lets the blacklist add/edit screens type-ahead
+// search existing outsider (OtherUsers) records by name/identity/contact, so
+// a guard picks an existing person instead of typing a raw numeric id or
+// duplicating a record that already exists. Scoped to blacklist's own
+// Admin-or-Monitoring write gate (not the Admin-only /admin/other-user
+// route) since M&E must be able to use this screen too.
+func SearchBlacklistOtherUsers(w http.ResponseWriter, r *http.Request) {
+	search := req.GetRequestQueryItem(r, "search")
+	if search == "" {
+		search = req.GetRequestQueryItem(r, "name")
+	}
+	tag := req.GetRequestQueryItem(r, "tag")
+	limit, err := strconv.Atoi(req.GetRequestQueryItem(r, "limit"))
+	if err != nil || limit <= 0 {
+		limit = 20
+	}
+	page, err := strconv.Atoi(req.GetRequestQueryItem(r, "page"))
+	if err != nil || page < 0 {
+		page = 0
+	}
+	result, err := adminUsecase.GetAllOtherUsers(tag, search, page, limit)
+	if err != nil {
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, result, "other users retrieved successfully", http.StatusOK)
+}
+
+// CreateBlacklistOtherUser creates a brand-new outsider (OtherUsers) record
+// from the blacklist add screen's "New person" path, so a guard blacklisting
+// someone who has never been recorded before doesn't need a separate trip
+// through the Admin-only /admin/other-user endpoint. Reuses the same
+// validation and creation logic as that endpoint.
+func CreateBlacklistOtherUser(w http.ResponseWriter, r *http.Request) {
+	otherUser := userModel.OtherUsers{}
+	if err := req.GetRequestBody(r, &otherUser); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	otherUser.ID = 0
+	if err := otherUser.ValidateOtherUserCreate(); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	user := req.GetLoggedInUser(r)
+	created, err := adminUsecase.CreateOtherUser(otherUser, user)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, created, "other user created successfully", http.StatusCreated)
 }
 
 func GetBlacklistIncidentHistory(w http.ResponseWriter, r *http.Request) {

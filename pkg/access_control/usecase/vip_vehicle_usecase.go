@@ -2,7 +2,6 @@ package usecase
 
 import (
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/ksf-service/config/database"
@@ -12,7 +11,6 @@ import (
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
-	"github.com/ksf-service/utils/safego"
 )
 
 // CreateVIPVehicle creates a new VIP vehicle
@@ -43,6 +41,27 @@ func CreateVIPVehicle(req acModel.VIPVehicleRequest, registrar userModel.Users) 
 		vipLevel = "standard"
 	}
 
+	// A7c: the photo used to upload in a background goroutine, only ever
+	// logged on failure - the caller always got back "registered" even when
+	// the photo never made it to S3, leaving a VIP vehicle with no photo (or
+	// stuck holding the raw, un-uploaded data) and nobody ever told.
+	// Uploading here, before the save, means a failure is a real error the
+	// caller sees immediately instead of a silent gap.
+	photo := req.Photo
+	if photo != "" {
+		data, contentType, err := misc.ParseBase64Image(photo)
+		if err != nil {
+			return acModel.VIPVehicle{}, fmt.Errorf("could not read the photo: %w", err)
+		}
+		link, err := misc.UploadItemToS3(data, contentType, map[string]string{
+			"path_prefix": "vip_vehicles/",
+		})
+		if err != nil {
+			return acModel.VIPVehicle{}, fmt.Errorf("photo could not be attached: %w", err)
+		}
+		photo = link
+	}
+
 	vehicle := acModel.VIPVehicle{
 		PlateNumber:      req.PlateNumber,
 		VehicleType:      req.VehicleType,
@@ -65,7 +84,7 @@ func CreateVIPVehicle(req acModel.VIPVehicleRequest, registrar userModel.Users) 
 		MotorcadeID:      req.MotorcadeID,
 		Status:           "active",
 		ExpiresAt:        req.ExpiresAt,
-		Photo:            req.Photo,
+		Photo:            photo,
 		Notes:            req.Notes,
 		Tags:             req.Tags,
 		RegisteredById:   registrar.ID,
@@ -80,33 +99,6 @@ func CreateVIPVehicle(req acModel.VIPVehicleRequest, registrar userModel.Users) 
 	vehicle.GenerateVehicleCode()
 	if err := db.Save(&vehicle).Error; err != nil {
 		return acModel.VIPVehicle{}, exception.HandleDBError(err)
-	}
-
-	// Upload photo to S3 in goroutine if provided
-	if req.Photo != "" {
-		photo := req.Photo
-		vehicleID := vehicle.ID
-		go func() {
-			defer safego.Recover("usecase.CreateVIPVehicle")
-
-			data, contentType, err := misc.ParseBase64Image(photo)
-			if err != nil {
-				log.Println("Error parsing base64 image for VIP vehicle:", err)
-				return
-			}
-			link, err := misc.UploadItemToS3(data, contentType, map[string]string{
-				"path_prefix": "vip_vehicles/",
-			})
-			if err != nil {
-				log.Println("Error uploading VIP vehicle image to S3:", err)
-				return
-			}
-			log.Println("VIP vehicle image uploaded successfully:", link)
-
-			if err := db.Model(&acModel.VIPVehicle{}).Where("id = ?", vehicleID).Update("photo", link).Error; err != nil {
-				log.Println("Error saving VIP vehicle photo URL:", err)
-			}
-		}()
 	}
 
 	// Create registration activity
@@ -239,31 +231,20 @@ func UpdateVIPVehicle(id uint, req acModel.VIPVehicleRequest, updater userModel.
 	vehicle.Notes = req.Notes
 	vehicle.Tags = req.Tags
 
-	// Update photo if provided
+	// A7c: same fix as CreateVIPVehicle above - upload synchronously, before
+	// the save, so a failure is a real error instead of a silent gap.
 	if req.Photo != "" && req.Photo != vehicle.Photo {
-		vehicle.Photo = req.Photo
-		photo := req.Photo
-		vehicleID := vehicle.ID
-		go func() {
-			defer safego.Recover("usecase.UpdateVIPVehicle")
-
-			data, contentType, err := misc.ParseBase64Image(photo)
-			if err != nil {
-				log.Println("Error parsing base64 image for VIP vehicle update:", err)
-				return
-			}
-			link, err := misc.UploadItemToS3(data, contentType, map[string]string{
-				"path_prefix": "vip_vehicles/",
-			})
-			if err != nil {
-				log.Println("Error uploading VIP vehicle image to S3:", err)
-				return
-			}
-
-			if err := db.Model(&acModel.VIPVehicle{}).Where("id = ?", vehicleID).Update("photo", link).Error; err != nil {
-				log.Println("Error saving VIP vehicle photo URL:", err)
-			}
-		}()
+		data, contentType, err := misc.ParseBase64Image(req.Photo)
+		if err != nil {
+			return acModel.VIPVehicle{}, fmt.Errorf("could not read the photo: %w", err)
+		}
+		link, err := misc.UploadItemToS3(data, contentType, map[string]string{
+			"path_prefix": "vip_vehicles/",
+		})
+		if err != nil {
+			return acModel.VIPVehicle{}, fmt.Errorf("photo could not be attached: %w", err)
+		}
+		vehicle.Photo = link
 	}
 
 	if err := db.Save(&vehicle).Error; err != nil {

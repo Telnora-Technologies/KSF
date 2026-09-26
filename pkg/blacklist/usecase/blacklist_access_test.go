@@ -34,7 +34,6 @@ func TestCanManageBlacklist(t *testing.T) {
 		{"traffic is read-only", withRoles(8, userModel.ROLE_TRAFFIC_UNIT), false},
 		{"quick response is read-only", withRoles(9, userModel.ROLE_QUICK_RESPONSE), false},
 		{"transport lead is read-only", withRoles(10, userModel.ROLE_TRANSPORT_LEAD), false},
-		{"team member is read-only", withRoles(11, userModel.ROLE_TEAM_MEMBER), false},
 		{"no role at all", withRoles(12), false},
 		{"a role entry with no role loaded", userModel.Users{ID: 13, Roles: []userModel.UserRoles{{}}}, false},
 	}

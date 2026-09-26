@@ -25,7 +25,6 @@ import type { AppTheme } from '../../../theme/theme';
 // recorded from reports, and the retired specialist tags).
 const ROLE_LABELS: Record<string, string> = {
   gideon: 'Gideon',
-  unit_head: 'Unit Head',
   monitoring_evaluation: 'M&E',
   surveillance: 'Surveillance',
   access_control: 'Access Control',
@@ -56,6 +55,18 @@ const ROSTER_ROLES = [
 // Retired specialist tags — no longer addable and they give no role; existing
 // rows are still listed so Admin can remove them.
 const RETIRED_TAGS = ['qrf', 'medical', 'k9', 'vip_detail', 'intel', 'crowd', 'comms', 'logistics'];
+
+// Transport already has its own real commanding role (transport_lead, a
+// directly granted role with authority over every dispatcher/coordinator/
+// conductor on the operation — see AuthMiddlewareTransportLead and
+// isTransportLead in pkg/transport/api). The generic roster "team lead" star
+// below only ever unlocks OTHER, unrelated features (broadcast/chat/incident
+// scope, and the separate personnel shift-scheduling module) — nothing in
+// the transport domain itself (routes, vehicles, transport duty shifts) ever
+// reads it. Showing a star that looks like it grants transport authority but
+// doesn't was confirmed misleading (tracker C17) and removed for these roles,
+// rather than left to imply power it doesn't have.
+const NO_LEAD_STAR_ROLES = ['transport_lead', 'transport_dispatcher', 'transport_coordinator', 'transport_conductor'];
 
 const roleLabel = (role: string) => ROLE_LABELS[role] || role;
 
@@ -174,7 +185,15 @@ export default function OperationRosterScreen() {
             {entry.is_lead ? ' · Team lead' : ''}
           </Text>
         </View>
-        {canManage && (
+        {/* G10: this used to only exclude the 4 transport roles (C17) -
+            it still let the star be set on rows that were never actually,
+            deliberately rostered at all: the "Recorded from Reports" group
+            (added automatically when someone's report was linked to this
+            operation, not a real assignment) and the "Old Specialist Tags"
+            group (retired, grant no role). Restricting to ROSTER_ROLES
+            keeps it only on rows someone genuinely, deliberately put on
+            this roster. */}
+        {canManage && ROSTER_ROLES.includes(entry.role) && !NO_LEAD_STAR_ROLES.includes(entry.role) && (
           <TouchableOpacity onPress={() => handleToggleLead(entry)} style={styles.removeBtn}>
             <Ionicons
               name={entry.is_lead ? 'star' : 'star-outline'}
@@ -212,7 +231,7 @@ export default function OperationRosterScreen() {
           <ActivityIndicator size="large" color={theme.colors.primary} />
         </View>
       ) : (
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           <Text style={styles.sectionTitle}>On the Roster · {grouped.onRoster.length}</Text>
           <Text style={styles.sectionHint}>
             These people hold their role in the app while this operation is active. Tap the star to make someone the team lead for their role.
@@ -229,7 +248,7 @@ export default function OperationRosterScreen() {
           {grouped.other.length > 0 && (
             <>
               <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Recorded from Reports · {grouped.other.length}</Text>
-              <Text style={styles.sectionHint}>Added automatically when someone's report was linked to this operation.</Text>
+              <Text style={styles.sectionHint}>Added automatically when their report was linked to this operation.</Text>
               {grouped.other.map(renderEntry)}
             </>
           )}
@@ -266,7 +285,7 @@ export default function OperationRosterScreen() {
           </View>
 
           {step === 1 && (
-            <ScrollView contentContainerStyle={{ padding: 16 }}>
+            <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
               {ROSTER_ROLES.map((tag) => (
                 <TouchableOpacity
                   key={tag}

@@ -593,6 +593,23 @@ func SubmitCoordinatorData(routeID uint, req model.CoordinatorSubmissionRequest,
 		return fmt.Errorf("you are not the assigned coordinator for this route")
 	}
 
+	// G5c: a network retry of this exact submission (same coordinator, same
+	// route, same numbers) used to always insert a second, separate log row
+	// - not just noise, since the route's "how short are we" number and its
+	// risk level are always recalculated from whichever row is newest, and
+	// a duplicate could also fire a second "Capacity Shortage Detected"
+	// alert. Treat an identical resubmission within a short window as the
+	// same attempt succeeding twice, not two real updates.
+	if last, err := repository.GetLatestRouteData(routeID); err == nil && last != nil &&
+		last.CoordinatorID == coordinator.ID &&
+		last.ConfirmedLiveCount == req.ConfirmedLiveCount &&
+		last.RouteStatus == req.RouteStatus &&
+		last.IssueFlags == req.IssueFlags &&
+		last.Notes == req.Notes &&
+		time.Since(last.CreatedAt) < 60*time.Second {
+		return nil
+	}
+
 	// Create data log
 	log := &model.RouteDataLog{
 		RouteID:            routeID,
@@ -1752,6 +1769,13 @@ func FulfillVehicleRequest(requestID uint, req model.FulfillVehicleRequestReques
 
 	if request.Status != model.VEHICLE_REQUEST_PENDING {
 		return nil, fmt.Errorf("this request has already been %s", request.Status)
+	}
+
+	// G5: this used to mark the request "Fulfilled" no matter how many
+	// vehicles were actually sent - a 5-vehicle request could be closed out
+	// with just 1, with nothing telling the Coordinator they're still short.
+	if len(req.VehicleIDs) < request.RequestedCount {
+		return nil, fmt.Errorf("this request needs %d vehicles, only %d provided", request.RequestedCount, len(req.VehicleIDs))
 	}
 
 	// Validating each vehicle, creating its assignment, and marking the

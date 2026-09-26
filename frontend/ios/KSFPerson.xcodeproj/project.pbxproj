@@ -257,7 +257,7 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.yourcompany.churchapp";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.koinoniaspecialforces.ksf";
 				PRODUCT_NAME = "KSFPerson";
 				SWIFT_OBJC_BRIDGING_HEADER = "KSFPerson/KSFPerson-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -286,7 +286,7 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.yourcompany.churchapp";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.koinoniaspecialforces.ksf";
 				PRODUCT_NAME = "KSFPerson";
 				SWIFT_OBJC_BRIDGING_HEADER = "KSFPerson/KSFPerson-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;

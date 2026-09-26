@@ -48,7 +48,9 @@ type Vehicle struct {
 	// so every vehicle's owner name showed blank on those screens.
 	OwnerName    string `gorm:"-" json:"owner_name,omitempty"`
 	OwnerContact string `gorm:"-" json:"owner_contact,omitempty"`
-	Status       string `gorm:"type:enum('pending','cleared','blocked');default:'pending'" json:"status"`
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too.
+	Status       string `gorm:"type:varchar(20);default:'pending'" json:"status"`
 	Notes        string `gorm:"type:text" json:"notes,omitempty"`
 }
 

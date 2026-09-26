@@ -19,7 +19,7 @@ import { router } from 'expo-router';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { User } from '../../../types';
-import { useBatchCreateShiftsMutation, useGetUsersByUnitQuery, useGetShiftsQuery, useGetBroadcastsQuery, useGetMyLeadershipDashboardQuery } from '../../../state/features/apiSlice';
+import { useBatchCreateShiftsMutation, useGetShiftsQuery, useGetBroadcastsQuery, useGetMyLeadershipDashboardQuery, useGetGideonOperationsQuery } from '../../../state/features/apiSlice';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
@@ -67,47 +67,50 @@ const CreateShiftScreen = () => {
   const [selectedUsers, setSelectedUsers] = useState<User[]>([]);
   const [showUserModal, setShowUserModal] = useState(false);
   const [specialDutyTag, setSpecialDutyTag] = useState('');
+  // C8b: optional - links every shift in this batch to one operation, so a
+  // real personnel/check-in count can be computed for it. Only offered when
+  // the caller actually commands an operation (Gideon is operation-only);
+  // a Team Lead with no operation of their own just doesn't see this field,
+  // same as before this fix, rather than guessing which operation applies.
+  const [selectedOperationId, setSelectedOperationId] = useState<number | null>(null);
 
   const { user } = useSelector((state: RootState) => state.auth);
   const [batchCreateShifts, { isLoading }] = useBatchCreateShiftsMutation();
+  const { data: gideonOperations = [] } = useGetGideonOperationsQuery();
+  const activeGideonOperations = useMemo(
+    () => gideonOperations.filter((op) => op.status === 'Active'),
+    [gideonOperations]
+  );
 
-  // If user is unit head, only get users for their unit. Otherwise get all
-  // users, then — for a Team Lead — narrow that full list down to just the
-  // people they actually lead (same operation + role on the roster).
-  // Without this, a Team Lead saw every user in the organization here and
-  // only found out who they could actually schedule when the backend
-  // rejected anyone outside their team at submit time.
-  const isUnitHead = user?.roles?.includes('unit_head');
+  // Get all users, then — for a Team Lead — narrow that full list down to
+  // just the people they actually lead (same operation + role on the
+  // roster). Without this, a Team Lead saw every user in the organization
+  // here and only found out who they could actually schedule when the
+  // backend rejected anyone outside their team at submit time.
   const isAdmin = user?.roles?.includes('admin');
-  const unitId = user?.unit?.id;
 
-  const { data: allUsers = [], isLoading: isLoadingAll } = useGetActiveUsersQuery(undefined, { skip: isUnitHead });
-  const { data: unitUsers = [], isLoading: isLoadingUnit } = useGetUsersByUnitQuery(unitId as number, { skip: !isUnitHead || !unitId });
-  const { data: leadershipGroups = [], isLoading: isLoadingLeadership } = useGetMyLeadershipDashboardQuery(undefined, { skip: isUnitHead || isAdmin });
+  const { data: allUsers = [], isLoading: isLoadingAll } = useGetActiveUsersQuery();
+  const { data: leadershipGroups = [], isLoading: isLoadingLeadership } = useGetMyLeadershipDashboardQuery(undefined, { skip: isAdmin });
   const { data: allShifts = [] } = useGetShiftsQuery();
 
-  // null means "no team-lead restriction applies" (Admin, Unit Head, or
-  // someone who isn't currently a team lead for anything) — falls back to
-  // the full user list, same as before.
+  // null means "no team-lead restriction applies" (Admin, or someone who
+  // isn't currently a team lead for anything) — falls back to the full user
+  // list, same as before.
   const ledUserIds = useMemo(() => {
-    if (isUnitHead || isAdmin || leadershipGroups.length === 0) return null;
+    if (isAdmin || leadershipGroups.length === 0) return null;
     const ids = new Set<number>();
     leadershipGroups.forEach((g) => g.members.forEach((m) => ids.add(m.user_id)));
     return ids;
-  }, [leadershipGroups, isUnitHead, isAdmin]);
+  }, [leadershipGroups, isAdmin]);
 
-  const usersData = isUnitHead
-    ? unitUsers
-    : ledUserIds
-      ? allUsers.filter((u) => ledUserIds.has(parseInt(u.id, 10)))
-      : allUsers;
+  const usersData = ledUserIds
+    ? allUsers.filter((u) => ledUserIds.has(parseInt(u.id, 10)))
+    : allUsers;
 
   const conflicts = useMemo(() => {
     if (!startTime || !endTime || !allShifts.length) return new Set<number>();
     
     const conflictSet = new Set<number>();
-    const start = startTime.getTime();
-    const end = endTime.getTime();
 
     allShifts.forEach((shift: any) => {
       const sStart = new Date(shift.start_time);
@@ -119,7 +122,7 @@ const CreateShiftScreen = () => {
     });
     return conflictSet;
   }, [startTime, endTime, allShifts]);
-  const isLoadingUsers = isUnitHead ? isLoadingUnit : (isLoadingAll || isLoadingLeadership);
+  const isLoadingUsers = isLoadingAll || isLoadingLeadership;
 
   const { data: broadcasts } = useGetBroadcastsQuery();
   const broadcastCount = broadcasts?.length || 0;
@@ -195,6 +198,7 @@ const CreateShiftScreen = () => {
         end_time: endTime.toISOString(),
         personnel_ids: selectedUsers.map(u => parseInt(u.id)),
         special_duty_tag: specialDutyTag,
+        operation_id: selectedOperationId ?? undefined,
       };
 
       await batchCreateShifts(payload).unwrap();
@@ -210,7 +214,7 @@ const CreateShiftScreen = () => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <Header user={user} broadcastCount={broadcastCount} styles={styles} />
-      <ScrollView contentContainerStyle={styles.scrollContainer} style={styles.scrollView}>
+      <ScrollView contentContainerStyle={styles.scrollContainer} style={styles.scrollView} keyboardShouldPersistTaps="handled">
         <View style={styles.formContainer}>
           <Text style={styles.label}>Start Time</Text>
           <View style={styles.timeContainer}>
@@ -364,6 +368,27 @@ const CreateShiftScreen = () => {
             placeholder="Enter special duty tag (e.g., Sector A)"
             placeholderTextColor="#9CA3AF"
           />
+
+          {activeGideonOperations.length > 0 && (
+            <>
+              <Text style={styles.label}>Operation (optional)</Text>
+              {activeGideonOperations.map((op) => {
+                const opId = parseInt(op.id, 10);
+                const isSelected = selectedOperationId === opId;
+                return (
+                  <TouchableOpacity
+                    key={op.id}
+                    style={[styles.dateTimeButton, { marginBottom: 10 }, isSelected && styles.userItemSelected]}
+                    onPress={() => setSelectedOperationId(isSelected ? null : opId)}
+                  >
+                    <Ionicons name="flag-outline" size={18} color={theme.colors.primary} />
+                    <Text style={styles.dateTimeText}>{op.title}</Text>
+                    {isSelected && <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} style={{ marginLeft: 'auto' }} />}
+                  </TouchableOpacity>
+                );
+              })}
+            </>
+          )}
         </View>
       </ScrollView>
       <View style={styles.buttonContainer}>

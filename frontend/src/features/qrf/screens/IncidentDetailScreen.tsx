@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import {
   useGetQRFAssignedIncidentsQuery,
   useGetClosedTodayIncidentsQuery,
   useAcceptIncidentMutation,
+  useReleaseIncidentMutation,
   useMarkEnRouteMutation,
   useMarkOnSceneMutation,
   useCloseIncidentMutation,
@@ -26,7 +27,7 @@ import {
   useAttachIncidentMediaMutation,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
-import { Incident, QRFStatus, ResolutionType } from '../../../types';
+import { ResolutionType } from '../../../types';
 
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { StatusBadge } from '../../shared/components/StatusBadge';
@@ -44,6 +45,7 @@ const QRFIncidentDetailScreen = () => {
   // never become truthy.
   const { data: closedToday, isLoading: isLoadingClosed } = useGetClosedTodayIncidentsQuery();
   const [acceptIncident, { isLoading: accepting }] = useAcceptIncidentMutation();
+  const [releaseIncident, { isLoading: releasing }] = useReleaseIncidentMutation();
   const [markEnRoute, { isLoading: enRouting }] = useMarkEnRouteMutation();
   const [markOnScene, { isLoading: onScening }] = useMarkOnSceneMutation();
   const [closeIncident, { isLoading: closing }] = useCloseIncidentMutation();
@@ -93,16 +95,39 @@ const QRFIncidentDetailScreen = () => {
     try {
       await acceptIncident(incidentId).unwrap();
       Alert.alert('Success', 'Incident accepted');
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Failed to accept incident');
     }
+  };
+
+  // G2: an accepted-then-abandoned report had no way back to the shared
+  // queue before this - it just sat stuck on whoever accepted it.
+  const handleRelease = () => {
+    Alert.alert(
+      'Release Incident',
+      'Send this incident back to the queue so someone else can pick it up?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Release', style: 'destructive', onPress: async () => {
+            try {
+              await releaseIncident(incidentId).unwrap();
+              Alert.alert('Released', 'Incident sent back to the queue');
+              router.back();
+            } catch (err: any) {
+              Alert.alert('Error', err?.data?.message || 'Failed to release incident');
+            }
+          }
+        },
+      ]
+    );
   };
 
   const handleEnRoute = async () => {
     try {
       await markEnRoute(incidentId).unwrap();
       Alert.alert('Success', 'Marked as En Route');
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Failed to update status');
     }
   };
@@ -111,7 +136,7 @@ const QRFIncidentDetailScreen = () => {
     try {
       await markOnScene(incidentId).unwrap();
       Alert.alert('Success', 'Marked as On Scene');
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Failed to update status');
     }
   };
@@ -134,7 +159,7 @@ const QRFIncidentDetailScreen = () => {
       Alert.alert('Success', 'Incident closed');
       setShowCloseModal(false);
       router.back();
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Failed to close incident');
     }
   };
@@ -148,7 +173,7 @@ const QRFIncidentDetailScreen = () => {
       await addNote({ incidentId, note: noteText }).unwrap();
       Alert.alert('Success', 'Note added');
       setNoteText('');
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Failed to add note');
     }
   };
@@ -180,7 +205,7 @@ const QRFIncidentDetailScreen = () => {
     try {
       await attachMedia({ incidentId, mediaBase64, mediaType }).unwrap();
       Alert.alert('Success', 'Evidence attached');
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'Failed to attach media');
     }
   };
@@ -189,6 +214,7 @@ const QRFIncidentDetailScreen = () => {
   const canEnRoute = incident?.qrf_status === 'Accepted';
   const canOnScene = incident?.qrf_status === 'EnRoute';
   const canClose = incident?.qrf_status === 'OnScene' || incident?.qrf_status === 'Accepted' || incident?.qrf_status === 'EnRoute';
+  const canRelease = canClose;
   const isClosed = incident?.status === 'Closed';
 
   if (isLoadingIncident) {
@@ -226,7 +252,7 @@ const QRFIncidentDetailScreen = () => {
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View style={[styles.severityBanner, { backgroundColor: getSeverityColor(incident.severity) }]}>
           <Text style={styles.severityText}>{incident.severity?.toUpperCase()} SEVERITY</Text>
         </View>
@@ -363,27 +389,36 @@ const QRFIncidentDetailScreen = () => {
 
         {!isClosed && (
           <>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Attach Evidence</Text>
-              <View style={styles.buttonGrid}>
-                <TouchableOpacity
-                  style={[styles.workflowButton, { backgroundColor: '#3B82F6' }]}
-                  onPress={() => attachFromPicker('image')}
-                  disabled={attachingMedia}
-                >
-                  {attachingMedia ? <ActivityIndicator color="#fff" /> : <Ionicons name="camera" size={20} color="#fff" />}
-                  <Text style={styles.buttonLabel}>Photo</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.workflowButton, { backgroundColor: '#8B5CF6' }]}
-                  onPress={() => attachFromPicker('video')}
-                  disabled={attachingMedia}
-                >
-                  {attachingMedia ? <ActivityIndicator color="#fff" /> : <Ionicons name="videocam" size={20} color="#fff" />}
-                  <Text style={styles.buttonLabel}>Video</Text>
-                </TouchableOpacity>
+            {/* G4: this used to show for ANY not-yet-closed incident,
+                including one still sitting unclaimed in the shared queue -
+                tapping Photo/Video there always failed with a permission
+                error, since the server (rightly) only lets the incident's
+                actual assigned responder attach evidence to it. Now only
+                shown once accepted, matching the same rule the other
+                per-assignee actions below already follow. */}
+            {canClose && (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Attach Evidence</Text>
+                <View style={styles.buttonGrid}>
+                  <TouchableOpacity
+                    style={[styles.workflowButton, { backgroundColor: '#3B82F6' }]}
+                    onPress={() => attachFromPicker('image')}
+                    disabled={attachingMedia}
+                  >
+                    {attachingMedia ? <ActivityIndicator color="#fff" /> : <Ionicons name="camera" size={20} color="#fff" />}
+                    <Text style={styles.buttonLabel}>Photo</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.workflowButton, { backgroundColor: '#8B5CF6' }]}
+                    onPress={() => attachFromPicker('video')}
+                    disabled={attachingMedia}
+                  >
+                    {attachingMedia ? <ActivityIndicator color="#fff" /> : <Ionicons name="videocam" size={20} color="#fff" />}
+                    <Text style={styles.buttonLabel}>Video</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
+            )}
 
             <View style={styles.workflowSection}>
               <Text style={styles.sectionTitle}>Workflow Actions</Text>
@@ -428,34 +463,50 @@ const QRFIncidentDetailScreen = () => {
                     <Text style={styles.buttonLabel}>Close</Text>
                   </TouchableOpacity>
                 )}
+                {canRelease && (
+                  <TouchableOpacity
+                    style={[styles.workflowButton, { backgroundColor: '#6B7280' }]}
+                    onPress={handleRelease}
+                    disabled={releasing}
+                  >
+                    {releasing ? <ActivityIndicator color="#fff" /> : <Ionicons name="arrow-undo" size={20} color="#fff" />}
+                    <Text style={styles.buttonLabel}>Release</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
 
-            <View style={styles.noteSection}>
-              <Text style={styles.sectionTitle}>Add Note</Text>
-              <TextInput
-                style={styles.noteInput}
-                placeholder="Enter note..."
-                placeholderTextColor={theme.colors.textSecondary}
-                value={noteText}
-                onChangeText={setNoteText}
-                multiline
-              />
-              <TouchableOpacity
-                style={styles.addNoteButton}
-                onPress={handleAddNote}
-                disabled={addingNote}
-              >
-                {addingNote ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <>
-                    <Ionicons name="add" size={20} color="#fff" />
-                    <Text style={styles.addNoteText}>Add Note</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </View>
+            {/* G4: found alongside the Attach Evidence fix - Add Note shares
+                the exact same server-side rule (only the assigned responder
+                may act on an incident), so it had the same silent-failure
+                gap for a not-yet-accepted report. */}
+            {canClose && (
+              <View style={styles.noteSection}>
+                <Text style={styles.sectionTitle}>Add Note</Text>
+                <TextInput
+                  style={styles.noteInput}
+                  placeholder="Enter note..."
+                  placeholderTextColor={theme.colors.textSecondary}
+                  value={noteText}
+                  onChangeText={setNoteText}
+                  multiline
+                />
+                <TouchableOpacity
+                  style={styles.addNoteButton}
+                  onPress={handleAddNote}
+                  disabled={addingNote}
+                >
+                  {addingNote ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <>
+                      <Ionicons name="add" size={20} color="#fff" />
+                      <Text style={styles.addNoteText}>Add Note</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
           </>
         )}
 
@@ -469,7 +520,7 @@ const QRFIncidentDetailScreen = () => {
         <View style={{ height: 40 }} />
       </ScrollView>
 
-      <Modal visible={showCloseModal} animationType="slide" transparent>
+      <Modal visible={showCloseModal} animationType="slide" transparent onRequestClose={() => setShowCloseModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Close Incident</Text>

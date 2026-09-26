@@ -12,6 +12,7 @@ import {
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useLocalSearchParams } from 'expo-router'
+import { useSelector } from 'react-redux'
 
 import {
   useAssignVehicleToRouteMutation,
@@ -21,6 +22,10 @@ import {
   useGetVehicleAssignmentsByRouteQuery,
 } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
+import { RootState } from '../../../state/store'
+import { ScreenContainer } from '../../shared/components/ScreenContainer'
+import { AppHeader } from '../../shared/components/AppHeader'
+import { StatusBadge } from '../../shared/components/StatusBadge'
 import type { TransportVehicle } from '../../../types'
 
 const formatRouteCode = (id?: number) => `KSF-${String(id || 0).padStart(4, '0')}`
@@ -30,6 +35,7 @@ const VehicleAssignmentScreen = () => {
   const styles = createStyles(theme)
   const { routeId } = useLocalSearchParams<{ routeId: string }>()
   const parsedRouteId = Number(routeId || 0)
+  const { user } = useSelector((state: RootState) => state.auth)
 
   const [refreshing, setRefreshing] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -139,27 +145,23 @@ const VehicleAssignmentScreen = () => {
     }
   }, [seatShortfall, confirmedCount, createAlert, route, totalAssignedSeats])
 
-  if (isLoadingRoute || isLoadingVehicles) {
-    return (
-      <View style={styles.centerState}>
-        <ActivityIndicator color={theme.colors.primary} size="large" />
-      </View>
-    )
-  }
-
-  if (!route) {
-    return (
-      <View style={styles.centerState}>
-        <Text style={styles.emptyText}>Route not found.</Text>
-      </View>
-    )
-  }
-
   return (
+    <ScreenContainer edges={['top']} scrollable={false}>
+      <AppHeader title="Assign Vehicle" subtitle={route?.name} icon="bus" showBackButton userAvatar={user?.avatar} />
+      {isLoadingRoute || isLoadingVehicles ? (
+        <View style={styles.centerState}>
+          <ActivityIndicator color={theme.colors.primary} size="large" />
+        </View>
+      ) : !route ? (
+        <View style={styles.centerState}>
+          <Text style={styles.emptyText}>Route not found.</Text>
+        </View>
+      ) : (
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      keyboardShouldPersistTaps="handled"
     >
       <View style={styles.routeHeader}>
         <Text style={styles.routeTitle}>
@@ -173,11 +175,7 @@ const VehicleAssignmentScreen = () => {
           <Text style={styles.shortageText}>
             {seatShortfall > 0 ? `${seatShortfall} Over Capacity` : `${Math.abs(seatShortfall)} Spare Seats`} | {confirmedCount}/{totalAssignedSeats} Riders
           </Text>
-          {seatShortfall > 0 && (
-            <View style={styles.shortageBadge}>
-              <Text style={styles.shortageBadgeText}>SHORTAGE</Text>
-            </View>
-          )}
+          {seatShortfall > 0 && <StatusBadge label="SHORTAGE" type="warning" />}
         </View>
         <Text style={styles.metaText}>
           Coordinator {coordinator ? `${coordinator.firstname} ${coordinator.lastname}` : 'Not Assigned'}
@@ -248,7 +246,7 @@ const VehicleAssignmentScreen = () => {
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.callButton} onPress={() => handleCallDriver(vehicle)}>
-                    <Ionicons name="call-outline" size={14} color="#4B5563" />
+                    <Ionicons name="call-outline" size={14} color={theme.colors.textSecondary} />
                     <Text style={styles.callButtonText}>DRIVER INFO</Text>
                   </TouchableOpacity>
                 </View>
@@ -264,12 +262,14 @@ const VehicleAssignmentScreen = () => {
 
       <TouchableOpacity style={styles.helpButton} onPress={handleRequestHelp} disabled={isRequestingHelp}>
         <View style={styles.helpLeft}>
-          <Ionicons name="warning" size={16} color="#B91C1C" />
+          <Ionicons name="warning" size={16} color={theme.colors.error} />
           <Text style={styles.helpText}>{isRequestingHelp ? 'Sending…' : 'Request Dispatch Help'}</Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color="#B91C1C" />
+        <Ionicons name="chevron-forward" size={18} color={theme.colors.error} />
       </TouchableOpacity>
     </ScrollView>
+      )}
+    </ScreenContainer>
   )
 }
 
@@ -303,9 +303,9 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       color: theme.colors.textSecondary,
     },
     shortageCard: {
-      backgroundColor: '#FFF7ED',
+      backgroundColor: theme.colors.card,
       borderWidth: 1,
-      borderColor: '#FED7AA',
+      borderColor: theme.colors.border,
       borderRadius: 14,
       padding: 12,
       marginBottom: 16,
@@ -321,18 +321,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       flex: 1,
       fontSize: 13,
       fontWeight: '700',
-      color: '#9A3412',
-    },
-    shortageBadge: {
-      backgroundColor: '#FDE68A',
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 8,
-    },
-    shortageBadgeText: {
-      color: '#92400E',
-      fontSize: 10,
-      fontWeight: '800',
+      color: theme.colors.warning,
     },
     metaText: {
       fontSize: 12,
@@ -363,8 +352,8 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderColor: theme.colors.border,
     },
     activeTabButton: {
-      backgroundColor: '#DBEAFE',
-      borderColor: '#93C5FD',
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
     },
     tabButtonText: {
       fontSize: 12,
@@ -372,7 +361,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       color: theme.colors.textSecondary,
     },
     activeTabButtonText: {
-      color: '#1D4ED8',
+      color: theme.colors.white,
     },
     searchBox: {
       flexDirection: 'row',
@@ -410,10 +399,10 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       borderRadius: 15,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: '#DBEAFE',
+      backgroundColor: theme.colors.card,
     },
     vehicleIdText: {
-      color: '#1D4ED8',
+      color: theme.colors.info,
       fontSize: 11,
       fontWeight: '800',
     },
@@ -436,7 +425,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       gap: 8,
     },
     assignButton: {
-      backgroundColor: '#2563EB',
+      backgroundColor: theme.colors.primary,
       paddingHorizontal: 14,
       paddingVertical: 8,
       borderRadius: 8,
@@ -444,21 +433,21 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       alignItems: 'center',
     },
     assignButtonText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontSize: 12,
       fontWeight: '800',
     },
     assignedButton: {
-      backgroundColor: '#E5E7EB',
+      backgroundColor: theme.colors.card,
     },
     assignedButtonText: {
-      color: '#6B7280',
+      color: theme.colors.textSecondary,
     },
     callButton: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      backgroundColor: '#F3F4F6',
+      backgroundColor: theme.colors.card,
       paddingHorizontal: 10,
       paddingVertical: 7,
       borderRadius: 8,
@@ -466,14 +455,14 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     callButtonText: {
       fontSize: 10,
       fontWeight: '700',
-      color: '#4B5563',
+      color: theme.colors.textSecondary,
     },
     helpButton: {
       marginTop: 16,
       borderRadius: 12,
-      backgroundColor: '#FEF2F2',
+      backgroundColor: theme.colors.card,
       borderWidth: 1,
-      borderColor: '#FECACA',
+      borderColor: theme.colors.error,
       padding: 14,
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -485,7 +474,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       gap: 8,
     },
     helpText: {
-      color: '#B91C1C',
+      color: theme.colors.error,
       fontWeight: '700',
       fontSize: 14,
     },

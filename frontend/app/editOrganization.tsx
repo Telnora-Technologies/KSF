@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, TextInput, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useUpdateOrganizationMutation } from '../src/state/features/apiSlice';
+import { useRequireAuth } from '../src/state/hooks/useRequireAuth';
 
 export default function EditOrganizationScreen() {
+  // This screen lives at the app's root, outside the (app) layout that
+  // normally guards every screen - see useRequireAuth for why.
+  const authReady = useRequireAuth();
   const params = useLocalSearchParams();
   const getParam = (key: string) => {
     const value = params[key];
@@ -31,6 +35,14 @@ export default function EditOrganizationScreen() {
       Alert.alert('Error', err?.data?.message || 'Failed to update organization.');
     }
   };
+
+  if (!authReady) {
+    return (
+      <SafeAreaView style={[styles.safeArea, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>

@@ -1,4 +1,4 @@
-import React, { useState , useMemo} from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { router } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
 // Shared Components

@@ -28,8 +28,6 @@ const PAGE_SIZE = 20;
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
-import { DashboardSection } from '../../shared/components/DashboardSection';
-import { StatCard } from '../../shared/components/StatCard';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
 const ManageStructureScreen = () => {
@@ -59,20 +57,25 @@ const ManageStructureScreen = () => {
         setPage(1);
     }, [debouncedSearch, activeTab]);
 
-    const { data: locations, isLoading: loadingLocations } = useGetRegionsQuery(undefined, { skip: activeTab !== 'Locations' });
+    const { data: locations, isLoading: loadingLocations, error: locationsError } = useGetRegionsQuery(undefined, { skip: activeTab !== 'Locations' });
 
-    const { data: orgResult, isLoading: loadingOrganizations, isFetching: fetchingOrganizations } = useSearchOrganizationsQuery(
+    const { data: orgResult, isLoading: loadingOrganizations, isFetching: fetchingOrganizations, error: orgError } = useSearchOrganizationsQuery(
         { page, limit: PAGE_SIZE, search: debouncedSearch || undefined },
         { skip: activeTab !== 'Organizations' }
     );
-    const { data: deptResult, isLoading: loadingDepartments, isFetching: fetchingDepartments } = useSearchDepartmentsQuery(
+    const { data: deptResult, isLoading: loadingDepartments, isFetching: fetchingDepartments, error: deptError } = useSearchDepartmentsQuery(
         { page, limit: PAGE_SIZE, search: debouncedSearch || undefined },
         { skip: activeTab !== 'Departments' }
     );
-    const { data: workforceResult, isLoading: loadingWorkforce, isFetching: fetchingWorkforce } = useSearchWorkforceQuery(
+    const { data: workforceResult, isLoading: loadingWorkforce, isFetching: fetchingWorkforce, error: workforceError } = useSearchWorkforceQuery(
         { page, limit: PAGE_SIZE, search: debouncedSearch || undefined },
         { skip: activeTab !== 'Members' }
     );
+
+    const loadError = activeTab === 'Organizations' ? orgError
+        : activeTab === 'Locations' ? locationsError
+        : activeTab === 'Departments' ? deptError
+        : workforceError;
 
     const organizations = orgResult?.organizations;
     const departments = deptResult?.departments;
@@ -175,7 +178,15 @@ const ManageStructureScreen = () => {
             <View style={styles.tabBar}>
                 {['Organizations', 'Locations', 'Departments', 'Members'].map(tab => (
                     <TouchableOpacity key={tab} style={[styles.tab, activeTab === tab && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }, { backgroundColor: activeTab === tab ? theme.colors.primary : theme.colors.card }]} onPress={() => { setActiveTab(tab); setSearchText(''); }}>
-                        <Text style={[styles.tabText, activeTab === tab && { color: '#FFFFFF' }, { color: activeTab === tab ? '#FFFFFF' : theme.colors.textSecondary }]}>{tab}</Text>
+                        {/* H7: "Organizations"/"Departments" used to spill past their
+                            own pill on a narrow phone - numberOfLines + shrink-to-fit
+                            keeps the whole word inside it instead of clipping. */}
+                        <Text
+                            style={[styles.tabText, activeTab === tab && { color: '#FFFFFF' }, { color: activeTab === tab ? '#FFFFFF' : theme.colors.textSecondary }]}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.75}
+                        >{tab}</Text>
                     </TouchableOpacity>
                 ))}
             </View>
@@ -218,7 +229,9 @@ const ManageStructureScreen = () => {
                     contentContainerStyle={styles.list}
                     ListEmptyComponent={
                         <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
-                            {debouncedSearch ? `No ${activeTab.toLowerCase()} match "${debouncedSearch}"` : `No ${activeTab.toLowerCase()} found`}
+                            {loadError
+                                ? `Failed to load ${activeTab.toLowerCase()}. Please try again shortly.`
+                                : debouncedSearch ? `No ${activeTab.toLowerCase()} match "${debouncedSearch}"` : `No ${activeTab.toLowerCase()} found`}
                         </Text>
                     }
                     renderItem={({ item }: { item: any }) => (

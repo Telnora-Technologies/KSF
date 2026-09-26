@@ -48,6 +48,10 @@ export const AUDIT_ACTIONS: Record<string, AuditActionInfo> = {
   broadcast: { title: 'Broadcast Sent', icon: 'megaphone', type: 'info' },
   operation: { title: 'Operation Change', icon: 'flag', type: 'info' },
   operation_zone: { title: 'Zone Change', icon: 'map', type: 'info' },
+  trigger_create: { title: 'Rule Created', icon: 'flash', type: 'success' },
+  trigger_edit: { title: 'Rule Edited', icon: 'create', type: 'info' },
+  trigger_delete: { title: 'Rule Deleted', icon: 'trash', type: 'warning' },
+  trigger_fired: { title: 'Rule Fired', icon: 'alert-circle', type: 'warning' },
   // Older entries from before the current rules; still shown if they exist.
   view: { title: 'Viewed Data', icon: 'eye', type: 'neutral' },
   edit_unit: { title: 'Unit Edited', icon: 'create', type: 'warning' },

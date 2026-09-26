@@ -5,7 +5,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  ScrollView,
   Image,
   ActivityIndicator,
   FlatList,
@@ -20,7 +19,6 @@ import { User, Shift } from '../../../types'
 import {
     useGetBroadcastsQuery,
     useGetShiftsQuery,
-    useGetUsersByUnitQuery,
     useGetMyLeadershipDashboardQuery,
     useAssignShiftMutation
 } from '../../../state/features/apiSlice'
@@ -29,7 +27,6 @@ import { useAppTheme } from '../../../theme/useAppTheme'
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
-import { DashboardSection } from '../../shared/components/DashboardSection'
 import { StatCard } from '../../shared/components/StatCard'
 import { StatusBadge } from '../../shared/components/StatusBadge'
 
@@ -38,40 +35,41 @@ const ShiftSchedulerScreen = () => {
     const styles = createStyles(theme)
     const { user: authUser } = useSelector((state: RootState) => state.auth)
     const [activeTab, setActiveTab] = useState<'current' | 'upcoming' | 'availability'>('current')
-    // This screen is shared with Unit Head (who reaches it from their own
-    // Command/Schedule screens and does manage shifts). Gideon can view it
-    // but no longer creates or reassigns shifts — shifts aren't linked to an
-    // operation, so there's no way to scope a Gideon's shift authority to
-    // just their own operation the way incidents/broadcasts are scoped.
+    // This screen is shared with anyone who can manage shifts (Admin, or a
+    // Team Lead reaching it from their own leadership screens). Gideon can
+    // view it but no longer creates or reassigns shifts — shifts aren't
+    // linked to an operation, so there's no way to scope a Gideon's shift
+    // authority to just their own operation the way incidents/broadcasts are
+    // scoped.
     const canManageShifts = !authUser?.roles?.includes('gideon') || authUser?.roles?.includes('admin')
-    const isUnitHead = authUser?.roles?.includes('unit_head')
     const isAdmin = authUser?.roles?.includes('admin')
-    const unitId = authUser?.unit?.id
 
     // API Queries
     const { data: broadcasts } = useGetBroadcastsQuery()
     const { data: shifts = [], isLoading: isLoadingShifts, refetch: refetchShifts } = useGetShiftsQuery()
-    const { data: users = [], isLoading: isLoadingUsers } = useGetActiveUsersQuery()
-    const { data: unitUsers = [] } = useGetUsersByUnitQuery(unitId as number, { skip: !isUnitHead || !unitId })
-    const { data: leadershipGroups = [] } = useGetMyLeadershipDashboardQuery(undefined, { skip: isUnitHead || isAdmin })
-    const [assignShift, { isLoading: isAssigning }] = useAssignShiftMutation()
+    const { data: users = [] } = useGetActiveUsersQuery()
+    const { data: leadershipGroups = [] } = useGetMyLeadershipDashboardQuery(undefined, { skip: isAdmin })
+    const [assignShift] = useAssignShiftMutation()
 
     // Same fix as CreateShiftScreen's picker: reassignment candidates are
     // scoped to who the caller can actually reassign TO, per
-    // validateAssigneeInScope on the backend — Unit Head sees their unit,
-    // Team Lead sees their own (operation, role) team, Admin sees everyone.
-    // Previously this hardcoded a "team_member" role filter regardless of
-    // who was reassigning, showing every team member in the organization.
+    // validateAssigneeInScope on the backend — Team Lead sees their own
+    // (operation, role) team, Admin sees everyone. Previously this hardcoded
+    // a "team_member" role filter regardless of who was reassigning, showing
+    // every team member in the organization. Now that the team_member role
+    // no longer exists, there is no more generic "everyone else" fallback to
+    // filter by — if none of the above eligibility paths apply, nobody is
+    // eligible via this last-resort branch, so it returns an empty list
+    // rather than referencing a role literal that no longer exists in the type.
     const reassignCandidates = useMemo(() => {
-        if (isUnitHead) return unitUsers
         if (isAdmin) return users
         if (leadershipGroups.length > 0) {
             const ledIds = new Set<number>()
             leadershipGroups.forEach((g) => g.members.forEach((m) => ledIds.add(m.user_id)))
             return users.filter((u) => ledIds.has(parseInt(u.id, 10)))
         }
-        return users.filter((u) => u.role === 'team_member')
-    }, [isUnitHead, isAdmin, unitUsers, users, leadershipGroups])
+        return []
+    }, [isAdmin, users, leadershipGroups])
 
     // Reassignment Modal State
     const [selectedShift, setSelectedShift] = useState<Shift | null>(null)
@@ -87,13 +85,14 @@ const ShiftSchedulerScreen = () => {
 
     const now = new Date()
 
+    // G1: "On Duty" used to be guessed purely from the scheduled time window
+    // (now between start_time and end_time), which counted someone as on
+    // duty even if they never actually checked in - the server already
+    // tracks a real "Active" status, set only when the person genuinely
+    // checks in via StartShift, so that's what this should reflect instead.
     const currentShifts = useMemo(() => {
-        return shifts.filter(s => {
-            const start = new Date(s.start_time)
-            const end = new Date(s.end_time)
-            return now >= start && now <= end
-        })
-    }, [shifts, now])
+        return shifts.filter(s => s.status === 'Active')
+    }, [shifts])
 
     const upcomingShifts = useMemo(() => {
         return shifts.filter(s => {
@@ -107,21 +106,37 @@ const ShiftSchedulerScreen = () => {
         setShowUserModal(true)
     }
 
-    const confirmReassign = async (targetUser: User) => {
-        if (!selectedShift) return
-
+    const performReassign = async (shift: Shift, targetUser: User) => {
         try {
             await assignShift({
-                shiftId: selectedShift.id,
+                shiftId: shift.id,
                 payload: { user_id: parseInt(targetUser.id) }
             }).unwrap()
-            
+
             Alert.alert('Success', `Shift reassigned to ${targetUser.name}`)
             setShowUserModal(false)
             setSelectedShift(null)
-        } catch (err) {
-            Alert.alert('Error', 'Failed to reassign shift')
+        } catch (err: any) {
+            // G1: this used to always say the same generic "Failed to
+            // reassign shift" no matter why it actually failed - hiding the
+            // real, useful reason (e.g. "personnel already has an
+            // overlapping shift") the server already sends back.
+            Alert.alert('Error', err?.data?.message || 'Failed to reassign shift')
         }
+    }
+
+    const confirmReassign = (targetUser: User) => {
+        if (!selectedShift) return
+        // G1: reassigning used to happen the instant a name was tapped, with
+        // no way to back out of an accidental tap - now asks first.
+        Alert.alert(
+            'Reassign Shift',
+            `Reassign this shift to ${targetUser.name}?`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Reassign', onPress: () => performReassign(selectedShift, targetUser) },
+            ]
+        )
     }
 
     const renderShiftItem = ({ item }: { item: Shift }) => (
@@ -165,7 +180,7 @@ const ShiftSchedulerScreen = () => {
             <Image source={{ uri: item.avatar }} style={styles.userAvatar} />
             <View style={styles.userInfo}>
                 <Text style={styles.userName}>{item.name}</Text>
-                <Text style={styles.userMeta}>{item.role.replace('_', ' ').toUpperCase()}</Text>
+                <Text style={styles.userMeta}>{item.role ? item.role.replace('_', ' ').toUpperCase() : 'NO ROLE'}</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
         </TouchableOpacity>
@@ -242,7 +257,7 @@ const ShiftSchedulerScreen = () => {
                                 <Image source={{ uri: item.avatar }} style={styles.userAvatar} />
                                 <View style={styles.userInfo}>
                                     <Text style={styles.userName}>{item.name}</Text>
-                                    <Text style={styles.userMeta}>{item.role.replace('_', ' ').toUpperCase()}</Text>
+                                    <Text style={styles.userMeta}>{item.role ? item.role.replace('_', ' ').toUpperCase() : 'NO ROLE'}</Text>
                                 </View>
                                 <View style={[styles.statusDot, { backgroundColor: item.current_location ? '#10B981' : '#9CA3AF' }]} />
                                 <Text style={styles.statusText}>{item.current_location ? 'Available' : 'Offline'}</Text>
@@ -254,7 +269,7 @@ const ShiftSchedulerScreen = () => {
                 )}
             </View>
 
-            <Modal visible={showUserModal} transparent animationType="slide">
+            <Modal visible={showUserModal} transparent animationType="slide" onRequestClose={() => setShowUserModal(false)}>
                 <View style={styles.modalOverlay}>
                     <View style={[styles.modalContent, { backgroundColor: theme.colors.card }]}>
                         <View style={styles.modalHeader}>

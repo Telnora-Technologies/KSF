@@ -5,10 +5,12 @@ import (
 	"time"
 
 	bulkjobUsecase "github.com/ksf-service/pkg/bulkjob/usecase"
+	incidentUsecase "github.com/ksf-service/pkg/incident/usecase"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	operationsUsecase "github.com/ksf-service/pkg/operations/usecase"
 	shiftsUsecase "github.com/ksf-service/pkg/shifts/usecase"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/safego"
 )
 
@@ -20,6 +22,27 @@ const (
 	// responsive enough for a status that only changes with the calendar
 	// date, unlike the 5-minute shift-reminder check above.
 	operationCompletionCheckInterval = 1 * time.Hour
+
+	// E2b: the GPS "History" replay trail (location_histories) is kept this
+	// long; older rows are removed. A day boundary, same reasoning as the
+	// operation-completion check above — no need to check more than once a day.
+	locationHistoryCheckInterval = 24 * time.Hour
+	locationHistoryRetentionDays = 90
+
+	// E5: READ notifications are kept this long before being cleared - an
+	// unread one is never touched no matter how old (see
+	// PruneOldNotifications). Same day-boundary reasoning as above.
+	notificationCheckInterval = 24 * time.Hour
+	notificationRetentionDays = 90
+
+	// E5: incidents are NEVER deleted (they're the real operational record
+	// of what happened) - this only moves old ones out of the default
+	// active view once the operation they belong to has been over a long
+	// time, so Admin/M&E's day-to-day list stays a manageable, currently-
+	// relevant size. Archived incidents are still fully there and still
+	// reachable, just not in the default view. Same day-boundary cadence.
+	incidentArchiveCheckInterval = 24 * time.Hour
+	incidentArchiveAfterDays     = 365
 )
 
 // StartShiftReminderScheduler runs an in-process ticker that notifies personnel
@@ -59,10 +82,13 @@ func runShiftReminderCheck() {
 		if alreadySent {
 			continue
 		}
+		// G1: this used to read raw time.RFC3339 (e.g. "2026-09-24T09:00:00Z"),
+		// which reads like debug output rather than a shift time a person can
+		// glance at on their phone.
 		notificationsUsecase.CreateNotification(
 			*shift.AssignedPersonnelId, notificationsModel.NotifShiftReminder,
 			"Upcoming shift reminder",
-			"Your shift starts at "+shift.StartTime.Format(time.RFC3339),
+			"Your shift starts at "+shift.StartTime.Format("2006-01-02 15:04"),
 			"shift", &shiftId,
 		)
 	}
@@ -102,6 +128,92 @@ func runOperationCompletionCheck() {
 	// Same hourly round: erase temp passwords of imports nobody came back for.
 	if n := bulkjobUsecase.ScrubUnclaimedTempPasswords(); n > 0 {
 		log.Printf("bulk import: erased the unclaimed temp passwords of %d finished import(s)\n", n)
+	}
+}
+
+// StartLocationHistoryScheduler runs an in-process ticker that deletes
+// location_histories rows older than locationHistoryRetentionDays (E2b) -
+// the backstop half of E2b's fix; the other half (only recording a row on
+// real movement in the first place) lives in AddOrUpdateAddress.
+func StartLocationHistoryScheduler() {
+	go func() {
+		defer safego.Recover("cmd.StartLocationHistoryScheduler")
+
+		// Once at start-up too, same reasoning as the operation-completion
+		// scheduler — don't wait a full day for the first sweep after a
+		// fresh deploy or restart.
+		safego.Run("location history prune (start-up)", runLocationHistoryPrune)
+		ticker := time.NewTicker(locationHistoryCheckInterval)
+		defer ticker.Stop()
+		for range ticker.C {
+			safego.Run("location history prune", runLocationHistoryPrune)
+		}
+	}()
+}
+
+func runLocationHistoryPrune() {
+	removed, err := userUsecase.PruneOldLocationHistory(locationHistoryRetentionDays)
+	if err != nil {
+		log.Println("location history scheduler: error pruning old rows:", err)
+		return
+	}
+	if removed > 0 {
+		log.Printf("location history scheduler: removed %d row(s) older than %d days\n", removed, locationHistoryRetentionDays)
+	}
+}
+
+// StartNotificationRetentionScheduler runs an in-process ticker that deletes
+// READ notifications older than notificationRetentionDays (E5) - unread ones
+// are never touched regardless of age.
+func StartNotificationRetentionScheduler() {
+	go func() {
+		defer safego.Recover("cmd.StartNotificationRetentionScheduler")
+
+		safego.Run("notification prune (start-up)", runNotificationPrune)
+		ticker := time.NewTicker(notificationCheckInterval)
+		defer ticker.Stop()
+		for range ticker.C {
+			safego.Run("notification prune", runNotificationPrune)
+		}
+	}()
+}
+
+func runNotificationPrune() {
+	removed, err := notificationsUsecase.PruneOldNotifications(notificationRetentionDays)
+	if err != nil {
+		log.Println("notification scheduler: error pruning old notifications:", err)
+		return
+	}
+	if removed > 0 {
+		log.Printf("notification scheduler: removed %d read notification(s) older than %d days\n", removed, notificationRetentionDays)
+	}
+}
+
+// StartIncidentArchiveScheduler runs an in-process ticker that ARCHIVES
+// (never deletes - see incidentArchiveAfterDays' own comment) old incidents
+// whose operation ended long ago, so Admin/M&E's default incidents view
+// doesn't keep growing with every operation the organisation has ever run.
+func StartIncidentArchiveScheduler() {
+	go func() {
+		defer safego.Recover("cmd.StartIncidentArchiveScheduler")
+
+		safego.Run("incident archive (start-up)", runIncidentArchive)
+		ticker := time.NewTicker(incidentArchiveCheckInterval)
+		defer ticker.Stop()
+		for range ticker.C {
+			safego.Run("incident archive", runIncidentArchive)
+		}
+	}()
+}
+
+func runIncidentArchive() {
+	archived, err := incidentUsecase.ArchiveOldIncidents(incidentArchiveAfterDays)
+	if err != nil {
+		log.Println("incident archive scheduler: error archiving old incidents:", err)
+		return
+	}
+	if archived > 0 {
+		log.Printf("incident archive scheduler: archived %d incident(s) from operations that ended over %d days ago\n", archived, incidentArchiveAfterDays)
 	}
 }
 

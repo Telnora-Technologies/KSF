@@ -10,14 +10,13 @@ import (
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 )
 
-// stubLookups replaces the three database lookups for one test and restores them.
-func stubLookups(t *testing.T, gideonInScope, rosterLead, unitHead bool, lookupErr error) {
+// stubLookups replaces the two database lookups for one test and restores them.
+func stubLookups(t *testing.T, gideonInScope, rosterLead bool, lookupErr error) {
 	t.Helper()
-	oldG, oldR, oldU := incidentInGideonScope, rosterLeadOfReporter, unitHeadOfMember
+	oldG, oldR := incidentInGideonScope, rosterLeadOfReporter
 	incidentInGideonScope = func(model.Incident, userModel.Users) (bool, error) { return gideonInScope, lookupErr }
 	rosterLeadOfReporter = func(uint, uint, uint) (bool, error) { return rosterLead, lookupErr }
-	unitHeadOfMember = func(uint, uint) (bool, error) { return unitHead, lookupErr }
-	t.Cleanup(func() { incidentInGideonScope, rosterLeadOfReporter, unitHeadOfMember = oldG, oldR, oldU })
+	t.Cleanup(func() { incidentInGideonScope, rosterLeadOfReporter = oldG, oldR })
 }
 
 func opID(n uint) *uint { return &n }
@@ -35,24 +34,26 @@ func TestAuthorizeManageIncident(t *testing.T) {
 		actor      userModel.Users
 		gideon     bool // Gideon commands this report's operation
 		rosterLead bool // actor is the reporter's team lead on that operation
-		unitHead   bool
 		wantErr    bool
 	}{
-		{"admin", report, reporter(1, userModel.ROLE_ADMIN), false, false, false, false},
-		{"the person it is assigned to", assigned, reporter(20, userModel.ROLE_QUICK_RESPONSE), false, false, false, false},
-		{"gideon of this operation", report, reporter(2, userModel.ROLE_GIDEON), true, false, false, false},
-		{"gideon of ANOTHER operation", report, reporter(2, userModel.ROLE_GIDEON), false, false, false, true},
-		{"reporter's team lead", report, reporter(30), false, true, false, false},
-		{"reporter's unit head (legacy)", report, reporter(31), false, false, true, false},
-		{"the reporter themselves", report, reporter(9, userModel.ROLE_SURVEILLANCE), false, false, false, true},
-		{"unrelated field worker", report, reporter(40, userModel.ROLE_SURVEILLANCE), false, false, false, true},
-		{"person with no role", report, reporter(41), false, false, false, true},
-		{"M&E only reads", report, reporter(42, userModel.ROLE_MONITORING), false, false, false, true},
-		{"assigned to someone else, not me", assigned, reporter(43, userModel.ROLE_QUICK_RESPONSE), false, false, false, true},
+		{"admin", report, reporter(1, userModel.ROLE_ADMIN), false, false, false},
+		{"the person it is assigned to", assigned, reporter(20, userModel.ROLE_QUICK_RESPONSE), false, false, false},
+		{"gideon of this operation", report, reporter(2, userModel.ROLE_GIDEON), true, false, false},
+		{"gideon of ANOTHER operation", report, reporter(2, userModel.ROLE_GIDEON), false, false, true},
+		{"reporter's team lead", report, reporter(30), false, true, false},
+		// C2c: a plain Unit Head with no other relation to this report is no
+		// longer a valid path - Team Lead (above) is the real, permanent
+		// equivalent now.
+		{"reporter's unit head, no longer honored", report, reporter(31), false, false, true},
+		{"the reporter themselves", report, reporter(9, userModel.ROLE_SURVEILLANCE), false, false, true},
+		{"unrelated field worker", report, reporter(40, userModel.ROLE_SURVEILLANCE), false, false, true},
+		{"person with no role", report, reporter(41), false, false, true},
+		{"M&E only reads", report, reporter(42, userModel.ROLE_MONITORING), false, false, true},
+		{"assigned to someone else, not me", assigned, reporter(43, userModel.ROLE_QUICK_RESPONSE), false, false, true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			stubLookups(t, tc.gideon, tc.rosterLead, tc.unitHead, nil)
+			stubLookups(t, tc.gideon, tc.rosterLead, nil)
 			err := authorizeManageIncident(tc.incident, tc.actor)
 			if tc.wantErr {
 				if err == nil {
@@ -76,7 +77,7 @@ func TestAuthorizeManageIncident(t *testing.T) {
 // If a lookup fails, the change is NOT allowed (fail closed), and the error is
 // reported rather than swallowed.
 func TestAuthorizeManageIncident_LookupFailureBlocks(t *testing.T) {
-	stubLookups(t, false, false, false, errors.New("db down"))
+	stubLookups(t, false, false, errors.New("db down"))
 	err := authorizeManageIncident(model.Incident{ID: 1, CreatorId: 9, OperationId: opID(4)}, reporter(40, userModel.ROLE_SURVEILLANCE))
 	if err == nil {
 		t.Fatalf("must not allow the change when a check cannot be made")
@@ -86,7 +87,7 @@ func TestAuthorizeManageIncident_LookupFailureBlocks(t *testing.T) {
 // A report with no operation and no creator record cannot be managed by an
 // ordinary person through the roster lookup.
 func TestAuthorizeManageIncident_NoOperation(t *testing.T) {
-	stubLookups(t, false, true, false, nil) // even if the lead lookup said yes, it must not be asked
+	stubLookups(t, false, true, nil) // even if the lead lookup said yes, it must not be asked
 	called := false
 	rosterLeadOfReporter = func(uint, uint, uint) (bool, error) { called = true; return true, nil }
 	if err := authorizeManageIncident(model.Incident{ID: 1, CreatorId: 9, OperationId: nil}, reporter(30)); err == nil {
@@ -94,6 +95,25 @@ func TestAuthorizeManageIncident_NoOperation(t *testing.T) {
 	}
 	if called {
 		t.Fatalf("the roster lookup must not run without an operation")
+	}
+}
+
+// G2: the person a report is actually assigned to may always close it, even
+// when they are also its own creator — a field officer who filed a report
+// about something they then also handled themselves must not be refused
+// just for being the reporter, when they're also the genuine assignee.
+func TestAuthorizeCloseIncident_AssignedReporterCanCloseOwnReport(t *testing.T) {
+	incident := model.Incident{ID: 1, CreatorId: 9, AssignedTo: 9}
+	if err := authorizeCloseIncident(incident, reporter(9, userModel.ROLE_ACCESS_CONTROL)); err != nil {
+		t.Fatalf("the assigned responder must be allowed to close their own report, got %v", err)
+	}
+}
+
+// An ordinary reporter who is NOT the assignee is still refused, unchanged.
+func TestAuthorizeCloseIncident_UnassignedReporterStillRefused(t *testing.T) {
+	incident := model.Incident{ID: 1, CreatorId: 9, AssignedTo: 0}
+	if err := authorizeCloseIncident(incident, reporter(9, userModel.ROLE_ACCESS_CONTROL)); err == nil {
+		t.Fatalf("a reporter who isn't the assignee must still be refused")
 	}
 }
 

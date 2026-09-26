@@ -1,11 +1,24 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, AppStateStatus, Modal, View } from 'react-native';
 import { useSelector } from 'react-redux';
+import { router } from 'expo-router';
 import type { RootState } from '../state/store';
 import { getUserPin, isPinEnabled } from '../utils/pinStorage';
 import { PinStatus, pinStatusFrom, shouldLock } from '../utils/pinLockRules';
 import PinEntryPanel from '../features/auth/components/PinEntryPanel';
 import { useAppTheme } from '../theme/useAppTheme';
+import { signOut } from '../utils/signOut';
+
+// U11b: the 5-minute background auto-logout used to live in (app)/_layout.tsx's
+// own AppState listener, which is only mounted while sitting on a screen
+// inside that layout - the 4 root-level edit screens (editRegion,
+// editDepartment, editWorkforce, editOrganization) live outside it, so
+// backgrounding the app for 5+ minutes while on one of those never tracked
+// the time away at all. This context already tracks real background
+// duration precisely, at the true root of the app, for the PIN cover below -
+// reusing that same measurement here instead of a second, separate timer
+// closes the gap for every screen at once, those 4 included.
+const SESSION_TIMEOUT_MS = 5 * 60 * 1000;
 
 // The PIN lock. It does not navigate anywhere: when it locks, a full-screen cover
 // (a Modal) goes OVER whatever the person was doing, so a half-filled form or a
@@ -104,6 +117,11 @@ export function PinLockProvider({ children }: { children: React.ReactNode }) {
       if (wasAway && next === 'active') {
         const awayMs = backgroundedAt.current ? Date.now() - backgroundedAt.current : 0;
         backgroundedAt.current = null;
+        if (signedInRef.current && awayMs >= SESSION_TIMEOUT_MS) {
+          signOut();
+          router.replace('/(auth)/login');
+          return;
+        }
         if (
           shouldLock({ signedIn: signedInRef.current, status: statusRef.current, coldStart: false, awayMs })
         ) {

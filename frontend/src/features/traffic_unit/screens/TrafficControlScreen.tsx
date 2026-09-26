@@ -1,28 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React from 'react';
 import {
     View,
     Text,
     StyleSheet,
-    TouchableOpacity,
-    Image,
-    ActivityIndicator,
-    Modal,
-    TextInput,
-    ScrollView,
-    Alert
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { Vehicle, VehicleOwner } from '../../../types';
-import { router } from 'expo-router';
 import {
     useGetBroadcastsQuery,
     useGetParkingZonesQuery,
     useGetIncidentsQuery,
-    useGetVehiclesQuery,
-    useLazyCheckPlateQuery,
-    useAssignParkingZoneMutation
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 

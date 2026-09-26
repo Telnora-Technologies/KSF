@@ -27,6 +27,7 @@ import {
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
+import { dateToEventDateString } from '../../../utils/eventDate';
 
 // Shared components — same design system as the rest of Admin
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -44,8 +45,11 @@ type StatusFilter = 'all' | 'active' | 'completed' | 'archived' | 'cancelled';
 // return zero matches or reject valid input outright. The backend now parses
 // and compares from/to at day precision (same "YYYY-MM-DD" format
 // event_date is actually stored in), so this screen formats dates the same
-// way AddOperationScreen does when creating an operation.
-const toBackendDate = (d: Date) => d.toISOString().split('T')[0];
+// way AddOperationScreen does when creating an operation - reading the
+// picker's own calendar day directly, never round-tripping through
+// toISOString()/UTC, which can silently shift the day depending on the time
+// of day and the phone's time zone.
+const toBackendDate = (d: Date) => dateToEventDateString(d);
 
 const MetricTile = ({
   label, value, color, theme,
@@ -241,6 +245,7 @@ const AdminReportsScreen = () => {
         style={s.scroll}
         contentContainerStyle={s.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.colors.primary} />}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Summary */}
         <Text style={s.sectionTitle}>Operation Summary</Text>
@@ -275,7 +280,7 @@ const AdminReportsScreen = () => {
           )}
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipRow} keyboardShouldPersistTaps="handled">
           {statusChips.map(c => (
             <TouchableOpacity
               key={c.key}
@@ -308,6 +313,10 @@ const AdminReportsScreen = () => {
             value={fromDate ?? new Date()}
             mode="date"
             display="default"
+            // Can't be after the "To" date already picked, if any - stops a
+            // backwards range from being picked in the first place instead
+            // of silently returning zero results.
+            maximumDate={toDate ?? undefined}
             onChange={(e, d) => { setShowFromPicker(false); if (d) setFromDate(d); }}
           />
         )}
@@ -316,6 +325,7 @@ const AdminReportsScreen = () => {
             value={toDate ?? new Date()}
             mode="date"
             display="default"
+            minimumDate={fromDate ?? undefined}
             onChange={(e, d) => { setShowToPicker(false); if (d) setToDate(d); }}
           />
         )}
@@ -367,7 +377,7 @@ const AdminReportsScreen = () => {
       </ScrollView>
 
       {/* Detail modal */}
-      <Modal visible={!!selectedOp} animationType="slide">
+      <Modal visible={!!selectedOp} animationType="slide" onRequestClose={() => setSelectedOp(null)}>
         <View style={s.modalWrap}>
           <View style={s.modalHeader}>
             <Text style={s.modalTitle} numberOfLines={1}>{selectedOp?.title}</Text>
@@ -375,7 +385,7 @@ const AdminReportsScreen = () => {
               <Text style={s.modalClose}>Close</Text>
             </TouchableOpacity>
           </View>
-          <ScrollView style={s.modalBody} contentContainerStyle={{ paddingBottom: 32 }}>
+          <ScrollView style={s.modalBody} contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
             {selectedOp && (
               <>
                 <DashboardSection title="Operation Details">
@@ -485,7 +495,7 @@ const AdminReportsScreen = () => {
 
       {/* Report detail: read the full report and act on it (note, send to a
           team's queue, close). What the Admin could only see a card of before. */}
-      <Modal visible={!!selectedIncident} animationType="slide">
+      <Modal visible={!!selectedIncident} animationType="slide" onRequestClose={() => setSelectedIncident(null)}>
         <View style={s.modalWrap}>
           <View style={s.modalHeader}>
             <Text style={s.modalTitle} numberOfLines={1}>{selectedIncident?.type}</Text>
@@ -494,7 +504,7 @@ const AdminReportsScreen = () => {
             </TouchableOpacity>
           </View>
           {selectedIncident && (
-            <ScrollView style={s.modalBody} contentContainerStyle={{ paddingBottom: 40 }}>
+            <ScrollView style={s.modalBody} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                 <StatusBadge
                   label={String(selectedIncident.severity).toUpperCase()}
@@ -521,7 +531,7 @@ const AdminReportsScreen = () => {
                 {!!selectedIncident.media_urls && (
                   <>
                     <Text style={s.detailLabel}>Evidence</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }} keyboardShouldPersistTaps="handled">
                       {selectedIncident.media_urls.split(',').filter(Boolean).map((url) => (
                         <Image key={url} source={{ uri: url }} style={s.evidenceThumb} />
                       ))}

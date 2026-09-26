@@ -13,7 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { useCreateBroadcastMutation, useGetBroadcastsQuery, useGetUnitsQuery } from '../../../state/features/apiSlice';
+import { useCreateBroadcastMutation, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
 import { Audio } from 'expo-av';
 import * as FileSystem from 'expo-file-system';
 import { useAppTheme } from '../../../theme/useAppTheme';
@@ -70,7 +70,7 @@ const BroadcastHistoryItem = ({ broadcast }: { broadcast: any }) => {
 
       setSound(newSound);
       setIsPlaying(true);
-    } catch (error) {
+    } catch {
       Alert.alert('Playback Error', 'Could not play the audio file.');
     }
   }
@@ -119,8 +119,7 @@ const GideonBroadcastScreen = () => {
   const { user } = useSelector((state: RootState) => state.auth);
   const [message, setMessage] = useState('');
   const [broadcastType, setBroadcastType] = useState<'text' | 'audio'>('text');
-  const [targetMode, setTargetMode] = useState<'everyone' | 'units' | 'unit_heads' | 'users'>('everyone');
-  const [selectedUnitIds, setSelectedUnitIds] = useState<number[]>([]);
+  const [targetMode, setTargetMode] = useState<'everyone' | 'team_leads' | 'users'>('everyone');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
   // Audio state
@@ -129,14 +128,10 @@ const GideonBroadcastScreen = () => {
   const [permissionResponse, requestPermission] = Audio.usePermissions();
 
   // API Hooks
-  const { data: units } = useGetUnitsQuery();
   const { data: allUsers } = useGetActiveUsersQuery();
   const { data: broadcasts, refetch: refetchBroadcasts } = useGetBroadcastsQuery();
   const [createBroadcast, { isLoading: isSending }] = useCreateBroadcastMutation();
 
-  const toggleUnit = (id: number) => {
-    setSelectedUnitIds(prev => prev.includes(id) ? prev.filter(u => u !== id) : [...prev, id]);
-  };
   const toggleUser = (id: string) => {
     setSelectedUserIds(prev => prev.includes(id) ? prev.filter(u => u !== id) : [...prev, id]);
   };
@@ -147,7 +142,7 @@ const GideonBroadcastScreen = () => {
         await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
         const { recording } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
         setRecording(recording);
-    } catch (err) {}
+    } catch {}
   };
 
   const stopRecording = async () => {
@@ -167,12 +162,10 @@ const GideonBroadcastScreen = () => {
         payloadMessage = `data:audio/m4a;base64,${base64}`;
     } else if (!payloadMessage) return Alert.alert("Error", "Enter message");
 
-    if (targetMode === 'units' && selectedUnitIds.length === 0) return Alert.alert("Error", "Select at least one unit");
     if (targetMode === 'users' && selectedUserIds.length === 0) return Alert.alert("Error", "Select at least one user");
 
     let targets;
-    if (targetMode === 'units') targets = selectedUnitIds.map(unit_id => ({ unit_id }));
-    else if (targetMode === 'unit_heads') targets = [{ unit_heads_only: true }];
+    if (targetMode === 'team_leads') targets = [{ team_leads_only: true }];
     else if (targetMode === 'users') targets = selectedUserIds.map(user_id => ({ user_id: Number(user_id) }));
 
     try {
@@ -183,9 +176,9 @@ const GideonBroadcastScreen = () => {
             targets,
         }).unwrap();
         Alert.alert("Success", "Broadcast sent");
-        setMessage(''); setRecordingUri(null); setTargetMode('everyone'); setSelectedUnitIds([]); setSelectedUserIds([]);
+        setMessage(''); setRecordingUri(null); setTargetMode('everyone'); setSelectedUserIds([]);
         refetchBroadcasts();
-    } catch (error) { Alert.alert("Error", "Failed to send"); }
+    } catch { Alert.alert("Error", "Failed to send"); }
   };
 
   return (
@@ -193,11 +186,10 @@ const GideonBroadcastScreen = () => {
       <AppHeader title="Command Broadcast" subtitle="Force-wide Instructions" icon="megaphone" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
       <DashboardSection title="Target Recipients">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recipientScroll}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recipientScroll} keyboardShouldPersistTaps="handled">
             {([
               { key: 'everyone', label: 'EVERYONE' },
-              { key: 'units', label: 'SELECTED UNITS' },
-              { key: 'unit_heads', label: 'UNIT HEADS ONLY' },
+              { key: 'team_leads', label: 'TEAM LEADS ONLY' },
               { key: 'users', label: 'SPECIFIC USERS' },
             ] as const).map(opt => (
               <TouchableOpacity
@@ -210,18 +202,8 @@ const GideonBroadcastScreen = () => {
             ))}
         </ScrollView>
 
-        {targetMode === 'units' && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.recipientScroll, { marginTop: 10 }]}>
-            {units?.map(u => (
-                <TouchableOpacity key={u.id} style={[styles.recipientChip, selectedUnitIds.includes(u.id) && styles.chipActive]} onPress={() => toggleUnit(u.id)}>
-                    <Text style={[styles.chipText, selectedUnitIds.includes(u.id) && styles.chipTextActive]}>{u.name}</Text>
-                </TouchableOpacity>
-            ))}
-          </ScrollView>
-        )}
-
         {targetMode === 'users' && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.recipientScroll, { marginTop: 10 }]}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.recipientScroll, { marginTop: 10 }]} keyboardShouldPersistTaps="handled">
             {allUsers?.map(u => (
                 <TouchableOpacity key={u.id} style={[styles.recipientChip, selectedUserIds.includes(u.id) && styles.chipActive]} onPress={() => toggleUser(u.id)}>
                     <Text style={[styles.chipText, selectedUserIds.includes(u.id) && styles.chipTextActive]}>{u.name}</Text>

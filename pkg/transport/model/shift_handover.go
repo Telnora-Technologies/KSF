@@ -29,7 +29,9 @@ type ShiftHandover struct {
 	ToUserID           uint                `json:"to_user_id" gorm:"not null;index"`
 	ToUser             *userModel.Users    `gorm:"foreignKey:ToUserID" json:"to_user,omitempty"`
 	Notes              string              `json:"notes" gorm:"type:text;not null"`
-	Status             ShiftHandoverStatus `json:"status" gorm:"type:enum('pending','acknowledged');default:'pending'"`
+	// C6b: was a MySQL-only enum(...) column - switched to a plain varchar
+	// so SQLite-backed tests can build this table too.
+	Status             ShiftHandoverStatus `json:"status" gorm:"type:varchar(20);default:'pending'"`
 	CreatedBy          uint                `json:"created_by" gorm:"not null"`
 	CreatedByUser      *userModel.Users    `gorm:"foreignKey:CreatedBy" json:"created_by_user,omitempty"`
 	AcknowledgedAt     *time.Time          `json:"acknowledged_at,omitempty"`

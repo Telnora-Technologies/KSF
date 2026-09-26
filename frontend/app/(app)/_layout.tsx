@@ -1,16 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ActivityIndicator, TouchableOpacity, Modal, ScrollView, StyleSheet, Animated, Dimensions, Pressable, Text, AppState, AppStateStatus } from 'react-native';
+import { View, ActivityIndicator, TouchableOpacity, Modal, ScrollView, StyleSheet, Animated, Dimensions, Pressable, Text } from 'react-native';
 import { Tabs, router, Redirect, usePathname } from 'expo-router';
 import { useSelector, useDispatch } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RootState } from '../../src/state/store';
 import { useAppTheme } from '../../src/theme/useAppTheme';
 import { setSelectedRole } from '../../src/state/features/authSlice';
 import { roleDetails } from '../../src/features/auth/screens/RoleSelectorScreen';
 import * as Location from 'expo-location';
-import { useUpdateUserLocationMutation, useGetChatConversationsQuery, useGetUnitsQuery, useGetMyLeadershipDashboardQuery } from '../../src/state/features/apiSlice';
-import { canAccessScreen, getFunctionalScreensForUnitTypes } from '../../src/utils/rolePermissions';
+import { useUpdateUserLocationMutation, useGetChatConversationsQuery, useGetMyLeadershipDashboardQuery } from '../../src/state/features/apiSlice';
+import { canAccessScreen } from '../../src/utils/rolePermissions';
 import { UserRole } from '../../src/types';
 import OperationChoiceHost from '../../src/features/shared/components/OperationChoiceHost';
 import { signOut } from '../../src/utils/signOut';
@@ -102,42 +101,28 @@ export default function AppLayout() {
     skip: !isAuthenticated,
   });
 
-  // A Unit Head should see the same dashboard/screens as a regular member of
-  // whatever functional role(s) their unit(s) are tied to (e.g. heading an
-  // Access Control unit unlocks the Access Control screens), on top of their
-  // own unit-head management screens.
-  const { data: allUnitsForHead = [] } = useGetUnitsQuery(undefined, { skip: selectedRole !== 'unit_head' });
-  const headedUnitTypes = React.useMemo(() => {
-    if (selectedRole !== 'unit_head' || !user?.id) return [];
-    return allUnitsForHead
-      .filter((u) => u.unit_head_id === Number(user.id) && !!u.unit_type)
-      .map((u) => u.unit_type as string);
-  }, [selectedRole, user?.id, allUnitsForHead]);
-  const unitHeadFunctionalScreens = React.useMemo(
-    () => getFunctionalScreensForUnitTypes(headedUnitTypes),
-    [headedUnitTypes]
-  );
-
   // A real per-operation Team Lead (a roster row with is_lead=true — not a
   // permanent role of its own, so it can never appear in rolePermissions.ts)
   // is who the shift-scheduling screens' own picker logic already scopes
   // correctly to ("everyone I currently lead"), and the backend already
   // authorizes via IsUserMemberOfGroupsLedBy — but the role-only screen gate
   // below had no way to recognize them at all, blocking every real team
-  // lead who isn't ALSO a permanent admin/gideon/unit_head. An empty result
-  // here just means "not currently leading anyone" — same non-blocking
-  // fallback used elsewhere in this file.
+  // lead who isn't ALSO a permanent admin/gideon. An empty result here just
+  // means "not currently leading anyone" — same non-blocking fallback used
+  // elsewhere in this file.
   const { data: myLeadershipGroups = [] } = useGetMyLeadershipDashboardQuery(undefined, { skip: !isAuthenticated });
-  const teamLeadFunctionalScreens = React.useMemo(
+  const roleExtraScreens = React.useMemo(
     () => (myLeadershipGroups.length > 0 ? ['shiftScheduler', 'createShift'] : []),
     [myLeadershipGroups]
   );
-  const roleExtraScreens = React.useMemo(
-    () => [...unitHeadFunctionalScreens, ...teamLeadFunctionalScreens],
-    [unitHeadFunctionalScreens, teamLeadFunctionalScreens]
-  );
 
   const lastLocationRef = useRef<{ latitude: number; longitude: number; address: string } | null>(null);
+  // H7: on a device/emulator with no GPS this same failure repeats every 30s
+  // forever - logging it as an error each time used to pop Metro's on-screen
+  // warning notice again and again, on whatever screen happened to be open.
+  // Track whether we've already told the developer once so it only surfaces
+  // the first time, not on every single retry.
+  const hasLoggedLocationErrorRef = useRef(false);
 
 
   // The role list is kept fresh by RoleRefreshProvider (root layout), which also runs on
@@ -186,9 +171,13 @@ export default function AppLayout() {
 
           console.log("Updating location:", { latitude, longitude, address });
           await updateUserLocation({ address, latitude, longitude }).unwrap();
+          hasLoggedLocationErrorRef.current = false;
 
         } catch (error) {
-          console.error("Failed to update location:", error);
+          if (!hasLoggedLocationErrorRef.current) {
+            console.error("Failed to update location:", error);
+            hasLoggedLocationErrorRef.current = true;
+          }
         }
       }, 30000);
     };
@@ -212,47 +201,13 @@ export default function AppLayout() {
     if (target !== ROUTE_DASHBOARD && !exemptNoRole) router.replace(target as any);
   }, [isAuthenticated, mustChangePassword, selectedRole, pathname]);
 
-  // --- Session Timeout Logic (5 Minutes Background/Close) ---
-  useEffect(() => {
-    const checkSessionTimeout = async () => {
-      try {
-        const lastBackgroundTime = await AsyncStorage.getItem('app_background_time');
-        if (lastBackgroundTime && isAuthenticated) {
-          const elapsed = Date.now() - parseInt(lastBackgroundTime, 10);
-          const FIVE_MINUTES_MS = 5 * 60 * 1000;
-          
-          if (elapsed >= FIVE_MINUTES_MS) {
-            console.log('[Session] Auto-logout: App was closed for > 5 minutes');
-            handleLogout();
-          }
-        }
-        // Always clear timestamp after check to prevent repeated logouts
-        await AsyncStorage.removeItem('app_background_time');
-      } catch (error) {
-        console.error('[Session] Error checking timeout:', error);
-      }
-    };
-
-    const handleAppStateChange = async (nextAppState: AppStateStatus) => {
-      if (nextAppState === 'active') {
-        await checkSessionTimeout();
-      } else if (nextAppState === 'background' || nextAppState === 'inactive') {
-        // Only track if user is currently logged in
-        if (isAuthenticated) {
-          await AsyncStorage.setItem('app_background_time', Date.now().toString());
-        }
-      }
-    };
-
-    const subscription = AppState.addEventListener('change', handleAppStateChange);
-    
-    // Initial check on mount
-    checkSessionTimeout();
-
-    return () => {
-      subscription.remove();
-    };
-  }, [isAuthenticated, handleLogout]);
+  // U11b: the 5-minute background-timeout logic that used to live here was
+  // only ever mounted while sitting on a screen inside this layout, so
+  // backgrounding the app on one of the 4 root-level edit screens
+  // (editRegion, editDepartment, editWorkforce, editOrganization) never got
+  // tracked. Moved to PinLockContext (src/contexts/PinLockContext.tsx),
+  // which already tracks real background duration at the true root of the
+  // app for the PIN cover, so every screen is covered the same way now.
 
   const handleRoleSwitch = (role: typeof selectedRole) => {
     if (!role) return;
@@ -375,7 +330,6 @@ export default function AppLayout() {
     status: { title: 'Status', icon: 'notifications-outline' },
     logging: { title: 'Logging', icon: 'archive-outline' },
     crowdControl: { title: 'Crowd Control', icon: 'people-circle-outline' },
-    aiIntelligence: { title: 'AI Intelligence', icon: 'bulb-outline' },
     scanner: { title: 'Scanner', icon: 'scan-outline' },
     control: { title: 'Control', icon: 'settings-outline' },
     fullCameraGrid: { title: 'Camera Grid', icon: 'grid-outline' },
@@ -452,24 +406,6 @@ export default function AppLayout() {
       map: { title: 'Map', icon: 'map-outline' },
       broadcast: { title: 'Broadcast', icon: 'megaphone-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
-      settings: { title: 'Settings', icon: 'settings-outline' },
-      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
-    },
-    unit_head: {
-      dashboard: { title: 'Dashboard', icon: 'home-outline' },
-      team: { title: 'Team', icon: 'people-outline' },
-      status: { title: 'Status', icon: 'notifications-outline' },
-      reports: { title: 'Reports', icon: 'bar-chart-outline' },
-      chat: { title: 'Chats', icon: 'chatbubbles-outline' },
-      settings: { title: 'Settings', icon: 'settings-outline' },
-      'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
-    },
-    team_member: {
-      dashboard: { title: 'Home', icon: 'home-outline' },
-      schedule: { title: 'Schedule', icon: 'calendar-outline' },
-      reports: { title: 'Report', icon: 'document-text' },
-      tracking: { title: 'Check', icon: 'checkmark-circle-outline' },
-      map: { title: 'SOS', icon: 'alert-circle-outline' },
       settings: { title: 'Settings', icon: 'settings-outline' },
       'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
     },
@@ -565,14 +501,7 @@ export default function AppLayout() {
     return <Redirect href="/(auth)/roleSelector" />;
   }
 
-  let visibleTabs = roleTabConfigs[selectedRole] || {};
-  if (selectedRole === 'unit_head' && headedUnitTypes.length > 0) {
-    const functionalTabs = headedUnitTypes.reduce(
-      (acc, type) => ({ ...acc, ...(roleTabConfigs[type] || {}) }),
-      {} as Record<string, { title?: string; icon?: string }>
-    );
-    visibleTabs = { ...visibleTabs, ...functionalTabs };
-  }
+  const visibleTabs = roleTabConfigs[selectedRole] || {};
   const currentPath = pathname.replace('/(app)/', '').replace('/', '');
   const unreadChatCount = chatConversations.reduce((total, conversation) => total + (conversation.unread_count || 0), 0);
 
@@ -751,7 +680,17 @@ export default function AppLayout() {
 
       <OperationChoiceHost />
 
-      <Tabs screenOptions={screenOptions}>
+      {/* This Tabs navigator wraps every authenticated screen purely to
+          share one header (the tab bar itself is hidden, see tabBarStyle
+          above) — it's never used for real tab-switching. Its router
+          defaults backBehavior to 'firstRoute', which made every GO_BACK
+          action (the header's own back arrow AND the Android hardware/
+          gesture back, both of which dispatch GO_BACK against this same
+          navigator) land on whichever screen happens to be first
+          (dashboard), no matter which screen the person actually came
+          from (tracker U1). 'history' makes it retrace the real navigation
+          history instead. */}
+      <Tabs screenOptions={screenOptions} backBehavior="history">
         {renderTabs()}
       </Tabs>
     </View>

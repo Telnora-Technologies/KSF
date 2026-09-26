@@ -1,4 +1,4 @@
-import React, { useState, useCallback , useMemo} from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { User, TrainingMaterial } from '../../../types';
+import { TrainingMaterial } from '../../../types';
 import { useCreateTrainingMutation, useGetAdminTrainingsQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
 import { useFocusEffect } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
@@ -27,7 +27,6 @@ import UnitTrainingViewScreen from './UnitTrainingViewScreen';
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
-import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
 const UploadContentTab = ({ theme }: { theme: any }) => {
@@ -54,26 +53,30 @@ const UploadContentTab = ({ theme }: { theme: any }) => {
                 setFileUri(result.assets[0].uri);
                 setFileName(result.assets[0].name);
             }
-        } catch (err) { Alert.alert("Error", "Picker failed"); }
+        } catch { Alert.alert("Error", "Picker failed"); }
     };
 
     const handleSubmit = async () => {
         if (!title.trim()) return Alert.alert("Error", "Title required");
         let finalMsg = message;
-        if (type !== 'text') {
-            if (!fileUri) return Alert.alert("Error", "File required");
-            const base64 = await FileSystem.readAsStringAsync(fileUri, { encoding: FileSystem.EncodingType.Base64 });
-            finalMsg = `data:application/${fileName?.split('.').pop()};base64,${base64}`;
-        }
+        // G10: reading the picked file used to sit outside this try block -
+        // a failed read (file moved/deleted since picking it, a permissions
+        // hiccup) threw unhandled, with no message shown at all, instead of
+        // the same "Upload failed" alert every other failure here gets.
         try {
+            if (type !== 'text') {
+                if (!fileUri) return Alert.alert("Error", "File required");
+                const base64 = await FileSystem.readAsStringAsync(fileUri, { encoding: FileSystem.EncodingType.Base64 });
+                finalMsg = `data:application/${fileName?.split('.').pop()};base64,${base64}`;
+            }
             await createTraining({ title, type, message: finalMsg }).unwrap();
             Alert.alert("Success", "Material uploaded");
             setTitle(''); setType('text'); setMessage(''); setFileUri(null); setFileName(null);
-        } catch (err) { Alert.alert("Error", "Upload failed"); }
+        } catch { Alert.alert("Error", "Upload failed"); }
     };
 
     return (
-        <ScrollView contentContainerStyle={styles.form}>
+        <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
             <Text style={[styles.label, { color: theme.colors.text }]}>Content Title</Text>
             <TextInput style={[styles.input, { backgroundColor: theme.colors.card, color: theme.colors.text, borderColor: theme.colors.border }]} value={title} onChangeText={setTitle} placeholder="e.g. Standard Operating Procedures" placeholderTextColor={theme.colors.textSecondary} />
             
@@ -132,7 +135,7 @@ const UploadContentTab = ({ theme }: { theme: any }) => {
 
 const AllContentTab = ({ theme }: { theme: any }) => {
     const styles = createStyles(theme);
-    const { data: trainings = [], isLoading, refetch } = useGetAdminTrainingsQuery();
+    const { data: trainings = [], refetch } = useGetAdminTrainingsQuery();
     useFocusEffect(useCallback(() => { refetch(); }, [refetch]));
 
     const handleDownload = openTrainingItem;
@@ -143,7 +146,11 @@ const AllContentTab = ({ theme }: { theme: any }) => {
                 <Ionicons name={item.type === 'text' ? 'reader' : 'document-text'} size={24} color={theme.colors.textSecondary} />
                 <View style={styles.materialInfo}>
                     <Text style={[styles.materialTitle, { color: theme.colors.text }]}>{item.title}</Text>
-                    <Text style={[styles.materialMeta, { color: theme.colors.textSecondary }]}>By {item.creator.firstname} • {new Date(item.created_at).toLocaleDateString()}</Text>
+                    {/* G10: item.creator is omitted by the server entirely
+                        (not null - absent) when the uploader's account has
+                        since been deleted, and this crashed the whole list
+                        by reading .firstname off nothing. */}
+                    <Text style={[styles.materialMeta, { color: theme.colors.textSecondary }]}>By {item.creator?.firstname || 'Unknown'} • {new Date(item.created_at).toLocaleDateString()}</Text>
                 </View>
             </View>
             <StatusBadge label={item.type} type="info" />
@@ -172,9 +179,11 @@ const TrainingCenterScreen = () => {
   const [activeTab, setActiveTab] = useState('upload');
 
   // Only Admin gets the full upload + manage-all-content experience, which
-  // relies on Admin-only endpoints (`admin/training`). Any other role that
-  // is granted the `trainingCenter` screen (currently just `unit_head`) gets
-  // a read-only view backed by the non-admin `training` endpoint instead.
+  // relies on Admin-only endpoints (`admin/training`). Any other role ever
+  // granted the `trainingCenter` screen gets a read-only view backed by the
+  // non-admin `training` endpoint instead - currently unreachable by any
+  // real role (Unit Head, the only one that had it, was retired in C2c),
+  // left in place as the ready fallback for whenever a role does get it.
   if (selectedRole !== 'admin') {
     return <UnitTrainingViewScreen />;
   }

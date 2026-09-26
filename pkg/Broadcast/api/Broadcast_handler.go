@@ -23,7 +23,7 @@ func CreateBroadCast(w http.ResponseWriter, r *http.Request) {
 		// send an arbitrary broadcast, but do need a narrow "sound the
 		// alarm" / "notify command" path — Force Alert and incident-report
 		// escalation checkboxes were both getting a blanket 403 here before,
-		// since CanCreateBroadcast only recognizes Admin/Gideon/Unit Head.
+		// since CanCreateBroadcast only recognizes Admin/Gideon/Team Lead.
 		// Monitoring/M&E gets the same narrow "notify command" shape (its
 		// "Send to Admin" button) but never the wider emergency-to-everyone
 		// one — M&E holds no roster team for that to reach.
@@ -39,7 +39,7 @@ func CreateBroadCast(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		default:
-			req.SendSuccessResponse(w, false, nil, "only admin, gideon, unit head, a field-response role, or monitoring/evaluation (notify only) can send broadcasts", http.StatusForbidden)
+			req.SendSuccessResponse(w, false, nil, "only admin, gideon, team lead, a field-response role, or monitoring/evaluation (notify only) can send broadcasts", http.StatusForbidden)
 			return
 		}
 	}
@@ -53,32 +53,17 @@ func CreateBroadCast(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	item := req.GetRequestQueryItem(r, "unit_id")
-
-	// BroadCastMessage now creates the broadcast row, its targets, and every
+	// BroadCastMessage creates the broadcast row, its targets, and every
 	// recipient's notification row inside one transaction — an error here
 	// means none of it was committed, so "Broadcast created" below only ever
 	// fires when notifications were genuinely recorded too. This is still an
 	// in-app notification record, not a confirmed device push (no APNs/FCM
 	// delivery exists in this system), so the message says "created", never
 	// "sent"/"delivered to devices".
-	intID, err := strconv.Atoi(item)
-	if err != nil {
-		log.Println("============= no unit id was passed ===========")
-		bd, err := usecase.BroadCastMessage(Broadcast, user)
-		if err != nil {
-			req.SendSuccessResponse(w, false, nil, "Broadcast failed: "+err.Error(), http.StatusInternalServerError)
-			return
-		}
-		req.SendSuccessResponse(w, true, bd, "Broadcast created and notifications recorded", 201)
-		return
-	}
-	Broadcast.UnitId = uint(intID)
-
 	bd, err := usecase.BroadCastMessage(Broadcast, user)
-
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, "Broadcast failed: "+err.Error(), http.StatusInternalServerError)
+		log.Println("broadcast failed:", err)
+		req.SendSuccessResponse(w, false, nil, "broadcast could not be sent, please try again", http.StatusInternalServerError)
 		return
 	}
 	req.SendSuccessResponse(w, true, bd, "Broadcast created and notifications recorded", 201)
@@ -117,7 +102,6 @@ func RecallBroadcastHandler(w http.ResponseWriter, r *http.Request) {
 
 func GetUserBroadCasts(w http.ResponseWriter, r *http.Request) {
 	user := req.GetLoggedInUser(r)
-	user.AttachUnit()
 	user.GetRoles()
 	bd, err := usecase.GetBroadcast(user)
 	if err != nil {

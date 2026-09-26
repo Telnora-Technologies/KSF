@@ -64,13 +64,11 @@ export interface TransportPermissions {
 /**
  * Get comprehensive transport permissions for a user role
  */
-export const getTransportPermissions = (role: UserRole): TransportPermissions => {
-  const isTransportLead = ['transport_lead', 'admin', 'gideon'].includes(role)
+export const getTransportPermissions = (role: UserRole | null): TransportPermissions => {
+  const isTransportLead = role !== null && ['transport_lead', 'admin', 'gideon'].includes(role)
   const isDispatcher = role === 'transport_dispatcher'
   const isCoordinator = role === 'transport_coordinator'
   const isConductor = role === 'transport_conductor'
-  const isAdmin = role === 'admin'
-  const isGideon = role === 'gideon'
   const isME = role === 'monitoring_evaluation'
   
   return {
@@ -121,7 +119,12 @@ export const getTransportPermissions = (role: UserRole): TransportPermissions =>
 
     // Conductor & Vehicle Request Workflow
     canSubmitConductorReport: isConductor || isTransportLead,
-    canRequestVehicles: isCoordinator || isTransportLead,
+    // G5b: a Coordinator REQUESTS vehicles for their route; the Transport
+    // Lead owns the vehicle pool and, together with the Dispatcher, FULFILS
+    // that request (see canFulfillVehicleRequests) - the Lead doesn't also
+    // request, so was wrongly included here (matches the backend rule,
+    // which only ever accepted the route's own assigned coordinator).
+    canRequestVehicles: isCoordinator,
     canFulfillVehicleRequests: isDispatcher || isTransportLead,
     canAssignConductor: isCoordinator || isTransportLead,
   }
@@ -130,18 +133,20 @@ export const getTransportPermissions = (role: UserRole): TransportPermissions =>
 /**
  * Check if user can access a specific transport screen
  */
-export const canAccessTransportScreen = (role: UserRole, screenName: string): boolean => {
+export const canAccessTransportScreen = (role: UserRole | null, screenName: string): boolean => {
+  if (!role) return false
+
   if (!hasFeature(role, 'transportFeatures') && role !== 'monitoring_evaluation') {
     return false
   }
-  
+
   return canAccessScreen(role, screenName)
 }
 
 /**
  * Get allowed navigation items for transport dashboard based on role
  */
-export const getTransportNavigationItems = (role: UserRole) => {
+export const getTransportNavigationItems = (role: UserRole | null) => {
   const permissions = getTransportPermissions(role)
   const items = []
   
@@ -183,7 +188,7 @@ export const getTransportNavigationItems = (role: UserRole) => {
 /**
  * Check if user can perform specific transport actions
  */
-export const canPerformTransportAction = (role: UserRole, action: keyof TransportPermissions): boolean => {
+export const canPerformTransportAction = (role: UserRole | null, action: keyof TransportPermissions): boolean => {
   const permissions = getTransportPermissions(role)
   return permissions[action]
 }
@@ -191,9 +196,9 @@ export const canPerformTransportAction = (role: UserRole, action: keyof Transpor
 /**
  * Get role-appropriate button configurations for transport screens
  */
-export const getTransportButtonConfig = (role: UserRole, screenContext: string) => {
+export const getTransportButtonConfig = (role: UserRole | null, screenContext: string) => {
   const permissions = getTransportPermissions(role)
-  
+
   switch (screenContext) {
     case 'route_detail':
       return {
@@ -201,7 +206,7 @@ export const getTransportButtonConfig = (role: UserRole, screenContext: string) 
         showSendReportButton: permissions.canSubmitFieldData,
         showAssignVehicleButton: permissions.canAssignVehicles,
         showEditRouteButton: permissions.canEditRoutes,
-        showMapButton: canAccessScreen(role, 'centralMap'),
+        showMapButton: role ? canAccessScreen(role, 'centralMap') : false,
         showEscalateButton: permissions.canEscalateToLead,
       }
       
@@ -230,8 +235,8 @@ export const getTransportButtonConfig = (role: UserRole, screenContext: string) 
  * This should be used in conjunction with backend validation
  */
 export const canCoordinatorAccessRoute = (
-  role: UserRole, 
-  routeId: number, 
+  role: UserRole | null,
+  routeId: number,
   assignedRouteId?: number
 ): boolean => {
   if (role !== 'transport_coordinator') {

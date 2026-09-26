@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -19,7 +20,11 @@ import (
 func GetAllRoles(w http.ResponseWriter, r *http.Request) {
 	roles, err := usecase.GetAllRoles()
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	req.SendSuccessResponse(w, true, roles, "Roles retrieved successfully", http.StatusOK)
@@ -208,7 +213,8 @@ func Login(w http.ResponseWriter, r *http.Request) {
 	// Store token in Redis on successful login
 	err = token.StoreToken(jwt, users.ID)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, "Error storing session: "+err.Error(), http.StatusInternalServerError)
+		log.Println("error storing session:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -221,8 +227,6 @@ func Login(w http.ResponseWriter, r *http.Request) {
 func GetUser(w http.ResponseWriter, r *http.Request) {
 	user := req.GetLoggedInUser(r)
 	user.GetRoles()
-	user.AttachUnit()
-	user.AttachSubUnit()
 	req.SendSuccessResponse(w, true, user, "user info retrieved", 200)
 }
 
@@ -308,16 +312,22 @@ func Logout(w http.ResponseWriter, r *http.Request) {
 	// Invalidate token in Redis
 	err = token.InvalidateToken(extractedToken)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		// G7f: was returning the raw internal error text straight to the
+		// caller - logged server-side now, caller gets a safe, generic
+		// message instead.
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
-	// Update last login and audit log
-	err = usecase.LogoutUser(user)
-	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
-		return
-	}
+	usecase.DisconnectChatSockets(user.ID, "logged_out")
+
+	// G10: this used to also call usecase.LogoutUser(user), which overwrote
+	// LastLogin with the current moment on every sign-out. That field is
+	// shown on the frontend as "Last seen" - so someone who had just SIGNED
+	// OUT was shown as "Last seen: Just now", indistinguishable from someone
+	// actively working right now. LastLogin is left untouched here so it
+	// only ever reflects a real, actual login.
 	usecase.UpdateUserLogoutAudit(user)
 	req.SendSuccessResponse(w, true, nil, "Logout successful", http.StatusOK)
 }
@@ -325,7 +335,8 @@ func Logout(w http.ResponseWriter, r *http.Request) {
 func GetUserCountHandler(w http.ResponseWriter, r *http.Request) {
 	total, byRole, byDept, err := usecase.GetUserCounts(req.GetLoggedInUser(r))
 	if err != nil {
-		req.SendErrorResponse(w, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendErrorResponse(w, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 	data := map[string]interface{}{
@@ -394,7 +405,8 @@ func UpdateUserRoleHandler(w http.ResponseWriter, r *http.Request) {
 	// Update user roles
 	err = usecase.UpdateUserRole(uint(userID), request.Roles, admin)
 	if err != nil {
-		req.SendErrorResponse(w, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendErrorResponse(w, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 
@@ -521,7 +533,8 @@ func UpdateUserPhotoHandler(w http.ResponseWriter, r *http.Request) {
 	// Update user photo
 	updatedUser, err := usecase.UpdateUserPhoto(user.ID, request.Photo)
 	if err != nil {
-		req.SendErrorResponse(w, err.Error(), http.StatusInternalServerError)
+		log.Println("internal server error:", err)
+		req.SendErrorResponse(w, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
 

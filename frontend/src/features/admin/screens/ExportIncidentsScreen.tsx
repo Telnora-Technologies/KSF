@@ -14,7 +14,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 import { toCSV } from '../../../utils/csv';
 
-const CSV_HEADERS = ['ID', 'Code', 'Type', 'Report Type', 'Severity', 'Status', 'Reporter', 'Location', 'Reported At', 'Resolved At'];
+const CSV_HEADERS = ['ID', 'Code', 'Type', 'Report Type', 'Severity', 'Status', 'Reporter', 'Operation', 'Location', 'Reported At', 'Resolved At'];
 
 const incidentToRow = (inc: Incident): string[] => [
   String(inc.id),
@@ -24,6 +24,7 @@ const incidentToRow = (inc: Incident): string[] => [
   inc.severity,
   inc.status,
   [inc.creator?.firstname, inc.creator?.lastname].filter(Boolean).join(' ') || 'Unknown',
+  inc.operation?.name || '',
   inc.incident_location?.address || '',
   inc.created_at,
   inc.time_resolved || '',
