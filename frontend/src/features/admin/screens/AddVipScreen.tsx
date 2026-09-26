@@ -75,7 +75,7 @@ const AddVipScreen = () => {
       <View style={styles.avatarSection}>
         <TouchableOpacity style={styles.avatarPicker} onPress={handleImagePick}>
             {photo ? <Image source={{ uri: photo }} style={styles.avatarImg} /> : <Ionicons name="camera" size={32} color={theme.colors.textSecondary} />}
-            <View style={[styles.editBadge, { backgroundColor: theme.colors.primary }]}><Ionicons name="pencil" size={12} color="#FFFFFF" /></View>
+            <View style={[styles.editBadge, { backgroundColor: theme.colors.primary }]}><Ionicons name="pencil" size={12} color={theme.colors.white} /></View>
         </TouchableOpacity>
         <Text style={styles.avatarHint}>Tap to upload VIP photo</Text>
       </View>
@@ -96,7 +96,7 @@ const AddVipScreen = () => {
 
       <View style={{ padding: 20 }}>
           <TouchableOpacity style={[styles.submitBtn, loading && { opacity: 0.6 }]} onPress={handleAddVip} disabled={loading}>
-              {loading ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="shield-checkmark" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>REGISTER VIP</Text></>}
+              {loading ? <ActivityIndicator color={theme.colors.white} /> : <><Ionicons name="shield-checkmark" size={20} color={theme.colors.white} /><Text style={styles.submitBtnText}>REGISTER VIP</Text></>}
           </TouchableOpacity>
       </View>
 
@@ -108,17 +108,21 @@ const createStyles = (theme: any) => StyleSheet.create({
   avatarSection: { alignItems: 'center', marginTop: -40, marginBottom: 24 },
   avatarPicker: { width: 100, height: 100, borderRadius: 50, backgroundColor: theme.colors.card, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border, elevation: 4 },
   avatarImg: { width: 100, height: 100, borderRadius: 50 },
-  editBadge: { position: 'absolute', bottom: 0, right: 0, width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', borderWidth: 3, borderColor: '#FFFFFF' },
+  editBadge: { position: 'absolute', bottom: 0, right: 0, width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', borderWidth: 3, borderColor: theme.colors.white },
   avatarHint: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 12, fontWeight: '600' },
   tierToggle: { flexDirection: 'row', backgroundColor: theme.colors.card, borderRadius: 12, padding: 4, borderWidth: 1, borderColor: theme.colors.border },
   tierBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
-  tierActive: { backgroundColor: '#F59E0B' },
+  tierActive: { backgroundColor: theme.colors.warning },
   tierText: { fontSize: 12, fontWeight: '800', color: theme.colors.textSecondary },
-  tierTextActive: { color: '#FFFFFF' },
+  tierTextActive: { color: theme.colors.white },
   label: { fontSize: 12, fontWeight: '800', color: theme.colors.text, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
   input: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 16, fontSize: 15, color: theme.colors.text },
+  // '#111827' (light mode only) is an intentional fixed-contrast override: in light mode
+  // this button is deliberately near-black regardless of theme (theme.colors.black resolves
+  // to white in the light palette here, which would invert the intended contrast), so it is
+  // left as a literal rather than themed.
   submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.isDark ? theme.colors.primary : '#111827', padding: 18, borderRadius: 16 },
-  submitBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 15, letterSpacing: 1 },
+  submitBtnText: { color: theme.colors.white, fontWeight: '900', fontSize: 15, letterSpacing: 1 },
 });
 
 

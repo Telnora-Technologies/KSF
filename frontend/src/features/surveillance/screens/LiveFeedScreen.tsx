@@ -27,7 +27,7 @@ const FeaturedCameraCard = ({ theme, styles }: { theme: any, styles: any }) => (
             <Text style={styles.liveText}>LIVE</Text>
         </View>
         <TouchableOpacity style={styles.expandButton}>
-            <Ionicons name="expand" size={20} color="#FFFFFF" />
+            <Ionicons name="expand" size={20} color={theme.colors.white} />
         </TouchableOpacity>
         <View style={styles.featuredInfo}>
             <Text style={[styles.featuredTitle, { color: theme.colors.text }]}>Main Entrance - CAM 01</Text>
@@ -40,13 +40,13 @@ const CameraGridCard = ({ camera, theme, styles }: { camera: any, theme: any, st
     <View style={[styles.gridCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
         <Image source={{ uri: camera.image }} style={styles.gridImage} />
         {camera.status === 'LIVE' ? (
-            <View style={[styles.gridStatusBadge, { backgroundColor: '#DC3545' }]}>
+            <View style={[styles.gridStatusBadge, { backgroundColor: theme.colors.error }]}>
                 <View style={styles.liveDot} />
                 <Text style={styles.gridStatusText}>LIVE</Text>
             </View>
         ) : (
              <View style={[styles.gridStatusBadge, { backgroundColor: 'rgba(0,0,0,0.5)'}]}>
-                <Ionicons name="time" size={12} color="#FFFFFF" style={{marginRight: 4}}/>
+                <Ionicons name="time" size={12} color={theme.colors.white} style={{marginRight: 4}}/>
                 <Text style={styles.gridStatusText}>OFFLINE</Text>
             </View>
         )}
@@ -122,7 +122,7 @@ const createStyles = (theme: any) => StyleSheet.create({
       left: 12,
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: '#DC3545',
+      backgroundColor: theme.colors.error,
       paddingHorizontal: 8,
       paddingVertical: 4,
       borderRadius: 6,
@@ -135,7 +135,7 @@ const createStyles = (theme: any) => StyleSheet.create({
       marginRight: 6,
   },
   liveText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontWeight: 'bold',
       fontSize: 12,
   },
@@ -208,7 +208,7 @@ const createStyles = (theme: any) => StyleSheet.create({
       borderRadius: 6,
   },
   gridStatusText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontWeight: 'bold',
       fontSize: 11,
   },

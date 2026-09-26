@@ -198,8 +198,10 @@ const ShiftSchedulerScreen = () => {
             />
 
             <View style={styles.statsRow}>
-                <StatCard count={currentShifts.length} label="On Duty" color="#10B981" />
-                <StatCard count={upcomingShifts.length} label="Upcoming" color="#3B82F6" />
+                <StatCard count={currentShifts.length} label="On Duty" color={theme.colors.success} />
+                <StatCard count={upcomingShifts.length} label="Upcoming" color={theme.colors.info} />
+                {/* #8B5CF6: one-off decorative violet accent for this stat card only - no
+                    matching semantic token in the theme palette (distinct from success/info/etc). */}
                 <StatCard count={users.length} label="Staff Pool" color="#8B5CF6" />
             </View>
 
@@ -236,7 +238,7 @@ const ShiftSchedulerScreen = () => {
                                 style={styles.createBtn}
                                 onPress={() => router.push('/(app)/createShift')}
                             >
-                                <Ionicons name="add-circle" size={20} color="#FFF" />
+                                <Ionicons name="add-circle" size={20} color={theme.colors.white} />
                                 <Text style={styles.createBtnText}>Schedule New Shift</Text>
                             </TouchableOpacity>
                         )}
@@ -259,7 +261,7 @@ const ShiftSchedulerScreen = () => {
                                     <Text style={styles.userName}>{item.name}</Text>
                                     <Text style={styles.userMeta}>{item.role ? item.role.replace('_', ' ').toUpperCase() : 'NO ROLE'}</Text>
                                 </View>
-                                <View style={[styles.statusDot, { backgroundColor: item.current_location ? '#10B981' : '#9CA3AF' }]} />
+                                <View style={[styles.statusDot, { backgroundColor: item.current_location ? theme.colors.success : theme.colors.inactive }]} />
                                 <Text style={styles.statusText}>{item.current_location ? 'Available' : 'Offline'}</Text>
                             </View>
                         )}
@@ -298,7 +300,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   tab: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 8 },
   activeTab: { backgroundColor: theme.colors.primary },
   tabText: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary },
-  activeTabText: { color: '#FFF' },
+  activeTabText: { color: theme.colors.white },
   shiftCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.card, padding: 16, borderRadius: 12, marginBottom: 12, borderWidth: 1, borderColor: theme.colors.border },
   info: { flex: 1 },
   shiftTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
@@ -308,7 +310,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   reassignBtn: { padding: 8, backgroundColor: theme.colors.background, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border },
   empty: { textAlign: 'center', color: theme.colors.textSecondary, padding: 40, fontWeight: '500' },
   createBtn: { flexDirection: 'row', backgroundColor: theme.colors.primary, padding: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 15 },
-  createBtnText: { color: '#FFF', fontWeight: '700', fontSize: 14 },
+  createBtnText: { color: theme.colors.white, fontWeight: '700', fontSize: 14 },
   userCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.card, padding: 12, borderRadius: 12, marginBottom: 8, borderWidth: 1, borderColor: theme.colors.border },
   userAvatar: { width: 40, height: 40, borderRadius: 20, marginRight: 12 },
   userInfo: { flex: 1 },
