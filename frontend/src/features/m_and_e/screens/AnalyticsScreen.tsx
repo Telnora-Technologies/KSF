@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
     View,
     Text,
     StyleSheet,
+    TextInput,
     TouchableOpacity,
     ActivityIndicator,
     Alert,
@@ -16,6 +17,7 @@ import {
     useGetBroadcastsQuery,
     useGetIncidentsQuery,
     useGetRecurringRiskPatternsQuery,
+    useCreateBroadcastMutation,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
@@ -33,6 +35,8 @@ const MEAnalyticsScreen = () => {
     const { data: broadcasts } = useGetBroadcastsQuery();
     const { data: incidents } = useGetIncidentsQuery();
     const { data: riskPatterns, isLoading: riskLoading } = useGetRecurringRiskPatternsQuery();
+    const [createBroadcast, { isLoading: isSendingToAdmin }] = useCreateBroadcastMutation();
+    const [assessmentNote, setAssessmentNote] = useState('');
 
     const stats = React.useMemo(() => {
         if (!incidents) return { rate: '0%', avg: 'N/A', total: 0, escalationRate: '0%' };
@@ -92,12 +96,43 @@ const MEAnalyticsScreen = () => {
         }
     };
 
+    // C7d: the same real numbers this screen already shows, compiled into one
+    // report - shared with the buildAssessmentReport below (which adds M&E's
+    // own written note) rather than duplicating this text in two places.
+    const buildStatsSummary = () =>
+        `Resolution Rate: ${stats.rate}\nAvg Response Time: ${stats.avg}\nTotal Incidents: ${stats.total}\nEscalation Rate: ${stats.escalationRate}\n\nTop Zones:\n${zoneFrequency.map(z => `- ${z.zone}: ${z.count}`).join('\n') || 'No zone data available'}\n\nRising Zones (14 days):\n${(riskPatterns?.rising_zones || []).map(z => `- ${z.region}: ${z.current_week_count} this week vs ${z.previous_week_count} last week`).join('\n') || 'None'}\n\nRepeat Subjects (30 days):\n${(riskPatterns?.repeat_subjects || []).map(s => `- ${s.subject} (${s.subject_type}): ${s.count} incidents`).join('\n') || 'None'}`;
+
     const handleExportSummary = async () => {
-        const summary = `M&E Analytics Summary\n\nResolution Rate: ${stats.rate}\nAvg Response Time: ${stats.avg}\nTotal Incidents: ${stats.total}\nEscalation Rate: ${stats.escalationRate}\n\nTop Zones:\n${zoneFrequency.map(z => `- ${z.zone}: ${z.count}`).join('\n') || 'No zone data available'}`;
+        const summary = `M&E Analytics Summary\n\n${buildStatsSummary()}`;
         try {
             await Share.share({ title: 'analytics-summary.txt', message: summary });
         } catch {
             Alert.alert('Error', 'Could not export the summary.');
+        }
+    };
+
+    // C7d: M&E's real "intelligence report to Admin" - the same real numbers
+    // above, plus M&E's own written assessment, sent inside the app rather
+    // than only ever exported out to an external share sheet. Matches
+    // Gideon's own end-of-operation report: real data auto-pulled, a real
+    // person's judgment required alongside it, sent as a scoped broadcast.
+    const handleSendToAdmin = async () => {
+        if (!assessmentNote.trim()) {
+            Alert.alert('Assessment Required', 'Add a short written assessment before sending to Admin.');
+            return;
+        }
+        const report = `M&E Intelligence Report\n\nAssessment:\n${assessmentNote.trim()}\n\n${buildStatsSummary()}`;
+        try {
+            await createBroadcast({
+                title: 'M&E Intelligence Report',
+                type: 'text',
+                message: report,
+                targets: [{ role_name: 'admin' }],
+            }).unwrap();
+            setAssessmentNote('');
+            Alert.alert('Sent', 'Intelligence report sent to Admin.');
+        } catch (err: any) {
+            Alert.alert('Error', err?.data?.message || 'Failed to send the report to Admin.');
         }
     };
 
@@ -188,6 +223,36 @@ const MEAnalyticsScreen = () => {
                 </View>
             </DashboardSection>
 
+            <DashboardSection title="Send Intelligence Report to Admin">
+                <View style={styles.chartCard}>
+                    <Text style={styles.riskHint}>
+                        Add your own read on the numbers above - Admin sees this note alongside the real figures, not just the raw data.
+                    </Text>
+                    <TextInput
+                        style={styles.assessmentInput}
+                        value={assessmentNote}
+                        onChangeText={setAssessmentNote}
+                        placeholder="e.g. Zone 3 incidents are trending up - recommend extra patrols this week..."
+                        placeholderTextColor={theme.colors.textSecondary}
+                        multiline
+                    />
+                    <TouchableOpacity
+                        style={[styles.exportBtn, { flexDirection: 'row', gap: 8 }, isSendingToAdmin && { opacity: 0.6 }]}
+                        onPress={handleSendToAdmin}
+                        disabled={isSendingToAdmin}
+                    >
+                        {isSendingToAdmin ? (
+                            <ActivityIndicator color={theme.colors.primary} />
+                        ) : (
+                            <>
+                                <Ionicons name="send" size={18} color={theme.colors.primary} />
+                                <Text style={styles.exportText}>SEND TO ADMIN</Text>
+                            </>
+                        )}
+                    </TouchableOpacity>
+                </View>
+            </DashboardSection>
+
             <DashboardSection title="Export Insights">
                 <View style={styles.exportGrid}>
                     <TouchableOpacity style={styles.exportBtn} onPress={handleExportSummary}>
@@ -219,6 +284,17 @@ const createStyles = (theme: any) => StyleSheet.create({
   exportBtn: { flex: 1, backgroundColor: theme.colors.card, padding: 16, borderRadius: 12, alignItems: 'center', gap: 8, borderWidth: 1, borderColor: theme.colors.border },
   exportText: { fontSize: 10, fontWeight: '800', color: theme.colors.textSecondary },
   riskHint: { fontSize: 11, color: theme.colors.textSecondary, marginBottom: 14, lineHeight: 16 },
+  assessmentInput: {
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: 10,
+    padding: 12,
+    fontSize: 14,
+    color: theme.colors.text,
+    minHeight: 80,
+    textAlignVertical: 'top',
+    marginBottom: 12,
+  },
   riskRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: 1, borderTopColor: theme.colors.border, gap: 10 },
   riskSubject: { fontSize: 13, fontWeight: '700', color: theme.colors.text },
   riskDetail: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 2 },
