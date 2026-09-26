@@ -117,9 +117,23 @@ func RegisterMiddleware(router *mux.Router) http.Handler {
 	})
 }
 
+// websocketPaths is the allow-list of addresses actually allowed to skip the
+// full security chain below. G7c: the old version of this check only looked
+// at the Connection/Upgrade headers, which anyone can set on an ordinary
+// request to ANY address, not just this one - that let a request to any
+// other endpoint skip the request-size limit, Sentry error tracking, the
+// security headers, and the cross-site check, just by adding those two
+// headers. Signing in was never skipped (that's enforced separately, inside
+// the router itself), but everything else in the chain was. Checking the
+// real destination too, not just the headers, closes that off while still
+// letting the one genuine websocket feature work exactly as before.
+var websocketPaths = map[string]bool{
+	"/api/v1/chat/ws": true,
+}
+
 func isWebSocketRequest(r *http.Request) bool {
-	if strings.HasPrefix(r.URL.Path, "/ws/") {
-		return true
+	if !websocketPaths[r.URL.Path] {
+		return false
 	}
 	connection := strings.ToLower(r.Header.Get("Connection"))
 	upgrade := strings.ToLower(r.Header.Get("Upgrade"))
