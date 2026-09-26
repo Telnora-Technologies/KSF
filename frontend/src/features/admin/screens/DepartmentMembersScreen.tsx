@@ -189,6 +189,8 @@ const DepartmentMembersScreen = () => {
         activeOpacity={0.85}
         onPress={() => router.push({ pathname: '/editWorkforce', params: { id: String(item.id), name: item.name || '', age: item.age ? String(item.age) : '', phone: item.phone_number || '', label: item.label || '' } })}
         style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
+        accessibilityLabel={`Edit ${name}`}
+        accessibilityRole="button"
       >
         <View style={styles.itemMain}>
           <Ionicons name="person" size={22} color={theme.colors.textSecondary} />
@@ -205,6 +207,9 @@ const DepartmentMembersScreen = () => {
             style={styles.trashButton}
             onPress={() => handleDeleteMember(item.id, name)}
             disabled={isDeleting}
+            accessibilityLabel={`Revoke ID badge for ${name}`}
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
             <Ionicons name="trash-outline" size={18} color="#EF4444" />
           </TouchableOpacity>
@@ -225,11 +230,22 @@ const DepartmentMembersScreen = () => {
       />
 
       <View style={styles.actionsRow}>
-        <TouchableOpacity style={[styles.actionCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]} onPress={handleAddMember}>
+        <TouchableOpacity
+          style={[styles.actionCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
+          onPress={handleAddMember}
+          accessibilityLabel="Add Person"
+          accessibilityRole="button"
+        >
           <Ionicons name="person-add" size={20} color={theme.colors.primary} />
           <Text style={[styles.actionText, { color: theme.colors.text }]}>Add Person</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.actionCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]} onPress={handleUploadCsvPress} disabled={isUploadingCsv}>
+        <TouchableOpacity
+          style={[styles.actionCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
+          onPress={handleUploadCsvPress}
+          disabled={isUploadingCsv}
+          accessibilityLabel={isUploadingCsv ? 'Uploading CSV' : 'Upload CSV'}
+          accessibilityRole="button"
+        >
           <Ionicons name="cloud-upload-outline" size={20} color={theme.colors.primary} />
           <Text style={[styles.actionText, { color: theme.colors.text }]}>{isUploadingCsv ? 'Uploading…' : 'Upload CSV'}</Text>
         </TouchableOpacity>
@@ -256,10 +272,20 @@ const DepartmentMembersScreen = () => {
             </Picker>
           </View>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-            <TouchableOpacity style={styles.pickerConfirmBtn} onPress={handleConfirmCsvLocation}>
+            <TouchableOpacity
+              style={styles.pickerConfirmBtn}
+              onPress={handleConfirmCsvLocation}
+              accessibilityLabel="Continue"
+              accessibilityRole="button"
+            >
               <Text style={styles.pickerConfirmText}>Continue</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.pickerConfirmBtn, { backgroundColor: theme.colors.border }]} onPress={() => setShowLocationPicker(false)}>
+            <TouchableOpacity
+              style={[styles.pickerConfirmBtn, { backgroundColor: theme.colors.border }]}
+              onPress={() => setShowLocationPicker(false)}
+              accessibilityLabel="Cancel"
+              accessibilityRole="button"
+            >
               <Text style={[styles.pickerConfirmText, { color: theme.colors.text }]}>Cancel</Text>
             </TouchableOpacity>
           </View>

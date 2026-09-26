@@ -156,6 +156,8 @@ const AlertsTasksScreen = () => {
               key={filter}
               style={[styles.leadTab, leadFilter === filter && styles.leadTabActive]}
               onPress={() => setLeadFilter(filter)}
+              accessibilityLabel={`Filter: ${filter.toUpperCase()}`}
+              accessibilityRole="button"
             >
               <Text style={[styles.leadTabText, leadFilter === filter && styles.leadTabTextActive]}>
                 {filter.toUpperCase()}
@@ -198,15 +200,27 @@ const AlertsTasksScreen = () => {
         </View>
 
         <View style={styles.bottomActionRow}>
-          <TouchableOpacity style={styles.bottomActionButton} onPress={() => router.push('/(app)/chat')}>
+          <TouchableOpacity
+            style={styles.bottomActionButton}
+            onPress={() => router.push('/(app)/chat')}
+            accessibilityLabel="Message Dispatcher"
+            accessibilityRole="button"
+          >
             <Text style={styles.bottomActionText}>Message Dispatcher</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.bottomActionButton, styles.bottomActionPrimary]} onPress={() => router.push('/(app)/broadcast')}>
+          <TouchableOpacity
+            style={[styles.bottomActionButton, styles.bottomActionPrimary]}
+            onPress={() => router.push('/(app)/broadcast')}
+            accessibilityLabel="Broadcast Instruction"
+            accessibilityRole="button"
+          >
             <Text style={styles.bottomActionText}>Broadcast Instruction</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.bottomActionButton, styles.bottomActionDanger]}
             onPress={() => visibleAlerts[0] && handleEscalate(visibleAlerts[0].id)}
+            accessibilityLabel={visibleAlerts[0] ? `Escalate ${visibleAlerts[0].title}` : 'Escalate'}
+            accessibilityRole="button"
           >
             <Text style={styles.bottomActionText}>Escalate</Text>
           </TouchableOpacity>
@@ -245,12 +259,16 @@ const AlertsTasksScreen = () => {
         <TouchableOpacity
           style={[styles.tabButton, activeTab === 'pending' && styles.tabButtonActive]}
           onPress={() => setActiveTab('pending')}
+          accessibilityLabel="Pending alerts tab"
+          accessibilityRole="button"
         >
           <Text style={[styles.tabText, activeTab === 'pending' && styles.tabTextActive]}>Pending</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.tabButton, activeTab === 'resolved' && styles.tabButtonActive]}
           onPress={() => setActiveTab('resolved')}
+          accessibilityLabel="Resolved alerts tab"
+          accessibilityRole="button"
         >
           <Text style={[styles.tabText, activeTab === 'resolved' && styles.tabTextActive]}>Resolved</Text>
         </TouchableOpacity>
@@ -280,18 +298,24 @@ const AlertsTasksScreen = () => {
                     <TouchableOpacity
                       style={[styles.actionButton, styles.progressButton]}
                       onPress={() => handleMarkInProgress(alert.id)}
+                      accessibilityLabel={`Mark ${alert.title} in progress`}
+                      accessibilityRole="button"
                     >
                       <Text style={styles.actionButtonText}>In Progress</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={[styles.actionButton, styles.escalateButton]}
                       onPress={() => handleEscalate(alert.id)}
+                      accessibilityLabel={`Escalate ${alert.title}`}
+                      accessibilityRole="button"
                     >
                       <Text style={styles.actionButtonText}>Escalate</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={[styles.actionButton, styles.progressButton]}
                       onPress={() => setResolvingAlertId(alert.id)}
+                      accessibilityLabel={`Resolve ${alert.title}`}
+                      accessibilityRole="button"
                     >
                       <Text style={styles.actionButtonText}>Resolve</Text>
                     </TouchableOpacity>
@@ -303,6 +327,8 @@ const AlertsTasksScreen = () => {
                           params: { routeId: String(alert.route_id || 0) },
                         })
                       }
+                      accessibilityLabel="View all critical alerts"
+                      accessibilityRole="button"
                     >
                       <Text style={styles.linkButtonText}>View All Critical</Text>
                     </TouchableOpacity>
@@ -336,6 +362,8 @@ const AlertsTasksScreen = () => {
                       params: { routeId: String(group.latest?.route_id || 0) },
                     })
                   }
+                  accessibilityLabel={`${group.latest?.title.includes('Delayed') ? 'Proceed to route' : 'View route'} ${formatRouteCode(group.latest?.route_id)}`}
+                  accessibilityRole="button"
                 >
                   <Text style={styles.routeActionButtonText}>
                     {group.latest?.title.includes('Delayed') ? 'Proceed to Route' : 'View Route'}
@@ -380,6 +408,8 @@ const AlertsTasksScreen = () => {
                   setResolvingAlertId(null)
                   setResolveNote('')
                 }}
+                accessibilityLabel="Cancel resolving alert"
+                accessibilityRole="button"
               >
                 <Text style={styles.resolveModalCancelText}>Cancel</Text>
               </TouchableOpacity>
@@ -387,6 +417,8 @@ const AlertsTasksScreen = () => {
                 style={[styles.resolveModalConfirm, !resolveNote.trim() && { opacity: 0.5 }]}
                 disabled={!resolveNote.trim()}
                 onPress={handleResolve}
+                accessibilityLabel="Confirm resolve alert"
+                accessibilityRole="button"
               >
                 <Text style={styles.resolveModalConfirmText}>Resolve</Text>
               </TouchableOpacity>

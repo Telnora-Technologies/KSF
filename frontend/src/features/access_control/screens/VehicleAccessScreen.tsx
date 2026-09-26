@@ -52,7 +52,14 @@ const ActivityHistoryModal = ({ vehicle, onClose, styles, theme }: { vehicle: Vi
               <Text style={styles.modalTitle}>Activity History</Text>
               <Text style={styles.modalSubtitle}>{vehicle?.plate_number} · {vehicle?.owner_name}</Text>
             </View>
-            <TouchableOpacity onPress={onClose}><Ionicons name="close" size={24} color={theme.colors.text} /></TouchableOpacity>
+            <TouchableOpacity
+              onPress={onClose}
+              accessibilityLabel="Close activity history"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
+              <Ionicons name="close" size={24} color={theme.colors.text} />
+            </TouchableOpacity>
           </View>
           {isLoading ? (
             <ActivityIndicator style={{ padding: 30 }} color={theme.colors.primary} />
@@ -224,6 +231,8 @@ const VehicleAccessScreen = () => {
             style={[styles.submitButton, isRegistering && styles.disabledButton]}
             onPress={handleRegisterVehicle}
             disabled={isRegistering}
+            accessibilityLabel="Log vehicle entry"
+            accessibilityRole="button"
           >
             {isRegistering ? (
               <ActivityIndicator color={theme.colors.white} />
@@ -244,7 +253,14 @@ const VehicleAccessScreen = () => {
           recentScans.map((item) => {
             const meta = statusMeta[item.status] ?? statusMeta.active
             return (
-              <TouchableOpacity key={item.id} style={styles.scanCard} onPress={() => setActivityVehicle(item.vehicle)} activeOpacity={0.85}>
+              <TouchableOpacity
+                key={item.id}
+                style={styles.scanCard}
+                onPress={() => setActivityVehicle(item.vehicle)}
+                activeOpacity={0.85}
+                accessibilityLabel={`View activity history for ${item.title}, plate ${item.plate}`}
+                accessibilityRole="button"
+              >
                 <View style={styles.plateBadge}>
                   <Text style={styles.plateText}>{item.plate}</Text>
                 </View>
@@ -253,12 +269,24 @@ const VehicleAccessScreen = () => {
                   <Text style={styles.scanSubtitle}>{item.subtitle}</Text>
                   <View style={styles.statusActions}>
                     {item.status !== 'active' && (
-                      <TouchableOpacity style={styles.statusActionBtn} onPress={() => handleSetStatus(item.id, 'active')}>
+                      <TouchableOpacity
+                        style={styles.statusActionBtn}
+                        onPress={() => handleSetStatus(item.id, 'active')}
+                        accessibilityLabel={`Clear status for ${item.title}`}
+                        accessibilityRole="button"
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
                         <Text style={styles.statusActionText}>Clear</Text>
                       </TouchableOpacity>
                     )}
                     {item.status !== 'blacklisted' && (
-                      <TouchableOpacity style={[styles.statusActionBtn, styles.statusActionBtnDanger]} onPress={() => handleSetStatus(item.id, 'blacklisted')}>
+                      <TouchableOpacity
+                        style={[styles.statusActionBtn, styles.statusActionBtnDanger]}
+                        onPress={() => handleSetStatus(item.id, 'blacklisted')}
+                        accessibilityLabel={`Block ${item.title}`}
+                        accessibilityRole="button"
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
                         <Text style={[styles.statusActionText, styles.statusActionTextDanger]}>Block</Text>
                       </TouchableOpacity>
                     )}
@@ -277,7 +305,12 @@ const VehicleAccessScreen = () => {
       </DashboardSection>
 
       <View style={{ paddingHorizontal: 20, paddingBottom: 20 }}>
-          <TouchableOpacity style={styles.alertButton} onPress={handleAlertSecurity}>
+          <TouchableOpacity
+            style={styles.alertButton}
+            onPress={handleAlertSecurity}
+            accessibilityLabel="Send urgent QRF request"
+            accessibilityRole="button"
+          >
             <Ionicons name="warning" size={24} color={theme.colors.white} />
             <Text style={styles.alertText}>URGENT QRF REQUEST</Text>
           </TouchableOpacity>

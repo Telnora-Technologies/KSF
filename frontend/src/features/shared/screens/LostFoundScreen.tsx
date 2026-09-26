@@ -32,6 +32,8 @@ const FilterTab = ({
   <TouchableOpacity
     style={[styles.filterTab, isActive && styles.filterTabActive]}
     onPress={onPress}
+    accessibilityLabel={title}
+    accessibilityRole="button"
   >
     <Text style={[styles.filterTabText, isActive && styles.filterTabTextActive]}>
       {title}
@@ -100,11 +102,21 @@ const ItemCard = ({
       </View>
 
       <View style={styles.itemActions}>
-        <TouchableOpacity style={styles.viewDetailsButton} onPress={onViewDetails}>
+        <TouchableOpacity
+          style={styles.viewDetailsButton}
+          onPress={onViewDetails}
+          accessibilityLabel={`View details for ${item.item_name || item.name || 'item'}`}
+          accessibilityRole="button"
+        >
           <Text style={styles.viewDetailsButtonText}>View Details</Text>
         </TouchableOpacity>
         {item.status !== 'Escalated' && item.status !== 'Returned' && (
-          <TouchableOpacity style={styles.markReturnedButton} onPress={onMarkReturned}>
+          <TouchableOpacity
+            style={styles.markReturnedButton}
+            onPress={onMarkReturned}
+            accessibilityLabel={`Mark ${item.item_name || item.name || 'item'} returned`}
+            accessibilityRole="button"
+          >
             <Text style={styles.markReturnedButtonText}>Mark Returned</Text>
           </TouchableOpacity>
         )}
@@ -197,7 +209,12 @@ const LostFoundScreen = () => {
         <View style={styles.errorContainer}>
           <Ionicons name="alert-circle-outline" size={48} color="#EF4444" />
           <Text style={styles.errorText}>Failed to load items. Please try again.</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={() => router.reload()}>
+          <TouchableOpacity
+            style={styles.retryButton}
+            onPress={() => router.reload()}
+            accessibilityLabel="Retry"
+            accessibilityRole="button"
+          >
             <Text style={styles.retryButtonText}>Retry</Text>
           </TouchableOpacity>
         </View>
@@ -210,7 +227,13 @@ const LostFoundScreen = () => {
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => router.back()}
+              accessibilityLabel="Go back"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="chevron-back" size={24} color={theme.colors.text} />
             </TouchableOpacity>
             <View>
@@ -219,10 +242,22 @@ const LostFoundScreen = () => {
             </View>
           </View>
           <View style={styles.headerIcons}>
-            <TouchableOpacity style={styles.headerIconButton} onPress={() => router.push('/(app)/lost_and_found/add')}>
+            <TouchableOpacity
+              style={styles.headerIconButton}
+              onPress={() => router.push('/(app)/lost_and_found/add')}
+              accessibilityLabel="Add lost or found item"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="add" size={20} color={theme.colors.text} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.headerIconButton} onPress={() => router.push('/(app)/notifications')}>
+            <TouchableOpacity
+              style={styles.headerIconButton}
+              onPress={() => router.push('/(app)/notifications')}
+              accessibilityLabel="Notifications"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="notifications-outline" size={20} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
@@ -297,6 +332,8 @@ const LostFoundScreen = () => {
               style={styles.loadMoreButton}
               onPress={() => setLimit((prev) => prev + PAGE_SIZE)}
               disabled={isFetching}
+              accessibilityLabel="Load more items"
+              accessibilityRole="button"
             >
               {isFetching ? (
                 <ActivityIndicator color={theme.colors.primary} />
@@ -336,6 +373,8 @@ const LostFoundScreen = () => {
                   setClaimerName('');
                   setClaimerPhone('');
                 }}
+                accessibilityLabel="Cancel"
+                accessibilityRole="button"
               >
                 <Text style={styles.claimModalCancelText}>Cancel</Text>
               </TouchableOpacity>
@@ -343,6 +382,8 @@ const LostFoundScreen = () => {
                 style={[styles.claimModalConfirm, (!claimerName.trim() || !claimerPhone.trim()) && { opacity: 0.5 }]}
                 disabled={!claimerName.trim() || !claimerPhone.trim()}
                 onPress={handleClaimItem}
+                accessibilityLabel="Confirm item returned"
+                accessibilityRole="button"
               >
                 <Text style={styles.claimModalConfirmText}>Confirm</Text>
               </TouchableOpacity>

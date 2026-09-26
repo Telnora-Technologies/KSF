@@ -513,10 +513,20 @@ const BulkOperationsScreen = () => {
               Every row creates a new account with a generated password. This cannot be undone in bulk.
             </Text>
             <View style={styles.previewActions}>
-              <TouchableOpacity style={styles.previewCancelBtn} onPress={() => setPendingImport(null)}>
+              <TouchableOpacity
+                style={styles.previewCancelBtn}
+                onPress={() => setPendingImport(null)}
+                accessibilityLabel="Cancel import"
+                accessibilityRole="button"
+              >
                 <Text style={styles.previewCancelText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.previewImportBtn} onPress={confirmImport}>
+              <TouchableOpacity
+                style={styles.previewImportBtn}
+                onPress={confirmImport}
+                accessibilityLabel={`Import ${pendingImport?.totalRows} row${pendingImport?.totalRows === 1 ? '' : 's'}`}
+                accessibilityRole="button"
+              >
                 <Text style={styles.previewImportText}>Import {pendingImport?.totalRows} Row{pendingImport?.totalRows === 1 ? '' : 's'}</Text>
               </TouchableOpacity>
             </View>

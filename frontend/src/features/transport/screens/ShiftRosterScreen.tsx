@@ -184,6 +184,8 @@ const ShiftRosterScreen = () => {
             key={tab}
             style={[styles.subTabButton, subTab === tab && styles.subTabButtonActive]}
             onPress={() => setSubTab(tab)}
+            accessibilityLabel={`${tab.charAt(0).toUpperCase()}${tab.slice(1)} tab`}
+            accessibilityRole="button"
           >
             <Text style={[styles.subTabText, subTab === tab && styles.subTabTextActive]}>{tab.toUpperCase()}</Text>
           </TouchableOpacity>
@@ -194,7 +196,12 @@ const ShiftRosterScreen = () => {
         <View style={styles.sectionCard}>
           <View style={styles.handoverHeaderRow}>
             <Text style={styles.sectionTitle}>Shift Handovers</Text>
-            <TouchableOpacity style={styles.leaveHandoverButton} onPress={openComposer}>
+            <TouchableOpacity
+              style={styles.leaveHandoverButton}
+              onPress={openComposer}
+              accessibilityLabel="Leave Note"
+              accessibilityRole="button"
+            >
               <Text style={styles.leaveHandoverButtonText}>Leave Note</Text>
             </TouchableOpacity>
           </View>
@@ -212,7 +219,12 @@ const ShiftRosterScreen = () => {
                 <Text style={styles.gapText}>{handover.notes}</Text>
                 <Text style={styles.personMeta}>{formatTimeAgo(handover.created_at)}</Text>
                 {handover.status === 'pending' && handover.to_user_id === currentUserId && (
-                  <TouchableOpacity style={styles.acknowledgeButton} onPress={() => handleAcknowledge(handover.id)}>
+                  <TouchableOpacity
+                    style={styles.acknowledgeButton}
+                    onPress={() => handleAcknowledge(handover.id)}
+                    accessibilityLabel={`Acknowledge handover from ${handover.created_by_user ? `${handover.created_by_user.firstname} ${handover.created_by_user.lastname}` : 'sender'}`}
+                    accessibilityRole="button"
+                  >
                     <Text style={styles.acknowledgeButtonText}>Acknowledge</Text>
                   </TouchableOpacity>
                 )}
@@ -252,10 +264,20 @@ const ShiftRosterScreen = () => {
       </View>
 
       <View style={styles.bottomActions}>
-        <TouchableOpacity style={styles.bottomButton} onPress={() => router.push('/(app)/chat')}>
+        <TouchableOpacity
+          style={styles.bottomButton}
+          onPress={() => router.push('/(app)/chat')}
+          accessibilityLabel="Message Daniel (Shift Lead)"
+          accessibilityRole="button"
+        >
           <Text style={styles.bottomButtonText}>Message Daniel (Shift Lead)</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.bottomButton, styles.bottomPrimary]} onPress={() => setSubTab('handovers')}>
+        <TouchableOpacity
+          style={[styles.bottomButton, styles.bottomPrimary]}
+          onPress={() => setSubTab('handovers')}
+          accessibilityLabel="Monitor Handover Queue"
+          accessibilityRole="button"
+        >
           <Text style={styles.bottomButtonText}>Monitor Handover Queue</Text>
         </TouchableOpacity>
       </View>
@@ -273,6 +295,8 @@ const ShiftRosterScreen = () => {
                     selectedRecipientId === shift.user_id && styles.recipientRowActive,
                   ]}
                   onPress={() => setSelectedRecipientId(shift.user_id)}
+                  accessibilityLabel={`${shift.user?.firstname || ''} ${shift.user?.lastname || ''}`.trim() || 'Recipient'}
+                  accessibilityRole="button"
                 >
                   <Text style={styles.recipientText}>
                     {shift.user?.firstname} {shift.user?.lastname}
@@ -292,13 +316,20 @@ const ShiftRosterScreen = () => {
               style={styles.modalInput}
             />
             <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.modalCancelButton} onPress={() => setComposerOpen(false)}>
+              <TouchableOpacity
+                style={styles.modalCancelButton}
+                onPress={() => setComposerOpen(false)}
+                accessibilityLabel="Cancel"
+                accessibilityRole="button"
+              >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalSendButton, (!selectedRecipientId || !handoverNotes.trim() || isCreatingHandover) && { opacity: 0.6 }]}
                 disabled={!selectedRecipientId || !handoverNotes.trim() || isCreatingHandover}
                 onPress={handleSendHandover}
+                accessibilityLabel={isCreatingHandover ? 'Sending handover note' : 'Send handover note'}
+                accessibilityRole="button"
               >
                 <Text style={styles.modalSendText}>{isCreatingHandover ? 'Sending…' : 'Send'}</Text>
               </TouchableOpacity>

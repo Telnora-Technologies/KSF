@@ -152,7 +152,12 @@ export default function VerificationLogsScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+        >
           <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
@@ -188,12 +193,24 @@ export default function VerificationLogsScreen() {
                 <Text style={{ fontSize: 14, fontWeight: '700', color: theme.colors.text }}>{selectedUser.name}</Text>
                 <Text style={{ fontSize: 12, color: theme.colors.textSecondary }}>{roleLabel(selectedUser.roles)}</Text>
               </View>
-              <TouchableOpacity onPress={handleClear} style={{ padding: 4 }}>
+              <TouchableOpacity
+                onPress={handleClear}
+                style={{ padding: 4 }}
+                accessibilityLabel={`Clear selected personnel ${selectedUser.name}`}
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              >
                 <Ionicons name="close-circle" size={20} color={theme.colors.textSecondary} />
               </TouchableOpacity>
             </View>
           ) : (
-            <TouchableOpacity style={styles.pickUserBtn} onPress={() => setShowPicker(true)} activeOpacity={0.85}>
+            <TouchableOpacity
+              style={styles.pickUserBtn}
+              onPress={() => setShowPicker(true)}
+              activeOpacity={0.85}
+              accessibilityLabel="Select Personnel to Verify"
+              accessibilityRole="button"
+            >
               <Ionicons name="person-add-outline" size={18} color={theme.colors.primary} />
               <Text style={styles.pickUserBtnText}>Select Personnel to Verify</Text>
             </TouchableOpacity>
@@ -205,6 +222,8 @@ export default function VerificationLogsScreen() {
             onPress={handleScan}
             disabled={!selectedUser || isScanning}
             activeOpacity={0.85}
+            accessibilityLabel={isScanning ? 'Checking status' : 'Check Status'}
+            accessibilityRole="button"
           >
             {isScanning
               ? <ActivityIndicator size="small" color="#fff" />
@@ -260,7 +279,13 @@ export default function VerificationLogsScreen() {
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }}>
           <View style={styles.pickerHeader}>
             <Text style={styles.pickerTitle}>Select Personnel</Text>
-            <TouchableOpacity onPress={() => setShowPicker(false)} style={{ padding: 4 }}>
+            <TouchableOpacity
+              onPress={() => setShowPicker(false)}
+              style={{ padding: 4 }}
+              accessibilityLabel="Close personnel picker"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="close" size={24} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
@@ -275,7 +300,12 @@ export default function VerificationLogsScreen() {
               autoFocus
             />
             {search.length > 0 && (
-              <TouchableOpacity onPress={() => setSearch('')}>
+              <TouchableOpacity
+                onPress={() => setSearch('')}
+                accessibilityLabel="Clear search"
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              >
                 <Ionicons name="close-circle" size={16} color={theme.colors.textSecondary} />
               </TouchableOpacity>
             )}
@@ -297,6 +327,8 @@ export default function VerificationLogsScreen() {
                   }}
                   onPress={() => handleSelectUser(item)}
                   activeOpacity={0.7}
+                  accessibilityLabel={`Select ${item.name}`}
+                  accessibilityRole="button"
                 >
                   {item.avatar
                     ? <Image source={{ uri: item.avatar }} style={{ width: 40, height: 40, borderRadius: 20 }} />

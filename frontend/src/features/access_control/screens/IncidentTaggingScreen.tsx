@@ -53,6 +53,9 @@ const Header = ({
       <TouchableOpacity
         style={styles.backButton}
         onPress={() => router.back()}
+        accessibilityLabel="Go back"
+        accessibilityRole="button"
+        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       >
         <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
       </TouchableOpacity>
@@ -60,6 +63,9 @@ const Header = ({
       <View style={styles.headerRight}>
         <TouchableOpacity
           onPress={() => router.push('/(app)/notifications')}
+          accessibilityLabel={broadcastCount > 0 ? `Notifications, ${broadcastCount} unread` : 'Notifications'}
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
           <Ionicons name="notifications-outline" size={24} color={theme.colors.text} />
           {broadcastCount > 0 && (
@@ -112,6 +118,8 @@ const IncidentTypeButton = ({
       isSelected && styles.typeButtonSelected,
     ]}
     onPress={onPress}
+    accessibilityLabel={item.title}
+    accessibilityRole="button"
   >
     <Ionicons
       name={item.icon}
@@ -148,6 +156,8 @@ const PriorityLevelRow = ({
       isSelected && styles.priorityRowSelected,
     ]}
     onPress={onPress}
+    accessibilityLabel={`${level.title}, ${level.subtitle}`}
+    accessibilityRole="button"
   >
     <View
       style={[
@@ -190,6 +200,8 @@ const CheckboxRow = ({
   <TouchableOpacity
     style={styles.checkboxContainer}
     onPress={onToggle}
+    accessibilityLabel={`${item.label}, ${item.subtitle}`}
+    accessibilityRole="button"
   >
     <View style={[styles.checkbox, isSelected && styles.checkboxActive]}>
       {isSelected && (
@@ -594,12 +606,16 @@ const IncidentTaggingScreen = () => {
             <TouchableOpacity
               style={styles.closeButton}
               onPress={() => setIsCameraVisible(false)}
+              accessibilityLabel="Close camera"
+              accessibilityRole="button"
             >
               <Ionicons name="close" size={28} color={theme.colors.white} />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.captureButton}
               onPress={takePicture}
+              accessibilityLabel="Take photo"
+              accessibilityRole="button"
             >
               <View style={styles.captureButtonInner} />
             </TouchableOpacity>
@@ -676,6 +692,8 @@ const IncidentTaggingScreen = () => {
             <TouchableOpacity
               style={styles.mediaButtonPrimary}
               onPress={handleCapturePhoto}
+              accessibilityLabel={capturedImage ? 'Retake Photo' : 'Capture Snapshot'}
+              accessibilityRole="button"
             >
               <Ionicons name="camera-outline" size={20} color={theme.colors.white} />
               <Text style={styles.mediaButtonTextPrimary}>
@@ -686,7 +704,12 @@ const IncidentTaggingScreen = () => {
               <View style={styles.attachmentRow}>
                 <Ionicons name="attach" size={22} color={theme.colors.primary} />
                 <Text style={styles.attachmentText}>snapshot_captured.jpg</Text>
-                <TouchableOpacity onPress={() => setCapturedImage(null)}>
+                <TouchableOpacity
+                  onPress={() => setCapturedImage(null)}
+                  accessibilityLabel="Remove photo"
+                  accessibilityRole="button"
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                >
                   <Ionicons name="trash-outline" size={22} color={theme.colors.error} />
                 </TouchableOpacity>
               </View>
@@ -745,6 +768,8 @@ const IncidentTaggingScreen = () => {
             ]}
             onPress={handleSubmit}
             disabled={isLoading}
+            accessibilityLabel="Submit Incident Report"
+            accessibilityRole="button"
           >
             {isLoading ? (
               <ActivityIndicator color={theme.colors.white} />
@@ -761,6 +786,8 @@ const IncidentTaggingScreen = () => {
             style={styles.draftButton}
             onPress={handleSaveDraft}
             disabled={isLoading}
+            accessibilityLabel="Save as Draft"
+            accessibilityRole="button"
           >
             <Ionicons name="save-outline" size={20} color={theme.colors.textSecondary} />
             <Text style={styles.draftButtonText}>Save as Draft</Text>

@@ -39,13 +39,15 @@ const IncidentTypeCard = ({
   onPress: () => void;
   styles: any;
 }) => (
-  <TouchableOpacity 
+  <TouchableOpacity
     style={[
-      styles.incidentTypeCard, 
+      styles.incidentTypeCard,
       { backgroundColor },
       isSelected && styles.incidentTypeCardSelected
-    ]} 
+    ]}
     onPress={onPress}
+    accessibilityLabel={`Incident type: ${type}`}
+    accessibilityRole="button"
   >
     <Ionicons name={icon} size={24} color={iconColor} />
     <Text style={[styles.incidentTypeText, { color: iconColor }]}>{type}</Text>
@@ -53,9 +55,11 @@ const IncidentTypeCard = ({
 );
 
 const EscalationLevelRow = ({ level, isSelected, onPress, styles }: { level: any, isSelected: boolean, onPress: () => void, styles: any }) => (
-    <TouchableOpacity 
+    <TouchableOpacity
         style={[styles.escalationRow, isSelected && styles.escalationRowSelected]}
         onPress={onPress}
+        accessibilityLabel={`Escalation level: ${level.title}`}
+        accessibilityRole="button"
     >
         <View style={[styles.radioButton, isSelected && styles.radioButtonActive]}>
             {isSelected && <View style={styles.radioButtonInner} />}
@@ -256,7 +260,12 @@ const TagIncidentScreen = () => {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => router.back()}
+              accessibilityLabel="Go back"
+              accessibilityRole="button"
+            >
               <Ionicons name="chevron-back" size={24} color={theme.colors.white} />
             </TouchableOpacity>
             <View>
@@ -318,11 +327,21 @@ const TagIncidentScreen = () => {
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>Attach Evidence</Text>
             <View style={styles.evidenceButtons}>
-                <TouchableOpacity style={styles.evidenceButton} onPress={capturePhoto}>
+                <TouchableOpacity
+                    style={styles.evidenceButton}
+                    onPress={capturePhoto}
+                    accessibilityLabel="Capture Photo Evidence"
+                    accessibilityRole="button"
+                >
                     <Ionicons name="camera-outline" size={22} color={theme.colors.primary} />
                     <Text style={styles.evidenceButtonText}>Photo</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.evidenceButton} onPress={captureVideo}>
+                <TouchableOpacity
+                    style={styles.evidenceButton}
+                    onPress={captureVideo}
+                    accessibilityLabel="Capture Video Evidence"
+                    accessibilityRole="button"
+                >
                     <Ionicons name="videocam-outline" size={22} color={theme.colors.primary} />
                     <Text style={styles.evidenceButtonText}>Video</Text>
                 </TouchableOpacity>
@@ -371,10 +390,12 @@ const TagIncidentScreen = () => {
           
           {/* Action Buttons */}
           <View style={styles.actionButtons}>
-            <TouchableOpacity 
-                style={[styles.submitButton, isSubmitting && { opacity: 0.7 }]} 
+            <TouchableOpacity
+                style={[styles.submitButton, isSubmitting && { opacity: 0.7 }]}
                 onPress={handleSubmit}
                 disabled={isSubmitting}
+                accessibilityLabel={isSubmitting ? 'Submitting report' : 'Submit Report'}
+                accessibilityRole="button"
             >
               {isSubmitting ? (
                   <ActivityIndicator size="small" color={theme.colors.white} />

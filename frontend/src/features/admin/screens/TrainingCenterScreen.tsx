@@ -97,6 +97,7 @@ const UploadContentTab = ({ theme }: { theme: any }) => {
             </TouchableOpacity>
 
             <Modal visible={pickerVisible} transparent animationType="fade" onRequestClose={() => setPickerVisible(false)}>
+                {/* Backdrop: only exists to catch tap-outside-to-dismiss - no spoken label needed. */}
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setPickerVisible(false)}>
                     <View style={[styles.modalContent, { backgroundColor: theme.colors.card }]}>
                         <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Select Material Type</Text>

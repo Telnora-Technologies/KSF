@@ -226,7 +226,11 @@ const OnboardingWizardScreen = () => {
               {existing.map(e => <Picker.Item key={e.id} label={`${e.name}${e.expression || e.code ? ` (${e.expression || e.code})` : ''}`} value={e.id} />)}
             </Picker>
           </View>
-          <TouchableOpacity onPress={() => { setCreatingNew(true); setSelectedExistingId(null); }}>
+          <TouchableOpacity
+            onPress={() => { setCreatingNew(true); setSelectedExistingId(null); }}
+            accessibilityLabel="Create a new one instead"
+            accessibilityRole="button"
+          >
             <Text style={styles.linkText}>+ Create a new one instead</Text>
           </TouchableOpacity>
         </>
@@ -234,7 +238,11 @@ const OnboardingWizardScreen = () => {
       {(existing.length === 0 || creatingNew) && (
         <>
           {existing.length > 0 && (
-            <TouchableOpacity onPress={() => setCreatingNew(false)}>
+            <TouchableOpacity
+              onPress={() => setCreatingNew(false)}
+              accessibilityLabel="Pick an existing one instead"
+              accessibilityRole="button"
+            >
               <Text style={styles.linkText}>← Pick an existing one instead</Text>
             </TouchableOpacity>
           )}
@@ -336,17 +344,33 @@ const OnboardingWizardScreen = () => {
 
       <View style={styles.footer}>
         {stepIndex > 0 && !assignedLabel && (
-          <TouchableOpacity style={styles.backBtn} onPress={() => goToStep(stepIndex - 1)}>
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={() => goToStep(stepIndex - 1)}
+            accessibilityLabel="Back to previous step"
+            accessibilityRole="button"
+          >
             <Text style={styles.backBtnText}>Back</Text>
           </TouchableOpacity>
         )}
         {step === 'Workforce' ? (
           assignedLabel ? (
-            <TouchableOpacity style={styles.nextBtn} onPress={() => router.push('/(app)/manageStructure')}>
+            <TouchableOpacity
+              style={styles.nextBtn}
+              onPress={() => router.push('/(app)/manageStructure')}
+              accessibilityLabel="Go to Force Structure"
+              accessibilityRole="button"
+            >
               <Text style={styles.nextBtnText}>Go to Force Structure</Text>
             </TouchableOpacity>
           ) : (
-            <TouchableOpacity style={[styles.nextBtn, assigning && { opacity: 0.6 }]} onPress={handleAssignWorkforce} disabled={assigning}>
+            <TouchableOpacity
+              style={[styles.nextBtn, assigning && { opacity: 0.6 }]}
+              onPress={handleAssignWorkforce}
+              disabled={assigning}
+              accessibilityLabel={assigning ? 'Assigning workforce ID' : 'Assign & Finish'}
+              accessibilityRole="button"
+            >
               {assigning ? <ActivityIndicator color="#fff" /> : <Text style={styles.nextBtnText}>Assign & Finish</Text>}
             </TouchableOpacity>
           )
@@ -355,6 +379,8 @@ const OnboardingWizardScreen = () => {
             style={[styles.nextBtn, (creatingOrg || creatingDept || creatingLocation) && { opacity: 0.6 }]}
             onPress={step === 'Organization' ? handleOrganizationNext : step === 'Department' ? handleDepartmentNext : handleLocationNext}
             disabled={creatingOrg || creatingDept || creatingLocation}
+            accessibilityLabel={(creatingOrg || creatingDept || creatingLocation) ? `Saving ${step}` : 'Next'}
+            accessibilityRole="button"
           >
             {(creatingOrg || creatingDept || creatingLocation)
               ? <ActivityIndicator color="#fff" />

@@ -429,6 +429,8 @@ const DispatcherDashboardScreen = () => {
         ]}
         activeOpacity={0.9}
         onPress={() => handleQueueItemPress(item)}
+        accessibilityLabel={`Open ${item.title}`}
+        accessibilityRole="button"
       >
         <View style={styles.queueHeader}>
           <View style={styles.queueTitleWrap}>
@@ -455,6 +457,8 @@ const DispatcherDashboardScreen = () => {
             <TouchableOpacity
               style={[styles.actionButton, styles.replyButton]}
               onPress={() => handlePrimaryAction(item)}
+              accessibilityLabel={`${item.primaryAction === 'progress' ? 'Progress' : 'Reply to'} ${item.title}`}
+              accessibilityRole="button"
             >
               <Ionicons
                 name={item.primaryAction === 'progress' ? 'play' : 'return-up-forward'}
@@ -471,6 +475,8 @@ const DispatcherDashboardScreen = () => {
                 style={[styles.actionButton, styles.escalateButton]}
                 disabled={isEscalating}
                 onPress={() => handleEscalate(item)}
+                accessibilityLabel={`Escalate ${item.title}`}
+                accessibilityRole="button"
               >
                 <Ionicons name="arrow-up-circle" size={14} color={theme.colors.white} />
                 <Text style={styles.actionButtonText}>Escalate</Text>
@@ -583,6 +589,8 @@ const DispatcherDashboardScreen = () => {
                   style={styles.acknowledgeButton}
                   disabled={isFulfilling}
                   onPress={() => handleFulfillRequest(request.id, request.requested_count)}
+                  accessibilityLabel={`Fulfill vehicle request for ${request.route?.name || `Route #${request.route_id}`}`}
+                  accessibilityRole="button"
                 >
                   <Text style={styles.acknowledgeButtonText}>Fulfill</Text>
                 </TouchableOpacity>
@@ -624,6 +632,8 @@ const DispatcherDashboardScreen = () => {
                 <TouchableOpacity
                   style={styles.acknowledgeButton}
                   onPress={() => handleAcknowledgeBroadcast(broadcast)}
+                  accessibilityLabel={`Acknowledge broadcast: ${broadcast.title}`}
+                  accessibilityRole="button"
                 >
                   <Text style={styles.acknowledgeButtonText}>Acknowledge</Text>
                 </TouchableOpacity>
@@ -665,6 +675,8 @@ const DispatcherDashboardScreen = () => {
                     params: { routeId: route.id },
                   })
                 }
+                accessibilityLabel={`Open route ${route.name}`}
+                accessibilityRole="button"
               >
                 <View style={styles.routeTopRow}>
                   <View style={styles.routeHeading}>
@@ -700,19 +712,22 @@ const DispatcherDashboardScreen = () => {
                       : route.pickup_time_window || 'Operational'}
                   </Text>
                   <View style={styles.routeActionButtons}>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                       style={[styles.miniActionButton, { backgroundColor: theme.colors.primary + '20' }]}
                       onPress={(e) => {
                         e.stopPropagation();
                         router.push({ pathname: '/(app)/chat', params: { routeId: route.id } })
                       }}
+                      accessibilityLabel={`Open chat for ${route.name}`}
+                      accessibilityRole="button"
+                      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                     >
                       <Ionicons name="chatbubble-outline" size={14} color={theme.colors.primary} />
                       {routeMessages.length > 0 && (
                         <View style={[styles.miniBadge, { backgroundColor: theme.colors.error }]} />
                       )}
                     </TouchableOpacity>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                       style={styles.viewButton}
                       onPress={() =>
                         router.push({
@@ -720,6 +735,8 @@ const DispatcherDashboardScreen = () => {
                           params: { routeId: route.id },
                         })
                       }
+                      accessibilityLabel={`Monitor ${route.name}`}
+                      accessibilityRole="button"
                     >
                       <Text style={styles.viewButtonText}>Monitor</Text>
                     </TouchableOpacity>

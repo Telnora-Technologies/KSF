@@ -173,6 +173,8 @@ const TransportLeadDashboardScreen = () => {
           <TouchableOpacity
             style={styles.actionCard}
             onPress={() => router.push('/(app)/transportCreateProgram')}
+            accessibilityLabel="Add Program"
+            accessibilityRole="button"
           >
             <View style={styles.actionCardIcon}>
               <Ionicons name="add-circle" size={24} color="#2563EB" />
@@ -184,6 +186,8 @@ const TransportLeadDashboardScreen = () => {
           <TouchableOpacity
             style={styles.actionCard}
             onPress={() => router.push('/(app)/transportRoutesManagement')}
+            accessibilityLabel="Add Route"
+            accessibilityRole="button"
           >
             <View style={styles.actionCardIcon}>
               <Ionicons name="git-network" size={24} color="#2563EB" />
@@ -195,6 +199,8 @@ const TransportLeadDashboardScreen = () => {
           <TouchableOpacity
             style={styles.actionCard}
             onPress={() => router.push('/(app)/myLeadership')}
+            accessibilityLabel="My Team"
+            accessibilityRole="button"
           >
             <View style={styles.actionCardIcon}>
               <Ionicons name="star" size={24} color="#2563EB" />
@@ -206,6 +212,8 @@ const TransportLeadDashboardScreen = () => {
           <TouchableOpacity
             style={styles.actionCard}
             onPress={() => router.push('/(app)/centralMap')}
+            accessibilityLabel="Central Map"
+            accessibilityRole="button"
           >
             <View style={styles.actionCardIcon}>
               <Ionicons name="map" size={24} color="#2563EB" />
@@ -217,6 +225,8 @@ const TransportLeadDashboardScreen = () => {
           <TouchableOpacity
             style={styles.actionCard}
             onPress={() => router.push('/(app)/transportOperationsLog')}
+            accessibilityLabel="Operations Log"
+            accessibilityRole="button"
           >
             <View style={styles.actionCardIcon}>
               <Ionicons name="list" size={24} color="#2563EB" />
@@ -228,6 +238,8 @@ const TransportLeadDashboardScreen = () => {
           <TouchableOpacity
             style={styles.actionCard}
             onPress={() => router.push('/(app)/transportShiftRoster')}
+            accessibilityLabel="Shift Roster"
+            accessibilityRole="button"
           >
             <View style={styles.actionCardIcon}>
               <Ionicons name="calendar" size={24} color="#2563EB" />
@@ -257,25 +269,32 @@ const TransportLeadDashboardScreen = () => {
               </Text>
 
               <View style={styles.resolutionActions}>
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={[styles.resolutionBtn, styles.resolutionBtnPrimary]}
                   onPress={() => handleResolutionAction(route.id, 'split')}
+                  accessibilityLabel={`Split Route ${route.name}`}
+                  accessibilityRole="button"
                 >
                   <Ionicons name="git-branch" size={14} color={theme.colors.white} />
                   <Text style={styles.resolutionBtnText}>Split Route</Text>
                 </TouchableOpacity>
-                
-                <TouchableOpacity 
+
+                <TouchableOpacity
                   style={[styles.resolutionBtn, styles.resolutionBtnSecondary]}
                   onPress={() => handleResolutionAction(route.id, 'assign')}
+                  accessibilityLabel={`Add Vehicle to ${route.name}`}
+                  accessibilityRole="button"
                 >
                   <Ionicons name="bus" size={14} color="#1E40AF" />
                   <Text style={[styles.resolutionBtnText, { color: '#1E40AF' }]}>Add Vehicle</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={[styles.resolutionBtn, styles.resolutionBtnOutline]}
                   onPress={() => handleResolutionAction(route.id, 'message')}
+                  accessibilityLabel={`Message dispatcher about ${route.name}`}
+                  accessibilityRole="button"
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
                   <Ionicons name="chatbubble" size={14} color="#4B5563" />
                 </TouchableOpacity>
@@ -298,6 +317,8 @@ const TransportLeadDashboardScreen = () => {
           <TouchableOpacity
             style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
             onPress={() => router.push('/(app)/transportAlertsTasks')}
+            accessibilityLabel="View All Alerts"
+            accessibilityRole="button"
           >
             <Text style={styles.counterText}>View All</Text>
             <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
@@ -323,6 +344,8 @@ const TransportLeadDashboardScreen = () => {
               <TouchableOpacity
                 style={[styles.resolutionBtn, styles.resolutionBtnPrimary, { flex: 0, paddingHorizontal: 16 }]}
                 onPress={() => router.push('/(app)/transportAlertsTasks')}
+                accessibilityLabel="Check Issue"
+                accessibilityRole="button"
               >
                 <Text style={styles.resolutionBtnText}>Check Issue</Text>
               </TouchableOpacity>
@@ -381,13 +404,28 @@ const TransportLeadDashboardScreen = () => {
               <Text style={styles.metaLine}>Last updated {formatTimeAgo(program.updated_at)} | Updated {formatTimeAgo(program.created_at)}</Text>
 
               <View style={styles.actionRow}>
-                <TouchableOpacity style={styles.followButton} onPress={() => router.push('/(app)/chat')}>
+                <TouchableOpacity
+                  style={styles.followButton}
+                  onPress={() => router.push('/(app)/chat')}
+                  accessibilityLabel={`Follow Up on ${program.name}`}
+                  accessibilityRole="button"
+                >
                   <Text style={styles.followButtonText}>Follow Up</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.messageButton} onPress={() => router.push('/(app)/chat')}>
+                <TouchableOpacity
+                  style={styles.messageButton}
+                  onPress={() => router.push('/(app)/chat')}
+                  accessibilityLabel={`Message Dispatcher for ${program.name}`}
+                  accessibilityRole="button"
+                >
                   <Text style={styles.messageButtonText}>Message Dispatcher</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.broadcastButton} onPress={() => router.push('/(app)/broadcast')}>
+                <TouchableOpacity
+                  style={styles.broadcastButton}
+                  onPress={() => router.push('/(app)/broadcast')}
+                  accessibilityLabel={`Broadcast about ${program.name}`}
+                  accessibilityRole="button"
+                >
                   <Text style={styles.broadcastButtonText}>Broadcast</Text>
                 </TouchableOpacity>
                 {canAdvanceProgramStatus && NEXT_PROGRAM_STATUS[program.status] ? (
@@ -395,6 +433,12 @@ const TransportLeadDashboardScreen = () => {
                     style={[styles.advanceStatusButton, isUpdatingProgramStatus && advancingProgramId === program.id && { opacity: 0.6 }]}
                     disabled={isUpdatingProgramStatus && advancingProgramId === program.id}
                     onPress={() => handleAdvanceProgramStatus(program.id, NEXT_PROGRAM_STATUS[program.status]!)}
+                    accessibilityLabel={
+                      isUpdatingProgramStatus && advancingProgramId === program.id
+                        ? `Updating ${program.name}`
+                        : `${NEXT_PROGRAM_STATUS_LABEL[program.status]} for ${program.name}`
+                    }
+                    accessibilityRole="button"
                   >
                     <Text style={styles.advanceStatusButtonText}>
                       {isUpdatingProgramStatus && advancingProgramId === program.id
@@ -432,6 +476,8 @@ const TransportLeadDashboardScreen = () => {
                 onPress={() =>
                   router.push({ pathname: '/(app)/transportRouteDetail', params: { routeId: String(route.id) } })
                 }
+                accessibilityLabel={`View ${route.name}`}
+                accessibilityRole="button"
               >
                 <Text style={styles.viewButtonText}>View</Text>
               </TouchableOpacity>

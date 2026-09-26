@@ -122,7 +122,12 @@ export default function PinEntryPanel({ onUnlocked, pinProblem = false, onCancel
           <Text style={styles.subtitle}>
             Your PIN could not be checked on this phone. For your safety, sign out and sign in again.
           </Text>
-          <TouchableOpacity onPress={handleLogout} style={styles.forgotButton}>
+          <TouchableOpacity
+            onPress={handleLogout}
+            style={styles.forgotButton}
+            accessibilityLabel="Sign out"
+            accessibilityRole="button"
+          >
             <Text style={styles.forgotText}>Sign out</Text>
           </TouchableOpacity>
         </View>
@@ -184,6 +189,8 @@ export default function PinEntryPanel({ onUnlocked, pinProblem = false, onCancel
                 onPress={() => handleNumberPress(number.toString())}
                 activeOpacity={0.6}
                 disabled={isVerifying}
+                accessibilityLabel={number.toString()}
+                accessibilityRole="button"
               >
                 <Text style={styles.numberText}>{number}</Text>
               </TouchableOpacity>
@@ -194,24 +201,39 @@ export default function PinEntryPanel({ onUnlocked, pinProblem = false, onCancel
               onPress={() => handleNumberPress('0')}
               activeOpacity={0.6}
               disabled={isVerifying}
+              accessibilityLabel="0"
+              accessibilityRole="button"
             >
               <Text style={styles.numberText}>0</Text>
             </TouchableOpacity>
-            <TouchableOpacity 
-              style={styles.deleteButton} 
+            <TouchableOpacity
+              style={styles.deleteButton}
               onPress={handleDelete}
               activeOpacity={0.6}
               disabled={isVerifying}
+              accessibilityLabel="Backspace"
+              accessibilityRole="button"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
               <Ionicons name="backspace-outline" size={isSmallScreen ? 24 : 28} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity onPress={handleForgotPin} style={styles.forgotButton}>
+          <TouchableOpacity
+            onPress={handleForgotPin}
+            style={styles.forgotButton}
+            accessibilityLabel="Forgot security PIN"
+            accessibilityRole="button"
+          >
             <Text style={styles.forgotText}>Forgot Security PIN?</Text>
           </TouchableOpacity>
           {onCancel && (
-            <TouchableOpacity onPress={onCancel} style={styles.forgotButton}>
+            <TouchableOpacity
+              onPress={onCancel}
+              style={styles.forgotButton}
+              accessibilityLabel="Cancel"
+              accessibilityRole="button"
+            >
               <Text style={styles.cancelText}>Cancel</Text>
             </TouchableOpacity>
           )}

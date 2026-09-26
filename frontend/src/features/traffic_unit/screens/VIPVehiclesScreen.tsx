@@ -46,6 +46,8 @@ const FilterButton = React.memo(
     <TouchableOpacity
       style={[styles.filterBtn, isActive && styles.filterBtnActive]}
       onPress={onPress}
+      accessibilityLabel={`Filter: ${label}`}
+      accessibilityRole="button"
     >
       <Text style={[styles.filterBtnText, isActive && styles.filterBtnTextActive]}>{label}</Text>
     </TouchableOpacity>
@@ -240,6 +242,8 @@ const VIPVehiclesScreen = () => {
           style={[styles.actionBtn, styles.entryBtn, item.is_on_premises && styles.disabledBtn]}
           onPress={() => handleMarkEntry(item)}
           disabled={item.is_on_premises || isMarkingEntry}
+          accessibilityLabel={`Mark Entry for ${item.plate_number}`}
+          accessibilityRole="button"
         >
           <Ionicons name="arrow-down-circle" size={18} color={theme.colors.white} />
           <Text style={styles.actionBtnText}>Entry</Text>
@@ -249,6 +253,8 @@ const VIPVehiclesScreen = () => {
           style={[styles.actionBtn, styles.exitBtn, !item.is_on_premises && styles.disabledBtn]}
           onPress={() => handleMarkExit(item)}
           disabled={!item.is_on_premises || isMarkingExit}
+          accessibilityLabel={`Mark Exit for ${item.plate_number}`}
+          accessibilityRole="button"
         >
           <Ionicons name="arrow-up-circle" size={18} color={theme.colors.white} />
           <Text style={styles.actionBtnText}>Exit</Text>
@@ -257,6 +263,8 @@ const VIPVehiclesScreen = () => {
         <TouchableOpacity
           style={[styles.actionBtn, item.status === 'blacklisted' ? styles.unblockBtn : styles.blockBtn]}
           onPress={() => handleToggleBlock(item)}
+          accessibilityLabel={`${item.status === 'blacklisted' ? 'Unblock' : 'Block'} ${item.plate_number}`}
+          accessibilityRole="button"
         >
           <Ionicons
             name={item.status === 'blacklisted' ? 'checkmark-circle' : 'ban'}
@@ -272,6 +280,8 @@ const VIPVehiclesScreen = () => {
             pathname: '/(app)/addVipVehicle',
             params: { id: item.id }
           })}
+          accessibilityLabel={`Edit ${item.plate_number}`}
+          accessibilityRole="button"
         >
           <Ionicons name="create" size={18} color={theme.colors.white} />
         </TouchableOpacity>
@@ -279,6 +289,8 @@ const VIPVehiclesScreen = () => {
         <TouchableOpacity
           style={[styles.actionBtn, styles.deleteBtn]}
           onPress={() => handleDelete(item)}
+          accessibilityLabel={`Delete ${item.plate_number}`}
+          accessibilityRole="button"
         >
           <Ionicons name="trash" size={18} color={theme.colors.white} />
         </TouchableOpacity>
@@ -309,12 +321,22 @@ const VIPVehiclesScreen = () => {
             onChangeText={setSearchQuery}
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
+            <TouchableOpacity
+              onPress={() => setSearchQuery('')}
+              accessibilityLabel="Clear search"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="close-circle" size={20} color={theme.colors.textSecondary} />
             </TouchableOpacity>
           )}
         </View>
-        <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/(app)/addVipVehicle')}>
+        <TouchableOpacity
+          style={styles.addBtn}
+          onPress={() => router.push('/(app)/addVipVehicle')}
+          accessibilityLabel="Add VIP Vehicle"
+          accessibilityRole="button"
+        >
           <Ionicons name="add" size={24} color={theme.colors.white} />
         </TouchableOpacity>
       </View>

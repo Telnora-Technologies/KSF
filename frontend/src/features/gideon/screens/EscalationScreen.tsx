@@ -51,9 +51,11 @@ const FilterTab = ({
   onPress: () => void;
   styles: Styles;
 }) => (
-  <TouchableOpacity 
-    style={[styles.filterTab, isActive && styles.filterTabActive]} 
+  <TouchableOpacity
+    style={[styles.filterTab, isActive && styles.filterTabActive]}
     onPress={onPress}
+    accessibilityLabel={title}
+    accessibilityRole="button"
   >
     <Text style={[styles.filterTabText, isActive && styles.filterTabTextActive]}>
       {title}
@@ -139,7 +141,7 @@ const EscalationCard = ({
 
     <View style={styles.escalationActions}>
         {escalation.actions.map((action, index) => (
-            <TouchableOpacity 
+            <TouchableOpacity
                 key={index}
                 style={action.style === 'primary' ? styles.actionButtonPrimary : styles.actionButtonSecondary}
                 onPress={() => {
@@ -149,6 +151,8 @@ const EscalationCard = ({
                         onReassign(escalation.id);
                     }
                 }}
+                accessibilityLabel={`${action.text} for ${escalation.title}`}
+                accessibilityRole="button"
             >
                 <Text style={action.style === 'primary' ? styles.actionButtonTextPrimary : styles.actionButtonTextSecondary}>
                     {action.text}
@@ -277,7 +281,13 @@ const GideonEscalationScreen = () => {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => router.back()}
+              accessibilityLabel="Go back"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
             </TouchableOpacity>
             <View>
@@ -285,7 +295,13 @@ const GideonEscalationScreen = () => {
               <Text style={styles.headerSubtitle}>Priority alerts & requests</Text>
             </View>
           </View>
-          <TouchableOpacity style={styles.headerIconButton} onPress={() => router.push('/(app)/notifications')}>
+          <TouchableOpacity
+            style={styles.headerIconButton}
+            onPress={() => router.push('/(app)/notifications')}
+            accessibilityLabel="Notifications"
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
             <Ionicons name="notifications" size={20} color="#FFFFFF" />
             <View style={styles.notificationDot} />
           </TouchableOpacity>
@@ -343,7 +359,12 @@ const GideonEscalationScreen = () => {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Reassign Incident</Text>
-              <TouchableOpacity onPress={() => setReassignModalVisible(false)}>
+              <TouchableOpacity
+                onPress={() => setReassignModalVisible(false)}
+                accessibilityLabel="Close"
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              >
                 <Ionicons name="close" size={24} color="#2C3E50" />
               </TouchableOpacity>
             </View>
@@ -356,6 +377,8 @@ const GideonEscalationScreen = () => {
                   style={styles.unitItem}
                   onPress={() => handleReassignToRole(role, label)}
                   disabled={isReassigning}
+                  accessibilityLabel={`Reassign to ${label}`}
+                  accessibilityRole="button"
                 >
                   <View style={styles.unitIcon}>
                     <Ionicons name="people" size={20} color="#4285F4" />

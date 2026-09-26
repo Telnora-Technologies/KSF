@@ -75,7 +75,13 @@ const AssignmentCard = ({
         <Text style={s.assignUserName}>{userName}</Text>
         <Text style={s.assignOpName} numberOfLines={1}>↳ {assignment.operation?.name || 'Unknown operation'}</Text>
       </View>
-      <TouchableOpacity onPress={() => onRemove(assignment)} style={s.removeBtn}>
+      <TouchableOpacity
+        onPress={() => onRemove(assignment)}
+        style={s.removeBtn}
+        accessibilityLabel={`Remove ${role.fullName} assignment for ${userName}`}
+        accessibilityRole="button"
+        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      >
         <Ionicons name="close-circle" size={20} color={theme.colors.error} />
       </TouchableOpacity>
     </View>
@@ -172,7 +178,13 @@ export default function SpecialRolesScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
@@ -183,6 +195,8 @@ export default function SpecialRolesScreen() {
           style={styles.addBtn}
           onPress={() => { setShowAssignModal(true); setStep(1); }}
           activeOpacity={0.8}
+          accessibilityLabel="Assign special role"
+          accessibilityRole="button"
         >
           <Ionicons name="add" size={20} color="#fff" />
           <Text style={styles.addBtnText}>Assign</Text>
@@ -240,7 +254,12 @@ export default function SpecialRolesScreen() {
         <SafeAreaView style={styles.modalSafe}>
           {/* Modal header */}
           <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={() => { setShowAssignModal(false); resetModal(); }}>
+            <TouchableOpacity
+              onPress={() => { setShowAssignModal(false); resetModal(); }}
+              accessibilityLabel="Close assignment dialog"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="close" size={22} color={theme.colors.text} />
             </TouchableOpacity>
             <Text style={styles.modalTitle}>
@@ -266,6 +285,8 @@ export default function SpecialRolesScreen() {
                   style={[styles.roleRow, selRole === role.id && styles.roleRowSelected]}
                   onPress={() => { setSelRole(role.id); setStep(2); }}
                   activeOpacity={0.8}
+                  accessibilityLabel={`Select role ${role.fullName}`}
+                  accessibilityRole="button"
                 >
                   <View style={[styles.roleRowIcon, { backgroundColor: `${role.color}20` }]}>
                     <Ionicons name={role.icon} size={20} color={role.color} />
@@ -301,6 +322,8 @@ export default function SpecialRolesScreen() {
                     style={[styles.roleRow, selUser?.id === item.id && styles.roleRowSelected]}
                     onPress={() => { setSelUser(item); setStep(3); }}
                     activeOpacity={0.8}
+                    accessibilityLabel={`Select personnel ${item.name}`}
+                    accessibilityRole="button"
                   >
                     <View style={[styles.roleRowIcon, { backgroundColor: `${theme.colors.primary}15` }]}>
                       <Ionicons name="person" size={18} color={theme.colors.primary} />
@@ -339,6 +362,8 @@ export default function SpecialRolesScreen() {
                     style={[styles.roleRow, selOp?.id === item.id && styles.roleRowSelected]}
                     onPress={() => setSelOp(item)}
                     activeOpacity={0.8}
+                    accessibilityLabel={`Select operation ${item.title}`}
+                    accessibilityRole="button"
                   >
                     <View style={[styles.roleRowIcon, { backgroundColor: `${theme.colors.success}15` }]}>
                       <Ionicons name="layers" size={18} color={theme.colors.success} />
@@ -355,7 +380,14 @@ export default function SpecialRolesScreen() {
               />
               {selOp && (
                 <View style={styles.confirmFooter}>
-                  <TouchableOpacity style={[styles.confirmBtn, isCreating && { opacity: 0.6 }]} onPress={handleConfirmAssign} activeOpacity={0.85} disabled={isCreating}>
+                  <TouchableOpacity
+                    style={[styles.confirmBtn, isCreating && { opacity: 0.6 }]}
+                    onPress={handleConfirmAssign}
+                    activeOpacity={0.85}
+                    disabled={isCreating}
+                    accessibilityLabel="Confirm assignment"
+                    accessibilityRole="button"
+                  >
                     {isCreating ? (
                       <ActivityIndicator size="small" color="#fff" />
                     ) : (
