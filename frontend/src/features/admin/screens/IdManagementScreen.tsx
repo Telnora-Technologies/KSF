@@ -25,6 +25,9 @@ import type { WorkforceIdSlot } from '../../../types';
 
 type Styles = ReturnType<typeof createStyles>;
 
+// Fixed-contrast badge colors (dark text on a light chip), same established
+// pattern as the shared StatusBadge component - deliberately identical in
+// light and dark mode rather than theme-driven, so left as literals.
 const STATUS_COLORS: Record<string, { color: string; bg: string }> = {
     ACTIVE: { color: '#065F46', bg: '#D1FAE5' },
     AVAILABLE: { color: '#1E40AF', bg: '#DBEAFE' },
@@ -79,6 +82,9 @@ const SlotRow = ({ slot, styles, onRevoke, onHistory }: { slot: WorkforceIdSlot;
                   accessibilityRole="button"
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
+                    {/* Matches the STATUS_COLORS.REVOKED red above - SlotRow has
+                        no theme in scope (only `styles` is threaded through),
+                        and this is part of the same fixed-contrast badge family. */}
                     <Ionicons name="close-circle-outline" size={20} color="#B91C1C" />
                 </TouchableOpacity>
             )}
@@ -130,7 +136,7 @@ const IdManagementScreen = () => {
                             accessibilityLabel={org.name || org.code}
                             accessibilityRole="button"
                         >
-                            <Text style={[styles.orgTabText, activeOrgId === org.id && { color: '#FFFFFF' }]}>{org.code}</Text>
+                            <Text style={[styles.orgTabText, activeOrgId === org.id && { color: theme.colors.white }]}>{org.code}</Text>
                         </TouchableOpacity>
                     ))}
                 </View>
@@ -190,7 +196,7 @@ const IdManagementScreen = () => {
                               accessibilityLabel={`Revoke ${revokeTarget?.label}`}
                               accessibilityRole="button"
                             >
-                                <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Revoke</Text>
+                                <Text style={{ color: theme.colors.white, fontWeight: '700' }}>Revoke</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -209,6 +215,8 @@ const IdManagementScreen = () => {
                                     {h.revoked_at ? (
                                         <Text style={styles.historySub}>Revoked {new Date(h.revoked_at).toLocaleString()} — {h.revocation_reason}</Text>
                                     ) : (
+                                        // Same fixed ACTIVE green as STATUS_COLORS above, kept
+                                        // literal for consistency with that established badge family.
                                         <Text style={[styles.historySub, { color: '#065F46', fontWeight: '700' }]}>Current holder</Text>
                                     )}
                                 </View>
@@ -256,7 +264,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     modalTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.text, marginBottom: 8 },
     modalInput: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, padding: 12, minHeight: 60, color: theme.colors.text, textAlignVertical: 'top', marginTop: 8 },
     modalCancelBtn: { flex: 1, padding: 14, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border },
-    modalRevokeBtn: { flex: 1, padding: 14, borderRadius: 10, alignItems: 'center', backgroundColor: '#B91C1C' },
+    modalRevokeBtn: { flex: 1, padding: 14, borderRadius: 10, alignItems: 'center', backgroundColor: theme.colors.error },
     historyRow: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
     historyMain: { fontWeight: '700', color: theme.colors.text },
     historySub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },

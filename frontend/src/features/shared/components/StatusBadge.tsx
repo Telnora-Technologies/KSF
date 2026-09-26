@@ -20,6 +20,9 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   const getColors = () => {
     if (color && backgroundColor) return { text: color, bg: backgroundColor };
     
+    // success/warning/error/info below are a deliberate fixed-contrast
+    // pairing (dark text on a light chip) that stays identical in light and
+    // dark mode for legibility - an established pattern, not a theme gap.
     switch (type) {
       case 'success':
         return { text: '#166534', bg: '#DCFCE7' };
@@ -30,7 +33,11 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
       case 'info':
         return { text: '#1E40AF', bg: '#DBEAFE' };
       default:
-        return { text: theme.colors.textSecondary, bg: theme.isDark ? '#2A2D34' : '#F3F4F6' };
+        // '#F3F4F6' (light mode) isn't a theme token - it's a softer neutral
+        // than theme.colors.card (white in light mode) so the "neutral" badge
+        // still reads as a subtle chip rather than blending into cards; left
+        // as a literal. The dark-mode side is exactly theme.colors.card.
+        return { text: theme.colors.textSecondary, bg: theme.isDark ? theme.colors.card : '#F3F4F6' };
     }
   };
 

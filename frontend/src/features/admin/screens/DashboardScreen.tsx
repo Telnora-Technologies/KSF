@@ -47,17 +47,17 @@ const AdminDashboardScreen = () => {
       />
 
       <View style={styles.statsContainer}>
-          <StatCard count={totalUsers} label="Total Users" color="#10B981" />
-          <StatCard count={stats?.audits_last_7_days || 0} label="Recent Activity" color="#EF4444" />
+          <StatCard count={totalUsers} label="Total Users" color={theme.colors.success} />
+          <StatCard count={stats?.audits_last_7_days || 0} label="Recent Activity" color={theme.colors.error} />
       </View>
 
 
       <DashboardSection title="Hierarchy Management">
         <ActionGrid items={[
-          { icon: "person-add", iconColor: "#3B82F6", title: "Users", subtitle: "Accounts", href: "/(app)/users" },
-          { icon: "card", iconColor: "#EC4899", title: "VIP Registry", subtitle: "Members & Access", href: "/(app)/badgePass" },
-          { icon: "star", iconColor: "#EC4899", title: "Add VIP", subtitle: "New VIP Entry", href: "/(app)/addVip" },
-          { icon: "ribbon", iconColor: "#8B5CF6", title: "Roles", subtitle: "Permissions", href: "/(app)/roleAssignment" },
+          { icon: "person-add", iconColor: theme.colors.info, title: "Users", subtitle: "Accounts", href: "/(app)/users" },
+          { icon: "card", iconColor: "#EC4899", title: "VIP Registry", subtitle: "Members & Access", href: "/(app)/badgePass" }, // decorative accent color, no semantic theme mapping
+          { icon: "star", iconColor: "#EC4899", title: "Add VIP", subtitle: "New VIP Entry", href: "/(app)/addVip" }, // decorative accent color, no semantic theme mapping
+          { icon: "ribbon", iconColor: "#8B5CF6", title: "Roles", subtitle: "Permissions", href: "/(app)/roleAssignment" }, // decorative accent color, distinct from any theme token
         ]} />
       </DashboardSection>
 
@@ -67,13 +67,13 @@ const AdminDashboardScreen = () => {
           // browse existing operations from the dashboard at all - now points
           // at the real operations list/hub (same screen already reachable
           // via the drawer), which has its own "New Operation" button.
-          { icon: "flag", iconColor: "#EF4444", title: "Manage Ops", subtitle: "View & Schedule", href: "/(app)/operations" },
-          { icon: "diamond", iconColor: "#F59E0B", title: "Gideon", subtitle: "Commanders", href: "/(app)/assignGideon" },
-          { icon: "navigate", iconColor: "#3B82F6", title: "GPS Live", subtitle: "Tracking", href: "/(app)/tracking" },
-          { icon: "business", iconColor: "#F59E0B", title: "Regional", subtitle: "Structure", href: "/(app)/manageStructure" },
-          { icon: "id-card", iconColor: "#8A4A2F", title: "ID Management", subtitle: "Workforce IDs", href: "/(app)/idManagement" },
-          { icon: "rocket", iconColor: "#6366F1", title: "Setup Wizard", subtitle: "First-time Onboarding", href: "/(app)/onboardingWizard" },
-          { icon: "calendar", iconColor: "#10B981", title: "Shift Schedule", subtitle: "Create & manage shifts", href: "/(app)/shiftScheduler" },
+          { icon: "flag", iconColor: theme.colors.error, title: "Manage Ops", subtitle: "View & Schedule", href: "/(app)/operations" },
+          { icon: "diamond", iconColor: theme.colors.warning, title: "Gideon", subtitle: "Commanders", href: "/(app)/assignGideon" },
+          { icon: "navigate", iconColor: theme.colors.info, title: "GPS Live", subtitle: "Tracking", href: "/(app)/tracking" },
+          { icon: "business", iconColor: theme.colors.warning, title: "Regional", subtitle: "Structure", href: "/(app)/manageStructure" },
+          { icon: "id-card", iconColor: "#8A4A2F", title: "ID Management", subtitle: "Workforce IDs", href: "/(app)/idManagement" }, // decorative accent (brown), no semantic theme mapping
+          { icon: "rocket", iconColor: "#6366F1", title: "Setup Wizard", subtitle: "First-time Onboarding", href: "/(app)/onboardingWizard" }, // decorative accent (indigo), no semantic theme mapping
+          { icon: "calendar", iconColor: theme.colors.success, title: "Shift Schedule", subtitle: "Create & manage shifts", href: "/(app)/shiftScheduler" },
         ]} />
       </DashboardSection>
 
@@ -86,21 +86,21 @@ const AdminDashboardScreen = () => {
       <DashboardSection title="Monitoring & Access">
         <ActionRow
           icon="map"
-          iconColor="#8B5CF6"
+          iconColor="#8B5CF6" // decorative accent, no semantic theme mapping
           title="Central Map"
           subtitle="Live operations map"
           href="/(app)/centralMap"
         />
         <ActionRow
           icon="car"
-          iconColor="#0EA5E9"
+          iconColor="#0EA5E9" // decorative accent (sky blue), kept distinct from theme.colors.info
           title="Vehicles"
           subtitle="Access & entry logs"
           href="/(app)/vehicles"
         />
         <ActionRow
           icon="bar-chart"
-          iconColor="#F59E0B"
+          iconColor={theme.colors.warning}
           title="Analytics"
           subtitle="Reports & metrics"
           href="/(app)/analytics"
@@ -108,23 +108,23 @@ const AdminDashboardScreen = () => {
       </DashboardSection>
 
       <DashboardSection title="Communication & Safety">
-        <ActionRow 
-          icon="chatbubbles" 
-          iconColor="#10B981" 
-          title="Broadcast Hub" 
-          subtitle="Global announcements & alerts" 
-          href="/(app)/broadcast" 
+        <ActionRow
+          icon="chatbubbles"
+          iconColor={theme.colors.success}
+          title="Broadcast Hub"
+          subtitle="Global announcements & alerts"
+          href="/(app)/broadcast"
         />
         <ActionRow
           icon="warning"
-          iconColor="#EF4444"
+          iconColor={theme.colors.error}
           title="Emergency Push"
           subtitle="Instant system-wide emergency alert"
           href="/(app)/emergencyPush"
         />
         <ActionRow
           icon="notifications"
-          iconColor="#F59E0B"
+          iconColor={theme.colors.warning}
           title="Alerts"
           subtitle="System alerts & notices"
           href="/(app)/alerts"
@@ -133,12 +133,12 @@ const AdminDashboardScreen = () => {
 
       <DashboardSection title="Audit & Compliance">
         <ActionGrid items={[
-          { icon: "server", iconColor: "#64748B", title: "System Logs", subtitle: "Audit Trail", href: "/(app)/auditLogs" },
-          { icon: "school", iconColor: "#A855F7", title: "Training", subtitle: "SOPs/Docs", href: "/(app)/trainingCenter" },
-          { icon: "time", iconColor: "#EF4444", title: "Incident History", subtitle: "Past Incidents", href: "/(app)/incidentHistory" },
-          { icon: "document-text", iconColor: "#A855F7", title: "SOPs", subtitle: "Procedures", href: "/(app)/sops" },
-          { icon: "search", iconColor: "#64748B", title: "Lost & Found", subtitle: "Item Registry", href: "/(app)/lost_and_found" },
-          { icon: "bar-chart", iconColor: "#10B981", title: "Daily Summary", subtitle: "Roster & Attendance", href: "/(app)/dailySummary" },
+          { icon: "server", iconColor: "#64748B", title: "System Logs", subtitle: "Audit Trail", href: "/(app)/auditLogs" }, // decorative accent (slate), no semantic theme mapping
+          { icon: "school", iconColor: "#A855F7", title: "Training", subtitle: "SOPs/Docs", href: "/(app)/trainingCenter" }, // decorative accent (purple), no semantic theme mapping
+          { icon: "time", iconColor: theme.colors.error, title: "Incident History", subtitle: "Past Incidents", href: "/(app)/incidentHistory" },
+          { icon: "document-text", iconColor: "#A855F7", title: "SOPs", subtitle: "Procedures", href: "/(app)/sops" }, // decorative accent (purple), no semantic theme mapping
+          { icon: "search", iconColor: "#64748B", title: "Lost & Found", subtitle: "Item Registry", href: "/(app)/lost_and_found" }, // decorative accent (slate), no semantic theme mapping
+          { icon: "bar-chart", iconColor: theme.colors.success, title: "Daily Summary", subtitle: "Roster & Attendance", href: "/(app)/dailySummary" },
         ]} />
       </DashboardSection>
 

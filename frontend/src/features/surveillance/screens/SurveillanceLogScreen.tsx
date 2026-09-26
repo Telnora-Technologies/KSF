@@ -43,8 +43,8 @@ const SurveillanceLogScreen = () => {
             />
 
             <View style={styles.statsContainer}>
-                <StatCard count={incidents.length} label="My Reports" color="#3B82F6" />
-                <StatCard count={criticalIncidents} label="Critical" color="#EF4444" />
+                <StatCard count={incidents.length} label="My Reports" color={theme.colors.info} />
+                <StatCard count={criticalIncidents} label="Critical" color={theme.colors.error} />
             </View>
 
             {/* ShiftCheckInCard is the real source of duty status now — a
@@ -54,11 +54,11 @@ const SurveillanceLogScreen = () => {
 
             <DashboardSection title="Report & Escalate">
                 <ActionGrid items={[
-                    { icon: "add-circle", iconColor: "#3B82F6", title: "Report", subtitle: "Log Incident", href: "/(app)/reports" },
-                    { icon: "alert-circle", iconColor: "#EF4444", title: "Alert QRF", subtitle: "Escalate Now", href: "/(app)/emergencyPush" },
-                    { icon: "time", iconColor: "#8B5CF6", title: "My Reports", subtitle: "Track Status", href: "/(app)/incidentHistory" },
-                    { icon: "notifications", iconColor: "#F59E0B", title: "Broadcasts", subtitle: "Updates", href: "/(app)/notifications" },
-                    { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+                    { icon: "add-circle", iconColor: theme.colors.info, title: "Report", subtitle: "Log Incident", href: "/(app)/reports" },
+                    { icon: "alert-circle", iconColor: theme.colors.error, title: "Alert QRF", subtitle: "Escalate Now", href: "/(app)/emergencyPush" },
+                    { icon: "time", iconColor: "#8B5CF6", title: "My Reports", subtitle: "Track Status", href: "/(app)/incidentHistory" }, // decorative accent, no semantic theme mapping
+                    { icon: "notifications", iconColor: theme.colors.warning, title: "Broadcasts", subtitle: "Updates", href: "/(app)/notifications" },
+                    { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
                 ]} />
             </DashboardSection>
 
@@ -67,10 +67,10 @@ const SurveillanceLogScreen = () => {
             <DashboardSection title="Recent Observations">
                 {isLoading ? <ActivityIndicator color={theme.colors.primary} /> : 
                  incidents.slice(0, 5).map((incident: any, index: number) => (
-                    <ActionRow 
+                    <ActionRow
                         key={index}
                         icon={incident.severity === 'critical' ? "alert-circle" : "checkmark-circle"}
-                        iconColor={incident.severity === 'critical' ? "#EF4444" : "#10B981"}
+                        iconColor={incident.severity === 'critical' ? theme.colors.error : theme.colors.success}
                         title={incident.type || 'Field Observation'}
                         subtitle={`${new Date(incident.created_at).toLocaleTimeString()} • ${incident.description}`}
                         href="/(app)/incidentHistory"
@@ -93,6 +93,9 @@ const SurveillanceLogScreen = () => {
 
 const createStyles = (theme: any) => StyleSheet.create({
   statsContainer: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginTop: -24, marginBottom: 16 },
+  // 'rgba(255,255,255,0.05)' is a deliberate translucent white highlight for
+  // dark mode only (not a solid color a token could represent); '#F3F4F6' in
+  // light mode is a softer neutral than theme.colors.card - both left literal.
   historyBtn: { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6', padding: 18, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border },
   historyBtnText: { color: theme.colors.primary, fontWeight: '800', fontSize: 14, letterSpacing: 1 },
   emptyText: { textAlign: 'center', color: theme.colors.textSecondary, padding: 20 },

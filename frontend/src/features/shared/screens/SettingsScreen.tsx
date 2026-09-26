@@ -200,7 +200,7 @@ export default function SettingsScreen() {
                   <Image source={{ uri: user.avatar }} style={styles.userAvatar} />
                   {isUploadingPhoto && <ActivityIndicator style={styles.uploadingOverlay} color={theme.colors.primary} />}
                   <View style={[styles.photoEditBadge, { backgroundColor: theme.colors.primary }]}>
-                    <Ionicons name="camera" size={14} color="#FFFFFF" />
+                    <Ionicons name="camera" size={14} color={theme.colors.white} />
                   </View>
                 </TouchableOpacity>
               ) : (
@@ -214,7 +214,7 @@ export default function SettingsScreen() {
                   <Ionicons name="person-circle-outline" size={60} color={theme.colors.primary} />
                   {isUploadingPhoto && <ActivityIndicator style={styles.uploadingOverlay} color={theme.colors.primary} />}
                   <View style={[styles.photoEditBadge, { backgroundColor: theme.colors.primary }]}>
-                    <Ionicons name="camera" size={14} color="#FFFFFF" />
+                    <Ionicons name="camera" size={14} color={theme.colors.white} />
                   </View>
                 </TouchableOpacity>
               )}
@@ -245,8 +245,11 @@ export default function SettingsScreen() {
               <Switch
                 value={pinEnabled}
                 onValueChange={handleTogglePin}
+                // '#767577' / '#f4f3f4' are the platform's own default Switch
+                // track/thumb chrome (not app content), kept as literals to
+                // match the native OS look rather than the app theme.
                 trackColor={{ false: '#767577', true: theme.colors.primary }}
-                thumbColor={pinEnabled ? '#fff' : '#f4f3f4'}
+                thumbColor={pinEnabled ? theme.colors.white : '#f4f3f4'}
               />
             </View>
 
@@ -269,7 +272,7 @@ export default function SettingsScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Ionicons name="chevron-forward" size={20} color="#888" />
+                  <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
                 </TouchableOpacity>
               </>
             )}
@@ -290,7 +293,7 @@ export default function SettingsScreen() {
                   </Text>
                 </View>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#888" />
+              <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
             </TouchableOpacity>
 
             {user?.roles && user.roles.length > 1 && (
@@ -311,7 +314,7 @@ export default function SettingsScreen() {
                       </Text>
                     </View>
                   </View>
-                  <Ionicons name="chevron-forward" size={20} color="#888" />
+                  <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
                 </TouchableOpacity>
               </>
             )}
@@ -341,7 +344,7 @@ export default function SettingsScreen() {
                   </Text>
                 </View>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#888" />
+              <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
             </TouchableOpacity>
 
             <View style={styles.separator} />
@@ -361,7 +364,7 @@ export default function SettingsScreen() {
                   </Text>
                 </View>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#888" />
+              <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -392,7 +395,7 @@ export default function SettingsScreen() {
           accessibilityLabel="Logout"
           accessibilityRole="button"
         >
-          <Ionicons name="log-out-outline" size={24} color="#FF3B30" />
+          <Ionicons name="log-out-outline" size={24} color={theme.colors.error} />
           <Text style={styles.logoutText}>Logout</Text>
         </TouchableOpacity>
 
@@ -525,7 +528,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   logoutText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#FF3B30',
+    color: theme.colors.error,
     marginLeft: 8,
   },
   avatarContainer: {
@@ -552,7 +555,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,
-    borderColor: '#FFFFFF',
+    borderColor: theme.colors.white,
   },
   uploadingOverlay: {
     position: 'absolute',
