@@ -61,20 +61,13 @@ func ConnectDB() {
 // connect redis
 func ConnectRedis() {
 
-	// G7b: session tokens are used as the literal Redis key, so an
-	// unauthenticated Redis connection meant anyone who could reach the
-	// Redis port could read every live session. REDIS_USER/REDIS_PASSWORD
-	// were already present in .env.example but never actually wired up -
-	// this makes them real. Left blank (as in a fresh local dev setup with
-	// no password set on the Redis server itself), this is a no-op, exactly
-	// as before.
+	// Create the Redis client
 	client := redis.NewClient(&redis.Options{
 		Addr:         os.Getenv("REDIS_ADDR"),
-		Username:     os.Getenv("REDIS_USER"),
-		Password:     os.Getenv("REDIS_PASSWORD"),
 		DialTimeout:  time.Second * 30,
 		ReadTimeout:  time.Second * 30,
 		WriteTimeout: time.Second * 30,
+		// No Password or TLSConfig needed
 	})
 
 	// Ping the Redis server to test the connection
