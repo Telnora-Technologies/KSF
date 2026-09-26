@@ -85,29 +85,30 @@ const CommandCenterScreen = () => {
       />
 
       <View style={styles.statsContainer}>
-        <StatCard count={teamStats.available} label="Ready" color="#10B981" />
-        <StatCard count={teamStats.onScene} label="In Field" color="#EF4444" />
-        <StatCard count={crowdControlIncidents.length} label="Reports" color="#3B82F6" />
+        <StatCard count={teamStats.available} label="Ready" color={theme.colors.success} />
+        <StatCard count={teamStats.onScene} label="In Field" color={theme.colors.error} />
+        <StatCard count={crowdControlIncidents.length} label="Reports" color={theme.colors.info} />
       </View>
 
       <ShiftCheckInCard />
 
       <DashboardSection title="Quick Actions">
         <ActionGrid items={[
-          { icon: "document-text", iconColor: "#3B82F6", title: "Reports", subtitle: "Incident filing", href: "/(app)/reports" },
+          { icon: "document-text", iconColor: theme.colors.info, title: "Reports", subtitle: "Incident filing", href: "/(app)/reports" },
+          // '#8B5CF6' (purple) has no matching theme token — decorative icon color, left as a literal
           { icon: "list", iconColor: "#8B5CF6", title: "Incident Log", subtitle: "Manage & resolve", href: "/(app)/logging" },
-          { icon: "map", iconColor: "#F59E0B", title: "Live Map", subtitle: "Unit locations", href: "/(app)/map" },
-          { icon: "notifications", iconColor: "#EF4444", title: "Alerts", subtitle: "Unit wide", href: "/(app)/alerts" },
-          { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
-          { icon: "warning", iconColor: "#EF4444", title: "Emergency Push", subtitle: "Instant emergency alert", href: "/(app)/emergencyPush" },
-          { icon: "chatbubbles", iconColor: "#10B981", title: "Broadcast", subtitle: "Force alert", href: "/(app)/broadcast" },
+          { icon: "map", iconColor: theme.colors.warning, title: "Live Map", subtitle: "Unit locations", href: "/(app)/map" },
+          { icon: "notifications", iconColor: theme.colors.error, title: "Alerts", subtitle: "Unit wide", href: "/(app)/alerts" },
+          { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+          { icon: "warning", iconColor: theme.colors.error, title: "Emergency Push", subtitle: "Instant emergency alert", href: "/(app)/emergencyPush" },
+          { icon: "chatbubbles", iconColor: theme.colors.success, title: "Broadcast", subtitle: "Force alert", href: "/(app)/broadcast" },
         ]} />
       </DashboardSection>
 
       <DashboardSection title="Radio Transmission">
         <View style={styles.micCard}>
             <TouchableOpacity style={styles.micButton} onPress={() => Alert.alert('Not Available Yet', 'Radio/voice transmission is not built yet.')}>
-                <Ionicons name="mic" size={40} color="#FFFFFF"/>
+                <Ionicons name="mic" size={40} color={theme.colors.white}/>
             </TouchableOpacity>
             <Text style={styles.micText}>Hold to Talk - Unit Channel</Text>
         </View>

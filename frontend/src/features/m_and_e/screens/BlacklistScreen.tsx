@@ -21,6 +21,10 @@ import { canManageBlacklist } from '../../../utils/rolePermissions';
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 
+// Fixed-contrast pastel badge colors (light background + matching saturated
+// text), defined at module scope with no access to the theme. Like the
+// Active/Inactive pill below, these are a deliberate always-light chip
+// pairing, not tied to app theme, so they are left as literals.
 const threatColors: Record<string, { bg: string; text: string }> = {
   High: { bg: '#FEE2E2', text: '#DC2626' },
   Critical: { bg: '#FEE2E2', text: '#DC2626' },
@@ -86,11 +90,11 @@ const BlacklistScreen = () => {
                     <Text style={styles.statLabel}>Total</Text>
                 </View>
                 <View style={styles.statCard}>
-                    <Text style={[styles.statCount, { color: '#EF4444' }]}>{highRiskCount}</Text>
+                    <Text style={[styles.statCount, { color: theme.colors.error }]}>{highRiskCount}</Text>
                     <Text style={styles.statLabel}>High Risk</Text>
                 </View>
                 <View style={styles.statCard}>
-                    <Text style={[styles.statCount, { color: '#10B981' }]}>LIVE</Text>
+                    <Text style={[styles.statCount, { color: theme.colors.success }]}>LIVE</Text>
                     <Text style={styles.statLabel}>Status</Text>
                 </View>
             </View>
@@ -160,6 +164,8 @@ const BlacklistScreen = () => {
                                                     {person.threat_level || 'Low'}
                                                 </Text>
                                             </View>
+                                            {/* '#DCFCE7'/'#16A34A' are a fixed-contrast "Active" pill pairing (same
+                                                reasoning as threatColors above) — left as literals, not theme tokens */}
                                             <View style={[styles.threatBadge, person.is_active === false ? { backgroundColor: theme.colors.background } : { backgroundColor: '#DCFCE7' }]}>
                                                 <Text style={[styles.threatText, { color: person.is_active === false ? theme.colors.textSecondary : '#16A34A' }]}>
                                                     {person.is_active === false ? 'Inactive' : 'Active'}
@@ -192,7 +198,7 @@ const BlacklistScreen = () => {
                                         style={styles.removeBtn}
                                         onPress={() => handleDelete(person.id, displayName)}
                                     >
-                                        <Ionicons name="trash-outline" size={18} color="#EF4444" />
+                                        <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
                                     </TouchableOpacity>
                                 </View>
                                 )}
@@ -305,6 +311,9 @@ const createStyles = (theme: any) => StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         gap: 12,
+        // '#111827' is a deliberate near-black CTA background for light mode
+        // specifically (distinct from theme.colors.black, which is a light
+        // surface color in light mode) — no matching token, left as a literal.
         backgroundColor: theme.isDark ? theme.colors.primary : '#111827',
         padding: 18,
         borderRadius: 16,

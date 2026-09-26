@@ -114,7 +114,7 @@ const TransportCreateProgramScreen = () => {
                   onValueChange={(value) => setSelectedOperationId(value)}
                   mode="dropdown"
                   dropdownIconColor={theme.colors.text}
-                  style={{ color: theme.colors.text, backgroundColor: theme.isDark ? '#2A2D32' : '#FFFFFF' }}
+                  style={{ color: theme.colors.text, backgroundColor: theme.isDark ? theme.colors.card : theme.colors.white }}
                   itemStyle={{ color: theme.colors.text }}
                 >
                   <Picker.Item label="-- Choose Operation --" value={null} color={theme.colors.text} />
@@ -133,7 +133,7 @@ const TransportCreateProgramScreen = () => {
               value={name}
               onChangeText={setName}
               placeholder="e.g., Sunday Service Pickup"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.colors.textSecondary}
             />
           </View>
 
@@ -144,7 +144,7 @@ const TransportCreateProgramScreen = () => {
               value={venueName}
               onChangeText={setVenueName}
               placeholder="e.g., Main Auditorium"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.colors.textSecondary}
             />
           </View>
 
@@ -155,7 +155,7 @@ const TransportCreateProgramScreen = () => {
               value={venueAddress}
               onChangeText={setVenueAddress}
               placeholder="Enter venue address"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.colors.textSecondary}
               multiline
               numberOfLines={3}
             />
@@ -168,7 +168,7 @@ const TransportCreateProgramScreen = () => {
               value={pickupWindow}
               onChangeText={setPickupWindow}
               placeholder="e.g., 06:30 - 08:30"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.colors.textSecondary}
             />
           </View>
 
@@ -179,7 +179,7 @@ const TransportCreateProgramScreen = () => {
               value={returnWindow}
               onChangeText={setReturnWindow}
               placeholder="e.g., 13:30 - 15:00"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.colors.textSecondary}
             />
           </View>
 
@@ -190,7 +190,7 @@ const TransportCreateProgramScreen = () => {
               value={programDate}
               onChangeText={setProgramDate}
               placeholder="e.g., 2026-04-12"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.colors.textSecondary}
             />
           </View>
 
@@ -201,7 +201,7 @@ const TransportCreateProgramScreen = () => {
               value={notes}
               onChangeText={setNotes}
               placeholder="Add any special coordination notes"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.colors.textSecondary}
               multiline
               numberOfLines={4}
             />
@@ -217,7 +217,7 @@ const TransportCreateProgramScreen = () => {
             onPress={handleCreateProgram}
             disabled={isLoading || creatableOperations.length === 0}
           >
-            {isLoading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.createButtonText}>Create Program</Text>}
+            {isLoading ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.createButtonText}>Create Program</Text>}
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -288,6 +288,9 @@ const createStyles = (theme: AppTheme) =>
       paddingVertical: 12,
       fontSize: 15,
       color: theme.colors.text,
+      // Deliberate subtle input-field shading distinct from theme.colors.card
+      // in both modes (a translucent overlay on dark, a near-white tint on
+      // light) — neither theme token reads right here, so left as literals.
       backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F9FAFB',
     },
     multilineInput: {
@@ -327,7 +330,7 @@ const createStyles = (theme: AppTheme) =>
     },
     createButton: {
       flex: 1,
-      backgroundColor: '#2563EB',
+      backgroundColor: theme.colors.primary,
       borderRadius: 8,
       paddingVertical: 14,
       alignItems: 'center',
@@ -337,7 +340,7 @@ const createStyles = (theme: AppTheme) =>
       opacity: 0.7,
     },
     createButtonText: {
-      color: '#FFFFFF',
+      color: theme.colors.white,
       fontWeight: '700',
       fontSize: 15,
     },

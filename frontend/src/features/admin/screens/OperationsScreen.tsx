@@ -271,17 +271,17 @@ const OperationsScreen = () => {
       />
 
       <View style={styles.statsContainer}>
-          <StatCard count={activeOperations.length} label="Live Ops" color="#10B981" />
-          <StatCard count={operations.length} label="Total Ops" color="#3B82F6" />
-          <StatCard count={incidents?.length || 0} label="Active Alerts" color="#EF4444" />
+          <StatCard count={activeOperations.length} label="Live Ops" color={theme.colors.success} />
+          <StatCard count={operations.length} label="Total Ops" color={theme.colors.info} />
+          <StatCard count={incidents?.length || 0} label="Active Alerts" color={theme.colors.error} />
       </View>
 
       <DashboardSection title="Core Command">
           <ActionGrid items={[
-              { icon: "add", iconColor: "#EF4444", title: "New Operation", subtitle: "Create & Setup", href: "/(app)/addOperation" },
-              { icon: "diamond", iconColor: "#F59E0B", title: "Assign Gideon", subtitle: "Appoint Leader", href: "/(app)/assignGideon" },
-              { icon: "navigate", iconColor: "#3B82F6", title: "Tracking", subtitle: "Live Positions", href: "/(app)/tracking" },
-              { icon: "shield", iconColor: "#10B981", title: "Security", subtitle: "Force Rules", href: "/(app)/rule_engine" },
+              { icon: "add", iconColor: theme.colors.error, title: "New Operation", subtitle: "Create & Setup", href: "/(app)/addOperation" },
+              { icon: "diamond", iconColor: theme.colors.warning, title: "Assign Gideon", subtitle: "Appoint Leader", href: "/(app)/assignGideon" },
+              { icon: "navigate", iconColor: theme.colors.info, title: "Tracking", subtitle: "Live Positions", href: "/(app)/tracking" },
+              { icon: "shield", iconColor: theme.colors.success, title: "Security", subtitle: "Force Rules", href: "/(app)/rule_engine" },
           ]} />
       </DashboardSection>
 
@@ -429,25 +429,28 @@ const OperationsScreen = () => {
       </DashboardSection>
 
       <DashboardSection title="Resource Management">
+          {/* #8B5CF6 (purple) has no matching theme token — decorative icon color, left as a literal */}
           <ActionRow icon="star" iconColor="#8B5CF6" title="Special Roles" subtitle="Roles for an operation" href="/(app)/specialRoles" />
-          <ActionRow icon="people" iconColor="#3B82F6" title="Roster" subtitle="Pick an operation, view its roster" href="/(app)/rosterPicker" />
+          <ActionRow icon="people" iconColor={theme.colors.info} title="Roster" subtitle="Pick an operation, view its roster" href="/(app)/rosterPicker" />
       </DashboardSection>
 
       <DashboardSection title="Operations Center">
-          <ActionRow icon="list" iconColor="#3B82F6" title="Operation Control" subtitle="Unified command list" href="/(app)/operationControl" />
-          <ActionRow icon="time" iconColor="#F59E0B" title="Operation History" subtitle="Past operations & summaries" href="/(app)/operationHistory" />
+          <ActionRow icon="list" iconColor={theme.colors.info} title="Operation Control" subtitle="Unified command list" href="/(app)/operationControl" />
+          <ActionRow icon="time" iconColor={theme.colors.warning} title="Operation History" subtitle="Past operations & summaries" href="/(app)/operationHistory" />
+          {/* #06B6D4 (cyan) has no matching theme token — decorative icon color, left as a literal */}
           <ActionRow icon="document-text" iconColor="#06B6D4" title="Reports" subtitle="Search & review operation reports" href="/(app)/reports" />
+          {/* #8B5CF6 (purple) has no matching theme token — decorative icon color, left as a literal */}
           <ActionRow icon="scan" iconColor="#8B5CF6" title="Verification Logs" subtitle="Blacklist scan history" href="/(app)/verificationLogs" />
       </DashboardSection>
 
       <DashboardSection title="Safety & Systems">
-          <ActionRow icon="megaphone" iconColor="#EF4444" title="Emergency Push" subtitle="Instant force-wide alert" href="/(app)/emergencyPush" />
+          <ActionRow icon="megaphone" iconColor={theme.colors.error} title="Emergency Push" subtitle="Instant force-wide alert" href="/(app)/emergencyPush" />
       </DashboardSection>
 
       <DashboardSection title="Data Export">
-          <ActionRow icon="download" iconColor="#3B82F6" title="Export Operations" subtitle="CSV of operation data" href="/(app)/exportData" />
-          <ActionRow icon="download" iconColor="#10B981" title="Export Personnel" subtitle="CSV of user roster" href="/(app)/exportPersonnel" />
-          <ActionRow icon="download" iconColor="#EF4444" title="Export Incidents" subtitle="CSV of incident reports" href="/(app)/exportIncidents" />
+          <ActionRow icon="download" iconColor={theme.colors.info} title="Export Operations" subtitle="CSV of operation data" href="/(app)/exportData" />
+          <ActionRow icon="download" iconColor={theme.colors.success} title="Export Personnel" subtitle="CSV of user roster" href="/(app)/exportPersonnel" />
+          <ActionRow icon="download" iconColor={theme.colors.error} title="Export Incidents" subtitle="CSV of incident reports" href="/(app)/exportIncidents" />
       </DashboardSection>
 
       <Modal visible={showViewModal} animationType="slide" onRequestClose={() => setShowViewModal(false)}>
@@ -574,7 +577,7 @@ const OperationsScreen = () => {
               accessibilityLabel="Save changes"
               accessibilityRole="button"
             >
-              {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveBtnText}>SAVE CHANGES</Text>}
+              {saving ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.saveBtnText}>SAVE CHANGES</Text>}
             </TouchableOpacity>
           </View>
         </View>
@@ -674,8 +677,8 @@ const createStyles = (theme: any) => StyleSheet.create({
   opActions: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
   actionBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border },
   actionText: { fontSize: 12, fontWeight: '700', color: theme.colors.text },
-  deleteActionBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: '#EF4444' },
-  deleteActionText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
+  deleteActionBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: theme.colors.error },
+  deleteActionText: { fontSize: 12, fontWeight: '700', color: theme.colors.white },
   emptyText: { textAlign: 'center', color: theme.colors.textSecondary, padding: 20 },
   pageRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 },
   pageBtn: { padding: 8 },
@@ -691,7 +694,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
   pickerWrap: { backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, marginTop: 8 },
   saveBtn: { marginTop: 20, backgroundColor: theme.colors.primary, padding: 16, borderRadius: 14, alignItems: 'center' },
-  saveBtnText: { color: '#FFFFFF', fontWeight: '800', letterSpacing: 0.6 },
+  saveBtnText: { color: theme.colors.white, fontWeight: '800', letterSpacing: 0.6 },
 });
 
 

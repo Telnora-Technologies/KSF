@@ -77,7 +77,7 @@ const EmergencyPushScreen = () => {
       <View style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+            <Ionicons name="chevron-back" size={24} color={theme.colors.white} />
           </TouchableOpacity>
           <View>
             <Text style={styles.headerTitle}>Emergency Push</Text>
@@ -87,7 +87,7 @@ const EmergencyPushScreen = () => {
 
         <View style={styles.content}>
           <View style={styles.warningCard}>
-            <Ionicons name="warning" size={32} color="#EF4444" />
+            <Ionicons name="warning" size={32} color={theme.colors.error} />
             <Text style={styles.warningText}>
               This will send an emergency alert to {reach} instantly.
             </Text>
@@ -123,10 +123,10 @@ const EmergencyPushScreen = () => {
             disabled={isSending}
           >
             {isSending ? (
-              <ActivityIndicator color="#FFFFFF" size="large" />
+              <ActivityIndicator color={theme.colors.white} size="large" />
             ) : (
               <>
-                <Ionicons name="warning" size={28} color="#FFFFFF" />
+                <Ionicons name="warning" size={28} color={theme.colors.white} />
                 <Text style={styles.emergencyButtonText}>SEND EMERGENCY ALERT</Text>
               </>
             )}
@@ -147,6 +147,10 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     backgroundColor: theme.colors.background,
   },
   header: {
+    // '#DC2626' is this screen's deliberate "emergency red" branding — used
+    // consistently for the header and the send button below regardless of
+    // app theme, matching the same danger-red pattern established elsewhere
+    // in the app (e.g. BlacklistScreen's threat badges) — left as a literal.
     backgroundColor: '#DC2626',
     flexDirection: 'row',
     alignItems: 'center',
@@ -165,7 +169,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
   headerSubtitle: {
     fontSize: 14,
@@ -177,6 +181,9 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     padding: 20,
   },
   warningCard: {
+    // '#FEF2F2'/'#FECACA'/'#991B1B' (below) are a fixed pastel danger-badge
+    // pairing, the same established pattern as BlacklistScreen's threat
+    // badges — deliberately not tied to app theme, left as literals.
     backgroundColor: '#FEF2F2',
     borderWidth: 1,
     borderColor: '#FECACA',
@@ -242,7 +249,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   emergencyButtonText: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#FFFFFF',
+    color: theme.colors.white,
     marginLeft: 12,
   },
 });
