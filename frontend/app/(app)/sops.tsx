@@ -18,13 +18,6 @@ import { useAppTheme } from '../../src/theme/useAppTheme';
 import { ScreenContainer } from '../../src/features/shared/components/ScreenContainer';
 import { AppHeader } from '../../src/features/shared/components/AppHeader';
 import { DashboardSection } from '../../src/features/shared/components/DashboardSection';
-import { StatCard } from '../../src/features/shared/components/StatCard';
-
-const SOPList = [
-    { id: 1, title: 'Emergency Protocols', desc: 'General security guidelines', sections: 12 },
-    { id: 2, title: 'Incident Reporting', desc: 'Documentation standards', sections: 6 },
-    { id: 3, title: 'Access Control', desc: 'Entry management', sections: 10 },
-];
 
 const SOPsScreen = () => {
     const theme = useAppTheme();
@@ -35,18 +28,11 @@ const SOPsScreen = () => {
     const [searchText, setSearchText] = useState('');
     const [activeTab, setActiveTab] = useState<'sops' | 'training'>('sops');
 
-    const filteredSOPs = SOPList.filter(s => s.title.toLowerCase().includes(searchText.toLowerCase()));
     const filteredTrainings = (trainings || []).filter(t => t.title.toLowerCase().includes(searchText.toLowerCase()));
 
     return (
         <ScreenContainer edges={['top']}>
             <AppHeader title="Training Center" subtitle="Standard Procedures" icon="school" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
-
-            <View style={styles.statsRow}>
-                <StatCard count={SOPList.length} label="SOPs Available" color="#3B82F6" />
-                <StatCard count="85%" label="Comp Score" color="#10B981" />
-                <StatCard count="4" label="Certifications" color="#F59E0B" />
-            </View>
 
             <View style={styles.tabBar}>
                 {['sops', 'training'].map(t => (
@@ -57,36 +43,34 @@ const SOPsScreen = () => {
             </View>
 
             <DashboardSection title={activeTab === 'sops' ? 'SOP Registry' : 'Training Materials'}>
-                <View style={styles.searchBar}>
-                    <Ionicons name="search" size={20} color="#9CA3AF" />
-                    <TextInput
-                        placeholder={activeTab === 'sops' ? 'Search procedures...' : 'Search training materials...'}
-                        style={styles.searchInput}
-                        value={searchText}
-                        onChangeText={setSearchText}
-                        placeholderTextColor="#9CA3AF"
-                    />
-                </View>
-
                 {activeTab === 'sops' ? (
-                    filteredSOPs.map(sop => (
-                        <TouchableOpacity
-                            key={sop.id}
-                            style={styles.sopCard}
-                            onPress={() => Alert.alert(sop.title, `${sop.desc}\n\nFull procedure text isn't available in-app yet — ${sop.sections} modules referenced. Contact your team lead for the full document.`)}
-                        >
-                            <View style={styles.sopInfo}>
-                                <Text style={styles.sopTitle}>{sop.title}</Text>
-                                <Text style={styles.sopDesc}>{sop.desc}</Text>
-                                <View style={styles.sopMeta}>
-                                    <Ionicons name="document-text" size={14} color={theme.colors.primary} />
-                                    <Text style={styles.sopMetaText}>{sop.sections} modules</Text>
-                                </View>
-                            </View>
-                            <Ionicons name="chevron-forward" size={20} color="#D1D5DB" />
-                        </TouchableOpacity>
-                    ))
-                ) : loadingTrainings ? (
+                    // C10b: this tab used to show 3 hardcoded fake procedures and a
+                    // fake "85% Compliance Score" - owner decided to hold off on
+                    // building a real SOP-documents-plus-compliance feature (a real
+                    // decision on what "compliance" even means is needed first) and
+                    // show an honest "coming soon" placeholder instead, rather than
+                    // fake data that looks real.
+                    <View style={styles.comingSoonCard}>
+                        <Ionicons name="construct-outline" size={28} color={theme.colors.textSecondary} />
+                        <Text style={styles.comingSoonTitle}>Coming Soon</Text>
+                        <Text style={styles.comingSoonText}>
+                            A real SOP document library is planned but not built yet. Contact your team lead for the current procedures.
+                        </Text>
+                    </View>
+                ) : (
+                    <View style={styles.searchBar}>
+                        <Ionicons name="search" size={20} color="#9CA3AF" />
+                        <TextInput
+                            placeholder="Search training materials..."
+                            style={styles.searchInput}
+                            value={searchText}
+                            onChangeText={setSearchText}
+                            placeholderTextColor="#9CA3AF"
+                        />
+                    </View>
+                )}
+
+                {activeTab === 'sops' ? null : loadingTrainings ? (
                     <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 20 }} />
                 ) : filteredTrainings.length > 0 ? (
                     filteredTrainings.map(item => (
@@ -116,7 +100,6 @@ const SOPsScreen = () => {
 };
 
 const createStyles = (theme: any) => StyleSheet.create({
-  statsRow: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginTop: -24, marginBottom: 20 },
   tabBar: { flexDirection: 'row', paddingHorizontal: 20, gap: 10, marginBottom: 20 },
   tab: { flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: theme.colors.card, alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border },
   tabActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
@@ -130,6 +113,18 @@ const createStyles = (theme: any) => StyleSheet.create({
   sopDesc: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 4 },
   sopMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   sopMetaText: { fontSize: 12, fontWeight: '600', color: theme.colors.primary },
+  comingSoonCard: {
+    alignItems: 'center',
+    backgroundColor: theme.colors.card,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: 16,
+    paddingVertical: 32,
+    paddingHorizontal: 20,
+    gap: 8,
+  },
+  comingSoonTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.text, marginTop: 4 },
+  comingSoonText: { fontSize: 13, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 18 },
 });
 
 export default SOPsScreen;
