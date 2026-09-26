@@ -253,7 +253,7 @@ const BulkOperationsScreen = () => {
           </View>
         </View>
         <View style={styles.heroIconWrap}>
-          <Ionicons name="cloud-upload-outline" size={36} color="#FFFFFF" />
+          <Ionicons name="cloud-upload-outline" size={36} color={theme.colors.white} />
         </View>
       </TouchableOpacity>
 
@@ -278,8 +278,8 @@ const BulkOperationsScreen = () => {
 
       {/* Template Card */}
       <View style={styles.templateCard}>
-        <View style={[styles.templateIconBg, { backgroundColor: '#3B82F620' }]}>
-          <Ionicons name="download-outline" size={20} color="#3B82F6" />
+        <View style={[styles.templateIconBg, { backgroundColor: `${theme.colors.info}20` }]}>
+          <Ionicons name="download-outline" size={20} color={theme.colors.info} />
         </View>
         <View style={styles.templateInfo}>
           <Text style={styles.templateTitle}>Share Import Template</Text>
@@ -332,8 +332,8 @@ const BulkOperationsScreen = () => {
       </View>
       {lastUpload ? (
         <View style={styles.uploadRow}>
-          <View style={[styles.uploadRowIcon, { backgroundColor: '#ECFDF5' }]}>
-            <Ionicons name="checkmark-circle-outline" size={22} color="#16A34A" />
+          <View style={[styles.uploadRowIcon, { backgroundColor: `${theme.colors.success}20` }]}>
+            <Ionicons name="checkmark-circle-outline" size={22} color={theme.colors.success} />
           </View>
           <View style={styles.uploadRowBody}>
             <Text style={styles.uploadRowTitle} numberOfLines={1}>{lastUpload.name}</Text>
@@ -365,11 +365,11 @@ const BulkOperationsScreen = () => {
           </View>
           {lastResults.map(row => (
             <View key={row.row} style={styles.resultRow}>
-              <View style={[styles.uploadRowIcon, { backgroundColor: row.success ? '#ECFDF5' : '#FEF2F2' }]}>
+              <View style={[styles.uploadRowIcon, { backgroundColor: row.success ? `${theme.colors.success}20` : `${theme.colors.error}20` }]}>
                 <Ionicons
                   name={row.success ? 'checkmark-circle-outline' : 'close-circle-outline'}
                   size={22}
-                  color={row.success ? '#16A34A' : '#DC2626'}
+                  color={row.success ? theme.colors.success : theme.colors.error}
                 />
               </View>
               <View style={styles.uploadRowBody}>
@@ -396,7 +396,7 @@ const BulkOperationsScreen = () => {
                             }).catch(() => {})
                           }
                         >
-                          <Ionicons name="share-outline" size={16} color="#4A5CFF" />
+                          <Ionicons name="share-outline" size={16} color={theme.colors.primary} />
                           <Text style={styles.shareRowText}>Share</Text>
                         </TouchableOpacity>
                         <Text style={styles.uploadRowSub}>Shown only once, so copy or share it now.</Text>
@@ -426,8 +426,8 @@ const BulkOperationsScreen = () => {
         accessibilityLabel="Export Operations Data"
         accessibilityRole="button"
       >
-        <View style={[styles.templateIconBg, { backgroundColor: '#3B82F620' }]}>
-          <Ionicons name="briefcase-outline" size={20} color="#3B82F6" />
+        <View style={[styles.templateIconBg, { backgroundColor: `${theme.colors.info}20` }]}>
+          <Ionicons name="briefcase-outline" size={20} color={theme.colors.info} />
         </View>
         <View style={styles.templateInfo}>
           <Text style={styles.templateTitle}>Export Operations Data</Text>
@@ -442,8 +442,8 @@ const BulkOperationsScreen = () => {
         accessibilityLabel="Export Personnel Data"
         accessibilityRole="button"
       >
-        <View style={[styles.templateIconBg, { backgroundColor: '#10B98120' }]}>
-          <Ionicons name="people-outline" size={20} color="#10B981" />
+        <View style={[styles.templateIconBg, { backgroundColor: `${theme.colors.success}20` }]}>
+          <Ionicons name="people-outline" size={20} color={theme.colors.success} />
         </View>
         <View style={styles.templateInfo}>
           <Text style={styles.templateTitle}>Export Personnel Data</Text>
@@ -458,8 +458,8 @@ const BulkOperationsScreen = () => {
         accessibilityLabel="Export Incident Data"
         accessibilityRole="button"
       >
-        <View style={[styles.templateIconBg, { backgroundColor: '#EF444420' }]}>
-          <Ionicons name="warning-outline" size={20} color="#EF4444" />
+        <View style={[styles.templateIconBg, { backgroundColor: `${theme.colors.error}20` }]}>
+          <Ionicons name="warning-outline" size={20} color={theme.colors.error} />
         </View>
         <View style={styles.templateInfo}>
           <Text style={styles.templateTitle}>Export Incident Data</Text>
@@ -555,7 +555,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   previewCancelBtn: { flex: 1, paddingVertical: 13, borderRadius: 12, alignItems: 'center', backgroundColor: `${theme.colors.textSecondary}20` },
   previewCancelText: { color: theme.colors.text, fontWeight: '700', fontSize: 14 },
   previewImportBtn: { flex: 1, paddingVertical: 13, borderRadius: 12, alignItems: 'center', backgroundColor: theme.colors.primary },
-  previewImportText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+  previewImportText: { color: theme.colors.white, fontWeight: '700', fontSize: 14 },
   // Header
   header: {
     flexDirection: 'row', alignItems: 'center',

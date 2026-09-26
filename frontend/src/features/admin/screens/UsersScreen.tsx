@@ -93,7 +93,7 @@ const UserListItem = ({ user, onPress, onEdit, onDelete, theme }: { user: User, 
                 accessibilityLabel={`Edit ${user.name}`}
                 accessibilityRole="button"
             >
-                <Ionicons name="create" size={18} color="#3B82F6" />
+                <Ionicons name="create" size={18} color={theme.colors.info} />
                 <Text style={[styles.actionButtonText, { color: theme.colors.info }]}>Edit</Text>
             </TouchableOpacity>
             {!isSelf && (
@@ -105,7 +105,7 @@ const UserListItem = ({ user, onPress, onEdit, onDelete, theme }: { user: User, 
                         accessibilityLabel={`Delete ${user.name}`}
                         accessibilityRole="button"
                     >
-                        <Ionicons name="trash" size={18} color="#EF4444" />
+                        <Ionicons name="trash" size={18} color={theme.colors.error} />
                         <Text style={[styles.actionButtonText, { color: theme.colors.error }]}>Delete</Text>
                     </TouchableOpacity>
                 </>
@@ -349,17 +349,18 @@ const UsersScreen = () => {
                 accessibilityLabel="Add user"
                 accessibilityRole="button"
             >
-                <Ionicons name="add" size={24} color="#FFFFFF" />
+                <Ionicons name="add" size={24} color={theme.colors.white} />
             </TouchableOpacity>
         </Link>
       </View>
 
       <DashboardSection title="Administrative Actions">
         <ActionGrid items={[
-            { icon: "person-add", iconColor: "#3B82F6", title: "Add User", subtitle: "Single entry", href: "/(app)/addUser" },
+            { icon: "person-add", iconColor: theme.colors.info, title: "Add User", subtitle: "Single entry", href: "/(app)/addUser" },
+            // No theme token for this purple accent - kept literal so "Bulk Import" stays visually distinct from the other action tiles.
             { icon: "cloud-upload", iconColor: "#8B5CF6", title: "Bulk Import", subtitle: "CSV upload", href: "/(app)/bulkOperations" },
-            { icon: "shield-checkmark", iconColor: "#EF4444", title: "Audit", subtitle: "View logs", href: "/(app)/auditLogs" },
-            { icon: "pulse", iconColor: "#10B981", title: "Live Status", subtitle: "Who's online now", href: "/(app)/personnelStatus" },
+            { icon: "shield-checkmark", iconColor: theme.colors.error, title: "Audit", subtitle: "View logs", href: "/(app)/auditLogs" },
+            { icon: "pulse", iconColor: theme.colors.success, title: "Live Status", subtitle: "Who's online now", href: "/(app)/personnelStatus" },
         ]} />
       </DashboardSection>
 
@@ -528,7 +529,7 @@ const UsersScreen = () => {
 
             <View style={styles.modalButtons}>
               <TouchableOpacity
-                style={[styles.cancelBtn, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6' }]}
+                style={[styles.cancelBtn, { backgroundColor: `${theme.colors.textSecondary}20` }]}
                 onPress={() => setEditModalVisible(false)}
                 accessibilityLabel="Cancel"
                 accessibilityRole="button"
@@ -567,6 +568,9 @@ const styles = StyleSheet.create({
   
   userListItem: { padding: 12, borderRadius: 16, flexDirection: 'row', alignItems: 'center', marginBottom: 12, borderWidth: 1 },
   userAvatar: { width: 48, height: 48, borderRadius: 24, marginRight: 12 },
+  // `styles` here is a static StyleSheet (not a theme-aware createStyles
+  // factory, unlike other screens), and statusDot is not referenced by any
+  // JSX in this file, so there is no live theme to read - left literal.
   statusDot: {
     width: 13,
     height: 13,
@@ -582,6 +586,9 @@ const styles = StyleSheet.create({
   userSubtitle: { fontSize: 12, marginTop: 2, textTransform: 'capitalize' },
   userTags: { flexDirection: 'row', gap: 6, marginTop: 8 },
   lastSeenContainer: { alignItems: 'flex-end' },
+  // Static StyleSheet (no theme in scope here); every usage overrides this
+  // with the live theme.colors.textSecondary via an inline style, so this
+  // literal is never actually rendered.
   lastSeenLabel: { fontSize: 10, color: '#9CA3AF' },
   lastSeenValue: { fontSize: 11, fontWeight: '600', marginTop: 2 },
   
@@ -619,6 +626,9 @@ const styles = StyleSheet.create({
   cancelBtn: { flex: 1, paddingVertical: 14, alignItems: 'center', borderRadius: 12 },
   cancelBtnText: { fontWeight: '700' },
   saveBtn: { flex: 2, paddingVertical: 14, alignItems: 'center', borderRadius: 12 },
+  // Static StyleSheet (no theme in scope here); its one usage overrides this
+  // with the live theme.colors.white via an inline style, so this literal is
+  // never actually rendered.
   saveBtnText: { fontWeight: '700', color: '#FFFFFF' },
 
   userListItemContainer: { borderRadius: 16, marginBottom: 12, overflow: 'hidden', borderWidth: 1 },

@@ -24,6 +24,9 @@ import {
 } from '../../../state/features/apiSlice';
 
 const VEHICLE_TYPES = ['Sedan', 'SUV', 'Van', 'Bus', 'Motorcycle', 'Truck', 'Other'];
+// The 'standard'/'priority' entries' `color` here is never actually read -
+// the render below substitutes theme.colors.info/warning for those two and
+// falls back to this literal only for 'vvip', which has no theme token.
 const VIP_LEVELS = [
   { value: 'standard', label: 'Standard', color: '#3B82F6' },
   { value: 'priority', label: 'Priority', color: '#F59E0B' },
