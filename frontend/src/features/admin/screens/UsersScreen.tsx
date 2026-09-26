@@ -62,7 +62,12 @@ const UserListItem = ({ user, onPress, onEdit, onDelete, theme }: { user: User, 
     const lastSeenText = formatLastSeen(user.last_login);
     return (
     <View style={[styles.userListItemContainer, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
-        <TouchableOpacity style={styles.userListItem} onPress={onPress}>
+        <TouchableOpacity
+            style={styles.userListItem}
+            onPress={onPress}
+            accessibilityLabel={`View ${user.name}`}
+            accessibilityRole="button"
+        >
             <Image source={{ uri: user.avatar }} style={styles.userAvatar} />
             <View style={styles.userInfo}>
                 <Text style={[styles.userName, { color: theme.colors.text }]}>{user.name}</Text>
@@ -82,14 +87,24 @@ const UserListItem = ({ user, onPress, onEdit, onDelete, theme }: { user: User, 
             </View>
         </TouchableOpacity>
         <View style={[styles.userListActions, { borderTopColor: theme.colors.border }]}>
-            <TouchableOpacity style={styles.actionButton} onPress={onEdit}>
+            <TouchableOpacity
+                style={styles.actionButton}
+                onPress={onEdit}
+                accessibilityLabel={`Edit ${user.name}`}
+                accessibilityRole="button"
+            >
                 <Ionicons name="create" size={18} color="#3B82F6" />
                 <Text style={[styles.actionButtonText, { color: theme.colors.info }]}>Edit</Text>
             </TouchableOpacity>
             {!isSelf && (
                 <>
                     <View style={[styles.actionDivider, { backgroundColor: theme.colors.border }]} />
-                    <TouchableOpacity style={styles.actionButton} onPress={onDelete}>
+                    <TouchableOpacity
+                        style={styles.actionButton}
+                        onPress={onDelete}
+                        accessibilityLabel={`Delete ${user.name}`}
+                        accessibilityRole="button"
+                    >
                         <Ionicons name="trash" size={18} color="#EF4444" />
                         <Text style={[styles.actionButtonText, { color: theme.colors.error }]}>Delete</Text>
                     </TouchableOpacity>
@@ -329,7 +344,11 @@ const UsersScreen = () => {
             />
         </View>
         <Link href="/(app)/addUser" asChild>
-            <TouchableOpacity style={[styles.addButton, { backgroundColor: theme.colors.primary }]}>
+            <TouchableOpacity
+                style={[styles.addButton, { backgroundColor: theme.colors.primary }]}
+                accessibilityLabel="Add user"
+                accessibilityRole="button"
+            >
                 <Ionicons name="add" size={24} color="#FFFFFF" />
             </TouchableOpacity>
         </Link>
@@ -366,12 +385,26 @@ const UsersScreen = () => {
          }
         {totalUserCount > 0 && (
             <View style={styles.pageRow}>
-                <TouchableOpacity style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]} onPress={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}>
+                <TouchableOpacity
+                    style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
+                    onPress={() => setPage(p => Math.max(1, p - 1))}
+                    disabled={page <= 1}
+                    accessibilityLabel="Previous page"
+                    accessibilityRole="button"
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                >
                     <Ionicons name="chevron-back" size={16} color={page <= 1 ? theme.colors.textSecondary : theme.colors.primary} />
                     <Text style={[styles.seeMoreText, { color: page <= 1 ? theme.colors.textSecondary : theme.colors.primary }]}>Prev</Text>
                 </TouchableOpacity>
                 <Text style={{ color: theme.colors.textSecondary, fontSize: 12 }}>{isFetchingSearch ? 'Loading…' : `Page ${page} of ${totalUserPages}`}</Text>
-                <TouchableOpacity style={[styles.pageBtn, page >= totalUserPages && styles.pageBtnDisabled]} onPress={() => setPage(p => Math.min(totalUserPages, p + 1))} disabled={page >= totalUserPages}>
+                <TouchableOpacity
+                    style={[styles.pageBtn, page >= totalUserPages && styles.pageBtnDisabled]}
+                    onPress={() => setPage(p => Math.min(totalUserPages, p + 1))}
+                    disabled={page >= totalUserPages}
+                    accessibilityLabel="Next page"
+                    accessibilityRole="button"
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                >
                     <Text style={[styles.seeMoreText, { color: page >= totalUserPages ? theme.colors.textSecondary : theme.colors.primary }]}>Next</Text>
                     <Ionicons name="chevron-forward" size={16} color={page >= totalUserPages ? theme.colors.textSecondary : theme.colors.primary} />
                 </TouchableOpacity>
@@ -460,6 +493,8 @@ const UsersScreen = () => {
                     borderColor: editStatus === s ? theme.colors.primary : theme.colors.border,
                   }}
                   onPress={() => setEditStatus(s)}
+                  accessibilityLabel={`Set status to ${s}`}
+                  accessibilityRole="button"
                 >
                   <Text style={{ color: editStatus === s ? theme.colors.white : theme.colors.textSecondary, fontWeight: '700', fontSize: 12, textTransform: 'capitalize' }}>{s}</Text>
                 </TouchableOpacity>
@@ -482,6 +517,8 @@ const UsersScreen = () => {
                   style={{ paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.error, alignItems: 'center', opacity: isResettingPassword ? 0.6 : 1 }}
                   onPress={() => handleResetPassword(editingUser)}
                   disabled={isResettingPassword}
+                  accessibilityLabel={`Reset password for ${editingUser.name}`}
+                  accessibilityRole="button"
                 >
                   <Text style={{ color: theme.colors.error, fontWeight: '700' }}>{isResettingPassword ? 'Resetting...' : 'Reset password'}</Text>
                 </TouchableOpacity>
@@ -490,10 +527,20 @@ const UsersScreen = () => {
             </ScrollView>
 
             <View style={styles.modalButtons}>
-              <TouchableOpacity style={[styles.cancelBtn, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6' }]} onPress={() => setEditModalVisible(false)}>
+              <TouchableOpacity
+                style={[styles.cancelBtn, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6' }]}
+                onPress={() => setEditModalVisible(false)}
+                accessibilityLabel="Cancel"
+                accessibilityRole="button"
+              >
                 <Text style={[styles.cancelBtnText, { color: theme.colors.textSecondary }]}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.saveBtn, { backgroundColor: theme.colors.primary }]} onPress={handleEditUser}>
+              <TouchableOpacity
+                style={[styles.saveBtn, { backgroundColor: theme.colors.primary }]}
+                onPress={handleEditUser}
+                accessibilityLabel="Save changes"
+                accessibilityRole="button"
+              >
                 <Text style={[styles.saveBtnText, { color: theme.colors.white }]}>{isUpdatingUser ? "Saving..." : "Save Changes"}</Text>
               </TouchableOpacity>
             </View>

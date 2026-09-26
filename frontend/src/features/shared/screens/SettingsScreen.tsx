@@ -171,7 +171,12 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Settings</Text>
@@ -185,10 +190,12 @@ export default function SettingsScreen() {
           <View style={styles.card}>
             <View style={styles.userInfo}>
               {user?.avatar ? (
-                <TouchableOpacity 
-                  style={[styles.avatarContainer, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]} 
+                <TouchableOpacity
+                  style={[styles.avatarContainer, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
                   onPress={handlePhotoUpload}
                   disabled={isUploadingPhoto}
+                  accessibilityLabel="Update profile photo"
+                  accessibilityRole="button"
                 >
                   <Image source={{ uri: user.avatar }} style={styles.userAvatar} />
                   {isUploadingPhoto && <ActivityIndicator style={styles.uploadingOverlay} color={theme.colors.primary} />}
@@ -197,10 +204,12 @@ export default function SettingsScreen() {
                   </View>
                 </TouchableOpacity>
               ) : (
-                <TouchableOpacity 
-                  style={[styles.avatarContainer, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]} 
+                <TouchableOpacity
+                  style={[styles.avatarContainer, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
                   onPress={handlePhotoUpload}
                   disabled={isUploadingPhoto}
+                  accessibilityLabel="Update profile photo"
+                  accessibilityRole="button"
                 >
                   <Ionicons name="person-circle-outline" size={60} color={theme.colors.primary} />
                   {isUploadingPhoto && <ActivityIndicator style={styles.uploadingOverlay} color={theme.colors.primary} />}
@@ -245,7 +254,12 @@ export default function SettingsScreen() {
             {pinEnabled && (
               <>
                 <View style={styles.separator} />
-                <TouchableOpacity style={styles.settingItem} onPress={handleChangePin}>
+                <TouchableOpacity
+                  style={styles.settingItem}
+                  onPress={handleChangePin}
+                  accessibilityLabel="Change PIN"
+                  accessibilityRole="button"
+                >
                   <View style={styles.settingLeft}>
                     <Ionicons name="keypad-outline" size={24} color={theme.colors.primary} />
                     <View style={styles.settingText}>
@@ -261,7 +275,12 @@ export default function SettingsScreen() {
             )}
 
             <View style={styles.separator} />
-            <TouchableOpacity style={styles.settingItem} onPress={() => setPasswordModalVisible(true)}>
+            <TouchableOpacity
+              style={styles.settingItem}
+              onPress={() => setPasswordModalVisible(true)}
+              accessibilityLabel="Change Account Password"
+              accessibilityRole="button"
+            >
               <View style={styles.settingLeft}>
                 <Ionicons name="lock-closed-outline" size={24} color={theme.colors.primary} />
                 <View style={styles.settingText}>
@@ -277,7 +296,12 @@ export default function SettingsScreen() {
             {user?.roles && user.roles.length > 1 && (
               <>
                 <View style={styles.separator} />
-                <TouchableOpacity style={styles.settingItem} onPress={() => router.push('/(auth)/roleSelector')}>
+                <TouchableOpacity
+                  style={styles.settingItem}
+                  onPress={() => router.push('/(auth)/roleSelector')}
+                  accessibilityLabel="Switch Role"
+                  accessibilityRole="button"
+                >
                   <View style={styles.settingLeft}>
                     <Ionicons name="swap-horizontal-outline" size={24} color={theme.colors.primary} />
                     <View style={styles.settingText}>
@@ -298,7 +322,12 @@ export default function SettingsScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Application</Text>
           <View style={styles.card}>
-            <TouchableOpacity style={styles.settingItem} onPress={handleNotifications}>
+            <TouchableOpacity
+              style={styles.settingItem}
+              onPress={handleNotifications}
+              accessibilityLabel="Notifications"
+              accessibilityRole="button"
+            >
               <View style={styles.settingLeft}>
                 <Ionicons name="notifications-outline" size={24} color={theme.colors.primary} />
                 <View style={styles.settingText}>
@@ -317,7 +346,12 @@ export default function SettingsScreen() {
 
             <View style={styles.separator} />
 
-            <TouchableOpacity style={styles.settingItem} onPress={handleLocationSettings}>
+            <TouchableOpacity
+              style={styles.settingItem}
+              onPress={handleLocationSettings}
+              accessibilityLabel="Location Services"
+              accessibilityRole="button"
+            >
               <View style={styles.settingLeft}>
                 <Ionicons name="location-outline" size={24} color={theme.colors.primary} />
                 <View style={styles.settingText}>
@@ -352,7 +386,12 @@ export default function SettingsScreen() {
         </View>
 
         {/* Logout Button */}
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+        <TouchableOpacity
+          style={styles.logoutButton}
+          onPress={handleLogout}
+          accessibilityLabel="Logout"
+          accessibilityRole="button"
+        >
           <Ionicons name="log-out-outline" size={24} color="#FF3B30" />
           <Text style={styles.logoutText}>Logout</Text>
         </TouchableOpacity>

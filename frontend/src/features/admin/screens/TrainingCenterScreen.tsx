@@ -81,9 +81,11 @@ const UploadContentTab = ({ theme }: { theme: any }) => {
             <TextInput style={[styles.input, { backgroundColor: theme.colors.card, color: theme.colors.text, borderColor: theme.colors.border }]} value={title} onChangeText={setTitle} placeholder="e.g. Standard Operating Procedures" placeholderTextColor={theme.colors.textSecondary} />
             
             <Text style={[styles.label, { color: theme.colors.text }]}>Material Type</Text>
-            <TouchableOpacity 
-                style={[styles.pickerBox, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]} 
+            <TouchableOpacity
+                style={[styles.pickerBox, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
                 onPress={() => setPickerVisible(true)}
+                accessibilityLabel={`Material type: ${typeOptions.find(o => o.value === type)?.label}`}
+                accessibilityRole="button"
             >
                 <View style={styles.pickerContent}>
                     <Ionicons name={typeOptions.find(o => o.value === type)?.icon || 'document'} size={20} color={theme.colors.textSecondary} />
@@ -99,17 +101,24 @@ const UploadContentTab = ({ theme }: { theme: any }) => {
                     <View style={[styles.modalContent, { backgroundColor: theme.colors.card }]}>
                         <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Select Material Type</Text>
                         {typeOptions.map((option) => (
-                            <TouchableOpacity 
+                            <TouchableOpacity
                                 key={option.value}
                                 style={[styles.modalOption, type === option.value && { backgroundColor: theme.colors.primary + '20' }]}
                                 onPress={() => { setType(option.value as any); setPickerVisible(false); }}
+                                accessibilityLabel={option.label}
+                                accessibilityRole="button"
                             >
                                 <Ionicons name={option.icon} size={20} color={type === option.value ? theme.colors.primary : theme.colors.textSecondary} />
                                 <Text style={[styles.modalOptionText, { color: type === option.value ? theme.colors.primary : theme.colors.text }]}>{option.label}</Text>
                                 {type === option.value && <Ionicons name="checkmark" size={20} color={theme.colors.primary} />}
                             </TouchableOpacity>
                         ))}
-                        <TouchableOpacity style={[styles.modalCancel, { borderColor: theme.colors.border }]} onPress={() => setPickerVisible(false)}>
+                        <TouchableOpacity
+                            style={[styles.modalCancel, { borderColor: theme.colors.border }]}
+                            onPress={() => setPickerVisible(false)}
+                            accessibilityLabel="Cancel"
+                            accessibilityRole="button"
+                        >
                             <Text style={[styles.modalCancelText, { color: theme.colors.textSecondary }]}>Cancel</Text>
                         </TouchableOpacity>
                     </View>
@@ -120,13 +129,24 @@ const UploadContentTab = ({ theme }: { theme: any }) => {
             {type === 'text' ? (
                 <TextInput style={[styles.input, styles.textArea, { backgroundColor: theme.colors.card, color: theme.colors.text, borderColor: theme.colors.border }]} value={message} onChangeText={setMessage} placeholder="Enter content..." multiline placeholderTextColor={theme.colors.textSecondary} />
             ) : (
-                <TouchableOpacity style={[styles.uploadBtn, { backgroundColor: theme.isDark ? 'rgba(74, 92, 255, 0.15)' : 'rgba(74, 92, 255, 0.1)', borderColor: theme.colors.primary }]} onPress={handlePickDocument}>
+                <TouchableOpacity
+                    style={[styles.uploadBtn, { backgroundColor: theme.isDark ? 'rgba(74, 92, 255, 0.15)' : 'rgba(74, 92, 255, 0.1)', borderColor: theme.colors.primary }]}
+                    onPress={handlePickDocument}
+                    accessibilityLabel={fileName || 'Select file'}
+                    accessibilityRole="button"
+                >
                     <Ionicons name="cloud-upload" size={24} color={theme.colors.primary} />
                     <Text style={[styles.uploadBtnText, { color: theme.colors.primary }]}>{fileName || 'Select File'}</Text>
                 </TouchableOpacity>
             )}
 
-            <TouchableOpacity style={[styles.submitBtn, { backgroundColor: theme.colors.primary }]} onPress={handleSubmit} disabled={isLoading}>
+            <TouchableOpacity
+                style={[styles.submitBtn, { backgroundColor: theme.colors.primary }]}
+                onPress={handleSubmit}
+                disabled={isLoading}
+                accessibilityLabel="Publish material"
+                accessibilityRole="button"
+            >
                 {isLoading ? <ActivityIndicator color={theme.colors.white} /> : <Text style={[styles.submitBtnText, { color: theme.colors.white }]}>PUBLISH MATERIAL</Text>}
             </TouchableOpacity>
         </ScrollView>
@@ -154,7 +174,13 @@ const AllContentTab = ({ theme }: { theme: any }) => {
                 </View>
             </View>
             <StatusBadge label={item.type} type="info" />
-            <TouchableOpacity style={styles.downloadBtn} onPress={() => handleDownload(item)}>
+            <TouchableOpacity
+                style={styles.downloadBtn}
+                onPress={() => handleDownload(item)}
+                accessibilityLabel={item.type === 'text' ? `View ${item.title}` : `Download ${item.title}`}
+                accessibilityRole="button"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
                 <Ionicons name={item.type === 'text' ? 'eye' : 'download'} size={20} color={theme.colors.primary} />
             </TouchableOpacity>
         </View>
@@ -193,10 +219,20 @@ const TrainingCenterScreen = () => {
       <AppHeader title="Training Center" subtitle="Force Intelligence" icon="school" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
       
       <View style={styles.tabs}>
-        <TouchableOpacity style={[styles.tab, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }, activeTab === 'upload' && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }]} onPress={() => setActiveTab('upload')}>
+        <TouchableOpacity
+            style={[styles.tab, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }, activeTab === 'upload' && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }]}
+            onPress={() => setActiveTab('upload')}
+            accessibilityLabel="Upload tab"
+            accessibilityRole="button"
+        >
             <Text style={[styles.tabText, { color: activeTab === 'upload' ? theme.colors.white : theme.colors.textSecondary }]}>Upload</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.tab, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }, activeTab === 'view' && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }]} onPress={() => setActiveTab('view')}>
+        <TouchableOpacity
+            style={[styles.tab, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }, activeTab === 'view' && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }]}
+            onPress={() => setActiveTab('view')}
+            accessibilityLabel="All content tab"
+            accessibilityRole="button"
+        >
             <Text style={[styles.tabText, { color: activeTab === 'view' ? theme.colors.white : theme.colors.textSecondary }]}>All Content</Text>
         </TouchableOpacity>
       </View>

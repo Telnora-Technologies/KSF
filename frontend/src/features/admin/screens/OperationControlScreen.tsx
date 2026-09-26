@@ -68,13 +68,25 @@ const ControlCard = ({
 
       {/* Actions */}
       <View style={s.ccActions}>
-        <TouchableOpacity style={s.ccBtnPrimary} onPress={() => onAssign(op)} activeOpacity={0.8}>
+        <TouchableOpacity
+          style={s.ccBtnPrimary}
+          onPress={() => onAssign(op)}
+          activeOpacity={0.8}
+          accessibilityLabel={op.gideon !== 'Not Assigned' ? `Reassign Gideon for ${op.title}` : `Assign Gideon for ${op.title}`}
+          accessibilityRole="button"
+        >
           <Ionicons name="person-add-outline" size={14} color={theme.colors.primary} />
           <Text style={s.ccBtnPrimaryText}>
             {op.gideon !== 'Not Assigned' ? 'Reassign Gideon' : 'Assign Gideon'}
           </Text>
         </TouchableOpacity>
-        <TouchableOpacity style={s.ccBtnSecondary} onPress={() => onSummary(op)} activeOpacity={0.8}>
+        <TouchableOpacity
+          style={s.ccBtnSecondary}
+          onPress={() => onSummary(op)}
+          activeOpacity={0.8}
+          accessibilityLabel={op.event_summary ? `Edit summary for ${op.title}` : `Add summary for ${op.title}`}
+          accessibilityRole="button"
+        >
           <Ionicons name="newspaper-outline" size={14} color={theme.colors.textSecondary} />
           <Text style={s.ccBtnSecondaryText}>
             {op.event_summary ? 'Edit Summary' : 'Add Summary'}
@@ -124,14 +136,26 @@ export default function OperationControlScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.title}>Operation Control</Text>
           <Text style={styles.subtitle}>Manage, monitor & command operations</Text>
         </View>
-        <TouchableOpacity onPress={load} style={styles.refreshBtn}>
+        <TouchableOpacity
+          onPress={load}
+          style={styles.refreshBtn}
+          accessibilityLabel="Refresh operations"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="refresh" size={20} color={theme.colors.primary} />
         </TouchableOpacity>
       </View>
@@ -143,7 +167,12 @@ export default function OperationControlScreen() {
           <Text style={styles.alertText}>
             {unassigned.length} operation{unassigned.length > 1 ? 's' : ''} without a Gideon assigned
           </Text>
-          <TouchableOpacity onPress={() => unassigned.length === 1 ? handleAssign(unassigned[0]) : router.push('/(app)/assignGideon')}>
+          <TouchableOpacity
+            onPress={() => unassigned.length === 1 ? handleAssign(unassigned[0]) : router.push('/(app)/assignGideon')}
+            accessibilityLabel="Fix unassigned operations"
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
             <Text style={styles.alertAction}>Fix →</Text>
           </TouchableOpacity>
         </View>
@@ -190,11 +219,23 @@ export default function OperationControlScreen() {
 
       {/* Actions toolbar */}
       <View style={styles.toolbar}>
-        <TouchableOpacity style={styles.toolBtn} onPress={() => router.push('/(app)/addOperation')} activeOpacity={0.8}>
+        <TouchableOpacity
+          style={styles.toolBtn}
+          onPress={() => router.push('/(app)/addOperation')}
+          activeOpacity={0.8}
+          accessibilityLabel="Create new operation"
+          accessibilityRole="button"
+        >
           <Ionicons name="add-circle" size={16} color="#fff" />
           <Text style={styles.toolBtnText}>New Op</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.toolBtn, styles.toolBtnOutline]} onPress={() => unassigned.length === 1 ? handleAssign(unassigned[0]) : router.push('/(app)/assignGideon')} activeOpacity={0.8}>
+        <TouchableOpacity
+          style={[styles.toolBtn, styles.toolBtnOutline]}
+          onPress={() => unassigned.length === 1 ? handleAssign(unassigned[0]) : router.push('/(app)/assignGideon')}
+          activeOpacity={0.8}
+          accessibilityLabel="Assign Gideon"
+          accessibilityRole="button"
+        >
           <Ionicons name="ribbon-outline" size={16} color={theme.colors.primary} />
           <Text style={[styles.toolBtnText, { color: theme.colors.primary }]}>Assign Gideon</Text>
         </TouchableOpacity>
@@ -212,7 +253,12 @@ export default function OperationControlScreen() {
             <Ionicons name="layers-outline" size={36} color={theme.colors.primary} />
           </View>
           <Text style={styles.emptyTitle}>No operations found</Text>
-          <TouchableOpacity style={styles.createBtn} onPress={() => router.push('/(app)/addOperation')}>
+          <TouchableOpacity
+            style={styles.createBtn}
+            onPress={() => router.push('/(app)/addOperation')}
+            accessibilityLabel="Create first operation"
+            accessibilityRole="button"
+          >
             <Ionicons name="add" size={16} color="#fff" />
             <Text style={styles.createBtnText}>Create First Operation</Text>
           </TouchableOpacity>

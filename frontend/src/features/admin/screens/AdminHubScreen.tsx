@@ -97,7 +97,13 @@ const PastBroadcastCard = ({ broadcast, onPress }: { broadcast: any; onPress: ()
 
 
     return (
-        <TouchableOpacity style={styles.pastBroadcastCard} onPress={onPress} activeOpacity={0.8}>
+        <TouchableOpacity
+          style={styles.pastBroadcastCard}
+          onPress={onPress}
+          activeOpacity={0.8}
+          accessibilityLabel={`View who read "${broadcast.title}"`}
+          accessibilityRole="button"
+        >
             <Text style={styles.pastBroadcastTitle}>{broadcast.title}</Text>
             {/* Emergency broadcasts carry real text too (type 'emergency', not
                 'audio') — only the actual type 'text' was recognized before, so
@@ -106,7 +112,12 @@ const PastBroadcastCard = ({ broadcast, onPress }: { broadcast: any; onPress: ()
             {broadcast.type !== 'audio' ? (
                 <Text style={styles.pastBroadcastMessage}>{broadcast.message}</Text>
             ) : (
-                <TouchableOpacity style={styles.playButton} onPress={playSound}>
+                <TouchableOpacity
+                  style={styles.playButton}
+                  onPress={playSound}
+                  accessibilityLabel={isPlaying ? 'Pause audio message' : 'Play audio message'}
+                  accessibilityRole="button"
+                >
                     <Ionicons name={isPlaying ? "pause-circle" : "play-circle"} size={32} color={theme.colors.primary} />
                     <Text style={styles.playButtonText}>Play Audio Message</Text>
                 </TouchableOpacity>
@@ -262,7 +273,13 @@ const AdminHubScreen = () => {
             <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
                 <View style={styles.header}>
                   <View style={styles.headerLeft}>
-                    <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+                    <TouchableOpacity
+                      style={styles.backButton}
+                      onPress={() => router.back()}
+                      accessibilityLabel="Go back"
+                      accessibilityRole="button"
+                      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    >
                       <Ionicons name="chevron-back" size={24} color={theme.colors.text} />
                     </TouchableOpacity>
                     <View>
@@ -280,6 +297,8 @@ const AdminHubScreen = () => {
                             <TouchableOpacity
                                 style={[styles.typeButton, broadcastType === 'text' && styles.typeButtonActive]}
                                 onPress={() => setBroadcastType('text')}
+                                accessibilityLabel="Text broadcast"
+                                accessibilityRole="button"
                             >
                                 <Ionicons name="document-text-outline" size={20} color={broadcastType === 'text' ? theme.colors.primary : theme.colors.textSecondary} />
                                 <Text style={[styles.typeButtonText, broadcastType === 'text' && styles.typeButtonTextActive]}>Text</Text>
@@ -287,6 +306,8 @@ const AdminHubScreen = () => {
                             <TouchableOpacity
                                 style={[styles.typeButton, broadcastType === 'audio' && styles.typeButtonActive]}
                                 onPress={() => setBroadcastType('audio')}
+                                accessibilityLabel="Audio broadcast"
+                                accessibilityRole="button"
                             >
                                 <Ionicons name="mic-outline" size={20} color={broadcastType === 'audio' ? theme.colors.primary : theme.colors.textSecondary} />
                                 <Text style={[styles.typeButtonText, broadcastType === 'audio' && styles.typeButtonTextActive]}>Audio</Text>
@@ -313,6 +334,8 @@ const AdminHubScreen = () => {
                                     key={opt.key}
                                     style={[styles.typeButton, recipientMode === opt.key && styles.typeButtonActive]}
                                     onPress={() => setRecipientMode(opt.key)}
+                                    accessibilityLabel={`Send to ${opt.label}`}
+                                    accessibilityRole="button"
                                 >
                                     <Text style={[styles.typeButtonText, recipientMode === opt.key && styles.typeButtonTextActive]}>{opt.label}</Text>
                                 </TouchableOpacity>
@@ -326,6 +349,8 @@ const AdminHubScreen = () => {
                                         key={role}
                                         style={[styles.typeButton, { marginRight: 8 }, selectedRole === role && styles.typeButtonActive]}
                                         onPress={() => setSelectedRole(role)}
+                                        accessibilityLabel={details?.title || role}
+                                        accessibilityRole="button"
                                     >
                                         <Text style={[styles.typeButtonText, selectedRole === role && styles.typeButtonTextActive]}>{details?.title}</Text>
                                     </TouchableOpacity>
@@ -340,6 +365,8 @@ const AdminHubScreen = () => {
                                         key={op.id}
                                         style={[styles.typeButton, { marginRight: 8 }, selectedOperationId === Number(op.id) && styles.typeButtonActive]}
                                         onPress={() => setSelectedOperationId(Number(op.id))}
+                                        accessibilityLabel={op.title}
+                                        accessibilityRole="button"
                                     >
                                         <Text style={[styles.typeButtonText, selectedOperationId === Number(op.id) && styles.typeButtonTextActive]} numberOfLines={1}>{op.title}</Text>
                                     </TouchableOpacity>
@@ -357,6 +384,9 @@ const AdminHubScreen = () => {
                                             key={u.id}
                                             style={[styles.pastBroadcastCard, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10 }]}
                                             onPress={() => toggleUser(u.id)}
+                                            accessibilityLabel={u.name}
+                                            accessibilityRole="checkbox"
+                                            accessibilityState={{ checked: picked }}
                                         >
                                             <Text style={styles.pastBroadcastTitle}>{u.name}</Text>
                                             <Ionicons name={picked ? 'checkbox' : 'square-outline'} size={20} color={picked ? theme.colors.primary : theme.colors.textSecondary} />
@@ -378,7 +408,12 @@ const AdminHubScreen = () => {
                             />
                         ) : (
                             <View style={styles.audioRecorder}>
-                                <TouchableOpacity style={styles.recordButton} onPress={recording ? stopRecording : startRecording}>
+                                <TouchableOpacity
+                                  style={styles.recordButton}
+                                  onPress={recording ? stopRecording : startRecording}
+                                  accessibilityLabel={recording ? 'Stop recording' : 'Start recording'}
+                                  accessibilityRole="button"
+                                >
                                     <Ionicons name={recording ? "stop-circle" : "mic-circle"} size={64} color={recording ? "#EF4444" : theme.colors.primary} />
                                 </TouchableOpacity>
                                 <Text style={styles.recordStatusText}>
@@ -387,7 +422,13 @@ const AdminHubScreen = () => {
                             </View>
                         )}
 
-                        <TouchableOpacity style={[styles.sendButton, isSending && { opacity: 0.6 }]} onPress={handleSendBroadcast} disabled={isSending}>
+                        <TouchableOpacity
+                          style={[styles.sendButton, isSending && { opacity: 0.6 }]}
+                          onPress={handleSendBroadcast}
+                          disabled={isSending}
+                          accessibilityLabel="Send Broadcast"
+                          accessibilityRole="button"
+                        >
                             {isSending ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.sendButtonText}>Send Broadcast</Text>}
                         </TouchableOpacity>
                     </View>
@@ -399,7 +440,12 @@ const AdminHubScreen = () => {
                                 <PastBroadcastCard key={b.id} broadcast={b} onPress={() => setOpenReceiptsFor({ id: b.id, title: b.title })} />
                             ))
                         )}
-                        <TouchableOpacity style={styles.seeMoreButton} onPress={() => router.push('/(app)/notifications')}>
+                        <TouchableOpacity
+                          style={styles.seeMoreButton}
+                          onPress={() => router.push('/(app)/notifications')}
+                          accessibilityLabel="See More Broadcasts"
+                          accessibilityRole="button"
+                        >
                             <Text style={styles.seeMoreButtonText}>See More Broadcasts</Text>
                         </TouchableOpacity>
                     </View>
@@ -447,7 +493,13 @@ const ReceiptsModal = ({ broadcast, onClose }: { broadcast: { id: number; title:
         <Modal visible={!!broadcast} animationType="slide" onRequestClose={onClose}>
             <SafeAreaView style={styles.safeArea}>
                 <View style={styles.header}>
-                    <TouchableOpacity style={styles.backButton} onPress={onClose}>
+                    <TouchableOpacity
+                      style={styles.backButton}
+                      onPress={onClose}
+                      accessibilityLabel="Close"
+                      accessibilityRole="button"
+                      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    >
                         <Ionicons name="close" size={22} color={theme.colors.text} />
                     </TouchableOpacity>
                     <View style={{ flex: 1 }}>
@@ -476,6 +528,8 @@ const ReceiptsModal = ({ broadcast, onClose }: { broadcast: { id: number; title:
                                 style={[styles.sendButton, { backgroundColor: theme.colors.error, marginTop: 20 }, (isRecalling || readCount > 0) && { opacity: 0.5 }]}
                                 onPress={handleRecall}
                                 disabled={isRecalling || readCount > 0}
+                                accessibilityLabel={readCount > 0 ? 'Cannot recall, already read' : 'Recall Broadcast'}
+                                accessibilityRole="button"
                             >
                                 {isRecalling ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.sendButtonText}>{readCount > 0 ? 'Cannot recall — already read' : 'Recall Broadcast'}</Text>}
                             </TouchableOpacity>

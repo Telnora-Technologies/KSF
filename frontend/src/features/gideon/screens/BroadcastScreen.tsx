@@ -102,7 +102,12 @@ const BroadcastHistoryItem = ({ broadcast }: { broadcast: any }) => {
         {broadcast.type !== 'audio' ? (
           <Text style={styles.historyMessage} numberOfLines={2}>{broadcast.message}</Text>
         ) : (
-          <TouchableOpacity style={styles.playButton} onPress={playSound}>
+          <TouchableOpacity
+            style={styles.playButton}
+            onPress={playSound}
+            accessibilityLabel={isPlaying ? 'Pause audio' : 'Play audio'}
+            accessibilityRole="button"
+          >
             <Ionicons name={isPlaying ? 'pause-circle' : 'play-circle'} size={28} color={theme.colors.primary} />
             <Text style={styles.playButtonText}>{isPlaying ? 'Pause' : 'Play Audio'}</Text>
           </TouchableOpacity>
@@ -196,6 +201,8 @@ const GideonBroadcastScreen = () => {
                 key={opt.key}
                 style={[styles.recipientChip, targetMode === opt.key && styles.chipActive]}
                 onPress={() => setTargetMode(opt.key)}
+                accessibilityLabel={opt.label}
+                accessibilityRole="button"
               >
                 <Text style={[styles.chipText, targetMode === opt.key && styles.chipTextActive]}>{opt.label}</Text>
               </TouchableOpacity>
@@ -205,7 +212,13 @@ const GideonBroadcastScreen = () => {
         {targetMode === 'users' && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.recipientScroll, { marginTop: 10 }]} keyboardShouldPersistTaps="handled">
             {allUsers?.map(u => (
-                <TouchableOpacity key={u.id} style={[styles.recipientChip, selectedUserIds.includes(u.id) && styles.chipActive]} onPress={() => toggleUser(u.id)}>
+                <TouchableOpacity
+                    key={u.id}
+                    style={[styles.recipientChip, selectedUserIds.includes(u.id) && styles.chipActive]}
+                    onPress={() => toggleUser(u.id)}
+                    accessibilityLabel={selectedUserIds.includes(u.id) ? `${u.name}, selected` : u.name}
+                    accessibilityRole="button"
+                >
                     <Text style={[styles.chipText, selectedUserIds.includes(u.id) && styles.chipTextActive]}>{u.name}</Text>
                 </TouchableOpacity>
             ))}
@@ -215,11 +228,21 @@ const GideonBroadcastScreen = () => {
 
       <DashboardSection title="Broadcast Type">
         <View style={styles.methodToggle}>
-            <TouchableOpacity style={[styles.methodBtn, broadcastType === 'text' && styles.methodActive]} onPress={() => setBroadcastType('text')}>
+            <TouchableOpacity
+                style={[styles.methodBtn, broadcastType === 'text' && styles.methodActive]}
+                onPress={() => setBroadcastType('text')}
+                accessibilityLabel="Text broadcast"
+                accessibilityRole="button"
+            >
                 <Ionicons name="chatbubble" size={20} color={broadcastType === 'text' ? '#FFFFFF' : theme.colors.textSecondary} />
                 <Text style={[styles.methodText, broadcastType === 'text' && styles.methodTextActive]}>Text</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.methodBtn, broadcastType === 'audio' && styles.methodActive]} onPress={() => setBroadcastType('audio')}>
+            <TouchableOpacity
+                style={[styles.methodBtn, broadcastType === 'audio' && styles.methodActive]}
+                onPress={() => setBroadcastType('audio')}
+                accessibilityLabel="Voice broadcast"
+                accessibilityRole="button"
+            >
                 <Ionicons name="mic" size={20} color={broadcastType === 'audio' ? '#FFFFFF' : theme.colors.textSecondary} />
                 <Text style={[styles.methodText, broadcastType === 'audio' && styles.methodTextActive]}>Voice</Text>
             </TouchableOpacity>
@@ -238,7 +261,12 @@ const GideonBroadcastScreen = () => {
             />
         ) : (
             <View style={styles.recordBox}>
-                <TouchableOpacity style={[styles.recordBtn, recording && { backgroundColor: '#EF4444' }]} onPress={recording ? stopRecording : startRecording}>
+                <TouchableOpacity
+                    style={[styles.recordBtn, recording && { backgroundColor: '#EF4444' }]}
+                    onPress={recording ? stopRecording : startRecording}
+                    accessibilityLabel={recording ? 'Stop recording' : 'Start recording'}
+                    accessibilityRole="button"
+                >
                     <Ionicons name={recording ? "stop" : "mic"} size={32} color="#FFFFFF" />
                 </TouchableOpacity>
                 <Text style={[styles.recordLabel, { color: theme.colors.text }]}>{recording ? "Recording..." : recordingUri ? "Audio Captured" : "Hold to Record"}</Text>
@@ -247,7 +275,13 @@ const GideonBroadcastScreen = () => {
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
-        <TouchableOpacity style={styles.sendBtn} onPress={handleSendBroadcast} disabled={isSending}>
+        <TouchableOpacity
+            style={styles.sendBtn}
+            onPress={handleSendBroadcast}
+            disabled={isSending}
+            accessibilityLabel="Execute broadcast"
+            accessibilityRole="button"
+        >
             {isSending ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="send" size={20} color="#FFFFFF" /><Text style={styles.sendBtnText}>EXECUTE BROADCAST</Text></>}
         </TouchableOpacity>
       </View>

@@ -305,36 +305,88 @@ const OperationsScreen = () => {
                           <Text style={styles.opTitle}>{op.title}</Text>
                           <Text style={styles.opDetails}>{op.personnel} Personnel Assigned</Text>
                           <View style={styles.opActions}>
-                            <TouchableOpacity style={styles.actionBtn} onPress={() => openView(op)}>
+                            <TouchableOpacity
+                              style={styles.actionBtn}
+                              onPress={() => openView(op)}
+                              accessibilityLabel={`View ${op.title}`}
+                              accessibilityRole="button"
+                              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                            >
                               <Text style={styles.actionText}>View</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity style={styles.actionBtn} onPress={() => openReports(op)}>
+                            <TouchableOpacity
+                              style={styles.actionBtn}
+                              onPress={() => openReports(op)}
+                              accessibilityLabel={`Reports for ${op.title}`}
+                              accessibilityRole="button"
+                              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                            >
                               <Text style={styles.actionText}>Reports</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity style={styles.actionBtn} onPress={() => openEdit(op)}>
+                            <TouchableOpacity
+                              style={styles.actionBtn}
+                              onPress={() => openEdit(op)}
+                              accessibilityLabel={`Edit ${op.title}`}
+                              accessibilityRole="button"
+                              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                            >
                               <Text style={styles.actionText}>Edit</Text>
                             </TouchableOpacity>
                             {op.status !== 'Archived' && (
-                              <TouchableOpacity style={styles.actionBtn} disabled={isArchiving} onPress={() => handleArchive(op)}>
+                              <TouchableOpacity
+                                style={styles.actionBtn}
+                                disabled={isArchiving}
+                                onPress={() => handleArchive(op)}
+                                accessibilityLabel={`Archive ${op.title}`}
+                                accessibilityRole="button"
+                                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                              >
                                 <Text style={styles.actionText}>Archive</Text>
                               </TouchableOpacity>
                             )}
                             {op.status === 'Active' && (
-                              <TouchableOpacity style={styles.actionBtn} disabled={isCancelling} onPress={() => handleCancel(op)}>
+                              <TouchableOpacity
+                                style={styles.actionBtn}
+                                disabled={isCancelling}
+                                onPress={() => handleCancel(op)}
+                                accessibilityLabel={`Cancel ${op.title}`}
+                                accessibilityRole="button"
+                                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                              >
                                 <Text style={styles.actionText}>Cancel</Text>
                               </TouchableOpacity>
                             )}
                             {op.status === 'Active' && (
-                              <TouchableOpacity style={styles.actionBtn} disabled={isEndingNow} onPress={() => handleEndNow(op)}>
+                              <TouchableOpacity
+                                style={styles.actionBtn}
+                                disabled={isEndingNow}
+                                onPress={() => handleEndNow(op)}
+                                accessibilityLabel={`End ${op.title} now`}
+                                accessibilityRole="button"
+                                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                              >
                                 <Text style={styles.actionText}>End Now</Text>
                               </TouchableOpacity>
                             )}
                             {(op.status === 'Archived' || op.status === 'Cancelled') && (
-                              <TouchableOpacity style={styles.actionBtn} disabled={isReactivating} onPress={() => handleReactivate(op)}>
+                              <TouchableOpacity
+                                style={styles.actionBtn}
+                                disabled={isReactivating}
+                                onPress={() => handleReactivate(op)}
+                                accessibilityLabel={`Reactivate ${op.title}`}
+                                accessibilityRole="button"
+                                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                              >
                                 <Text style={styles.actionText}>Reactivate</Text>
                               </TouchableOpacity>
                             )}
-                            <TouchableOpacity style={styles.deleteActionBtn} onPress={() => handleDelete(op)}>
+                            <TouchableOpacity
+                              style={styles.deleteActionBtn}
+                              onPress={() => handleDelete(op)}
+                              accessibilityLabel={`Delete ${op.title}`}
+                              accessibilityRole="button"
+                              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                            >
                               <Text style={styles.deleteActionText}>Delete</Text>
                             </TouchableOpacity>
                           </View>
@@ -349,13 +401,27 @@ const OperationsScreen = () => {
           )}
           {opsTotalCount > 0 && (
               <View style={styles.pageRow}>
-                  <TouchableOpacity style={[styles.pageBtn, opsPage <= 1 && styles.pageBtnDisabled]} onPress={() => setOpsPage(p => Math.max(1, p - 1))} disabled={opsPage <= 1}>
+                  <TouchableOpacity
+                    style={[styles.pageBtn, opsPage <= 1 && styles.pageBtnDisabled]}
+                    onPress={() => setOpsPage(p => Math.max(1, p - 1))}
+                    disabled={opsPage <= 1}
+                    accessibilityLabel="Previous page"
+                    accessibilityRole="button"
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  >
                       <Text style={{ color: theme.colors.text }}>Prev</Text>
                   </TouchableOpacity>
                   <Text style={{ color: theme.colors.textSecondary }}>
                       {isFetchingOps ? 'Loading…' : `Page ${opsPage} of ${opsTotalPages}`}
                   </Text>
-                  <TouchableOpacity style={[styles.pageBtn, opsPage >= opsTotalPages && styles.pageBtnDisabled]} onPress={() => setOpsPage(p => Math.min(opsTotalPages, p + 1))} disabled={opsPage >= opsTotalPages}>
+                  <TouchableOpacity
+                    style={[styles.pageBtn, opsPage >= opsTotalPages && styles.pageBtnDisabled]}
+                    onPress={() => setOpsPage(p => Math.min(opsTotalPages, p + 1))}
+                    disabled={opsPage >= opsTotalPages}
+                    accessibilityLabel="Next page"
+                    accessibilityRole="button"
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  >
                       <Text style={{ color: theme.colors.text }}>Next</Text>
                   </TouchableOpacity>
               </View>
@@ -388,7 +454,12 @@ const OperationsScreen = () => {
         <View style={styles.modalWrap}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Operation Details</Text>
-            <TouchableOpacity onPress={() => setShowViewModal(false)}>
+            <TouchableOpacity
+              onPress={() => setShowViewModal(false)}
+              accessibilityLabel="Close"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Text style={styles.modalClose}>Close</Text>
             </TouchableOpacity>
           </View>
@@ -419,7 +490,12 @@ const OperationsScreen = () => {
         <View style={styles.modalWrap}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Edit Operation</Text>
-            <TouchableOpacity onPress={() => setShowEditModal(false)}>
+            <TouchableOpacity
+              onPress={() => setShowEditModal(false)}
+              accessibilityLabel="Close"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Text style={styles.modalClose}>Close</Text>
             </TouchableOpacity>
           </View>
@@ -431,21 +507,36 @@ const OperationsScreen = () => {
             <TextInput style={styles.input} value={editVenue} onChangeText={setEditVenue} placeholder="Venue" placeholderTextColor={theme.colors.textSecondary} />
 
             <Text style={styles.detailLabel}>Date</Text>
-            <TouchableOpacity style={styles.input} onPress={() => setShowDatePicker(true)}>
+            <TouchableOpacity
+              style={styles.input}
+              onPress={() => setShowDatePicker(true)}
+              accessibilityLabel={editDate ? `Date, ${editDate.toDateString()}` : 'Select date'}
+              accessibilityRole="button"
+            >
               <Text style={{ color: editDate ? theme.colors.text : theme.colors.textSecondary }}>
                 {editDate ? editDate.toDateString() : 'Select date'}
               </Text>
             </TouchableOpacity>
 
             <Text style={styles.detailLabel}>Start Time</Text>
-            <TouchableOpacity style={styles.input} onPress={() => setShowEditStartTimePicker(true)}>
+            <TouchableOpacity
+              style={styles.input}
+              onPress={() => setShowEditStartTimePicker(true)}
+              accessibilityLabel={editStartTime ? `Start time, ${dateToTimeOfDayString(editStartTime)}` : 'Select start time'}
+              accessibilityRole="button"
+            >
               <Text style={{ color: editStartTime ? theme.colors.text : theme.colors.textSecondary }}>
                 {editStartTime ? dateToTimeOfDayString(editStartTime) : 'Select start time'}
               </Text>
             </TouchableOpacity>
 
             <Text style={styles.detailLabel}>End Time</Text>
-            <TouchableOpacity style={styles.input} onPress={() => setShowEditEndTimePicker(true)}>
+            <TouchableOpacity
+              style={styles.input}
+              onPress={() => setShowEditEndTimePicker(true)}
+              accessibilityLabel={editEndTime ? `End time, ${dateToTimeOfDayString(editEndTime)}` : 'Select end time'}
+              accessibilityRole="button"
+            >
               <Text style={{ color: editEndTime ? theme.colors.text : theme.colors.textSecondary }}>
                 {editEndTime ? dateToTimeOfDayString(editEndTime) : 'Select end time'}
               </Text>
@@ -463,7 +554,12 @@ const OperationsScreen = () => {
             {editIsMultiDay && (
               <>
                 <Text style={styles.detailLabel}>End Date</Text>
-                <TouchableOpacity style={styles.input} onPress={() => setShowEditEndDatePicker(true)}>
+                <TouchableOpacity
+                  style={styles.input}
+                  onPress={() => setShowEditEndDatePicker(true)}
+                  accessibilityLabel={editEndDate ? `End date, ${editEndDate.toDateString()}` : 'Select end date'}
+                  accessibilityRole="button"
+                >
                   <Text style={{ color: editEndDate ? theme.colors.text : theme.colors.textSecondary }}>
                     {editEndDate ? editEndDate.toDateString() : 'Select end date'}
                   </Text>
@@ -471,7 +567,13 @@ const OperationsScreen = () => {
               </>
             )}
 
-            <TouchableOpacity style={[styles.saveBtn, saving && { opacity: 0.6 }]} onPress={handleUpdate} disabled={saving}>
+            <TouchableOpacity
+              style={[styles.saveBtn, saving && { opacity: 0.6 }]}
+              onPress={handleUpdate}
+              disabled={saving}
+              accessibilityLabel="Save changes"
+              accessibilityRole="button"
+            >
               {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveBtnText}>SAVE CHANGES</Text>}
             </TouchableOpacity>
           </View>
@@ -482,7 +584,12 @@ const OperationsScreen = () => {
         <View style={styles.modalWrap}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Reports — {selectedOp?.title}</Text>
-            <TouchableOpacity onPress={() => setShowReportsModal(false)}>
+            <TouchableOpacity
+              onPress={() => setShowReportsModal(false)}
+              accessibilityLabel="Close"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Text style={styles.modalClose}>Close</Text>
             </TouchableOpacity>
           </View>

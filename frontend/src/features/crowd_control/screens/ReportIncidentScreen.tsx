@@ -186,7 +186,13 @@ const ReportIncidentScreen = () => {
     };
 
     const NotifyCheckbox = ({ label, value, onToggle, color }: { label: string; value: boolean; onToggle: () => void; color: string }) => (
-        <TouchableOpacity style={[styles.notifyItem, value && { borderColor: color, backgroundColor: color + '15' }]} onPress={onToggle}>
+        <TouchableOpacity
+            style={[styles.notifyItem, value && { borderColor: color, backgroundColor: color + '15' }]}
+            onPress={onToggle}
+            accessibilityLabel={`Notify ${label}`}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: value }}
+        >
             <Ionicons name={value ? 'checkbox' : 'square-outline'} size={20} color={value ? color : theme.colors.textSecondary} />
             <Text style={[styles.notifyLabel, value && { color }]}>{label}</Text>
         </TouchableOpacity>
@@ -199,7 +205,13 @@ const ReportIncidentScreen = () => {
             <DashboardSection title="Incident Category" containerStyle={{ marginTop: -20 }}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.typeScroll} keyboardShouldPersistTaps="handled">
                     {INCIDENT_TYPES.map(t => (
-                        <TouchableOpacity key={t} style={[styles.typeChip, selectedType === t && styles.chipActive]} onPress={() => setSelectedType(t)}>
+                        <TouchableOpacity
+                            key={t}
+                            style={[styles.typeChip, selectedType === t && styles.chipActive]}
+                            onPress={() => setSelectedType(t)}
+                            accessibilityLabel={t}
+                            accessibilityRole="button"
+                        >
                             <Text style={[styles.chipText, selectedType === t && styles.chipTextActive]}>{t.toUpperCase()}</Text>
                         </TouchableOpacity>
                     ))}
@@ -210,7 +222,13 @@ const ReportIncidentScreen = () => {
                 <Text style={styles.label}>Severity Level</Text>
                 <View style={styles.prioRow}>
                     {['minor', 'moderate', 'critical'].map(s => (
-                        <TouchableOpacity key={s} style={[styles.prioBtn, severity === s && { backgroundColor: s === 'critical' ? '#EF4444' : s === 'moderate' ? '#F59E0B' : '#10B981' }]} onPress={() => setSeverity(s)}>
+                        <TouchableOpacity
+                            key={s}
+                            style={[styles.prioBtn, severity === s && { backgroundColor: s === 'critical' ? '#EF4444' : s === 'moderate' ? '#F59E0B' : '#10B981' }]}
+                            onPress={() => setSeverity(s)}
+                            accessibilityLabel={`${s} severity`}
+                            accessibilityRole="button"
+                        >
                             <Text style={[styles.prioText, severity === s && { color: '#FFFFFF' }]}>{s.toUpperCase()}</Text>
                         </TouchableOpacity>
                     ))}
@@ -228,11 +246,21 @@ const ReportIncidentScreen = () => {
 
             <DashboardSection title="Attach Evidence">
                 <View style={styles.evidenceButtons}>
-                    <TouchableOpacity style={styles.evidenceButton} onPress={capturePhoto}>
+                    <TouchableOpacity
+                        style={styles.evidenceButton}
+                        onPress={capturePhoto}
+                        accessibilityLabel="Attach photo"
+                        accessibilityRole="button"
+                    >
                         <Ionicons name="camera-outline" size={22} color={theme.colors.primary} />
                         <Text style={styles.evidenceButtonText}>Photo</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.evidenceButton} onPress={captureVideo}>
+                    <TouchableOpacity
+                        style={styles.evidenceButton}
+                        onPress={captureVideo}
+                        accessibilityLabel="Attach video"
+                        accessibilityRole="button"
+                    >
                         <Ionicons name="videocam-outline" size={22} color={theme.colors.primary} />
                         <Text style={styles.evidenceButtonText}>Video</Text>
                     </TouchableOpacity>
@@ -266,10 +294,22 @@ const ReportIncidentScreen = () => {
                     still fired twice and filed the same report twice. This
                     is also the app's highest-pressure screen, exactly where
                     a double-tap is most likely. */}
-                <TouchableOpacity style={[styles.submitBtn, isReporting && { opacity: 0.6 }]} onPress={() => handleSubmit(false)} disabled={isReporting}>
+                <TouchableOpacity
+                    style={[styles.submitBtn, isReporting && { opacity: 0.6 }]}
+                    onPress={() => handleSubmit(false)}
+                    disabled={isReporting}
+                    accessibilityLabel="Transmit report"
+                    accessibilityRole="button"
+                >
                     {isReporting ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="send" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>TRANSMIT REPORT</Text></>}
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.emergencyBtn, isReporting && { opacity: 0.6 }]} onPress={() => handleSubmit(true)} disabled={isReporting}>
+                <TouchableOpacity
+                    style={[styles.emergencyBtn, isReporting && { opacity: 0.6 }]}
+                    onPress={() => handleSubmit(true)}
+                    disabled={isReporting}
+                    accessibilityLabel="SOS, crowd emergency"
+                    accessibilityRole="button"
+                >
                     <Ionicons name="warning" size={20} color="#FFFFFF" />
                     <Text style={styles.submitBtnText}>SOS: CROWD EMERGENCY</Text>
                 </TouchableOpacity>

@@ -356,6 +356,8 @@ export default function ChatScreen() {
         style={[styles.conversationCard, isActive && styles.conversationCardActive]}
         onPress={() => setSelectedConversationId(item.id)}
         activeOpacity={0.8}
+        accessibilityLabel={`Open chat with ${title}`}
+        accessibilityRole="button"
       >
         <View style={styles.avatarCircle}>
           <Text style={styles.avatarText}>{title.charAt(0).toUpperCase()}</Text>
@@ -411,7 +413,12 @@ export default function ChatScreen() {
           <View>
             <Text style={styles.headerTitle}>Chats</Text>
           </View>
-          <TouchableOpacity style={styles.headerButton} onPress={() => setCreateModalVisible(true)}>
+          <TouchableOpacity
+            style={styles.headerButton}
+            onPress={() => setCreateModalVisible(true)}
+            accessibilityLabel="New chat"
+            accessibilityRole="button"
+          >
             <Ionicons name="create-outline" size={20} color={theme.colors.white} />
             <Text style={styles.headerButtonText}>New chat</Text>
           </TouchableOpacity>
@@ -428,11 +435,20 @@ export default function ChatScreen() {
           transparent
           onRequestClose={resetModalState}
         >
+          {/* Backdrop: only exists to catch tap-outside-to-dismiss - no
+              spoken label needed for an invisible control. */}
           <Pressable style={styles.modalOverlay} onPress={resetModalState}>
+            {/* Inner layer exists purely to stop the tap from bubbling to the
+                backdrop above - not a control of its own. */}
             <Pressable style={styles.modalCard} onPress={() => undefined}>
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>Start chat</Text>
-                <TouchableOpacity onPress={resetModalState}>
+                <TouchableOpacity
+                  onPress={resetModalState}
+                  accessibilityLabel="Close"
+                  accessibilityRole="button"
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                >
                   <Ionicons name="close" size={22} color={theme.colors.text} />
                 </TouchableOpacity>
               </View>
@@ -446,12 +462,16 @@ export default function ChatScreen() {
                       setGroupName('');
                       setSelectedUsers([]);
                     }}
+                    accessibilityLabel="Direct chat"
+                    accessibilityRole="button"
                   >
                     <Text style={[styles.modeButtonText, !groupMode && styles.modeButtonTextActive]}>Direct</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.modeButton, groupMode && styles.modeButtonActive]}
                     onPress={() => setGroupMode(true)}
+                    accessibilityLabel="Group chat"
+                    accessibilityRole="button"
                   >
                     <Text style={[styles.modeButtonText, groupMode && styles.modeButtonTextActive]}>Group</Text>
                   </TouchableOpacity>
@@ -479,6 +499,8 @@ export default function ChatScreen() {
                           key={op.id}
                           style={[styles.userRow, selected && styles.userRowSelected]}
                           onPress={() => setSelectedOperationId(selected ? null : opId)}
+                          accessibilityLabel={selected ? `Unlink operation ${op.title}` : `Link to operation ${op.title}`}
+                          accessibilityRole="button"
                         >
                           <Ionicons name="flag-outline" size={18} color={theme.colors.textSecondary} />
                           <View style={{ flex: 1, marginLeft: 8 }}>
@@ -509,6 +531,10 @@ export default function ChatScreen() {
                             handleStartDirectChat(user);
                           }
                         }}
+                        accessibilityLabel={groupMode
+                          ? (selectedUsers.includes(user.id) ? `Remove ${user.name} from group` : `Add ${user.name} to group`)
+                          : `Start chat with ${user.name}`}
+                        accessibilityRole="button"
                       >
                         {groupMode && (
                           <View
@@ -542,6 +568,8 @@ export default function ChatScreen() {
                     style={[styles.createGroupButton, creatingGroup && styles.createGroupButtonDisabled]}
                     onPress={handleCreateGroup}
                     disabled={creatingGroup}
+                    accessibilityLabel="Create group"
+                    accessibilityRole="button"
                   >
                     {creatingGroup ? (
                       <ActivityIndicator color={theme.colors.white} />
@@ -563,7 +591,12 @@ export default function ChatScreen() {
         <View style={styles.loadingContainer}>
           <Ionicons name="cloud-offline-outline" size={40} color={theme.colors.textSecondary} />
           <Text style={styles.emptyTitle}>Unable to load chats</Text>
-          <TouchableOpacity style={styles.retryMessagesButton} onPress={() => refetchConversations()}>
+          <TouchableOpacity
+            style={styles.retryMessagesButton}
+            onPress={() => refetchConversations()}
+            accessibilityLabel="Retry loading chats"
+            accessibilityRole="button"
+          >
             <Text style={styles.retryMessagesButtonText}>Retry</Text>
           </TouchableOpacity>
         </View>
@@ -591,7 +624,13 @@ export default function ChatScreen() {
         {selectedConversation ? (
           <View style={styles.content}>
             <View style={styles.chatHeader}>
-              <TouchableOpacity style={styles.backButton} onPress={() => setSelectedConversationId(null)}>
+              <TouchableOpacity
+                style={styles.backButton}
+                onPress={() => setSelectedConversationId(null)}
+                accessibilityLabel="Go back to chat list"
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              >
                 <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
               </TouchableOpacity>
               <View style={{ flex: 1 }}>
@@ -620,7 +659,12 @@ export default function ChatScreen() {
                 ) : messagesError ? (
                   <View style={styles.emptyMessages}>
                     <Text style={styles.emptyTitle}>Unable to load messages</Text>
-                    <TouchableOpacity style={styles.retryMessagesButton} onPress={() => refetchMessages()}>
+                    <TouchableOpacity
+                      style={styles.retryMessagesButton}
+                      onPress={() => refetchMessages()}
+                      accessibilityLabel="Retry loading messages"
+                      accessibilityRole="button"
+                    >
                       <Text style={styles.retryMessagesButtonText}>Retry</Text>
                     </TouchableOpacity>
                   </View>
@@ -650,6 +694,9 @@ export default function ChatScreen() {
                 style={[styles.sendButton, (!composerText.trim() || sendingMessage) && styles.sendButtonDisabled]}
                 onPress={handleSendMessage}
                 disabled={!composerText.trim() || sendingMessage}
+                accessibilityLabel="Send message"
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
                 <Ionicons name="send" size={18} color={theme.colors.white} />
               </TouchableOpacity>
@@ -664,7 +711,12 @@ export default function ChatScreen() {
                   <Text style={styles.headerSubtitle}>{totalUnread} unread messages</Text>
                 )}
               </View>
-              <TouchableOpacity style={styles.headerButton} onPress={() => setCreateModalVisible(true)}>
+              <TouchableOpacity
+                style={styles.headerButton}
+                onPress={() => setCreateModalVisible(true)}
+                accessibilityLabel="New chat"
+                accessibilityRole="button"
+              >
                 <Ionicons name="create-outline" size={20} color={theme.colors.white} />
                 <Text style={styles.headerButtonText}>New chat</Text>
               </TouchableOpacity>
@@ -693,11 +745,20 @@ export default function ChatScreen() {
           transparent
           onRequestClose={resetModalState}
         >
+          {/* Backdrop: only exists to catch tap-outside-to-dismiss - no
+              spoken label needed for an invisible control. */}
           <Pressable style={styles.modalOverlay} onPress={resetModalState}>
+            {/* Inner layer exists purely to stop the tap from bubbling to the
+                backdrop above - not a control of its own. */}
             <Pressable style={styles.modalCard} onPress={() => undefined}>
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>Start chat</Text>
-                <TouchableOpacity onPress={resetModalState}>
+                <TouchableOpacity
+                  onPress={resetModalState}
+                  accessibilityLabel="Close"
+                  accessibilityRole="button"
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                >
                   <Ionicons name="close" size={22} color={theme.colors.text} />
                 </TouchableOpacity>
               </View>
@@ -711,12 +772,16 @@ export default function ChatScreen() {
                       setGroupName('');
                       setSelectedUsers([]);
                     }}
+                    accessibilityLabel="Direct chat"
+                    accessibilityRole="button"
                   >
                     <Text style={[styles.modeButtonText, !groupMode && styles.modeButtonTextActive]}>Direct</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.modeButton, groupMode && styles.modeButtonActive]}
                     onPress={() => setGroupMode(true)}
+                    accessibilityLabel="Group chat"
+                    accessibilityRole="button"
                   >
                     <Text style={[styles.modeButtonText, groupMode && styles.modeButtonTextActive]}>Group</Text>
                   </TouchableOpacity>
@@ -744,6 +809,8 @@ export default function ChatScreen() {
                         key={op.id}
                         style={[styles.userRow, selected && styles.userRowSelected]}
                         onPress={() => setSelectedOperationId(selected ? null : opId)}
+                        accessibilityLabel={selected ? `Unlink operation ${op.title}` : `Link to operation ${op.title}`}
+                        accessibilityRole="button"
                       >
                         <Ionicons name="flag-outline" size={18} color={theme.colors.textSecondary} />
                         <View style={{ flex: 1, marginLeft: 8 }}>
@@ -770,6 +837,10 @@ export default function ChatScreen() {
                         style={[styles.userRow, selected && styles.userRowSelected]}
                         onPress={() => (groupMode ? toggleUserSelection(item.id) : handleStartDirectChat(item))}
                         disabled={creatingDirect || creatingGroup}
+                        accessibilityLabel={groupMode
+                          ? (selected ? `Remove ${item.name} from group` : `Add ${item.name} to group`)
+                          : `Start chat with ${item.name}`}
+                        accessibilityRole="button"
                       >
                         <View style={styles.userAvatar}>
                           <Text style={styles.userAvatarText}>{item.name.charAt(0).toUpperCase()}</Text>
@@ -796,6 +867,8 @@ export default function ChatScreen() {
                   style={[styles.createGroupButton, creatingGroup && styles.createGroupButtonDisabled]}
                   onPress={handleCreateGroup}
                   disabled={creatingGroup}
+                  accessibilityLabel="Create group chat"
+                  accessibilityRole="button"
                 >
                   <Text style={styles.createGroupButtonText}>
                     {creatingGroup ? 'Creating...' : 'Create group chat'}

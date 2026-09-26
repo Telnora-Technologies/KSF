@@ -177,7 +177,13 @@ const ManageStructureScreen = () => {
 
             <View style={styles.tabBar}>
                 {['Organizations', 'Locations', 'Departments', 'Members'].map(tab => (
-                    <TouchableOpacity key={tab} style={[styles.tab, activeTab === tab && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }, { backgroundColor: activeTab === tab ? theme.colors.primary : theme.colors.card }]} onPress={() => { setActiveTab(tab); setSearchText(''); }}>
+                    <TouchableOpacity
+                        key={tab}
+                        style={[styles.tab, activeTab === tab && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }, { backgroundColor: activeTab === tab ? theme.colors.primary : theme.colors.card }]}
+                        onPress={() => { setActiveTab(tab); setSearchText(''); }}
+                        accessibilityLabel={`${tab} tab`}
+                        accessibilityRole="button"
+                    >
                         {/* H7: "Organizations"/"Departments" used to spill past their
                             own pill on a narrow phone - numberOfLines + shrink-to-fit
                             keeps the whole word inside it instead of clipping. */}
@@ -192,7 +198,12 @@ const ManageStructureScreen = () => {
             </View>
 
             <View style={styles.addSection}>
-                <TouchableOpacity style={[styles.addCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]} onPress={handleAddPress}>
+                <TouchableOpacity
+                    style={[styles.addCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
+                    onPress={handleAddPress}
+                    accessibilityLabel={`Register new ${activeTab.slice(0, -1)}`}
+                    accessibilityRole="button"
+                >
                     <View style={styles.addInfo}>
                         <Text style={[styles.addTitle, { color: theme.colors.text }]}>Register New {activeTab.slice(0, -1)}</Text>
                         <Text style={[styles.addSubtitle, { color: theme.colors.textSecondary }]}>Expand the force structure</Text>
@@ -214,7 +225,12 @@ const ManageStructureScreen = () => {
                             autoCapitalize="none"
                         />
                         {searchText.length > 0 && (
-                            <TouchableOpacity onPress={() => setSearchText('')}>
+                            <TouchableOpacity
+                                onPress={() => setSearchText('')}
+                                accessibilityLabel="Clear search"
+                                accessibilityRole="button"
+                                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                            >
                                 <Ionicons name="close-circle" size={18} color={theme.colors.textSecondary} />
                             </TouchableOpacity>
                         )}
@@ -234,12 +250,16 @@ const ManageStructureScreen = () => {
                                 : debouncedSearch ? `No ${activeTab.toLowerCase()} match "${debouncedSearch}"` : `No ${activeTab.toLowerCase()} found`}
                         </Text>
                     }
-                    renderItem={({ item }: { item: any }) => (
+                    renderItem={({ item }: { item: any }) => {
+                        const itemLabel = item.name || (item.user ? `${item.user.firstname} ${item.user.lastname}` : 'Unnamed');
+                        return (
                         <TouchableOpacity
                             style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border, marginLeft: activeTab === 'Locations' ? (item.depth || 0) * 20 : 0 }]}
                             onPress={() => handleOpenItem(item)}
                             activeOpacity={activeTab === 'Members' ? 1 : 0.85}
                             disabled={activeTab === 'Members'}
+                            accessibilityLabel={activeTab === 'Members' ? undefined : `Open ${itemLabel}`}
+                            accessibilityRole={activeTab === 'Members' ? undefined : 'button'}
                         >
                             <View style={styles.itemMain}>
                                 <Ionicons name={activeTab === 'Members' ? "person" : activeTab === 'Locations' ? "location" : "business"} size={22} color={theme.colors.textSecondary} />
@@ -251,36 +271,61 @@ const ManageStructureScreen = () => {
                                 </View>
                             </View>
                             <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                                <TouchableOpacity onPress={() => {
+                                <TouchableOpacity
+                                    onPress={() => {
                                     if (activeTab === 'Organizations') router.push({ pathname: '/editOrganization', params: { id: String(item.id), title: item.name, subtitle: item.code, issuedCount: String(item.issued_count || 0) } });
                                     else if (activeTab === 'Locations') router.push({ pathname: '/editRegion', params: { id: String(item.id), title: item.name, subtitle: item.expression, issuedCount: String(item.issued_count || 0) } });
                                     else if (activeTab === 'Departments') router.push({ pathname: '/editDepartment', params: { id: String(item.id), title: item.name, subtitle: item.expression, issuedCount: String(item.issued_count || 0) } });
                                     else if (activeTab === 'Members') router.push({ pathname: '/editWorkforce', params: { id: String(item.id), name: item.name || (item.user ? `${item.user.firstname} ${item.user.lastname}` : ''), age: item.age ? String(item.age) : '', phone: item.phone_number || '', label: item.label || '' } });
-                                }}>
+                                    }}
+                                    accessibilityLabel={`Edit ${itemLabel}`}
+                                    accessibilityRole="button"
+                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                >
                                     <Ionicons name="create" size={20} color={theme.colors.primary} />
                                 </TouchableOpacity>
                                 {activeTab !== 'Members' && (
-                                    <TouchableOpacity onPress={() => handleDelete(activeTab, item)}>
+                                    <TouchableOpacity
+                                        onPress={() => handleDelete(activeTab, item)}
+                                        accessibilityLabel={`Delete ${itemLabel}`}
+                                        accessibilityRole="button"
+                                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                    >
                                         <Ionicons name="trash-outline" size={20} color="#EF4444" />
                                     </TouchableOpacity>
                                 )}
                                 <StatusBadge label={activeTab === 'Members' ? (item.is_active ? 'ACTIVE' : 'IDLE') : 'OPERATIONAL'} type="info" />
                             </View>
                         </TouchableOpacity>
-                    )}
+                        );
+                    }}
                 />
             }
 
             {isSearchableTab && totalCount > 0 && (
                 <View style={styles.pageRow}>
-                    <TouchableOpacity style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]} onPress={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}>
+                    <TouchableOpacity
+                        style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
+                        onPress={() => setPage(p => Math.max(1, p - 1))}
+                        disabled={page <= 1}
+                        accessibilityLabel="Previous page"
+                        accessibilityRole="button"
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
                         <Ionicons name="chevron-back" size={16} color={theme.colors.text} />
                         <Text style={{ color: theme.colors.text }}>Prev</Text>
                     </TouchableOpacity>
                     <Text style={{ color: theme.colors.textSecondary }}>
                         {isFetchingPage ? 'Loading…' : `Page ${page} of ${totalPages}`}
                     </Text>
-                    <TouchableOpacity style={[styles.pageBtn, page >= totalPages && styles.pageBtnDisabled]} onPress={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
+                    <TouchableOpacity
+                        style={[styles.pageBtn, page >= totalPages && styles.pageBtnDisabled]}
+                        onPress={() => setPage(p => Math.min(totalPages, p + 1))}
+                        disabled={page >= totalPages}
+                        accessibilityLabel="Next page"
+                        accessibilityRole="button"
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
                         <Text style={{ color: theme.colors.text }}>Next</Text>
                         <Ionicons name="chevron-forward" size={16} color={theme.colors.text} />
                     </TouchableOpacity>

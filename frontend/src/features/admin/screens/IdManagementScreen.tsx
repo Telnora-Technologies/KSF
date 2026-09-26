@@ -33,7 +33,13 @@ const STATUS_COLORS: Record<string, { color: string; bg: string }> = {
 
 const Header = ({ styles, iconColor }: { styles: Styles; iconColor: string }) => (
     <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => router.back()}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
             <Ionicons name="arrow-back" size={24} color={iconColor} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>ID Management</Text>
@@ -56,11 +62,23 @@ const SlotRow = ({ slot, styles, onRevoke, onHistory }: { slot: WorkforceIdSlot;
             <View style={[styles.statusBadge, { backgroundColor: badge.bg }]}>
                 <Text style={[styles.statusBadgeText, { color: badge.color }]}>{slot.status}</Text>
             </View>
-            <TouchableOpacity style={styles.iconButton} onPress={onHistory}>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={onHistory}
+              accessibilityLabel={`View history for ${slot.label}`}
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
                 <Ionicons name="time-outline" size={20} color={STATUS_COLORS.AVAILABLE.color} />
             </TouchableOpacity>
             {slot.status === 'ACTIVE' && (
-                <TouchableOpacity style={styles.iconButton} onPress={onRevoke}>
+                <TouchableOpacity
+                  style={styles.iconButton}
+                  onPress={onRevoke}
+                  accessibilityLabel={`Revoke ${slot.label}`}
+                  accessibilityRole="button"
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                >
                     <Ionicons name="close-circle-outline" size={20} color="#B91C1C" />
                 </TouchableOpacity>
             )}
@@ -109,6 +127,8 @@ const IdManagementScreen = () => {
                             key={org.id}
                             style={[styles.orgTab, activeOrgId === org.id && { backgroundColor: theme.colors.primary }]}
                             onPress={() => setOrganizationId(org.id)}
+                            accessibilityLabel={org.name || org.code}
+                            accessibilityRole="button"
                         >
                             <Text style={[styles.orgTabText, activeOrgId === org.id && { color: '#FFFFFF' }]}>{org.code}</Text>
                         </TouchableOpacity>
@@ -156,10 +176,20 @@ const IdManagementScreen = () => {
                             multiline
                         />
                         <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
-                            <TouchableOpacity style={styles.modalCancelBtn} onPress={() => { setRevokeTarget(null); setReason(''); }}>
+                            <TouchableOpacity
+                              style={styles.modalCancelBtn}
+                              onPress={() => { setRevokeTarget(null); setReason(''); }}
+                              accessibilityLabel="Cancel"
+                              accessibilityRole="button"
+                            >
                                 <Text style={{ color: theme.colors.text, fontWeight: '700' }}>Cancel</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity style={styles.modalRevokeBtn} onPress={handleRevoke}>
+                            <TouchableOpacity
+                              style={styles.modalRevokeBtn}
+                              onPress={handleRevoke}
+                              accessibilityLabel={`Revoke ${revokeTarget?.label}`}
+                              accessibilityRole="button"
+                            >
                                 <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Revoke</Text>
                             </TouchableOpacity>
                         </View>
@@ -184,7 +214,12 @@ const IdManagementScreen = () => {
                                 </View>
                             ))}
                         </ScrollView>
-                        <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setHistorySlotId(null)}>
+                        <TouchableOpacity
+                          style={styles.modalCancelBtn}
+                          onPress={() => setHistorySlotId(null)}
+                          accessibilityLabel="Close"
+                          accessibilityRole="button"
+                        >
                             <Text style={{ color: theme.colors.text, fontWeight: '700' }}>Close</Text>
                         </TouchableOpacity>
                     </View>

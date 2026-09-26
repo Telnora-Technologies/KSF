@@ -355,6 +355,9 @@ const RouteDetailScreen = () => {
               <TouchableOpacity
                 style={{ backgroundColor: theme.colors.primary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
                 onPress={() => openComposer('assign_coordinator')}
+                accessibilityLabel={coordinator ? 'Reassign coordinator' : 'Assign coordinator'}
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
                 <Text style={{ color: theme.colors.white, fontSize: 11, fontWeight: '700' }}>
                   {coordinator ? 'Reassign' : 'Assign'}
@@ -376,7 +379,12 @@ const RouteDetailScreen = () => {
                 <StatusBadge label="URGENT" type="error" />
                 <Text style={styles.messageSender}>{latestMessage.sender?.name || 'Coordinator'} · {formatTimeAgo(latestMessage.created_at)}</Text>
                 <Text style={styles.messageText}>{latestMessage.content}</Text>
-                <TouchableOpacity style={styles.secondaryAction} onPress={() => openComposer('request_update')}>
+                <TouchableOpacity
+                  style={styles.secondaryAction}
+                  onPress={() => openComposer('request_update')}
+                  accessibilityLabel="Request update"
+                  accessibilityRole="button"
+                >
                   <Text style={styles.secondaryActionText}>Request Update</Text>
                 </TouchableOpacity>
               </>
@@ -444,6 +452,9 @@ const RouteDetailScreen = () => {
                   style={[styles.pauseButton, isResuming && { opacity: 0.6 }]}
                   disabled={isResuming}
                   onPress={handleResumeRoute}
+                  accessibilityLabel="Resume route"
+                  accessibilityRole="button"
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
                   <Text style={styles.pauseButtonText}>{isResuming ? 'Resuming…' : 'Resume Route'}</Text>
                 </TouchableOpacity>
@@ -453,6 +464,9 @@ const RouteDetailScreen = () => {
                 style={[styles.pauseButton, isPausing && { opacity: 0.6 }]}
                 disabled={isPausing}
                 onPress={() => openComposer('pause_route')}
+                accessibilityLabel="Pause route"
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
                 <Text style={styles.pauseButtonText}>Pause Route</Text>
               </TouchableOpacity>
@@ -466,6 +480,8 @@ const RouteDetailScreen = () => {
                   key={tab}
                   style={[styles.tabChip, logTab === tab && styles.tabChipActive]}
                   onPress={() => setLogTab(tab)}
+                  accessibilityLabel={`${tab} messages`}
+                  accessibilityRole="button"
                 >
                   <Text style={logTab === tab ? styles.tabChipTextActive : styles.tabChipText}>{tab.toUpperCase()}</Text>
                 </TouchableOpacity>
@@ -493,10 +509,20 @@ const RouteDetailScreen = () => {
         </ScrollView>
 
         <View style={styles.leadBottomBar}>
-          <TouchableOpacity style={styles.bottomPrimary} onPress={() => openComposer('reply')}>
+          <TouchableOpacity
+            style={styles.bottomPrimary}
+            onPress={() => openComposer('reply')}
+            accessibilityLabel="Message dispatcher"
+            accessibilityRole="button"
+          >
             <Text style={styles.bottomPrimaryText}>Message Dispatcher</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.bottomSecondary} onPress={() => router.push('/(app)/broadcast')}>
+          <TouchableOpacity
+            style={styles.bottomSecondary}
+            onPress={() => router.push('/(app)/broadcast')}
+            accessibilityLabel="Broadcast to route"
+            accessibilityRole="button"
+          >
             <Text style={styles.bottomPrimaryText}>Broadcast to Route</Text>
           </TouchableOpacity>
         </View>
@@ -519,6 +545,8 @@ const RouteDetailScreen = () => {
                         backgroundColor: selectedCoordinatorId === Number(staff.id) ? theme.colors.primary + '20' : 'transparent',
                       }}
                       onPress={() => setSelectedCoordinatorId(Number(staff.id))}
+                      accessibilityLabel={`${staff.firstname} ${staff.lastname} (${staff.role})`}
+                      accessibilityRole="button"
                     >
                       <Text style={{ color: theme.colors.text }}>{staff.firstname} {staff.lastname} ({staff.role})</Text>
                     </TouchableOpacity>
@@ -535,7 +563,13 @@ const RouteDetailScreen = () => {
                 />
               )}
               <View style={styles.modalActions}>
-                <TouchableOpacity style={styles.modalCancel} onPress={closeComposer}>
+                <TouchableOpacity
+                  style={styles.modalCancel}
+                  onPress={closeComposer}
+                  accessibilityLabel="Cancel"
+                  accessibilityRole="button"
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                >
                   <Text style={styles.modalCancelText}>Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -546,6 +580,9 @@ const RouteDetailScreen = () => {
                       ? isAssigning || !selectedCoordinatorId
                       : isSubmittingMessage || !messageText.trim()
                   }
+                  accessibilityLabel={composerMode === 'assign_coordinator' ? 'Assign' : 'Send message'}
+                  accessibilityRole="button"
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
                   <Text style={styles.modalSendText}>
                     {composerMode === 'assign_coordinator' ? 'Assign' : 'Send'}
@@ -622,15 +659,31 @@ const RouteDetailScreen = () => {
           )}
 
           <View style={styles.messageActionRow}>
-            <TouchableOpacity style={styles.primaryAction} onPress={() => openComposer('reply')}>
+            <TouchableOpacity
+              style={styles.primaryAction}
+              onPress={() => openComposer('reply')}
+              accessibilityLabel="Reply to coordinator"
+              accessibilityRole="button"
+            >
               <Text style={styles.primaryActionText}>Reply to Coordinator</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.secondaryAction} onPress={() => openComposer('request_update')}>
+            <TouchableOpacity
+              style={styles.secondaryAction}
+              onPress={() => openComposer('request_update')}
+              accessibilityLabel="Request update"
+              accessibilityRole="button"
+            >
               <Text style={styles.secondaryActionText}>Request Update</Text>
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity style={styles.escalateRow} onPress={handleEscalate} disabled={!primaryAlert || isEscalating}>
+          <TouchableOpacity
+            style={styles.escalateRow}
+            onPress={handleEscalate}
+            disabled={!primaryAlert || isEscalating}
+            accessibilityLabel="Escalate to transport lead"
+            accessibilityRole="button"
+          >
             <View style={styles.sectionHeaderLeft}>
               <Ionicons name="warning" size={16} color={theme.colors.error} />
               <Text style={styles.escalateRowText}>Escalate to Transport Lead</Text>
@@ -642,7 +695,13 @@ const RouteDetailScreen = () => {
         <View style={styles.sectionBlock}>
           <Text style={styles.blockTitle}>Route Actions</Text>
 
-          <TouchableOpacity style={styles.proceedRow} onPress={handleProceedAsPlanned} disabled={isConfirmingPlan}>
+          <TouchableOpacity
+            style={styles.proceedRow}
+            onPress={handleProceedAsPlanned}
+            disabled={isConfirmingPlan}
+            accessibilityLabel="Proceed as planned"
+            accessibilityRole="button"
+          >
             <View style={styles.sectionHeaderLeft}>
               <Ionicons name="checkmark-circle" size={16} color={theme.colors.success} />
               <Text style={styles.proceedText}>{isConfirmingPlan ? 'Confirming...' : 'Proceed as Planned'}</Text>
@@ -651,7 +710,12 @@ const RouteDetailScreen = () => {
           </TouchableOpacity>
 
           <View style={styles.actionTiles}>
-            <TouchableOpacity style={[styles.tile, styles.blueTile]} onPress={() => openComposer('request_ahead')}>
+            <TouchableOpacity
+              style={[styles.tile, styles.blueTile]}
+              onPress={() => openComposer('request_ahead')}
+              accessibilityLabel="Request ahead"
+              accessibilityRole="button"
+            >
               <Text style={styles.tileTitle}>Request</Text>
               <Text style={styles.tileSubtitle}>Ahead</Text>
             </TouchableOpacity>
@@ -665,6 +729,8 @@ const RouteDetailScreen = () => {
               <TouchableOpacity
                 style={[styles.tile, styles.amberTile]}
                 onPress={() => openComposer('request_vehicles')}
+                accessibilityLabel="Request additional vehicle"
+                accessibilityRole="button"
               >
                 <Text style={[styles.tileTitle, styles.amberTileText]}>Request Additional</Text>
                 <Text style={[styles.tileSubtitle, styles.amberTileText]}>Vehicle</Text>
@@ -689,6 +755,8 @@ const RouteDetailScreen = () => {
                 <TouchableOpacity
                   style={styles.assignConductorBtn}
                   onPress={() => openAssignConductor(assignment.id)}
+                  accessibilityLabel={`${assignment.conductor_id ? 'Reassign' : 'Assign'} conductor for ${assignment.vehicle?.plate_number || 'vehicle'}`}
+                  accessibilityRole="button"
                 >
                   <Text style={styles.assignConductorBtnText}>
                     {assignment.conductor_id ? 'Reassign' : 'Assign Conductor'}
@@ -753,6 +821,8 @@ const RouteDetailScreen = () => {
                         backgroundColor: selectedConductorId === Number(staff.id) ? theme.colors.primary + '20' : 'transparent',
                       }}
                       onPress={() => setSelectedConductorId(Number(staff.id))}
+                      accessibilityLabel={`${staff.firstname} ${staff.lastname}`}
+                      accessibilityRole="button"
                     >
                       <Text style={{ color: theme.colors.text }}>{staff.firstname} {staff.lastname}</Text>
                     </TouchableOpacity>
@@ -773,7 +843,13 @@ const RouteDetailScreen = () => {
             )}
 
             <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.modalCancel} onPress={closeComposer}>
+              <TouchableOpacity
+                style={styles.modalCancel}
+                onPress={closeComposer}
+                accessibilityLabel="Cancel"
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -786,6 +862,9 @@ const RouteDetailScreen = () => {
                       ? isAssigningConductor || !selectedConductorId
                       : isSubmittingMessage || !messageText.trim()
                 }
+                accessibilityLabel={composerMode === 'request_vehicles' ? 'Send request' : composerMode === 'assign_conductor' ? 'Assign' : 'Send message'}
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
                 <Text style={styles.modalSendText}>
                   {composerMode === 'request_vehicles' ? 'Send Request' : composerMode === 'assign_conductor' ? 'Assign' : 'Send'}

@@ -270,11 +270,22 @@ const ManageZonesScreen = () => {
               />
 
               <View style={styles.locationRow}>
-                <TouchableOpacity style={styles.pickBtn} onPress={() => handlePickOnMap('create')}>
+                <TouchableOpacity
+                  style={styles.pickBtn}
+                  onPress={() => handlePickOnMap('create')}
+                  accessibilityLabel="Pick location on map"
+                  accessibilityRole="button"
+                >
                   <Ionicons name="map" size={18} color={theme.colors.primary} />
                   <Text style={styles.pickBtnText}>Pick on Map</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.pickBtn} onPress={() => handleUseCurrentLocation('create')} disabled={locating}>
+                <TouchableOpacity
+                  style={styles.pickBtn}
+                  onPress={() => handleUseCurrentLocation('create')}
+                  disabled={locating}
+                  accessibilityLabel="Use current location"
+                  accessibilityRole="button"
+                >
                   {locating ? (
                     <ActivityIndicator color={theme.colors.primary} />
                   ) : (
@@ -296,6 +307,8 @@ const ManageZonesScreen = () => {
                 style={[styles.submitBtn, saving && { opacity: 0.6 }]}
                 onPress={handleCreateZone}
                 disabled={saving}
+                accessibilityLabel="Add zone"
+                accessibilityRole="button"
               >
                 {saving ? (
                   <ActivityIndicator color="#FFFFFF" />
@@ -359,11 +372,21 @@ const ManageZonesScreen = () => {
               </View>
             )}
             <View style={styles.zoneActions}>
-              <TouchableOpacity style={styles.editBtn} onPress={() => openEditZone(item)}>
+              <TouchableOpacity
+                style={styles.editBtn}
+                onPress={() => openEditZone(item)}
+                accessibilityLabel={`Edit ${item.name}`}
+                accessibilityRole="button"
+              >
                 <Ionicons name="create" size={14} color={theme.colors.primary} />
                 <Text style={styles.editBtnText}>Edit</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDeleteZone(item)}>
+              <TouchableOpacity
+                style={styles.deleteBtn}
+                onPress={() => handleDeleteZone(item)}
+                accessibilityLabel={`Delete ${item.name}`}
+                accessibilityRole="button"
+              >
                 <Ionicons name="trash" size={14} color="#FFFFFF" />
                 <Text style={styles.deleteBtnText}>Delete</Text>
               </TouchableOpacity>
@@ -376,7 +399,12 @@ const ManageZonesScreen = () => {
         <View style={styles.mapModal}>
           <View style={styles.mapHeader}>
             <Text style={styles.mapTitle}>Select Zone Location</Text>
-            <TouchableOpacity onPress={() => setShowMapModal(false)}>
+            <TouchableOpacity
+              onPress={() => setShowMapModal(false)}
+              accessibilityLabel="Close"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="close" size={22} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
@@ -407,7 +435,12 @@ const ManageZonesScreen = () => {
             </MapView>
           </View>
           <View style={styles.mapFooter}>
-            <TouchableOpacity style={styles.mapActionBtn} onPress={() => setShowMapModal(false)}>
+            <TouchableOpacity
+              style={styles.mapActionBtn}
+              onPress={() => setShowMapModal(false)}
+              accessibilityLabel="Done picking location"
+              accessibilityRole="button"
+            >
               <Text style={styles.mapActionText}>Done</Text>
             </TouchableOpacity>
           </View>
@@ -418,7 +451,12 @@ const ManageZonesScreen = () => {
         <View style={styles.editModal}>
           <View style={styles.mapHeader}>
             <Text style={styles.mapTitle}>Edit Zone</Text>
-            <TouchableOpacity onPress={() => setShowEditModal(false)}>
+            <TouchableOpacity
+              onPress={() => setShowEditModal(false)}
+              accessibilityLabel="Close"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="close" size={22} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
@@ -451,11 +489,22 @@ const ManageZonesScreen = () => {
             />
 
             <View style={styles.locationRow}>
-              <TouchableOpacity style={styles.pickBtn} onPress={() => handlePickOnMap('edit')}>
+              <TouchableOpacity
+                style={styles.pickBtn}
+                onPress={() => handlePickOnMap('edit')}
+                accessibilityLabel="Pick location on map"
+                accessibilityRole="button"
+              >
                 <Ionicons name="map" size={18} color={theme.colors.primary} />
                 <Text style={styles.pickBtnText}>Pick on Map</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.pickBtn} onPress={() => handleUseCurrentLocation('edit')} disabled={locating}>
+              <TouchableOpacity
+                style={styles.pickBtn}
+                onPress={() => handleUseCurrentLocation('edit')}
+                disabled={locating}
+                accessibilityLabel="Use current location"
+                accessibilityRole="button"
+              >
                 {locating ? (
                   <ActivityIndicator color={theme.colors.primary} />
                 ) : (
@@ -474,7 +523,13 @@ const ManageZonesScreen = () => {
             </Text>
           </View>
           <View style={styles.editFooter}>
-            <TouchableOpacity style={[styles.submitBtn, editSaving && { opacity: 0.6 }]} onPress={handleUpdateZone} disabled={editSaving}>
+            <TouchableOpacity
+              style={[styles.submitBtn, editSaving && { opacity: 0.6 }]}
+              onPress={handleUpdateZone}
+              disabled={editSaving}
+              accessibilityLabel="Save changes"
+              accessibilityRole="button"
+            >
               {editSaving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.submitBtnText}>SAVE CHANGES</Text>}
             </TouchableOpacity>
           </View>

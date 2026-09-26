@@ -49,7 +49,12 @@ const VisitHistoryModal = ({ member, onClose, styles, theme }: { member: VipMemb
               <Text style={styles.modalTitle}>Visit History</Text>
               <Text style={styles.modalSubtitle}>{member?.first_name} {member?.last_name}</Text>
             </View>
-            <TouchableOpacity onPress={onClose}><Ionicons name="close" size={24} color={theme.colors.text} /></TouchableOpacity>
+            <TouchableOpacity
+              onPress={onClose}
+              accessibilityLabel="Close"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            ><Ionicons name="close" size={24} color={theme.colors.text} /></TouchableOpacity>
           </View>
           {isLoading ? (
             <ActivityIndicator color={theme.colors.primary} style={{ padding: 24 }} />
@@ -94,7 +99,13 @@ const BadgePassScreen = () => {
 
   const Header = ({ user }: { user: User | null }) => (
     <View style={styles.header}>
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+      <TouchableOpacity
+        style={styles.backButton}
+        onPress={() => router.back()}
+        accessibilityLabel="Go back"
+        accessibilityRole="button"
+        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      >
         <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
       </TouchableOpacity>
       <Text style={styles.headerTitle}>VIP Management</Text>
@@ -329,12 +340,24 @@ const BadgePassScreen = () => {
         {photo ? (
           <View style={styles.photoPreviewContainer}>
             <Image source={{ uri: photo }} style={styles.photoPreview} />
-            <TouchableOpacity style={styles.removePhotoButton} onPress={() => onCapture('')}>
+            <TouchableOpacity
+              style={styles.removePhotoButton}
+              onPress={() => onCapture('')}
+              accessibilityLabel="Remove photo"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="close-circle" size={28} color={theme.colors.error} />
             </TouchableOpacity>
           </View>
         ) : (
-          <TouchableOpacity style={[styles.photoButton, loading && styles.photoButtonDisabled]} onPress={takePhoto} disabled={loading}>
+          <TouchableOpacity
+            style={[styles.photoButton, loading && styles.photoButtonDisabled]}
+            onPress={takePhoto}
+            disabled={loading}
+            accessibilityLabel="Capture photo"
+            accessibilityRole="button"
+          >
             {loading ? (
               <ActivityIndicator size="small" color={theme.colors.primary} />
             ) : (
@@ -350,7 +373,12 @@ const BadgePassScreen = () => {
   }
 
   const renderTabButton = (tab: TabType, label: string, icon: keyof typeof Ionicons.glyphMap) => (
-    <TouchableOpacity style={[styles.tabButton, activeTab === tab && styles.tabButtonActive]} onPress={() => setActiveTab(tab)}>
+    <TouchableOpacity
+      style={[styles.tabButton, activeTab === tab && styles.tabButtonActive]}
+      onPress={() => setActiveTab(tab)}
+      accessibilityLabel={label}
+      accessibilityRole="button"
+    >
       <Ionicons name={icon} size={20} color={activeTab === tab ? theme.colors.primary : theme.colors.textSecondary} />
       <Text style={[styles.tabButtonText, activeTab === tab && styles.tabButtonTextActive]}>{label}</Text>
     </TouchableOpacity>
@@ -375,7 +403,12 @@ const BadgePassScreen = () => {
             autoCapitalize="none"
           />
           {search.length > 0 && (
-            <TouchableOpacity onPress={() => setSearch('')}>
+            <TouchableOpacity
+              onPress={() => setSearch('')}
+              accessibilityLabel="Clear search"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="close-circle" size={20} color={theme.colors.textSecondary} />
             </TouchableOpacity>
           )}
@@ -387,6 +420,8 @@ const BadgePassScreen = () => {
               key={f}
               style={[styles.filterChip, presenceFilter === f && styles.filterChipSelected]}
               onPress={() => setPresenceFilter(f)}
+              accessibilityLabel={`Filter: ${f === 'all' ? 'All' : f === 'present' ? 'Present' : 'Away'}`}
+              accessibilityRole="button"
             >
               <Text style={[styles.filterChipText, presenceFilter === f && styles.filterChipTextSelected]}>
                 {f === 'all' ? 'All' : f === 'present' ? 'Present' : 'Away'}
@@ -457,6 +492,8 @@ const BadgePassScreen = () => {
                       style={[styles.checkBtn, styles.checkOutBtn]}
                       onPress={() => handleCheckOut(member)}
                       disabled={isCheckingOut}
+                      accessibilityLabel={`Check out ${member.first_name} ${member.last_name}`}
+                      accessibilityRole="button"
                     >
                       <Text style={styles.checkOutBtnText}>Check Out</Text>
                     </TouchableOpacity>
@@ -465,29 +502,61 @@ const BadgePassScreen = () => {
                       style={[styles.checkBtn, styles.checkInBtn]}
                       onPress={() => handleCheckIn(member)}
                       disabled={isCheckingIn}
+                      accessibilityLabel={`Check in ${member.first_name} ${member.last_name}`}
+                      accessibilityRole="button"
                     >
                       <Text style={styles.checkInBtnText}>Check In</Text>
                     </TouchableOpacity>
                   )
                 )}
-                <TouchableOpacity style={styles.actionBtn} onPress={() => setHistoryTarget(member)}>
+                <TouchableOpacity
+                  style={styles.actionBtn}
+                  onPress={() => setHistoryTarget(member)}
+                  accessibilityLabel={`View visit history for ${member.first_name} ${member.last_name}`}
+                  accessibilityRole="button"
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
                   <Ionicons name="time-outline" size={20} color={theme.colors.textSecondary} />
                 </TouchableOpacity>
                 {canManageVip && (
                   <>
-                    <TouchableOpacity style={styles.actionBtn} onPress={() => startEdit(member)}>
+                    <TouchableOpacity
+                      style={styles.actionBtn}
+                      onPress={() => startEdit(member)}
+                      accessibilityLabel={`Edit ${member.first_name} ${member.last_name}`}
+                      accessibilityRole="button"
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
                       <Ionicons name="create-outline" size={20} color={theme.colors.primary} />
                     </TouchableOpacity>
                     {member.flagged ? (
-                      <TouchableOpacity style={styles.actionBtn} onPress={() => handleUnflag(member)}>
+                      <TouchableOpacity
+                        style={styles.actionBtn}
+                        onPress={() => handleUnflag(member)}
+                        accessibilityLabel={`Unflag ${member.first_name} ${member.last_name}`}
+                        accessibilityRole="button"
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
                         <Ionicons name="flag" size={20} color="#B45309" />
                       </TouchableOpacity>
                     ) : (
-                      <TouchableOpacity style={styles.actionBtn} onPress={() => setFlagTarget(member)}>
+                      <TouchableOpacity
+                        style={styles.actionBtn}
+                        onPress={() => setFlagTarget(member)}
+                        accessibilityLabel={`Flag ${member.first_name} ${member.last_name}`}
+                        accessibilityRole="button"
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
                         <Ionicons name="flag-outline" size={20} color={theme.colors.textSecondary} />
                       </TouchableOpacity>
                     )}
-                    <TouchableOpacity style={styles.actionBtn} onPress={() => handleRemove(member)}>
+                    <TouchableOpacity
+                      style={styles.actionBtn}
+                      onPress={() => handleRemove(member)}
+                      accessibilityLabel={`Remove ${member.first_name} ${member.last_name}`}
+                      accessibilityRole="button"
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
                       <Ionicons name="trash-outline" size={20} color={theme.colors.error} />
                     </TouchableOpacity>
                   </>
@@ -500,14 +569,28 @@ const BadgePassScreen = () => {
 
       {totalCount > 0 && (
         <View style={styles.pageRow}>
-          <TouchableOpacity style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]} onPress={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>
+          <TouchableOpacity
+            style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
+            onPress={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page <= 1}
+            accessibilityLabel="Previous page"
+            accessibilityRole="button"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
             <Ionicons name="chevron-back" size={16} color={theme.colors.text} />
             <Text style={{ color: theme.colors.text }}>Prev</Text>
           </TouchableOpacity>
           <Text style={{ color: theme.colors.textSecondary }}>
             {isFetchingMembers ? 'Loading…' : `Page ${page} of ${totalPages}`}
           </Text>
-          <TouchableOpacity style={[styles.pageBtn, page >= totalPages && styles.pageBtnDisabled]} onPress={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
+          <TouchableOpacity
+            style={[styles.pageBtn, page >= totalPages && styles.pageBtnDisabled]}
+            onPress={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={page >= totalPages}
+            accessibilityLabel="Next page"
+            accessibilityRole="button"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
             <Text style={{ color: theme.colors.text }}>Next</Text>
             <Ionicons name="chevron-forward" size={16} color={theme.colors.text} />
           </TouchableOpacity>
@@ -523,7 +606,12 @@ const BadgePassScreen = () => {
           <Ionicons name={isEditing ? 'create-outline' : 'person-add-outline'} size={24} color={theme.colors.primary} />
           <Text style={styles.formTitle}>{isEditing ? 'Edit VIP Member' : 'Register New VIP'}</Text>
           {isEditing && (
-            <TouchableOpacity onPress={() => { resetForm() }}>
+            <TouchableOpacity
+              onPress={() => { resetForm() }}
+              accessibilityLabel="Cancel edit"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Text style={styles.cancelEdit}>Cancel</Text>
             </TouchableOpacity>
           )}
@@ -543,7 +631,13 @@ const BadgePassScreen = () => {
 
         <PhotoCapture label="Photo (optional)" photo={vipPhoto} onCapture={setVipPhoto} />
 
-        <TouchableOpacity style={[styles.generateButton, (isCreating || isUpdating) && styles.generateButtonDisabled]} onPress={handleSaveVip} disabled={isCreating || isUpdating}>
+        <TouchableOpacity
+          style={[styles.generateButton, (isCreating || isUpdating) && styles.generateButtonDisabled]}
+          onPress={handleSaveVip}
+          disabled={isCreating || isUpdating}
+          accessibilityLabel={isEditing ? 'Save changes' : 'Register VIP'}
+          accessibilityRole="button"
+        >
           {(isCreating || isUpdating) ? (
             <ActivityIndicator color={theme.colors.text} />
           ) : (
@@ -569,7 +663,12 @@ const BadgePassScreen = () => {
       {activeTab === 'list' || !canManageVip ? renderVIPList() : renderAddVIP()}
 
       {canManageVip && (
-        <TouchableOpacity style={styles.fab} onPress={() => setActiveTab('add')}>
+        <TouchableOpacity
+          style={styles.fab}
+          onPress={() => setActiveTab('add')}
+          accessibilityLabel="Register new VIP"
+          accessibilityRole="button"
+        >
           <Ionicons name="add" size={28} color={theme.colors.white} />
         </TouchableOpacity>
       )}
@@ -587,10 +686,20 @@ const BadgePassScreen = () => {
               onChangeText={setFlagReason}
               multiline
             />
-            <TouchableOpacity style={styles.modalSubmit} onPress={handleSubmitFlag}>
+            <TouchableOpacity
+              style={styles.modalSubmit}
+              onPress={handleSubmitFlag}
+              accessibilityLabel="Submit flag"
+              accessibilityRole="button"
+            >
               <Text style={styles.modalSubmitText}>Flag</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.modalCancel} onPress={() => { setFlagTarget(null); setFlagReason('') }}>
+            <TouchableOpacity
+              style={styles.modalCancel}
+              onPress={() => { setFlagTarget(null); setFlagReason('') }}
+              accessibilityLabel="Cancel"
+              accessibilityRole="button"
+            >
               <Text style={styles.modalCancelText}>Cancel</Text>
             </TouchableOpacity>
           </View>

@@ -324,7 +324,12 @@ const AdminReportsScreen = () => {
             autoCapitalize="none"
           />
           {searchText.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchText('')}>
+            <TouchableOpacity
+              onPress={() => setSearchText('')}
+              accessibilityLabel="Clear search"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="close-circle" size={18} color={theme.colors.textSecondary} />
             </TouchableOpacity>
           )}
@@ -336,6 +341,9 @@ const AdminReportsScreen = () => {
               key={c.key}
               style={[s.chip, statusFilter === c.key && s.chipActive]}
               onPress={() => setStatusFilter(c.key)}
+              accessibilityLabel={c.label}
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
               <Text style={[s.chipText, statusFilter === c.key && s.chipTextActive]}>{c.label}</Text>
             </TouchableOpacity>
@@ -343,16 +351,34 @@ const AdminReportsScreen = () => {
         </ScrollView>
 
         <View style={s.dateRow}>
-          <TouchableOpacity style={s.dateBtn} onPress={() => setShowFromPicker(true)}>
+          <TouchableOpacity
+            style={s.dateBtn}
+            onPress={() => setShowFromPicker(true)}
+            accessibilityLabel={fromDate ? `From date, ${toBackendDate(fromDate)}` : 'Set from date'}
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
             <Ionicons name="calendar-outline" size={15} color={theme.colors.textSecondary} />
             <Text style={s.dateBtnText}>{fromDate ? toBackendDate(fromDate) : 'From Date'}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={s.dateBtn} onPress={() => setShowToPicker(true)}>
+          <TouchableOpacity
+            style={s.dateBtn}
+            onPress={() => setShowToPicker(true)}
+            accessibilityLabel={toDate ? `To date, ${toBackendDate(toDate)}` : 'Set to date'}
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
             <Ionicons name="calendar-outline" size={15} color={theme.colors.textSecondary} />
             <Text style={s.dateBtnText}>{toDate ? toBackendDate(toDate) : 'To Date'}</Text>
           </TouchableOpacity>
           {hasDateFilter && (
-            <TouchableOpacity style={s.dateClearBtn} onPress={clearDateFilter}>
+            <TouchableOpacity
+              style={s.dateClearBtn}
+              onPress={clearDateFilter}
+              accessibilityLabel="Clear date filter"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="close-circle" size={15} color={theme.colors.error} />
               <Text style={s.dateClearText}>Clear</Text>
             </TouchableOpacity>
@@ -398,7 +424,14 @@ const AdminReportsScreen = () => {
           </View>
         ) : (
           operations.map(op => (
-            <TouchableOpacity key={op.id} style={s.opCard} onPress={() => setSelectedOp(op)} activeOpacity={0.85}>
+            <TouchableOpacity
+              key={op.id}
+              style={s.opCard}
+              onPress={() => setSelectedOp(op)}
+              activeOpacity={0.85}
+              accessibilityLabel={`View operation ${op.title}`}
+              accessibilityRole="button"
+            >
               <View style={{ flex: 1 }}>
                 <Text style={s.opTitle} numberOfLines={1}>{op.title}</Text>
                 <Text style={s.opSub} numberOfLines={1}>{op.venue || op.location} · {op.date}</Text>
@@ -411,14 +444,28 @@ const AdminReportsScreen = () => {
 
         {totalCount > 0 && (
           <View style={s.pageRow}>
-            <TouchableOpacity style={[s.pageBtn, page <= 1 && s.pageBtnDisabled]} onPress={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}>
+            <TouchableOpacity
+              style={[s.pageBtn, page <= 1 && s.pageBtnDisabled]}
+              onPress={() => setPage(p => Math.max(1, p - 1))}
+              disabled={page <= 1}
+              accessibilityLabel="Previous page"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="chevron-back" size={16} color={theme.colors.text} />
               <Text style={{ color: theme.colors.text }}>Prev</Text>
             </TouchableOpacity>
             <Text style={{ color: theme.colors.textSecondary }}>
               {isFetchingList ? 'Loading…' : `Page ${page} of ${totalPages}`}
             </Text>
-            <TouchableOpacity style={[s.pageBtn, page >= totalPages && s.pageBtnDisabled]} onPress={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
+            <TouchableOpacity
+              style={[s.pageBtn, page >= totalPages && s.pageBtnDisabled]}
+              onPress={() => setPage(p => Math.min(totalPages, p + 1))}
+              disabled={page >= totalPages}
+              accessibilityLabel="Next page"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Text style={{ color: theme.colors.text }}>Next</Text>
               <Ionicons name="chevron-forward" size={16} color={theme.colors.text} />
             </TouchableOpacity>
@@ -431,7 +478,12 @@ const AdminReportsScreen = () => {
         <View style={s.modalWrap}>
           <View style={s.modalHeader}>
             <Text style={s.modalTitle} numberOfLines={1}>{selectedOp?.title}</Text>
-            <TouchableOpacity onPress={() => setSelectedOp(null)}>
+            <TouchableOpacity
+              onPress={() => setSelectedOp(null)}
+              accessibilityLabel="Close operation details"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Text style={s.modalClose}>Close</Text>
             </TouchableOpacity>
           </View>
@@ -507,7 +559,14 @@ const AdminReportsScreen = () => {
                 {incidentReports && incidentReports.length > 0 && (
                   <DashboardSection title="Incidents">
                     {incidentReports.map(report => (
-                      <TouchableOpacity key={report.id} style={s.reportCard} activeOpacity={0.8} onPress={() => openIncident(report)}>
+                      <TouchableOpacity
+                        key={report.id}
+                        style={s.reportCard}
+                        activeOpacity={0.8}
+                        onPress={() => openIncident(report)}
+                        accessibilityLabel={`View report: ${report.type}`}
+                        accessibilityRole="button"
+                      >
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                           <Text style={s.opTitle}>{report.type}</Text>
                           {(() => {
@@ -549,7 +608,12 @@ const AdminReportsScreen = () => {
         <View style={s.modalWrap}>
           <View style={s.modalHeader}>
             <Text style={s.modalTitle} numberOfLines={1}>{selectedIncident?.type}</Text>
-            <TouchableOpacity onPress={() => setSelectedIncident(null)}>
+            <TouchableOpacity
+              onPress={() => setSelectedIncident(null)}
+              accessibilityLabel="Close report details"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Text style={s.modalClose}>Close</Text>
             </TouchableOpacity>
           </View>
@@ -599,12 +663,19 @@ const AdminReportsScreen = () => {
                       style={[s.actionBtn, { backgroundColor: theme.colors.error }, isLinkingBlacklist && s.actionBtnDisabled]}
                       onPress={handleUnlinkBlacklist}
                       disabled={isLinkingBlacklist}
+                      accessibilityLabel="Remove blacklist link"
+                      accessibilityRole="button"
                     >
                       {isLinkingBlacklist ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.actionBtnText}>Remove Link</Text>}
                     </TouchableOpacity>
                   </>
                 ) : !showBlacklistPicker ? (
-                  <TouchableOpacity style={s.actionBtn} onPress={() => setShowBlacklistPicker(true)}>
+                  <TouchableOpacity
+                    style={s.actionBtn}
+                    onPress={() => setShowBlacklistPicker(true)}
+                    accessibilityLabel="Link to a blacklist entry"
+                    accessibilityRole="button"
+                  >
                     <Text style={s.actionBtnText}>Link to a Blacklist Entry</Text>
                   </TouchableOpacity>
                 ) : (
@@ -622,6 +693,8 @@ const AdminReportsScreen = () => {
                         style={s.reportCard}
                         disabled={isLinkingBlacklist}
                         onPress={() => handleLinkBlacklist(entry.id)}
+                        accessibilityLabel={`Link to ${entry.name}`}
+                        accessibilityRole="button"
                       >
                         <Text style={s.opTitle}>{entry.name}</Text>
                         <Text style={s.opSub}>{entry.blacklist_type} · {entry.threat_level}</Text>
@@ -649,6 +722,8 @@ const AdminReportsScreen = () => {
                       style={[s.actionBtn, (!noteText.trim() || isAddingNote) && s.actionBtnDisabled]}
                       onPress={handleAddNote}
                       disabled={!noteText.trim() || isAddingNote}
+                      accessibilityLabel="Add note"
+                      accessibilityRole="button"
                     >
                       {isAddingNote ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.actionBtnText}>Add Note</Text>}
                     </TouchableOpacity>
@@ -657,7 +732,15 @@ const AdminReportsScreen = () => {
                   <DashboardSection title="Send to a Team">
                     <View style={s.chipRow}>
                       {reassignTargets.map(t => (
-                        <TouchableOpacity key={t.role} style={s.chip} onPress={() => handleReassign(t.role)} disabled={isReassigning}>
+                        <TouchableOpacity
+                          key={t.role}
+                          style={s.chip}
+                          onPress={() => handleReassign(t.role)}
+                          disabled={isReassigning}
+                          accessibilityLabel={`Send to ${t.label}`}
+                          accessibilityRole="button"
+                          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                        >
                           <Text style={s.chipText}>{t.label}</Text>
                         </TouchableOpacity>
                       ))}
@@ -666,7 +749,12 @@ const AdminReportsScreen = () => {
 
                   <DashboardSection title="Close This Report">
                     {!showCloseForm ? (
-                      <TouchableOpacity style={[s.actionBtn, { backgroundColor: theme.colors.error }]} onPress={() => setShowCloseForm(true)}>
+                      <TouchableOpacity
+                        style={[s.actionBtn, { backgroundColor: theme.colors.error }]}
+                        onPress={() => setShowCloseForm(true)}
+                        accessibilityLabel="Close report"
+                        accessibilityRole="button"
+                      >
                         <Text style={s.actionBtnText}>Close Report</Text>
                       </TouchableOpacity>
                     ) : (
@@ -678,6 +766,9 @@ const AdminReportsScreen = () => {
                               key={r}
                               style={[s.chip, resolutionType === r && s.chipActive]}
                               onPress={() => setResolutionType(r)}
+                              accessibilityLabel={r}
+                              accessibilityRole="button"
+                              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                             >
                               <Text style={[s.chipText, resolutionType === r && s.chipTextActive]}>{r}</Text>
                             </TouchableOpacity>
@@ -714,6 +805,8 @@ const AdminReportsScreen = () => {
                           style={[s.actionBtn, { backgroundColor: theme.colors.error }, isClosing && s.actionBtnDisabled]}
                           onPress={handleCloseReport}
                           disabled={isClosing}
+                          accessibilityLabel="Confirm close"
+                          accessibilityRole="button"
                         >
                           {isClosing ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.actionBtnText}>Confirm Close</Text>}
                         </TouchableOpacity>

@@ -29,7 +29,13 @@ type Styles = ReturnType<typeof createStyles>;
 
 const Header = ({ user, styles, theme }: { user: User | null; styles: Styles; theme: AppTheme }) => (
     <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+            accessibilityLabel="Go back"
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
             <Ionicons name="arrow-back" size={24} color={theme.colors.white} />
         </TouchableOpacity>
         <View style={{flex: 1}}>
@@ -37,10 +43,20 @@ const Header = ({ user, styles, theme }: { user: User | null; styles: Styles; th
             <Text style={styles.headerSubtitle}>Manual verification & incident logging</Text>
         </View>
         <View style={styles.headerRight}>
-            <TouchableOpacity onPress={() => router.push('/(app)/settings')}>
+            <TouchableOpacity
+                onPress={() => router.push('/(app)/settings')}
+                accessibilityLabel="Settings"
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
                 <Ionicons name="settings-outline" size={24} color={theme.colors.white} />
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => router.push('/(app)/settings')}>
+            <TouchableOpacity
+                onPress={() => router.push('/(app)/settings')}
+                accessibilityLabel="Settings"
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
                 <Image source={{ uri: user?.avatar }} style={styles.headerAvatar} />
             </TouchableOpacity>
         </View>
@@ -55,7 +71,13 @@ const Section = ({ title, children, styles }: { title: string, children: React.R
 );
 
 const AlertActionButton = ({ text, icon, color, styles, onPress, disabled, theme }: { text: string, icon: keyof typeof Ionicons.glyphMap, color: string; styles: Styles; onPress: () => void; disabled?: boolean; theme: AppTheme }) => (
-    <TouchableOpacity style={[styles.alertButton, { backgroundColor: color }, disabled && { opacity: 0.6 }]} onPress={onPress} disabled={disabled}>
+    <TouchableOpacity
+        style={[styles.alertButton, { backgroundColor: color }, disabled && { opacity: 0.6 }]}
+        onPress={onPress}
+        disabled={disabled}
+        accessibilityLabel={`Log ${text}`}
+        accessibilityRole="button"
+    >
         <Ionicons name={icon} size={24} color={theme.colors.white} />
         <Text style={styles.alertButtonText}>{text}</Text>
     </TouchableOpacity>
@@ -142,7 +164,12 @@ const ScannerScreen = () => {
                 <View style={styles.cameraFeedPlaceholder}>
                     <Ionicons name="warning-outline" size={40} color="rgba(255,255,255,0.7)" />
                     <Text style={styles.cameraFeedText}>No Camera Access</Text>
-                    <TouchableOpacity onPress={requestPermission}>
+                    <TouchableOpacity
+                         onPress={requestPermission}
+                         accessibilityLabel="Grant camera permission"
+                         accessibilityRole="button"
+                         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    >
                          <Text style={styles.permissionButtonText}>Grant Permission</Text>
                     </TouchableOpacity>
                 </View>
@@ -173,7 +200,13 @@ const ScannerScreen = () => {
                 <View style={styles.cameraFeedCard}>
                     {renderCameraView()}
                     <View style={styles.cameraFeedActions}>
-                        <TouchableOpacity style={styles.feedActionButton} onPress={handleCapture} disabled={!permission?.granted}>
+                        <TouchableOpacity
+                            style={styles.feedActionButton}
+                            onPress={handleCapture}
+                            disabled={!permission?.granted}
+                            accessibilityLabel={capturedPhoto ? 'Retake photo' : 'Capture photo'}
+                            accessibilityRole="button"
+                        >
                             <Ionicons name="camera" size={20} color={theme.colors.white} />
                             <Text style={styles.feedActionButtonText}>{capturedPhoto ? 'Retake' : 'Capture'}</Text>
                         </TouchableOpacity>
@@ -187,7 +220,13 @@ const ScannerScreen = () => {
                 </View>
 
                 <View style={styles.verifyActions}>
-                    <TouchableOpacity style={styles.manualCheckButton} onPress={() => handleLogEntry('manual')} disabled={isReporting}>
+                    <TouchableOpacity
+                        style={styles.manualCheckButton}
+                        onPress={() => handleLogEntry('manual')}
+                        disabled={isReporting}
+                        accessibilityLabel="Log manual check"
+                        accessibilityRole="button"
+                    >
                         <Ionicons name="person-add-outline" size={22} color={theme.colors.white} />
                         <Text style={styles.verifyButtonText}>Log Manual Check</Text>
                     </TouchableOpacity>

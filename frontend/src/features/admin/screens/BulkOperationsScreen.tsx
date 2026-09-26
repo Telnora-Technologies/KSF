@@ -30,7 +30,13 @@ const Header = ({ user }: { user: any }) => {
   const broadcastCount = Array.isArray(broadcastsData) ? broadcastsData.length : ((broadcastsData as any)?.data?.length ?? 0);
   return (
     <View style={localStyles.header}>
-      <TouchableOpacity style={localStyles.backButton} onPress={() => router.back()}>
+      <TouchableOpacity
+        style={localStyles.backButton}
+        onPress={() => router.back()}
+        accessibilityLabel="Go back"
+        accessibilityRole="button"
+        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      >
         <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
       </TouchableOpacity>
       <View>
@@ -38,7 +44,12 @@ const Header = ({ user }: { user: any }) => {
         <Text style={localStyles.headerSubtitle}>Import & Export Data</Text>
       </View>
       <View style={localStyles.headerRight}>
-        <TouchableOpacity onPress={() => router.push('/(app)/notifications')}>
+        <TouchableOpacity
+          onPress={() => router.push('/(app)/notifications')}
+          accessibilityLabel={broadcastCount > 0 ? `Notifications, ${broadcastCount} unread` : 'Notifications'}
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="notifications-outline" size={26} color={theme.colors.text} />
           {broadcastCount > 0 && (
             <View style={localStyles.notificationBadge}>
@@ -64,6 +75,8 @@ const TabBar = ({ active, onChange }: { active: string, onChange: (t: string) =>
           style={[localStyles.tab, active === tab && localStyles.tabActive]}
           onPress={() => onChange(tab)}
           activeOpacity={0.8}
+          accessibilityLabel={tab}
+          accessibilityRole="button"
         >
           <Text style={[localStyles.tabText, active === tab && localStyles.tabTextActive]}>{tab}</Text>
         </TouchableOpacity>
@@ -175,7 +188,13 @@ const BulkOperationsScreen = () => {
   const renderUploadTab = () => (
     <>
       {/* Hero Upload Card */}
-      <TouchableOpacity style={styles.heroCard} onPress={handleFilePick} activeOpacity={0.88}>
+      <TouchableOpacity
+        style={styles.heroCard}
+        onPress={handleFilePick}
+        activeOpacity={0.88}
+        accessibilityLabel="Upload Members"
+        accessibilityRole="button"
+      >
         <View style={styles.heroLeft}>
           <Text style={styles.heroTitle}>Upload Members</Text>
           <Text style={styles.heroSubtitle}>Import CSV files up to 10 MB</Text>
@@ -189,7 +208,13 @@ const BulkOperationsScreen = () => {
       </TouchableOpacity>
 
       {/* Dropzone */}
-      <TouchableOpacity style={styles.dropzone} onPress={handleFilePick} activeOpacity={0.85}>
+      <TouchableOpacity
+        style={styles.dropzone}
+        onPress={handleFilePick}
+        activeOpacity={0.85}
+        accessibilityLabel="Drop files here or tap to browse"
+        accessibilityRole="button"
+      >
         <View style={styles.dropzoneIconWrap}>
           <Ionicons name="document-text-outline" size={36} color={theme.colors.textSecondary} />
         </View>
@@ -210,7 +235,13 @@ const BulkOperationsScreen = () => {
           <Text style={styles.templateTitle}>Share Import Template</Text>
           <Text style={styles.templateSub}>Get the correct column format for bulk import</Text>
         </View>
-        <TouchableOpacity style={styles.downloadBtn} onPress={handleDownloadTemplate}>
+        <TouchableOpacity
+          style={styles.downloadBtn}
+          onPress={handleDownloadTemplate}
+          accessibilityLabel="Share Import Template"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Text style={styles.downloadBtnText}>Share</Text>
         </TouchableOpacity>
       </View>
@@ -307,6 +338,8 @@ const BulkOperationsScreen = () => {
                         <TouchableOpacity
                           style={styles.shareRowButton}
                           accessibilityRole="button"
+                          accessibilityLabel={`Share temporary password for ${row.firstname} ${row.lastname}`}
+                          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                           onPress={() =>
                             Share.share({
                               message: tempPasswordMessage({ firstName: row.firstname, userName: row.user_name, password: row.temp_password as string }),
@@ -336,7 +369,13 @@ const BulkOperationsScreen = () => {
 
   const renderExportTab = () => (
     <>
-      <TouchableOpacity style={styles.exportLinkCard} onPress={() => router.push('/(app)/exportData' as any)} activeOpacity={0.85}>
+      <TouchableOpacity
+        style={styles.exportLinkCard}
+        onPress={() => router.push('/(app)/exportData' as any)}
+        activeOpacity={0.85}
+        accessibilityLabel="Export Operations Data"
+        accessibilityRole="button"
+      >
         <View style={[styles.templateIconBg, { backgroundColor: '#3B82F620' }]}>
           <Ionicons name="briefcase-outline" size={20} color="#3B82F6" />
         </View>
@@ -346,7 +385,13 @@ const BulkOperationsScreen = () => {
         </View>
         <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
       </TouchableOpacity>
-      <TouchableOpacity style={styles.exportLinkCard} onPress={() => router.push('/(app)/exportPersonnel' as any)} activeOpacity={0.85}>
+      <TouchableOpacity
+        style={styles.exportLinkCard}
+        onPress={() => router.push('/(app)/exportPersonnel' as any)}
+        activeOpacity={0.85}
+        accessibilityLabel="Export Personnel Data"
+        accessibilityRole="button"
+      >
         <View style={[styles.templateIconBg, { backgroundColor: '#10B98120' }]}>
           <Ionicons name="people-outline" size={20} color="#10B981" />
         </View>
@@ -356,7 +401,13 @@ const BulkOperationsScreen = () => {
         </View>
         <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
       </TouchableOpacity>
-      <TouchableOpacity style={styles.exportLinkCard} onPress={() => router.push('/(app)/exportIncidents' as any)} activeOpacity={0.85}>
+      <TouchableOpacity
+        style={styles.exportLinkCard}
+        onPress={() => router.push('/(app)/exportIncidents' as any)}
+        activeOpacity={0.85}
+        accessibilityLabel="Export Incident Data"
+        accessibilityRole="button"
+      >
         <View style={[styles.templateIconBg, { backgroundColor: '#EF444420' }]}>
           <Ionicons name="warning-outline" size={20} color="#EF4444" />
         </View>

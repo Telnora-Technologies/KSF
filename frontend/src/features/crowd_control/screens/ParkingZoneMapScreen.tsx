@@ -32,11 +32,19 @@ import type { AppTheme } from '../../../theme/useAppTheme';
 
 const Header = ({ user, styles }: { user: User | null, styles: any }) => (
     <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+            accessibilityLabel="Go back"
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
             <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Parking Zone Map</Text>
         <View style={styles.headerRight}>
+            {/* No handler wired up yet - this icon isn't a functioning
+                control, so it doesn't get a spoken label. */}
             <TouchableOpacity>
                 <Ionicons name="apps-outline" size={24} color="#FFFFFF" />
             </TouchableOpacity>
@@ -63,14 +71,26 @@ const PendingAssignmentCard = ({ item, onAssign, isAssigning, styles }: { item: 
             <Text style={styles.pendingSubtitle}>{item.subtitle}</Text>
             <Text style={styles.pendingTime}>{item.time}</Text>
         </View>
-        <TouchableOpacity style={styles.assignButton} onPress={() => onAssign(item.vehicleId)} disabled={isAssigning}>
+        <TouchableOpacity
+            style={styles.assignButton}
+            onPress={() => onAssign(item.vehicleId)}
+            disabled={isAssigning}
+            accessibilityLabel={`Assign ${item.title}`}
+            accessibilityRole="button"
+        >
             {isAssigning ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.assignButtonText}>Assign</Text>}
         </TouchableOpacity>
     </View>
 );
 
 const ZoneManagementCard = ({ item, onPress, isLoading, styles }: { item: any, onPress: (action: string) => void, isLoading?: boolean, styles: any }) => (
-    <TouchableOpacity style={[styles.zoneActionCard, { backgroundColor: item.bgColor }]} onPress={() => onPress(item.action)} disabled={isLoading}>
+    <TouchableOpacity
+        style={[styles.zoneActionCard, { backgroundColor: item.bgColor }]}
+        onPress={() => onPress(item.action)}
+        disabled={isLoading}
+        accessibilityLabel={item.title}
+        accessibilityRole="button"
+    >
         {isLoading ? <ActivityIndicator size="small" color={item.color} /> : <Ionicons name={item.icon as any} size={28} color={item.color} />}
         <Text style={[styles.zoneActionText, { color: item.color }]}>{item.title}</Text>
     </TouchableOpacity>
@@ -233,14 +253,21 @@ const ParkingZoneMapScreen = () => {
                         <View style={styles.sectionHeader}>
                             <Text style={styles.sectionTitle}>Interactive Venue Map</Text>
                             <View style={{flexDirection: 'row', gap: 8}}>
-                                <TouchableOpacity style={styles.mapButtonSecondary}><Text style={styles.mapButtonSecondaryText}>Zoom</Text></TouchableOpacity>
-                                <TouchableOpacity style={styles.mapButtonPrimary} onPress={() => refetchZones()}><Text style={styles.mapButtonPrimaryText}>Refresh</Text></TouchableOpacity>
+                                <TouchableOpacity style={styles.mapButtonSecondary} accessibilityLabel="Zoom" accessibilityRole="button"><Text style={styles.mapButtonSecondaryText}>Zoom</Text></TouchableOpacity>
+                                <TouchableOpacity style={styles.mapButtonPrimary} onPress={() => refetchZones()} accessibilityLabel="Refresh map" accessibilityRole="button"><Text style={styles.mapButtonPrimaryText}>Refresh</Text></TouchableOpacity>
                             </View>
                         </View>
                         {selectedZoneId && (
                             <View style={styles.selectedZoneBanner}>
                                 <Text style={styles.selectedZoneText}>Selected: {parkingZones.find(z => z.id === selectedZoneId)?.title || 'Unknown'}</Text>
-                                <TouchableOpacity onPress={() => setSelectedZoneId(null)}><Ionicons name="close-circle" size={20} color="#3B82F6" /></TouchableOpacity>
+                                <TouchableOpacity
+                                    onPress={() => setSelectedZoneId(null)}
+                                    accessibilityLabel="Clear selected zone"
+                                    accessibilityRole="button"
+                                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                                >
+                                    <Ionicons name="close-circle" size={20} color="#3B82F6" />
+                                </TouchableOpacity>
                             </View>
                         )}
                         <View style={styles.mapPlaceholder}>
@@ -289,10 +316,20 @@ const ParkingZoneMapScreen = () => {
                             placeholderTextColor={theme.colors.textSecondary}
                         />
                         <View style={styles.capacityModalActions}>
-                            <TouchableOpacity style={styles.capacityModalCancelBtn} onPress={() => setCapacityModalVisible(false)}>
+                            <TouchableOpacity
+                                style={styles.capacityModalCancelBtn}
+                                onPress={() => setCapacityModalVisible(false)}
+                                accessibilityLabel="Cancel"
+                                accessibilityRole="button"
+                            >
                                 <Text style={styles.capacityModalCancelText}>Cancel</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity style={styles.capacityModalUpdateBtn} onPress={handleCapacitySubmit}>
+                            <TouchableOpacity
+                                style={styles.capacityModalUpdateBtn}
+                                onPress={handleCapacitySubmit}
+                                accessibilityLabel="Update capacity"
+                                accessibilityRole="button"
+                            >
                                 <Text style={styles.capacityModalUpdateText}>Update</Text>
                             </TouchableOpacity>
                         </View>

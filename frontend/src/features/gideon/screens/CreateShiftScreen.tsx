@@ -34,7 +34,13 @@ interface HeaderProps {
 
 const Header = ({ user, broadcastCount, styles }: HeaderProps) => (
   <View style={styles.header}>
-    <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+    <TouchableOpacity
+      style={styles.backButton}
+      onPress={() => router.back()}
+      accessibilityLabel="Go back"
+      accessibilityRole="button"
+      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+    >
       <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
     </TouchableOpacity>
     <View>
@@ -42,7 +48,12 @@ const Header = ({ user, broadcastCount, styles }: HeaderProps) => (
       <Text style={styles.headerSubtitle}>Add new shifts</Text>
     </View>
     <View style={styles.headerRight}>
-      <TouchableOpacity onPress={() => router.push('/(app)/notifications')}>
+      <TouchableOpacity
+        onPress={() => router.push('/(app)/notifications')}
+        accessibilityLabel={broadcastCount > 0 ? `Notifications, ${broadcastCount} unread` : 'Notifications'}
+        accessibilityRole="button"
+        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      >
         <Ionicons name="notifications-outline" size={26} color="#FFFFFF" />
         {broadcastCount > 0 && (
           <View style={styles.notificationBadge}>
@@ -218,13 +229,23 @@ const CreateShiftScreen = () => {
         <View style={styles.formContainer}>
           <Text style={styles.label}>Start Time</Text>
           <View style={styles.timeContainer}>
-            <TouchableOpacity style={styles.dateTimeButton} onPress={() => setShowStartDatePicker(true)}>
+            <TouchableOpacity
+              style={styles.dateTimeButton}
+              onPress={() => setShowStartDatePicker(true)}
+              accessibilityLabel={startTime ? `Start date, ${startTime.toLocaleDateString()}` : 'Select start date'}
+              accessibilityRole="button"
+            >
               <Ionicons name="calendar-outline" size={20} color={theme.colors.primary} />
               <Text style={[styles.dateTimeText, !startTime && { color: '#9CA3AF' }]}>
                 {startTime ? startTime.toLocaleDateString() : 'Select Date'}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.dateTimeButton} onPress={() => setShowStartTimePicker(true)}>
+            <TouchableOpacity
+              style={styles.dateTimeButton}
+              onPress={() => setShowStartTimePicker(true)}
+              accessibilityLabel={startTime ? `Start time, ${startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Select start time'}
+              accessibilityRole="button"
+            >
               <Ionicons name="time-outline" size={20} color={theme.colors.primary} />
               <Text style={[styles.dateTimeText, !startTime && { color: '#9CA3AF' }]}>
                 {startTime ? startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Select Time'}
@@ -234,13 +255,23 @@ const CreateShiftScreen = () => {
 
           <Text style={styles.label}>End Time</Text>
           <View style={styles.timeContainer}>
-            <TouchableOpacity style={styles.dateTimeButton} onPress={() => setShowEndDatePicker(true)}>
+            <TouchableOpacity
+              style={styles.dateTimeButton}
+              onPress={() => setShowEndDatePicker(true)}
+              accessibilityLabel={endTime ? `End date, ${endTime.toLocaleDateString()}` : 'Select end date'}
+              accessibilityRole="button"
+            >
               <Ionicons name="calendar-outline" size={20} color={theme.colors.primary} />
               <Text style={[styles.dateTimeText, !endTime && { color: '#9CA3AF' }]}>
                 {endTime ? endTime.toLocaleDateString() : 'Select Date'}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.dateTimeButton} onPress={() => setShowEndTimePicker(true)}>
+            <TouchableOpacity
+              style={styles.dateTimeButton}
+              onPress={() => setShowEndTimePicker(true)}
+              accessibilityLabel={endTime ? `End time, ${endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Select end time'}
+              accessibilityRole="button"
+            >
               <Ionicons name="time-outline" size={20} color={theme.colors.primary} />
               <Text style={[styles.dateTimeText, !endTime && { color: '#9CA3AF' }]}>
                 {endTime ? endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Select Time'}
@@ -285,7 +316,12 @@ const CreateShiftScreen = () => {
           )}
 
           <Text style={styles.label}>Assigned Team Members ({selectedUsers.length})</Text>
-          <TouchableOpacity style={styles.input} onPress={() => setShowUserModal(true)}>
+          <TouchableOpacity
+            style={styles.input}
+            onPress={() => setShowUserModal(true)}
+            accessibilityLabel="Select team members"
+            accessibilityRole="button"
+          >
              <Text style={{ color: selectedUsers.length > 0 ? theme.colors.text : '#9CA3AF', fontSize: 16 }}>
                {selectedUsers.length > 0 
                  ? selectedUsers.map(u => u.name).join(', ') 
@@ -303,7 +339,12 @@ const CreateShiftScreen = () => {
               <View style={styles.modalContent}>
                 <View style={styles.modalHeader}>
                    <Text style={styles.modalTitle}>Select Team Members</Text>
-                  <TouchableOpacity onPress={() => setShowUserModal(false)}>
+                  <TouchableOpacity
+                    onPress={() => setShowUserModal(false)}
+                    accessibilityLabel="Close"
+                    accessibilityRole="button"
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  >
                     <Ionicons name="close" size={24} color={theme.colors.text} />
                   </TouchableOpacity>
                 </View>
@@ -319,11 +360,13 @@ const CreateShiftScreen = () => {
                       return (
                         <TouchableOpacity
                           style={[
-                            styles.userItem, 
+                            styles.userItem,
                             isSelected && styles.userItemSelected,
                             hasConflict && styles.userItemConflict
                           ]}
                           onPress={() => toggleSelectUser(item)}
+                          accessibilityLabel={`${isSelected ? 'Remove' : 'Add'} ${item.name}${hasConflict ? ', schedule overlap' : ''}`}
+                          accessibilityRole="button"
                         >
                           <Image source={{ uri: item.avatar }} style={styles.userAvatar} />
                           <View style={styles.userInfo}>
@@ -350,9 +393,11 @@ const CreateShiftScreen = () => {
                      <Text style={styles.emptyText}>No team members available</Text>
                    </View>
                  )}
-                <TouchableOpacity 
-                  style={styles.modalCloseButton} 
+                <TouchableOpacity
+                  style={styles.modalCloseButton}
                   onPress={() => setShowUserModal(false)}
+                  accessibilityLabel="Done selecting team members"
+                  accessibilityRole="button"
                 >
                   <Text style={styles.modalCloseButtonText}>Done</Text>
                 </TouchableOpacity>
@@ -380,6 +425,8 @@ const CreateShiftScreen = () => {
                     key={op.id}
                     style={[styles.dateTimeButton, { marginBottom: 10 }, isSelected && styles.userItemSelected]}
                     onPress={() => setSelectedOperationId(isSelected ? null : opId)}
+                    accessibilityLabel={isSelected ? `Unlink operation ${op.title}` : `Link to operation ${op.title}`}
+                    accessibilityRole="button"
                   >
                     <Ionicons name="flag-outline" size={18} color={theme.colors.primary} />
                     <Text style={styles.dateTimeText}>{op.title}</Text>
@@ -392,7 +439,13 @@ const CreateShiftScreen = () => {
         </View>
       </ScrollView>
       <View style={styles.buttonContainer}>
-        <TouchableOpacity style={styles.createButton} onPress={handleCreateShift} disabled={isLoading}>
+        <TouchableOpacity
+          style={styles.createButton}
+          onPress={handleCreateShift}
+          disabled={isLoading}
+          accessibilityLabel="Create shifts"
+          accessibilityRole="button"
+        >
           {isLoading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.createButtonText}>Create Shifts</Text>}
         </TouchableOpacity>
       </View>

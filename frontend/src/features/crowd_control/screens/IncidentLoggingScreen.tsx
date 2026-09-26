@@ -37,7 +37,13 @@ type Styles = ReturnType<typeof createStyles>;
 
 const Header = ({ user, styles }: { user: User | null; styles: Styles }) => (
     <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+            accessibilityLabel="Go back"
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
             <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Incident Logging</Text>
@@ -59,9 +65,11 @@ const StatCard = ({ count, label, isLoading, styles }: { count: number, label: s
 );
 
 const PriorityButton = ({ title, color, isActive, onPress, styles }: { title: string, color: string, isActive: boolean, onPress: () => void; styles: Styles }) => (
-    <TouchableOpacity 
+    <TouchableOpacity
         style={[styles.priorityButton, isActive && { backgroundColor: color, borderColor: color }]}
         onPress={onPress}
+        accessibilityLabel={`${title} priority`}
+        accessibilityRole="button"
     >
         <Text style={[styles.priorityButtonText, isActive && styles.priorityButtonTextActive]}>{title}</Text>
     </TouchableOpacity>
@@ -159,16 +167,29 @@ const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEsca
                         multiline
                     />
                     <View style={styles.noteInputActions}>
-                        <TouchableOpacity style={styles.cancelNoteBtn} onPress={() => setShowNoteInput(false)}>
+                        <TouchableOpacity
+                            style={styles.cancelNoteBtn}
+                            onPress={() => setShowNoteInput(false)}
+                            accessibilityLabel={`Cancel note for ${incident.type || 'incident'}`}
+                            accessibilityRole="button"
+                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                        >
                             <Text style={styles.cancelNoteText}>Cancel</Text>
                         </TouchableOpacity>
-                        <TouchableOpacity style={styles.submitNoteBtn} onPress={handleAddNote} disabled={isAddingNote}>
+                        <TouchableOpacity
+                            style={styles.submitNoteBtn}
+                            onPress={handleAddNote}
+                            disabled={isAddingNote}
+                            accessibilityLabel={`Submit note for ${incident.type || 'incident'}`}
+                            accessibilityRole="button"
+                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                        >
                             {isAddingNote ? <ActivityIndicator size="small" color="#FFF" /> : <Text style={styles.submitNoteText}>Add Note</Text>}
                         </TouchableOpacity>
                     </View>
                 </View>
             )}
-            
+
             {/* Resolve Input */}
             {showResolveInput && (
                 <View style={styles.noteInputContainer}>
@@ -180,10 +201,23 @@ const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEsca
                         multiline
                     />
                     <View style={styles.noteInputActions}>
-                        <TouchableOpacity style={styles.cancelNoteBtn} onPress={() => setShowResolveInput(false)}>
+                        <TouchableOpacity
+                            style={styles.cancelNoteBtn}
+                            onPress={() => setShowResolveInput(false)}
+                            accessibilityLabel={`Cancel resolving ${incident.type || 'incident'}`}
+                            accessibilityRole="button"
+                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                        >
                             <Text style={styles.cancelNoteText}>Cancel</Text>
                         </TouchableOpacity>
-                        <TouchableOpacity style={[styles.submitNoteBtn, { backgroundColor: '#065F46' }]} onPress={handleResolve} disabled={isResolving}>
+                        <TouchableOpacity
+                            style={[styles.submitNoteBtn, { backgroundColor: '#065F46' }]}
+                            onPress={handleResolve}
+                            disabled={isResolving}
+                            accessibilityLabel={`Close ${incident.type || 'incident'}`}
+                            accessibilityRole="button"
+                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                        >
                             {isResolving ? <ActivityIndicator size="small" color="#FFF" /> : <Text style={styles.submitNoteText}>Close Incident</Text>}
                         </TouchableOpacity>
                     </View>
@@ -193,9 +227,11 @@ const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEsca
             {/* Actions */}
             {!showNoteInput && !showResolveInput && (
                 <View style={styles.incidentActions}>
-                    <TouchableOpacity 
+                    <TouchableOpacity
                         style={[styles.actionButton, { backgroundColor: '#DBEAFE' }]}
                         onPress={() => setShowNoteInput(true)}
+                        accessibilityLabel={`Add note for ${incident.type || 'incident'}`}
+                        accessibilityRole="button"
                     >
                         <Ionicons name="create" size={16} color="#1E40AF" />
                         <Text style={[styles.actionButtonText, { color: '#1E40AF' }]}>Add Note</Text>
@@ -205,6 +241,8 @@ const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEsca
                             style={[styles.actionButton, { backgroundColor: '#FEF3C7' }]}
                             onPress={handleEscalate}
                             disabled={isEscalating}
+                            accessibilityLabel={`Escalate ${incident.type || 'incident'}`}
+                            accessibilityRole="button"
                         >
                             {isEscalating ? (
                                 <ActivityIndicator size="small" color="#D97706" />
@@ -221,6 +259,8 @@ const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEsca
                             style={[styles.actionButton, { backgroundColor: '#FEE2E2' }]}
                             onPress={handleEscalateToQRF}
                             disabled={isEscalatingToQRF}
+                            accessibilityLabel={`Escalate ${incident.type || 'incident'} to QRF`}
+                            accessibilityRole="button"
                         >
                             {isEscalatingToQRF ? (
                                 <ActivityIndicator size="small" color="#DC2626" />
@@ -235,6 +275,8 @@ const ActiveIncidentCard = ({ incident, onResolve, onAddNote, onEscalate, onEsca
                     <TouchableOpacity
                         style={[styles.actionButton, { backgroundColor: '#D1FAE5' }]}
                         onPress={() => setShowResolveInput(true)}
+                        accessibilityLabel={`Resolve ${incident.type || 'incident'}`}
+                        accessibilityRole="button"
                     >
                         <Ionicons name="checkmark" size={16} color="#065F46" />
                         <Text style={[styles.actionButtonText, { color: '#065F46' }]}>Resolve</Text>
@@ -484,9 +526,11 @@ const IncidentLoggingScreen = () => {
                     <Text style={styles.sectionTitle}>Quick Incident Report</Text>
                     <View style={styles.card}>
                         <Text style={styles.label}>Incident Type</Text>
-                        <TouchableOpacity 
+                        <TouchableOpacity
                             style={styles.dropdown}
                             onPress={() => setShowTypeDropdown(!showTypeDropdown)}
+                            accessibilityLabel={selectedType ? `Incident type, ${selectedType}` : 'Select incident type'}
+                            accessibilityRole="button"
                         >
                             <Text style={selectedType ? styles.dropdownTextSelected : styles.dropdownTextPlaceholder}>
                                 {selectedType || 'Select incident type...'}
@@ -496,13 +540,15 @@ const IncidentLoggingScreen = () => {
                         {showTypeDropdown && (
                             <View style={styles.dropdownList}>
                                 {INCIDENT_TYPES.map((type) => (
-                                    <TouchableOpacity 
+                                    <TouchableOpacity
                                         key={type}
                                         style={styles.dropdownItem}
                                         onPress={() => {
                                             setSelectedType(type);
                                             setShowTypeDropdown(false);
                                         }}
+                                        accessibilityLabel={type}
+                                        accessibilityRole="button"
                                     >
                                         <Text style={styles.dropdownItemText}>{type}</Text>
                                     </TouchableOpacity>
@@ -530,11 +576,21 @@ const IncidentLoggingScreen = () => {
                         
                         <Text style={styles.label}>Attach Evidence</Text>
                         <View style={styles.evidenceButtons}>
-                            <TouchableOpacity style={styles.evidenceButton} onPress={capturePhoto}>
+                            <TouchableOpacity
+                                style={styles.evidenceButton}
+                                onPress={capturePhoto}
+                                accessibilityLabel="Attach photo"
+                                accessibilityRole="button"
+                            >
                                 <Ionicons name="camera-outline" size={24}/>
                                 <Text>Photo</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity style={styles.evidenceButton} onPress={captureVideo}>
+                            <TouchableOpacity
+                                style={styles.evidenceButton}
+                                onPress={captureVideo}
+                                accessibilityLabel="Attach video"
+                                accessibilityRole="button"
+                            >
                                 <Ionicons name="videocam-outline" size={24}/>
                                 <Text>Video</Text>
                             </TouchableOpacity>
@@ -552,10 +608,12 @@ const IncidentLoggingScreen = () => {
                             <PriorityButton title="High" color="#EF4444" isActive={priority === 'High'} onPress={() => setPriority('High')} styles={styles} />
                         </View>
                         
-                        <TouchableOpacity 
+                        <TouchableOpacity
                             style={[styles.logButton, isReporting && styles.logButtonDisabled]}
                             onPress={handleLogIncident}
                             disabled={isReporting}
+                            accessibilityLabel="Log incident"
+                            accessibilityRole="button"
                         >
                             {isReporting ? (
                                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -572,7 +630,13 @@ const IncidentLoggingScreen = () => {
                 <View style={styles.section}>
                     <View style={styles.sectionHeader}>
                         <Text style={styles.sectionTitle}>Active Incidents</Text>
-                        <TouchableOpacity style={styles.refreshButton} onPress={() => refetch()}>
+                        <TouchableOpacity
+                            style={styles.refreshButton}
+                            onPress={() => refetch()}
+                            accessibilityLabel="Refresh incidents"
+                            accessibilityRole="button"
+                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                        >
                             <Ionicons name="refresh" size={20} color="#3B82F6" />
                         </TouchableOpacity>
                     </View>
@@ -584,7 +648,12 @@ const IncidentLoggingScreen = () => {
                     ) : error ? (
                         <View style={styles.card}>
                             <Text style={{ textAlign: 'center', color: '#EF4444', padding: 20 }}>Failed to load incidents</Text>
-                            <TouchableOpacity onPress={() => refetch()}>
+                            <TouchableOpacity
+                                onPress={() => refetch()}
+                                accessibilityLabel="Tap to retry"
+                                accessibilityRole="button"
+                                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                            >
                                 <Text style={{ textAlign: 'center', color: '#3B82F6' }}>Tap to retry</Text>
                             </TouchableOpacity>
                         </View>
@@ -614,7 +683,12 @@ const IncidentLoggingScreen = () => {
                 <View style={styles.section}>
                     <View style={styles.sectionHeader}>
                         <Text style={styles.sectionTitle}>Recent Incident Logs</Text>
-                        <TouchableOpacity onPress={() => router.push('/(app)/incidentHistory')}>
+                        <TouchableOpacity
+                            onPress={() => router.push('/(app)/incidentHistory')}
+                            accessibilityLabel="View all incident logs"
+                            accessibilityRole="button"
+                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                        >
                             <Text style={styles.viewAllText}>View All</Text>
                         </TouchableOpacity>
                     </View>
