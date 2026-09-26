@@ -112,9 +112,9 @@ const AdminDailySummaryScreen = () => {
 
     const getStatusColor = (status: SummaryMetric['status']) => {
         switch (status) {
-            case 'good': return '#10B981';
-            case 'warning': return '#F59E0B';
-            case 'critical': return '#EF4444';
+            case 'good': return theme.colors.success;
+            case 'warning': return theme.colors.warning;
+            case 'critical': return theme.colors.error;
         }
     };
 
@@ -160,17 +160,17 @@ const AdminDailySummaryScreen = () => {
                                     <StatCard
                                         count={metrics[0]?.value ?? 0}
                                         label="Deployed"
-                                        color="#3B82F6"
+                                        color={theme.colors.info}
                                     />
                                     <StatCard
                                         count={`${metrics[1]?.value || '0%'}`}
                                         label="Attendance"
-                                        color="#10B981"
+                                        color={theme.colors.success}
                                     />
                                     <StatCard
                                         count={metrics[2]?.value ?? 0}
                                         label="Missed"
-                                        color="#EF4444"
+                                        color={theme.colors.error}
                                     />
                                 </View>
 
@@ -200,7 +200,7 @@ const AdminDailySummaryScreen = () => {
                                     style={styles.exportBtn}
                                     onPress={handleExportReport}
                                 >
-                                    <Ionicons name="download" size={20} color="#FFFFFF" />
+                                    <Ionicons name="download" size={20} color={theme.colors.white} />
                                     <Text style={styles.exportBtnText}>EXPORT REPORT</Text>
                                 </TouchableOpacity>
                             </View>
@@ -295,7 +295,7 @@ const createStyles = (theme: any) => StyleSheet.create({
         borderRadius: 12,
     },
     exportBtnText: {
-        color: '#FFFFFF',
+        color: theme.colors.white,
         fontSize: 12,
         fontWeight: '800',
         letterSpacing: 0.5,

@@ -363,24 +363,27 @@ const IncidentTaggingScreen = () => {
     { title: 'Medical', icon: 'medkit-outline' as const },
   ]
 
+  // Badge backgrounds are pastel tints of each level's semantic family
+  // (info/warning/error) - no dedicated pastel-tint token exists, so this
+  // follows the app's existing token+alpha convention (e.g. typeButtonSelected below).
   const priorityLevels = [
     {
       level: 'L1',
       title: 'Info Only',
       subtitle: 'Log for review',
-      badgeColor: '#DBEAFE',
+      badgeColor: theme.colors.info + '20',
     },
     {
       level: 'L2',
       title: 'Alert M&E',
       subtitle: 'Monitor & Evaluate',
-      badgeColor: '#FEF3C7',
+      badgeColor: theme.colors.warning + '20',
     },
     {
       level: 'L3',
       title: 'Alert QRF & Admin',
       subtitle: 'Immediate response',
-      badgeColor: '#FEE2E2',
+      badgeColor: theme.colors.error + '20',
     },
   ]
 
@@ -390,27 +393,30 @@ const IncidentTaggingScreen = () => {
       label: 'QRF Unit',
       subtitle: 'Quick Response',
       icon: 'people-outline',
-      iconColor: '#1D4ED8',
+      iconColor: theme.colors.info,
     },
     {
       key: 'admin',
       label: 'Admin Control',
       subtitle: 'Command Center',
       icon: 'shield-checkmark-outline',
-      iconColor: '#065F46',
+      iconColor: theme.colors.success,
     },
     {
       key: 'me',
       label: 'M&E Team',
       subtitle: 'Monitor & Evaluate',
       icon: 'analytics-outline',
-      iconColor: '#92400E',
+      iconColor: theme.colors.warning,
     },
     {
       key: 'gideon',
       label: 'Gideon',
       subtitle: 'Direct supervisor',
       icon: 'star-outline',
+      // Genuine one-off: Gideon's supervisor icon uses purple to stay visually
+      // distinct from the info/success/warning colors already used above -
+      // there is no purple entry in the app's theme token set.
       iconColor: '#7C3AED',
     },
   ]
@@ -913,6 +919,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     borderRadius: 6,
   },
   recordingText: { color: theme.colors.white, fontWeight: 'bold', fontSize: 11 },
+  // Dark scrim overlaid on the captured photo/preview thumbnail - needs to
+  // read against arbitrary photo content regardless of app theme.
   cameraInfoOverlay: {
     position: 'absolute',
     bottom: 12,
@@ -1111,6 +1119,9 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   draftButtonText: { color: theme.colors.textSecondary, fontSize: 16, fontWeight: 'bold' },
   // Camera styles
+  // Full-screen camera backdrop needs true black behind the live viewfinder in
+  // both app themes - theme.colors.black is not usable here since it resolves
+  // to white in light mode (see theme.ts), which would break the camera view.
   cameraContainer: { flex: 1, backgroundColor: '#000' },
   camera: { flex: 1 },
   cameraControls: {
@@ -1119,6 +1130,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     justifyContent: 'flex-end',
     padding: 20,
   },
+  // Dark scrim button overlaid on the live camera viewfinder - needs fixed
+  // contrast against arbitrary camera feed content, not app theme.
   closeButton: {
     position: 'absolute',
     top: 40,

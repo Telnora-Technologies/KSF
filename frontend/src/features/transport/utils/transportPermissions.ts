@@ -7,6 +7,12 @@
 
 import { UserRole } from '../../../types'
 import { hasFeature, canAccessScreen } from '../../../utils/rolePermissions'
+// U5b: this is a plain data-config file (menu-item definitions), not a
+// component, so it has no access to useAppTheme() - importing the static
+// theme object directly is safe ONLY for the tokens that are identical in
+// light and dark mode (error/success/warning/info), which is all this file
+// uses.
+import { theme as staticTheme } from '../../../theme/theme'
 
 export interface TransportPermissions {
   // Dashboard Access
@@ -153,32 +159,32 @@ export const getTransportNavigationItems = (role: UserRole | null) => {
   // Lead Dashboard Items
   if (permissions.canAccessLeadDashboard) {
     items.push(
-      { icon: "speedometer", iconColor: "#F59E0B", title: "Command Overview", subtitle: "Real-time View", href: "/(app)/dashboard" },
-      { icon: "map", iconColor: "#8B5CF6", title: "Routes", subtitle: "Management", href: "/(app)/transportRoutesManagement" },
-      { icon: "car", iconColor: "#6366F1", title: "Fleet", subtitle: "Vehicle Allocation", href: "/(app)/transportFleet" },
-      { icon: "warning", iconColor: "#EF4444", title: "Alerts", subtitle: "Active Issues", href: "/(app)/transportAlertsTasks" },
-      { icon: "list", iconColor: "#10B981", title: "Operations Log", subtitle: "Activity Audit", href: "/(app)/transportOperationsLog" },
-      { icon: "calendar", iconColor: "#3B82F6", title: "Shift & Roster", subtitle: "Duty Assignments", href: "/(app)/transportShiftRoster" },
-      { icon: "analytics", iconColor: "#F59E0B", title: "Reports", subtitle: "Unit Analytics", href: "/(app)/analytics" }
+      { icon: "speedometer", iconColor: staticTheme.colors.warning, title: "Command Overview", subtitle: "Real-time View", href: "/(app)/dashboard" },
+      { icon: "map", iconColor: "#8B5CF6", title: "Routes", subtitle: "Management", href: "/(app)/transportRoutesManagement" }, // decorative accent, no matching token
+      { icon: "car", iconColor: "#6366F1", title: "Fleet", subtitle: "Vehicle Allocation", href: "/(app)/transportFleet" }, // decorative accent, no matching token
+      { icon: "warning", iconColor: staticTheme.colors.error, title: "Alerts", subtitle: "Active Issues", href: "/(app)/transportAlertsTasks" },
+      { icon: "list", iconColor: staticTheme.colors.success, title: "Operations Log", subtitle: "Activity Audit", href: "/(app)/transportOperationsLog" },
+      { icon: "calendar", iconColor: staticTheme.colors.info, title: "Shift & Roster", subtitle: "Duty Assignments", href: "/(app)/transportShiftRoster" },
+      { icon: "analytics", iconColor: staticTheme.colors.warning, title: "Reports", subtitle: "Unit Analytics", href: "/(app)/analytics" }
     )
   }
   
   // Dispatcher Dashboard Items
   if (permissions.canAccessDispatcherDashboard && !permissions.canAccessLeadDashboard) {
     items.push(
-      { icon: "speedometer", iconColor: "#F59E0B", title: "Command Overview", subtitle: "Live Ops", href: "/(app)/dashboard" },
-      { icon: "car", iconColor: "#6366F1", title: "Fleet", subtitle: "Movement Tracking", href: "/(app)/transportFleet" },
-      { icon: "warning", iconColor: "#EF4444", title: "Alerts", subtitle: "Route Alerts", href: "/(app)/transportAlertsTasks" },
-      { icon: "list", iconColor: "#10B981", title: "Operations Log", subtitle: "View Logs", href: "/(app)/transportOperationsLog" },
-      { icon: "calendar", iconColor: "#3B82F6", title: "Shift & Roster", subtitle: "My Shift", href: "/(app)/transportShiftRoster" }
+      { icon: "speedometer", iconColor: staticTheme.colors.warning, title: "Command Overview", subtitle: "Live Ops", href: "/(app)/dashboard" },
+      { icon: "car", iconColor: "#6366F1", title: "Fleet", subtitle: "Movement Tracking", href: "/(app)/transportFleet" }, // decorative accent, no matching token
+      { icon: "warning", iconColor: staticTheme.colors.error, title: "Alerts", subtitle: "Route Alerts", href: "/(app)/transportAlertsTasks" },
+      { icon: "list", iconColor: staticTheme.colors.success, title: "Operations Log", subtitle: "View Logs", href: "/(app)/transportOperationsLog" },
+      { icon: "calendar", iconColor: staticTheme.colors.info, title: "Shift & Roster", subtitle: "My Shift", href: "/(app)/transportShiftRoster" }
     )
   }
   
   // Coordinator Dashboard Items
   if (permissions.canAccessCoordinatorDashboard && !permissions.canAccessDispatcherDashboard) {
     items.push(
-      { icon: "pin", iconColor: "#3B82F6", title: "My Assigned Route", subtitle: "Field Entry", href: "/(app)/transportCoordinator" },
-      { icon: "repeat", iconColor: "#8B5CF6", title: "Return Update", subtitle: "Return Data", href: "/(app)/transportUpdateReport" }
+      { icon: "pin", iconColor: staticTheme.colors.info, title: "My Assigned Route", subtitle: "Field Entry", href: "/(app)/transportCoordinator" },
+      { icon: "repeat", iconColor: "#8B5CF6", title: "Return Update", subtitle: "Return Data", href: "/(app)/transportUpdateReport" } // decorative accent, no matching token
     )
   }
 

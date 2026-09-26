@@ -478,7 +478,7 @@ const BadgePassScreen = () => {
 
               {member.flagged && (
                 <View style={styles.flagBanner}>
-                  <Ionicons name="warning" size={14} color="#B45309" />
+                  <Ionicons name="warning" size={14} color={theme.colors.warning} />
                   <Text style={styles.flagBannerText} numberOfLines={2}>
                     {member.flag_reason ? member.flag_reason : 'Flagged for attention'}
                   </Text>
@@ -537,7 +537,7 @@ const BadgePassScreen = () => {
                         accessibilityRole="button"
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       >
-                        <Ionicons name="flag" size={20} color="#B45309" />
+                        <Ionicons name="flag" size={20} color={theme.colors.warning} />
                       </TouchableOpacity>
                     ) : (
                       <TouchableOpacity
@@ -754,14 +754,16 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   vipContact: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 },
   presencePill: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 8 },
   presencePillPresent: { backgroundColor: theme.colors.success },
-  presencePillAway: { backgroundColor: '#6B7280' },
-  presenceText: { fontSize: 11, fontWeight: '900', color: '#FFFFFF' },
+  presencePillAway: { backgroundColor: theme.colors.textSecondary },
+  presenceText: { fontSize: 11, fontWeight: '900', color: theme.colors.white },
+  // '#FEF3C7' is a fixed pastel amber tint with no matching theme token; paired
+  // dark text/icon below is mapped to the warning token per the same semantic family.
   flagBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FEF3C7', borderRadius: 8, padding: 8, marginTop: 10 },
-  flagBannerText: { flex: 1, fontSize: 12, color: '#92400E', fontWeight: '600' },
+  flagBannerText: { flex: 1, fontSize: 12, color: theme.colors.warning, fontWeight: '600' },
   vipCardActions: { flexDirection: 'row', gap: 8, marginTop: 12, alignItems: 'center' },
   checkBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
   checkInBtn: { backgroundColor: theme.colors.success },
-  checkInBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
+  checkInBtnText: { color: theme.colors.white, fontWeight: '800', fontSize: 13 },
   checkOutBtn: { backgroundColor: theme.colors.foreground, borderWidth: 1, borderColor: theme.colors.border },
   checkOutBtnText: { color: theme.colors.text, fontWeight: '800', fontSize: 13 },
   actionBtn: { padding: 8, borderRadius: 8, backgroundColor: theme.colors.foreground },
@@ -792,8 +794,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   visitRow: { flexDirection: 'row', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   visitLine: { fontSize: 12, color: theme.colors.text, marginBottom: 2 },
   modalInput: { backgroundColor: theme.colors.foreground, borderRadius: 10, padding: 12, fontSize: 14, color: theme.colors.text, borderWidth: 1, borderColor: theme.colors.border, minHeight: 60, textAlignVertical: 'top' },
-  modalSubmit: { backgroundColor: '#B45309', paddingVertical: 12, borderRadius: 10, alignItems: 'center', marginTop: 14 },
-  modalSubmitText: { color: '#FFFFFF', fontWeight: '800' },
+  modalSubmit: { backgroundColor: theme.colors.warning, paddingVertical: 12, borderRadius: 10, alignItems: 'center', marginTop: 14 },
+  modalSubmitText: { color: theme.colors.white, fontWeight: '800' },
   modalCancel: { alignItems: 'center', padding: 10, marginTop: 4 },
   modalCancelText: { color: theme.colors.textSecondary, fontWeight: '600' },
 })

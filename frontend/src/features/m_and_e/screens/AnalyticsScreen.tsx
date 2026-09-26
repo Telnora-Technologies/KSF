@@ -142,12 +142,12 @@ const MEAnalyticsScreen = () => {
 
             <View style={styles.statsContainer}>
                 <View style={styles.statsRow}>
-                    <StatCard count={stats.rate} label="Resolution" color="#10B981" />
-                    <StatCard count={stats.avg} label="Avg Response" color="#3B82F6" />
+                    <StatCard count={stats.rate} label="Resolution" color={theme.colors.success} />
+                    <StatCard count={stats.avg} label="Avg Response" color={theme.colors.info} />
                 </View>
                 <View style={styles.statsRow}>
-                    <StatCard count={stats.total} label="Total Incidents" color="#F59E0B" />
-                    <StatCard count={stats.escalationRate} label="Escalation Rate" color="#EF4444" />
+                    <StatCard count={stats.total} label="Total Incidents" color={theme.colors.warning} />
+                    <StatCard count={stats.escalationRate} label="Escalation Rate" color={theme.colors.error} />
                 </View>
             </View>
 
@@ -160,7 +160,7 @@ const MEAnalyticsScreen = () => {
                             <View key={i} style={styles.unitRow}>
                                 <Text style={styles.unitName} numberOfLines={1}>{z.zone}</Text>
                                 <View style={styles.barBg}>
-                                    <View style={[styles.barFill, { width: `${(z.count / maxCount) * 100}%`, backgroundColor: '#EF4444' }]} />
+                                    <View style={[styles.barFill, { width: `${(z.count / maxCount) * 100}%`, backgroundColor: theme.colors.error }]} />
                                 </View>
                                 <Text style={styles.unitVal}>{z.count}</Text>
                             </View>
@@ -256,11 +256,11 @@ const MEAnalyticsScreen = () => {
             <DashboardSection title="Export Insights">
                 <View style={styles.exportGrid}>
                     <TouchableOpacity style={styles.exportBtn} onPress={handleExportSummary}>
-                        <Ionicons name="document-text" size={24} color="#EF4444" />
+                        <Ionicons name="document-text" size={24} color={theme.colors.error} />
                         <Text style={styles.exportText}>SUMMARY</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.exportBtn} onPress={handleExportCsv}>
-                        <Ionicons name="stats-chart" size={24} color="#10B981" />
+                        <Ionicons name="stats-chart" size={24} color={theme.colors.success} />
                         <Text style={styles.exportText}>RAW CSV</Text>
                     </TouchableOpacity>
                 </View>
@@ -277,7 +277,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   chartTitle: { fontSize: 10, fontWeight: '900', color: theme.colors.textSecondary, letterSpacing: 1, marginBottom: 20 },
   unitRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 16, gap: 12 },
   unitName: { width: 80, fontSize: 11, fontWeight: '700', color: theme.colors.textSecondary },
-  barBg: { flex: 1, height: 6, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6', borderRadius: 3, overflow: 'hidden' },
+  barBg: { flex: 1, height: 6, backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : theme.colors.border, borderRadius: 3, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 3 },
   unitVal: { width: 35, fontSize: 11, fontWeight: '800', color: theme.colors.text, textAlign: 'right' },
   exportGrid: { flexDirection: 'row', gap: 12 },

@@ -42,10 +42,10 @@ const ClosedTodayScreen = () => {
 
   const getSeverityColor = (severity?: string) => {
     switch (severity?.toLowerCase()) {
-      case 'critical': return '#EF4444';
-      case 'moderate': return '#F59E0B';
-      case 'minor': return '#10B981';
-      default: return '#6B7280';
+      case 'critical': return theme.colors.error;
+      case 'moderate': return theme.colors.warning;
+      case 'minor': return theme.colors.success;
+      default: return theme.colors.textSecondary;
     }
   };
 
@@ -99,7 +99,7 @@ const ClosedTodayScreen = () => {
       </View>
 
       <View style={styles.summaryBanner}>
-        <Ionicons name="checkmark-done-circle" size={24} color="#10B981" />
+        <Ionicons name="checkmark-done-circle" size={24} color={theme.colors.success} />
         <Text style={styles.summaryText}>
           {incidents?.length || 0} incidents closed today
         </Text>
@@ -133,8 +133,11 @@ const createStyles = (theme: any) => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   backButton: { padding: 8 },
   headerTitle: { fontSize: 18, fontWeight: '700', color: theme.colors.text },
-  summaryBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#ECFDF5', padding: 16, gap: 12, marginHorizontal: 16, marginTop: 16, borderRadius: 12 },
-  summaryText: { color: '#10B981', fontWeight: '600', fontSize: 16 },
+  // Success-tinted banner background paired with the success text below it -
+  // follows this app's existing token+alpha convention (see typeButtonSelected
+  // in IncidentTaggingScreen) since there's no dedicated pastel-tint token.
+  summaryBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.success + '20', padding: 16, gap: 12, marginHorizontal: 16, marginTop: 16, borderRadius: 12 },
+  summaryText: { color: theme.colors.success, fontWeight: '600', fontSize: 16 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   listContent: { padding: 16 },
   incidentCard: { backgroundColor: theme.colors.card, padding: 12, borderRadius: 12, marginBottom: 12, borderWidth: 1, borderColor: theme.colors.border, flexDirection: 'row', alignItems: 'center' },

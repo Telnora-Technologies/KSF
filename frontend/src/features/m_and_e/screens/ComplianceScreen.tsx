@@ -136,9 +136,9 @@ const MEComplianceScreen = () => {
 
     const getStatusColor = (status: 'good' | 'warning' | 'critical') => {
         switch (status) {
-            case 'good': return '#10B981';
-            case 'warning': return '#F59E0B';
-            case 'critical': return '#EF4444';
+            case 'good': return theme.colors.success;
+            case 'warning': return theme.colors.warning;
+            case 'critical': return theme.colors.error;
         }
     };
 
@@ -185,17 +185,17 @@ const MEComplianceScreen = () => {
                                     <StatCard
                                         count={`${metrics[0]?.value || '0%'}`}
                                         label="Compliance"
-                                        color="#10B981"
+                                        color={theme.colors.success}
                                     />
                                     <StatCard
                                         count={metrics[1]?.value || 0}
                                         label="Missed"
-                                        color="#EF4444"
+                                        color={theme.colors.error}
                                     />
                                     <StatCard
                                         count={`${metrics[2]?.value || '0%'}`}
                                         label="Attendance"
-                                        color="#3B82F6"
+                                        color={theme.colors.info}
                                     />
                                 </View>
 
@@ -238,7 +238,7 @@ const MEComplianceScreen = () => {
                                     style={styles.exportBtn}
                                     onPress={handleExportReport}
                                 >
-                                    <Ionicons name="download" size={20} color="#FFFFFF" />
+                                    <Ionicons name="download" size={20} color={theme.colors.white} />
                                     <Text style={styles.exportBtnText}>EXPORT REPORT</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity
@@ -246,7 +246,7 @@ const MEComplianceScreen = () => {
                                     onPress={handleSendToAdmin}
                                     disabled={isSending}
                                 >
-                                    <Ionicons name="send" size={20} color="#FFFFFF" />
+                                    <Ionicons name="send" size={20} color={theme.colors.white} />
                                     <Text style={styles.exportBtnText}>{isSending ? 'SENDING...' : 'SEND TO ADMIN'}</Text>
                                 </TouchableOpacity>
                             </View>
@@ -341,11 +341,11 @@ const createStyles = (theme: any) => StyleSheet.create({
         borderRadius: 12
     },
     sendBtn: {
-        backgroundColor: '#10B981',
+        backgroundColor: theme.colors.success,
     },
-    exportBtnText: { 
-        color: '#FFFFFF', 
-        fontSize: 12, 
+    exportBtnText: {
+        color: theme.colors.white,
+        fontSize: 12,
         fontWeight: '800', 
         letterSpacing: 0.5 
     },

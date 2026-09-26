@@ -59,9 +59,9 @@ const GideonIncidentScreen = () => {
             </View>
 
             <View style={styles.statsContainer}>
-                <StatCard count={activeCount} label="Active" color="#EF4444" />
-                <StatCard count={resolvedCount} label="Resolved" color="#10B981" />
-                <StatCard count={filteredIncidents.length} label="Total" color="#3B82F6" />
+                <StatCard count={activeCount} label="Active" color={theme.colors.error} />
+                <StatCard count={resolvedCount} label="Resolved" color={theme.colors.success} />
+                <StatCard count={filteredIncidents.length} label="Total" color={theme.colors.info} />
             </View>
 
             <DashboardSection title="Real-time Feed">
@@ -93,7 +93,7 @@ const GideonIncidentScreen = () => {
             <DashboardSection title="Recently Resolved">
                 {filteredIncidents.filter(i => i.status === 'Closed').slice(0, 3).map(inc => (
                     <View key={inc.id} style={styles.resolvedRow}>
-                        <Ionicons name="checkmark-circle" size={20} color="#10B981" />
+                        <Ionicons name="checkmark-circle" size={20} color={theme.colors.success} />
                         <View style={{ flex: 1 }}>
                             <Text style={styles.resolvedTitle}>{inc.type}</Text>
                             <Text style={styles.resolvedMeta}>Resolved by {inc.name_of_responder || 'Field Unit'}</Text>
@@ -113,7 +113,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   chip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border },
   chipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   chipText: { fontSize: 11, fontWeight: '800', color: theme.colors.textSecondary },
-  chipTextActive: { color: '#FFFFFF' },
+  chipTextActive: { color: theme.colors.white },
   statsContainer: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginBottom: 20 },
   incidentCard: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: theme.colors.border },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
@@ -122,9 +122,13 @@ const createStyles = (theme: any) => StyleSheet.create({
   cardLocation: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
   cardDesc: { fontSize: 14, color: theme.colors.textSecondary, lineHeight: 20 },
   cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: theme.colors.border },
-  cardMeta: { fontSize: 11, color: '#9CA3AF', fontWeight: '600' },
-  resolveBtn: { backgroundColor: theme.isDark ? 'rgba(16, 185, 129, 0.1)' : '#ECFDF5', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
-  resolveBtnText: { color: '#059669', fontSize: 11, fontWeight: '800' },
+  cardMeta: { fontSize: 11, color: theme.colors.textSecondary, fontWeight: '600' },
+  // Success-tinted pill: no exact "success tint" token exists, so it's derived
+  // from theme.colors.success itself (same technique used for primary tints
+  // elsewhere in this app) rather than a hardcoded hex, so it still tracks the
+  // token if success is ever restyled.
+  resolveBtn: { backgroundColor: theme.isDark ? theme.colors.success + '1A' : theme.colors.success + '15', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+  resolveBtnText: { color: theme.colors.success, fontSize: 11, fontWeight: '800' },
   resolvedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.colors.card, padding: 12, borderRadius: 12, marginBottom: 8, borderWidth: 1, borderColor: theme.colors.border },
   resolvedTitle: { fontSize: 14, fontWeight: '700', color: theme.colors.text },
   resolvedMeta: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 2 },

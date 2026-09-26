@@ -84,9 +84,9 @@ const CrowdControlMapScreen = () => {
 
   const getSeverityColor = (severity: string) => {
     switch (severity) {
-      case 'critical': return '#EF4444';
-      case 'moderate': return '#F59E0B';
-      default: return '#10B981';
+      case 'critical': return theme.colors.error;
+      case 'moderate': return theme.colors.warning;
+      default: return theme.colors.success;
     }
   };
 
@@ -119,7 +119,7 @@ const CrowdControlMapScreen = () => {
               style={[styles.filterChip, selectedFilter === f.key && styles.filterChipActive]}
               onPress={() => setSelectedFilter(f.key)}
             >
-              <Ionicons name={f.icon as any} size={16} color={selectedFilter === f.key ? '#FFF' : theme.colors.text} />
+              <Ionicons name={f.icon as any} size={16} color={selectedFilter === f.key ? theme.colors.white : theme.colors.text} />
               <Text style={[styles.filterText, selectedFilter === f.key && styles.filterTextActive]}>{f.label}</Text>
             </TouchableOpacity>
           ))}
@@ -172,7 +172,7 @@ const CrowdControlMapScreen = () => {
                 key={`team-${member!.id}`}
                 coordinate={{ latitude: member!.lat, longitude: member!.lon }}
                 title={member!.name}
-                pinColor="#3B82F6"
+                pinColor={theme.colors.info}
               />
             ))}
           </MapView>
@@ -183,19 +183,19 @@ const CrowdControlMapScreen = () => {
       <DashboardSection title="Map Legend">
         <View style={styles.legendContainer}>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
+            <View style={[styles.legendDot, { backgroundColor: theme.colors.error }]} />
             <Text style={styles.legendText}>Critical Incident</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
+            <View style={[styles.legendDot, { backgroundColor: theme.colors.warning }]} />
             <Text style={styles.legendText}>Moderate Incident</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
+            <View style={[styles.legendDot, { backgroundColor: theme.colors.success }]} />
             <Text style={styles.legendText}>Minor Incident</Text>
           </View>
           <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: '#3B82F6' }]} />
+            <View style={[styles.legendDot, { backgroundColor: theme.colors.info }]} />
             <Text style={styles.legendText}>Team Member</Text>
           </View>
         </View>
@@ -237,7 +237,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   },
   filterChipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   filterText: { fontSize: 13, fontWeight: '600', color: theme.colors.text },
-  filterTextActive: { color: '#FFFFFF' },
+  filterTextActive: { color: theme.colors.white },
   refreshBtn: { padding: 8, marginLeft: 8 },
 
   statsRow: { flexDirection: 'row', paddingHorizontal: 20, marginBottom: 16, gap: 12 },

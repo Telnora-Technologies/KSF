@@ -177,7 +177,7 @@ const LoginScreen = () => {
               <View style={styles.optionsRow}>
                 <TouchableOpacity style={styles.rememberMeContainer} onPress={() => setRememberMe(!rememberMe)}>
                   <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
-                    {rememberMe && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+                    {rememberMe && <Ionicons name="checkmark" size={14} color={theme.colors.white} />}
                   </View>
                   <Text style={styles.rememberMeText}>Remember me</Text>
                 </TouchableOpacity>
@@ -201,7 +201,7 @@ const LoginScreen = () => {
               activeOpacity={0.88}
             >
               {loading
-                ? <ActivityIndicator color="#fff" size="small" />
+                ? <ActivityIndicator color={theme.colors.white} size="small" />
                 : <Text style={styles.signInButtonText}>Sign In</Text>
               }
             </TouchableOpacity>
@@ -216,7 +216,7 @@ const LoginScreen = () => {
                 message: 'This requires prior authorization from your Administrator or Gideon. If you need urgent access outside normal login, contact them directly by phone.',
               })}
             >
-              <Ionicons name="alert-circle-outline" size={18} color="#fff" />
+              <Ionicons name="alert-circle-outline" size={18} color={theme.colors.white} />
               <Text style={styles.emergencyButtonText}>Emergency Access</Text>
             </TouchableOpacity>
             <Text style={styles.emergencyNote}>For critical situations only  Proper authorization required</Text>
@@ -229,8 +229,8 @@ const LoginScreen = () => {
       <AppDialog
         visible={dialogVisible}
         icon={dialogConfig.icon}
-        iconColor={dialogConfig.danger ? '#E74C3C' : theme.colors.primary}
-        iconBg={dialogConfig.danger ? '#FFF0F0' : `${theme.colors.primary}18`}
+        iconColor={dialogConfig.danger ? theme.colors.error : theme.colors.primary}
+        iconBg={dialogConfig.danger ? `${theme.colors.error}18` : `${theme.colors.primary}18`}
         title={dialogConfig.title}
         message={dialogConfig.message}
         confirmLabel="OK"
@@ -286,7 +286,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   brandTitle: {
     fontSize: 32,
     fontWeight: 'bold',
-    color: '#fff',
+    color: theme.colors.white,
     marginBottom: 8,
     textAlign: 'center',
   },
@@ -419,7 +419,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   signInButtonText: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#fff',
+    color: theme.colors.white,
   },
   emergencyButton: {
     backgroundColor: theme.colors.error,
@@ -434,7 +434,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   emergencyButtonText: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#fff',
+    color: theme.colors.white,
   },
   emergencyNote: {
     fontSize: 12,

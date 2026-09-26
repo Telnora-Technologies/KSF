@@ -234,7 +234,7 @@ const GideonBroadcastScreen = () => {
                 accessibilityLabel="Text broadcast"
                 accessibilityRole="button"
             >
-                <Ionicons name="chatbubble" size={20} color={broadcastType === 'text' ? '#FFFFFF' : theme.colors.textSecondary} />
+                <Ionicons name="chatbubble" size={20} color={broadcastType === 'text' ? theme.colors.white : theme.colors.textSecondary} />
                 <Text style={[styles.methodText, broadcastType === 'text' && styles.methodTextActive]}>Text</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -243,7 +243,7 @@ const GideonBroadcastScreen = () => {
                 accessibilityLabel="Voice broadcast"
                 accessibilityRole="button"
             >
-                <Ionicons name="mic" size={20} color={broadcastType === 'audio' ? '#FFFFFF' : theme.colors.textSecondary} />
+                <Ionicons name="mic" size={20} color={broadcastType === 'audio' ? theme.colors.white : theme.colors.textSecondary} />
                 <Text style={[styles.methodText, broadcastType === 'audio' && styles.methodTextActive]}>Voice</Text>
             </TouchableOpacity>
         </View>
@@ -262,12 +262,12 @@ const GideonBroadcastScreen = () => {
         ) : (
             <View style={styles.recordBox}>
                 <TouchableOpacity
-                    style={[styles.recordBtn, recording && { backgroundColor: '#EF4444' }]}
+                    style={[styles.recordBtn, recording && { backgroundColor: theme.colors.error }]}
                     onPress={recording ? stopRecording : startRecording}
                     accessibilityLabel={recording ? 'Stop recording' : 'Start recording'}
                     accessibilityRole="button"
                 >
-                    <Ionicons name={recording ? "stop" : "mic"} size={32} color="#FFFFFF" />
+                    <Ionicons name={recording ? "stop" : "mic"} size={32} color={theme.colors.white} />
                 </TouchableOpacity>
                 <Text style={[styles.recordLabel, { color: theme.colors.text }]}>{recording ? "Recording..." : recordingUri ? "Audio Captured" : "Hold to Record"}</Text>
             </View>
@@ -282,7 +282,7 @@ const GideonBroadcastScreen = () => {
             accessibilityLabel="Execute broadcast"
             accessibilityRole="button"
         >
-            {isSending ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="send" size={20} color="#FFFFFF" /><Text style={styles.sendBtnText}>EXECUTE BROADCAST</Text></>}
+            {isSending ? <ActivityIndicator color={theme.colors.white} /> : <><Ionicons name="send" size={20} color={theme.colors.white} /><Text style={styles.sendBtnText}>EXECUTE BROADCAST</Text></>}
         </TouchableOpacity>
       </View>
 
@@ -301,18 +301,18 @@ const createStyles = (theme: any) => StyleSheet.create({
   recipientChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border },
   chipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   chipText: { fontSize: 11, fontWeight: '800', color: theme.colors.textSecondary },
-  chipTextActive: { color: '#FFFFFF' },
+  chipTextActive: { color: theme.colors.white },
   methodToggle: { flexDirection: 'row', backgroundColor: theme.colors.card, borderRadius: 12, padding: 4, borderWidth: 1, borderColor: theme.colors.border },
   methodBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, borderRadius: 8 },
   methodActive: { backgroundColor: theme.colors.primary },
   methodText: { fontWeight: '700', color: theme.colors.textSecondary },
-  methodTextActive: { color: '#FFFFFF' },
+  methodTextActive: { color: theme.colors.white },
   textInput: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 16, height: 120, textAlignVertical: 'top', borderWidth: 1, borderColor: theme.colors.border, fontSize: 15, color: theme.colors.text },
   recordBox: { backgroundColor: theme.colors.card, padding: 30, borderRadius: 16, alignItems: 'center', gap: 12, borderWidth: 1, borderColor: theme.colors.border },
   recordBtn: { width: 70, height: 70, borderRadius: 35, backgroundColor: theme.colors.primary, justifyContent: 'center', alignItems: 'center', elevation: 4 },
   recordLabel: { fontWeight: '700' },
   sendBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.colors.success, padding: 18, borderRadius: 16 },
-  sendBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
+  sendBtnText: { color: theme.colors.white, fontWeight: '900', fontSize: 16, letterSpacing: 1 },
   historyCard: { flexDirection: 'row', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   historyIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.colors.primary + '1A', justifyContent: 'center', alignItems: 'center' },
   historyContent: { flex: 1 },

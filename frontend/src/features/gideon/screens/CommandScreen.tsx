@@ -99,20 +99,23 @@ const GideonCommandScreen = () => {
       />
 
       <View style={styles.statsContainer}>
-        <StatCard count={teamMembers.length} label="Personnel" color="#3B82F6" />
-        <StatCard count={activeIncidents.length} label="Incidents" color="#EF4444" />
+        <StatCard count={teamMembers.length} label="Personnel" color={theme.colors.info} />
+        <StatCard count={activeIncidents.length} label="Incidents" color={theme.colors.error} />
       </View>
 
       <DashboardSection title="Quick Actions">
         <ActionRow
           icon="document-attach"
-          iconColor="#3B82F6"
+          iconColor={theme.colors.info}
           title="Send Operation Report"
           subtitle="Compile incidents + summary, send to Admin"
           href="/(app)/sendOperationReport"
         />
         <ActionRow
           icon="star"
+          // Decorative accent only (VIP star) - the theme has no purple token,
+          // and this hue has no semantic meaning elsewhere in the app, so it's
+          // left as a literal rather than force-mapped to an unrelated token.
           iconColor="#8B5CF6"
           title="VIP Directory"
           subtitle="View VIPs, presence, and visit history (read-only)"
@@ -120,13 +123,15 @@ const GideonCommandScreen = () => {
         />
         <ActionRow
           icon="calendar"
-          iconColor="#10B981"
+          iconColor={theme.colors.success}
           title="Shift Schedule"
           subtitle="View who's on duty (read-only)"
           href="/(app)/shiftScheduler"
         />
         <ActionRow
           icon="map"
+          // Decorative accent only - see VIP Directory comment above; same
+          // purple with no semantic token in this theme.
           iconColor="#8B5CF6"
           title="Central Map"
           subtitle="Live operations map"
@@ -134,14 +139,14 @@ const GideonCommandScreen = () => {
         />
         <ActionRow
           icon="document-text"
-          iconColor="#EF4444"
+          iconColor={theme.colors.error}
           title="Reports"
           subtitle="Incident management"
           href="/(app)/reports"
         />
         <ActionRow
           icon="notifications"
-          iconColor="#F59E0B"
+          iconColor={theme.colors.warning}
           title="Alerts"
           subtitle="System alerts & notices"
           href="/(app)/alerts"

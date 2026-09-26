@@ -40,16 +40,16 @@ const CentralMapScreen = () => {
         const capacity = zone.capacity || 10;
         const fillPercentage = (occupied / capacity) * 100;
         
-        let color = '#10B981'; // green
+        let color = theme.colors.success; // green
         let label = 'Clear';
         let type: 'success' | 'warning' | 'error' = 'success';
-        
+
         if (fillPercentage >= 90) {
-            color = '#EF4444'; // red
+            color = theme.colors.error; // red
             label = 'Full';
             type = 'error';
         } else if (fillPercentage >= 70) {
-            color = '#F59E0B'; // orange
+            color = theme.colors.warning; // orange
             label = 'Heavy';
             type = 'warning';
         }
@@ -113,7 +113,7 @@ const CentralMapScreen = () => {
                 {incidents && incidents.length > 0 ? (
                     incidents.slice(0, 3).map((incident: any) => (
                         <View key={incident.id} style={styles.alertItem}>
-                            <View style={[styles.severityLine, { backgroundColor: incident.severity === 'critical' ? '#EF4444' : '#F59E0B' }]} />
+                            <View style={[styles.severityLine, { backgroundColor: incident.severity === 'critical' ? theme.colors.error : theme.colors.warning }]} />
                             <View style={styles.alertContent}>
                                 <Text style={styles.alertTitle}>{incident.type}</Text>
                                 <Text style={styles.alertSubtitle} numberOfLines={1}>{incident.description}</Text>
@@ -123,7 +123,7 @@ const CentralMapScreen = () => {
                     ))
                 ) : (
                     <View style={styles.allClearCard}>
-                        <Ionicons name="checkmark-circle" size={32} color="#10B981" />
+                        <Ionicons name="checkmark-circle" size={32} color={theme.colors.success} />
                         <Text style={styles.allClearText}>All routes are currently clear</Text>
                     </View>
                 )}
@@ -148,9 +148,11 @@ const CentralMapScreen = () => {
 };
 
 const createStyles = (theme: any) => StyleSheet.create({
+  // Dark scrim badge overlaid on the map header art - needs to read against
+  // live map/satellite imagery regardless of app theme, so it stays a fixed literal.
   liveIndicator: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.3)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#10B981' },
-  liveText: { color: '#10B981', fontWeight: '800', fontSize: 10 },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.success },
+  liveText: { color: theme.colors.success, fontWeight: '800', fontSize: 10 },
   
   mapContainer: { 
     height: 350, 

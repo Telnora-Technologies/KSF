@@ -122,7 +122,7 @@ const ScannerScreen = () => {
                 </View>
                 {member.flagged && (
                   <View style={styles.flagBanner}>
-                    <Ionicons name="warning" size={14} color="#B45309" />
+                    <Ionicons name="warning" size={14} color={theme.colors.warning} />
                     <Text style={styles.flagBannerText}>{member.flag_reason || 'Flagged for attention'}</Text>
                   </View>
                 )}
@@ -143,9 +143,10 @@ const ScannerScreen = () => {
 
       <DashboardSection title="Entry Commands">
         <ActionGrid items={[
+            // #8B5CF6: genuine one-off decorative accent (violet) used to visually distinguish this action icon; no semantic/theme meaning and no matching token
             { icon: "time", iconColor: "#8B5CF6", title: "History", subtitle: "Incident logs", href: "/(app)/incidentHistory" },
-            { icon: "warning", iconColor: "#EF4444", title: "Alert", subtitle: "QRF Trigger", href: "/(app)/emergencyPush" },
-            { icon: "people", iconColor: "#10B981", title: "VIP Directory", subtitle: "Full list", href: "/(app)/badgePass" },
+            { icon: "warning", iconColor: theme.colors.error, title: "Alert", subtitle: "QRF Trigger", href: "/(app)/emergencyPush" },
+            { icon: "people", iconColor: theme.colors.success, title: "VIP Directory", subtitle: "Full list", href: "/(app)/badgePass" },
         ]} />
       </DashboardSection>
     </ScreenContainer>
@@ -168,12 +169,14 @@ const createStyles = (theme: any) => StyleSheet.create({
   resultTitle: { fontSize: 13, color: theme.colors.textSecondary },
   presencePill: { alignSelf: 'flex-start', paddingVertical: 3, paddingHorizontal: 10, borderRadius: 8, marginTop: 4 },
   presencePillPresent: { backgroundColor: theme.colors.success },
-  presencePillAway: { backgroundColor: '#6B7280' },
-  presenceText: { fontSize: 10, fontWeight: '900', color: '#FFFFFF' },
+  presencePillAway: { backgroundColor: theme.colors.textSecondary },
+  presenceText: { fontSize: 10, fontWeight: '900', color: theme.colors.white },
+  // '#FEF3C7' is a fixed pastel amber tint with no matching theme token; paired
+  // dark text/icon below is mapped to the warning token per the same semantic family.
   flagBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FEF3C7', borderRadius: 8, padding: 8, marginTop: 12 },
-  flagBannerText: { flex: 1, fontSize: 12, color: '#92400E', fontWeight: '600' },
+  flagBannerText: { flex: 1, fontSize: 12, color: theme.colors.warning, fontWeight: '600' },
   grantBtn: { backgroundColor: theme.colors.success, paddingVertical: 12, borderRadius: 12, marginTop: 14, alignItems: 'center' },
-  grantBtnText: { color: '#FFFFFF', fontWeight: '900', letterSpacing: 1 },
+  grantBtnText: { color: theme.colors.white, fontWeight: '900', letterSpacing: 1 },
   checkOutBtn: { backgroundColor: theme.colors.foreground, borderWidth: 1, borderColor: theme.colors.border, paddingVertical: 12, borderRadius: 12, marginTop: 14, alignItems: 'center' },
   checkOutBtnText: { color: theme.colors.text, fontWeight: '800' },
 });

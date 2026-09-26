@@ -23,15 +23,16 @@ import { StatCard } from '../../shared/components/StatCard';
 import { auditActionInfo, auditPersonName, formatAuditWhen, isAuditFailure } from '../auditLabels';
 
 const LogItem = ({ item, styles }: { item: AuditLog, styles: any }) => {
+    const theme = useAppTheme();
     const logStyle = auditActionInfo(item.action);
     const actorName = auditPersonName(item.user);
     const targetName = auditPersonName(item.target_user);
 
     return (
-        <View style={[styles.logCard, isAuditFailure(item.action) && { borderColor: '#EF4444' }]}>
+        <View style={[styles.logCard, isAuditFailure(item.action) && { borderColor: theme.colors.error }]}>
             <View style={styles.logHeader}>
                 <View style={styles.logMain}>
-                    <Ionicons name={logStyle.icon as keyof typeof Ionicons.glyphMap} size={20} color="#6B7280" />
+                    <Ionicons name={logStyle.icon as keyof typeof Ionicons.glyphMap} size={20} color={theme.colors.textSecondary} />
                     <Text style={styles.logTitle}>{logStyle.title}</Text>
                 </View>
                 <Text style={styles.logTime}>{formatAuditWhen(item.created_at)}</Text>
@@ -103,9 +104,9 @@ const AuditLogsScreen = () => {
             <AppHeader title="Audit & Logs" subtitle="Force Activity Trail" icon="server" showBackButton userAvatar={user?.avatar} />
 
             <View style={styles.statsContainer}>
-                <StatCard count={stats.total} label="Total Actions" color="#3B82F6" />
-                <StatCard count={stats.failed} label="Failures" color="#EF4444" />
-                <StatCard count={logs.length} label="On This Page" color="#10B981" />
+                <StatCard count={stats.total} label="Total Actions" color={theme.colors.info} />
+                <StatCard count={stats.failed} label="Failures" color={theme.colors.error} />
+                <StatCard count={logs.length} label="On This Page" color={theme.colors.success} />
             </View>
 
             <View style={styles.userSelector}>
@@ -146,7 +147,7 @@ const AuditLogsScreen = () => {
                 contentContainerStyle={{ padding: 20, paddingBottom: 100 }}
                 ListEmptyComponent={() => (
                     <View style={styles.empty}>
-                        <Ionicons name={logsError ? "cloud-offline-outline" : "document-text-outline"} size={48} color="#9CA3AF" />
+                        <Ionicons name={logsError ? "cloud-offline-outline" : "document-text-outline"} size={48} color={theme.colors.textSecondary} />
                         <Text style={styles.emptyText}>{logsError ? "Failed to load activity. Pull down to retry." : "No activity found"}</Text>
                     </View>
                 )}
@@ -183,8 +184,11 @@ const createStyles = (theme: any) => StyleSheet.create({
     userSelector: { marginBottom: 10 },
     selectorTitle: { fontSize: 14, fontWeight: '800', color: theme.colors.text, marginHorizontal: 20, marginBottom: 12, textTransform: 'uppercase', letterSpacing: 1 },
     userCard: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 12, alignItems: 'center', marginRight: 12, borderWidth: 1, borderColor: theme.colors.border, width: 90 },
+    // Primary-tinted selection wash - no semantic token for a translucent tint exists,
+    // so this stays a literal already branched on theme.isDark for both modes.
     userCardSelected: { borderColor: theme.colors.primary, backgroundColor: theme.isDark ? 'rgba(74, 92, 255, 0.1)' : '#F0F2FF' },
     userAvatar: { width: 44, height: 44, borderRadius: 22, marginBottom: 8 },
+    // Same primary-tint pairing as userCardSelected above, just a stronger tint for the icon chip.
     allActivityIcon: { width: 44, height: 44, borderRadius: 22, marginBottom: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.isDark ? 'rgba(74, 92, 255, 0.15)' : '#EEF0FF' },
     userName: { fontSize: 11, fontWeight: '700', color: theme.colors.text, textAlign: 'center' },
     logCard: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: theme.colors.border },
