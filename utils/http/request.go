@@ -49,10 +49,14 @@ func WithLoggedInUserForTest(r *http.Request, user userModel.Users) *http.Reques
 	return withLoggedInUser(r, user)
 }
 
+// G7f: the raw json decode error (e.g. "json: cannot unmarshal number into
+// Go struct field ...") used to be returned as-is, and every one of the ~78
+// call sites across the backend that use this to read a request body then
+// handed that exact raw text straight back to the caller - a clean, generic
+// message here fixes all of them at once, rather than editing each handler.
 func GetRequestBody(r *http.Request, item interface{}) error {
-	err := json.NewDecoder(r.Body).Decode(&item)
-	if err != nil {
-		return err
+	if err := json.NewDecoder(r.Body).Decode(&item); err != nil {
+		return errors.New("invalid request body")
 	}
 	return nil
 }

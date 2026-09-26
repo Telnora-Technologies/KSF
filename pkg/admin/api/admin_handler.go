@@ -182,14 +182,16 @@ func AdminuploadHandler(w http.ResponseWriter, r *http.Request) {
 	// Parse form with max memory
 	err := r.ParseMultipartForm(10 << 20) // 10 MB
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		// G7f: was the raw multipart-parser error.
+		req.SendSuccessResponse(w, false, nil, "invalid upload - please choose a file and try again", http.StatusBadRequest)
 		return
 	}
 	user := req.GetLoggedInUser(r)
 
 	file, _, err := r.FormFile("csvFile")
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		// G7f: was the raw stdlib error.
+		req.SendSuccessResponse(w, false, nil, "no CSV file was found in the upload", http.StatusBadRequest)
 		return
 	}
 	defer file.Close()

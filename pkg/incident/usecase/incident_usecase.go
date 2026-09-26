@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -1443,7 +1444,11 @@ func UploadIncidentMedia(mediaDataURI string) (string, error) {
 		"path_prefix": "incident_media/",
 	})
 	if err != nil {
-		return "", fmt.Errorf("failed to upload media: %w", err)
+		// G7f: was %w-wrapping the raw S3/AWS SDK error, which can include
+		// bucket/region/credential-shaped text - a clean message here, the
+		// real error still goes to the server's own log via the %v below.
+		log.Printf("incident media upload to S3 failed: %v", err)
+		return "", errors.New("failed to upload media, please try again")
 	}
 	return link, nil
 }

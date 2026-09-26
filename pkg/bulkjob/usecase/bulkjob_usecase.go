@@ -10,6 +10,7 @@ import (
 	"github.com/ksf-service/pkg/bulkjob/model"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
+	"github.com/ksf-service/utils/exception"
 )
 
 // jobTypeLabel names a job type the way a person reads it, for the
@@ -43,8 +44,13 @@ func CreateJob(jobType string, createdBy uint, total int) (model.BulkImportJob, 
 		Status:    model.StatusProcessing,
 		Total:     total,
 	}
-	err := database.GetDB().Create(&job).Error
-	return job, err
+	// G7f: this was the one unwrapped DB-insert error in the whole bulk-import
+	// path - every other DB error on this route already goes through
+	// HandleDBError first, this one alone reached the caller raw.
+	if err := database.GetDB().Create(&job).Error; err != nil {
+		return job, exception.HandleDBError(err)
+	}
+	return job, nil
 }
 
 // UpdateProgress is called periodically by the background worker so a

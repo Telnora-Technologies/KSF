@@ -368,7 +368,8 @@ func GetIdSlotHistory(w http.ResponseWriter, r *http.Request) {
 func UploadWorkforceCSV(w http.ResponseWriter, r *http.Request) {
 	err := r.ParseMultipartForm(10 << 20) // 10 MB
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		// G7f: was the raw multipart-parser error (e.g. "multipart: NextPart: EOF").
+		req.SendSuccessResponse(w, false, nil, "invalid upload - please choose a file and try again", http.StatusBadRequest)
 		return
 	}
 	departmentIDStr := r.FormValue("department_id")
@@ -391,7 +392,8 @@ func UploadWorkforceCSV(w http.ResponseWriter, r *http.Request) {
 
 	file, _, err := r.FormFile("csvFile")
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		// G7f: was the raw stdlib error (e.g. "http: no such file").
+		req.SendSuccessResponse(w, false, nil, "no CSV file was found in the upload", http.StatusBadRequest)
 		return
 	}
 	defer file.Close()

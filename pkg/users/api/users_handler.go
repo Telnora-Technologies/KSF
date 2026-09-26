@@ -144,12 +144,14 @@ func AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 // GetBulkImportJobStatus.
 func BulkCreateUsers(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10 MB
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		// G7f: was the raw multipart-parser error.
+		req.SendSuccessResponse(w, false, nil, "invalid upload - please choose a file and try again", http.StatusBadRequest)
 		return
 	}
 	file, _, err := r.FormFile("csvFile")
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		// G7f: was the raw stdlib error.
+		req.SendSuccessResponse(w, false, nil, "no CSV file was found in the upload", http.StatusBadRequest)
 		return
 	}
 	defer file.Close()
