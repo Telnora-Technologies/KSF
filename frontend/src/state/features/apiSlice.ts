@@ -2448,6 +2448,19 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: { id: number; name: string } }) => response.data,
     }),
 
+    // C13b: links (or, with blacklistEntryId 0, unlinks) a filed incident to
+    // the real person a blacklist entry is about - operationId is only used
+    // to invalidate that operation's own already-fetched report list so the
+    // detail modal shows the new link without a manual refresh.
+    linkIncidentToBlacklist: builder.mutation<void, { incidentId: number; blacklistEntryId: number; operationId: number }>({
+        query: ({ incidentId, blacklistEntryId }) => ({
+            url: `blacklist/incidents/${incidentId}/link`,
+            method: 'PUT',
+            body: { blacklist_entry_id: blacklistEntryId },
+        }),
+        invalidatesTags: (result, error, { operationId }) => [{ type: 'Incident', id: `OP-${operationId}` }],
+    }),
+
     // --- RULE ENGINE ---
     getTriggers: builder.query<any[], void>({
       query: () => 'rules/triggers',
@@ -3234,6 +3247,7 @@ export const {
   useUpdateBlacklistMutation,
   useSearchBlacklistOtherUsersQuery,
   useCreateBlacklistOtherUserMutation,
+  useLinkIncidentToBlacklistMutation,
 
   // Transport Unit
   useGetTransportDashboardOverviewQuery,

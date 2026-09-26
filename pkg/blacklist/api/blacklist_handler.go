@@ -177,3 +177,32 @@ func GetBlacklistIncidentHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	req.SendSuccessResponse(w, true, incidents, "blacklist incident history", http.StatusOK)
 }
+
+// LinkIncidentToBlacklistEntry (C13b): links (or, with blacklist_entry_id 0,
+// unlinks) a filed incident to the real person a blacklist entry is about.
+func LinkIncidentToBlacklistEntry(w http.ResponseWriter, r *http.Request) {
+	idStr, err := req.GetRequestParams(r, "incident_id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	incidentId, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid incident id", http.StatusBadRequest)
+		return
+	}
+
+	var body struct {
+		BlacklistEntryId uint `json:"blacklist_entry_id"`
+	}
+	if err := req.GetRequestBody(r, &body); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	if err := usecase.LinkIncidentToBlacklistEntry(uint(incidentId), body.BlacklistEntryId, req.GetLoggedInUser(r)); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, nil, "incident link updated", http.StatusOK)
+}

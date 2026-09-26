@@ -33,4 +33,10 @@ func Router(router *mux.Router) {
 	// Admin-only /admin/other-user route isn't reachable by M&E.
 	writeRoute.HandleFunc("/other-users/search", SearchBlacklistOtherUsers).Methods("GET")
 	writeRoute.HandleFunc("/other-users", CreateBlacklistOtherUser).Methods("POST")
+
+	// C13b: links a filed incident report to the person a blacklist entry is
+	// actually about, so that entry's own /history (above) has something real
+	// to find. Same Admin-or-Monitoring gate - only the roles who can write to
+	// the blacklist itself may decide a report is about one of its entries.
+	writeRoute.HandleFunc("/incidents/{incident_id:[0-9]+}/link", LinkIncidentToBlacklistEntry).Methods("PUT")
 }

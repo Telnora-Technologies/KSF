@@ -1328,6 +1328,11 @@ export interface OperationReport {
   notes?: string;
   media_urls?: string;
   incident_location?: { address?: string };
+  // C13b: real fields on every row (same reason as above) - never previously
+  // typed because nothing read or wrote them until the blacklist-link action.
+  suspect_id?: number;
+  other_suspect_id?: number;
+  suspect_name?: string;
 }
 
 export interface NewOperationPayload {

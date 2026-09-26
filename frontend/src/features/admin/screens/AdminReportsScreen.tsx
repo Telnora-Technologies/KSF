@@ -24,6 +24,8 @@ import {
   useAddIncidentNoteMutation,
   useCloseIncidentMutation,
   useReassignIncidentMutation,
+  useGetBlacklistQuery,
+  useLinkIncidentToBlacklistMutation,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
@@ -174,6 +176,14 @@ const AdminReportsScreen = () => {
   const [actionTaken, setActionTaken] = useState('');
   const [outcome, setOutcome] = useState('');
 
+  // C13b: link a report to the real person a blacklist entry is about, so
+  // that entry's own history has something real to find. Admin/M&E only -
+  // matches who can already write to the blacklist itself.
+  const { data: blacklistEntries = [] } = useGetBlacklistQuery();
+  const [linkIncidentToBlacklist, { isLoading: isLinkingBlacklist }] = useLinkIncidentToBlacklistMutation();
+  const [blacklistSearch, setBlacklistSearch] = useState('');
+  const [showBlacklistPicker, setShowBlacklistPicker] = useState(false);
+
   const openIncident = (report: OperationReport) => {
     setSelectedIncident(report);
     setNoteText('');
@@ -182,6 +192,41 @@ const AdminReportsScreen = () => {
     setCloseNotes('');
     setActionTaken('');
     setOutcome('');
+    setBlacklistSearch('');
+    setShowBlacklistPicker(false);
+  };
+
+  const filteredBlacklistEntries = useMemo(
+    () => blacklistEntries.filter(e => (e.name || '').toLowerCase().includes(blacklistSearch.toLowerCase())),
+    [blacklistEntries, blacklistSearch]
+  );
+
+  const handleLinkBlacklist = async (blacklistEntryId: number) => {
+    if (!selectedIncident || !selectedOp) return;
+    try {
+      await linkIncidentToBlacklist({
+        incidentId: selectedIncident.id,
+        blacklistEntryId,
+        operationId: parseInt(selectedOp.id, 10),
+      }).unwrap();
+      setShowBlacklistPicker(false);
+      setBlacklistSearch('');
+    } catch (error: any) {
+      Alert.alert('Error', error?.data?.message || 'Could not link this report to the blacklist entry.');
+    }
+  };
+
+  const handleUnlinkBlacklist = async () => {
+    if (!selectedIncident || !selectedOp) return;
+    try {
+      await linkIncidentToBlacklist({
+        incidentId: selectedIncident.id,
+        blacklistEntryId: 0,
+        operationId: parseInt(selectedOp.id, 10),
+      }).unwrap();
+    } catch (error: any) {
+      Alert.alert('Error', error?.data?.message || 'Could not remove the blacklist link.');
+    }
   };
 
   const handleAddNote = async () => {
@@ -536,6 +581,50 @@ const AdminReportsScreen = () => {
                         <Image key={url} source={{ uri: url }} style={s.evidenceThumb} />
                       ))}
                     </ScrollView>
+                  </>
+                )}
+              </DashboardSection>
+
+              <DashboardSection title="Blacklist Link">
+                {selectedIncident.suspect_name ? (
+                  <>
+                    <Text style={s.detailLabel}>Linked To</Text>
+                    <Text style={s.detailValue}>{selectedIncident.suspect_name}</Text>
+                    <TouchableOpacity
+                      style={[s.actionBtn, { backgroundColor: theme.colors.error }, isLinkingBlacklist && s.actionBtnDisabled]}
+                      onPress={handleUnlinkBlacklist}
+                      disabled={isLinkingBlacklist}
+                    >
+                      {isLinkingBlacklist ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.actionBtnText}>Remove Link</Text>}
+                    </TouchableOpacity>
+                  </>
+                ) : !showBlacklistPicker ? (
+                  <TouchableOpacity style={s.actionBtn} onPress={() => setShowBlacklistPicker(true)}>
+                    <Text style={s.actionBtnText}>Link to a Blacklist Entry</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <>
+                    <TextInput
+                      style={s.searchInput}
+                      value={blacklistSearch}
+                      onChangeText={setBlacklistSearch}
+                      placeholder="Search the blacklist by name..."
+                      placeholderTextColor={theme.colors.textSecondary}
+                    />
+                    {filteredBlacklistEntries.slice(0, 8).map(entry => (
+                      <TouchableOpacity
+                        key={entry.id}
+                        style={s.reportCard}
+                        disabled={isLinkingBlacklist}
+                        onPress={() => handleLinkBlacklist(entry.id)}
+                      >
+                        <Text style={s.opTitle}>{entry.name}</Text>
+                        <Text style={s.opSub}>{entry.blacklist_type} · {entry.threat_level}</Text>
+                      </TouchableOpacity>
+                    ))}
+                    {blacklistSearch.trim() !== '' && filteredBlacklistEntries.length === 0 && (
+                      <Text style={s.opSub}>No matching blacklist entries.</Text>
+                    )}
                   </>
                 )}
               </DashboardSection>

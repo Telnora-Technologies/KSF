@@ -244,6 +244,54 @@ func blacklistHistoryFilter(entry model.BlacklistEntry) (column string, id uint,
 	return "", 0, false
 }
 
+// LinkIncidentToBlacklistEntry (C13b) sets a filed incident's suspect fields
+// to the real person a blacklist entry is actually about, so that entry's
+// own GetBlacklistIncidentHistory above has something real to find - nothing
+// on the phone ever asks a reporting officer to identify a suspect, so
+// without this, suspect_id/other_suspect_id are never set by anyone.
+// blacklistEntryId of 0 unlinks (clears the incident's suspect fields).
+func LinkIncidentToBlacklistEntry(incidentId uint, blacklistEntryId uint, actor userModel.Users) error {
+	db := database.GetDB()
+	var incident incidentModel.Incident
+	if err := db.First(&incident, incidentId).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+
+	updates := map[string]interface{}{
+		"suspect_id":       nil,
+		"other_suspect_id": nil,
+		"suspect_name":     "",
+	}
+
+	if blacklistEntryId > 0 {
+		var entry model.BlacklistEntry
+		if err := db.First(&entry, blacklistEntryId).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		if entry.UserId == nil && entry.OtherUserId == nil {
+			return fmt.Errorf("this blacklist entry has no linked person to attach a report to")
+		}
+		if entry.UserId != nil {
+			updates["suspect_id"] = *entry.UserId
+		}
+		if entry.OtherUserId != nil {
+			updates["other_suspect_id"] = *entry.OtherUserId
+		}
+		updates["suspect_name"] = entry.Name
+
+		userrepo.UpdateAuditLogAbout(actor, incident.CreatorId, "link_incident_blacklist",
+			fmt.Sprintf("%s linked incident #%d to blacklist entry %q", actor.AuditName(), incident.ID, entry.Name))
+	} else {
+		userrepo.UpdateAuditLogAbout(actor, incident.CreatorId, "unlink_incident_blacklist",
+			fmt.Sprintf("%s removed incident #%d's blacklist link", actor.AuditName(), incident.ID))
+	}
+
+	if err := db.Model(&incident).Updates(updates).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
 func GetBlacklistIncidentHistory(id uint, viewer userModel.Users) ([]incidentModel.Incident, error) {
 	db := database.GetDB()
 	var entry model.BlacklistEntry
