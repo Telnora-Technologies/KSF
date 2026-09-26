@@ -23,6 +23,7 @@ import { RootState } from '../../../state/store'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { StatusBadge } from '../../shared/components/StatusBadge'
+import { getTransportButtonConfig } from '../utils/transportPermissions'
 
 const STATUS_LABELS: Record<string, string> = {
   assigned: 'Assigned',
@@ -39,8 +40,12 @@ const STATUS_LABELS: Record<string, string> = {
 const FleetOverviewScreen = () => {
   const theme = useAppTheme()
   const styles = createStyles(theme)
-  const { user } = useSelector((state: RootState) => state.auth)
+  const { user, selectedRole } = useSelector((state: RootState) => state.auth)
   const [refreshing, setRefreshing] = useState(false)
+  // C7e: this button was already designed (see getTransportButtonConfig's
+  // 'fleet_overview' case) but never actually rendered anywhere - the real
+  // Command Center screen it now points to didn't exist yet either.
+  const { showAICommandButton } = getTransportButtonConfig(selectedRole || null, 'fleet_overview')
 
   const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
   const activeProgram = programs[0]
@@ -101,7 +106,25 @@ const FleetOverviewScreen = () => {
 
   return (
     <ScreenContainer edges={['top']} scrollable={false}>
-      <AppHeader title="Fleet Overview" subtitle={activeProgram?.name} icon="bus" showBackButton userAvatar={user?.avatar} />
+      <AppHeader
+        title="Fleet Overview"
+        subtitle={activeProgram?.name}
+        icon="bus"
+        showBackButton
+        userAvatar={user?.avatar}
+        rightElement={
+          showAICommandButton ? (
+            <TouchableOpacity
+              onPress={() => router.push('/(app)/transportAICommand')}
+              accessibilityLabel="Open Command Center"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
+              <Ionicons name="pulse-outline" size={24} color="#FFFFFF" />
+            </TouchableOpacity>
+          ) : undefined
+        }
+      />
       {isLoading ? (
         <View style={styles.centerState}>
           <ActivityIndicator color={theme.colors.primary} size="large" />

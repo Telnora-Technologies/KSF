@@ -239,7 +239,28 @@ func DeleteProgram(id uint, user userModel.Users) error {
 
 // GetProgramOverview gets dashboard metrics for a program
 func GetProgramOverview(programID uint) (*model.ProgramOverviewMetrics, error) {
-	return repository.GetProgramOverviewMetrics(programID)
+	metrics, err := repository.GetProgramOverviewMetrics(programID)
+	if err != nil {
+		return nil, err
+	}
+	// Found while building the real Transport Command screen (C7e): RoutesRequiringAction
+	// was always 0. TransportRoute.CapacityGap is a calculated, not persisted, field
+	// (`gorm:"-"`), so the repository's own "WHERE capacity_gap < 0" filtered against a
+	// database column that never actually exists - GORM silently failed the query and left
+	// the count at its zero value. Recomputed here the same way GetRoutesByProgram already
+	// does it correctly (assigned seats vs. latest confirmed headcount, per route).
+	routes, err := GetRoutesByProgram(programID)
+	if err != nil {
+		return nil, err
+	}
+	var routesRequiringAction int64
+	for _, route := range routes {
+		if route.CapacityGap < 0 {
+			routesRequiringAction++
+		}
+	}
+	metrics.RoutesRequiringAction = routesRequiringAction
+	return metrics, nil
 }
 
 // ==================== ROUTE USE CASES ====================

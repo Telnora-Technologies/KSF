@@ -157,12 +157,11 @@ func GetProgramOverviewMetrics(programID uint) (*model.ProgramOverviewMetrics, e
 		Count(&activeVehicles)
 	metrics.ActiveVehicles = activeVehicles
 
-	// Count routes requiring action (capacity shortage)
-	var routesRequiringAction int64
-	db.Model(&model.TransportRoute{}).
-		Where("program_id = ? AND capacity_gap < ?", programID, 0).
-		Count(&routesRequiringAction)
-	metrics.RoutesRequiringAction = routesRequiringAction
+	// RoutesRequiringAction is deliberately left at 0 here and filled in by
+	// usecase.GetProgramOverview instead: TransportRoute.CapacityGap is a
+	// calculated, not persisted, field (`gorm:"-"`), so a SQL filter against
+	// it here would silently match nothing - the usecase layer already has
+	// the correct, working way to compute it per route.
 
 	// Count open alerts
 	var openAlerts int64
