@@ -15,6 +15,12 @@ export default function ReportsScreen() {
   switch (selectedRole) {
     case 'admin':
       return <AdminReportsScreen />;
+    // C13c: M&E has the same blacklist authority as Admin (see C13b) but had
+    // no report-review screen at all to reach the blacklist-link action from
+    // - reusing Admin's screen rather than building a second one, since it
+    // already hides Admin/Gideon-only actions (note/reassign/close) from M&E.
+    case 'monitoring_evaluation':
+      return <AdminReportsScreen />;
     case 'gideon':
       return <GideonIncidentScreen />;
     case 'surveillance':

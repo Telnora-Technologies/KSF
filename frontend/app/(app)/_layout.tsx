@@ -412,6 +412,11 @@ export default function AppLayout() {
     monitoring_evaluation: {
       dashboard: { title: 'Dashboard', icon: 'grid-outline' },
       analytics: { title: 'Analytics', icon: 'bar-chart-outline' },
+      // C13c: M&E has the same blacklist authority as Admin (C13b) - this is
+      // the one entry point to review a report and link it to a blacklist
+      // entry. Reuses Admin's own report screen, which already hides Admin/
+      // Gideon-only actions (note/reassign/close) from M&E.
+      reports: { title: 'Reports', icon: 'document-text-outline' },
       'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
       'rule_engine/': { title: 'Triggers', icon: 'flash-outline' },
       'compliance/': { title: 'Compliance', icon: 'shield-checkmark-outline' },

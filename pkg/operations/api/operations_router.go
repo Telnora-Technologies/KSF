@@ -35,6 +35,15 @@ func Router(router *mux.Router) {
 	// Admin-wide export — same data/tier as the plain list above, but also
 	// writes an audit line (see GetAllOperationsForExport).
 	readRoute.HandleFunc("/export", GetAllOperationsForExport).Methods("GET")
+	// C13b/C13c: an operation's own incidents, on the same Admin-or-Monitoring
+	// tier as the rest of this subrouter - the identical handler already used
+	// under /gideon/operations (that one is Gideon-or-Admin only, deliberately
+	// not open to M&E). GetOperationIncidents's own usecase already authorizes
+	// M&E org-wide; this just gives M&E an actual route that reaches it, so
+	// M&E can review a report and use the blacklist-link action the same way
+	// Admin does, without duplicating Admin's other, genuinely Admin/Gideon-
+	// only actions (note/reassign/close) onto M&E.
+	readRoute.HandleFunc("/{operation_id:[0-9]+}/incidents", GetOperationIncidents).Methods("GET")
 
 	// Gideon specific routes
 	baseRouteGideon := router.PathPrefix("/api/v1/gideon/operations").Subrouter()

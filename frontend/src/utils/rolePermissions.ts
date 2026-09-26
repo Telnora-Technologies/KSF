@@ -355,6 +355,11 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'incidentHistory',
       'transportReports',
       'operationHistory', 'operationRoster', 'eventSummary', 'myLeadership',
+      // C13c: reviewing a report to link it to a blacklist entry - the same
+      // blacklist authority Admin already has (C13b). Renders the read-only,
+      // blacklist-link-only view of Admin's report screen, not the
+      // Admin/Gideon-only note/reassign/close actions.
+      'reports',
     ],
     features: {
       incidentReporting: false, incidentManagement: false, incidentClose: false,

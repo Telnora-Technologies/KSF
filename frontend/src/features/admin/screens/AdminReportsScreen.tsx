@@ -20,7 +20,7 @@ import { Operation, OperationReport, ResolutionType } from '../../../types';
 import {
   useGetOperationsQuery,
   useSearchOperationsQuery,
-  useGetOperationReportsQuery,
+  useGetOperationIncidentsOversightQuery,
   useAddIncidentNoteMutation,
   useCloseIncidentMutation,
   useReassignIncidentMutation,
@@ -68,7 +68,12 @@ const MetricTile = ({
 const AdminReportsScreen = () => {
   const theme = useAppTheme();
   const s = useMemo(() => styles(theme), [theme]);
-  const { user } = useSelector((state: RootState) => state.auth);
+  const { user, selectedRole } = useSelector((state: RootState) => state.auth);
+  // C13c: this screen is now also reachable by M&E (Reports tab), who has
+  // the same blacklist authority as Admin but not Admin/Gideon's other
+  // report-management authority (adding a note, reassigning to a team,
+  // closing a report - all genuinely Admin/Gideon-only on the backend).
+  const canManageReport = selectedRole !== 'monitoring_evaluation';
 
   // Aggregate summary counts — one full fetch, same convention already used
   // by OperationReportsScreen for its own KPI cards. The browsable list
@@ -125,7 +130,7 @@ const AdminReportsScreen = () => {
   // incidentCount/checkinCount fields the older Operation Reports screen
   // relies on (those are never populated by the backend and always read 0).
   const [selectedOp, setSelectedOp] = useState<Operation | null>(null);
-  const { data: incidentReports, isLoading: loadingIncidents, isError: incidentsError } = useGetOperationReportsQuery(
+  const { data: incidentReports, isLoading: loadingIncidents, isError: incidentsError } = useGetOperationIncidentsOversightQuery(
     { operationId: selectedOp ? parseInt(selectedOp.id, 10) : 0 },
     { skip: !selectedOp }
   );
@@ -629,7 +634,7 @@ const AdminReportsScreen = () => {
                 )}
               </DashboardSection>
 
-              {selectedIncident.status !== 'Closed' && (
+              {canManageReport && selectedIncident.status !== 'Closed' && (
                 <>
                   <DashboardSection title="Add a Note">
                     <TextInput

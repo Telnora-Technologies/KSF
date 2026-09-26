@@ -1400,6 +1400,17 @@ export const apiSlice = createApi({
       transformResponse: (response: { data: OperationReport[] }) => response.data || [],
       providesTags: (result, error, { operationId }) => [{ type: 'Incident', id: `OP-${operationId}` }],
     }),
+    // C13b/C13c: same real data as getOperationReports above, but reached
+    // through the Admin-or-Monitoring tier (operations/{id}/incidents)
+    // instead of the Gideon-or-Admin-only /gideon/operations/{id}/incidents
+    // - this is what lets M&E's own AdminReportsScreen usage see incidents at
+    // all, without touching the Gideon-scoped endpoint Gideon's own screens
+    // already rely on.
+    getOperationIncidentsOversight: builder.query<OperationReport[], { operationId: number }>({
+      query: ({ operationId }) => `operations/${operationId}/incidents`,
+      transformResponse: (response: { data: OperationReport[] }) => response.data || [],
+      providesTags: (result, error, { operationId }) => [{ type: 'Incident', id: `OP-${operationId}` }],
+    }),
     createOperation: builder.mutation<any, NewOperationPayload>({
       query: (newOperation) => ({
         url: 'operations',
@@ -3337,6 +3348,7 @@ export const {
   useReactivateOperationMutation,
   useEndOperationNowMutation,
   useGetOperationReportsQuery,
+  useGetOperationIncidentsOversightQuery,
   useGetGideonOperationsQuery,
   useSendOperationReportMutation,
   // Real server-side notifications
