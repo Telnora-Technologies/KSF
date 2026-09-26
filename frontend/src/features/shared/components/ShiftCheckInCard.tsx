@@ -105,6 +105,10 @@ export const ShiftCheckInCard: React.FC<ShiftCheckInCardProps> = ({ noShiftFallb
     <View style={styles.card}>
       <View style={styles.header}>
         <Text style={styles.title}>{currentShift ? 'Current Deployment' : 'Off Duty'}</Text>
+        {/* This badge is a fixed light-tint chip (pale bg + matching dark text) that isn't wired to
+            the theme - neither the light bg nor the dark text has a token that would keep working on
+            a dark card background, so all four hexes here are left as deliberate literals rather than
+            a mapping that would break contrast in dark mode. */}
         <View style={[styles.badge, { backgroundColor: currentShift?.status === 'Active' ? '#DCFCE7' : '#F3F4F6' }]}>
           <Text style={[styles.badgeText, { color: currentShift?.status === 'Active' ? '#166534' : '#6B7280' }]}>
             {currentShift?.status === 'Active' ? 'On Duty' : currentShift ? 'Awaiting Check-In' : 'Standby'}
@@ -128,8 +132,8 @@ export const ShiftCheckInCard: React.FC<ShiftCheckInCardProps> = ({ noShiftFallb
           </View>
           {currentShift.is_late_check_in && (
             <View style={styles.detailRow}>
-              <Ionicons name="alert-circle-outline" size={18} color="#D97706" />
-              <Text style={[styles.detailText, { color: '#D97706' }]}>Checked in late</Text>
+              <Ionicons name="alert-circle-outline" size={18} color={theme.colors.warning} />
+              <Text style={[styles.detailText, { color: theme.colors.warning }]}>Checked in late</Text>
             </View>
           )}
         </View>
@@ -153,19 +157,19 @@ export const ShiftCheckInCard: React.FC<ShiftCheckInCardProps> = ({ noShiftFallb
 
       {currentShift?.status === 'Active' ? (
         <TouchableOpacity
-          style={[styles.confirmButton, { backgroundColor: '#DC2626' }, isEndingShift && { opacity: 0.6 }]}
+          style={[styles.confirmButton, { backgroundColor: theme.colors.error }, isEndingShift && { opacity: 0.6 }]}
           onPress={handleEndShift}
           disabled={isEndingShift}
         >
-          {isEndingShift ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.confirmButtonText}>End Shift</Text>}
+          {isEndingShift ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.confirmButtonText}>End Shift</Text>}
         </TouchableOpacity>
       ) : currentShift ? (
         <TouchableOpacity
-          style={[styles.confirmButton, { backgroundColor: '#16A34A' }, isStartingShift && { opacity: 0.6 }]}
+          style={[styles.confirmButton, { backgroundColor: theme.colors.success }, isStartingShift && { opacity: 0.6 }]}
           onPress={handleStartShift}
           disabled={isStartingShift}
         >
-          {isStartingShift ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.confirmButtonText}>Start Shift</Text>}
+          {isStartingShift ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.confirmButtonText}>Start Shift</Text>}
         </TouchableOpacity>
       ) : null}
     </View>
@@ -188,5 +192,5 @@ const createStyles = (theme: any) => StyleSheet.create({
   upcomingText: { fontSize: 13, fontWeight: '700', color: theme.colors.text },
   noShiftText: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 4 },
   confirmButton: { backgroundColor: theme.colors.primary, height: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  confirmButtonText: { color: '#FFFFFF', fontWeight: 'bold', fontSize: 16 },
+  confirmButtonText: { color: theme.colors.white, fontWeight: 'bold', fontSize: 16 },
 });

@@ -226,10 +226,10 @@ const VehicleAccessScreen = () => {
             disabled={isRegistering}
           >
             {isRegistering ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={theme.colors.white} />
             ) : (
               <>
-                <Ionicons name="add-circle" size={20} color="#FFFFFF" />
+                <Ionicons name="add-circle" size={20} color={theme.colors.white} />
                 <Text style={styles.submitButtonText}>Log Entry</Text>
               </>
             )}
@@ -278,7 +278,7 @@ const VehicleAccessScreen = () => {
 
       <View style={{ paddingHorizontal: 20, paddingBottom: 20 }}>
           <TouchableOpacity style={styles.alertButton} onPress={handleAlertSecurity}>
-            <Ionicons name="warning" size={24} color="#FFFFFF" />
+            <Ionicons name="warning" size={24} color={theme.colors.white} />
             <Text style={styles.alertText}>URGENT QRF REQUEST</Text>
           </TouchableOpacity>
       </View>
@@ -323,7 +323,7 @@ const createStyles = (theme: any) => StyleSheet.create({
     marginTop: 8,
   },
   disabledButton: { opacity: 0.6 },
-  submitButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
+  submitButtonText: { color: theme.colors.white, fontWeight: '800', fontSize: 16 },
 
   scanCard: {
     flexDirection: 'row',
@@ -351,7 +351,12 @@ const createStyles = (theme: any) => StyleSheet.create({
   statusActions: { flexDirection: 'row', gap: 8, marginTop: 8 },
   statusActionBtn: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, backgroundColor: theme.isDark ? 'rgba(16,185,129,0.15)' : '#ECFDF5' },
   statusActionBtnDanger: { backgroundColor: theme.isDark ? 'rgba(239,68,68,0.15)' : '#FEF2F2' },
+  // '#059669' is a fixed darker green chosen for text contrast against the tinted status-chip
+  // background above (not the same shade as theme.colors.success) - no table entry matches it,
+  // and it's a one-off text/background pairing rather than a general status color, so left as a literal.
   statusActionText: { fontSize: 11, fontWeight: '800', color: '#059669' },
+  // '#DC2626' is likewise a fixed darker red for contrast against its tinted chip background,
+  // distinct from theme.colors.error - left as a literal for the same reason as above.
   statusActionTextDanger: { color: '#DC2626' },
   scanEnd: { alignItems: 'flex-end', gap: 4 },
   scanTime: { color: theme.colors.textSecondary, fontSize: 11, fontWeight: '600' },
@@ -370,7 +375,7 @@ const createStyles = (theme: any) => StyleSheet.create({
     shadowRadius: 12,
     elevation: 6,
   },
-  alertText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
+  alertText: { color: theme.colors.white, fontWeight: '900', fontSize: 16, letterSpacing: 1 },
   emptyText: { textAlign: 'center', color: theme.colors.textSecondary, padding: 20 },
 
   // Activity history modal

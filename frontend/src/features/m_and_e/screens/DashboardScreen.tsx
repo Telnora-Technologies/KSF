@@ -48,19 +48,19 @@ const MEDashboardScreen = () => {
             />
 
             <View style={styles.statsContainer}>
-                <StatCard count={activeAlerts} label="Alerts" color="#EF4444" />
-                <StatCard count={blacklistCount} label="Blacklist" color="#F97316" />
-                <StatCard count={firedLogsCount} label="Events" color="#3B82F6" />
+                <StatCard count={activeAlerts} label="Alerts" color={theme.colors.error} />
+                <StatCard count={blacklistCount} label="Blacklist" color={theme.colors.warning} />
+                <StatCard count={firedLogsCount} label="Events" color={theme.colors.info} />
             </View>
 
             <DashboardSection title="M&E Controls">
                 <ActionGrid items={[
-                    { icon: "close-circle", iconColor: "#EF4444", title: "Blacklist", subtitle: "Threat Intel", href: "/(app)/blacklist" },
-                    { icon: "flash", iconColor: "#8B5CF6", title: "Rule Engine", subtitle: "Detections", href: "/(app)/rule_engine" },
-                    { icon: "shield-checkmark", iconColor: "#10B981", title: "Compliance", subtitle: "Metrics", href: "/(app)/compliance" },
-                    { icon: "bar-chart", iconColor: "#3B82F6", title: "Analytics", subtitle: "Efficiency", href: "/(app)/analytics" },
-                    { icon: "layers", iconColor: "#F59E0B", title: "Operations", subtitle: "For Assessment", href: "/(app)/operationHistory" },
-                    { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+                    { icon: "close-circle", iconColor: theme.colors.error, title: "Blacklist", subtitle: "Threat Intel", href: "/(app)/blacklist" },
+                    { icon: "flash", iconColor: "#8B5CF6", title: "Rule Engine", subtitle: "Detections", href: "/(app)/rule_engine" }, // #8B5CF6 (violet) has no matching theme token and isn't a status color - left as a deliberate decorative accent
+                    { icon: "shield-checkmark", iconColor: theme.colors.success, title: "Compliance", subtitle: "Metrics", href: "/(app)/compliance" },
+                    { icon: "bar-chart", iconColor: theme.colors.info, title: "Analytics", subtitle: "Efficiency", href: "/(app)/analytics" },
+                    { icon: "layers", iconColor: theme.colors.warning, title: "Operations", subtitle: "For Assessment", href: "/(app)/operationHistory" },
+                    { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
                 ]} />
             </DashboardSection>
 
@@ -80,10 +80,10 @@ const MEDashboardScreen = () => {
             </DashboardSection>
 
             <DashboardSection title="Quick Actions">
-                <ActionRow icon="list" iconColor="#F97316" title="View Trigger Logs" subtitle="Full history of fired rules" href="/(app)/rule_engine/logs" />
-                <ActionRow icon="download" iconColor="#10B981" title="Export Compliance" subtitle="Download audit reports" href="/(app)/compliance" />
-                <ActionRow icon="car-sport" iconColor="#2563EB" title="Transport Reports" subtitle="Routes, vehicles & alert activity log" href="/(app)/transportReports" />
-                <ActionRow icon="time" iconColor="#EF4444" title="Incident History" subtitle="Past Incidents" href="/(app)/incidentHistory" />
+                <ActionRow icon="list" iconColor={theme.colors.warning} title="View Trigger Logs" subtitle="Full history of fired rules" href="/(app)/rule_engine/logs" />
+                <ActionRow icon="download" iconColor={theme.colors.success} title="Export Compliance" subtitle="Download audit reports" href="/(app)/compliance" />
+                <ActionRow icon="car-sport" iconColor={theme.colors.info} title="Transport Reports" subtitle="Routes, vehicles & alert activity log" href="/(app)/transportReports" />
+                <ActionRow icon="time" iconColor={theme.colors.error} title="Incident History" subtitle="Past Incidents" href="/(app)/incidentHistory" />
             </DashboardSection>
 
         </ScreenContainer>

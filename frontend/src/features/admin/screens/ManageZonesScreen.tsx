@@ -311,10 +311,10 @@ const ManageZonesScreen = () => {
                 accessibilityRole="button"
               >
                 {saving ? (
-                  <ActivityIndicator color="#FFFFFF" />
+                  <ActivityIndicator color={theme.colors.white} />
                 ) : (
                   <>
-                    <Ionicons name="add-circle" size={20} color="#FFFFFF" />
+                    <Ionicons name="add-circle" size={20} color={theme.colors.white} />
                     <Text style={styles.submitBtnText}>ADD ZONE</Text>
                   </>
                 )}
@@ -343,7 +343,7 @@ const ManageZonesScreen = () => {
               </View>
               {item.is_restricted ? (
                 <View style={styles.restrictedBadge}>
-                  <Ionicons name="lock-closed" size={12} color="#FFFFFF" />
+                  <Ionicons name="lock-closed" size={12} color={theme.colors.white} />
                   <Text style={styles.restrictedText}>Restricted</Text>
                 </View>
               ) : null}
@@ -387,7 +387,7 @@ const ManageZonesScreen = () => {
                 accessibilityLabel={`Delete ${item.name}`}
                 accessibilityRole="button"
               >
-                <Ionicons name="trash" size={14} color="#FFFFFF" />
+                <Ionicons name="trash" size={14} color={theme.colors.white} />
                 <Text style={styles.deleteBtnText}>Delete</Text>
               </TouchableOpacity>
             </View>
@@ -530,7 +530,7 @@ const ManageZonesScreen = () => {
               accessibilityLabel="Save changes"
               accessibilityRole="button"
             >
-              {editSaving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.submitBtnText}>SAVE CHANGES</Text>}
+              {editSaving ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.submitBtnText}>SAVE CHANGES</Text>}
             </TouchableOpacity>
           </View>
         </View>
@@ -544,7 +544,7 @@ const createStyles = (theme: any) =>
     label: { fontSize: 13, fontWeight: '800', color: theme.colors.text, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
     input: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 16, fontSize: 15, color: theme.colors.text },
     submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.colors.primary, padding: 18, borderRadius: 16 },
-    submitBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
+    submitBtnText: { color: theme.colors.white, fontWeight: '900', fontSize: 16, letterSpacing: 1 },
     listContent: { paddingBottom: 40 },
     sectionHeader: { marginHorizontal: 20, marginBottom: 12 },
     sectionTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.text },
@@ -559,8 +559,8 @@ const createStyles = (theme: any) =>
     zoneName: { fontSize: 15, fontWeight: '800', color: theme.colors.text },
     zoneArea: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 4 },
     zoneAddress: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 4 },
-    restrictedBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#EF4444', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
-    restrictedText: { color: '#FFFFFF', fontWeight: '700', fontSize: 11 },
+    restrictedBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.colors.error, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+    restrictedText: { color: theme.colors.white, fontWeight: '700', fontSize: 11 },
     emptyText: { textAlign: 'center', color: theme.colors.textSecondary, paddingVertical: 20 },
     mapPreviewWrap: { marginTop: 12, height: 140, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: theme.colors.border },
     mapPreview: { ...StyleSheet.absoluteFillObject },
@@ -569,8 +569,8 @@ const createStyles = (theme: any) =>
     zoneActions: { flexDirection: 'row', gap: 10, marginTop: 12 },
     editBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.primary, backgroundColor: theme.isDark ? 'rgba(59,130,246,0.1)' : '#EEF2FF' },
     editBtnText: { color: theme.colors.primary, fontWeight: '800' },
-    deleteBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 10, backgroundColor: '#EF4444' },
-    deleteBtnText: { color: '#FFFFFF', fontWeight: '800' },
+    deleteBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 10, backgroundColor: theme.colors.error },
+    deleteBtnText: { color: theme.colors.white, fontWeight: '800' },
     mapModal: { flex: 1, backgroundColor: theme.colors.background },
     mapHeader: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     mapTitle: { fontSize: 16, fontWeight: '800', color: theme.colors.text },
@@ -578,7 +578,7 @@ const createStyles = (theme: any) =>
     map: { ...StyleSheet.absoluteFillObject },
     mapFooter: { padding: 20 },
     mapActionBtn: { backgroundColor: theme.colors.primary, padding: 16, borderRadius: 14, alignItems: 'center' },
-    mapActionText: { color: '#FFFFFF', fontWeight: '800', letterSpacing: 0.6 },
+    mapActionText: { color: theme.colors.white, fontWeight: '800', letterSpacing: 0.6 },
     editModal: { flex: 1, backgroundColor: theme.colors.background },
     editBody: { flex: 1, paddingHorizontal: 20 },
     editFooter: { padding: 20 },

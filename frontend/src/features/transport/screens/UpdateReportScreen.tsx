@@ -68,14 +68,15 @@ const ToggleRow = ({
   return (
   <View style={styles.toggleRow}>
     <View style={styles.toggleRowLeft}>
-      <Ionicons name={icon} size={20} color={value ? '#10B981' : theme.colors.textSecondary} />
+      <Ionicons name={icon} size={20} color={value ? theme.colors.success : theme.colors.textSecondary} />
       <Text style={styles.toggleLabel}>{label}</Text>
     </View>
     <Switch
       value={value}
       onValueChange={onValueChange}
-      trackColor={{ false: '#E5E7EB', true: '#A7F3D0' }}
-      thumbColor={value ? '#10B981' : '#9CA3AF'}
+      // '#A7F3D0' is a light mint tint with no matching theme token — deliberately left as a literal
+      trackColor={{ false: theme.colors.border, true: '#A7F3D0' }}
+      thumbColor={value ? theme.colors.success : theme.colors.inactive}
     />
   </View>
   );
@@ -92,14 +93,17 @@ const TagButton = ({
   onPress: () => void
   type: TagType
 }) => {
+  const theme = useAppTheme();
   const activeStyles = {
-    info: { bg: '#3B82F6', text: '#FFFFFF' },
-    urgent: { bg: '#EF4444', text: '#FFFFFF' },
+    info: { bg: theme.colors.info, text: theme.colors.white },
+    urgent: { bg: theme.colors.error, text: theme.colors.white },
   }
 
+  // '#DBEAFE' and '#FEE2E2' are light tint backgrounds with no matching theme
+  // token (the theme has no "light info" / "light error" tint) — deliberately left as literals
   const inactiveStyles = {
-    info: { bg: '#DBEAFE', text: '#3B82F6' },
-    urgent: { bg: '#FEE2E2', text: '#EF4444' },
+    info: { bg: '#DBEAFE', text: theme.colors.info },
+    urgent: { bg: '#FEE2E2', text: theme.colors.error },
   }
 
   const styles = isActive ? activeStyles[type] : inactiveStyles[type]
@@ -344,7 +348,7 @@ const UpdateReportScreen = () => {
             <TextInput
               style={styles.countInput}
               placeholder="Enter confirmed passenger count..."
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.colors.textSecondary}
               keyboardType="number-pad"
               value={confirmedCount}
               onChangeText={setConfirmedCount}
@@ -358,7 +362,7 @@ const UpdateReportScreen = () => {
             <TextInput
               style={styles.textInput}
               placeholder="E.g. Extra riders, delay, issue at pickup point..."
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.colors.textSecondary}
               multiline
               numberOfLines={6}
               value={updateDetails}
@@ -419,7 +423,7 @@ const UpdateReportScreen = () => {
         {attachedFile && (
           <View style={styles.attachedFilePreview}>
             <View style={styles.attachedFileInfo}>
-              <Ionicons name="image" size={20} color="#10B981" />
+              <Ionicons name="image" size={20} color={theme.colors.success} />
               <View style={styles.attachedFileDetails}>
                 <Text style={styles.attachedFileName}>{attachedFile.fileName}</Text>
                 <Text style={styles.attachedFileSize}>{(attachedFile.size / 1024).toFixed(0)} KB</Text>
@@ -429,7 +433,7 @@ const UpdateReportScreen = () => {
               onPress={() => setAttachedFile(null)}
               style={styles.attachedFileRemove}
             >
-              <Ionicons name="close-circle" size={24} color="#EF4444" />
+              <Ionicons name="close-circle" size={24} color={theme.colors.error} />
             </TouchableOpacity>
           </View>
         )}
@@ -451,10 +455,10 @@ const UpdateReportScreen = () => {
             disabled={isSubmitting}
           >
             {isSubmitting ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
+              <ActivityIndicator color={theme.colors.white} size="small" />
             ) : (
               <>
-                <Ionicons name="send" size={18} color="#FFFFFF" />
+                <Ionicons name="send" size={18} color={theme.colors.white} />
                 <Text style={styles.sendButtonText}>Send Report</Text>
               </>
             )}
@@ -554,7 +558,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: theme.colors.border,
     marginHorizontal: 16,
   },
   tagSection: {
@@ -583,7 +587,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#10B981',
+    backgroundColor: theme.colors.success,
     marginRight: 12,
   },
   actionButtons: {
@@ -609,6 +613,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   sendButton: {
     flex: 2,
+    // '#8B5CF6' is a deliberate violet accent distinct from theme.colors.primary,
+    // with no matching semantic token — left as a literal intentionally
     backgroundColor: '#8B5CF6',
     paddingVertical: 16,
     borderRadius: 12,
@@ -623,7 +629,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   sendButtonText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: theme.colors.white,
   },
   routeHeaderCard: {
     backgroundColor: theme.colors.card,

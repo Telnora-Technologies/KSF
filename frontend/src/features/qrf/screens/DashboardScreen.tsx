@@ -83,13 +83,13 @@ const QRFDashboardScreen = () => {
   const getSeverityColor = (severity: string) => {
     switch (severity?.toLowerCase()) {
       case 'critical':
-        return '#EF4444';
+        return theme.colors.error;
       case 'moderate':
-        return '#F59E0B';
+        return theme.colors.warning;
       case 'minor':
-        return '#10B981';
+        return theme.colors.success;
       default:
-        return '#6B7280';
+        return theme.colors.textSecondary;
     }
   };
 
@@ -117,18 +117,18 @@ const QRFDashboardScreen = () => {
       />
 
       <View style={styles.statsContainer}>
-        <StatCard count={assignedIncidents.length} label="Active Tasks" color="#EF4444" />
-        <StatCard count={closedTodayCount} label="Closed Today" color="#10B981" />
-        <StatCard count="A" label="Rating" color="#3B82F6" />
+        <StatCard count={assignedIncidents.length} label="Active Tasks" color={theme.colors.error} />
+        <StatCard count={closedTodayCount} label="Closed Today" color={theme.colors.success} />
+        <StatCard count="A" label="Rating" color={theme.colors.info} />
       </View>
 
       <View style={styles.emergencyRow}>
         <TouchableOpacity style={styles.sosButton} onPress={() => router.push('/(app)/emergencyPush')}>
-          <Ionicons name="alert-circle" size={24} color="#FFFFFF" />
+          <Ionicons name="alert-circle" size={24} color={theme.colors.white} />
           <Text style={styles.buttonText}>SOS</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.backupButton} onPress={() => router.push('/(app)/emergencyPush')}>
-          <Ionicons name="people" size={24} color="#FFFFFF" />
+          <Ionicons name="people" size={24} color={theme.colors.white} />
           <Text style={styles.buttonText}>BACKUP</Text>
         </TouchableOpacity>
       </View>
@@ -242,12 +242,12 @@ const QRFDashboardScreen = () => {
 
       <DashboardSection title="Quick Links">
         <ActionGrid items={[
-          { icon: "document-text", iconColor: "#10B981", title: "Report", subtitle: "Field Entry", href: "/(app)/reports" },
-          { icon: "notifications", iconColor: "#F59E0B", title: "Broadcasts", subtitle: "Alerts Feed", href: "/(app)/notifications" },
-          { icon: "settings", iconColor: "#6B7280", title: "Config", subtitle: "App settings", href: "/(app)/settings" },
-          { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
-          { icon: "map", iconColor: "#8B5CF6", title: "Central Map", subtitle: "Live operations map", href: "/(app)/centralMap" },
-          { icon: "time", iconColor: "#EF4444", title: "Incident History", subtitle: "Past Incidents", href: "/(app)/qrfIncidentHistory" },
+          { icon: "document-text", iconColor: theme.colors.success, title: "Report", subtitle: "Field Entry", href: "/(app)/reports" },
+          { icon: "notifications", iconColor: theme.colors.warning, title: "Broadcasts", subtitle: "Alerts Feed", href: "/(app)/notifications" },
+          { icon: "settings", iconColor: theme.colors.textSecondary, title: "Config", subtitle: "App settings", href: "/(app)/settings" },
+          { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+          { icon: "map", iconColor: "#8B5CF6", title: "Central Map", subtitle: "Live operations map", href: "/(app)/centralMap" }, // #8B5CF6 (violet) has no matching theme token and isn't a status color - left as a deliberate decorative accent
+          { icon: "time", iconColor: theme.colors.error, title: "Incident History", subtitle: "Past Incidents", href: "/(app)/qrfIncidentHistory" },
         ]} />
       </DashboardSection>
 
@@ -260,7 +260,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   emergencyRow: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginBottom: 20 },
   sosButton: { flex: 1, backgroundColor: theme.colors.error, padding: 16, borderRadius: 12, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8, elevation: 4 },
   backupButton: { flex: 1, backgroundColor: theme.colors.warning, padding: 16, borderRadius: 12, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8, elevation: 4 },
-  buttonText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16 },
+  buttonText: { color: theme.colors.white, fontWeight: '900', fontSize: 16 },
   incidentCard: { backgroundColor: theme.colors.card, padding: 12, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: theme.colors.border, flexDirection: 'row', alignItems: 'center' },
   severityIndicator: { width: 4, height: '100%', borderRadius: 2, marginRight: 12, minHeight: 50 },
   incidentInfo: { flex: 1, marginRight: 8 },
@@ -275,7 +275,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   emptyText: { textAlign: 'center', color: theme.colors.textSecondary, padding: 20 },
   loader: { padding: 20 },
   acceptBtn: { backgroundColor: theme.colors.success, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
-  acceptBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 12 },
+  acceptBtnText: { color: theme.colors.white, fontWeight: '800', fontSize: 12 },
 });
 
 export default QRFDashboardScreen;

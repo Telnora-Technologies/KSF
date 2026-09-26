@@ -42,20 +42,23 @@ const TrafficControlScreen = () => {
             <AppHeader title="Traffic Unit" subtitle="Flow & Parking" icon="car" notificationCount={broadcastCount} userAvatar={user?.avatar} />
 
             <View style={styles.statsContainer}>
-                <StatCard count={totalOccupied} label="Vehicles In" color="#3B82F6" />
-                <StatCard count={Math.max(0, totalCapacity - totalOccupied)} label="Slots Left" color="#10B981" />
-                <StatCard count={activeAlerts} label="Alerts" color="#EF4444" />
+                <StatCard count={totalOccupied} label="Vehicles In" color={theme.colors.info} />
+                <StatCard count={Math.max(0, totalCapacity - totalOccupied)} label="Slots Left" color={theme.colors.success} />
+                <StatCard count={activeAlerts} label="Alerts" color={theme.colors.error} />
             </View>
 
             <ShiftCheckInCard />
 
             <DashboardSection title="Operations">
                 <ActionGrid items={[
+                    // '#9333EA' has no matching theme token — deliberately not themed
                     { icon: "car-sport", iconColor: "#9333EA", title: "VIP Vehicles", subtitle: "Entry & Exit", href: "/(app)/vipVehicles" },
-                    { icon: "map", iconColor: "#10B981", title: "Live Map", subtitle: "Parking Zones", href: "/(app)/map" },
-                    { icon: "warning", iconColor: "#EF4444", title: "Incidents", subtitle: "Report Traffic", href: "/(app)/reports" },
-                    { icon: "list", iconColor: "#F59E0B", title: "History", subtitle: "Traffic Logs", href: "/(app)/incidentHistory" },
-                    { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+                    { icon: "map", iconColor: theme.colors.success, title: "Live Map", subtitle: "Parking Zones", href: "/(app)/map" },
+                    { icon: "warning", iconColor: theme.colors.error, title: "Incidents", subtitle: "Report Traffic", href: "/(app)/reports" },
+                    { icon: "list", iconColor: theme.colors.warning, title: "History", subtitle: "Traffic Logs", href: "/(app)/incidentHistory" },
+                    { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+                    // '#0EA5E9' is a distinct cyan accent, close to but not the same as
+                    // theme.colors.info ('#3B82F6') — no exact matching token, left as a literal
                     { icon: "car", iconColor: "#0EA5E9", title: "Vehicles", subtitle: "Access & entry logs", href: "/(app)/vehicles" },
                 ]} />
             </DashboardSection>
@@ -92,7 +95,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   resultTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.text },
   resultText: { fontSize: 13, color: theme.colors.textSecondary },
   assignBtn: { backgroundColor: theme.colors.success, padding: 12, borderRadius: 8, marginTop: 12, alignItems: 'center' },
-  assignBtnText: { color: '#FFFFFF', fontWeight: '700' },
+  assignBtnText: { color: theme.colors.white, fontWeight: '700' },
 });
 
 export default TrafficControlScreen;

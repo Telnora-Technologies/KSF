@@ -63,22 +63,23 @@ const DashboardScreen = () => {
       <AppHeader title="VIP & Access" subtitle="Security Perimeter" icon="star" notificationCount={broadcastCount} userAvatar={user?.avatar} />
 
       <View style={styles.statsContainer}>
-        <StatCard count={vipsPresent} label="VIPs On Site" color="#F59E0B" />
-        <StatCard count={totalVehicles} label="Vehicles" color="#10B981" />
-        <StatCard count={totalIncidents} label="Incidents" color="#EF4444" />
+        <StatCard count={vipsPresent} label="VIPs On Site" color={theme.colors.warning} />
+        <StatCard count={totalVehicles} label="Vehicles" color={theme.colors.success} />
+        <StatCard count={totalIncidents} label="Incidents" color={theme.colors.error} />
       </View>
 
       <ShiftCheckInCard />
 
       <DashboardSection title="Core Functions">
         <ActionGrid items={[
-          { icon: "star", iconColor: "#F59E0B", title: "Manage VIPs", subtitle: "Registry", href: "/(app)/badgePass" },
-          { icon: "car", iconColor: "#10B981", title: "Vehicle Log", subtitle: "Entry/Exit", href: "/(app)/vehicles" },
-          { icon: "document-text", iconColor: "#3B82F6", title: "Report Incident", subtitle: "Create New", href: "/(app)/reports" },
-          { icon: "alert-circle", iconColor: "#EF4444", title: "Escalate", subtitle: "Alert QRF", href: "/(app)/emergencyPush" },
+          { icon: "star", iconColor: theme.colors.warning, title: "Manage VIPs", subtitle: "Registry", href: "/(app)/badgePass" },
+          { icon: "car", iconColor: theme.colors.success, title: "Vehicle Log", subtitle: "Entry/Exit", href: "/(app)/vehicles" },
+          { icon: "document-text", iconColor: theme.colors.info, title: "Report Incident", subtitle: "Create New", href: "/(app)/reports" },
+          { icon: "alert-circle", iconColor: theme.colors.error, title: "Escalate", subtitle: "Alert QRF", href: "/(app)/emergencyPush" },
+          // '#8B5CF6' is a deliberate violet accent with no matching theme token — left as a literal
           { icon: "list", iconColor: "#8B5CF6", title: "Incident History", subtitle: "View Logs", href: "/(app)/accessControlIncidents" },
-          { icon: "star", iconColor: "#F59E0B", title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
-          { icon: "person-add", iconColor: "#F59E0B", title: "Add VIP", subtitle: "New VIP Entry", href: "/(app)/addVip" },
+          { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+          { icon: "person-add", iconColor: theme.colors.warning, title: "Add VIP", subtitle: "New VIP Entry", href: "/(app)/addVip" },
         ]} />
       </DashboardSection>
 
@@ -94,7 +95,7 @@ const DashboardScreen = () => {
 
       <View style={{ padding: 20 }}>
         <TouchableOpacity style={styles.emergencyButton} onPress={handleEmergencyContact}>
-          <Ionicons name="warning" size={24} color="#FFFFFF" />
+          <Ionicons name="warning" size={24} color={theme.colors.white} />
           <Text style={styles.emergencyButtonText}>CONTACT COMMAND</Text>
         </TouchableOpacity>
       </View>
@@ -108,7 +109,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   guidelineCard: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: theme.colors.border },
   guidelineText: { color: theme.colors.textSecondary, fontSize: 14, marginBottom: 8, fontWeight: '600' },
   emergencyButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.error, padding: 18, borderRadius: 16, gap: 12 },
-  emergencyButtonText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
+  emergencyButtonText: { color: theme.colors.white, fontWeight: '900', fontSize: 16, letterSpacing: 1 },
 })
 
 export default DashboardScreen;

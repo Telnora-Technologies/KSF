@@ -224,12 +224,12 @@ const ReportIncidentScreen = () => {
                     {['minor', 'moderate', 'critical'].map(s => (
                         <TouchableOpacity
                             key={s}
-                            style={[styles.prioBtn, severity === s && { backgroundColor: s === 'critical' ? '#EF4444' : s === 'moderate' ? '#F59E0B' : '#10B981' }]}
+                            style={[styles.prioBtn, severity === s && { backgroundColor: s === 'critical' ? theme.colors.error : s === 'moderate' ? theme.colors.warning : theme.colors.success }]}
                             onPress={() => setSeverity(s)}
                             accessibilityLabel={`${s} severity`}
                             accessibilityRole="button"
                         >
-                            <Text style={[styles.prioText, severity === s && { color: '#FFFFFF' }]}>{s.toUpperCase()}</Text>
+                            <Text style={[styles.prioText, severity === s && { color: theme.colors.white }]}>{s.toUpperCase()}</Text>
                         </TouchableOpacity>
                     ))}
                 </View>
@@ -282,9 +282,9 @@ const ReportIncidentScreen = () => {
 
             <DashboardSection title="Notify Teams">
                 <View style={styles.notifyRow}>
-                    <NotifyCheckbox label="QRF" value={notifyQRF} onToggle={() => setNotifyQRF(!notifyQRF)} color="#EF4444" />
-                    <NotifyCheckbox label="Gideon" value={notifyGideon} onToggle={() => setNotifyGideon(!notifyGideon)} color="#F59E0B" />
-                    <NotifyCheckbox label="Admin" value={notifyAdmin} onToggle={() => setNotifyAdmin(!notifyAdmin)} color="#3B82F6" />
+                    <NotifyCheckbox label="QRF" value={notifyQRF} onToggle={() => setNotifyQRF(!notifyQRF)} color={theme.colors.error} />
+                    <NotifyCheckbox label="Gideon" value={notifyGideon} onToggle={() => setNotifyGideon(!notifyGideon)} color={theme.colors.warning} />
+                    <NotifyCheckbox label="Admin" value={notifyAdmin} onToggle={() => setNotifyAdmin(!notifyAdmin)} color={theme.colors.info} />
                 </View>
             </DashboardSection>
 
@@ -301,7 +301,7 @@ const ReportIncidentScreen = () => {
                     accessibilityLabel="Transmit report"
                     accessibilityRole="button"
                 >
-                    {isReporting ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="send" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>TRANSMIT REPORT</Text></>}
+                    {isReporting ? <ActivityIndicator color={theme.colors.white} /> : <><Ionicons name="send" size={20} color={theme.colors.white} /><Text style={styles.submitBtnText}>TRANSMIT REPORT</Text></>}
                 </TouchableOpacity>
                 <TouchableOpacity
                     style={[styles.emergencyBtn, isReporting && { opacity: 0.6 }]}
@@ -310,7 +310,7 @@ const ReportIncidentScreen = () => {
                     accessibilityLabel="SOS, crowd emergency"
                     accessibilityRole="button"
                 >
-                    <Ionicons name="warning" size={20} color="#FFFFFF" />
+                    <Ionicons name="warning" size={20} color={theme.colors.white} />
                     <Text style={styles.submitBtnText}>SOS: CROWD EMERGENCY</Text>
                 </TouchableOpacity>
             </View>
@@ -324,7 +324,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   typeChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border },
   chipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   chipText: { fontSize: 11, fontWeight: '800', color: theme.colors.textSecondary },
-  chipTextActive: { color: '#FFFFFF' },
+  chipTextActive: { color: theme.colors.white },
   label: { fontSize: 11, fontWeight: '800', color: theme.colors.textSecondary, marginBottom: 12, textTransform: 'uppercase' },
   prioRow: { flexDirection: 'row', gap: 8, marginBottom: 20 },
   prioBtn: { flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center' },
@@ -338,9 +338,12 @@ const createStyles = (theme: any) => StyleSheet.create({
   notifyRow: { flexDirection: 'row', gap: 10 },
   notifyItem: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border },
   notifyLabel: { fontSize: 13, fontWeight: '700', color: theme.colors.text },
+  // '#111827' is a fixed near-black CTA background paired with white text —
+  // theme.colors.black flips to white in light mode, which would break this
+  // button's contrast, so it's deliberately left as a literal
   submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#111827', padding: 18, borderRadius: 16, marginBottom: 12 },
   emergencyBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.colors.error, padding: 18, borderRadius: 16 },
-  submitBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 15, letterSpacing: 1 },
+  submitBtnText: { color: theme.colors.white, fontWeight: '900', fontSize: 15, letterSpacing: 1 },
 });
 
 export default ReportIncidentScreen;

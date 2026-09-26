@@ -163,10 +163,10 @@ const TrafficIncidentScreen = () => {
 
       <DashboardSection title="Evidence Capture">
         <View style={styles.captureGrid}>
-            <TouchableOpacity style={styles.captureBtn} onPress={capturePhoto}><Ionicons name="camera" size={24} color="#3B82F6" /><Text style={styles.captureText}>Photo</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.captureBtn} onPress={captureVideo}><Ionicons name="videocam" size={24} color="#8B5CF6" /><Text style={styles.captureText}>Video</Text></TouchableOpacity>
-            <TouchableOpacity style={[styles.captureBtn, recording && { borderColor: '#EF4444' }]} onPress={recording ? stopRecording : startRecording}>
-                <Ionicons name={recording ? "stop-circle" : "mic"} size={24} color={recording ? "#EF4444" : "#10B981"} />
+            <TouchableOpacity style={styles.captureBtn} onPress={capturePhoto}><Ionicons name="camera" size={24} color={theme.colors.info} /><Text style={styles.captureText}>Photo</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.captureBtn} onPress={captureVideo}><Ionicons name="videocam" size={24} color="#8B5CF6" /><Text style={styles.captureText}>Video</Text></TouchableOpacity>{/* #8B5CF6 (violet) has no matching theme token and isn't a status color - left as a deliberate decorative accent */}
+            <TouchableOpacity style={[styles.captureBtn, recording && { borderColor: theme.colors.error }]} onPress={recording ? stopRecording : startRecording}>
+                <Ionicons name={recording ? "stop-circle" : "mic"} size={24} color={recording ? theme.colors.error : theme.colors.success} />
                 <Text style={styles.captureText}>{recording ? "Stop" : "Audio"}</Text>
             </TouchableOpacity>
         </View>
@@ -189,8 +189,8 @@ const TrafficIncidentScreen = () => {
         <Text style={styles.label}>Severity Level</Text>
         <View style={styles.prioRow}>
             {['minor', 'moderate', 'critical'].map(s => (
-                <TouchableOpacity key={s} style={[styles.prioBtn, severity === s && { backgroundColor: s === 'critical' ? '#EF4444' : s === 'moderate' ? '#F59E0B' : '#10B981' }]} onPress={() => setSeverity(s)}>
-                    <Text style={[styles.prioText, severity === s && { color: '#FFFFFF' }]}>{s.toUpperCase()}</Text>
+                <TouchableOpacity key={s} style={[styles.prioBtn, severity === s && { backgroundColor: s === 'critical' ? theme.colors.error : s === 'moderate' ? theme.colors.warning : theme.colors.success }]} onPress={() => setSeverity(s)}>
+                    <Text style={[styles.prioText, severity === s && { color: theme.colors.white }]}>{s.toUpperCase()}</Text>
                 </TouchableOpacity>
             ))}
         </View>
@@ -207,7 +207,7 @@ const TrafficIncidentScreen = () => {
 
       <View style={{ padding: 20 }}>
           <TouchableOpacity style={[styles.submitBtn, isCreating && { opacity: 0.6 }]} onPress={handleSubmitReport} disabled={isCreating}>
-              {isCreating ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="send" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>PROCEED TO COMMAND</Text></>}
+              {isCreating ? <ActivityIndicator color={theme.colors.white} /> : <><Ionicons name="send" size={20} color={theme.colors.white} /><Text style={styles.submitBtnText}>PROCEED TO COMMAND</Text></>}
           </TouchableOpacity>
       </View>
 
@@ -220,7 +220,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   typeChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border },
   chipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   chipText: { fontSize: 11, fontWeight: '800', color: theme.colors.textSecondary },
-  chipTextActive: { color: '#FFFFFF' },
+  chipTextActive: { color: theme.colors.white },
   captureGrid: { flexDirection: 'row', gap: 12 },
   captureBtn: { flex: 1, backgroundColor: theme.colors.card, padding: 16, borderRadius: 16, alignItems: 'center', gap: 8, borderWidth: 1, borderColor: theme.colors.border },
   captureText: { fontSize: 11, fontWeight: '700', color: theme.colors.textSecondary },
@@ -231,8 +231,9 @@ const createStyles = (theme: any) => StyleSheet.create({
   prioBtn: { flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center' },
   prioText: { fontSize: 10, fontWeight: '800', color: theme.colors.textSecondary },
   textInput: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 16, height: 120, textAlignVertical: 'top', borderWidth: 1, borderColor: theme.colors.border, fontSize: 15, color: theme.colors.text },
+  // '#111827' is a fixed near-black used only in light mode (dark mode already uses theme.colors.primary here) - no theme token maps to this exact fixed-contrast shade, so it's left as a deliberate literal for this specific button treatment.
   submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.isDark ? theme.colors.primary : '#111827', padding: 18, borderRadius: 16 },
-  submitBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 15, letterSpacing: 1 },
+  submitBtnText: { color: theme.colors.white, fontWeight: '900', fontSize: 15, letterSpacing: 1 },
 });
 
 export default TrafficIncidentScreen;
