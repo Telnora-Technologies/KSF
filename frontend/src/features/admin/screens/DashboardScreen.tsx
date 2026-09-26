@@ -138,6 +138,7 @@ const AdminDashboardScreen = () => {
           { icon: "time", iconColor: "#EF4444", title: "Incident History", subtitle: "Past Incidents", href: "/(app)/incidentHistory" },
           { icon: "document-text", iconColor: "#A855F7", title: "SOPs", subtitle: "Procedures", href: "/(app)/sops" },
           { icon: "search", iconColor: "#64748B", title: "Lost & Found", subtitle: "Item Registry", href: "/(app)/lost_and_found" },
+          { icon: "bar-chart", iconColor: "#10B981", title: "Daily Summary", subtitle: "Roster & Attendance", href: "/(app)/dailySummary" },
         ]} />
       </DashboardSection>
 
