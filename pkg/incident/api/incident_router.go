@@ -71,6 +71,11 @@ func Router(router *mux.Router) {
 	// Admin-wide export — same tier as risk-patterns, deliberately distinct
 	// from the self/unassigned-scoped "" GET above (GetUserIncidents).
 	riskRoute.HandleFunc("/export", GetAllIncidentsForExport).Methods("GET")
+	// B13b: single-incident lookup by id, for notification deep-linking.
+	// Reuses the existing "/details/{id}" path (already used by the PUT
+	// above) with a GET instead, so it can't collide with baseRoute's own
+	// bare "/{user_id:[0-9]+}" GET route on the same prefix.
+	riskRoute.HandleFunc("/details/{incident_id:[0-9]+}", GetIncidentByID).Methods("GET")
 
 	// Escalated (critical-severity) incidents — previously sat on baseRoute
 	// with no role restriction at all, so any authenticated user of any role

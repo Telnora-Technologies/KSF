@@ -792,6 +792,21 @@ func GetIncidentsByOperationAndCreators(operationId uint, creatorIds []uint) ([]
 // dataset. This has no such filter — authorization (who may call it at all)
 // is enforced by the route's AuthMiddlewareAdminOrGideonOrMonitoring, not by
 // scoping rows to the caller, since an org-wide export is the whole point.
+// GetIncidentByID is the single-incident lookup B13b's notification
+// deep-linking needs — the caller only knows the incident id (from the
+// notification payload), not which operation it belongs to, and the
+// existing lookups (by operation, by creator, by team lead) all require
+// knowing that first. Same access tier as GetAllIncidentsForExport
+// (Admin/M&E, org-wide, no extra per-operation check), since both already
+// see every incident regardless of which operation it's on.
+func GetIncidentByID(incidentId uint) (model.Incident, error) {
+	var incident model.Incident
+	if err := database.GetDB().Preload(clause.Associations).First(&incident, incidentId).Error; err != nil {
+		return model.Incident{}, exception.HandleDBError(err)
+	}
+	return incident, nil
+}
+
 func GetAllIncidentsForExport(status, severity string, from, to *time.Time) ([]model.Incident, error) {
 	db := database.GetDB().Model(&model.Incident{})
 	if status != "" {

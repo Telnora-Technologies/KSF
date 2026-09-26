@@ -452,6 +452,27 @@ func GetRoleEscalationQueue(w http.ResponseWriter, r *http.Request) {
 // Unlike GetUserIncidents (self/unassigned-scoped), this returns the full
 // authorized dataset — access is gated by the route's
 // AuthMiddlewareAdminOrGideonOrMonitoring, not a per-row owner filter.
+// GetIncidentByID lets a notification tap (B13b) deep-link straight to one
+// exact incident, without already knowing which operation it's on.
+func GetIncidentByID(w http.ResponseWriter, r *http.Request) {
+	item, err := req.GetRequestParams(r, "incident_id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid incident ID", http.StatusBadRequest)
+		return
+	}
+	incident, err := usecase.GetIncidentByID(uint(intID))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Incident not found", http.StatusNotFound)
+		return
+	}
+	req.SendSuccessResponse(w, true, incident, "Incident retrieved", http.StatusOK)
+}
+
 func GetAllIncidentsForExport(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	status := query.Get("status")

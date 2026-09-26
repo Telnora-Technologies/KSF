@@ -11,7 +11,7 @@ import {
   Share,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '../../../state/store';
@@ -94,6 +94,17 @@ const BulkOperationsScreen = () => {
   const [activeJobId, setActiveJobId] = useState<number | null>(null);
   const [jobDone, setJobDone] = useState(false);
   const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
+
+  // B13b: a bulk-import notification tap lands here with ?id= - seed the
+  // same activeJobId this screen already uses for its own just-started
+  // upload, so the existing polling/progress display picks it up unchanged.
+  const { id: deepLinkJobIdParam } = useLocalSearchParams<{ id?: string }>();
+  useEffect(() => {
+    if (deepLinkJobIdParam && activeJobId === null) {
+      setActiveJobId(Number(deepLinkJobIdParam));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepLinkJobIdParam]);
 
   // The upload only kicks off a background job on the server — poll it
   // every 2s until it leaves "processing" instead of waiting on one long

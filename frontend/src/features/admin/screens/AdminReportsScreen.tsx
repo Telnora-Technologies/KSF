@@ -15,12 +15,14 @@ import {
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
+import { useLocalSearchParams } from 'expo-router';
 import { RootState } from '../../../state/store';
 import { Operation, OperationReport, ResolutionType } from '../../../types';
 import {
   useGetOperationsQuery,
   useSearchOperationsQuery,
   useGetOperationIncidentsOversightQuery,
+  useGetIncidentByIdQuery,
   useAddIncidentNoteMutation,
   useCloseIncidentMutation,
   useReassignIncidentMutation,
@@ -170,6 +172,30 @@ const AdminReportsScreen = () => {
       if (fresh && fresh !== selectedIncident) setSelectedIncident(fresh);
     }
   }, [incidentReports, selectedIncident]);
+
+  // B13b: a notification tap for an incident lands here with just the
+  // incident's own id (?id=) - this screen otherwise only shows an
+  // incident's detail once its OPERATION has already been picked, so the
+  // deep-link has to look the incident up on its own first (to learn which
+  // operation it's on) before the normal selectedOp/selectedIncident flow
+  // can open it. `consumedDeepLink` stops it from reopening the modal every
+  // time the user closes it and comes back to this screen with the same URL.
+  const { id: deepLinkIncidentIdParam } = useLocalSearchParams<{ id?: string }>();
+  const [consumedDeepLink, setConsumedDeepLink] = useState(false);
+  const deepLinkIncidentId = deepLinkIncidentIdParam ? Number(deepLinkIncidentIdParam) : undefined;
+  const { data: deepLinkIncident } = useGetIncidentByIdQuery(
+    { incidentId: deepLinkIncidentId as number },
+    { skip: !deepLinkIncidentId || consumedDeepLink }
+  );
+  useEffect(() => {
+    if (!deepLinkIncident || consumedDeepLink || !allOperations.length) return;
+    const op = allOperations.find(o => Number(o.id) === deepLinkIncident.operation_id);
+    if (op) {
+      setSelectedOp(op);
+      setSelectedIncident(deepLinkIncident);
+    }
+    setConsumedDeepLink(true);
+  }, [deepLinkIncident, consumedDeepLink, allOperations]);
 
   const [addIncidentNote, { isLoading: isAddingNote }] = useAddIncidentNoteMutation();
   const [closeIncident, { isLoading: isClosing }] = useCloseIncidentMutation();

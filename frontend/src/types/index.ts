@@ -1333,6 +1333,10 @@ export interface OperationReport {
   suspect_id?: number;
   other_suspect_id?: number;
   suspect_name?: string;
+  // B13b: real field on every row (same reason as above) - needed to look
+  // up which operation a bare incident id belongs to, for notification
+  // deep-linking (the single-incident lookup has no operation context yet).
+  operation_id?: number;
 }
 
 export interface NewOperationPayload {

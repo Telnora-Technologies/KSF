@@ -21,10 +21,16 @@ import { canAccessScreen } from './rolePermissions';
  * item — jumping straight to one exact report/alert/shift needs a
  * per-role detail screen that doesn't exist yet for most roles.
  *
- * B13b: one real exception - a QRF team member already has a genuine
- * per-incident detail screen (qrfIncidentDetail) used elsewhere in the app,
- * so an incident notification for that role goes straight to the exact
- * report instead of the general list, when the id is known.
+ * B13b: three real exceptions where a per-item screen already exists (or was
+ * just built) and the id is known - these deep-link straight to the exact
+ * item instead of the general screen: a QRF team member's own incident
+ * detail screen (qrfIncidentDetail), Admin/M&E's report-review modal
+ * (reports, via ?id= - AdminReportsScreen looks the incident's operation up
+ * on its own), and a bulk-import job's own progress/result view
+ * (bulkOperations, via ?id=). Every other type still opens the general
+ * screen - a real per-item detail screen genuinely doesn't exist for them
+ * yet (shifts, transport alerts, handovers, roster changes, and Gideon's own
+ * "operation" notifications).
  */
 export const getNotificationRoute = (referenceType: string | undefined, role: UserRole | undefined | null, referenceId?: number): string => {
   if (!role) return '/(app)/dashboard';
@@ -37,10 +43,16 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
       if (role === 'quick_response' && referenceId && canAccessScreen(role, 'qrfIncidentDetail')) {
         return `/(app)/qrfIncidentDetail?id=${referenceId}`;
       }
+      if (referenceId && canAccessScreen(role, 'reports')) {
+        return `/(app)/reports?id=${referenceId}`;
+      }
       return canAccessScreen(role, 'reports') ? '/(app)/reports' : '/(app)/dashboard';
     case 'shift':
       return canAccessScreen(role, 'schedule') ? '/(app)/schedule' : '/(app)/dashboard';
     case 'bulk_import_job':
+      if (referenceId && canAccessScreen(role, 'bulkOperations')) {
+        return `/(app)/bulkOperations?id=${referenceId}`;
+      }
       return canAccessScreen(role, 'bulkOperations') ? '/(app)/bulkOperations' : '/(app)/dashboard';
     case 'transport_alert':
       return canAccessScreen(role, 'transportAlertsTasks') ? '/(app)/transportAlertsTasks' : '/(app)/dashboard';

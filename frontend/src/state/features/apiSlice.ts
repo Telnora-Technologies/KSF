@@ -1411,6 +1411,15 @@ export const apiSlice = createApi({
       transformResponse: (response: { data: OperationReport[] }) => response.data || [],
       providesTags: (result, error, { operationId }) => [{ type: 'Incident', id: `OP-${operationId}` }],
     }),
+    // B13b: single-incident lookup by id, used only for deep-linking a
+    // notification tap straight to the exact report - the caller only knows
+    // the incident id, not which operation it's on, so this has to come
+    // before the operation can even be selected in AdminReportsScreen.
+    getIncidentById: builder.query<OperationReport, { incidentId: number }>({
+      query: ({ incidentId }) => `incident/details/${incidentId}`,
+      transformResponse: (response: { data: OperationReport }) => response.data,
+      providesTags: (result, error, { incidentId }) => [{ type: 'Incident', id: incidentId }],
+    }),
     createOperation: builder.mutation<any, NewOperationPayload>({
       query: (newOperation) => ({
         url: 'operations',
@@ -3349,6 +3358,7 @@ export const {
   useEndOperationNowMutation,
   useGetOperationReportsQuery,
   useGetOperationIncidentsOversightQuery,
+  useGetIncidentByIdQuery,
   useGetGideonOperationsQuery,
   useSendOperationReportMutation,
   // Real server-side notifications
