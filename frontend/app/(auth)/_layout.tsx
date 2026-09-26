@@ -6,6 +6,7 @@ export default function AuthLayout() {
     <Stack>
       <Stack.Screen name="login" options={{ headerShown: false }} />
       <Stack.Screen name="roleSelector" options={{ headerShown: false }} />
+      <Stack.Screen name="pin-entry" options={{ headerShown: false }} />
     </Stack>
   );
 }
