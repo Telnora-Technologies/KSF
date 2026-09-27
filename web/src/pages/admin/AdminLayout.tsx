@@ -19,6 +19,8 @@ import UnitManagement from './UnitManagement'; // <-- 1. IMPORT THE NEW PAGE
 import WorkforceManagement from './WorkforceManagement';
 import Performance from './Performance';
 import DailySummary from './DailySummary';
+import VerifyPersonnel from './VerifyPersonnel';
+import EmergencyPush from './EmergencyPush';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import ChangePasswordModal from '../../components/modals/ChangePasswordModal';
@@ -78,6 +80,10 @@ const AdminLayout: React.FC = () => {
         return <Performance />;
       case 'daily-summary':
         return <DailySummary />;
+      case 'verify-personnel':
+        return <VerifyPersonnel />;
+      case 'emergency-push':
+        return <EmergencyPush />;
       default:
         return <AdminDashboard />;
     }
