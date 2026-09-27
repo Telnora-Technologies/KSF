@@ -144,21 +144,16 @@ func UpdateAuditLogWithTx(tx *gorm.DB, user userModel.Users, action string, deta
 // alone. Gideon and Unit Head are granted and revoked automatically as side
 // effects of commanding an operation / heading a unit, so a role edit must
 // never strip them.
-func UpdateManagedRoles(userID uint, managedRoleIDs []uint, roleIDs []uint) error {
-	db := database.GetDB()
-
-	// Start transaction
-	tx := db.Begin()
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
-
+//
+// Takes the caller's own transaction (tx) rather than starting its own: its
+// one real caller, UpdateUserRole, needs the last-Admin lockout check and
+// this save to happen atomically, inside the same transaction and under the
+// same row lock - see countOtherActiveAdminsLocked's own comment for why a
+// separate transaction here would not actually close that race.
+func UpdateManagedRoles(tx *gorm.DB, userID uint, managedRoleIDs []uint, roleIDs []uint) error {
 	// Delete only the roles this editor manages — every other role the user
 	// holds (gideon, unit_head, ...) is left untouched.
 	if err := tx.Where("user_id = ? AND role_id IN ?", userID, managedRoleIDs).Delete(&userModel.UserRoles{}).Error; err != nil {
-		tx.Rollback()
 		return exception.HandleDBError(err)
 	}
 
@@ -170,14 +165,8 @@ func UpdateManagedRoles(userID uint, managedRoleIDs []uint, roleIDs []uint) erro
 			RoleID: &roleID,
 		}
 		if err := tx.Create(userRole).Error; err != nil {
-			tx.Rollback()
 			return exception.HandleDBError(err)
 		}
-	}
-
-	// Commit transaction
-	if err := tx.Commit().Error; err != nil {
-		return exception.HandleDBError(err)
 	}
 
 	return nil

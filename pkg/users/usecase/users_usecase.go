@@ -1143,18 +1143,29 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 		}
 	}
 
-	if heldSet[adminRoleID] && !requestedSet[adminRoleID] {
-		var otherAdmins int64
-		db.Model(&userModel.UserRoles{}).
-			Joins("JOIN users ON users.id = user_roles.user_id AND users.deleted_at IS NULL").
-			Where("user_roles.role_id = ? AND user_roles.user_id <> ?", adminRoleID, userID).
-			Count(&otherAdmins)
-		if otherAdmins == 0 {
-			return fmt.Errorf("can't remove the last Admin — make someone else an Admin first")
+	// The last-Admin check and the actual role change happen in one
+	// transaction, with a row lock taken on every currently active Admin
+	// first (countOtherActiveAdminsLocked) - the same fix G8 already applied
+	// to UpdateUser's status-change path. Before this, the count above ran as
+	// a plain, unlocked read outside any transaction: two concurrent
+	// requests, each demoting a DIFFERENT Admin's role, could each read
+	// "someone else is still Admin" and both proceed, together leaving zero.
+	// A second, concurrent attempt now has to wait for this one to commit or
+	// roll back before it can take the same lock and read its own count.
+	removesAdmin := heldSet[adminRoleID] && !requestedSet[adminRoleID]
+	err = db.Transaction(func(tx *gorm.DB) error {
+		if removesAdmin {
+			others, err := countOtherActiveAdminsLocked(tx, userID)
+			if err != nil {
+				return err
+			}
+			if others == 0 {
+				return fmt.Errorf("can't remove the last Admin — make someone else an Admin first")
+			}
 		}
-	}
-
-	if err := userrepo.UpdateManagedRoles(userID, managedIDs, requested); err != nil {
+		return userrepo.UpdateManagedRoles(tx, userID, managedIDs, requested)
+	})
+	if err != nil {
 		return err
 	}
 
