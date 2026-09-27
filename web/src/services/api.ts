@@ -217,6 +217,11 @@ export interface ApiDepartment {
   creator: Partial<ApiUser>;
   creator_id: number;
   name: string;
+  // Real fields the backend already sends but this interface never typed -
+  // organization_id is required server-side (pkg/workforce/model), expression
+  // is the department's real short code.
+  organization_id?: number;
+  expression?: string;
 }
 
 export interface ApiWorkforce {
@@ -242,6 +247,12 @@ export interface ApiRegion {
   creator_id: number;
   name: string;
   expression: string;
+  // Real fields the backend already sends (pkg/workforce's Location model)
+  // but this interface never typed - needed for the location hierarchy
+  // (COUNTRY -> STATE -> CITY -> OPERATIONAL_REGION) the real backend
+  // validates on create.
+  type?: 'COUNTRY' | 'STATE' | 'CITY' | 'OPERATIONAL_REGION';
+  parent_id?: number | null;
 }
 
 export interface ApiAuditLog {
@@ -1415,6 +1426,13 @@ class ApiClient {
     return this.request('/workforce/organization');
   }
 
+  async createOrganization(orgData: { name: string; code: string }): Promise<{ success: boolean; data: ApiOrganization }> {
+    return this.request('/workforce/organization', {
+      method: 'POST',
+      body: JSON.stringify(orgData),
+    });
+  }
+
   async getIdSlots(organizationId: number): Promise<{ success: boolean; data: ApiWorkforceIdSlot[] }> {
     return this.request(`/workforce/id-slot?organization_id=${organizationId}`);
   }
@@ -1430,9 +1448,32 @@ class ApiClient {
     });
   }
 
+  // The real backend payload (pkg/workforce, NewWorkforcePayload on the
+  // phone app) needs department_id AND location_id, with age as a number -
+  // the existing createWorkforce() above doesn't match this (no
+  // location_id, age typed as string, an extra "workforce_state" field that
+  // isn't part of the real payload) and its one existing caller
+  // (WorkforceManagement.tsx) has its own separate, real gap (no location
+  // picker either) flagged as its own follow-up. This is a new, correctly-
+  // typed method for the Onboarding Wizard rather than a change to the
+  // existing (already broken) one, so nothing already compiling is touched.
+  async createWorkforceMember(data: {
+    name: string;
+    age: number;
+    phone_number: string;
+    department_id: number;
+    location_id: number;
+  }): Promise<{ success: boolean; data: ApiWorkforce }> {
+    return this.request('/workforce', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
   async createDepartment(departmentData: {
     name: string;
     expression: string;
+    organization_id?: number;
   }): Promise<{ success: boolean; data: ApiDepartment }> {
     return this.request('/workforce/department', {
       method: 'POST',
@@ -1447,15 +1488,23 @@ class ApiClient {
   async createRegion(regionData: {
       name: string;
       expression: string;
+      type?: 'COUNTRY' | 'STATE' | 'CITY' | 'OPERATIONAL_REGION';
+      parent_id?: number;
   }): Promise<{ success: boolean; data: ApiRegion }> {
-    return this.request('/workforce/region', {
+    // G-found-during-Z4: this genuinely was the wrong URL (/workforce/region
+    // is not a real backend route - the actual route is /workforce/location,
+    // confirmed directly against pkg/workforce/api/workforce_router.go) -
+    // WorkforceManagement.tsx's own "create region" feature has been
+    // silently failing on every real use. Fixed here, not just for this
+    // new caller.
+    return this.request('/workforce/location', {
         method: 'POST',
         body: JSON.stringify(regionData)
     });
   }
-  
+
   async getAllRegions(): Promise<{ success: boolean; data: ApiRegion[] }> {
-      return this.request('/workforce/region');
+      return this.request('/workforce/location');
   }
   
   // --- Incidents ---
@@ -1905,6 +1954,8 @@ export const broadcastApi = {
 export const workforceApi = {
   createWorkforce: (workforceData: Parameters<ApiClient['createWorkforce']>[0]) =>
     apiClient.createWorkforce(workforceData),
+  createWorkforceMember: (data: Parameters<ApiClient['createWorkforceMember']>[0]) =>
+    apiClient.createWorkforceMember(data),
   getAllWorkforce: () => apiClient.getAllWorkforce(),
   createDepartment: (departmentData: Parameters<ApiClient['createDepartment']>[0]) =>
     apiClient.createDepartment(departmentData),
@@ -1913,6 +1964,7 @@ export const workforceApi = {
     apiClient.createRegion(regionData),
   getAllRegions: () => apiClient.getAllRegions(),
   getOrganizations: () => apiClient.getOrganizations(),
+  createOrganization: (orgData: Parameters<ApiClient['createOrganization']>[0]) => apiClient.createOrganization(orgData),
   getIdSlots: (organizationId: number) => apiClient.getIdSlots(organizationId),
   getIdSlotHistory: (slotId: number) => apiClient.getIdSlotHistory(slotId),
   revokeWorkforceId: (id: number, reason: string) => apiClient.revokeWorkforceId(id, reason),

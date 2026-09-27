@@ -23,6 +23,7 @@ import VerifyPersonnel from './VerifyPersonnel';
 import EmergencyPush from './EmergencyPush';
 import BulkImport from './BulkImport';
 import IdManagement from './IdManagement';
+import OnboardingWizard from './OnboardingWizard';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import ChangePasswordModal from '../../components/modals/ChangePasswordModal';
@@ -90,6 +91,8 @@ const AdminLayout: React.FC = () => {
         return <BulkImport />;
       case 'id-management':
         return <IdManagement />;
+      case 'onboarding-wizard':
+        return <OnboardingWizard />;
       default:
         return <AdminDashboard />;
     }
