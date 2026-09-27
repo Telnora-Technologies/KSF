@@ -30,6 +30,12 @@ func TestIsFieldAlert(t *testing.T) {
 	}{
 		{"field officer emergency to everyone", model.Broadcast{Type: "emergency"}, withRoles(userModel.ROLE_ACCESS_CONTROL), true},
 		{"field officer plain text to everyone", model.Broadcast{Type: "text"}, withRoles(userModel.ROLE_ACCESS_CONTROL), false},
+		// B1b: transport staff now get the same personal alert path.
+		{"transport dispatcher emergency to everyone", model.Broadcast{Type: "emergency"}, withRoles(userModel.ROLE_TRANSPORT_DISPATCHER), true},
+		{"transport coordinator emergency to everyone", model.Broadcast{Type: "emergency"}, withRoles(userModel.ROLE_TRANSPORT_COORDINATOR), true},
+		{"transport conductor emergency to everyone", model.Broadcast{Type: "emergency"}, withRoles(userModel.ROLE_TRANSPORT_CONDUCTOR), true},
+		{"transport lead emergency to everyone", model.Broadcast{Type: "emergency"}, withRoles(userModel.ROLE_TRANSPORT_LEAD), true},
+		{"transport dispatcher notifies admin", model.Broadcast{Type: "text", Targets: []model.BroadcastTarget{roleTarget(userModel.ROLE_ADMIN)}}, withRoles(userModel.ROLE_TRANSPORT_DISPATCHER), true},
 		{"field officer notifies admin", model.Broadcast{Type: "text", Targets: []model.BroadcastTarget{roleTarget(userModel.ROLE_ADMIN)}}, withRoles(userModel.ROLE_CROWD_CONTROL), true},
 		{"field officer notifies gideon and qrf", model.Broadcast{Type: "text", Targets: []model.BroadcastTarget{roleTarget(userModel.ROLE_GIDEON), roleTarget(userModel.ROLE_QUICK_RESPONSE)}}, withRoles(userModel.ROLE_SURVEILLANCE), true},
 		{"field officer notifies a role outside the command tier", model.Broadcast{Type: "text", Targets: []model.BroadcastTarget{roleTarget(userModel.ROLE_CROWD_CONTROL)}}, withRoles(userModel.ROLE_ACCESS_CONTROL), false},

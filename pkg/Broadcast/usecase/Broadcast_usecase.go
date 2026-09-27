@@ -53,6 +53,13 @@ var fieldResponseRoles = map[userModel.Role]bool{
 	userModel.ROLE_TRAFFIC_UNIT:   true,
 	userModel.ROLE_SURVEILLANCE:   true,
 	userModel.ROLE_QUICK_RESPONSE: true,
+	// B1b: transport staff have nobody to sound their own alarm to out on a
+	// route - same narrow field-alert shape as the other 5, not the general
+	// CanCreateBroadcast privilege.
+	userModel.ROLE_TRANSPORT_LEAD:        true,
+	userModel.ROLE_TRANSPORT_DISPATCHER:  true,
+	userModel.ROLE_TRANSPORT_COORDINATOR: true,
+	userModel.ROLE_TRANSPORT_CONDUCTOR:   true,
 }
 
 // fieldAlertNotifyRoles are the only roles a field-response officer may

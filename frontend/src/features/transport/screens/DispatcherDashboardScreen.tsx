@@ -41,6 +41,7 @@ import { AppHeader } from '../../shared/components/AppHeader'
 import { DashboardSection } from '../../shared/components/DashboardSection'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { StatusBadge } from '../../shared/components/StatusBadge'
+import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton'
 
 type QueueItem =
   | {
@@ -512,6 +513,8 @@ const DispatcherDashboardScreen = () => {
         notificationCount={visibleBroadcasts.length}
         userAvatar={user?.avatar}
       />
+
+      <EmergencyAlertButton />
 
       {/* G5: the "Vehicle Assignment" tile used to sit here, but directly
           assigning a vehicle to a route is a Transport Lead-only action by

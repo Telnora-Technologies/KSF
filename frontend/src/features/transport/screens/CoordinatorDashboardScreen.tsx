@@ -26,6 +26,7 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton';
 
 const ROUTE_STATUS_LABELS: Record<string, { label: string; type: 'success' | 'warning' | 'info' | 'neutral' }> = {
   planned: { label: 'Planned', type: 'neutral' },
@@ -135,11 +136,13 @@ const CoordinatorDashboardScreen = () => {
       edges={['top']}
       scrollViewProps={{ refreshControl: <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> }}
     >
-      <AppHeader 
-        title="Field Mission" 
-        notificationCount={broadcastCount} 
-        userAvatar={user?.avatar} 
+      <AppHeader
+        title="Field Mission"
+        notificationCount={broadcastCount}
+        userAvatar={user?.avatar}
       />
+
+      <EmergencyAlertButton />
 
       {assignedRoute && (
         <View style={styles.primaryActionContainer}>

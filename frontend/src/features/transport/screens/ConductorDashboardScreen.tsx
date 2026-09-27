@@ -23,6 +23,7 @@ import { VehicleAssignment, VehicleStatus } from '../../../types'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { DashboardSection } from '../../shared/components/DashboardSection'
+import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton'
 import { StatusBadge } from '../../shared/components/StatusBadge'
 
 const STATUS_FLOW: VehicleStatus[] = [
@@ -107,6 +108,8 @@ const ConductorDashboardScreen = () => {
       scrollViewProps={{ refreshControl: <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> }}
     >
       <AppHeader title="My Vehicle" notificationCount={broadcastCount} userAvatar={user?.avatar} />
+
+      <EmergencyAlertButton />
 
       <DashboardSection title="Assigned Vehicles">
         {isLoading ? (

@@ -392,7 +392,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
       'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'transportCoordinator', 'transportRouteDetail', 'transportUpdateReport',
-      'notifications', 'settings', 'chat',
+      'notifications', 'settings', 'chat', 'emergencyPush',
     ],
     features: {
       incidentReporting: true, incidentManagement: false, incidentClose: false,
@@ -409,7 +409,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       teamManagement: false, teamViewOwn: false, teamViewAll: false,
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
-      emergencyAlerts: false, sosButton: false, alertQRF: false, alertGideon: false, alertAdmin: false,
+      emergencyAlerts: true, sosButton: false, alertQRF: true, alertGideon: true, alertAdmin: true,
       badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: true,
       operationManagement: false,
@@ -423,7 +423,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'transportRoutes', 'transportRouteDetail', 'transportAlertsTasks',
       'transportFleet', 'transportOperationsLog', 'transportShiftRoster', 'centralMap', 'broadcast',
-      'transportVehicleAssignment',
+      'transportVehicleAssignment', 'emergencyPush',
       'notifications', 'settings',
     ],
     features: {
@@ -441,7 +441,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       teamManagement: false, teamViewOwn: false, teamViewAll: false,
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
-      emergencyAlerts: false, sosButton: false, alertQRF: false, alertGideon: false, alertAdmin: false,
+      emergencyAlerts: true, sosButton: false, alertQRF: true, alertGideon: true, alertAdmin: true,
       badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: true,
       operationManagement: false,
@@ -453,7 +453,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
     allowedScreens: [
       // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
       'blacklist/index', 'blacklist/details', 'blacklist/items',
-      'dashboard', 'notifications', 'settings', 'chat',
+      'dashboard', 'notifications', 'settings', 'chat', 'emergencyPush',
     ],
     features: {
       incidentReporting: true, incidentManagement: false, incidentClose: false,
@@ -470,7 +470,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       teamManagement: false, teamViewOwn: false, teamViewAll: false,
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
-      emergencyAlerts: false, sosButton: false, alertQRF: false, alertGideon: false, alertAdmin: false,
+      emergencyAlerts: true, sosButton: false, alertQRF: true, alertGideon: true, alertAdmin: true,
       badgeManagement: false, qrGeneration: false,
       parkingManagement: false, transportFeatures: true,
       operationManagement: false,
@@ -486,7 +486,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'transportVehicleAssignment', 'transportVehicleDetail', 'transportOperationsLog',
       'transportShiftRoster', 'transportRouteDetail', 'analytics',
       'centralMap', 'broadcast', 'notifications', 'settings',
-      'transportCreateProgram', 'myLeadership',
+      'transportCreateProgram', 'myLeadership', 'emergencyPush',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,
