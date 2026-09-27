@@ -15,7 +15,7 @@ import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { useReportIncidentMutation, useCreateBroadcastMutation, useUploadIncidentMediaMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
 import { reportAlreadyExplained } from '../../../utils/operationChoice';
-import { alertFailureText, createReportFlow, type FlowOutcome } from '../../../utils/reportFlow';
+import { alertFailureText, createReportFlow, saveFailureText, type FlowOutcome } from '../../../utils/reportFlow';
 import { router } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
@@ -256,7 +256,21 @@ const TagIncidentScreen = () => {
               }}
           ]);
       } catch (error) {
-          if (!reportAlreadyExplained(error)) Alert.alert('Error', 'Failed to report incident. Please try again.');
+          if (reportAlreadyExplained(error)) return;
+          if (flow.isSaved()) {
+              // The report itself was already saved (flow.submit only reaches
+              // runPending after `save()` returns); whatever threw happened
+              // while sending the alert, past what runPending's own
+              // Promise.allSettled could catch. Never call a saved report
+              // "failed" - that is what pushes someone into refiling it.
+              Alert.alert(
+                  'Report saved, alert status unknown',
+                  'Your report was saved, but something went wrong sending the alert. Check Incident History to confirm, or resend the alert from there.'
+              );
+              return;
+          }
+          const { title, message } = saveFailureText(error);
+          Alert.alert(title, message);
       }
   };
 

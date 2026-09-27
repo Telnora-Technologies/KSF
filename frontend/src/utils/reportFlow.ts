@@ -84,6 +84,30 @@ export const reportSuccessText = (sent: string[]): string =>
 // How many people an emergency alert reached, from the server's answer. Alerts
 // from the field are addressed to named people, so the count is real; an Admin's
 // alert to everyone has no list, so no number is claimed.
+// A request that never got a response back (dropped connection, timeout) looks
+// identical, at the call site, to one the server actually refused - but the
+// server may well have already saved it. `axiosBaseQuery` (state/features/
+// apiSlice.ts) leaves `status` undefined in exactly this case, and only this
+// case; a real refusal always carries the server's own numeric status.
+const isAmbiguousFailure = (err: any): boolean => err?.status === undefined;
+
+// What to tell the reporter when saving the report itself (not just an alert)
+// throws. A real refusal means it was never filed - safe to say so and to
+// retry. A response that never arrived means the phone genuinely does not
+// know whether the report was filed - saying "failed" there would be a guess,
+// and telling them to "try again" risks filing the same report twice.
+export function saveFailureText(err: any): { title: string; message: string } {
+  if (isAmbiguousFailure(err)) {
+    return {
+      title: 'Could not confirm the report was received',
+      message:
+        "The phone did not get an answer back from the server, so it can't tell whether the report was saved. " +
+        'Check Incident History before submitting again, so it is not filed twice.',
+    };
+  }
+  return { title: 'Error', message: 'Failed to report incident. Please try again.' };
+}
+
 export const reachedText = (response: any): string => {
   const n = response?.data?.targets?.length;
   return typeof n === 'number' && n > 0 ? `Alert sent to ${n} ${n === 1 ? 'person' : 'people'}.` : 'Alert sent.';
