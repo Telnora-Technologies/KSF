@@ -14,10 +14,15 @@ import { RoleRefreshProvider } from '../src/contexts/RoleRefreshContext';
 import { PushNotificationsProvider } from '../src/contexts/PushNotificationsProvider';
 import CrashNotice from '../src/components/CrashNotice';
 import { installCrashRecorder, saveCrashNote } from '../src/utils/crashRecorder';
+import { initSentryIfConfigured } from '../src/utils/sentry';
 import { signOut } from '../src/utils/signOut';
 
 // Note every error the app does not catch, from here on.
 installCrashRecorder();
+
+// Does nothing on a build with no DSN configured, or one without Sentry's
+// native piece compiled in yet - see sentry.ts.
+initSentryIfConfigured();
 
 // A screen with an open query now refetches by itself when the app comes back
 // to the foreground (see store.ts's installFocusRefetch), instead of only

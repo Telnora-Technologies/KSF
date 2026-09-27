@@ -21,6 +21,7 @@
     "@react-navigation/drawer": "^7.9.2",
     "@react-navigation/native": "^7.0.14",
     "@reduxjs/toolkit": "^2.8.2",
+    "@sentry/react-native": "~6.14.0",
     "axios": "^1.11.0",
     "eslint": "^9.39.2",
     "expo": "~53.0.27",

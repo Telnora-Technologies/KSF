@@ -12,7 +12,8 @@
       "env": {
         "EXPO_PUBLIC_API_HOST": "api.koinoniaspecialforces.com",
         "EXPO_PUBLIC_API_PROTOCOL": "https",
-        "EXPO_PUBLIC_WS_PROTOCOL": "wss"
+        "EXPO_PUBLIC_WS_PROTOCOL": "wss",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://c9af44aa061ce60eea3b90e3c0b4c410@o4512155797815296.ingest.de.sentry.io/4512155816296528"
       }
     }
   }

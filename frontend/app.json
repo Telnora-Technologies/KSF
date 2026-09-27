@@ -48,7 +48,8 @@
           "icon": "./assets/images/logoksf.png",
           "color": "#4A5CFF"
         }
-      ]
+      ],
+      "@sentry/react-native"
     ],
     "experiments": {
       "typedRoutes": true

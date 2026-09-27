@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { buildCrashNote, parseCrashNote, CrashNote } from './crashNote';
+import { reportCrash } from './sentry';
 
 // Keeps the newest error note on the phone (see crashNote.ts). Only the newest is kept.
 const KEY = 'last_crash_note';
@@ -10,6 +11,9 @@ export async function saveCrashNote(error: unknown, fatal: boolean): Promise<voi
   } catch {
     // Recording must never cause a second error.
   }
+  // Both callers of saveCrashNote get this too (P3b) - one choke point so a
+  // future new caller can't forget to wire it in separately.
+  reportCrash(error, fatal);
 }
 
 export async function readCrashNote(): Promise<CrashNote | null> {
