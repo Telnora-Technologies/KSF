@@ -520,7 +520,12 @@ func generateUniqueUsername(db *gorm.DB, firstname, lastname string) string {
 		}
 		return -1
 	}, base)
-	if base == "" {
+	// The "." separator between firstname and lastname always survives the
+	// strip above, so a name with no real letters/digits in either part
+	// (e.g. both are pure punctuation) used to leave base as a bare "." -
+	// caught here now, found while testing: the emptiness check below only
+	// ever matched a truly empty string, never this equally-invalid case.
+	if !strings.ContainsAny(base, "abcdefghijklmnopqrstuvwxyz0123456789") {
 		base = "user"
 	}
 	candidate := base
