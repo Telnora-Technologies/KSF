@@ -59,11 +59,9 @@ interface RoleAssignment {
 
 // ─── Assignment Card ──────────────────────────────────────────────────────────
 // Fallback for roles this screen doesn't have a specialist definition for —
-// standard operational roles (crowd_control, transport_lead, etc.) get
-// auto-recorded onto an operation's roster from their reports (see
-// EnsureOperationRosterEntry on the backend), not manually assigned here, so
-// they won't match SPECIAL_ROLES. Render them generically instead of
-// silently dropping the row.
+// a standard operational role (crowd_control, transport_lead, etc.) assigned
+// through a different screen/flow than this one's own SPECIAL_ROLES list
+// still needs to render, not silently drop the row.
 const formatRoleLabel = (roleId: string) =>
   roleId.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 

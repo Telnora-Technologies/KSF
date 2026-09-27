@@ -148,7 +148,12 @@ func TestReportIncident_RefusesAnInvalidAssignee(t *testing.T) {
 	require.Contains(t, err.Error(), "invalid assignment")
 }
 
-func TestReportIncident_GideonReportingOnACommandedOperationGetsAutoRostered(t *testing.T) {
+// Owner decision, 2026-09-27: filing a report must never, by itself, put
+// anyone on an operation's roster - the only way onto a roster is an Admin
+// explicitly adding someone. This used to be a real, deliberate side effect
+// (EnsureOperationRosterEntry, removed at the same time as this test was
+// rewritten) - now proven to genuinely NOT happen, not just left untested.
+func TestReportIncident_FilingAReportNeverCreatesARosterEntry(t *testing.T) {
 	db := setupReportIncidentTestDB(t)
 	gideon := seedReportUser(t, db, "gideon_r1", userModel.ROLE_GIDEON)
 	op := seedReportOperation(t, db, operationsModel.OperationStatusActive, gideon.ID)
@@ -167,7 +172,6 @@ func TestReportIncident_GideonReportingOnACommandedOperationGetsAutoRostered(t *
 
 	var after int64
 	require.NoError(t, db.Model(&specialRolesModel.SpecialRoleAssignment{}).
-		Where("user_id = ? AND operation_id = ? AND role = ?", gideon.ID, op.ID, specialRolesModel.SpecialRole(userModel.ROLE_GIDEON)).
-		Count(&after).Error)
-	require.EqualValues(t, 1, after, "filing a report on a commanded operation must record the Gideon's own roster entry as a side effect")
+		Where("user_id = ? AND operation_id = ?", gideon.ID, op.ID).Count(&after).Error)
+	require.EqualValues(t, 0, after, "filing a report must never create a roster entry - only an Admin explicitly adding someone may")
 }

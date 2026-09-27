@@ -15,7 +15,6 @@ import (
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	operationsModel "github.com/ksf-service/pkg/operations/model"
 	ruleEngine "github.com/ksf-service/pkg/rule_engine/usecase"
-	specialRolesModel "github.com/ksf-service/pkg/special_roles/model"
 	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
@@ -25,23 +24,6 @@ import (
 	"github.com/ksf-service/utils/safego"
 	"gorm.io/gorm/clause"
 )
-
-// rosterRoleFor returns the reporting user's actual operational role, for
-// recording them on an operation's roster — "" if they hold no role worth
-// recording (e.g. Admin, Team Member). Checks membership against
-// userModel.OperationalRoles, the single canonical list of real operational
-// roles, rather than a separately-typed copy of the same role set.
-func rosterRoleFor(user userModel.Users) specialRolesModel.SpecialRole {
-	for _, ur := range user.Roles {
-		if ur.Role == nil {
-			continue
-		}
-		if userModel.IsOperationalRole(ur.Role.Name) {
-			return specialRolesModel.SpecialRole(ur.Role.Name)
-		}
-	}
-	return ""
-}
 
 // fieldRosterActiveOperationIds returns the ids of every active operation
 // userId is currently rostered to (via any special_role_assignment row,
@@ -577,9 +559,6 @@ func ReportIncident(incident model.Incident, user userModel.Users) (model.Incide
 			return model.Incident{}, dErr
 		}
 		incident.OperationId = &opId
-		if role := rosterRoleFor(user); role != "" {
-			specialRolesUsecase.EnsureOperationRosterEntry(user.ID, role, opId)
-		}
 	}
 
 	// G2: AssignedTo is a USER id everywhere else this incident is read

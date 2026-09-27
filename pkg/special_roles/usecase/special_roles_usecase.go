@@ -587,47 +587,8 @@ func GetAllCurrentTeamLeadUserIds() ([]uint, error) {
 	return ids, nil
 }
 
-// EnsureOperationRosterEntry records that a user contributed to an operation
-// under a given role, if it isn't already on record — this is what lets the
-// roster reflect everyone who actually showed up and worked an operation
-// (via their reports auto-linking to it), not just people an Admin manually
-// tagged with a specialist assignment. Silently idempotent: calling it again
-// for the same user/role/operation is a no-op, and a lookup failure never
-// blocks whatever triggered the roster entry (usually incident reporting).
-//
-// The First-then-Create below is a plain check-then-write with no lock
-// between the two steps, so two calls racing for the same user/operation/role
-// (e.g. two incident reports landing at nearly the same instant) can both
-// pass the "not found yet" check before either Create finishes. That used to
-// mean a genuine duplicate row, silently, since nothing else was in place to
-// catch it. The uniqueIndex on (user_id, operation_id, role) is what actually
-// closes the race now: whichever Create wins, the loser's insert fails with
-// MySQL 1062, which is treated the same as "already on record" — this
-// function's whole contract is silent idempotency, so a duplicate-key error
-// here is expected outcome, not a failure to surface.
-func EnsureOperationRosterEntry(userId uint, role model.SpecialRole, operationId uint) {
-	if userId == 0 || role == "" || operationId == 0 {
-		return
-	}
-	db := database.GetDB()
-	var existing model.SpecialRoleAssignment
-	err := db.Where("user_id = ? AND operation_id = ? AND role = ?", userId, operationId, role).
-		First(&existing).Error
-	if err == nil {
-		// Already on record — nothing to do.
-		return
-	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		// A real DB error (not "no such row") — don't treat it as "not
-		// found" and risk creating a duplicate; just skip this attempt.
-		return
-	}
-	if err := db.Create(&model.SpecialRoleAssignment{
-		Role:         role,
-		UserID:       userId,
-		OperationID:  operationId,
-		AssignedByID: userId,
-	}).Error; err != nil && !isDuplicateKeyError(err) {
-		log.Println("EnsureOperationRosterEntry: failed to record roster entry:", err)
-	}
-}
+// (removed, owner decision 2026-09-27) EnsureOperationRosterEntry used to
+// auto-record a reporter onto an operation's roster as a side effect of
+// filing a report. The only way onto a roster now is an Admin explicitly
+// adding someone (CreateSpecialRoleAssignment) - its one real call site, in
+// ReportIncident, was removed at the same time.
