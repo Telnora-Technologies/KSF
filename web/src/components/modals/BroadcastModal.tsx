@@ -138,7 +138,7 @@ const BroadcastModal: React.FC<BroadcastModalProps> = ({ onClose }) => {
                     <p className="text-sm text-gray-600 mb-2">{b.message}</p>
                     <div className="flex items-center text-xs text-gray-400">
                       <User className="w-3 h-3 mr-1" />
-                      {b.creator?.user_name || 'System'}
+                      {b.creator ? `${b.creator.firstname ?? ''} ${b.creator.lastname ?? ''}`.trim() || 'System' : 'System'}
                     </div>
                   </div>
                 ))
