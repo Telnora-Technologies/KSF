@@ -431,6 +431,23 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 	return deliverBroadcast(item, user, "admin created a broadcast message: "+item.Title)
 }
 
+// SystemNotifyRole delivers a role-targeted notification that is an automatic
+// side effect of some other already-authorized action (e.g. escalating an
+// incident to QRF or Admin) rather than a broadcast the actor personally
+// composed. Calling BroadCastMessage for these used the escalating user's own
+// identity, so validateTeamBroadcastScope silently rejected the role-wide
+// target for any plain Team Lead - exactly the actor these escalation paths
+// are built for - meaning QRF/Admin were never actually notified except when
+// an Admin or the commanding Gideon happened to be the one escalating. This
+// bypasses the personal broadcast-scope checks (item.Creator still records
+// the real actor, for the audit trail) since the action that triggered this
+// notification was already authorized by its own caller.
+func SystemNotifyRole(item model.Broadcast, actor userModel.Users, auditText string) (model.Broadcast, error) {
+	item.Creator = &actor
+	item.CreatorId = actor.ID
+	return deliverBroadcast(item, actor, auditText)
+}
+
 // deliverBroadcast saves a broadcast that has passed its checks, with its target
 // rows and every recipient's notification, as one transaction. auditText is what
 // the activity log says about it.

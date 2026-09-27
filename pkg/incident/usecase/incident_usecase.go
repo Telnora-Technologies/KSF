@@ -1622,7 +1622,7 @@ func EscalateIncidentToAdmin(incidentID uint, escalatedBy userModel.Users) (mode
 			},
 		}
 
-		if _, err := broadcastUsecase.BroadCastMessage(broadcast, escalatedBy); err != nil {
+		if _, err := broadcastUsecase.SystemNotifyRole(broadcast, escalatedBy, "escalated an incident to Admin: "+incident.IncidentCode); err != nil {
 			log.Printf("Incident %s: escalate-to-admin broadcast failed: %v", incident.IncidentCode, err)
 		}
 	}()
@@ -1740,7 +1740,7 @@ func EscalateIncidentToQRF(incidentID uint, escalatedBy userModel.Users) (model.
 				{RoleName: &qrfRole},
 			},
 		}
-		if _, err := broadcastUsecase.BroadCastMessage(broadcast, escalatedBy); err != nil {
+		if _, err := broadcastUsecase.SystemNotifyRole(broadcast, escalatedBy, "escalated an incident to QRF: "+incident.IncidentCode); err != nil {
 			log.Printf("Incident %s: escalate-to-QRF broadcast failed: %v", incident.IncidentCode, err)
 		}
 	}()
