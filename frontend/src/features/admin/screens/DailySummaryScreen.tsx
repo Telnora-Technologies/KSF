@@ -199,6 +199,8 @@ const AdminDailySummaryScreen = () => {
                                 <TouchableOpacity
                                     style={styles.exportBtn}
                                     onPress={handleExportReport}
+                                    accessibilityLabel="Export report"
+                                    accessibilityRole="button"
                                 >
                                     <Ionicons name="download" size={20} color={theme.colors.white} />
                                     <Text style={styles.exportBtnText}>EXPORT REPORT</Text>

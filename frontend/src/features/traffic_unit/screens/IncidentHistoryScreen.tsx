@@ -113,17 +113,21 @@ const IncidentHistoryScreen = () => {
 
             <View style={styles.filterSection}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll} keyboardShouldPersistTaps="handled">
-                    <TouchableOpacity 
-                        style={[styles.filterChip, !filterSeverity && styles.filterChipActive]} 
+                    <TouchableOpacity
+                        style={[styles.filterChip, !filterSeverity && styles.filterChipActive]}
                         onPress={() => setFilterSeverity(null)}
+                        accessibilityLabel={`Filter: all severities${!filterSeverity ? ', selected' : ''}`}
+                        accessibilityRole="button"
                     >
                         <Text style={[styles.filterChipText, !filterSeverity && styles.filterChipTextActive]}>ALL</Text>
                     </TouchableOpacity>
                     {['critical', 'moderate', 'minor'].map((sev) => (
-                        <TouchableOpacity 
+                        <TouchableOpacity
                             key={sev}
-                            style={[styles.filterChip, filterSeverity === sev && styles.filterChipActive]} 
+                            style={[styles.filterChip, filterSeverity === sev && styles.filterChipActive]}
                             onPress={() => setFilterSeverity(sev)}
+                            accessibilityLabel={`Filter: ${sev} severity${filterSeverity === sev ? ', selected' : ''}`}
+                            accessibilityRole="button"
                         >
                             <Text style={[styles.filterChipText, filterSeverity === sev && styles.filterChipTextActive]}>
                                 {sev.toUpperCase()}
@@ -177,7 +181,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   },
   filterChipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   filterChipText: { fontSize: 12, fontWeight: '800', color: theme.colors.textSecondary },
-  filterChipTextActive: { color: '#FFFFFF' },
+  filterChipTextActive: { color: theme.colors.white },
   incidentCard: { borderRadius: 16, padding: 16, marginBottom: 16, borderWidth: 1, overflow: 'hidden' },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap', gap: 8 },
   incidentId: { fontSize: 11, fontWeight: '800', flexShrink: 1, maxWidth: '40%' },

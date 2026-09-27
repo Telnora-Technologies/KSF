@@ -25,7 +25,12 @@ export const DashboardSection: React.FC<DashboardSectionProps> = ({
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>{title}</Text>
         {actionText && (
-          <TouchableOpacity onPress={onActionPress}>
+          <TouchableOpacity
+            onPress={onActionPress}
+            accessibilityLabel={actionText}
+            accessibilityRole="button"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
             <Text style={styles.actionText}>{actionText}</Text>
           </TouchableOpacity>
         )}

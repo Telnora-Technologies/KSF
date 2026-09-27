@@ -237,6 +237,8 @@ const MEComplianceScreen = () => {
                                 <TouchableOpacity
                                     style={styles.exportBtn}
                                     onPress={handleExportReport}
+                                    accessibilityLabel="Export Report"
+                                    accessibilityRole="button"
                                 >
                                     <Ionicons name="download" size={20} color={theme.colors.white} />
                                     <Text style={styles.exportBtnText}>EXPORT REPORT</Text>
@@ -245,6 +247,8 @@ const MEComplianceScreen = () => {
                                     style={[styles.exportBtn, styles.sendBtn, isSending && { opacity: 0.6 }]}
                                     onPress={handleSendToAdmin}
                                     disabled={isSending}
+                                    accessibilityLabel={isSending ? 'Sending compliance assessment to Admin' : 'Send to Admin'}
+                                    accessibilityRole="button"
                                 >
                                     <Ionicons name="send" size={20} color={theme.colors.white} />
                                     <Text style={styles.exportBtnText}>{isSending ? 'SENDING...' : 'SEND TO ADMIN'}</Text>

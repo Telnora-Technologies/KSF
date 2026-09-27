@@ -172,7 +172,10 @@ const createStyles = (theme: any) => StyleSheet.create({
   hintText: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 8, fontWeight: '600' },
   grid: { paddingHorizontal: 20, gap: 12 },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.card, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, elevation: 2 },
-  iconBox: { width: 56, height: 56, borderRadius: 14, backgroundColor: theme.isDark ? 'rgba(74, 92, 255, 0.1)' : '#F0F2FF', justifyContent: 'center', alignItems: 'center', marginRight: 16 },
+  // Pastel tint of primary, at the same 10% alpha in both themes - primary is
+  // identical light/dark, so this blends correctly against either background
+  // without needing a separate light-mode literal.
+  iconBox: { width: 56, height: 56, borderRadius: 14, backgroundColor: `${theme.colors.primary}19`, justifyContent: 'center', alignItems: 'center', marginRight: 16 },
   cardTitle: { flex: 1, fontSize: 14, fontWeight: '800', color: theme.colors.text, letterSpacing: 0.5 },
   chevron: { marginLeft: 8 },
   noRoleBox: { alignItems: 'center', backgroundColor: theme.colors.card, padding: 20, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, gap: 8 },

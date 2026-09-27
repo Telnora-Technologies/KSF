@@ -48,7 +48,12 @@ const AccessControlScreen = () => {
             </DashboardSection>
 
             <DashboardSection title="System Integrity">
-                <TouchableOpacity style={styles.emergencyBtn} onPress={() => router.push('/(app)/emergencyPush')}>
+                <TouchableOpacity
+                    style={styles.emergencyBtn}
+                    onPress={() => router.push('/(app)/emergencyPush')}
+                    accessibilityLabel="Trigger force alarm"
+                    accessibilityRole="button"
+                >
                     <Ionicons name="warning" size={24} color={theme.colors.white} />
                     <Text style={styles.emergencyBtnText}>TRIGGER FORCE ALARM</Text>
                 </TouchableOpacity>

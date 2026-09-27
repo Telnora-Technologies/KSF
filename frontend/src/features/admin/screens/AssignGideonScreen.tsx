@@ -85,7 +85,7 @@ const AssignGideonScreen = () => {
       <DashboardSection title="Leader Selection" containerStyle={{ marginTop: -20 }}>
         <Text style={styles.label}>Select Gideon Officer</Text>
         <View style={styles.pickerBox}>
-            <Picker selectedValue={selectedGideonId} onValueChange={setSelectedGideonId} mode="dropdown" dropdownIconColor={theme.colors.text} style={{ color: theme.colors.text, backgroundColor: theme.isDark ? '#2A2D32' : '#FFFFFF' }} itemStyle={{ color: theme.colors.text }}>
+            <Picker selectedValue={selectedGideonId} onValueChange={setSelectedGideonId} mode="dropdown" dropdownIconColor={theme.colors.text} style={{ color: theme.colors.text, backgroundColor: theme.colors.card }} itemStyle={{ color: theme.colors.text }}>
                 <Picker.Item label="-- Choose Leader --" value={null} color={theme.colors.text} />
                 {eligibleUsers.map(u => <Picker.Item key={u.id} label={u.name} value={u.id} color={theme.colors.text} />)}
             </Picker>
@@ -95,7 +95,7 @@ const AssignGideonScreen = () => {
       <DashboardSection title="Operation Target">
         <Text style={styles.label}>Operational Command</Text>
         <View style={styles.pickerBox}>
-            <Picker selectedValue={selectedOperationId} onValueChange={setSelectedOperationId} enabled={!lockOperation} mode="dropdown" dropdownIconColor={theme.colors.text} style={{ color: theme.colors.text, backgroundColor: theme.isDark ? '#2A2D32' : '#FFFFFF' }} itemStyle={{ color: theme.colors.text }}>
+            <Picker selectedValue={selectedOperationId} onValueChange={setSelectedOperationId} enabled={!lockOperation} mode="dropdown" dropdownIconColor={theme.colors.text} style={{ color: theme.colors.text, backgroundColor: theme.colors.card }} itemStyle={{ color: theme.colors.text }}>
                 <Picker.Item label="-- Choose Operation --" value={null} color={theme.colors.text} />
                 {operationsData?.map(op => <Picker.Item key={op.id} label={op.title} value={op.id} color={theme.colors.text} />)}
             </Picker>
@@ -103,8 +103,14 @@ const AssignGideonScreen = () => {
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
-          <TouchableOpacity style={[styles.submitBtn, (!selectedGideonId || !selectedOperationId || isAssigning) && { opacity: 0.6 }]} onPress={handleAssignGideon} disabled={!selectedGideonId || !selectedOperationId || isAssigning}>
-              {isAssigning ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="diamond" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>CONFIRM COMMANDER</Text></>}
+          <TouchableOpacity
+            style={[styles.submitBtn, (!selectedGideonId || !selectedOperationId || isAssigning) && { opacity: 0.6 }]}
+            onPress={handleAssignGideon}
+            disabled={!selectedGideonId || !selectedOperationId || isAssigning}
+            accessibilityLabel={isAssigning ? 'Assigning commander' : 'Confirm commander assignment'}
+            accessibilityRole="button"
+          >
+              {isAssigning ? <ActivityIndicator color={theme.colors.white} /> : <><Ionicons name="diamond" size={20} color={theme.colors.white} /><Text style={styles.submitBtnText}>CONFIRM COMMANDER</Text></>}
           </TouchableOpacity>
       </View>
     </ScreenContainer>
@@ -115,7 +121,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   label: { fontSize: 13, fontWeight: '800', color: theme.colors.text, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
   pickerBox: { backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 24, overflow: 'hidden' },
   submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.colors.primary, padding: 18, borderRadius: 16 },
-  submitBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
+  submitBtnText: { color: theme.colors.white, fontWeight: '900', fontSize: 16, letterSpacing: 1 },
 });
 
 export default AssignGideonScreen;

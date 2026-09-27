@@ -26,7 +26,12 @@ const FeaturedCameraCard = ({ theme, styles }: { theme: any, styles: any }) => (
             <View style={styles.liveDot} />
             <Text style={styles.liveText}>LIVE</Text>
         </View>
-        <TouchableOpacity style={styles.expandButton}>
+        {/* No onPress wired up yet - labeled for what it visibly represents (expanding the feed to fullscreen), not an invented action. */}
+        <TouchableOpacity
+            style={styles.expandButton}
+            accessibilityLabel="Expand camera to fullscreen"
+            accessibilityRole="button"
+        >
             <Ionicons name="expand" size={20} color={theme.colors.white} />
         </TouchableOpacity>
         <View style={styles.featuredInfo}>
@@ -80,10 +85,22 @@ const LiveFeedScreen = () => {
                 <View style={styles.allCamerasHeader}>
                     <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>All Cameras ({cameras.length})</Text>
                     <View style={styles.viewToggle}>
-                        <TouchableOpacity onPress={() => setViewMode('grid')}>
+                        <TouchableOpacity
+                            onPress={() => setViewMode('grid')}
+                            accessibilityLabel="Grid view"
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: viewMode === 'grid' }}
+                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        >
                             <Ionicons name="grid" size={20} color={viewMode === 'grid' ? theme.colors.primary : theme.colors.textSecondary} />
                         </TouchableOpacity>
-                        <TouchableOpacity onPress={() => setViewMode('list')}>
+                        <TouchableOpacity
+                            onPress={() => setViewMode('list')}
+                            accessibilityLabel="List view"
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: viewMode === 'list' }}
+                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        >
                             <Ionicons name="list" size={24} color={viewMode === 'list' ? theme.colors.primary : theme.colors.textSecondary} />
                         </TouchableOpacity>
                     </View>

@@ -36,7 +36,13 @@ export default function RosterOperationPickerScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
@@ -59,6 +65,8 @@ export default function RosterOperationPickerScreen() {
               style={styles.opRow}
               activeOpacity={0.8}
               onPress={() => router.push({ pathname: '/(app)/operationRoster' as any, params: { opId: item.id, opTitle: item.title } })}
+              accessibilityLabel={`View roster for ${item.title}, OP-${item.id}, ${item.status}`}
+              accessibilityRole="button"
             >
               <View style={styles.opIcon}>
                 <Ionicons name="layers" size={18} color={theme.colors.success} />

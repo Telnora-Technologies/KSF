@@ -155,8 +155,8 @@ const TrackingScreen = () => {
 
       <DashboardSection title="Tracking Commands">
         <ActionGrid items={[
-            { icon: "download", iconColor: "#10B981", title: exporting ? "Exporting…" : "Export", subtitle: "CSV data", href: "#", onPress: handleExport },
-            { icon: "megaphone", iconColor: "#EF4444", title: "Alert Unit", subtitle: "Broadcast", href: "/(app)/broadcast" },
+            { icon: "download", iconColor: theme.colors.success, title: exporting ? "Exporting…" : "Export", subtitle: "CSV data", href: "#", onPress: handleExport },
+            { icon: "megaphone", iconColor: theme.colors.error, title: "Alert Unit", subtitle: "Broadcast", href: "/(app)/broadcast" },
         ]} />
       </DashboardSection>
 
@@ -166,7 +166,12 @@ const TrackingScreen = () => {
             <Text style={[styles.historyTitle, { color: theme.colors.text }]} numberOfLines={1}>
               {historyMember?.name} — Location History
             </Text>
-            <TouchableOpacity onPress={() => setHistoryMember(null)}>
+            <TouchableOpacity
+              onPress={() => setHistoryMember(null)}
+              accessibilityLabel="Close location history"
+              accessibilityRole="button"
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
               <Text style={[styles.historyClose, { color: theme.colors.primary }]}>Close</Text>
             </TouchableOpacity>
           </View>
@@ -203,11 +208,11 @@ const TrackingScreen = () => {
 
 const createStyles = (theme: any) => StyleSheet.create({
   liveBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, marginTop: -20, marginBottom: 12 },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#10B981' },
-  liveText: { fontSize: 10, fontWeight: '900', color: '#10B981', letterSpacing: 1 },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.success },
+  liveText: { fontSize: 10, fontWeight: '900', color: theme.colors.success, letterSpacing: 1 },
   mapCard: { height: 300, marginHorizontal: 20, borderRadius: 16, overflow: 'hidden', borderWidth: 1, marginBottom: 20 },
   map: { ...StyleSheet.absoluteFillObject },
-  markerAvatar: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: '#FFFFFF' },
+  markerAvatar: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: theme.colors.white },
   memberRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1 },
   avatar: { width: 44, height: 44, borderRadius: 22, marginRight: 12 },
   memberInfo: { flex: 1 },

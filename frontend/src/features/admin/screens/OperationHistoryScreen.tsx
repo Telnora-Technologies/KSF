@@ -131,7 +131,7 @@ const HistoryCard = ({
               accessibilityLabel={`Assign Gideon for ${op.title}`}
               accessibilityRole="button"
             >
-              <Ionicons name="person-add-outline" size={14} color="#fff" />
+              <Ionicons name="person-add-outline" size={14} color={theme.colors.white} />
               <Text style={s.assignBtnText}>Assign</Text>
             </TouchableOpacity>
           )}
@@ -208,6 +208,9 @@ export default function OperationHistoryScreen() {
         {[
           { label: 'Total', val: stats.total, color: theme.colors.primary },
           { label: 'Active', val: stats.active, color: theme.colors.success },
+          // Distinct purple accent for the "Assigned" stat only - no theme
+          // token exists for purple, and it's identical in light/dark, so
+          // it's a genuine one-off decorative accent rather than a bug.
           { label: 'Assigned', val: stats.assigned, color: '#8B5CF6' },
         ].map(s => (
           <View key={s.label} style={styles.statBox}>
@@ -319,7 +322,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   pillActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   pillText: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary },
-  pillTextActive: { color: '#fff' },
+  pillTextActive: { color: theme.colors.white },
 
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: 16, paddingBottom: 32 },
@@ -376,5 +379,5 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     paddingVertical: 9, paddingHorizontal: 14, borderRadius: 9,
     backgroundColor: theme.colors.primary,
   },
-  assignBtnText: { fontSize: 13, fontWeight: '600', color: '#fff' },
+  assignBtnText: { fontSize: 13, fontWeight: '600', color: theme.colors.white },
 });

@@ -414,7 +414,7 @@ const AdminHubScreen = () => {
                                   accessibilityLabel={recording ? 'Stop recording' : 'Start recording'}
                                   accessibilityRole="button"
                                 >
-                                    <Ionicons name={recording ? "stop-circle" : "mic-circle"} size={64} color={recording ? "#EF4444" : theme.colors.primary} />
+                                    <Ionicons name={recording ? "stop-circle" : "mic-circle"} size={64} color={recording ? theme.colors.error : theme.colors.primary} />
                                 </TouchableOpacity>
                                 <Text style={styles.recordStatusText}>
                                     {recording ? 'Recording...' : (recordedUri ? 'Recording complete' : 'Tap to record')}
@@ -531,7 +531,7 @@ const ReceiptsModal = ({ broadcast, onClose }: { broadcast: { id: number; title:
                                 accessibilityLabel={readCount > 0 ? 'Cannot recall, already read' : 'Recall Broadcast'}
                                 accessibilityRole="button"
                             >
-                                {isRecalling ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.sendButtonText}>{readCount > 0 ? 'Cannot recall — already read' : 'Recall Broadcast'}</Text>}
+                                {isRecalling ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.sendButtonText}>{readCount > 0 ? 'Cannot recall — already read' : 'Recall Broadcast'}</Text>}
                             </TouchableOpacity>
                         </>
                     )}

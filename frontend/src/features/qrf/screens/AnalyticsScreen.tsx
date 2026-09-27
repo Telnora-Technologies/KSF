@@ -20,11 +20,14 @@ import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
 
-const SEVERITY_COLORS: Record<string, string> = { critical: '#EF4444', moderate: '#F59E0B', minor: '#10B981' };
-
 const QRFAnalyticsScreen = () => {
     const theme = useAppTheme();
     const styles = createStyles(theme);
+    const SEVERITY_COLORS: Record<string, string> = {
+      critical: theme.colors.error,
+      moderate: theme.colors.warning,
+      minor: theme.colors.success,
+    };
     const { data: broadcasts } = useGetBroadcastsQuery();
     const { data: assigned, isLoading: assignedLoading } = useGetQRFAssignedIncidentsQuery();
     const { data: queue } = useGetQRFEscalationQueueQuery();
@@ -47,9 +50,9 @@ const QRFAnalyticsScreen = () => {
             <AppHeader title="Force Analytics" subtitle="QRF Operational Overview" icon="analytics" showBackButton userAvatar={undefined} notificationCount={broadcastCount} />
 
             <View style={styles.statsRow}>
-                <StatCard count={totalActive} label="Active Incidents" color="#3B82F6" />
-                <StatCard count={queue?.length || 0} label="Escalation Queue" color="#EF4444" />
-                <StatCard count={closedToday?.length || 0} label="Closed Today" color="#10B981" />
+                <StatCard count={totalActive} label="Active Incidents" color={theme.colors.info} />
+                <StatCard count={queue?.length || 0} label="Escalation Queue" color={theme.colors.error} />
+                <StatCard count={closedToday?.length || 0} label="Closed Today" color={theme.colors.success} />
             </View>
 
             <DashboardSection title="Severity Breakdown">
@@ -84,7 +87,7 @@ const QRFAnalyticsScreen = () => {
                 ) : (
                     closedToday.slice(0, 5).map(({ incident, response_duration }) => (
                         <View key={incident.id} style={styles.insightCard}>
-                            <Ionicons name="checkmark-done-circle" size={22} color="#10B981" />
+                            <Ionicons name="checkmark-done-circle" size={22} color={theme.colors.success} />
                             <View style={{ flex: 1, marginLeft: 12 }}>
                                 <Text style={styles.insightTitle}>{incident.type}</Text>
                                 <Text style={styles.insightDesc}>Response time: {response_duration}</Text>

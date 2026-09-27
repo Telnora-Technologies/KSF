@@ -44,16 +44,26 @@ export default function TempPasswordModal({
           </View>
           <Text style={[styles.hint, { color: theme.colors.textSecondary }]}>Press and hold the password to copy it.</Text>
 
-          <TouchableOpacity style={[styles.shareButton, { backgroundColor: theme.colors.primary }]} onPress={share} accessibilityRole="button">
-            <Ionicons name="share-outline" size={20} color="#FFFFFF" />
-            <Text style={styles.shareText}>Share</Text>
+          <TouchableOpacity
+            style={[styles.shareButton, { backgroundColor: theme.colors.primary }]}
+            onPress={share}
+            accessibilityLabel={`Share temporary password for ${personName}`}
+            accessibilityRole="button"
+          >
+            <Ionicons name="share-outline" size={20} color={theme.colors.white} />
+            <Text style={[styles.shareText, { color: theme.colors.white }]}>Share</Text>
           </TouchableOpacity>
 
           <Text style={[styles.once, { color: theme.colors.textSecondary }]}>
             It is shown only once. Give it to {personName} privately; they choose their own password when they sign in.
           </Text>
 
-          <TouchableOpacity style={styles.done} onPress={onClose} accessibilityRole="button">
+          <TouchableOpacity
+            style={styles.done}
+            onPress={onClose}
+            accessibilityLabel="Done, close temporary password"
+            accessibilityRole="button"
+          >
             <Text style={[styles.doneText, { color: theme.colors.primary }]}>Done</Text>
           </TouchableOpacity>
         </View>
@@ -71,7 +81,7 @@ const styles = StyleSheet.create({
   password: { fontSize: 26, fontWeight: '800', letterSpacing: 1, fontFamily: 'monospace', textAlign: 'center' },
   hint: { fontSize: 13, marginTop: 4 },
   shareButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, paddingHorizontal: 32, borderRadius: 14, marginTop: 12, minWidth: 180 },
-  shareText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  shareText: { fontSize: 16, fontWeight: '800' },
   once: { fontSize: 12, textAlign: 'center', marginTop: 12, lineHeight: 18 },
   done: { paddingVertical: 12, paddingHorizontal: 32, marginTop: 4 },
   doneText: { fontSize: 16, fontWeight: '800' },

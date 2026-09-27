@@ -34,7 +34,13 @@ const SettingItem = ({
   theme: AppTheme;
   onPress?: () => void;
 }) => (
-  <TouchableOpacity style={styles.settingItem} onPress={onPress}>
+  <TouchableOpacity
+    style={styles.settingItem}
+    onPress={onPress}
+    accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+    accessibilityRole={hasToggle ? 'switch' : 'button'}
+    accessibilityState={hasToggle ? { checked: isEnabled } : undefined}
+  >
     <View style={styles.settingLeft}>
       <View style={styles.settingIconContainer}>
         <Ionicons name={icon} size={20} color={theme.colors.info} />
@@ -71,7 +77,12 @@ const SurveillanceSettingsScreen = () => {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => router.back()}
+              accessibilityLabel="Go back"
+              accessibilityRole="button"
+            >
               <Ionicons name="chevron-back" size={24} color={theme.colors.white} />
             </TouchableOpacity>
             <View>
@@ -79,7 +90,12 @@ const SurveillanceSettingsScreen = () => {
               <Text style={styles.headerSubtitle}>Surveillance configuration</Text>
             </View>
           </View>
-          <TouchableOpacity style={styles.headerIconButton} onPress={handleSave}>
+          <TouchableOpacity
+            style={styles.headerIconButton}
+            onPress={handleSave}
+            accessibilityLabel="Save settings"
+            accessibilityRole="button"
+          >
             <Ionicons name="save" size={20} color={theme.colors.white} />
           </TouchableOpacity>
         </View>

@@ -61,7 +61,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           </TouchableOpacity>
         ) : icon ? (
           <View style={styles.logoContainer}>
-            <Ionicons name={icon} size={24} color="#FFFFFF" />
+            <Ionicons name={icon} size={24} color={theme.colors.white} />
           </View>
         ) : null}
         
@@ -176,6 +176,9 @@ const createStyles = (theme: any) => StyleSheet.create({
     marginLeft: 12,
     flex: 1,
   },
+  // Header background is always theme.colors.primaryDark (identical in both
+  // modes), so this translucent white icon-chip tint stays correct in both -
+  // no matching theme token for the tint itself.
   logoContainer: {
     width: 40,
     height: 40,
@@ -192,6 +195,8 @@ const createStyles = (theme: any) => StyleSheet.create({
     fontWeight: 'bold',
     color: theme.colors.white,
   },
+  // Same fixed-contrast reasoning as logoContainer above - header bg is
+  // always primaryDark.
   headerSubtitle: {
     fontSize: 12,
     color: 'rgba(255,255,255,0.7)',
@@ -227,6 +232,8 @@ const createStyles = (theme: any) => StyleSheet.create({
     fontSize: 10,
     fontWeight: 'bold',
   },
+  // Same fixed-contrast reasoning as logoContainer above - header bg is
+  // always primaryDark.
   headerAvatar: {
     width: 40,
     height: 40,

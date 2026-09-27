@@ -90,7 +90,12 @@ const TransportCreateProgramScreen = () => {
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+            accessibilityLabel="Go back"
+            accessibilityRole="button"
+          >
             <Ionicons name="arrow-back" size={20} color={theme.colors.text} />
           </TouchableOpacity>
           <Text style={styles.title}>Create Transport Program</Text>
@@ -209,13 +214,21 @@ const TransportCreateProgramScreen = () => {
         </View>
 
         <View style={styles.footer}>
-          <TouchableOpacity style={styles.cancelButton} onPress={() => router.back()} disabled={isLoading}>
+          <TouchableOpacity
+            style={styles.cancelButton}
+            onPress={() => router.back()}
+            disabled={isLoading}
+            accessibilityLabel="Cancel"
+            accessibilityRole="button"
+          >
             <Text style={styles.cancelButtonText}>Cancel</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.createButton, (isLoading || creatableOperations.length === 0) && styles.disabledButton]}
             onPress={handleCreateProgram}
             disabled={isLoading || creatableOperations.length === 0}
+            accessibilityLabel="Create transport program"
+            accessibilityRole="button"
           >
             {isLoading ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.createButtonText}>Create Program</Text>}
           </TouchableOpacity>

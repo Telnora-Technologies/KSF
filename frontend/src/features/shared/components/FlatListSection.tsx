@@ -31,7 +31,12 @@ export function FlatListSection<T>({
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>{title}</Text>
               {actionText && (
-                <TouchableOpacity onPress={onActionPress}>
+                <TouchableOpacity
+                  onPress={onActionPress}
+                  accessibilityLabel={actionText}
+                  accessibilityRole="button"
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
                   <Text style={styles.actionText}>{actionText}</Text>
                 </TouchableOpacity>
               )}

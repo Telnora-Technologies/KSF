@@ -19,11 +19,15 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
-const STATUS_COLORS: Record<string, string> = { Pending: '#6B7280', Accepted: '#3B82F6', EnRoute: '#F59E0B', OnScene: '#EF4444' };
-
 const CrowdAnalyticsScreen = () => {
     const theme = useAppTheme();
     const styles = createStyles(theme);
+    const STATUS_COLORS: Record<string, string> = {
+      Pending: theme.colors.textSecondary,
+      Accepted: theme.colors.info,
+      EnRoute: theme.colors.warning,
+      OnScene: theme.colors.error,
+    };
     const { data: broadcasts } = useGetBroadcastsQuery();
     const { data: assigned, isLoading } = useGetQRFAssignedIncidentsQuery();
     const { data: queue } = useGetQRFEscalationQueueQuery();
@@ -54,9 +58,9 @@ const CrowdAnalyticsScreen = () => {
             <AppHeader title="Crowd Analytics" subtitle="Crowd Control Response Status" icon="analytics" showBackButton notificationCount={broadcastCount} />
 
             <View style={styles.statsRow}>
-                <StatCard count={crowdIncidents.length} label="Active" color="#3B82F6" />
-                <StatCard count={crowdQueue.length} label="Awaiting Response" color="#EF4444" />
-                <StatCard count={crowdIncidents.filter(i => i.severity === 'critical').length} label="Critical" color="#F59E0B" />
+                <StatCard count={crowdIncidents.length} label="Active" color={theme.colors.info} />
+                <StatCard count={crowdQueue.length} label="Awaiting Response" color={theme.colors.error} />
+                <StatCard count={crowdIncidents.filter(i => i.severity === 'critical').length} label="Critical" color={theme.colors.warning} />
             </View>
 
             <DashboardSection title="Response Status">

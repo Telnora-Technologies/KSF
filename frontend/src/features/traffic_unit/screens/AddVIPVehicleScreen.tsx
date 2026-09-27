@@ -248,6 +248,8 @@ const AddVIPVehicleScreen = () => {
                       key={type}
                       style={[styles.chip, formData.vehicle_type === type && styles.chipActive]}
                       onPress={() => updateField('vehicle_type', type)}
+                      accessibilityLabel={`Vehicle type: ${type}${formData.vehicle_type === type ? ', selected' : ''}`}
+                      accessibilityRole="button"
                     >
                       <Text
                         style={[styles.chipText, formData.vehicle_type === type && styles.chipTextActive]}
@@ -409,6 +411,8 @@ const AddVIPVehicleScreen = () => {
                       },
                     ]}
                     onPress={() => updateField('vip_level', level.value)}
+                    accessibilityLabel={`VIP level: ${level.label}${formData.vip_level === level.value ? ', selected' : ''}`}
+                    accessibilityRole="button"
                   >
                     <Text
                       style={[
@@ -454,6 +458,8 @@ const AddVIPVehicleScreen = () => {
             style={[styles.submitBtn, isLoading && styles.submitBtnDisabled]}
             onPress={handleSubmit}
             disabled={isLoading}
+            accessibilityLabel={isLoading ? 'Saving vehicle' : vehicleId ? 'Update vehicle' : 'Register vehicle'}
+            accessibilityRole="button"
           >
             {isLoading ? (
               <ActivityIndicator color={theme.colors.white} />

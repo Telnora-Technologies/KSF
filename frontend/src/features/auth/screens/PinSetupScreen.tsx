@@ -245,6 +245,8 @@ const createStyles = (theme: any) => StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
   },
+  // Decorative faint surface tint, not a card/border token - already
+  // branches on theme.isDark so both modes are handled explicitly.
   skipButton: {
     paddingVertical: 8,
     paddingHorizontal: 16,
@@ -270,7 +272,7 @@ const createStyles = (theme: any) => StyleSheet.create({
     width: isSmallScreen ? 64 : 80,
     height: isSmallScreen ? 64 : 80,
     borderRadius: isSmallScreen ? 32 : 40,
-    backgroundColor: theme.isDark ? 'rgba(74, 92, 255, 0.15)' : 'rgba(74, 92, 255, 0.08)',
+    backgroundColor: theme.isDark ? `${theme.colors.primary}26` : `${theme.colors.primary}14`,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -368,6 +370,6 @@ const createStyles = (theme: any) => StyleSheet.create({
   continueButtonText: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#fff',
+    color: theme.colors.white,
   },
 });

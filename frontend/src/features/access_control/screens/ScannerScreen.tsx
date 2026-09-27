@@ -80,7 +80,12 @@ const ScannerScreen = () => {
             autoFocus
           />
           {search.length > 0 && (
-            <TouchableOpacity onPress={() => setSearch('')}>
+            <TouchableOpacity
+              onPress={() => setSearch('')}
+              accessibilityLabel="Clear search"
+              accessibilityRole="button"
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
               <Ionicons name="close-circle" size={20} color={theme.colors.textSecondary} />
             </TouchableOpacity>
           )}
@@ -127,11 +132,23 @@ const ScannerScreen = () => {
                   </View>
                 )}
                 {member.present ? (
-                  <TouchableOpacity style={styles.checkOutBtn} onPress={() => handleCheckOut(member.id)} disabled={isCheckingOut}>
+                  <TouchableOpacity
+                    style={styles.checkOutBtn}
+                    onPress={() => handleCheckOut(member.id)}
+                    disabled={isCheckingOut}
+                    accessibilityLabel={`Check out ${member.first_name} ${member.last_name}`}
+                    accessibilityRole="button"
+                  >
                     <Text style={styles.checkOutBtnText}>Check Out</Text>
                   </TouchableOpacity>
                 ) : (
-                  <TouchableOpacity style={styles.grantBtn} onPress={() => handleCheckIn(member.id)} disabled={isCheckingIn}>
+                  <TouchableOpacity
+                    style={styles.grantBtn}
+                    onPress={() => handleCheckIn(member.id)}
+                    disabled={isCheckingIn}
+                    accessibilityLabel={`Check in ${member.first_name} ${member.last_name}`}
+                    accessibilityRole="button"
+                  >
                     <Text style={styles.grantBtnText}>CHECK IN</Text>
                   </TouchableOpacity>
                 )}

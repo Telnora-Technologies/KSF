@@ -72,12 +72,17 @@ const RegionDepartmentsScreen = () => {
       />
 
       <View style={styles.addSection}>
-        <TouchableOpacity style={[styles.addCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]} onPress={handleAddDepartment}>
+        <TouchableOpacity
+          style={[styles.addCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
+          onPress={handleAddDepartment}
+          accessibilityLabel="Register New Department"
+          accessibilityRole="button"
+        >
           <View style={styles.addInfo}>
             <Text style={[styles.addTitle, { color: theme.colors.text }]}>Register New Department</Text>
             <Text style={[styles.addSubtitle, { color: theme.colors.textSecondary }]}>Add units under this organization</Text>
           </View>
-          <View style={[styles.addIcon, { backgroundColor: theme.colors.primary }]}><Ionicons name="add" size={24} color="#FFFFFF" /></View>
+          <View style={[styles.addIcon, { backgroundColor: theme.colors.primary }]}><Ionicons name="add" size={24} color={theme.colors.white} /></View>
         </TouchableOpacity>
       </View>
 
@@ -108,6 +113,8 @@ const RegionDepartmentsScreen = () => {
               style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
               onPress={() => handleOpenDepartment(item)}
               activeOpacity={0.85}
+              accessibilityLabel={`${item.name}, ${item.expression || 'Department unit'}`}
+              accessibilityRole="button"
             >
               <View style={styles.itemMain}>
                 <Ionicons name="business" size={22} color={theme.colors.textSecondary} />

@@ -72,11 +72,14 @@ const AppDialog: React.FC<AppDialogProps> = ({
     }
   }, [visible, scaleAnim, opacityAnim]);
 
-  const resolvedIconBg = iconBg ?? (danger ? '#FFF0F0' : `${theme.colors.primary}18`);
-  const resolvedIconColor = iconColor ?? (danger ? '#E74C3C' : theme.colors.primary);
+  const resolvedIconBg = iconBg ?? (danger ? `${theme.colors.error}18` : `${theme.colors.primary}18`);
+  const resolvedIconColor = iconColor ?? (danger ? theme.colors.error : theme.colors.primary);
 
+  // Danger gradient: error is identical in light/dark, but the second stop is
+  // a fixed darker shade for the gradient effect itself, not a themed token -
+  // a genuine one-off decorative accent.
   const defaultGradient: [string, string] = danger
-    ? ['#E74C3C', '#C0392B']
+    ? [theme.colors.error, '#C0392B']
     : [theme.colors.primary, `${theme.colors.primary}CC`];
   const gradient = confirmGradient ?? defaultGradient;
 
@@ -133,7 +136,7 @@ const AppDialog: React.FC<AppDialogProps> = ({
                   style={[styles.confirmBtn, !cancelLabel && styles.confirmBtnFull]}
                 >
                   {loading ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
+                    <ActivityIndicator color={theme.colors.white} size="small" />
                   ) : (
                     <Text style={styles.confirmLabel}>{confirmLabel}</Text>
                   )}
@@ -232,7 +235,7 @@ const createStyles = (theme: AppTheme) =>
     confirmLabel: {
       fontSize: 15,
       fontWeight: '700',
-      color: '#FFFFFF',
+      color: theme.colors.white,
       letterSpacing: 0.3,
     },
   });

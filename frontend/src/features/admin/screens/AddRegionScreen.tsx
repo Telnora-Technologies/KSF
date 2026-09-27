@@ -135,8 +135,14 @@ const AddRegionScreen = () => {
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
-          <TouchableOpacity style={[styles.submitBtn, isLoading && { opacity: 0.6 }]} onPress={handleAddRegion} disabled={isLoading}>
-              {isLoading ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="map" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>PROVISION LOCATION</Text></>}
+          <TouchableOpacity
+            style={[styles.submitBtn, isLoading && { opacity: 0.6 }]}
+            onPress={handleAddRegion}
+            disabled={isLoading}
+            accessibilityLabel={isLoading ? 'Provisioning location' : 'Provision location'}
+            accessibilityRole="button"
+          >
+              {isLoading ? <ActivityIndicator color={theme.colors.white} /> : <><Ionicons name="map" size={20} color={theme.colors.white} /><Text style={styles.submitBtnText}>PROVISION LOCATION</Text></>}
           </TouchableOpacity>
       </View>
     </ScreenContainer>
@@ -150,7 +156,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   hintText: { color: theme.colors.textSecondary, fontSize: 12, marginBottom: 16, marginTop: -4 },
   textArea: { height: 100, textAlignVertical: 'top' },
   submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.colors.primary, padding: 18, borderRadius: 16 },
-  submitBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
+  submitBtnText: { color: theme.colors.white, fontWeight: '900', fontSize: 16, letterSpacing: 1 },
 });
 
 export default AddRegionScreen;

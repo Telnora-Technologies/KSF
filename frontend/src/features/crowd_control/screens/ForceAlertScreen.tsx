@@ -106,12 +106,14 @@ const ForceAlertScreen = () => {
           style={[styles.sendBtn, isSending && styles.sendBtnDisabled]}
           onPress={handleConfirm}
           disabled={isSending}
+          accessibilityLabel={isSending ? 'Sending force alert' : 'Send force alert'}
+          accessibilityRole="button"
         >
           {isSending ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={theme.colors.white} />
           ) : (
             <>
-              <Ionicons name="warning" size={22} color="#FFFFFF" />
+              <Ionicons name="warning" size={22} color={theme.colors.white} />
               <Text style={styles.sendBtnText}>SEND FORCE ALERT</Text>
             </>
           )}
@@ -154,7 +156,7 @@ const createStyles = (theme: any) => StyleSheet.create({
     borderRadius: 16,
   },
   sendBtnDisabled: { opacity: 0.7 },
-  sendBtnText: { color: '#FFFFFF', fontWeight: '900', letterSpacing: 1 },
+  sendBtnText: { color: theme.colors.white, fontWeight: '900', letterSpacing: 1 },
 })
 
 export default ForceAlertScreen

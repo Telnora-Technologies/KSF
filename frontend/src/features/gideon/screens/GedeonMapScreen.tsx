@@ -86,9 +86,9 @@ const GedeonMapScreen = () => {
 
       <DashboardSection title="Field Controls">
         <ActionGrid items={[
-            { icon: "megaphone", iconColor: "#3B82F6", title: "Broadcast", subtitle: "Unit Orders", href: "/(app)/broadcast" },
-            { icon: "warning", iconColor: "#EF4444", title: "Emergency", subtitle: "QRF Push", href: "/(app)/emergencyPush" },
-            { icon: "list", iconColor: "#6B7280", title: "Events", subtitle: "Action Log", href: "/(app)/incidentHistory" },
+            { icon: "megaphone", iconColor: theme.colors.info, title: "Broadcast", subtitle: "Unit Orders", href: "/(app)/broadcast" },
+            { icon: "warning", iconColor: theme.colors.error, title: "Emergency", subtitle: "QRF Push", href: "/(app)/emergencyPush" },
+            { icon: "list", iconColor: theme.colors.textSecondary, title: "Events", subtitle: "Action Log", href: "/(app)/incidentHistory" },
         ]} />
       </DashboardSection>
 
@@ -102,10 +102,10 @@ const createStyles = (theme: any) => StyleSheet.create({
   chip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border },
   chipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   chipText: { fontSize: 11, fontWeight: '800', color: theme.colors.textSecondary },
-  chipTextActive: { color: '#FFFFFF' },
+  chipTextActive: { color: theme.colors.white },
   mapCard: { height: 300, marginHorizontal: 20, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: theme.colors.border, marginBottom: 20 },
   map: { ...StyleSheet.absoluteFillObject },
-  markerImg: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: '#FFFFFF' },
+  markerImg: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: theme.colors.white },
   personRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   personAvatar: { width: 44, height: 44, borderRadius: 22, marginRight: 12 },
   personInfo: { flex: 1 },

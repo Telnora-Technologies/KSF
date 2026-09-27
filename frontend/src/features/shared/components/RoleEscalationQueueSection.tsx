@@ -3,18 +3,19 @@ import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Alert } fr
 import { Ionicons } from '@expo/vector-icons';
 import { useGetRoleEscalationQueueQuery, useAcceptIncidentMutation } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
+import type { AppTheme } from '../../../theme/theme';
 import { DashboardSection } from './DashboardSection';
 
-const getSeverityColor = (severity?: string) => {
+const getSeverityColor = (theme: AppTheme, severity?: string) => {
   switch (severity?.toLowerCase()) {
     case 'critical':
-      return '#EF4444';
+      return theme.colors.error;
     case 'moderate':
-      return '#F59E0B';
+      return theme.colors.warning;
     case 'minor':
-      return '#10B981';
+      return theme.colors.success;
     default:
-      return '#6B7280';
+      return theme.colors.textSecondary;
   }
 };
 
@@ -56,7 +57,7 @@ export const RoleEscalationQueueSection: React.FC<{ role: string; title?: string
       ) : queueItems.length > 0 ? (
         queueItems.map((inc) => (
           <View key={inc.id} style={styles.incidentCard}>
-            <View style={[styles.severityIndicator, { backgroundColor: getSeverityColor(inc.severity) }]} />
+            <View style={[styles.severityIndicator, { backgroundColor: getSeverityColor(theme, inc.severity) }]} />
             <View style={styles.incidentInfo}>
               <Text style={styles.incidentTitle} numberOfLines={1}>{inc.type}</Text>
               <Text style={styles.incidentSubtitle} numberOfLines={1}>{inc.description}</Text>
@@ -69,6 +70,9 @@ export const RoleEscalationQueueSection: React.FC<{ role: string; title?: string
               style={styles.acceptBtn}
               onPress={() => handleAccept(inc.id)}
               disabled={isAccepting}
+              accessibilityLabel={`Accept incident: ${inc.type}`}
+              accessibilityRole="button"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
               <Text style={styles.acceptBtnText}>ACCEPT</Text>
             </TouchableOpacity>
@@ -100,6 +104,6 @@ const createStyles = (theme: any) => StyleSheet.create({
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
   metaText: { fontSize: 11, color: theme.colors.textSecondary },
   acceptBtn: { backgroundColor: theme.colors.primary, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
-  acceptBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 12, letterSpacing: 0.5 },
+  acceptBtnText: { color: theme.colors.white, fontWeight: '800', fontSize: 12, letterSpacing: 0.5 },
   emptyText: { color: theme.colors.textSecondary, fontSize: 13, textAlign: 'center', paddingVertical: 12 },
 });

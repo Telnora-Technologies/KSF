@@ -72,6 +72,8 @@ const QuickActionCard = ({ action, styles, ...props }: { action: any; styles: Re
     <TouchableOpacity
       {...props}
       style={[styles.quickActionCard, { backgroundColor: action.color + '20'}]}
+      accessibilityLabel={action.text}
+      accessibilityRole="button"
     >
       <Ionicons name={action.icon} size={24} color={action.color} />
       <Text style={[styles.quickActionText, { color: action.color }]}>{action.text}</Text>
@@ -137,7 +139,13 @@ const LiveTrackingScreen = () => {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => router.back()}
+              accessibilityLabel="Go back"
+              accessibilityRole="button"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
               <Ionicons name="chevron-back" size={24} color={theme.colors.text} />
             </TouchableOpacity>
             <View>

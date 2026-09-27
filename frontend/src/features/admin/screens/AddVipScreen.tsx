@@ -73,7 +73,12 @@ const AddVipScreen = () => {
       <AppHeader title="VIP Registry" subtitle="New Access Profile" icon="star" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
       <View style={styles.avatarSection}>
-        <TouchableOpacity style={styles.avatarPicker} onPress={handleImagePick}>
+        <TouchableOpacity
+          style={styles.avatarPicker}
+          onPress={handleImagePick}
+          accessibilityLabel="Upload VIP photo"
+          accessibilityRole="button"
+        >
             {photo ? <Image source={{ uri: photo }} style={styles.avatarImg} /> : <Ionicons name="camera" size={32} color={theme.colors.textSecondary} />}
             <View style={[styles.editBadge, { backgroundColor: theme.colors.primary }]}><Ionicons name="pencil" size={12} color={theme.colors.white} /></View>
         </TouchableOpacity>
@@ -95,7 +100,13 @@ const AddVipScreen = () => {
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
-          <TouchableOpacity style={[styles.submitBtn, loading && { opacity: 0.6 }]} onPress={handleAddVip} disabled={loading}>
+          <TouchableOpacity
+            style={[styles.submitBtn, loading && { opacity: 0.6 }]}
+            onPress={handleAddVip}
+            disabled={loading}
+            accessibilityLabel={loading ? 'Registering VIP' : 'Register VIP'}
+            accessibilityRole="button"
+          >
               {loading ? <ActivityIndicator color={theme.colors.white} /> : <><Ionicons name="shield-checkmark" size={20} color={theme.colors.white} /><Text style={styles.submitBtnText}>REGISTER VIP</Text></>}
           </TouchableOpacity>
       </View>

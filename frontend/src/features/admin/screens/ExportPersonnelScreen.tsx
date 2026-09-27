@@ -93,7 +93,13 @@ export default function ExportPersonnelScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
           <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
@@ -113,7 +119,7 @@ export default function ExportPersonnelScreen() {
             <View style={styles.statsRow}>
               <StatChip label="Total" value={stats.total} color={theme.colors.primary} theme={theme} />
               <StatChip label="Active" value={stats.active} color={theme.colors.success} theme={theme} />
-              <StatChip label="Inactive" value={stats.inactive} color="#F59E0B" theme={theme} />
+              <StatChip label="Inactive" value={stats.inactive} color={theme.colors.warning} theme={theme} />
             </View>
 
             <Text style={styles.sectionTitle}>Export Scope</Text>
@@ -123,6 +129,9 @@ export default function ExportPersonnelScreen() {
                 style={[styles.filterRow, activeFilter === f.id && styles.filterRowActive]}
                 onPress={() => setActiveFilter(f.id)}
                 activeOpacity={0.8}
+                accessibilityLabel={f.label}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: activeFilter === f.id }}
               >
                 <Ionicons name={f.icon as any} size={18} color={activeFilter === f.id ? theme.colors.primary : theme.colors.textSecondary} />
                 <Text style={[styles.filterLabel, activeFilter === f.id && { color: theme.colors.primary }]}>{f.label}</Text>
@@ -178,8 +187,10 @@ export default function ExportPersonnelScreen() {
               onPress={handleShare}
               activeOpacity={0.85}
               disabled={exporting}
+              accessibilityLabel={exporting ? 'Exporting CSV' : `Share CSV, ${filtered.length} records`}
+              accessibilityRole="button"
             >
-              {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="share-outline" size={18} color="#fff" />}
+              {exporting ? <ActivityIndicator size="small" color={theme.colors.white} /> : <Ionicons name="share-outline" size={18} color={theme.colors.white} />}
               <Text style={styles.footerBtnText}>{exporting ? 'Exporting…' : `Share CSV · ${filtered.length}`}</Text>
             </TouchableOpacity>
           </View>
@@ -227,5 +238,5 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   footerBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12 },
   footerBtnSecondary: { backgroundColor: `${theme.colors.primary}15` },
   footerBtnPrimary: { backgroundColor: theme.colors.primary },
-  footerBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  footerBtnText: { color: theme.colors.white, fontSize: 14, fontWeight: '700' },
 });

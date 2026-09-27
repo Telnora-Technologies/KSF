@@ -328,7 +328,7 @@ const OnboardingWizardScreen = () => {
                 </>
               ) : (
                 <View style={styles.successBox}>
-                  <Ionicons name="checkmark-circle" size={32} color="#10B981" />
+                  <Ionicons name="checkmark-circle" size={32} color={theme.colors.success} />
                   <Text style={styles.successTitle}>Setup Complete</Text>
                   <Text style={styles.successLabel}>{assignedLabel}</Text>
                   {/* G10: "verified" overstated what actually happened -
@@ -371,7 +371,7 @@ const OnboardingWizardScreen = () => {
               accessibilityLabel={assigning ? 'Assigning workforce ID' : 'Assign & Finish'}
               accessibilityRole="button"
             >
-              {assigning ? <ActivityIndicator color="#fff" /> : <Text style={styles.nextBtnText}>Assign & Finish</Text>}
+              {assigning ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.nextBtnText}>Assign & Finish</Text>}
             </TouchableOpacity>
           )
         ) : (
@@ -383,7 +383,7 @@ const OnboardingWizardScreen = () => {
             accessibilityRole="button"
           >
             {(creatingOrg || creatingDept || creatingLocation)
-              ? <ActivityIndicator color="#fff" />
+              ? <ActivityIndicator color={theme.colors.white} />
               : <Text style={styles.nextBtnText}>Next</Text>}
           </TouchableOpacity>
         )}
@@ -398,14 +398,14 @@ const createStyles = (theme: any) => StyleSheet.create({
   label: { fontSize: 13, fontWeight: '800', color: theme.colors.text, marginBottom: 8, textTransform: 'uppercase' },
   summaryText: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 6 },
   linkText: { color: theme.colors.primary, fontWeight: '700', marginBottom: 16 },
-  warningText: { color: theme.colors.warning || '#F59E0B', fontSize: 13, marginBottom: 16, lineHeight: 18 },
+  warningText: { color: theme.colors.warning, fontSize: 13, marginBottom: 16, lineHeight: 18 },
   input: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 12, fontSize: 15, color: theme.colors.text },
   pickerBox: { backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 8, overflow: 'hidden' },
   footer: { flexDirection: 'row', gap: 12, padding: 20 },
   backBtn: { flex: 1, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center' },
   backBtnText: { color: theme.colors.text, fontWeight: '700' },
   nextBtn: { flex: 2, padding: 16, borderRadius: 14, backgroundColor: theme.colors.primary, alignItems: 'center' },
-  nextBtnText: { color: '#FFFFFF', fontWeight: '800' },
+  nextBtnText: { color: theme.colors.white, fontWeight: '800' },
   successBox: { alignItems: 'center', padding: 20, gap: 8 },
   successTitle: { fontSize: 18, fontWeight: '800', color: theme.colors.text },
   successLabel: { fontSize: 22, fontWeight: '900', color: theme.colors.primary },

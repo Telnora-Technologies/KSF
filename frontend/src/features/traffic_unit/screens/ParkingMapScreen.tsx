@@ -46,9 +46,9 @@ const ParkingZoneMapScreen = () => {
             <AppHeader title="Zone Logistics" subtitle="Parking & Flow Control" icon="car" showBackButton userAvatar={user?.avatar} notificationCount={broadcastCount} />
 
             <View style={styles.statsRow}>
-                <StatCard count={zones?.length || 0} label="Force Zones" color="#3B82F6" />
-                <StatCard count={vehicles?.length || 0} label="Active Fleet" color="#10B981" />
-                <StatCard count={openSlots} label="Slots Open" color="#F59E0B" />
+                <StatCard count={zones?.length || 0} label="Force Zones" color={theme.colors.info} />
+                <StatCard count={vehicles?.length || 0} label="Active Fleet" color={theme.colors.success} />
+                <StatCard count={openSlots} label="Slots Open" color={theme.colors.warning} />
             </View>
 
             <DashboardSection title="Sector Map">

@@ -914,6 +914,9 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       fontSize: 24,
       fontWeight: '700',
     },
+    // Header background is always theme.colors.primaryDark (identical in
+    // both light/dark modes), so this translucent white overlay text/chip
+    // stays correct in both - no matching theme token for the tint itself.
     headerSubtitle: {
       color: 'rgba(255,255,255,0.75)',
       marginTop: 4,
@@ -951,7 +954,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     conversationCardActive: {
       borderColor: theme.colors.primary,
-      backgroundColor: theme.isDark ? '#26305F' : '#EEF1FF',
+      backgroundColor: `${theme.colors.primary}20`,
     },
     avatarCircle: {
       width: 46,
@@ -1080,6 +1083,9 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       fontSize: 11,
       alignSelf: 'flex-end',
     },
+    // Own-message bubble background is always theme.colors.primary
+    // (identical in both modes) - translucent white timestamp text stays
+    // readable in both, no matching theme token for the tint itself.
     messageTimeOwn: {
       color: 'rgba(255,255,255,0.78)',
     },
@@ -1235,7 +1241,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     userRowSelected: {
       borderColor: theme.colors.primary,
-      backgroundColor: theme.isDark ? '#26305F' : '#EEF1FF',
+      backgroundColor: `${theme.colors.primary}20`,
     },
     userAvatar: {
       width: 42,

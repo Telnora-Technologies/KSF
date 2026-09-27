@@ -226,8 +226,8 @@ export default function VerificationLogsScreen() {
             accessibilityRole="button"
           >
             {isScanning
-              ? <ActivityIndicator size="small" color="#fff" />
-              : <Ionicons name="shield-checkmark-outline" size={22} color="#fff" />
+              ? <ActivityIndicator size="small" color={theme.colors.white} />
+              : <Ionicons name="shield-checkmark-outline" size={22} color={theme.colors.white} />
             }
             <Text style={styles.scanBtnText}>{isScanning ? 'Checking...' : 'Check Status'}</Text>
           </TouchableOpacity>
@@ -390,7 +390,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     ...Platform.select({ ios: { shadowColor: theme.colors.primary, shadowOpacity: 0.4, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } }, android: { elevation: 5 } }),
   },
   scanBtnDisabled: { opacity: 0.5 },
-  scanBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  scanBtnText: { fontSize: 15, fontWeight: '700', color: theme.colors.white },
 
   statsRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
   statPill: {

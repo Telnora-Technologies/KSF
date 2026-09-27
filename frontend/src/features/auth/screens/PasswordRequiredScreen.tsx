@@ -45,7 +45,12 @@ const PasswordRequiredScreen = () => {
         <Text style={[styles.text, { color: theme.colors.textSecondary }]}>
           Your password was reset by an administrator. You need to set your own before you can use the app.
         </Text>
-        <TouchableOpacity style={styles.signOut} onPress={handleSignOut}>
+        <TouchableOpacity
+          style={styles.signOut}
+          onPress={handleSignOut}
+          accessibilityLabel="Sign out"
+          accessibilityRole="button"
+        >
           <Text style={[styles.signOutText, { color: theme.colors.textSecondary }]}>Sign out</Text>
         </TouchableOpacity>
       </View>

@@ -70,7 +70,13 @@ const SendOperationReportScreen = () => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => router.back()}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Send Operation Report</Text>
@@ -89,6 +95,8 @@ const SendOperationReportScreen = () => {
                 key={op.id}
                 style={[styles.opChip, selectedOpId === op.id && styles.opChipSelected]}
                 onPress={() => setSelectedOpId(op.id)}
+                accessibilityLabel={`Operation: ${op.title}${selectedOpId === op.id ? ', selected' : ''}`}
+                accessibilityRole="button"
               >
                 <Text style={[styles.opChipText, selectedOpId === op.id && styles.opChipTextSelected]} numberOfLines={1}>
                   {op.title}
@@ -138,6 +146,8 @@ const SendOperationReportScreen = () => {
               style={[styles.sendButton, isSending && styles.sendButtonDisabled]}
               onPress={handleSend}
               disabled={isSending}
+              accessibilityLabel={isSending ? 'Sending operation report' : 'Send report to Admin'}
+              accessibilityRole="button"
             >
               {isSending ? (
                 <ActivityIndicator color={theme.colors.white} />

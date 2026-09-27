@@ -96,7 +96,13 @@ export default function ExportIncidentsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
@@ -115,8 +121,8 @@ export default function ExportIncidentsScreen() {
           <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             <View style={styles.statsRow}>
               <StatChip label="Total" value={stats.total} color={theme.colors.primary} theme={theme} />
-              <StatChip label="Open" value={stats.open} color="#F59E0B" theme={theme} />
-              <StatChip label="Critical" value={stats.critical} color="#EF4444" theme={theme} />
+              <StatChip label="Open" value={stats.open} color={theme.colors.warning} theme={theme} />
+              <StatChip label="Critical" value={stats.critical} color={theme.colors.error} theme={theme} />
             </View>
 
             <Text style={styles.sectionTitle}>Export Scope</Text>
@@ -126,6 +132,8 @@ export default function ExportIncidentsScreen() {
                 style={[styles.filterRow, activeFilter === f.id && styles.filterRowActive]}
                 onPress={() => setActiveFilter(f.id)}
                 activeOpacity={0.8}
+                accessibilityLabel={`${f.label}, ${incidents.filter(f.filter).length} records${activeFilter === f.id ? ', selected' : ''}`}
+                accessibilityRole="button"
               >
                 <Ionicons name={f.icon as any} size={18} color={activeFilter === f.id ? theme.colors.primary : theme.colors.textSecondary} />
                 <Text style={[styles.filterLabel, activeFilter === f.id && { color: theme.colors.primary }]}>{f.label}</Text>
@@ -160,7 +168,7 @@ export default function ExportIncidentsScreen() {
                   <Text style={styles.previewHeaderCell}>Status</Text>
                 </View>
                 {filtered.slice(0, 20).map(i => {
-                  const statusColor = i.status === 'Resolved' || i.status === 'Closed' ? theme.colors.success : '#F59E0B';
+                  const statusColor = i.status === 'Resolved' || i.status === 'Closed' ? theme.colors.success : theme.colors.warning;
                   return (
                     <View key={i.id} style={styles.previewRow}>
                       <Text style={styles.previewTitle} numberOfLines={1}>{i.incident_code}</Text>
@@ -184,8 +192,10 @@ export default function ExportIncidentsScreen() {
               onPress={handleShare}
               activeOpacity={0.85}
               disabled={exporting}
+              accessibilityLabel={exporting ? 'Exporting CSV' : `Share CSV, ${filtered.length} records`}
+              accessibilityRole="button"
             >
-              {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="share-outline" size={18} color="#fff" />}
+              {exporting ? <ActivityIndicator size="small" color={theme.colors.white} /> : <Ionicons name="share-outline" size={18} color={theme.colors.white} />}
               <Text style={styles.footerBtnText}>{exporting ? 'Exporting…' : `Share CSV · ${filtered.length}`}</Text>
             </TouchableOpacity>
           </View>
@@ -233,5 +243,5 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   footerBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12 },
   footerBtnSecondary: { backgroundColor: `${theme.colors.primary}15` },
   footerBtnPrimary: { backgroundColor: theme.colors.primary },
-  footerBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  footerBtnText: { color: theme.colors.white, fontSize: 14, fontWeight: '700' },
 });

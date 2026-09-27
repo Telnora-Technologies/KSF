@@ -51,7 +51,14 @@ const GideonIncidentScreen = () => {
             <View style={styles.filterBar}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
                     {['All', 'Critical', 'Medium', 'Low'].map(p => (
-                        <TouchableOpacity key={p} onPress={() => setActivePriority(p as any)} style={[styles.chip, activePriority === p && styles.chipActive]}>
+                        <TouchableOpacity
+                            key={p}
+                            onPress={() => setActivePriority(p as any)}
+                            style={[styles.chip, activePriority === p && styles.chipActive]}
+                            accessibilityLabel={`Filter by ${p}`}
+                            accessibilityRole="radio"
+                            accessibilityState={{ selected: activePriority === p }}
+                        >
                             <Text style={[styles.chipText, activePriority === p && styles.chipTextActive]}>{p.toUpperCase()}</Text>
                         </TouchableOpacity>
                     ))}
@@ -78,7 +85,13 @@ const GideonIncidentScreen = () => {
                         <Text style={styles.cardDesc} numberOfLines={2}>{inc.description}</Text>
                         <View style={styles.cardFooter}>
                             <Text style={styles.cardMeta}>By {inc.creator?.firstname || 'System'} • {new Date(inc.created_at).toLocaleTimeString()}</Text>
-                            <TouchableOpacity style={styles.resolveBtn} onPress={() => updateIncidentStatus({ id: inc.id, payload: { status: 'Closed' } }).unwrap().then(() => refetch()).catch(() => Alert.alert('Error', 'Failed to resolve incident. Please try again.'))}>
+                            <TouchableOpacity
+                                style={styles.resolveBtn}
+                                onPress={() => updateIncidentStatus({ id: inc.id, payload: { status: 'Closed' } }).unwrap().then(() => refetch()).catch(() => Alert.alert('Error', 'Failed to resolve incident. Please try again.'))}
+                                accessibilityLabel={`Resolve incident: ${inc.type}`}
+                                accessibilityRole="button"
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            >
                                 <Text style={styles.resolveBtnText}>RESOLVE</Text>
                             </TouchableOpacity>
                         </View>

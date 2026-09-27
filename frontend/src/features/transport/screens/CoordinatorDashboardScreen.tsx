@@ -401,12 +401,14 @@ const createStyles = (theme: any) => StyleSheet.create({
     borderColor: theme.colors.border,
   },
   alertHeaderLarge: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
-  alertIconLarge: { 
-    width: 44, 
-    height: 44, 
-    borderRadius: 22, 
-    backgroundColor: 'rgba(239, 68, 68, 0.1)', 
-    justifyContent: 'center', 
+  // Fixed error-tinted icon chip - same isDark-branched pattern as
+  // messageIconContainer above, no exact matching token for this tint.
+  alertIconLarge: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: theme.isDark ? 'rgba(239, 68, 68, 0.1)' : '#FEE2E2',
+    justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
   },

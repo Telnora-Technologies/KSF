@@ -366,6 +366,9 @@ const AdminReportsScreen = () => {
           <View style={s.metricGrid}>
             <MetricTile label="Total" value={stats.total} color={theme.colors.primary} theme={theme} />
             <MetricTile label="Active" value={stats.active} color={theme.colors.success} theme={theme} />
+            {/* One-off decorative accent: cyan distinguishes this tile from the
+                other four, which already use primary/success/textSecondary/error -
+                no existing theme token fits a fifth distinct category color. */}
             <MetricTile label="Completed" value={stats.completed} color="#06B6D4" theme={theme} />
             <MetricTile label="Archived" value={stats.archived} color={theme.colors.textSecondary} theme={theme} />
             <MetricTile label="Cancelled" value={stats.cancelled} color={theme.colors.error} theme={theme} />
@@ -751,7 +754,7 @@ const AdminReportsScreen = () => {
                       accessibilityLabel="Remove blacklist link"
                       accessibilityRole="button"
                     >
-                      {isLinkingBlacklist ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.actionBtnText}>Remove Link</Text>}
+                      {isLinkingBlacklist ? <ActivityIndicator color={theme.colors.white} /> : <Text style={s.actionBtnText}>Remove Link</Text>}
                     </TouchableOpacity>
                   </>
                 ) : !showBlacklistPicker ? (
@@ -810,7 +813,7 @@ const AdminReportsScreen = () => {
                       accessibilityLabel="Add note"
                       accessibilityRole="button"
                     >
-                      {isAddingNote ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.actionBtnText}>Add Note</Text>}
+                      {isAddingNote ? <ActivityIndicator color={theme.colors.white} /> : <Text style={s.actionBtnText}>Add Note</Text>}
                     </TouchableOpacity>
                   </DashboardSection>
 
@@ -893,7 +896,7 @@ const AdminReportsScreen = () => {
                           accessibilityLabel="Confirm close"
                           accessibilityRole="button"
                         >
-                          {isClosing ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.actionBtnText}>Confirm Close</Text>}
+                          {isClosing ? <ActivityIndicator color={theme.colors.white} /> : <Text style={s.actionBtnText}>Confirm Close</Text>}
                         </TouchableOpacity>
                       </>
                     )}
@@ -941,7 +944,7 @@ const styles = (theme: AppTheme) => StyleSheet.create({
   },
   chipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   chipText: { fontSize: 12, fontWeight: '600', color: theme.colors.textSecondary },
-  chipTextActive: { color: '#FFFFFF' },
+  chipTextActive: { color: theme.colors.white },
 
   dateRow: { flexDirection: 'row', gap: 8, marginBottom: 10, flexWrap: 'wrap' },
   dateBtn: {
@@ -1001,7 +1004,7 @@ const styles = (theme: AppTheme) => StyleSheet.create({
   noteInput: { minHeight: 70, textAlignVertical: 'top', alignItems: 'flex-start', marginTop: 6 },
   actionBtn: { backgroundColor: theme.colors.primary, borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 12 },
   actionBtnDisabled: { opacity: 0.5 },
-  actionBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
+  actionBtnText: { color: theme.colors.white, fontWeight: '800', fontSize: 15 },
 });
 
 export default AdminReportsScreen;

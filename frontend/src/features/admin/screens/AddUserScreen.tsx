@@ -142,8 +142,14 @@ const AddUserScreen = () => {
       </View>
 
       <View style={{ padding: 20 }}>
-          <TouchableOpacity style={[styles.createBtn, isCreatingUser && { opacity: 0.6 }, { backgroundColor: theme.colors.primary }]} onPress={handleAddUser} disabled={isCreatingUser}>
-              {isCreatingUser ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.createBtnText}>PROVISION ACCOUNT</Text>}
+          <TouchableOpacity
+              style={[styles.createBtn, isCreatingUser && { opacity: 0.6 }, { backgroundColor: theme.colors.primary }]}
+              onPress={handleAddUser}
+              disabled={isCreatingUser}
+              accessibilityLabel={isCreatingUser ? 'Creating account' : 'Provision account'}
+              accessibilityRole="button"
+          >
+              {isCreatingUser ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.createBtnText}>PROVISION ACCOUNT</Text>}
           </TouchableOpacity>
       </View>
 
@@ -159,7 +165,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   roleChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
   roleText: { fontSize: 13, fontWeight: '700', textTransform: 'capitalize' },
   createBtn: { padding: 18, borderRadius: 16, alignItems: 'center' },
-  createBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 15, letterSpacing: 1 },
+  createBtnText: { color: theme.colors.white, fontWeight: '900', fontSize: 15, letterSpacing: 1 },
 });
 
 

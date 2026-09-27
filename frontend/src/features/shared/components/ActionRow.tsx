@@ -25,9 +25,13 @@ export const ActionRow: React.FC<ActionRowProps> = ({
   const styles = createStyles(theme);
 
   const content = (
-    <TouchableOpacity style={styles.row}>
+    <TouchableOpacity
+      style={styles.row}
+      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      accessibilityRole="button"
+    >
       <View style={[styles.iconContainer, { backgroundColor: iconColor }]}>
-        <Ionicons name={icon} size={22} color="#FFFFFF" />
+        <Ionicons name={icon} size={22} color={theme.colors.white} />
       </View>
       <View style={styles.textContainer}>
         <Text style={styles.title}>{title}</Text>

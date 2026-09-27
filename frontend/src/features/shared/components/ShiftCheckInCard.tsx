@@ -94,7 +94,12 @@ export const ShiftCheckInCard: React.FC<ShiftCheckInCardProps> = ({ noShiftFallb
       <View style={[styles.card, styles.loadingCard]}>
         <Ionicons name="alert-circle-outline" size={24} color={theme.colors.textSecondary} />
         <Text style={styles.noShiftText}>Could not load your shift status.</Text>
-        <TouchableOpacity onPress={() => refetch()}>
+        <TouchableOpacity
+          onPress={() => refetch()}
+          accessibilityLabel="Retry loading shift status"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Text style={[styles.noShiftText, { color: theme.colors.primary, fontWeight: '700' }]}>Retry</Text>
         </TouchableOpacity>
       </View>
@@ -160,6 +165,8 @@ export const ShiftCheckInCard: React.FC<ShiftCheckInCardProps> = ({ noShiftFallb
           style={[styles.confirmButton, { backgroundColor: theme.colors.error }, isEndingShift && { opacity: 0.6 }]}
           onPress={handleEndShift}
           disabled={isEndingShift}
+          accessibilityLabel={isEndingShift ? 'Ending shift' : 'End shift'}
+          accessibilityRole="button"
         >
           {isEndingShift ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.confirmButtonText}>End Shift</Text>}
         </TouchableOpacity>
@@ -168,6 +175,8 @@ export const ShiftCheckInCard: React.FC<ShiftCheckInCardProps> = ({ noShiftFallb
           style={[styles.confirmButton, { backgroundColor: theme.colors.success }, isStartingShift && { opacity: 0.6 }]}
           onPress={handleStartShift}
           disabled={isStartingShift}
+          accessibilityLabel={isStartingShift ? 'Starting shift' : 'Start shift'}
+          accessibilityRole="button"
         >
           {isStartingShift ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.confirmButtonText}>Start Shift</Text>}
         </TouchableOpacity>

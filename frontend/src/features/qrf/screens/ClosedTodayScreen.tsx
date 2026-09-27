@@ -58,6 +58,8 @@ const ClosedTodayScreen = () => {
           pathname: '/(app)/qrfIncidentDetail',
           params: { id: incident.id.toString() },
         })}
+        accessibilityLabel={`View closed incident: ${incident.type}, ${incident.resolution_type || 'closed'}`}
+        accessibilityRole="button"
       >
         <View style={[styles.severityIndicator, { backgroundColor: getSeverityColor(incident.severity) }]} />
         <View style={styles.incidentInfo}>
@@ -91,7 +93,12 @@ const ClosedTodayScreen = () => {
   return (
     <ScreenContainer edges={['top']} scrollable={false}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backButton}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+        >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Closed Today</Text>

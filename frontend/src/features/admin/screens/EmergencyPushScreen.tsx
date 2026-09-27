@@ -76,7 +76,12 @@ const EmergencyPushScreen = () => {
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+            accessibilityLabel="Go back"
+            accessibilityRole="button"
+          >
             <Ionicons name="chevron-back" size={24} color={theme.colors.white} />
           </TouchableOpacity>
           <View>
@@ -121,6 +126,8 @@ const EmergencyPushScreen = () => {
             style={[styles.emergencyButton, isSending && styles.emergencyButtonDisabled]}
             onPress={handleSendEmergency}
             disabled={isSending}
+            accessibilityLabel={isSending ? 'Sending emergency alert' : 'Send emergency alert'}
+            accessibilityRole="button"
           >
             {isSending ? (
               <ActivityIndicator color={theme.colors.white} size="large" />

@@ -295,7 +295,7 @@ export default function OperationRosterScreen() {
           accessibilityLabel="Add to roster"
           accessibilityRole="button"
         >
-          <Ionicons name="add" size={22} color="#fff" />
+          <Ionicons name="add" size={22} color={theme.colors.white} />
           <Text style={styles.fabText}>Add to Roster</Text>
         </TouchableOpacity>
       )}
@@ -371,7 +371,7 @@ export default function OperationRosterScreen() {
                     accessibilityLabel="Add to roster"
                     accessibilityRole="button"
                   >
-                    {isCreating ? <ActivityIndicator size="small" color="#fff" /> : (
+                    {isCreating ? <ActivityIndicator size="small" color={theme.colors.white} /> : (
                       <Text style={styles.confirmBtnText}>Add to Roster</Text>
                     )}
                   </TouchableOpacity>
@@ -419,7 +419,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     backgroundColor: theme.colors.primary, borderRadius: 14, paddingVertical: 14,
   },
-  fabText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  fabText: { color: theme.colors.white, fontWeight: '700', fontSize: 14 },
 
   modalSafe: { flex: 1, backgroundColor: theme.colors.background },
   modalHeader: {
@@ -448,5 +448,5 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     backgroundColor: theme.colors.card, borderTopWidth: 1, borderTopColor: theme.colors.border,
   },
   confirmBtn: { paddingVertical: 14, borderRadius: 12, backgroundColor: theme.colors.primary, alignItems: 'center' },
-  confirmBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  confirmBtnText: { color: theme.colors.white, fontWeight: '700', fontSize: 15 },
 });

@@ -107,7 +107,12 @@ const CommandCenterScreen = () => {
 
       <DashboardSection title="Radio Transmission">
         <View style={styles.micCard}>
-            <TouchableOpacity style={styles.micButton} onPress={() => Alert.alert('Not Available Yet', 'Radio/voice transmission is not built yet.')}>
+            <TouchableOpacity
+                style={styles.micButton}
+                onPress={() => Alert.alert('Not Available Yet', 'Radio/voice transmission is not built yet.')}
+                accessibilityLabel="Hold to talk, unit channel"
+                accessibilityRole="button"
+            >
                 <Ionicons name="mic" size={40} color={theme.colors.white}/>
             </TouchableOpacity>
             <Text style={styles.micText}>Hold to Talk - Unit Channel</Text>
@@ -131,7 +136,12 @@ const CommandCenterScreen = () => {
                 </View>
             ))
         )}
-        <TouchableOpacity style={styles.seeAllButton} onPress={() => router.push('/(app)/team')}>
+        <TouchableOpacity
+            style={styles.seeAllButton}
+            onPress={() => router.push('/(app)/team')}
+            accessibilityLabel="See all personnel"
+            accessibilityRole="button"
+        >
             <Text style={styles.seeAllText}>See All Personnel</Text>
         </TouchableOpacity>
       </DashboardSection>

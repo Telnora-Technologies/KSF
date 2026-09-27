@@ -65,8 +65,14 @@ const AddOrganizationScreen = () => {
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
-          <TouchableOpacity style={[styles.submitBtn, isLoading && { opacity: 0.6 }]} onPress={handleAddOrganization} disabled={isLoading}>
-              {isLoading ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="business" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>PROVISION ORGANIZATION</Text></>}
+          <TouchableOpacity
+            style={[styles.submitBtn, isLoading && { opacity: 0.6 }]}
+            onPress={handleAddOrganization}
+            disabled={isLoading}
+            accessibilityLabel={isLoading ? 'Provisioning organization' : 'Provision organization'}
+            accessibilityRole="button"
+          >
+              {isLoading ? <ActivityIndicator color={theme.colors.white} /> : <><Ionicons name="business" size={20} color={theme.colors.white} /><Text style={styles.submitBtnText}>PROVISION ORGANIZATION</Text></>}
           </TouchableOpacity>
       </View>
     </ScreenContainer>
@@ -77,7 +83,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   label: { fontSize: 13, fontWeight: '800', color: theme.colors.text, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
   input: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 24, fontSize: 15, color: theme.colors.text },
   submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.colors.primary, padding: 18, borderRadius: 16 },
-  submitBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
+  submitBtnText: { color: theme.colors.white, fontWeight: '900', fontSize: 16, letterSpacing: 1 },
 });
 
 export default AddOrganizationScreen;

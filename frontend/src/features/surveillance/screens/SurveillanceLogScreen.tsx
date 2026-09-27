@@ -82,7 +82,12 @@ const SurveillanceLogScreen = () => {
             </DashboardSection>
 
             <View style={{ padding: 20 }}>
-                <TouchableOpacity style={styles.historyBtn} onPress={() => router.push('/(app)/incidentHistory')}>
+                <TouchableOpacity
+                    style={styles.historyBtn}
+                    onPress={() => router.push('/(app)/incidentHistory')}
+                    accessibilityLabel="View report history"
+                    accessibilityRole="button"
+                >
                     <Text style={styles.historyBtnText}>VIEW REPORT HISTORY</Text>
                 </TouchableOpacity>
             </View>

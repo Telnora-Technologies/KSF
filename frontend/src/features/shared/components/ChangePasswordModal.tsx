@@ -106,8 +106,10 @@ export default function ChangePasswordModal({ visible, onClose, required = false
           <View style={styles.buttonRow}>
             {!required && (
               <TouchableOpacity
-                style={[styles.cancelBtn, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6' }]}
+                style={[styles.cancelBtn, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : theme.colors.border }]}
                 onPress={close}
+                accessibilityLabel="Cancel password change"
+                accessibilityRole="button"
               >
                 <Text style={{ color: theme.colors.textSecondary, fontWeight: '700' }}>Cancel</Text>
               </TouchableOpacity>
@@ -116,8 +118,10 @@ export default function ChangePasswordModal({ visible, onClose, required = false
               style={[styles.saveBtn, { backgroundColor: theme.colors.primary }, isLoading && { opacity: 0.6 }]}
               onPress={submit}
               disabled={isLoading}
+              accessibilityLabel={isLoading ? 'Saving new password' : 'Save new password'}
+              accessibilityRole="button"
             >
-              {isLoading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Save</Text>}
+              {isLoading ? <ActivityIndicator color={theme.colors.white} /> : <Text style={{ color: theme.colors.white, fontWeight: '700' }}>Save</Text>}
             </TouchableOpacity>
           </View>
         </View>

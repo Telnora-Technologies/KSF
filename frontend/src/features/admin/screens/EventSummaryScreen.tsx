@@ -171,7 +171,13 @@ export default function EventSummaryScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.backBtn}
+            accessibilityLabel="Go back"
+            accessibilityRole="button"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
             <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
           </TouchableOpacity>
           <View style={{ flex: 1, marginLeft: 12 }}>
@@ -232,7 +238,7 @@ export default function EventSummaryScreen() {
                 <Text style={styles.fieldLabelText}>{field.label}</Text>
                 {form[field.key]?.trim() && (
                   <View style={styles.fieldCheckBadge}>
-                    <Ionicons name="checkmark" size={10} color="#fff" />
+                    <Ionicons name="checkmark" size={10} color={theme.colors.white} />
                   </View>
                 )}
               </View>
@@ -258,7 +264,13 @@ export default function EventSummaryScreen() {
 
         {/* Footer */}
         <View style={styles.footer}>
-          <TouchableOpacity style={styles.cancelBtn} onPress={() => router.back()} activeOpacity={0.8}>
+          <TouchableOpacity
+            style={styles.cancelBtn}
+            onPress={() => router.back()}
+            activeOpacity={0.8}
+            accessibilityLabel="Cancel"
+            accessibilityRole="button"
+          >
             <Text style={styles.cancelBtnText}>Cancel</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -266,12 +278,14 @@ export default function EventSummaryScreen() {
             onPress={handleSave}
             disabled={isSaving}
             activeOpacity={0.85}
+            accessibilityLabel={operation?.event_summary ? 'Update Summary' : 'Save Summary'}
+            accessibilityRole="button"
           >
             {isSaving ? (
-              <ActivityIndicator size="small" color="#fff" />
+              <ActivityIndicator size="small" color={theme.colors.white} />
             ) : (
               <>
-                <Ionicons name="checkmark-circle" size={18} color="#fff" />
+                <Ionicons name="checkmark-circle" size={18} color={theme.colors.white} />
                 <Text style={styles.saveBtnText}>
                   {operation?.event_summary ? 'Update Summary' : 'Save Summary'}
                 </Text>
@@ -370,5 +384,5 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
       android: { elevation: 6 },
     }),
   },
-  saveBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  saveBtnText: { fontSize: 15, fontWeight: '700', color: theme.colors.white },
 });

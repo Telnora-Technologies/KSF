@@ -118,12 +118,20 @@ const CrowdControlMapScreen = () => {
               key={f.key}
               style={[styles.filterChip, selectedFilter === f.key && styles.filterChipActive]}
               onPress={() => setSelectedFilter(f.key)}
+              accessibilityLabel={`Filter: ${f.label}${selectedFilter === f.key ? ', selected' : ''}`}
+              accessibilityRole="button"
             >
               <Ionicons name={f.icon as any} size={16} color={selectedFilter === f.key ? theme.colors.white : theme.colors.text} />
               <Text style={[styles.filterText, selectedFilter === f.key && styles.filterTextActive]}>{f.label}</Text>
             </TouchableOpacity>
           ))}
-          <TouchableOpacity style={styles.refreshBtn} onPress={handleRefresh}>
+          <TouchableOpacity
+            style={styles.refreshBtn}
+            onPress={handleRefresh}
+            accessibilityLabel="Refresh map data"
+            accessibilityRole="button"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
             <Ionicons name="refresh" size={20} color={theme.colors.primary} />
           </TouchableOpacity>
         </ScrollView>
@@ -205,7 +213,13 @@ const CrowdControlMapScreen = () => {
       {activeIncidents.length > 0 && (
         <DashboardSection title="Active Incidents">
           {activeIncidents.slice(0, 3).map(inc => (
-            <TouchableOpacity key={inc.id} style={styles.incidentCard} onPress={() => router.push(`/(app)/incidentHistory`)}>
+            <TouchableOpacity
+              key={inc.id}
+              style={styles.incidentCard}
+              onPress={() => router.push(`/(app)/incidentHistory`)}
+              accessibilityLabel={`${inc.type || 'Incident'} at ${inc.incident_location?.address || 'unknown location'}, ${inc.status}`}
+              accessibilityRole="button"
+            >
               <View style={[styles.incidentSeverity, { backgroundColor: getSeverityColor(inc.severity) }]} />
               <View style={styles.incidentInfo}>
                 <Text style={styles.incidentType}>{inc.type}</Text>

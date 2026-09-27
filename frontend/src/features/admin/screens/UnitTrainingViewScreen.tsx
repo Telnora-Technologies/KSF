@@ -42,7 +42,13 @@ const UnitTrainingViewScreen = () => {
         </View>
       </View>
       <StatusBadge label={item.type} type="info" />
-      <TouchableOpacity style={styles.downloadBtn} onPress={() => openTrainingItem(item)}>
+      <TouchableOpacity
+        style={styles.downloadBtn}
+        onPress={() => openTrainingItem(item)}
+        accessibilityLabel={item.type === 'text' ? `View ${item.title}` : `Download ${item.title}`}
+        accessibilityRole="button"
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      >
         <Ionicons name={item.type === 'text' ? 'eye' : 'download'} size={20} color={theme.colors.primary} />
       </TouchableOpacity>
     </View>

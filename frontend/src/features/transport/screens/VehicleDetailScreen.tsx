@@ -229,13 +229,29 @@ const VehicleDetailScreen = () => {
       </View>
 
       <View style={styles.bottomActions}>
-        <TouchableOpacity style={styles.bottomButton} onPress={() => router.push('/(app)/chat')}>
+        <TouchableOpacity
+          style={styles.bottomButton}
+          onPress={() => router.push('/(app)/chat')}
+          accessibilityLabel="Message Dispatcher"
+          accessibilityRole="button"
+        >
           <Text style={styles.bottomButtonText}>Message Dispatcher</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.bottomButton, styles.flagButton]} onPress={handleFlagForReview} disabled={isFlagging}>
+        <TouchableOpacity
+          style={[styles.bottomButton, styles.flagButton]}
+          onPress={handleFlagForReview}
+          disabled={isFlagging}
+          accessibilityLabel={isFlagging ? 'Flagging vehicle for review' : 'Flag for Review'}
+          accessibilityRole="button"
+        >
           <Text style={styles.bottomButtonText}>{isFlagging ? 'Flagging...' : 'Flag for Review'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.bottomButton, styles.broadcastButton]} onPress={() => router.push('/(app)/broadcast')}>
+        <TouchableOpacity
+          style={[styles.bottomButton, styles.broadcastButton]}
+          onPress={() => router.push('/(app)/broadcast')}
+          accessibilityLabel="Broadcast"
+          accessibilityRole="button"
+        >
           <Text style={styles.bottomButtonText}>Broadcast</Text>
         </TouchableOpacity>
       </View>

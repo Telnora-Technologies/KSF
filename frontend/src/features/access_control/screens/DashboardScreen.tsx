@@ -94,7 +94,12 @@ const DashboardScreen = () => {
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
-        <TouchableOpacity style={styles.emergencyButton} onPress={handleEmergencyContact}>
+        <TouchableOpacity
+          style={styles.emergencyButton}
+          onPress={handleEmergencyContact}
+          accessibilityLabel="Contact command center"
+          accessibilityRole="button"
+        >
           <Ionicons name="warning" size={24} color={theme.colors.white} />
           <Text style={styles.emergencyButtonText}>CONTACT COMMAND</Text>
         </TouchableOpacity>

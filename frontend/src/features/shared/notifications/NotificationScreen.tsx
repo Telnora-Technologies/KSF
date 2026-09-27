@@ -47,10 +47,10 @@ const NotificationItem = ({ item, onPress }: { item: Notification; onPress?: () 
     const [isPlaying, setIsPlaying] = useState(false);
 
     const icons = {
-        alert: { name: 'alert-circle' as const, color: '#E74C3C' },
-        update: { name: 'person-add' as const, color: '#3498DB' },
-        message: { name: 'chatbubble-ellipses' as const, color: '#2ECC71' },
-        system: { name: 'cog' as const, color: '#95A5A6' },
+        alert: { name: 'alert-circle' as const, color: theme.colors.error },
+        update: { name: 'person-add' as const, color: theme.colors.info },
+        message: { name: 'chatbubble-ellipses' as const, color: theme.colors.success },
+        system: { name: 'cog' as const, color: theme.colors.textSecondary },
     };
     const icon = icons[item.type] ?? icons.system;
     const displayTime = safeDate(item.date)?.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) ?? '';
@@ -112,7 +112,7 @@ const NotificationItem = ({ item, onPress }: { item: Notification; onPress?: () 
             accessibilityRole="button"
         >
             <View style={[localStyles.iconContainer, { backgroundColor: icon.color }]}>
-                <Ionicons name={icon.name} size={24} color="#FFF" />
+                <Ionicons name={icon.name} size={24} color={theme.colors.white} />
             </View>
             <View style={localStyles.textContainer}>
                 <Text style={localStyles.itemTitle}>{item.title}</Text>
