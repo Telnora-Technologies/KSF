@@ -2,6 +2,8 @@ package token
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"strings"
 	"time"
@@ -15,12 +17,24 @@ const (
 	tokenTTL    = 30 * time.Minute // Match JWT expiration time
 )
 
+// redisKeyFor is the one place a session's Redis key is built. G7b: the raw
+// JWT used to be the literal key, so anyone who could read Redis's own key
+// names (a `SCAN`/`KEYS`, a backup file, a replication stream) had every live
+// bearer token in plain sight - no cracking needed, since the JWT alone is a
+// working credential. Hashing it means the same lookup still works (same
+// bytes in, same key out, every time), but what actually sits in Redis is no
+// longer usable to sign in as anyone.
+func redisKeyFor(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return tokenPrefix + hex.EncodeToString(sum[:])
+}
+
 // StoreToken stores an active token in Redis
 func StoreToken(token string, userID uint) error {
 	client := database.GetRedisClient()
 	ctx := context.Background()
 
-	key := fmt.Sprintf("%s%s", tokenPrefix, token)
+	key := redisKeyFor(token)
 	err := client.Set(ctx, key, userID, tokenTTL).Err()
 	if err != nil {
 		return fmt.Errorf("error storing token in redis: %v", err)
@@ -35,7 +49,7 @@ func StoreTokenFor(token string, userID uint, ttl time.Duration) error {
 	if client == nil {
 		return fmt.Errorf("redis client not initialized")
 	}
-	key := fmt.Sprintf("%s%s", tokenPrefix, token)
+	key := redisKeyFor(token)
 	if err := client.Set(context.Background(), key, userID, ttl).Err(); err != nil {
 		return fmt.Errorf("error storing token in redis: %v", err)
 	}
@@ -50,7 +64,7 @@ func ShortenTokenLife(token string, maxRemaining time.Duration) error {
 		return fmt.Errorf("redis client not initialized")
 	}
 	ctx := context.Background()
-	key := fmt.Sprintf("%s%s", tokenPrefix, token)
+	key := redisKeyFor(token)
 	remaining, err := client.TTL(ctx, key).Result()
 	if err != nil {
 		return fmt.Errorf("error reading token life: %v", err)
@@ -61,6 +75,17 @@ func ShortenTokenLife(token string, maxRemaining time.Duration) error {
 	return nil
 }
 
+// RemainingLife returns how much longer token stays active in Redis. Exported
+// so callers that need to observe this (tests, diagnostics) never have to
+// know or reconstruct the actual key format themselves - see redisKeyFor.
+func RemainingLife(token string) (time.Duration, error) {
+	client := database.GetRedisClient()
+	if client == nil {
+		return 0, fmt.Errorf("redis client not initialized")
+	}
+	return client.TTL(context.Background(), redisKeyFor(token)).Result()
+}
+
 // VerifyToken checks if token is still active in Redis
 func VerifyToken(token string) (bool, error) {
 	client := database.GetRedisClient()
@@ -69,7 +94,7 @@ func VerifyToken(token string) (bool, error) {
 	}
 	ctx := context.Background()
 
-	key := fmt.Sprintf("%s%s", tokenPrefix, token)
+	key := redisKeyFor(token)
 	val, err := client.Get(ctx, key).Result()
 	if err != nil {
 		// Token not found or Redis error
@@ -83,7 +108,7 @@ func InvalidateToken(token string) error {
 	client := database.GetRedisClient()
 	ctx := context.Background()
 
-	key := fmt.Sprintf("%s%s", tokenPrefix, token)
+	key := redisKeyFor(token)
 	err := client.Del(ctx, key).Err()
 	if err != nil {
 		return fmt.Errorf("error invalidating token: %v", err)

@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -92,7 +91,7 @@ func TestSessionRenewal(t *testing.T) {
 	if active, _ := token.VerifyToken(old); !active {
 		t.Error("the old pass must keep working for the grace period")
 	}
-	ttl, _ := database.GetRedisClient().TTL(context.Background(), "active_token:"+old).Result()
+	ttl, _ := token.RemainingLife(old)
 	t.Logf("old pass now lives another %s", ttl.Round(time.Second))
 	if ttl > session.OldPassGrace+2*time.Second || ttl <= 0 {
 		t.Errorf("the old pass should live at most %s more, has %s", session.OldPassGrace, ttl)
