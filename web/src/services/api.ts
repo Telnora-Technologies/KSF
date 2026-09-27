@@ -727,6 +727,18 @@ export interface ApiUnitPerformanceData {
   summary: ApiUnitPerformanceSummary;
 }
 
+export interface ApiOrgComplianceSummary {
+  has_data: boolean;
+  operation_count: number;
+  roster_count: number;
+  present_count: number;
+  missed_count: number;
+  attendance_rate: number;
+  incident_count: number;
+  resolved_incident_count: number;
+  compliance_score: number;
+}
+
 export interface ApiParkingRecord {
   id: number;
   main_zone: 'TRAFFIC' | 'ACCESS';
@@ -1879,8 +1891,11 @@ export const performanceApi = {
   getMemberUnitPerformance: (unitId: number, memberId: number) => 
     apiClient.request<{ success: boolean; data: ApiMemberPerformanceData }>(`/performance/units/${unitId}/members/${memberId}`),
 
-  getAllUnitsPerformance: () => 
+  getAllUnitsPerformance: () =>
     apiClient.request<{ success: boolean; data: ApiUnitPerformanceData[] }>('/performance/all-units'),
+
+  getComplianceSummary: () =>
+    apiClient.request<{ success: boolean; data: ApiOrgComplianceSummary }>('/performance/compliance-summary'),
 };
 
 export const parkingApi = {

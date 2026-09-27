@@ -18,6 +18,7 @@ import GPSTracking from './GPSTracking';
 import UnitManagement from './UnitManagement'; // <-- 1. IMPORT THE NEW PAGE
 import WorkforceManagement from './WorkforceManagement';
 import Performance from './Performance';
+import DailySummary from './DailySummary';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import ChangePasswordModal from '../../components/modals/ChangePasswordModal';
@@ -75,6 +76,8 @@ const AdminLayout: React.FC = () => {
         return <WorkforceManagement />;
       case 'performance':
         return <Performance />;
+      case 'daily-summary':
+        return <DailySummary />;
       default:
         return <AdminDashboard />;
     }
