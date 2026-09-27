@@ -727,6 +727,44 @@ export interface ApiUnitPerformanceData {
   summary: ApiUnitPerformanceSummary;
 }
 
+export interface ApiOrganization {
+  id: number;
+  name: string;
+  code: string;
+  created_at: string;
+  updated_at: string;
+  creator_id: number;
+  issued_count?: number;
+}
+
+export interface ApiWorkforceIdSlot {
+  id: number;
+  organization_id: number;
+  department_id: number;
+  location_id: number;
+  sequence: number;
+  label: string;
+  status: 'AVAILABLE' | 'ACTIVE' | 'REVOKED';
+  available_at?: string | null;
+  current_holder_id?: number | null;
+  holder_name?: string;
+  created_at: string;
+}
+
+export interface ApiWorkforceIdAssignment {
+  id: number;
+  organization_id: number;
+  slot_id: number;
+  workforce_id: number;
+  user_id?: number;
+  person_name?: string;
+  assigned_at: string;
+  assigned_by: number;
+  revoked_at?: string | null;
+  revoked_by?: number | null;
+  revocation_reason?: string;
+}
+
 export interface ApiBulkImportRowResult {
   row: number;
   firstname: string;
@@ -1372,6 +1410,26 @@ class ApiClient {
     return this.request('/workforce');
   }
 
+  // --- ID Management --- (mirrors frontend/src/features/admin/screens/IdManagementScreen.tsx)
+  async getOrganizations(): Promise<{ success: boolean; data: ApiOrganization[] }> {
+    return this.request('/workforce/organization');
+  }
+
+  async getIdSlots(organizationId: number): Promise<{ success: boolean; data: ApiWorkforceIdSlot[] }> {
+    return this.request(`/workforce/id-slot?organization_id=${organizationId}`);
+  }
+
+  async getIdSlotHistory(slotId: number): Promise<{ success: boolean; data: ApiWorkforceIdAssignment[] }> {
+    return this.request(`/workforce/id-slot/${slotId}/history`);
+  }
+
+  async revokeWorkforceId(id: number, reason: string): Promise<{ success: boolean; data: ApiWorkforce }> {
+    return this.request(`/workforce/${id}/revoke`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+  }
+
   async createDepartment(departmentData: {
     name: string;
     expression: string;
@@ -1854,6 +1912,10 @@ export const workforceApi = {
   createRegion: (regionData: Parameters<ApiClient['createRegion']>[0]) =>
     apiClient.createRegion(regionData),
   getAllRegions: () => apiClient.getAllRegions(),
+  getOrganizations: () => apiClient.getOrganizations(),
+  getIdSlots: (organizationId: number) => apiClient.getIdSlots(organizationId),
+  getIdSlotHistory: (slotId: number) => apiClient.getIdSlotHistory(slotId),
+  revokeWorkforceId: (id: number, reason: string) => apiClient.revokeWorkforceId(id, reason),
 };
 
 export const incidentApi = {
