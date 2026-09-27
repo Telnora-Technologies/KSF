@@ -120,7 +120,7 @@ const FleetOverviewScreen = () => {
               accessibilityRole="button"
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
-              <Ionicons name="pulse-outline" size={24} color="#FFFFFF" />
+              <Ionicons name="pulse-outline" size={24} color={theme.colors.white} />
             </TouchableOpacity>
           ) : undefined
         }
@@ -199,6 +199,8 @@ const FleetOverviewScreen = () => {
                   params: { vehicleId: String(vehicle.id) },
                 })
               }
+              accessibilityLabel={`${route?.name || vehicle.make} vehicle, ${pressureLabel}, ${route ? `${route.name}, ${vehicle.capacity} seats` : `${vehicle.capacity} seats, not currently assigned`}`}
+              accessibilityRole="button"
             >
               <View style={styles.vehicleBullet}>
                 <Ionicons name="bus" size={16} color={theme.colors.info} />
@@ -219,10 +221,20 @@ const FleetOverviewScreen = () => {
       </View>
 
       <View style={styles.bottomActions}>
-        <TouchableOpacity style={styles.bottomButton} onPress={() => router.push('/(app)/chat')}>
+        <TouchableOpacity
+          style={styles.bottomButton}
+          onPress={() => router.push('/(app)/chat')}
+          accessibilityLabel="Message dispatcher"
+          accessibilityRole="button"
+        >
           <Text style={styles.bottomButtonText}>Message Dispatcher</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.bottomButton, styles.bottomButtonPrimary]} onPress={() => router.push('/(app)/broadcast')}>
+        <TouchableOpacity
+          style={[styles.bottomButton, styles.bottomButtonPrimary]}
+          onPress={() => router.push('/(app)/broadcast')}
+          accessibilityLabel="Broadcast instruction"
+          accessibilityRole="button"
+        >
           <Text style={styles.bottomButtonText}>Broadcast Instruction</Text>
         </TouchableOpacity>
       </View>

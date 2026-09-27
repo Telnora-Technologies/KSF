@@ -56,7 +56,7 @@ const StatChip = ({ label, value, color, theme: t }: { label: string; value: num
 // ─── Preview Table Row ────────────────────────────────────────────────────────
 const PreviewRow = ({ op, theme: t }: { op: Operation; theme: AppTheme }) => {
   const s = useMemo(() => createStyles(t), [t]);
-  const statusColor = op.status === 'Active' ? t.colors.success : t.colors.warning || '#F59E0B';
+  const statusColor = op.status === 'Active' ? t.colors.success : t.colors.warning;
   return (
     <View style={s.previewRow}>
       <Text style={s.previewId} numberOfLines={1}>OP-{op.id}</Text>
@@ -123,7 +123,13 @@ export default function ExportDataScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
           <Ionicons name="arrow-back" size={22} color={theme.colors.text} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
@@ -145,8 +151,9 @@ export default function ExportDataScreen() {
             <View style={styles.statsRow}>
               <StatChip label="Total" value={stats.total} color={theme.colors.primary} theme={theme} />
               <StatChip label="Active" value={stats.active} color={theme.colors.success} theme={theme} />
+              {/* '#8B5CF6' (violet) is a deliberate decorative accent with no matching theme token - used consistently for "Assigned" stats app-wide */}
               <StatChip label="Assigned" value={stats.assigned} color="#8B5CF6" theme={theme} />
-              <StatChip label="Summaries" value={stats.withSummary} color="#F59E0B" theme={theme} />
+              <StatChip label="Summaries" value={stats.withSummary} color={theme.colors.warning} theme={theme} />
             </View>
 
             {/* Filter selector */}
@@ -157,6 +164,8 @@ export default function ExportDataScreen() {
                 style={[styles.filterRow, activeFilter === f.id && styles.filterRowActive]}
                 onPress={() => setActiveFilter(f.id)}
                 activeOpacity={0.8}
+                accessibilityLabel={`Filter: ${f.label}${activeFilter === f.id ? ', selected' : ''}`}
+                accessibilityRole="button"
               >
                 <Ionicons
                   name={f.icon as any}
@@ -219,10 +228,12 @@ export default function ExportDataScreen() {
               onPress={handleShare}
               activeOpacity={0.85}
               disabled={exporting}
+              accessibilityLabel={exporting ? 'Exporting CSV' : `Share CSV, ${filtered.length} records`}
+              accessibilityRole="button"
             >
               {exporting
-                ? <ActivityIndicator size="small" color="#fff" />
-                : <Ionicons name="share-outline" size={18} color="#fff" />}
+                ? <ActivityIndicator size="small" color={theme.colors.white} />
+                : <Ionicons name="share-outline" size={18} color={theme.colors.white} />}
               <Text style={styles.footerBtnText}>
                 {exporting ? 'Exporting…' : `Share CSV · ${filtered.length}`}
               </Text>
@@ -324,5 +335,5 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   footerBtnSecondary: {
     borderWidth: 1.5, borderColor: theme.colors.primary, backgroundColor: `${theme.colors.primary}08`,
   },
-  footerBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  footerBtnText: { fontSize: 14, fontWeight: '700', color: theme.colors.white },
 });

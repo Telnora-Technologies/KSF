@@ -157,7 +157,7 @@ const AddOperationScreen = () => {
             accessibilityLabel="Activate operation"
             accessibilityRole="button"
           >
-              {isCreating ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="flash" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>ACTIVATE OPERATION</Text></>}
+              {isCreating ? <ActivityIndicator color={theme.colors.white} /> : <><Ionicons name="flash" size={20} color={theme.colors.white} /><Text style={styles.submitBtnText}>ACTIVATE OPERATION</Text></>}
           </TouchableOpacity>
       </View>
 
@@ -183,7 +183,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   input: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.colors.card, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 20, fontSize: 15 },
   inputIcon: { marginLeft: 10 },
   submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.colors.primary, padding: 18, borderRadius: 16 },
-  submitBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
+  submitBtnText: { color: theme.colors.white, fontWeight: '900', fontSize: 16, letterSpacing: 1 },
 });
 
 export default AddOperationScreen;

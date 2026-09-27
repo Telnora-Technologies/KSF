@@ -149,8 +149,10 @@ const ConductorDashboardScreen = () => {
                     style={styles.advanceBtn}
                     onPress={() => handleAdvanceStatus(assignment)}
                     disabled={isSubmitting}
+                    accessibilityLabel={`Mark ${assignment.vehicle?.make || ''} ${assignment.vehicle?.model || ''} as ${STATUS_LABELS[nextStatus]}`.replace(/\s+/g, ' ').trim()}
+                    accessibilityRole="button"
                   >
-                    <Ionicons name="arrow-forward-circle" size={20} color="#FFF" />
+                    <Ionicons name="arrow-forward-circle" size={20} color={theme.colors.white} />
                     <Text style={styles.advanceBtnText}>Mark as {STATUS_LABELS[nextStatus]}</Text>
                   </TouchableOpacity>
                 ) : (
@@ -183,6 +185,10 @@ const createStyles = (theme: any) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      // 'rgba(255,255,255,0.05)' is a deliberate translucent white highlight for
+      // dark mode only (not a solid color a token could represent); '#F3F4F6' in
+      // light mode is a soft neutral with no matching theme token - same pairing
+      // used app-wide (see StatusBadge.tsx, SurveillanceLogScreen.tsx).
       backgroundColor: theme.isDark ? 'rgba(255,255,255,0.05)' : '#F3F4F6',
       borderRadius: 12,
       padding: 12,
@@ -205,12 +211,12 @@ const createStyles = (theme: any) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: '#10B981',
+      backgroundColor: theme.colors.success,
       borderRadius: 12,
       paddingVertical: 14,
       gap: 8,
     },
-    advanceBtnText: { color: '#FFF', fontWeight: '700', fontSize: 15 },
+    advanceBtnText: { color: theme.colors.white, fontWeight: '700', fontSize: 15 },
     completeText: { textAlign: 'center', color: theme.colors.textSecondary, fontWeight: '600', paddingVertical: 8 },
     emptyText: { textAlign: 'center', color: theme.colors.textSecondary, padding: 20 },
   })

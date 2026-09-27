@@ -211,7 +211,7 @@ const DepartmentMembersScreen = () => {
             accessibilityRole="button"
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Ionicons name="trash-outline" size={18} color="#EF4444" />
+            <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
           </TouchableOpacity>
         </View>
       </TouchableOpacity>
@@ -321,8 +321,11 @@ const createStyles = (theme: any) => StyleSheet.create({
   progressTrack: { height: 5, borderRadius: 3, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 3 },
   pickerBox: { borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
+  // '#111827' is a deliberate fixed near-black CTA background paired with white
+  // text - no theme token maps to this exact fixed-contrast shade, matching the
+  // same convention used elsewhere (e.g. AddVipScreen, ReportIncidentScreen).
   pickerConfirmBtn: { flex: 1, backgroundColor: '#111827', padding: 12, borderRadius: 10, alignItems: 'center' },
-  pickerConfirmText: { color: '#FFFFFF', fontWeight: '700' },
+  pickerConfirmText: { color: theme.colors.white, fontWeight: '700' },
   list: { padding: 20, paddingBottom: 100 },
   itemCard: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 12, marginBottom: 10, borderWidth: 1 },
   itemMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },

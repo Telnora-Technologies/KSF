@@ -28,9 +28,14 @@ export const ActionGrid: React.FC<ActionGridProps> = ({ items }) => {
     <View style={styles.grid}>
       {items.map((item, index) => {
         const content = (
-          <TouchableOpacity style={styles.gridItem} onPress={item.onPress}>
+          <TouchableOpacity
+            style={styles.gridItem}
+            onPress={item.onPress}
+            accessibilityLabel={item.subtitle ? `${item.title}, ${item.subtitle}` : item.title}
+            accessibilityRole="button"
+          >
             <View style={[styles.iconContainer, { backgroundColor: item.iconColor }]}>
-              <Ionicons name={item.icon} size={24} color="#FFFFFF" />
+              <Ionicons name={item.icon} size={24} color={theme.colors.white} />
             </View>
             <View style={styles.textContainer}>
               <Text style={styles.title} numberOfLines={1}>{item.title}</Text>

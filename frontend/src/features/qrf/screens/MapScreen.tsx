@@ -38,9 +38,9 @@ const QRFMapScreen = () => {
             <AppHeader title="Tactical Map" subtitle="QRF Real-time Overlay" icon="navigate" showBackButton userAvatar={undefined} notificationCount={broadcastCount} />
 
             <View style={styles.statsRow}>
-                <StatCard count={incidents?.length || 0} label="Sector Alerts" color="#EF4444" />
-                <StatCard count="LIVE" label="Force Link" color="#10B981" />
-                <StatCard count="A" label="Response" color="#3B82F6" />
+                <StatCard count={incidents?.length || 0} label="Sector Alerts" color={theme.colors.error} />
+                <StatCard count="LIVE" label="Force Link" color={theme.colors.success} />
+                <StatCard count="A" label="Response" color={theme.colors.info} />
             </View>
 
             <View style={styles.mapCard}>
@@ -64,8 +64,13 @@ const QRFMapScreen = () => {
             </DashboardSection>
 
             <View style={{ padding: 20 }}>
-                <TouchableOpacity style={styles.actionBtn} onPress={() => router.push('/(app)/emergencyPush')}>
-                    <Ionicons name="warning" size={24} color="#FFFFFF" />
+                <TouchableOpacity
+                    style={styles.actionBtn}
+                    onPress={() => router.push('/(app)/emergencyPush')}
+                    accessibilityLabel="Request urgent backup"
+                    accessibilityRole="button"
+                >
+                    <Ionicons name="warning" size={24} color={theme.colors.white} />
                     <Text style={styles.actionText}>URGENT BACKUP REQUEST</Text>
                 </TouchableOpacity>
             </View>
@@ -83,7 +88,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   incTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
   incMeta: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 2 },
   actionBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: theme.colors.error, padding: 18, borderRadius: 16 },
-  actionText: { color: '#FFFFFF', fontWeight: '900', fontSize: 15, letterSpacing: 1 },
+  actionText: { color: theme.colors.white, fontWeight: '900', fontSize: 15, letterSpacing: 1 },
 });
 
 export default QRFMapScreen;

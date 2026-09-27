@@ -91,7 +91,7 @@ const GroupCard: React.FC<{ group: LeadershipGroup; styles: ReturnType<typeof cr
       <View style={styles.membersRow}>
         {group.members.map((m) => (
           <View key={m.user_id} style={[styles.memberChip, { borderColor: theme.colors.border }]}>
-            {m.is_lead && <Ionicons name="star" size={11} color="#F59E0B" style={{ marginRight: 4 }} />}
+            {m.is_lead && <Ionicons name="star" size={11} color={theme.colors.warning} style={{ marginRight: 4 }} />}
             <Text style={[styles.memberChipText, { color: theme.colors.text }]}>{m.name || `User #${m.user_id}`}</Text>
           </View>
         ))}
@@ -179,8 +179,10 @@ const MyLeadershipScreen = () => {
           <TouchableOpacity
             style={[styles.scheduleButton, { backgroundColor: theme.colors.primary }]}
             onPress={() => router.push('/(app)/createShift')}
+            accessibilityLabel="Schedule a Shift"
+            accessibilityRole="button"
           >
-            <Ionicons name="calendar" size={18} color="#FFFFFF" />
+            <Ionicons name="calendar" size={18} color={theme.colors.white} />
             <Text style={styles.scheduleButtonText}>Schedule a Shift</Text>
           </TouchableOpacity>
           {/* C2c: the Team Lead equivalent of a Unit Head's own incident
@@ -189,6 +191,8 @@ const MyLeadershipScreen = () => {
           <TouchableOpacity
             style={[styles.scheduleButton, { backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border, marginTop: 12 }]}
             onPress={() => router.push('/(app)/teamIncidents')}
+            accessibilityLabel="View Team Incidents"
+            accessibilityRole="button"
           >
             <Ionicons name="warning" size={18} color={theme.colors.text} />
             <Text style={[styles.scheduleButtonText, { color: theme.colors.text }]}>View Team Incidents</Text>
@@ -209,7 +213,7 @@ const createStyles = (theme: AppTheme) =>
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
       borderRadius: 12, paddingVertical: 14, marginTop: 16,
     },
-    scheduleButtonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
+    scheduleButtonText: { color: theme.colors.white, fontWeight: '700', fontSize: 15 },
     emptyState: { alignItems: 'center', marginTop: 60, paddingHorizontal: 32 },
     emptyText: { fontSize: 13, textAlign: 'center' },
     card: { borderWidth: 1, borderRadius: 16, padding: 16, marginTop: 16 },

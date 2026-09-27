@@ -146,8 +146,14 @@ const AddWorkforceScreen = () => {
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
-          <TouchableOpacity style={[styles.submitBtn, isLoading && { opacity: 0.6 }]} onPress={handleAddWorkforce} disabled={isLoading}>
-              {isLoading ? <ActivityIndicator color="#FFFFFF" /> : <><Ionicons name="person-add" size={20} color="#FFFFFF" /><Text style={styles.submitBtnText}>ADD PERSON & ISSUE ID</Text></>}
+          <TouchableOpacity
+            style={[styles.submitBtn, isLoading && { opacity: 0.6 }]}
+            onPress={handleAddWorkforce}
+            disabled={isLoading}
+            accessibilityLabel={isLoading ? 'Adding person and issuing ID' : 'Add Person & Issue ID'}
+            accessibilityRole="button"
+          >
+              {isLoading ? <ActivityIndicator color={theme.colors.white} /> : <><Ionicons name="person-add" size={20} color={theme.colors.white} /><Text style={styles.submitBtnText}>ADD PERSON & ISSUE ID</Text></>}
           </TouchableOpacity>
       </View>
     </ScreenContainer>
@@ -161,7 +167,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   picker: { color: theme.colors.text, backgroundColor: theme.colors.card },
   pickerItem: { color: theme.colors.text },
   submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.colors.primary, padding: 18, borderRadius: 16 },
-  submitBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 16, letterSpacing: 1 },
+  submitBtnText: { color: theme.colors.white, fontWeight: '900', fontSize: 16, letterSpacing: 1 },
 });
 
 

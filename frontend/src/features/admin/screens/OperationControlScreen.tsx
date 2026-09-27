@@ -197,6 +197,7 @@ export default function OperationControlScreen() {
           </View>
           <View style={styles.qDivider} />
           <View style={styles.qStat}>
+            {/* '#8B5CF6' (violet) is a deliberate decorative accent with no matching theme token - used consistently for "Summarised" stats app-wide */}
             <Text style={[styles.qStatNum, { color: '#8B5CF6' }]}>
               {operations.filter(o => o.event_summary).length}
             </Text>
@@ -226,7 +227,7 @@ export default function OperationControlScreen() {
           accessibilityLabel="Create new operation"
           accessibilityRole="button"
         >
-          <Ionicons name="add-circle" size={16} color="#fff" />
+          <Ionicons name="add-circle" size={16} color={theme.colors.white} />
           <Text style={styles.toolBtnText}>New Op</Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -259,7 +260,7 @@ export default function OperationControlScreen() {
             accessibilityLabel="Create first operation"
             accessibilityRole="button"
           >
-            <Ionicons name="add" size={16} color="#fff" />
+            <Ionicons name="add" size={16} color={theme.colors.white} />
             <Text style={styles.createBtnText}>Create First Operation</Text>
           </TouchableOpacity>
         </View>
@@ -327,7 +328,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     backgroundColor: `${theme.colors.primary}15`,
     borderWidth: 1, borderColor: `${theme.colors.primary}40`,
   },
-  toolBtnText: { fontSize: 13, fontWeight: '700', color: '#fff' },
+  toolBtnText: { fontSize: 13, fontWeight: '700', color: theme.colors.white },
 
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: 16, paddingBottom: 32 },
@@ -344,7 +345,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     backgroundColor: theme.colors.primary, borderRadius: 12,
     paddingHorizontal: 20, paddingVertical: 12,
   },
-  createBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  createBtnText: { fontSize: 14, fontWeight: '700', color: theme.colors.white },
 
   // Control Card
   controlCard: {

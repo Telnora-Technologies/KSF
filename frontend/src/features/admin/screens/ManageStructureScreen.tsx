@@ -179,7 +179,7 @@ const ManageStructureScreen = () => {
                 {['Organizations', 'Locations', 'Departments', 'Members'].map(tab => (
                     <TouchableOpacity
                         key={tab}
-                        style={[styles.tab, activeTab === tab && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }, { backgroundColor: activeTab === tab ? theme.colors.primary : theme.colors.card }]}
+                        style={[styles.tab, { borderColor: theme.colors.border }, activeTab === tab && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }, { backgroundColor: activeTab === tab ? theme.colors.primary : theme.colors.card }]}
                         onPress={() => { setActiveTab(tab); setSearchText(''); }}
                         accessibilityLabel={`${tab} tab`}
                         accessibilityRole="button"
@@ -188,7 +188,7 @@ const ManageStructureScreen = () => {
                             own pill on a narrow phone - numberOfLines + shrink-to-fit
                             keeps the whole word inside it instead of clipping. */}
                         <Text
-                            style={[styles.tabText, activeTab === tab && { color: '#FFFFFF' }, { color: activeTab === tab ? '#FFFFFF' : theme.colors.textSecondary }]}
+                            style={[styles.tabText, activeTab === tab && { color: theme.colors.white }, { color: activeTab === tab ? theme.colors.white : theme.colors.textSecondary }]}
                             numberOfLines={1}
                             adjustsFontSizeToFit
                             minimumFontScale={0.75}
@@ -208,7 +208,7 @@ const ManageStructureScreen = () => {
                         <Text style={[styles.addTitle, { color: theme.colors.text }]}>Register New {activeTab.slice(0, -1)}</Text>
                         <Text style={[styles.addSubtitle, { color: theme.colors.textSecondary }]}>Expand the force structure</Text>
                     </View>
-                    <View style={[styles.addIcon, { backgroundColor: theme.colors.primary }]}><Ionicons name="add" size={24} color="#FFFFFF" /></View>
+                    <View style={[styles.addIcon, { backgroundColor: theme.colors.primary }]}><Ionicons name="add" size={24} color={theme.colors.white} /></View>
                 </TouchableOpacity>
             </View>
 
@@ -291,7 +291,7 @@ const ManageStructureScreen = () => {
                                         accessibilityRole="button"
                                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                     >
-                                        <Ionicons name="trash-outline" size={20} color="#EF4444" />
+                                        <Ionicons name="trash-outline" size={20} color={theme.colors.error} />
                                     </TouchableOpacity>
                                 )}
                                 <StatusBadge label={activeTab === 'Members' ? (item.is_active ? 'ACTIVE' : 'IDLE') : 'OPERATIONAL'} type="info" />
@@ -337,7 +337,7 @@ const ManageStructureScreen = () => {
 
 const styles = StyleSheet.create({
     tabBar: { flexDirection: 'row', padding: 20, gap: 8, marginTop: -30 },
-    tab: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: '#E5E7EB' },
+    tab: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center', borderWidth: 1 },
     tabActive: {},
     tabText: { fontSize: 13, fontWeight: '700' },
     tabTextActive: {},
