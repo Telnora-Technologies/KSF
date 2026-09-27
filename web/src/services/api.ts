@@ -727,6 +727,34 @@ export interface ApiUnitPerformanceData {
   summary: ApiUnitPerformanceSummary;
 }
 
+export interface ApiBulkImportRowResult {
+  row: number;
+  firstname: string;
+  lastname: string;
+  success: boolean;
+  error?: string;
+  warning?: string;
+  user_id?: number;
+  user_name?: string;
+  temp_password?: string;
+}
+
+// A CSV upload of new user accounts runs in the background on the server -
+// the upload call just returns this job immediately, and the caller polls
+// it until status leaves "processing". Mirrors frontend's own BulkImportJob
+// (frontend/src/state/features/apiSlice.ts).
+export interface ApiBulkImportJob {
+  id: number;
+  job_type: string;
+  status: 'processing' | 'completed' | 'failed';
+  total: number;
+  processed: number;
+  success_count: number;
+  failed_count: number;
+  error?: string;
+  results?: ApiBulkImportRowResult[];
+}
+
 export interface ApiOrgComplianceSummary {
   has_data: boolean;
   operation_count: number;
@@ -1011,6 +1039,24 @@ class ApiClient {
   
   async getAuditLogs(userId: number): Promise<{ success: boolean; data: ApiAuditLog[] }> {
     return this.request(`/admin/audit-logs/${userId}`);
+  }
+
+  // --- Admin - Bulk user import ---
+  // Same real endpoint the phone app's BulkOperationsScreen uses
+  // (frontend/src/state/features/apiSlice.ts's uploadUsersCsv/
+  // getBulkUserImportJob) - a real account, with a generated password, gets
+  // created per row.
+  async uploadUsersCsv(file: File): Promise<{ success: boolean; data: ApiBulkImportJob }> {
+    const formData = new FormData();
+    formData.append('csvFile', file);
+    return this.request('/admin/register/bulk', {
+      method: 'POST',
+      body: formData,
+    });
+  }
+
+  async getBulkImportJob(jobId: number): Promise<{ success: boolean; data: ApiBulkImportJob }> {
+    return this.request(`/admin/register/bulk/${jobId}`);
   }
 
   // --- Admin - Training ---
@@ -1721,6 +1767,8 @@ export const adminApi = {
     apiClient.getAllSpecialUsers(params),
   uploadCsvForUsers: (file: File) => apiClient.uploadCsvForUsers(file),
   getAuditLogs: (userId: number) => apiClient.getAuditLogs(userId),
+  uploadUsersCsv: (file: File) => apiClient.uploadUsersCsv(file),
+  getBulkImportJob: (jobId: number) => apiClient.getBulkImportJob(jobId),
   createTrainingMaterial: (materialData: Parameters<ApiClient['createTrainingMaterial']>[0]) => 
     apiClient.createTrainingMaterial(materialData),
   getAdminTrainingMaterials: () => apiClient.getAdminTrainingMaterials(),

@@ -18,7 +18,8 @@ import {
   BarChart3,
   FileBarChart,
   ClipboardList,
-  ShieldCheck
+  ShieldCheck,
+  Upload
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button'; // This path is correct for this file
@@ -45,6 +46,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'daily-summary', title: 'Daily Summary', icon: ClipboardList },
     { id: 'verify-personnel', title: 'Verify Personnel', icon: ShieldCheck },
     { id: 'emergency-push', title: 'Emergency Push', icon: AlertTriangle },
+    { id: 'bulk-import', title: 'Bulk Import', icon: Upload },
     // { id: 'facial-recognition', title: 'Facial Recognition', icon: User },
     { id: 'gps-tracking', title: 'GPS Tracking', icon: MapPin },
     { id: 'communication', title: 'Communication', icon: MessageSquare },

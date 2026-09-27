@@ -21,6 +21,7 @@ import Performance from './Performance';
 import DailySummary from './DailySummary';
 import VerifyPersonnel from './VerifyPersonnel';
 import EmergencyPush from './EmergencyPush';
+import BulkImport from './BulkImport';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import ChangePasswordModal from '../../components/modals/ChangePasswordModal';
@@ -84,6 +85,8 @@ const AdminLayout: React.FC = () => {
         return <VerifyPersonnel />;
       case 'emergency-push':
         return <EmergencyPush />;
+      case 'bulk-import':
+        return <BulkImport />;
       default:
         return <AdminDashboard />;
     }
