@@ -11,11 +11,12 @@ import {
   View,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useSelector } from 'react-redux'
 
 import {
   useEscalateTransportAlertMutation,
+  useGetTransportAlertQuery,
   useGetTransportAlertsQuery,
   useGetTransportProgramsQuery,
   useMarkTransportAlertInProgressMutation,
@@ -51,6 +52,7 @@ const AlertsTasksScreen = () => {
   const theme = useAppTheme()
   const styles = createStyles(theme)
   const { selectedRole, user } = useSelector((state: RootState) => state.auth)
+  const { id: focusedIdParam } = useLocalSearchParams<{ id?: string }>()
   const [activeTab, setActiveTab] = useState<AlertTab>('pending')
   const [leadFilter, setLeadFilter] = useState<LeadFilter>('critical')
   const [refreshing, setRefreshing] = useState(false)
@@ -69,6 +71,15 @@ const AlertsTasksScreen = () => {
     { programId, isResolved: activeTab === 'resolved' },
     { skip: !activeProgram }
   )
+
+  // B13b: an escalation notification always points at a specific alert, and
+  // only ever goes to a Transport Lead (see notifyTransportLeads) - but that
+  // alert might belong to a different program than whichever one happens to
+  // be "active" right now, so it wouldn't show up in the list query above.
+  // Fetched independently, by id, so the notification always lands on the
+  // real alert regardless of program/tab filtering.
+  const focusedAlertId = focusedIdParam ? Number(focusedIdParam) : undefined
+  const { data: focusedAlert } = useGetTransportAlertQuery(focusedAlertId as number, { skip: !focusedAlertId })
 
   const [markInProgress] = useMarkTransportAlertInProgressMutation()
   const [escalateAlert] = useEscalateTransportAlertMutation()
@@ -150,6 +161,41 @@ const AlertsTasksScreen = () => {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         keyboardShouldPersistTaps="handled"
       >
+        {focusedAlert && (
+          <View style={[styles.criticalCard, { marginBottom: 4 }]}>
+            <View style={styles.criticalTop}>
+              <StatusBadge label="ESCALATED TO YOU" type="error" />
+              <Text style={styles.criticalRoute}>
+                {focusedAlert.title} {focusedAlert.route_id ? formatRouteCode(focusedAlert.route_id) : ''}
+              </Text>
+            </View>
+            <Text style={styles.alertDescription}>{focusedAlert.description}</Text>
+            <Text style={styles.alertMeta}>Updated {formatTimeAgo(focusedAlert.updated_at || focusedAlert.created_at)}</Text>
+            {!focusedAlert.is_resolved && (
+              <View style={styles.actionRow}>
+                {focusedAlert.status !== 'in_progress' && (
+                  <TouchableOpacity
+                    style={[styles.actionButton, styles.progressButton]}
+                    onPress={() => handleMarkInProgress(focusedAlert.id)}
+                    accessibilityLabel={`Mark ${focusedAlert.title} in progress`}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.actionButtonText}>In Progress</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  style={[styles.actionButton, styles.progressButton]}
+                  onPress={() => setResolvingAlertId(focusedAlert.id)}
+                  accessibilityLabel={`Resolve ${focusedAlert.title}`}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.actionButtonText}>Resolve</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        )}
+
         <View style={styles.leadTabs}>
           {(['critical', 'warning', 'all'] as LeadFilter[]).map((filter) => (
             <TouchableOpacity
@@ -225,6 +271,44 @@ const AlertsTasksScreen = () => {
             <Text style={styles.bottomActionText}>Escalate</Text>
           </TouchableOpacity>
         </View>
+
+        <Modal visible={resolvingAlertId !== null} transparent animationType="fade" onRequestClose={() => setResolvingAlertId(null)}>
+          <View style={styles.resolveModalOverlay}>
+            <View style={styles.resolveModalCard}>
+              <Text style={styles.resolveModalTitle}>Resolve Alert</Text>
+              <TextInput
+                style={styles.resolveModalInput}
+                placeholder="Resolution note (required)..."
+                placeholderTextColor={theme.colors.textSecondary}
+                value={resolveNote}
+                onChangeText={setResolveNote}
+                multiline
+              />
+              <View style={styles.resolveModalActions}>
+                <TouchableOpacity
+                  style={styles.resolveModalCancel}
+                  onPress={() => {
+                    setResolvingAlertId(null)
+                    setResolveNote('')
+                  }}
+                  accessibilityLabel="Cancel resolving alert"
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.resolveModalCancelText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.resolveModalConfirm, !resolveNote.trim() && { opacity: 0.5 }]}
+                  disabled={!resolveNote.trim()}
+                  onPress={handleResolve}
+                  accessibilityLabel="Confirm resolve alert"
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.resolveModalConfirmText}>Resolve</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
       </ScrollView>
       </ScreenContainer>
     )

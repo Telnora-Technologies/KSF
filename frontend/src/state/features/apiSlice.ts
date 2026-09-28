@@ -2840,6 +2840,16 @@ export const apiSlice = createApi({
 
 
     // Alerts
+    // B13b: a single alert by id, for a transport_alert notification's deep
+    // link - the alert list below is scoped to one program at a time, but a
+    // notification can point at an alert outside whichever program happens
+    // to be "active" right now.
+    getTransportAlert: builder.query<TransportAlert, number>({
+      query: (alertId) => `transport/alerts/${alertId}`,
+      transformResponse: (response: { data: TransportAlert }) => response.data,
+      providesTags: (result, error, id) => [{ type: 'TransportAlert', id }],
+    }),
+
     getTransportAlerts: builder.query<TransportAlert[], { programId: number; isResolved?: boolean; severity?: string; page?: number; limit?: number }>({
       query: ({ programId, ...params }) => ({
         url: `transport/alerts/program/${programId}`,
@@ -3265,6 +3275,7 @@ export const {
   useAssignConductorMutation,
   useSubmitConductorReportMutation,
   useGetMyConductorAssignmentsQuery,
+  useGetTransportAlertQuery,
   useGetTransportAlertsQuery,
   useCreateTransportAlertMutation,
   useResolveTransportAlertMutation,

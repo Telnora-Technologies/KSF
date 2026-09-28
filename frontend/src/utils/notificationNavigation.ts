@@ -32,14 +32,17 @@ import { canAccessScreen } from './rolePermissions';
  * carries; owner approved giving Gideon read-only access to this
  * Admin/M&E screen for this purpose, 2026-09-28), and a shift notification
  * (shiftDetail, via ?id= - the shift's own id; reachable by any role since
- * the screen only ever shows the caller's own shift), and Gideon's own copy
+ * the screen only ever shows the caller's own shift), Gideon's own copy
  * of a "roster changed" notification (operationRoster, via ?opId= - same
- * screen and reasoning as 'operation' above). Every other type still opens
- * the general screen - a real per-item detail screen genuinely doesn't
- * exist for them yet: transport alerts, handovers, and the affected
- * person's own copy of a roster-change notification (no roster-viewing
- * screen exists for an ordinary person at all yet - a real, undecided
- * feature, not guessed at here).
+ * screen and reasoning as 'operation' above), and a transport alert
+ * escalation (transportAlertsTasks, via ?id= - always a real alert id,
+ * always to a Transport Lead). The Transport shift/handover feature was
+ * removed entirely (owner decision, 2026-09-28: Transport doesn't use
+ * shifts in real life), so that notification type has nowhere to go
+ * anymore. The affected person's own copy of a roster-change notification
+ * still has nowhere to go either - no roster-viewing screen exists for an
+ * ordinary person at all yet, a real, undecided feature, not guessed at
+ * here.
  */
 export const getNotificationRoute = (referenceType: string | undefined, role: UserRole | undefined | null, referenceId?: number): string => {
   if (!role) return '/(app)/dashboard';
@@ -74,6 +77,15 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
       }
       return canAccessScreen(role, 'bulkOperations') ? '/(app)/bulkOperations' : '/(app)/dashboard';
     case 'transport_alert':
+      // An escalation notification always carries the real alert's own id
+      // and only ever goes to a Transport Lead (see notifyTransportLeads,
+      // pkg/transport/usecase) - deep-links straight to it now instead of
+      // the general Alerts & Tasks screen; that screen fetches the one
+      // alert independently by id, since it might not belong to whichever
+      // program happens to be "active" right now.
+      if (referenceId && canAccessScreen(role, 'transportAlertsTasks')) {
+        return `/(app)/transportAlertsTasks?id=${referenceId}`;
+      }
       return canAccessScreen(role, 'transportAlertsTasks') ? '/(app)/transportAlertsTasks' : '/(app)/dashboard';
     case 'shift_handover':
       // The Transport shift/handover feature was removed entirely (owner
