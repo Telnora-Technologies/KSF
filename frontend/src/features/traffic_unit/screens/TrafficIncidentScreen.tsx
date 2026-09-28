@@ -15,6 +15,7 @@ import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
 import { useGetBroadcastsQuery, useReportIncidentMutation, useUploadIncidentMediaMutation } from '../../../state/features/apiSlice';
 import { reportAlreadyExplained } from '../../../utils/operationChoice';
+import { saveFailureText } from '../../../utils/reportFlow';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
@@ -144,7 +145,11 @@ const TrafficIncidentScreen = () => {
             Alert.alert('Success', 'Report filed');
             setMediaFiles([]);
             router.back();
-        } catch (error) { if (!reportAlreadyExplained(error)) Alert.alert('Error', 'Failed to submit'); }
+        } catch (error: any) {
+            if (reportAlreadyExplained(error)) return;
+            const { title, message } = saveFailureText(error);
+            Alert.alert(title, error?.data?.message || message);
+        }
     };
 
   return (

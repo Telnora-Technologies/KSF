@@ -15,7 +15,7 @@ import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
 import { useGetBroadcastsQuery, useReportIncidentMutation, useCreateBroadcastMutation, useReportCrowdControlIncidentMutation, useUploadCrowdControlMediaMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
 import { reportAlreadyExplained } from '../../../utils/operationChoice';
-import { alertFailureText, createReportFlow, reportSuccessText, type FlowOutcome, type PendingAlert } from '../../../utils/reportFlow';
+import { alertFailureText, createReportFlow, reportSuccessText, saveFailureText, type FlowOutcome, type PendingAlert } from '../../../utils/reportFlow';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system';
@@ -182,7 +182,22 @@ const ReportIncidentScreen = () => {
                 return targets.length > 0 ? [pendingAlert] : [];
             });
             showOutcome(outcome);
-        } catch (err) { if (!reportAlreadyExplained(err)) Alert.alert('Error', 'Submission failed'); }
+        } catch (err: any) {
+            if (reportAlreadyExplained(err)) return;
+            if (flow.isSaved()) {
+                // The report itself was already saved; whatever threw happened
+                // sending the alert, past what runPending's own
+                // Promise.allSettled could catch. Never call a saved report
+                // "failed" - that is what pushes someone into refiling it.
+                Alert.alert(
+                    'Report saved, alert status unknown',
+                    'Your report was saved, but something went wrong sending the alert. Check Incident History to confirm, or resend the alert from there.'
+                );
+                return;
+            }
+            const { title, message } = saveFailureText(err);
+            Alert.alert(title, message);
+        }
     };
 
     const NotifyCheckbox = ({ label, value, onToggle, color }: { label: string; value: boolean; onToggle: () => void; color: string }) => (

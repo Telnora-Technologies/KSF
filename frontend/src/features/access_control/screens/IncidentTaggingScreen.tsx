@@ -28,7 +28,7 @@ import {
   useUploadIncidentMediaMutation,
 } from '../../../state/features/apiSlice'
 import { reportAlreadyExplained } from '../../../utils/operationChoice'
-import { alertFailureText, createReportFlow, reportSuccessText, type FlowOutcome, type PendingAlert } from '../../../utils/reportFlow'
+import { alertFailureText, createReportFlow, reportSuccessText, saveFailureText, type FlowOutcome, type PendingAlert } from '../../../utils/reportFlow'
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
@@ -584,8 +584,14 @@ const IncidentTaggingScreen = () => {
         return alerts
       })
 
-      // The report is saved, so the draft is finished either way.
-      await AsyncStorage.removeItem(DRAFT_STORAGE_KEY)
+      // The report is saved, so the draft is finished either way. A storage
+      // hiccup clearing it is never the report's problem - do not let it
+      // throw into the catch below and get reported as a failed submission.
+      try {
+        await AsyncStorage.removeItem(DRAFT_STORAGE_KEY)
+      } catch {
+        // ignore - the draft is stale either way once the report is saved
+      }
 
       if (outcome.failed.length > 0) {
         showAlertFailure(outcome)
@@ -593,13 +599,19 @@ const IncidentTaggingScreen = () => {
       }
       Alert.alert('Success', reportSuccessText(outcome.sent), [{ text: 'OK', onPress: () => router.back() }])
     } catch (error: any) {
-      if (!reportAlreadyExplained(error)) {
+      if (reportAlreadyExplained(error)) return
+      if (flow.isSaved()) {
+        // The report itself was already saved; whatever threw happened
+        // sending the alerts, past what runPending's own Promise.allSettled
+        // could catch. Never call a saved report "failed".
         Alert.alert(
-          'Error',
-          error.data?.message ||
-            'Failed to submit incident report. Please try again.'
+          'Report saved, alert status unknown',
+          'Your report was saved, but something went wrong sending the alert. Check Incident History to confirm, or resend the alert from there.'
         )
+        return
       }
+      const { title, message } = saveFailureText(error)
+      Alert.alert(title, error.data?.message || message)
     }
   }
 

@@ -28,6 +28,7 @@ import {
     useUploadCrowdControlMediaMutation,
 } from '../../../state/features/apiSlice';
 import { reportAlreadyExplained } from '../../../utils/operationChoice';
+import { saveFailureText } from '../../../utils/reportFlow';
 import { useAppTheme, AppTheme } from '../../../theme/useAppTheme';
 
 
@@ -457,7 +458,14 @@ const IncidentLoggingScreen = () => {
             setPriority('Medium');
             refetch();
         } catch (err: any) {
-            if (!reportAlreadyExplained(err)) Alert.alert('Error', err?.data?.message || 'Failed to log incident');
+            if (reportAlreadyExplained(err)) return;
+            // A definite server refusal (err?.data?.message) means it was
+            // never logged - safe to say so. A response that never arrived
+            // (saveFailureText's ambiguous case) may have saved anyway -
+            // never call that one a flat "failed", or a resubmit risks a
+            // duplicate.
+            const { title, message } = saveFailureText(err);
+            Alert.alert(title, err?.data?.message || message);
         }
     };
 
