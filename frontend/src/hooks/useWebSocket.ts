@@ -146,8 +146,11 @@ export function useWebSocket({
       };
 
       ws.onerror = (error) => {
+        // Not user-facing: onclose fires right after this for every error
+        // (per the WebSocket spec) and already retries silently, so alerting
+        // here as well meant a single flaky moment could pop up to 5 blocking
+        // dialogs in a row while the app was quietly reconnecting on its own.
         console.error('WebSocket error:', error);
-        Alert.alert('Connection Error', 'Failed to connect to chat server');
       };
 
       ws.onclose = () => {
@@ -166,6 +169,10 @@ export function useWebSocket({
           setTimeout(() => {
             connect();
           }, delay);
+        } else {
+          // Only tell the person once every retry has genuinely failed, not
+          // on each individual attempt.
+          Alert.alert('Connection Error', 'Failed to connect to chat server');
         }
       };
 
