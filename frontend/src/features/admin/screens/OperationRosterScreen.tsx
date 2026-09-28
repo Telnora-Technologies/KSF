@@ -106,6 +106,11 @@ export default function OperationRosterScreen() {
   const [selRole, setSelRole] = useState<string | null>(null);
   const [selUser, setSelUser] = useState<User | null>(null);
   const [search, setSearch] = useState('');
+  // Safety net, not a fix for a confirmed bug: true only once Android has
+  // actually finished presenting the popup (Modal's own onShow, not a
+  // guessed delay), so a tap that lands before it's fully up - e.g. a very
+  // fast reopen right after the previous add - can't be read as a pick.
+  const [modalReady, setModalReady] = useState(false);
 
   const roster = assignments as RosterEntry[];
 
@@ -127,6 +132,7 @@ export default function OperationRosterScreen() {
     setSelUser(null);
     setStep(1);
     setSearch('');
+    setModalReady(false);
   };
 
   const handleConfirmAdd = async () => {
@@ -300,7 +306,12 @@ export default function OperationRosterScreen() {
         </TouchableOpacity>
       )}
 
-      <Modal visible={showAddModal} animationType="slide" onRequestClose={() => setShowAddModal(false)}>
+      <Modal
+        visible={showAddModal}
+        animationType="slide"
+        onRequestClose={() => setShowAddModal(false)}
+        onShow={() => setModalReady(true)}
+      >
         <SafeAreaView style={styles.modalSafe}>
           <View style={styles.modalHeader}>
             <TouchableOpacity
@@ -322,6 +333,7 @@ export default function OperationRosterScreen() {
                   key={tag}
                   style={[styles.roleRow, selRole === tag && styles.roleRowSelected]}
                   onPress={() => { setSelRole(tag); setStep(2); }}
+                  disabled={!modalReady}
                   accessibilityLabel={roleLabel(tag)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: selRole === tag }}
