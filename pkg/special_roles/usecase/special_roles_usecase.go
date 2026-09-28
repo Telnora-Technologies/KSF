@@ -59,7 +59,13 @@ func auditRoster(actor userModel.Users, a model.SpecialRoleAssignment, action, d
 // (B10). A missing Operation name (a deleted row's own audit copy) is shown
 // as "the operation" rather than failing the whole notice.
 func notifyRosterChange(a model.SpecialRoleAssignment, title, body string) {
-	refId := a.ID
+	// B13b: this used to carry the roster row's own id (a.ID), not the
+	// operation's - the only real deep-link a "roster changed" notification
+	// could ever lead to (operationRoster) needs an operation id, so the
+	// wrong number was being sent even before a frontend link existed to
+	// misdirect. A plain field on the row itself, always populated
+	// regardless of whether Operation was preloaded.
+	refId := a.OperationID
 	if _, err := notificationsUsecase.CreateNotification(a.UserID, notificationsModel.NotifOperationalUpdate, title, body, "special_role_assignment", &refId); err != nil {
 		log.Printf("roster change on assignment %d: could not notify user %d: %v", a.ID, a.UserID, err)
 	}
@@ -74,7 +80,10 @@ func notifyGideonOfRosterChange(a model.SpecialRoleAssignment, title, body strin
 	if a.Operation == nil || a.Operation.GideonId == 0 {
 		return
 	}
-	refId := a.ID
+	// B13b: same fix as notifyRosterChange above - the operation's id, not
+	// the roster row's. This is the copy that actually deep-links today
+	// (a Gideon has real read-only access to operationRoster).
+	refId := a.OperationID
 	if _, err := notificationsUsecase.CreateNotification(a.Operation.GideonId, notificationsModel.NotifOperationalUpdate, title, body, "special_role_assignment", &refId); err != nil {
 		log.Printf("roster change on assignment %d: could not notify gideon %d: %v", a.ID, a.Operation.GideonId, err)
 	}

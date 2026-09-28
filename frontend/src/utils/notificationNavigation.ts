@@ -32,12 +32,14 @@ import { canAccessScreen } from './rolePermissions';
  * carries; owner approved giving Gideon read-only access to this
  * Admin/M&E screen for this purpose, 2026-09-28), and a shift notification
  * (shiftDetail, via ?id= - the shift's own id; reachable by any role since
- * the screen only ever shows the caller's own shift). Every other type
- * still opens the general screen - a real per-item detail screen genuinely
- * doesn't exist for them yet (transport alerts, handovers, and roster
- * changes - the latter also currently carries the roster row's own id, not
- * the operation's, so it couldn't deep-link here even if it had somewhere
- * to go).
+ * the screen only ever shows the caller's own shift), and Gideon's own copy
+ * of a "roster changed" notification (operationRoster, via ?opId= - same
+ * screen and reasoning as 'operation' above). Every other type still opens
+ * the general screen - a real per-item detail screen genuinely doesn't
+ * exist for them yet: transport alerts, handovers, and the affected
+ * person's own copy of a roster-change notification (no roster-viewing
+ * screen exists for an ordinary person at all yet - a real, undecided
+ * feature, not guessed at here).
  */
 export const getNotificationRoute = (referenceType: string | undefined, role: UserRole | undefined | null, referenceId?: number): string => {
   if (!role) return '/(app)/dashboard';
@@ -84,10 +86,18 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
       }
       return '/(app)/dashboard';
     case 'special_role_assignment':
-      // The roster screen needs the operation's id, which this notification
-      // doesn't carry (only the roster row's own id) — and the person it's
-      // about (the one who was added/removed/made lead) is almost never
-      // Admin or M&E, the only roles allowed on that screen anyway.
+      // Fires two ways: the affected person's own copy ("you were added/
+      // removed/made lead"), and the operation's Gideon's copy ("your
+      // roster changed") - both used to carry the roster row's own id, not
+      // the operation's, a real bug (fixed server-side, 2026-09-28). Only
+      // Gideon's copy has anywhere real to go today: operationRoster, the
+      // same read-only access just given them for 'operation' above. The
+      // affected person themselves still has no roster-viewing screen at
+      // all - deliberately not guessed at here; falls back to the dashboard
+      // until that's a real, decided feature.
+      if (referenceId && canAccessScreen(role, 'operationRoster')) {
+        return `/(app)/operationRoster?opId=${referenceId}`;
+      }
       return '/(app)/dashboard';
     default:
       return '/(app)/dashboard';
