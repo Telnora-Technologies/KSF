@@ -103,6 +103,23 @@ func VerifyToken(token string) (bool, error) {
 	return val != "", nil
 }
 
+// VerifyTokenForUser reports whether token is active in Redis AND belongs to
+// userID - stricter than VerifyToken, for a caller that's about to start
+// trusting a token it didn't itself just decode from an Authorization header
+// (the chat WebSocket's reauth handshake), so it can't be handed someone
+// else's still-active token and start checking that instead of its own.
+func VerifyTokenForUser(tok string, userID uint) bool {
+	client := database.GetRedisClient()
+	if client == nil {
+		return false
+	}
+	val, err := client.Get(context.Background(), redisKeyFor(tok)).Result()
+	if err != nil {
+		return false
+	}
+	return val == fmt.Sprint(userID)
+}
+
 // InvalidateToken removes a token from Redis (logout)
 func InvalidateToken(token string) error {
 	client := database.GetRedisClient()

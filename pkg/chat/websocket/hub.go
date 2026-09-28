@@ -54,9 +54,26 @@ type Client struct {
 	user           *userModel.Users
 	conversationID uint
 	token          string
+	tokenMu        sync.Mutex
 	done           chan struct{}
 	sendMu         sync.Mutex
 	sendClosed     bool
+}
+
+// setToken and getToken guard c.token: ReadMessage's "reauth" case (see
+// below) writes it from the read goroutine while WriteMessage's keep-alive
+// ticker reads it from the write goroutine, on the same schedule the
+// send-channel race that sendMu already guards used to hit.
+func (c *Client) setToken(t string) {
+	c.tokenMu.Lock()
+	c.token = t
+	c.tokenMu.Unlock()
+}
+
+func (c *Client) getToken() string {
+	c.tokenMu.Lock()
+	defer c.tokenMu.Unlock()
+	return c.token
 }
 
 // trySend attempts a non-blocking send on c.send. sent is true only if the
@@ -261,7 +278,7 @@ func NewClient(hub *Hub, conn *websocket.Conn, user *userModel.Users, conversati
 // only ever authenticated once, at handshake time.
 func NewClientWithToken(hub *Hub, conn *websocket.Conn, user *userModel.Users, conversationID uint, authToken string) *Client {
 	c := NewClient(hub, conn, user, conversationID)
-	c.token = authToken
+	c.setToken(authToken)
 	return c
 }
 
@@ -269,7 +286,7 @@ func NewClientWithToken(hub *Hub, conn *websocket.Conn, user *userModel.Users, c
 // from WriteMessage's ticker case so it can be proven directly against a real
 // Redis instance without waiting on the 54-second ticker.
 func (c *Client) tokenStillActive() bool {
-	active, err := token.VerifyToken(c.token)
+	active, err := token.VerifyToken(c.getToken())
 	return err == nil && active
 }
 
@@ -373,13 +390,10 @@ func (c *Client) ReadMessage() {
 		// Update read deadline on each message
 		c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
 
-		// Verify user is authorized for this conversation
-		if msg.ConvID != c.conversationID {
-			log.Printf("Unauthorized conversation access: user_id=%d, conv_id=%d\n", c.user.ID, msg.ConvID)
-			continue
-		}
-
-		// Handle different message types
+		// ping and reauth are connection-level, not conversation-level - they
+		// carry no real conv_id (the phone never had a reason to send one for
+		// either), so they're handled before the conversation-scope check
+		// below rather than being rejected by it.
 		switch msg.Type {
 		case "ping":
 			response := map[string]interface{}{
@@ -389,7 +403,39 @@ func (c *Client) ReadMessage() {
 			if _, closed := c.trySend(response); closed {
 				return
 			}
+			continue
 
+		case "reauth":
+			// The phone's own session-renewal cycle quietly rotates its
+			// sign-in token roughly every 15 minutes so a person is never
+			// logged out mid-session (utils/session, middleware/session_
+			// renewal.go) - but this connection was only ever authenticated
+			// once, at handshake, so without this it would still be holding
+			// the token that's about to be retired and get force-disconnected
+			// by the ticker's own liveness check below, even though the
+			// person never actually signed out. The phone sends its freshly
+			// rotated token here the moment it gets one; only accepted when
+			// it's a genuinely active token belonging to this same user, so
+			// a client can never swap in someone else's session.
+			var payload struct {
+				Token string `json:"token"`
+			}
+			if err := json.Unmarshal(msg.Data, &payload); err == nil && payload.Token != "" {
+				if token.VerifyTokenForUser(payload.Token, c.user.ID) {
+					c.setToken(payload.Token)
+				}
+			}
+			continue
+		}
+
+		// Every other message type is scoped to the one conversation this
+		// connection was opened for.
+		if msg.ConvID != c.conversationID {
+			log.Printf("Unauthorized conversation access: user_id=%d, conv_id=%d\n", c.user.ID, msg.ConvID)
+			continue
+		}
+
+		switch msg.Type {
 		case "typing":
 			var typing TypingIndicator
 			if err := json.Unmarshal(msg.Data, &typing); err == nil {
@@ -441,7 +487,7 @@ func (c *Client) WriteMessage() {
 			// its token just timed out. Piggybacks on the existing keep-alive
 			// tick instead of running its own goroutine/timer, so the worst
 			// case lag is one tick (54s).
-			if c.token != "" && !c.tokenStillActive() {
+			if c.getToken() != "" && !c.tokenStillActive() {
 				// Don't return here: disconnectClient only queued the notice
 				// and unregistered (which closes c.send) - looping back to
 				// select is what actually drains that queued message and

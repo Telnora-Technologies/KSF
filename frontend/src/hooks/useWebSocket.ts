@@ -215,7 +215,14 @@ export function useWebSocket({
     }
   }, [conversationId]);
 
-  // Auto-connect when conversation changes
+  // Auto-connect when conversation changes. Deliberately keyed on
+  // conversationId alone - token is excluded on purpose. The phone's own
+  // session renewal silently rotates the sign-in token roughly every 15
+  // minutes (a normal, expected event, not a sign-out), and connect/disconnect
+  // are recreated whenever that happens (connect closes over token to send it
+  // at handshake) - reacting to that here would tear down and reopen a
+  // perfectly good connection every time instead of just refreshing its
+  // credentials in place, which the effect below does instead.
   useEffect(() => {
     if (conversationId && token) {
       connect();
@@ -226,7 +233,19 @@ export function useWebSocket({
     return () => {
       // Don't disconnect on cleanup to allow reconnection on re-render
     };
-  }, [conversationId, token, connect, disconnect]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId]);
+
+  // Keep an already-open connection's credentials fresh. Without this, a
+  // long-lived chat connection would still be checking the token it opened
+  // with, which the server retires a couple of minutes after issuing a
+  // replacement - so the connection would get force-closed as if the person
+  // had signed out, roughly every 15-19 minutes, even though they never did.
+  useEffect(() => {
+    if (token && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'reauth', data: { token } }));
+    }
+  }, [token]);
 
   // Heartbeat to keep connection alive
   useEffect(() => {
