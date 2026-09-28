@@ -529,7 +529,6 @@ const DispatcherDashboardScreen = () => {
       <DashboardSection title="Quick Links">
         <ActionGrid items={[
           { icon: "list", iconColor: theme.colors.info, title: "Operations Log", subtitle: "Activity log", href: "/(app)/transportOperationsLog" },
-          { icon: "calendar", iconColor: theme.colors.success, title: "Shift Roster", subtitle: "On-duty staff", href: "/(app)/transportShiftRoster" },
         ]} />
       </DashboardSection>
 

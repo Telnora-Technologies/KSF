@@ -17,7 +17,6 @@ import {
   useGetTransportAlertsQuery,
   useGetTransportProgramsQuery,
   useGetTransportRoutesByProgramQuery,
-  useGetTransportShiftsByProgramQuery,
   useUpdateTransportProgramStatusMutation,
 } from '../../../state/features/apiSlice'
 import { RootState } from '../../../state/store'
@@ -94,11 +93,6 @@ const TransportLeadDashboardScreen = () => {
     refetch: refetchAlerts,
   } = useGetTransportAlertsQuery({ programId, isResolved: false }, { skip: !activeProgram })
 
-  const {
-    data: shifts = [],
-    refetch: refetchShifts,
-  } = useGetTransportShiftsByProgramQuery(programId, { skip: !activeProgram })
-
   // capacity_gap is seats minus confirmed riders (backend:
   // pkg/transport/usecase/transport_usecase.go) — negative means an actual
   // shortage, positive means spare seats. Sort worst shortage first.
@@ -127,10 +121,9 @@ const TransportLeadDashboardScreen = () => {
     await Promise.all([
       refetchRoutes(),
       refetchAlerts(),
-      refetchShifts(),
     ])
     setRefreshing(false)
-  }, [refetchAlerts, refetchRoutes, refetchShifts])
+  }, [refetchAlerts, refetchRoutes])
 
   const handleResolutionAction = (routeId: number, action: 'split' | 'assign' | 'message') => {
     switch(action) {
@@ -236,19 +229,6 @@ const TransportLeadDashboardScreen = () => {
             </View>
             <Text style={styles.actionCardTitle}>Operations Log</Text>
             <Text style={styles.actionCardDesc}>Activity log</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => router.push('/(app)/transportShiftRoster')}
-            accessibilityLabel="Shift Roster"
-            accessibilityRole="button"
-          >
-            <View style={styles.actionCardIcon}>
-              <Ionicons name="calendar" size={24} color={theme.colors.info} />
-            </View>
-            <Text style={styles.actionCardTitle}>Shift Roster</Text>
-            <Text style={styles.actionCardDesc}>On-duty staff</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -497,7 +477,6 @@ const TransportLeadDashboardScreen = () => {
       <View style={styles.summaryFooter}>
         <Text style={styles.summaryText}>{activeRouteCount} active</Text>
         <Text style={styles.summaryText}>{flaggedRouteCount} flagged</Text>
-        <Text style={styles.summaryText}>{shifts.length} shifts</Text>
       </View>
     </ScreenContainer>
   )

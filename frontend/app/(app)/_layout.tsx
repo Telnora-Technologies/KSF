@@ -366,7 +366,6 @@ export default function AppLayout() {
     transportVehicleAssignment: { title: 'Assign Vehicle', icon: 'add-circle-outline' },
     transportVehicleDetail: { title: 'Vehicle', icon: 'bus-outline' },
     transportOperationsLog: { title: 'Operations Log', icon: 'document-text-outline' },
-    transportShiftRoster: { title: 'Shifts', icon: 'calendar-outline' },
     manageZones: { title: 'Operational Zones', icon: 'map-outline' },
     emergencyPush: { title: 'Emergency Alerts', icon: 'alert-circle-outline' },
     sendOperationReport: { title: 'Send Operation Report', icon: 'document-attach-outline' },

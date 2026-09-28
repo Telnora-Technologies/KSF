@@ -811,7 +811,6 @@ export type TransportRouteStatus = 'planned' | 'active' | 'loading' | 'pickup_do
 export type VehicleStatus = 'assigned' | 'dispatched' | 'arrived_pickup' | 'loading' | 'departed_pickup' | 'arrived_venue' | 'return_loading' | 'return_departed' | 'return_completed';
 export type AlertType = 'capacity_shortage' | 'coordinator_inactive' | 'vehicle_delay' | 'route_issue' | 'breakdown';
 export type AlertSeverity = 'low' | 'medium' | 'high' | 'critical';
-export type ShiftType = 'pickup' | 'return' | 'full';
 
 export interface TransportProgram {
   id: number;
@@ -1072,66 +1071,6 @@ export interface OrgComplianceSummary {
   compliance_score: number;
 }
 
-export interface TransportShift {
-  id: number;
-  user_id: number;
-  user?: {
-    id: number;
-    firstname: string;
-    lastname: string;
-  };
-  program_id: number;
-  program?: TransportProgram;
-  start_time: string;
-  end_time: string;
-  shift_type: ShiftType;
-  notes?: string;
-  check_in_time?: string;
-  check_out_time?: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export type ShiftHandoverStatus = 'pending' | 'acknowledged';
-
-export interface ShiftHandover {
-  id: number;
-  program_id: number;
-  outgoing_shift_id: number;
-  outgoing_shift?: TransportShift;
-  to_user_id: number;
-  to_user?: {
-    id: number;
-    firstname: string;
-    lastname: string;
-  };
-  notes: string;
-  status: ShiftHandoverStatus;
-  created_by: number;
-  created_by_user?: {
-    id: number;
-    firstname: string;
-    lastname: string;
-  };
-  acknowledged_at?: string;
-  acknowledged_by?: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface CreateShiftHandoverPayload {
-  to_user_id: number;
-  notes: string;
-}
-
-export interface CreateTransportShiftPayload {
-  user_id: number;
-  program_id: number;
-  start_time: string;
-  end_time: string;
-  shift_type: ShiftType;
-  notes?: string;
-}
 
 export interface ReturnTransportData {
   route_id: number;

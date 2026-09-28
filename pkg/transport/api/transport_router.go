@@ -167,35 +167,6 @@ func Router(router *mux.Router) {
 	// exactly that set (Lead/Admin/Gideon, or Dispatcher).
 	baseRoute.HandleFunc("/operations-log", AuthMiddlewareDispatcher(GetOperationsLogsHandler)).Methods("GET")
 
-	// ==================== SHIFT ROUTES ====================
-	shiftsRoute := baseRoute.PathPrefix("/shifts").Subrouter()
-	// Create shift - requires transport lead role
-	shiftsRoute.HandleFunc("", AuthMiddlewareTransportLead(CreateShiftHandler)).Methods("POST")
-	// Get shift by ID
-	shiftsRoute.HandleFunc("/{id:[0-9]+}", GetShiftHandler).Methods("GET")
-	// Get shifts by program
-	shiftsRoute.HandleFunc("/program/{program_id:[0-9]+}", GetShiftsByProgramHandler).Methods("GET")
-	// Get my shifts
-	shiftsRoute.HandleFunc("/my-shifts", GetMyShiftsHandler).Methods("GET")
-	// Update shift - requires transport lead role
-	shiftsRoute.HandleFunc("/{id:[0-9]+}", AuthMiddlewareTransportLead(UpdateShiftHandler)).Methods("PUT")
-	// Check-in/out - any authenticated user (with ownership check in usecase)
-	shiftsRoute.HandleFunc("/{id:[0-9]+}/checkin", CheckInOutHandler).Methods("POST")
-	// Delete shift - requires transport lead role
-	shiftsRoute.HandleFunc("/{id:[0-9]+}", AuthMiddlewareTransportLead(DeleteShiftHandler)).Methods("DELETE")
-
-	// ==================== SHIFT HANDOVER ROUTES ====================
-	// Leave a handover note on a shift - any authenticated user (ownership
-	// checked in usecase: only the shift's own owner, or a lead/admin)
-	shiftsRoute.HandleFunc("/{id:[0-9]+}/handover", CreateShiftHandoverHandler).Methods("POST")
-	// Overview for a program - the lead/dispatcher command view
-	handoversRoute := baseRoute.PathPrefix("/shift-handovers").Subrouter()
-	handoversRoute.HandleFunc("/program/{program_id:[0-9]+}", GetShiftHandoversByProgramHandler).Methods("GET")
-	// Handovers addressed to the logged-in user - ?pending=true to filter to unread
-	handoversRoute.HandleFunc("/my-incoming", GetMyIncomingHandoversHandler).Methods("GET")
-	// Acknowledge a handover - any authenticated user (ownership checked in usecase)
-	handoversRoute.HandleFunc("/{id:[0-9]+}/acknowledge", AcknowledgeShiftHandoverHandler).Methods("POST")
-
 	// ==================== RETURN TRANSPORT ROUTES ====================
 	returnRoute := baseRoute.PathPrefix("/return").Subrouter()
 	// Submit return data - coordinator only

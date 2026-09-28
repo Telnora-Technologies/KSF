@@ -55,10 +55,6 @@ export interface TransportPermissions {
   canViewReports: boolean
   canViewOperationsLog: boolean
   canViewAnalytics: boolean
-  
-  // Shift Management
-  canManageShifts: boolean
-  canViewShifts: boolean
 
   // Conductor & Vehicle Request Workflow
   canSubmitConductorReport: boolean
@@ -118,10 +114,6 @@ export const getTransportPermissions = (role: UserRole | null): TransportPermiss
     canViewReports: isTransportLead || isME,
     canViewOperationsLog: isTransportLead || isDispatcher,
     canViewAnalytics: isTransportLead || isME,
-    
-    // Shift Management
-    canManageShifts: isTransportLead,
-    canViewShifts: isTransportLead || isDispatcher || isCoordinator,
 
     // Conductor & Vehicle Request Workflow
     canSubmitConductorReport: isConductor || isTransportLead,
@@ -164,7 +156,6 @@ export const getTransportNavigationItems = (role: UserRole | null) => {
       { icon: "car", iconColor: "#6366F1", title: "Fleet", subtitle: "Vehicle Allocation", href: "/(app)/transportFleet" }, // decorative accent, no matching token
       { icon: "warning", iconColor: staticTheme.colors.error, title: "Alerts", subtitle: "Active Issues", href: "/(app)/transportAlertsTasks" },
       { icon: "list", iconColor: staticTheme.colors.success, title: "Operations Log", subtitle: "Activity Audit", href: "/(app)/transportOperationsLog" },
-      { icon: "calendar", iconColor: staticTheme.colors.info, title: "Shift & Roster", subtitle: "Duty Assignments", href: "/(app)/transportShiftRoster" },
       { icon: "analytics", iconColor: staticTheme.colors.warning, title: "Reports", subtitle: "Unit Analytics", href: "/(app)/analytics" }
     )
   }
@@ -175,8 +166,7 @@ export const getTransportNavigationItems = (role: UserRole | null) => {
       { icon: "speedometer", iconColor: staticTheme.colors.warning, title: "Command Overview", subtitle: "Live Ops", href: "/(app)/dashboard" },
       { icon: "car", iconColor: "#6366F1", title: "Fleet", subtitle: "Movement Tracking", href: "/(app)/transportFleet" }, // decorative accent, no matching token
       { icon: "warning", iconColor: staticTheme.colors.error, title: "Alerts", subtitle: "Route Alerts", href: "/(app)/transportAlertsTasks" },
-      { icon: "list", iconColor: staticTheme.colors.success, title: "Operations Log", subtitle: "View Logs", href: "/(app)/transportOperationsLog" },
-      { icon: "calendar", iconColor: staticTheme.colors.info, title: "Shift & Roster", subtitle: "My Shift", href: "/(app)/transportShiftRoster" }
+      { icon: "list", iconColor: staticTheme.colors.success, title: "Operations Log", subtitle: "View Logs", href: "/(app)/transportOperationsLog" }
     )
   }
   

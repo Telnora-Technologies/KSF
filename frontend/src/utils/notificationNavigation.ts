@@ -8,8 +8,8 @@ import { canAccessScreen } from './rolePermissions';
  * (an incident, a shift, a roster change, ...), but the person who receives
  * it can be almost any role, and several of the screens that would show
  * "the thing" are only reachable by some roles (e.g. only Admin/M&E can open
- * the operation roster screen; only a transport lead can open the shift
- * roster). Sending someone to a screen they're not allowed on would just
+ * the operation roster screen). Sending someone to a screen they're not
+ * allowed on would just
  * bounce them straight to the dashboard anyway (see the route guard in
  * app/(app)/_layout.tsx), so that check is done here first, and the
  * dashboard — always reachable, and already the closest thing to "your own
@@ -76,7 +76,11 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
     case 'transport_alert':
       return canAccessScreen(role, 'transportAlertsTasks') ? '/(app)/transportAlertsTasks' : '/(app)/dashboard';
     case 'shift_handover':
-      return canAccessScreen(role, 'transportShiftRoster') ? '/(app)/transportShiftRoster' : '/(app)/dashboard';
+      // The Transport shift/handover feature was removed entirely (owner
+      // decision, 2026-09-28: Transport doesn't use shifts in real life) -
+      // no screen exists for this anymore. Kept as a safe fallback in case
+      // an old, already-created notification of this type still exists.
+      return '/(app)/dashboard';
     case 'operation':
       // Every "operation" notification today goes to that operation's
       // Gideon, and always carries the operation's own id - deep-link

@@ -55,9 +55,6 @@ import {
   ResolveAlertPayload,
   DashboardOverview,
   OrgComplianceSummary,
-  TransportShift,
-  ShiftHandover,
-  CreateShiftHandoverPayload,
   VehicleHistoryView,
   CreateProgramPayload,
   CreateTransportVehiclePayload,
@@ -715,8 +712,6 @@ export const apiSlice = createApi({
     'TransportAlert',
     'VehicleAssignment',
     'VehicleRequest',
-    'TransportShift',
-    'ShiftHandover',
     'ReturnTransport',
     'TransportDashboard',
     'Badge',
@@ -2902,43 +2897,12 @@ export const apiSlice = createApi({
     }),
 
 
-    // Shifts
-
-    getTransportShiftsByProgram: builder.query<TransportShift[], number>({
-      query: (programId) => `transport/shifts/program/${programId}`,
-      transformResponse: (response: { data: TransportShift[] }) => response.data || [],
-      providesTags: (result, error, programId) => [{ type: 'TransportShift', id: `PROGRAM_${programId}` }],
-    }),
 
 
 
 
 
 
-    // Shift Handovers
-    createShiftHandover: builder.mutation<ShiftHandover, { shiftId: number; payload: CreateShiftHandoverPayload }>({
-      query: ({ shiftId, payload }) => ({
-        url: `transport/shifts/${shiftId}/handover`,
-        method: 'POST',
-        body: payload,
-      }),
-      invalidatesTags: [{ type: 'ShiftHandover', id: 'LIST' }],
-    }),
-
-    getShiftHandoversByProgram: builder.query<ShiftHandover[], number>({
-      query: (programId) => `transport/shift-handovers/program/${programId}`,
-      transformResponse: (response: { data: ShiftHandover[] }) => response.data || [],
-      providesTags: [{ type: 'ShiftHandover', id: 'LIST' }],
-    }),
-
-
-    acknowledgeShiftHandover: builder.mutation<void, number>({
-      query: (id) => ({
-        url: `transport/shift-handovers/${id}/acknowledge`,
-        method: 'POST',
-      }),
-      invalidatesTags: [{ type: 'ShiftHandover', id: 'LIST' }],
-    }),
 
     // Return Transport
 
@@ -3305,10 +3269,6 @@ export const {
   useCreateTransportAlertMutation,
   useResolveTransportAlertMutation,
   useMarkTransportAlertInProgressMutation,
-  useGetTransportShiftsByProgramQuery,
-  useCreateShiftHandoverMutation,
-  useGetShiftHandoversByProgramQuery,
-  useAcknowledgeShiftHandoverMutation,
   useGetTransportOperationsLogQuery,
   useGetTransportMessagesQuery,
   useSubmitTransportMessageMutation,

@@ -16,9 +16,7 @@ import {
   useGetTransportRoutesByProgramQuery,
   useGetTransportAlertsQuery,
   useGetPendingVehicleRequestsQuery,
-  useGetShiftHandoversByProgramQuery,
   useEscalateTransportAlertMutation,
-  useAcknowledgeShiftHandoverMutation,
 } from '../../src/state/features/apiSlice'
 import { RootState } from '../../src/state/store'
 import { useAppTheme } from '../../src/theme/useAppTheme'
@@ -27,7 +25,7 @@ import { ScreenContainer } from '../../src/features/shared/components/ScreenCont
 import { AppHeader } from '../../src/features/shared/components/AppHeader'
 import { DashboardSection } from '../../src/features/shared/components/DashboardSection'
 import { StatusBadge } from '../../src/features/shared/components/StatusBadge'
-import type { TransportAlert, TransportRoute, VehicleRequest, ShiftHandover } from '../../src/types'
+import type { TransportAlert, TransportRoute, VehicleRequest } from '../../src/types'
 
 // C7e: this screen used to be a fully hardcoded mockup (fake names, fake
 // numbers, buttons with no onPress at all) - the owner chose real data over
@@ -37,7 +35,7 @@ import type { TransportAlert, TransportRoute, VehicleRequest, ShiftHandover } fr
 // Transport already uses - "suggested actions" are plain rules over that
 // data, not a model guessing.
 
-type Tab = 'dispatchers' | 'coordinators' | 'handovers'
+type Tab = 'dispatchers' | 'coordinators'
 
 const formatRelativeTime = (iso?: string) => {
   if (!iso) return 'just now'
@@ -108,20 +106,12 @@ const AICommandAssistantScreen = () => {
     { skip: !activeProgram }
   )
   const { data: pendingVehicleRequests = [] } = useGetPendingVehicleRequestsQuery()
-  const { data: handovers = [] } = useGetShiftHandoversByProgramQuery(programId, {
-    skip: !activeProgram,
-  })
 
   const [escalateAlert, { isLoading: isEscalating }] = useEscalateTransportAlertMutation()
-  const [acknowledgeHandover, { isLoading: isAcknowledging }] = useAcknowledgeShiftHandoverMutation()
 
   const riskyRoutes = useMemo(
     () => routes.filter((r) => r.capacity_gap < 0).sort((a, b) => a.capacity_gap - b.capacity_gap),
     [routes]
-  )
-  const pendingHandovers = useMemo(
-    () => handovers.filter((h) => h.status === 'pending'),
-    [handovers]
   )
 
   const unresolvedRiskCount = useMemo(() => {
@@ -178,17 +168,8 @@ const AICommandAssistantScreen = () => {
       }
     })
 
-    // A handover note nobody has acknowledged yet.
-    pendingHandovers.forEach((handover) => {
-      actions.push({
-        id: `handover-${handover.id}`,
-        text: `Review the unacknowledged shift handover note for ${activeProgram?.name || 'this program'}.`,
-        icon: 'document-text',
-      })
-    })
-
     return actions
-  }, [riskyRoutes, pendingVehicleRequests, alerts, pendingHandovers, activeProgram])
+  }, [riskyRoutes, pendingVehicleRequests, alerts])
 
   const keyIssue: KeyIssue | null = useMemo(() => {
     const openAlerts = alerts
@@ -239,14 +220,6 @@ const AICommandAssistantScreen = () => {
   const handleMessageAboutIssue = (routeId?: number) => {
     if (!routeId) return
     router.push({ pathname: '/(app)/chat', params: { routeId } })
-  }
-
-  const handleAcknowledgeHandover = async (id: number) => {
-    try {
-      await acknowledgeHandover(id).unwrap()
-    } catch (error) {
-      console.error('Failed to acknowledge handover:', error)
-    }
   }
 
   const isLoading = (isLoadingRoutes || isLoadingAlerts) && routes.length === 0 && alerts.length === 0
@@ -360,7 +333,7 @@ const AICommandAssistantScreen = () => {
             </DashboardSection>
 
             <View style={styles.tabContainer}>
-              {(['dispatchers', 'coordinators', 'handovers'] as Tab[]).map((tab) => (
+              {(['dispatchers', 'coordinators'] as Tab[]).map((tab) => (
                 <TouchableOpacity
                   key={tab}
                   style={[styles.tab, activeTab === tab && { backgroundColor: theme.colors.primary + '22' }]}
@@ -414,35 +387,6 @@ const AICommandAssistantScreen = () => {
                   ))
                 ) : (
                   <Text style={styles.emptyTabText}>No routes currently at risk.</Text>
-                )}
-              </DashboardSection>
-            )}
-
-            {activeTab === 'handovers' && (
-              <DashboardSection title={`Pending Handovers (${pendingHandovers.length})`}>
-                {pendingHandovers.length ? (
-                  pendingHandovers.map((handover: ShiftHandover) => {
-                    const isMine = user?.id && Number(user.id) === handover.to_user_id
-                    return (
-                      <View key={handover.id} style={styles.rowCard}>
-                        <Text style={styles.rowTitle}>
-                          For {handover.to_user ? `${handover.to_user.firstname} ${handover.to_user.lastname}` : 'incoming shift'}
-                        </Text>
-                        <Text style={styles.rowSubtitle}>{handover.notes}</Text>
-                        {isMine && (
-                          <TouchableOpacity
-                            style={styles.acknowledgeButton}
-                            disabled={isAcknowledging}
-                            onPress={() => handleAcknowledgeHandover(handover.id)}
-                          >
-                            <Text style={styles.acknowledgeButtonText}>Acknowledge</Text>
-                          </TouchableOpacity>
-                        )}
-                      </View>
-                    )
-                  })
-                ) : (
-                  <Text style={styles.emptyTabText}>No pending handover notes.</Text>
                 )}
               </DashboardSection>
             )}
@@ -539,15 +483,6 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     rowTitle: { fontSize: 14, fontWeight: '700', color: theme.colors.text, marginBottom: 4 },
     rowSubtitle: { fontSize: 12, color: theme.colors.textSecondary },
-    acknowledgeButton: {
-      alignSelf: 'flex-start',
-      backgroundColor: '#FDE68A',
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 10,
-      marginTop: 10,
-    },
-    acknowledgeButtonText: { color: '#92400E', fontSize: 12, fontWeight: '700' },
     emptyTabText: { fontSize: 13, color: theme.colors.textSecondary, paddingVertical: 8 },
     emptyCard: {
       backgroundColor: theme.colors.card,

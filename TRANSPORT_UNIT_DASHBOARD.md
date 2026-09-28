@@ -58,7 +58,6 @@ Coordinators cannot:
 - Return Operations
 - Alerts
 - Operations Log
-- Shift & Roster
 - Reports
 
 **Coordinator Menu:**
@@ -234,18 +233,6 @@ Logs include:
 - action
 - timestamp
 - affected object (route, vehicle, program)
-
-## 12. SHIFT & ROSTER MODULE
-
-Manages duty assignments for:
-- Transport Lead
-- Dispatch staff
-- Route coordinators
-
-Includes:
-- shift schedules
-- duty notes
-- optional check-in records
 
 ## 13. REPORTS MODULE
 

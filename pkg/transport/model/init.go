@@ -27,8 +27,6 @@ func Init() {
 	dbmigrate.Check(db.AutoMigrate(&RouteDataLog{}))
 	dbmigrate.Check(db.AutoMigrate(&TransportAlert{}))
 	dbmigrate.Check(db.AutoMigrate(&TransportOperationsLog{}))
-	dbmigrate.Check(db.AutoMigrate(&TransportShift{}))
-	dbmigrate.Check(db.AutoMigrate(&ShiftHandover{}))
 	dbmigrate.Check(db.AutoMigrate(&ReturnTransport{}))
 	dbmigrate.Check(db.AutoMigrate(&ReturnVehicleAssignment{}))
 	dbmigrate.Check(db.AutoMigrate(&TransportMessage{}))
