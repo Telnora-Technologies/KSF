@@ -531,6 +531,11 @@ export const canAccessScreen = (role: UserRole, screenName: string, extraScreens
 
   if (screenName === 'chat') return true;
 
+  // B13b: the shift-detail deep-link never shows anything but the caller's
+  // own shift (useGetShiftsByUserQuery, self-scoped on the backend) -
+  // reachable by any role, same reasoning as 'chat' above.
+  if (screenName === 'shiftDetail') return true;
+
   const allowed = extraScreens.length ? [...perms.allowedScreens, ...extraScreens] : perms.allowedScreens;
 
   // A screen built as an Expo Router dynamic segment (e.g. app/(app)/lost_and_found/[id].tsx)

@@ -27,15 +27,17 @@ import { canAccessScreen } from './rolePermissions';
  * detail screen (qrfIncidentDetail), Admin/M&E's report-review modal
  * (reports, via ?id= - AdminReportsScreen looks the incident's operation up
  * on its own), a bulk-import job's own progress/result view (bulkOperations,
- * via ?id=), and a Gideon's own "operation" notification (operationRoster,
+ * via ?id=), a Gideon's own "operation" notification (operationRoster,
  * via ?opId= - the operation's own id, which this notification always
  * carries; owner approved giving Gideon read-only access to this
- * Admin/M&E screen for this purpose, 2026-09-28). Every other type still
- * opens the general screen - a real per-item detail screen genuinely
- * doesn't exist for them yet (shifts, transport alerts, handovers, and
- * roster changes - the latter also currently carries the roster row's own
- * id, not the operation's, so it couldn't deep-link here even if it had
- * somewhere to go).
+ * Admin/M&E screen for this purpose, 2026-09-28), and a shift notification
+ * (shiftDetail, via ?id= - the shift's own id; reachable by any role since
+ * the screen only ever shows the caller's own shift). Every other type
+ * still opens the general screen - a real per-item detail screen genuinely
+ * doesn't exist for them yet (transport alerts, handovers, and roster
+ * changes - the latter also currently carries the roster row's own id, not
+ * the operation's, so it couldn't deep-link here even if it had somewhere
+ * to go).
  */
 export const getNotificationRoute = (referenceType: string | undefined, role: UserRole | undefined | null, referenceId?: number): string => {
   if (!role) return '/(app)/dashboard';
@@ -53,7 +55,17 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
       }
       return canAccessScreen(role, 'reports') ? '/(app)/reports' : '/(app)/dashboard';
     case 'shift':
-      return canAccessScreen(role, 'schedule') ? '/(app)/schedule' : '/(app)/dashboard';
+      // 'schedule' was never a real screen name anywhere in this file's own
+      // allowed-screens lists, so this always fell through to the dashboard
+      // regardless of role - found while building the real fix. Deep-links
+      // to the caller's own shift now (shiftDetail, reachable by any role -
+      // see canAccessScreen's bypass); a shift-cancelled notification
+      // carries no id (the shift no longer exists to open), so that one
+      // still correctly falls back to the dashboard.
+      if (referenceId) {
+        return `/(app)/shiftDetail?id=${referenceId}`;
+      }
+      return '/(app)/dashboard';
     case 'bulk_import_job':
       if (referenceId && canAccessScreen(role, 'bulkOperations')) {
         return `/(app)/bulkOperations?id=${referenceId}`;
