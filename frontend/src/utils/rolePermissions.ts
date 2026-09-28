@@ -319,7 +319,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'liveVehicleEntry', 'reports', 'settings', 'map',
       'incidentHistory', 'vehicles', 'notifications', 'addVipVehicle',
-      'vipVehicles', 'myLeadership',
+      'vipVehicles', 'myLeadership', 'emergencyPush',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,
@@ -336,7 +336,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       teamManagement: false, teamViewOwn: false, teamViewAll: false,
       userManagement: false, roleManagement: false, systemConfig: false,
       analytics: false, auditLogs: false, trainingSOPs: false,
-      emergencyAlerts: true, sosButton: false, alertQRF: false, alertGideon: false, alertAdmin: false,
+      emergencyAlerts: true, sosButton: false, alertQRF: true, alertGideon: true, alertAdmin: true,
       badgeManagement: false, qrGeneration: false,
       parkingManagement: true, transportFeatures: false,
       operationManagement: false,

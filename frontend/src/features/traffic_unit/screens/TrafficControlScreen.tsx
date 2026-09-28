@@ -22,6 +22,7 @@ import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
 import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
+import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton';
 
 const TrafficControlScreen = () => {
     const theme = useAppTheme();
@@ -48,6 +49,8 @@ const TrafficControlScreen = () => {
             </View>
 
             <ShiftCheckInCard />
+
+            <EmergencyAlertButton />
 
             <DashboardSection title="Operations">
                 <ActionGrid items={[
