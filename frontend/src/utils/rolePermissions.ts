@@ -146,6 +146,13 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'notifications', 'alerts', 'shiftScheduler',
       'analytics', 'centralMap', 'sendOperationReport',
       'badgePass',
+      // B13b: read-only access to their own operation's roster, so an
+      // "operation" notification can deep-link straight to it. The screen
+      // itself already hides every add/remove/lead control behind
+      // canManage === (selectedRole === 'admin'), so a Gideon opening it
+      // only ever sees a plain read-only list, same as the backend already
+      // scopes ListSpecialRoleAssignments for them (their own operation only).
+      'operationRoster',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: false,

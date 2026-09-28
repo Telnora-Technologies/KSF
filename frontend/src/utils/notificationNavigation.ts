@@ -21,16 +21,21 @@ import { canAccessScreen } from './rolePermissions';
  * item — jumping straight to one exact report/alert/shift needs a
  * per-role detail screen that doesn't exist yet for most roles.
  *
- * B13b: three real exceptions where a per-item screen already exists (or was
+ * B13b: real exceptions where a per-item screen already exists (or was
  * just built) and the id is known - these deep-link straight to the exact
  * item instead of the general screen: a QRF team member's own incident
  * detail screen (qrfIncidentDetail), Admin/M&E's report-review modal
  * (reports, via ?id= - AdminReportsScreen looks the incident's operation up
- * on its own), and a bulk-import job's own progress/result view
- * (bulkOperations, via ?id=). Every other type still opens the general
- * screen - a real per-item detail screen genuinely doesn't exist for them
- * yet (shifts, transport alerts, handovers, roster changes, and Gideon's own
- * "operation" notifications).
+ * on its own), a bulk-import job's own progress/result view (bulkOperations,
+ * via ?id=), and a Gideon's own "operation" notification (operationRoster,
+ * via ?opId= - the operation's own id, which this notification always
+ * carries; owner approved giving Gideon read-only access to this
+ * Admin/M&E screen for this purpose, 2026-09-28). Every other type still
+ * opens the general screen - a real per-item detail screen genuinely
+ * doesn't exist for them yet (shifts, transport alerts, handovers, and
+ * roster changes - the latter also currently carries the roster row's own
+ * id, not the operation's, so it couldn't deep-link here even if it had
+ * somewhere to go).
  */
 export const getNotificationRoute = (referenceType: string | undefined, role: UserRole | undefined | null, referenceId?: number): string => {
   if (!role) return '/(app)/dashboard';
@@ -60,8 +65,11 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
       return canAccessScreen(role, 'transportShiftRoster') ? '/(app)/transportShiftRoster' : '/(app)/dashboard';
     case 'operation':
       // Every "operation" notification today goes to that operation's
-      // Gideon, and Gideon's own dashboard already shows their operation —
-      // there's no separate operation-detail screen Gideon can open.
+      // Gideon, and always carries the operation's own id - deep-link
+      // straight to its roster (read-only for Gideon; see rolePermissions.ts).
+      if (referenceId && canAccessScreen(role, 'operationRoster')) {
+        return `/(app)/operationRoster?opId=${referenceId}`;
+      }
       return '/(app)/dashboard';
     case 'special_role_assignment':
       // The roster screen needs the operation's id, which this notification
