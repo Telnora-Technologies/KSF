@@ -112,7 +112,7 @@ export default function AppLayout() {
   // elsewhere in this file.
   const { data: myLeadershipGroups = [] } = useGetMyLeadershipDashboardQuery(undefined, { skip: !isAuthenticated });
   const roleExtraScreens = React.useMemo(
-    () => (myLeadershipGroups.length > 0 ? ['shiftScheduler', 'createShift'] : []),
+    () => (myLeadershipGroups.length > 0 ? ['shiftScheduler', 'createShift', 'teamMap'] : []),
     [myLeadershipGroups]
   );
 

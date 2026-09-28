@@ -197,6 +197,20 @@ const MyLeadershipScreen = () => {
             <Ionicons name="warning" size={18} color={theme.colors.text} />
             <Text style={[styles.scheduleButtonText, { color: theme.colors.text }]}>View Team Incidents</Text>
           </TouchableOpacity>
+          {/* Same "one button covers every group" reasoning as the two above -
+              owner decision: any Team Lead, whatever their role, should be
+              able to see where their team currently is, not just Admin/Gideon
+              or the one role (crowd_control) that happened to have its own
+              map screen already. */}
+          <TouchableOpacity
+            style={[styles.scheduleButton, { backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border, marginTop: 12 }]}
+            onPress={() => router.push('/(app)/teamMap')}
+            accessibilityLabel="View Team Map"
+            accessibilityRole="button"
+          >
+            <Ionicons name="map" size={18} color={theme.colors.text} />
+            <Text style={[styles.scheduleButtonText, { color: theme.colors.text }]}>View Team Map</Text>
+          </TouchableOpacity>
           {groups.map((g) => (
             <GroupCard key={`${g.operation_id}-${g.role}`} group={g} styles={styles} theme={theme} />
           ))}
