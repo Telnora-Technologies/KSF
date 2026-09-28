@@ -1,12 +1,16 @@
 package usecase
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"mime/multipart"
 	"strings"
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/blacklist/model"
+	bulkjobModel "github.com/ksf-service/pkg/bulkjob/model"
+	bulkjobUsecase "github.com/ksf-service/pkg/bulkjob/usecase"
 	incidentModel "github.com/ksf-service/pkg/incident/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
@@ -450,4 +454,126 @@ func redactBlacklistPeople(entries []model.BlacklistEntry) {
 		entries[i].Creator = entries[i].Creator.NameOnly()
 		entries[i].User = entries[i].User.NameOnly()
 	}
+}
+
+// BulkImportRowResult is one row's outcome from a blacklist CSV import —
+// same shape as the Users bulk-import's own row result, so the phone's
+// results screen can reuse its rendering.
+type BulkImportRowResult struct {
+	Row     int    `json:"row"`
+	Name    string `json:"name"`
+	Success bool   `json:"success"`
+	Error   string `json:"error,omitempty"`
+	EntryId uint   `json:"entry_id,omitempty"`
+}
+
+// bulkBlacklistRequiredColumns are the only CSV columns a row must have;
+// everything else AddToBlacklist accepts (contact, notes, threat_level,
+// incident_date, incident_location) is read if present but optional, with
+// the same defaults AddToBlacklist itself applies to a blank threat_level/
+// blacklist_type. Evidence (images/video) isn't importable this way - a
+// spreadsheet row has nowhere to carry a photo.
+var bulkBlacklistRequiredColumns = []string{"name", "reason"}
+
+// BulkAddToBlacklistFromCSV reads and validates the CSV synchronously (cheap
+// text parsing), creates a bulkjob record, then hands the actual row-by-row
+// creation off to a goroutine - same split as BulkCreateUsersFromCSV, for
+// the same reason: a large file's worth of DB writes is too slow to hold one
+// HTTP request open for.
+func BulkAddToBlacklistFromCSV(file multipart.File, actor userModel.Users) (bulkjobModel.BulkImportJob, error) {
+	defer file.Close()
+	reader := csv.NewReader(file)
+	reader.FieldsPerRecord = -1
+	headers, err := reader.Read()
+	if err != nil {
+		return bulkjobModel.BulkImportJob{}, fmt.Errorf("failed to read CSV headers: %w", err)
+	}
+	colIndex := map[string]int{}
+	for i, h := range headers {
+		h = strings.TrimPrefix(h, "\xef\xbb\xbf")
+		colIndex[strings.ToLower(strings.TrimSpace(h))] = i
+	}
+	for _, col := range bulkBlacklistRequiredColumns {
+		if _, ok := colIndex[col]; !ok {
+			return bulkjobModel.BulkImportJob{}, fmt.Errorf("missing required CSV column: %s", col)
+		}
+	}
+
+	records, err := reader.ReadAll()
+	if err != nil {
+		return bulkjobModel.BulkImportJob{}, fmt.Errorf("failed to read CSV rows: %w", err)
+	}
+
+	job, err := bulkjobUsecase.CreateJob("blacklist_import", actor.ID, len(records))
+	if err != nil {
+		return bulkjobModel.BulkImportJob{}, err
+	}
+
+	go runBulkBlacklistImport(job.ID, colIndex, records, actor)
+
+	return job, nil
+}
+
+// runBulkBlacklistImport is BulkAddToBlacklistFromCSV's row loop, run off
+// the request goroutine against the records already parsed by the caller.
+// Each row goes through the exact same AddToBlacklist a single manual entry
+// does, so it gets the same blacklist-recheck-free create path, same
+// evidence handling (empty here, since CSV has none), same defaults.
+func runBulkBlacklistImport(jobId uint, colIndex map[string]int, records [][]string, actor userModel.Users) {
+	defer bulkjobUsecase.RecoverJob(jobId)
+	var results []BulkImportRowResult
+	rowNum := 1 // header is row 1
+	for _, record := range records {
+		rowNum++
+		bulkjobUsecase.UpdateProgress(jobId, rowNum-2)
+		get := func(col string) string {
+			if i, ok := colIndex[col]; ok && i < len(record) {
+				return strings.TrimSpace(record[i])
+			}
+			return ""
+		}
+		name, reason := get("name"), get("reason")
+		blacklistType := get("blacklist_type")
+		if blacklistType == "" {
+			blacklistType = "person"
+		}
+
+		result := BulkImportRowResult{Row: rowNum, Name: name}
+		if name == "" || reason == "" {
+			result.Error = "name and reason are required"
+			results = append(results, result)
+			continue
+		}
+
+		body := model.CreateBlacklistRequest{
+			Name:             name,
+			Contact:          get("contact"),
+			BlacklistType:    blacklistType,
+			Reason:           reason,
+			ThreatLevel:      get("threat_level"),
+			Notes:            get("notes"),
+			IncidentDate:     get("incident_date"),
+			IncidentLocation: get("incident_location"),
+		}
+
+		entry, err := AddToBlacklist(body, actor)
+		if err != nil {
+			result.Error = err.Error()
+			results = append(results, result)
+			continue
+		}
+
+		result.Success = true
+		result.EntryId = entry.ID
+		results = append(results, result)
+	}
+
+	userrepo.UpdateAuditLog(actor, "bulk_import", fmt.Sprintf("%s bulk-imported %d blacklist row(s) from CSV", actor.AuditName(), len(results)))
+	successCount := 0
+	for _, r := range results {
+		if r.Success {
+			successCount++
+		}
+	}
+	bulkjobUsecase.CompleteJob(jobId, successCount, len(results)-successCount, results)
 }

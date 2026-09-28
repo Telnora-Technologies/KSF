@@ -107,6 +107,15 @@ export interface BulkImportRowResult {
   temp_password?: string;
 }
 
+// Bulk blacklist import (CSV) result — one entry per row.
+export interface BlacklistBulkImportRowResult {
+  row: number;
+  name: string;
+  success: boolean;
+  error?: string;
+  entry_id?: number;
+}
+
 // A CSV upload (user import or workforce/ID assignment) runs in the
 // background on the server — the upload call just returns this job
 // immediately, and the screen polls it until status leaves "processing".
@@ -2512,6 +2521,27 @@ export const apiSlice = createApi({
         invalidatesTags: (result, error, { operationId }) => [{ type: 'Incident', id: `OP-${operationId}` }],
     }),
 
+    // Bulk blacklist import (CSV) — same shape as uploadUsersCsv/getBulkUserImportJob:
+    // the upload just starts a background job, the screen polls the job
+    // until it leaves "processing" and refetches the blacklist list itself
+    // once it does, rather than invalidating here (the entries don't exist
+    // yet at upload time).
+    uploadBlacklistCsv: builder.mutation<BulkImportJob, FormData>({
+        query: (formData) => ({
+            url: 'blacklist/bulk',
+            method: 'POST',
+            body: formData,
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        }),
+        transformResponse: (response: { data: BulkImportJob }) => response.data,
+    }),
+    getBulkBlacklistImportJob: builder.query<BulkImportJob, number>({
+      query: (jobId) => `blacklist/bulk/${jobId}`,
+      transformResponse: (response: { data: BulkImportJob }) => response.data,
+    }),
+
     // --- RULE ENGINE ---
     getTriggers: builder.query<any[], void>({
       query: () => 'rules/triggers',
@@ -3287,6 +3317,8 @@ export const {
   useSearchBlacklistOtherUsersQuery,
   useCreateBlacklistOtherUserMutation,
   useLinkIncidentToBlacklistMutation,
+  useUploadBlacklistCsvMutation,
+  useGetBulkBlacklistImportJobQuery,
 
   // Transport Unit
   useGetTransportDashboardOverviewQuery,

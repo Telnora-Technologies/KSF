@@ -19,6 +19,7 @@ import (
 var jobTypeLabel = map[string]string{
 	"user_register":    "spreadsheet import (people)",
 	"workforce_assign": "spreadsheet import (workforce)",
+	"blacklist_import": "spreadsheet import (blacklist)",
 }
 
 func labelFor(jobType string) string {

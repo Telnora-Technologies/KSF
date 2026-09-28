@@ -27,6 +27,8 @@ func Router(router *mux.Router) {
 	writeRoute.HandleFunc("", AddToBlacklist).Methods("POST")
 	writeRoute.HandleFunc("/{id:[0-9]+}", UpdateBlacklistEntry).Methods("PUT")
 	writeRoute.HandleFunc("/{id:[0-9]+}", RemoveFromBlacklist).Methods("DELETE")
+	writeRoute.HandleFunc("/bulk", BulkAddToBlacklist).Methods("POST")
+	writeRoute.HandleFunc("/bulk/{job_id:[0-9]+}", GetBulkBlacklistImportJobStatus).Methods("GET")
 
 	// Outsider (OtherUsers) search/create for the add/edit screens' pickers —
 	// same Admin-or-Monitoring gate as the rest of this write route, since the

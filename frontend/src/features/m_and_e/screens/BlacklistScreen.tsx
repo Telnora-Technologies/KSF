@@ -245,6 +245,17 @@ const BlacklistScreen = () => {
                     <Ionicons name="list-outline" size={20} color={theme.colors.primary} />
                     <Text style={styles.viewAllText}>View All</Text>
                 </TouchableOpacity>
+                {canManage && (
+                <TouchableOpacity
+                    style={styles.viewAllBtn}
+                    onPress={() => router.push('/(app)/blacklist/bulk' as any)}
+                    accessibilityLabel="Bulk import blacklist entries from a spreadsheet"
+                    accessibilityRole="button"
+                >
+                    <Ionicons name="cloud-upload-outline" size={20} color={theme.colors.primary} />
+                    <Text style={styles.viewAllText}>Bulk Import</Text>
+                </TouchableOpacity>
+                )}
             </View>
         </ScreenContainer>
     );

@@ -107,7 +107,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'regionDepartments', 'departmentMembers',
       'createShift', 'emergencyPush',
       'alerts', 'sops', 'trainingCenter',
-      'blacklist/index', 'blacklist/add', 'blacklist/details', 'blacklist/edit', 'blacklist/items',
+      'blacklist/index', 'blacklist/add', 'blacklist/details', 'blacklist/edit', 'blacklist/items', 'blacklist/bulk',
       'lost_and_found/index', 'lost_and_found/add', 'lost_and_found/[id]',
       'centralMap', 'dailySummary',
     ],
@@ -357,7 +357,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   monitoring_evaluation: {
     allowedScreens: [
       'dashboard', 'analytics', 'blacklist/index', 'blacklist/add', 'blacklist/details',
-      'blacklist/edit', 'blacklist/items', 'rule_engine/index', 'rule_engine/logs',
+      'blacklist/edit', 'blacklist/items', 'blacklist/bulk', 'rule_engine/index', 'rule_engine/logs',
       'compliance/index', 'notifications', 'settings',
       'incidentHistory',
       'transportReports',

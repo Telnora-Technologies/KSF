@@ -5,9 +5,11 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/gorilla/mux"
 	adminUsecase "github.com/ksf-service/pkg/admin/usecase"
 	blModel "github.com/ksf-service/pkg/blacklist/model"
 	"github.com/ksf-service/pkg/blacklist/usecase"
+	bulkjobUsecase "github.com/ksf-service/pkg/bulkjob/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	req "github.com/ksf-service/utils/http"
 )
@@ -28,6 +30,47 @@ func AddToBlacklist(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.SendSuccessResponse(w, true, entry, "added to blacklist", http.StatusCreated)
+}
+
+// BulkAddToBlacklist creates one blacklist entry per row of an uploaded CSV
+// (name, reason columns required; blacklist_type, threat_level, contact,
+// notes, incident_date, incident_location read if present) — same
+// Admin-or-Monitoring gate as a single AddToBlacklist. The CSV is validated
+// synchronously but the actual per-row creation runs in the background; this
+// returns a job id immediately, poll it via GetBulkBlacklistImportJobStatus.
+func BulkAddToBlacklist(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10 MB
+		req.SendSuccessResponse(w, false, nil, "invalid upload - please choose a file and try again", http.StatusBadRequest)
+		return
+	}
+	file, _, err := r.FormFile("csvFile")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "no CSV file was found in the upload", http.StatusBadRequest)
+		return
+	}
+	defer file.Close()
+	job, err := usecase.BulkAddToBlacklistFromCSV(file, req.GetLoggedInUser(r))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, bulkjobUsecase.ToResponse(job), "Bulk import started", http.StatusAccepted)
+}
+
+// GetBulkBlacklistImportJobStatus lets the client poll progress/results for
+// a job started by BulkAddToBlacklist.
+func GetBulkBlacklistImportJobStatus(w http.ResponseWriter, r *http.Request) {
+	jobId, err := strconv.ParseUint(mux.Vars(r)["job_id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid job_id", http.StatusBadRequest)
+		return
+	}
+	job, err := bulkjobUsecase.GetJob(uint(jobId), "blacklist_import", req.GetLoggedInUser(r).ID)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "job not found", http.StatusNotFound)
+		return
+	}
+	req.SendSuccessResponse(w, true, bulkjobUsecase.ToResponse(job), "job status retrieved", http.StatusOK)
 }
 
 func RemoveFromBlacklist(w http.ResponseWriter, r *http.Request) {

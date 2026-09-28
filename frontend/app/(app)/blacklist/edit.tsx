@@ -183,17 +183,6 @@ const BlacklistEditScreen = () => {
                 </View>
 
                 <View style={styles.formSection}>
-                    <Text style={styles.label}>Identification (ID/Passport)</Text>
-                    <TextInput
-                        style={styles.input}
-                        placeholder="Enter ID or passport number"
-                        placeholderTextColor={theme.colors.textSecondary}
-                        value={formData.identification}
-                        onChangeText={(text) => setFormData({ ...formData, identification: text })}
-                    />
-                </View>
-
-                <View style={styles.formSection}>
                     <Text style={styles.label}>Link to a Person (optional)</Text>
                     <PersonLinkPicker theme={theme} value={linkValue} onChange={setLinkValue} />
                 </View>
