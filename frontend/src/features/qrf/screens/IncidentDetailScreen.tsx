@@ -346,6 +346,14 @@ const QRFIncidentDetailScreen = () => {
                   latitudeDelta: 0.01,
                   longitudeDelta: 0.01,
                 }}
+                // This map only ever shows one fixed marker - nobody needs to
+                // pan or zoom it. Left interactive, it swallows a scroll that
+                // starts with a finger over the map instead of letting this
+                // screen's outer ScrollView handle it.
+                scrollEnabled={false}
+                zoomEnabled={false}
+                rotateEnabled={false}
+                pitchEnabled={false}
               >
                 <Marker
                   coordinate={{
