@@ -81,6 +81,9 @@ func GetChatUsers(currentUser userModel.Users) ([]ChatUser, error) {
 //   - Everyone else: their own team(s) (same role, same active operation,
 //     team lead included — special_roles.GetTeammateUserIds), plus, if they
 //     lead a team, everyone in every team they lead (GetUserIdsLedBy).
+//   - Team leads additionally reach up: every Admin, plus the Gideon(s) of
+//     the active operation(s) they're rostered on - owner decision, chain of
+//     command should go both ways for a lead, not just down to their team.
 //
 // On no active operation and no team, the result is empty, not everyone —
 // matching "no operation, no report": chat needs an operation link too.
@@ -115,6 +118,39 @@ func chatDirectoryUserIds(currentUser userModel.Users) (ids []uint, scoped bool,
 			out = append(out, id)
 		}
 	}
+
+	if len(led) > 0 {
+		var adminIds []uint
+		if err := database.GetDB().Table("user_roles").
+			Joins("JOIN roles ON roles.id = user_roles.role_id").
+			Where("roles.name = ?", userModel.ROLE_ADMIN).
+			Distinct().
+			Pluck("user_roles.user_id", &adminIds).Error; err != nil {
+			return nil, true, exception.HandleDBError(err)
+		}
+
+		opIds, err := specialRolesUsecase.GetActiveRosterOperationIds(currentUser.ID)
+		if err != nil {
+			return nil, true, err
+		}
+		var gideonIds []uint
+		if len(opIds) > 0 {
+			if err := database.GetDB().Model(&operationsModel.Operations{}).
+				Where("id IN ? AND status = ? AND gideon_id <> 0", opIds, operationsModel.OperationStatusActive).
+				Distinct().
+				Pluck("gideon_id", &gideonIds).Error; err != nil {
+				return nil, true, exception.HandleDBError(err)
+			}
+		}
+
+		for _, id := range append(adminIds, gideonIds...) {
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+	}
+
 	return out, true, nil
 }
 
