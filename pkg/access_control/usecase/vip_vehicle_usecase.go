@@ -63,6 +63,7 @@ func CreateVIPVehicle(req acModel.VIPVehicleRequest, registrar userModel.Users) 
 	}
 
 	vehicle := acModel.VIPVehicle{
+		VipMemberId:      req.VipMemberId,
 		PlateNumber:      req.PlateNumber,
 		VehicleType:      req.VehicleType,
 		VehicleMake:      req.VehicleMake,
@@ -152,6 +153,21 @@ func GetVIPVehicleByID(id uint) (acModel.VIPVehicle, error) {
 	return vehicle, nil
 }
 
+// GetVIPVehicleByVipMemberID retrieves the vehicle linked to a VIP directory
+// entry, if one was registered together with them through the merged VIP
+// form. Not every VIP has a vehicle, so a real "not found" here is an
+// expected, ordinary outcome for the caller to handle quietly, not an error.
+func GetVIPVehicleByVipMemberID(memberId uint) (acModel.VIPVehicle, error) {
+	db := database.GetDB()
+	var vehicle acModel.VIPVehicle
+
+	if err := db.Preload("RegisteredBy").Where("vip_member_id = ?", memberId).First(&vehicle).Error; err != nil {
+		return acModel.VIPVehicle{}, exception.HandleDBError(err)
+	}
+
+	return vehicle, nil
+}
+
 // GetVIPVehicleByPlate retrieves a VIP vehicle by plate number
 func GetVIPVehicleByPlate(plateNumber string) (acModel.VIPVehicle, error) {
 	db := database.GetDB()
@@ -206,6 +222,7 @@ func UpdateVIPVehicle(id uint, req acModel.VIPVehicleRequest, updater userModel.
 	}
 
 	// Update fields
+	vehicle.VipMemberId = req.VipMemberId
 	vehicle.PlateNumber = req.PlateNumber
 	vehicle.VehicleType = req.VehicleType
 	vehicle.VehicleMake = req.VehicleMake

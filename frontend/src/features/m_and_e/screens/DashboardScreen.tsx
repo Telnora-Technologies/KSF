@@ -84,6 +84,7 @@ const MEDashboardScreen = () => {
                 <ActionRow icon="download" iconColor={theme.colors.success} title="Export Compliance" subtitle="Download audit reports" href="/(app)/compliance" />
                 <ActionRow icon="car-sport" iconColor={theme.colors.info} title="Transport Reports" subtitle="Routes, vehicles & alert activity log" href="/(app)/transportReports" />
                 <ActionRow icon="time" iconColor={theme.colors.error} title="Incident History" subtitle="Past Incidents" href="/(app)/incidentHistory" />
+                <ActionRow icon="star" iconColor={theme.colors.warning} title="VIP Report" subtitle="Visit frequency & attendance" href="/(app)/vipReport" />
             </DashboardSection>
 
         </ScreenContainer>

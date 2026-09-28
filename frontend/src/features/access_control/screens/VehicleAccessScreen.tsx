@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   View,
   Text,
@@ -22,7 +22,10 @@ import {
   useBlockVipVehicleMutation,
   useUnblockVipVehicleMutation,
   useGetVipVehicleActivitiesQuery,
+  useSearchVipMembersQuery,
+  useCheckInVipMemberMutation,
   VipVehicle,
+  VipMember,
 } from '../../../state/features/apiSlice'
 
 // Shared Components
@@ -106,12 +109,27 @@ const VehicleAccessScreen = () => {
   const [vehicleNotes, setVehicleNotes] = useState('')
   const [activityVehicle, setActivityVehicle] = useState<VipVehicle | null>(null)
 
+  // Linking this quick log to a real VIP directory entry, so it counts
+  // toward their visit record (VIP Report) instead of being just a typed
+  // name with no connection to anyone's actual profile.
+  const [selectedVip, setSelectedVip] = useState<VipMember | null>(null)
+  const [debouncedOwnerSearch, setDebouncedOwnerSearch] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedOwnerSearch(vehicleOwner.trim()), 350)
+    return () => clearTimeout(t)
+  }, [vehicleOwner])
+  const { data: vipSuggestions } = useSearchVipMembersQuery(
+    { page: 1, limit: 5, search: debouncedOwnerSearch },
+    { skip: !!selectedVip || debouncedOwnerSearch.length < 2 }
+  )
+
   // API hooks — the VIP-vehicle subsystem (access_control), not the generic
   // traffic_control vehicle table this screen used to call. The VIP-vehicle
   // path has its own blacklist check on registration and dedicated
   // entry/exit/block tracking this screen is actually meant to drive.
   const [createVipVehicle, { isLoading: isRegistering }] = useCreateVipVehicleMutation()
   const [markEntry] = useMarkVipVehicleEntryMutation()
+  const [checkInVipMember] = useCheckInVipMemberMutation()
   const [createBroadcast] = useCreateBroadcastMutation()
   const { data: vehicles, isLoading: isLoadingVehicles } = useGetVipVehiclesQuery()
   const [blockVehicle] = useBlockVipVehicleMutation()
@@ -151,17 +169,34 @@ const VehicleAccessScreen = () => {
         vehicle_type: 'car',
         vehicle_make: vehicleMake.trim() || undefined,
         notes: vehicleNotes.trim() || undefined,
+        vip_member_id: selectedVip?.id,
       }).unwrap()
 
       // This screen logs an arrival, not just a directory entry — mark the
       // vehicle as having entered right after registering it.
       await markEntry({ id: vehicle.id }).unwrap()
 
+      // Linked to a real VIP: also log a real check-in, so this arrival
+      // counts toward their visit history/report, not just this vehicle's
+      // own activity log. If they're already checked in (e.g. they walked
+      // in earlier and this is just their car arriving separately), that's
+      // an ordinary outcome, not a failure — the vehicle log already
+      // succeeded either way.
+      if (selectedVip) {
+        try {
+          await checkInVipMember(selectedVip.id).unwrap()
+        } catch {
+          // already checked in, or check-in failed for some other reason —
+          // the vehicle is still logged, so this is silently ignored
+        }
+      }
+
       Alert.alert('Success', 'Vehicle logged successfully.')
       setVehiclePlate('')
       setVehicleOwner('')
       setVehicleMake('')
       setVehicleNotes('')
+      setSelectedVip(null)
     } catch (error: any) {
       Alert.alert('Error', error?.data?.message || 'Failed to log vehicle.')
     }
@@ -212,8 +247,43 @@ const VehicleAccessScreen = () => {
               placeholder="Name for identification"
               placeholderTextColor={theme.colors.textSecondary}
               value={vehicleOwner}
-              onChangeText={setVehicleOwner}
+              onChangeText={(text) => {
+                setVehicleOwner(text)
+                if (selectedVip) setSelectedVip(null)
+              }}
             />
+            {selectedVip ? (
+              <View style={styles.linkedBadge}>
+                <Ionicons name="link" size={14} color={theme.colors.success} />
+                <Text style={styles.linkedBadgeText}>Linked to VIP directory — this arrival will count toward their visit history</Text>
+                <TouchableOpacity
+                  onPress={() => setSelectedVip(null)}
+                  accessibilityLabel="Unlink VIP"
+                  accessibilityRole="button"
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Ionicons name="close" size={16} color={theme.colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+            ) : (vipSuggestions && vipSuggestions.members.length > 0) ? (
+              <View style={styles.suggestionsBox}>
+                {vipSuggestions.members.map((vip) => (
+                  <TouchableOpacity
+                    key={vip.id}
+                    style={styles.suggestionRow}
+                    onPress={() => {
+                      setSelectedVip(vip)
+                      setVehicleOwner(`${vip.first_name} ${vip.last_name}`)
+                    }}
+                    accessibilityLabel={`Link vehicle to VIP ${vip.first_name} ${vip.last_name}`}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="star" size={14} color={theme.colors.warning} />
+                    <Text style={styles.suggestionText}>{vip.first_name} {vip.last_name}{vip.title ? ` · ${vip.title}` : ''}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ) : null}
           </View>
 
           <View style={styles.inputGroup}>
@@ -356,6 +426,11 @@ const createStyles = (theme: any) => StyleSheet.create({
     marginTop: 8,
   },
   disabledButton: { opacity: 0.6 },
+  linkedBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.isDark ? 'rgba(16,185,129,0.15)' : '#ECFDF5', borderRadius: 8, padding: 8, marginTop: 8 },
+  linkedBadgeText: { flex: 1, fontSize: 11, color: theme.colors.success, fontWeight: '600' },
+  suggestionsBox: { marginTop: 6, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.card, overflow: 'hidden' },
+  suggestionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  suggestionText: { fontSize: 13, color: theme.colors.text, fontWeight: '600' },
   submitButtonText: { color: theme.colors.white, fontWeight: '800', fontSize: 16 },
 
   scanCard: {

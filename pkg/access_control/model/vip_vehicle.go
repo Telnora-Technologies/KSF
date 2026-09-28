@@ -25,6 +25,14 @@ type VIPVehicle struct {
 	VehicleYear  uint   `json:"vehicle_year,omitempty"`       // Year of manufacture
 
 	// Owner information
+	// VipMemberId links this vehicle to a real VIP directory entry, when the
+	// vehicle was registered together with its owner through the merged
+	// VIP form (Admin/Access Control only - Traffic Unit's own standalone
+	// vehicle registration never sets this, by design: that path keeps its
+	// existing, deliberately narrower access, no VIP-directory write needed).
+	// Nullable so every pre-existing, unlinked vehicle stays exactly as-is.
+	VipMemberId      *uint      `gorm:"index" json:"vip_member_id,omitempty"`
+	VipMember        *VipMember `gorm:"foreignKey:VipMemberId" json:"vip_member,omitempty"`
 	OwnerName        string `gorm:"not null" json:"owner_name"`
 	OwnerPhone       string `json:"owner_phone,omitempty"`
 	OwnerEmail       string `json:"owner_email,omitempty"`
@@ -65,6 +73,7 @@ type VIPVehicle struct {
 
 // VIPVehicleRequest for creating/updating a VIP vehicle
 type VIPVehicleRequest struct {
+	VipMemberId      *uint      `json:"vip_member_id,omitempty"`
 	PlateNumber      string     `json:"plate_number"`
 	VehicleType      string     `json:"vehicle_type"`
 	VehicleMake      string     `json:"vehicle_make,omitempty"`

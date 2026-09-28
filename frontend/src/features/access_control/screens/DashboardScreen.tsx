@@ -72,14 +72,13 @@ const DashboardScreen = () => {
 
       <DashboardSection title="Core Functions">
         <ActionGrid items={[
-          { icon: "star", iconColor: theme.colors.warning, title: "Manage VIPs", subtitle: "Registry", href: "/(app)/badgePass" },
+          { icon: "star", iconColor: theme.colors.warning, title: "Manage VIPs", subtitle: "Directory & Vehicles", href: "/(app)/badgePass" },
           { icon: "car", iconColor: theme.colors.success, title: "Vehicle Log", subtitle: "Entry/Exit", href: "/(app)/vehicles" },
           { icon: "document-text", iconColor: theme.colors.info, title: "Report Incident", subtitle: "Create New", href: "/(app)/reports" },
           { icon: "alert-circle", iconColor: theme.colors.error, title: "Escalate", subtitle: "Alert QRF", href: "/(app)/emergencyPush" },
           // '#8B5CF6' is a deliberate violet accent with no matching theme token — left as a literal
           { icon: "list", iconColor: "#8B5CF6", title: "Incident History", subtitle: "View Logs", href: "/(app)/accessControlIncidents" },
           { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
-          { icon: "person-add", iconColor: theme.colors.warning, title: "Add VIP", subtitle: "New VIP Entry", href: "/(app)/addVip" },
         ]} />
       </DashboardSection>
 

@@ -55,8 +55,8 @@ const AdminDashboardScreen = () => {
       <DashboardSection title="Hierarchy Management">
         <ActionGrid items={[
           { icon: "person-add", iconColor: theme.colors.info, title: "Users", subtitle: "Accounts", href: "/(app)/users" },
-          { icon: "card", iconColor: "#EC4899", title: "VIP Registry", subtitle: "Members & Access", href: "/(app)/badgePass" }, // decorative accent color, no semantic theme mapping
-          { icon: "star", iconColor: "#EC4899", title: "Add VIP", subtitle: "New VIP Entry", href: "/(app)/addVip" }, // decorative accent color, no semantic theme mapping
+          { icon: "card", iconColor: "#EC4899", title: "Manage VIPs", subtitle: "Directory & Vehicles", href: "/(app)/badgePass" }, // decorative accent color, no semantic theme mapping
+          { icon: "bar-chart", iconColor: "#EC4899", title: "VIP Report", subtitle: "Visit Frequency", href: "/(app)/vipReport" }, // decorative accent color, no semantic theme mapping
           { icon: "ribbon", iconColor: "#8B5CF6", title: "Roles", subtitle: "Permissions", href: "/(app)/roleAssignment" }, // decorative accent color, distinct from any theme token
         ]} />
       </DashboardSection>

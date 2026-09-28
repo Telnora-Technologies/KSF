@@ -96,7 +96,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   admin: {
     allowedScreens: [
       'dashboard', 'users', 'operations', 'tracking', 'map', 'broadcast', 'reports',
-      'addUser', 'addOperation', 'incidentHistory', 'operationHistory', 'operationRoster', 'rosterPicker', 'eventSummary', 'addVip', 'assignGideon',
+      'addUser', 'addOperation', 'incidentHistory', 'operationHistory', 'operationRoster', 'rosterPicker', 'eventSummary', 'addVip', 'vipReport', 'assignGideon',
       'operationControl', 'specialRoles', 'personnelStatus',
       'rule_engine/index', 'rule_engine/logs', 'verificationLogs', 'onboardingWizard',
       'exportData', 'exportPersonnel', 'exportIncidents',
@@ -361,7 +361,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'compliance/index', 'notifications', 'settings',
       'incidentHistory',
       'transportReports',
-      'operationHistory', 'operationRoster', 'eventSummary', 'myLeadership',
+      'operationHistory', 'operationRoster', 'eventSummary', 'myLeadership', 'vipReport',
       // C13c: reviewing a report to link it to a blacklist entry - the same
       // blacklist authority Admin already has (C13b). Renders the read-only,
       // blacklist-link-only view of Admin's report screen, not the

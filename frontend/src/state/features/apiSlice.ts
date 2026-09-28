@@ -287,6 +287,17 @@ export interface VipVisit {
   checked_out_by?: { id: number; firstname: string; lastname: string };
 }
 
+export interface VipVisitSummary {
+  vip_member_id: number;
+  first_name: string;
+  last_name: string;
+  title?: string;
+  present: boolean;
+  visit_count: number;
+  last_check_in?: string;
+  last_check_out?: string;
+}
+
 export interface CreateVipPassPayload {
   first_name: string;
   last_name: string;
@@ -348,6 +359,7 @@ export interface PerformanceMember {
 // VIP Vehicle Types
 export interface VipVehicle {
   id: number;
+  vip_member_id?: number;
   plate_number: string;
   vehicle_type: string;
   vehicle_make?: string;
@@ -384,6 +396,7 @@ export interface VipVehicle {
 }
 
 export interface CreateVipVehiclePayload {
+  vip_member_id?: number;
   plate_number: string;
   vehicle_type: string;
   vehicle_make?: string;
@@ -1075,6 +1088,11 @@ export const apiSlice = createApi({
         method: 'POST',
         body: payload,
       }),
+      // Every sibling VipMember read endpoint unwraps the {success, data,
+      // message} envelope - this one didn't, so the merged VIP form's
+      // `member.id` (used to link the vehicle it just created) was always
+      // undefined, silently dropping vip_member_id from the vehicle payload.
+      transformResponse: (response: { data: VipMember }) => response.data,
       invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
     }),
 
@@ -1085,6 +1103,12 @@ export const apiSlice = createApi({
         result
           ? [...result.map(({ id }) => ({ type: 'Badge' as const, id })), { type: 'Badge', id: 'LIST' }]
           : [{ type: 'Badge', id: 'LIST' }],
+    }),
+
+    getVipMemberById: builder.query<VipMember, number>({
+      query: (id) => `access_control/vip-members/${id}`,
+      transformResponse: (response: { data: VipMember }) => response.data,
+      providesTags: (result, error, id) => [{ type: 'Badge', id }],
     }),
 
     searchVipMembers: builder.query<{ members: VipMember[]; total: number }, { page?: number; limit?: number; search?: string } | void>({
@@ -1113,6 +1137,8 @@ export const apiSlice = createApi({
         method: 'PUT',
         body: payload,
       }),
+      // Same missing unwrap as createVipMember above.
+      transformResponse: (response: { data: VipMember }) => response.data,
       invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
     }),
 
@@ -1154,6 +1180,7 @@ export const apiSlice = createApi({
         { type: 'Badge', id: 'LIST' },
         { type: 'Badge', id },
         { type: 'Badge', id: `VISITS_${id}` },
+        { type: 'Badge', id: 'VIP_REPORT' },
       ],
     }),
 
@@ -1166,6 +1193,7 @@ export const apiSlice = createApi({
         { type: 'Badge', id: 'LIST' },
         { type: 'Badge', id },
         { type: 'Badge', id: `VISITS_${id}` },
+        { type: 'Badge', id: 'VIP_REPORT' },
       ],
     }),
 
@@ -1173,6 +1201,14 @@ export const apiSlice = createApi({
       query: (id) => `access_control/vip-members/${id}/visits`,
       transformResponse: (response: { data: VipVisit[] }) => response.data || [],
       providesTags: (result, error, id) => [{ type: 'Badge', id: `VISITS_${id}` }],
+    }),
+
+    // The cross-VIP report — visit counts, last visit, current presence —
+    // for Admin and M&E, not scoped to any one VIP like the history above.
+    getVipVisitReport: builder.query<VipVisitSummary[], void>({
+      query: () => 'access_control/vip-members/report',
+      transformResponse: (response: { data: VipVisitSummary[] }) => response.data || [],
+      providesTags: [{ type: 'Badge', id: 'VIP_REPORT' }],
     }),
 
     getBadges: builder.query<Badge[], void>({
@@ -3024,6 +3060,15 @@ export const apiSlice = createApi({
       providesTags: (result, error, id) => [{ type: 'VipVehicle', id }],
     }),
 
+    // The merged VIP form's edit-mode lookup: does this VIP already have a
+    // linked vehicle? A real "not found" is an ordinary outcome (most VIPs
+    // have no vehicle) - the caller checks isError, not a thrown failure.
+    getVipVehicleByMember: builder.query<VipVehicle, number>({
+      query: (memberId) => `access_control/vip-vehicles/member/${memberId}`,
+      transformResponse: (response: { data: VipVehicle }) => response.data,
+      providesTags: (result, error, memberId) => [{ type: 'VipVehicle', id: `MEMBER_${memberId}` }],
+    }),
+
 
     createVipVehicle: builder.mutation<VipVehicle, CreateVipVehiclePayload>({
       query: (payload) => ({
@@ -3289,6 +3334,7 @@ export const {
   useGetBadgesQuery,
   // VIP Passes
   useCreateVipMemberMutation,
+  useGetVipMemberByIdQuery,
   useGetVipMembersQuery,
   useSearchVipMembersQuery,
   useUpdateVipMemberMutation,
@@ -3298,6 +3344,7 @@ export const {
   useCheckInVipMemberMutation,
   useCheckOutVipMemberMutation,
   useGetVipVisitHistoryQuery,
+  useGetVipVisitReportQuery,
   // Lost Pass Request
   // Rule Engine
   useGetTriggersQuery,
@@ -3313,6 +3360,7 @@ export const {
   // VIP Vehicles
   useGetVipVehiclesQuery,
   useGetVipVehicleByIdQuery,
+  useGetVipVehicleByMemberQuery,
   useCreateVipVehicleMutation,
   useUpdateVipVehicleMutation,
   useDeleteVipVehicleMutation,

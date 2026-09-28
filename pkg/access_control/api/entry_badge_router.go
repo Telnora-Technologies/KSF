@@ -64,10 +64,24 @@ func Router(router *mux.Router) {
 	vipReadRoute.HandleFunc("/vip-members/{id:[0-9]+}", GetVipMemberByID).Methods("GET")
 	vipReadRoute.HandleFunc("/vip-members/{id:[0-9]+}/visits", GetVipVisitHistory).Methods("GET")
 
+	// The cross-VIP visit report is its own, wider tier: Admin plus
+	// Monitoring & Evaluation specifically asked for visibility into how
+	// often each VIP visits, without getting the rest of VIP member
+	// visibility (name/contact/photo detail, flagging, check-in/out) that
+	// vipReadRoute above deliberately keeps to Admin/Access Control/Gideon
+	// only.
+	vipReportRoute := router.PathPrefix("/api/v1/access_control").Subrouter()
+	vipReportRoute.Use(req.AuthMiddlewareAdminOrMonitoring)
+	vipReportRoute.HandleFunc("/vip-members/report", GetVipVisitReport).Methods("GET")
+
 	vehicleReadRoute := router.PathPrefix("/api/v1/access_control").Subrouter()
 	vehicleReadRoute.Use(req.AuthMiddlewareAdminOrGideonOrAccessControlOrTrafficUnit)
 	vehicleReadRoute.HandleFunc("/vip-vehicles/search", SearchVIPVehicles).Methods("GET")
 	vehicleReadRoute.HandleFunc("/vip-vehicles/on-premises", GetVehiclesOnPremises).Methods("GET")
+	// The merged VIP form's own lookup: does this VIP already have a linked
+	// vehicle to load into edit mode? Registered ahead of the bare {id}
+	// route below so "member" is never swallowed as a numeric id attempt.
+	vehicleReadRoute.HandleFunc("/vip-vehicles/member/{member_id:[0-9]+}", GetVIPVehicleByVipMemberID).Methods("GET")
 	vehicleReadRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}", GetVIPVehicleByID).Methods("GET")
 	vehicleReadRoute.HandleFunc("/vip-vehicles/plate/{plate_number}", GetVIPVehicleByPlate).Methods("GET")
 	vehicleReadRoute.HandleFunc("/vip-vehicles/{id:[0-9]+}/activities", GetVehicleActivities).Methods("GET")

@@ -82,6 +82,28 @@ func GetVIPVehicleByPlate(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, vehicle, "VIP vehicle retrieved successfully", http.StatusOK)
 }
 
+// GetVIPVehicleByVipMemberID retrieves the vehicle linked to a VIP, if any
+func GetVIPVehicleByVipMemberID(w http.ResponseWriter, r *http.Request) {
+	idStr, err := req.GetRequestParams(r, "member_id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid VIP member ID", http.StatusBadRequest)
+		return
+	}
+
+	vehicle, err := usecase.GetVIPVehicleByVipMemberID(uint(id))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "no vehicle is linked to this VIP", http.StatusNotFound)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, vehicle, "VIP vehicle retrieved successfully", http.StatusOK)
+}
+
 // GetVehiclesOnPremises retrieves all vehicles currently on premises
 func GetVehiclesOnPremises(w http.ResponseWriter, r *http.Request) {
 	vehicles, err := usecase.GetVehiclesOnPremises()

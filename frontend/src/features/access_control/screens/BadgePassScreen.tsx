@@ -17,11 +17,8 @@ import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
 import { User } from '../../../types'
 import { router } from 'expo-router'
-import * as ImagePicker from 'expo-image-picker'
 import {
-  useCreateVipMemberMutation,
   useSearchVipMembersQuery,
-  useUpdateVipMemberMutation,
   useDeleteVipMemberMutation,
   useFlagVipMemberMutation,
   useUnflagVipMemberMutation,
@@ -33,8 +30,6 @@ import { useAppTheme } from '../../../theme/useAppTheme'
 import type { AppTheme } from '../../../theme/theme'
 import type { VipMember } from '../../../state/features/apiSlice'
 import { hasFeature } from '../../../utils/rolePermissions'
-
-type TabType = 'list' | 'add'
 
 // The accountability log for a VIP's arrivals/departures — the backend
 // tracked this (GetVipVisitHistory) but no screen ever surfaced it.
@@ -88,14 +83,15 @@ const VisitHistoryModal = ({ member, onClose, styles, theme }: { member: VipMemb
   )
 }
 
-// Simple VIP directory: register a VIP once, then check them in when they
-// arrive and check them out when they leave — no pass numbers, no expiry,
-// no lost-pass workflow. Flagging is just a visible warning marker, it
-// doesn't block check-in.
+// The VIP directory: search/browse every registered VIP, check them in when
+// they arrive and out when they leave — no pass numbers, no expiry, no
+// lost-pass workflow. Flagging is just a visible warning marker, it doesn't
+// block check-in. Registering/editing a VIP (person + their vehicle, one
+// form) happens on the dedicated addVip screen, not inline here — this
+// directory just links out to it and refetches on return.
 const BadgePassScreen = () => {
   const theme = useAppTheme()
   const styles = useMemo(() => createStyles(theme), [theme])
-  const [activeTab, setActiveTab] = useState<TabType>('list')
 
   const Header = ({ user }: { user: User | null }) => (
     <View style={styles.header}>
@@ -131,25 +127,15 @@ const BadgePassScreen = () => {
   // selectedRole, this was the one place that didn't.
   const canManageVip = selectedRole ? hasFeature(selectedRole, 'vipManagement') : false
 
-  const [vipFirstName, setVipFirstName] = useState('')
-  const [vipLastName, setVipLastName] = useState('')
-  const [vipTitle, setVipTitle] = useState('')
-  const [vipContact, setVipContact] = useState('')
-  const [vipPhoto, setVipPhoto] = useState<string | null>(null)
-  const [editingMember, setEditingMember] = useState<VipMember | null>(null)
   const [flagTarget, setFlagTarget] = useState<VipMember | null>(null)
   const [flagReason, setFlagReason] = useState('')
   const [historyTarget, setHistoryTarget] = useState<VipMember | null>(null)
 
-  const [createVipMember, { isLoading: isCreating }] = useCreateVipMemberMutation()
-  const [updateVipMember, { isLoading: isUpdating }] = useUpdateVipMemberMutation()
   const [deleteVipMember] = useDeleteVipMemberMutation()
   const [flagVipMember] = useFlagVipMemberMutation()
   const [unflagVipMember] = useUnflagVipMemberMutation()
   const [checkInVipMember, { isLoading: isCheckingIn }] = useCheckInVipMemberMutation()
   const [checkOutVipMember, { isLoading: isCheckingOut }] = useCheckOutVipMemberMutation()
-
-  const isEditing = !!editingMember
 
   // Search and pagination happen server-side (same pattern as the Admin
   // Users list) — the directory is no longer downloaded in full just to be
@@ -193,34 +179,6 @@ const BadgePassScreen = () => {
   }, [vipMembers, presenceFilter])
 
   const presentOnPageCount = (vipMembers || []).filter((m: VipMember) => m.present).length
-
-  const handleSaveVip = async () => {
-    if (!vipFirstName.trim() || !vipLastName.trim()) {
-      Alert.alert('Error', 'Please fill in first name and last name.')
-      return
-    }
-    try {
-      const payload = {
-        first_name: vipFirstName.trim(),
-        last_name: vipLastName.trim(),
-        title: vipTitle.trim() || undefined,
-        contact: vipContact.trim() || undefined,
-        photo: vipPhoto || undefined,
-      }
-      if (isEditing && editingMember) {
-        await updateVipMember({ id: editingMember.id, payload }).unwrap()
-        Alert.alert('Success', 'VIP member updated successfully.')
-      } else {
-        await createVipMember(payload).unwrap()
-        Alert.alert('Success', 'VIP member registered successfully.')
-      }
-      resetForm()
-      setActiveTab('list')
-      refetch()
-    } catch (error: any) {
-      Alert.alert('Error', error.data?.message || (isEditing ? 'Failed to update VIP member.' : 'Failed to register VIP member.'))
-    }
-  }
 
   const handleRemove = (member: VipMember) => {
     Alert.alert(
@@ -279,110 +237,13 @@ const BadgePassScreen = () => {
     }
   }
 
-  const resetForm = () => {
-    setVipFirstName('')
-    setVipLastName('')
-    setVipTitle('')
-    setVipContact('')
-    setVipPhoto(null)
-    setEditingMember(null)
-  }
-
+  // Register/edit both happen on the merged addVip screen (person + their
+  // vehicle, one form) - this directory just links out to it. router.back()
+  // returns here, and the search query refetches on focus regardless, so no
+  // manual refetch()-on-return wiring is needed.
   const startEdit = (member: VipMember) => {
-    setEditingMember(member)
-    setVipFirstName(member.first_name || '')
-    setVipLastName(member.last_name || '')
-    setVipTitle(member.title || '')
-    setVipContact(member.contact || '')
-    setVipPhoto(member.photo || null)
-    setActiveTab('add')
+    router.push(`/(app)/addVip?id=${member.id}` as any)
   }
-
-  const PhotoCapture = ({
-    photo,
-    onCapture,
-    label,
-  }: {
-    photo: string | null
-    onCapture: (base64: string) => void
-    label: string
-  }) => {
-    const [loading, setLoading] = useState(false)
-
-    const takePhoto = async () => {
-      setLoading(true)
-      try {
-        const { status } = await ImagePicker.requestCameraPermissionsAsync()
-        if (status !== 'granted') {
-          Alert.alert('Permission Required', 'Camera permission is needed to capture photos.')
-          return
-        }
-        const result = await ImagePicker.launchCameraAsync({
-          mediaTypes: ImagePicker.MediaTypeOptions.Images,
-          allowsEditing: true,
-          aspect: [1, 1],
-          quality: 0.5,
-          base64: true,
-        })
-        if (!result.canceled && result.assets[0].base64) {
-          onCapture(`data:image/jpeg;base64,${result.assets[0].base64}`)
-        }
-      } catch {
-        Alert.alert('Error', 'Failed to capture photo.')
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    return (
-      <View style={styles.photoSection}>
-        <Text style={styles.label}>{label}</Text>
-        {photo ? (
-          <View style={styles.photoPreviewContainer}>
-            <Image source={{ uri: photo }} style={styles.photoPreview} />
-            <TouchableOpacity
-              style={styles.removePhotoButton}
-              onPress={() => onCapture('')}
-              accessibilityLabel="Remove photo"
-              accessibilityRole="button"
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            >
-              <Ionicons name="close-circle" size={28} color={theme.colors.error} />
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <TouchableOpacity
-            style={[styles.photoButton, loading && styles.photoButtonDisabled]}
-            onPress={takePhoto}
-            disabled={loading}
-            accessibilityLabel="Capture photo"
-            accessibilityRole="button"
-          >
-            {loading ? (
-              <ActivityIndicator size="small" color={theme.colors.primary} />
-            ) : (
-              <>
-                <Ionicons name="camera-outline" size={22} color={theme.colors.primary} />
-                <Text style={styles.photoButtonText}>Capture Photo</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        )}
-      </View>
-    )
-  }
-
-  const renderTabButton = (tab: TabType, label: string, icon: keyof typeof Ionicons.glyphMap) => (
-    <TouchableOpacity
-      style={[styles.tabButton, activeTab === tab && styles.tabButtonActive]}
-      onPress={() => setActiveTab(tab)}
-      accessibilityLabel={label}
-      accessibilityRole="button"
-    >
-      <Ionicons name={icon} size={20} color={activeTab === tab ? theme.colors.primary : theme.colors.textSecondary} />
-      <Text style={[styles.tabButtonText, activeTab === tab && styles.tabButtonTextActive]}>{label}</Text>
-    </TouchableOpacity>
-  )
 
   const renderVIPList = () => (
     <>
@@ -599,73 +460,16 @@ const BadgePassScreen = () => {
     </>
   )
 
-  const renderAddVIP = () => (
-    <ScrollView style={styles.formContainer} contentContainerStyle={styles.formContent} keyboardShouldPersistTaps="handled">
-      <View style={styles.formCard}>
-        <View style={styles.formHeader}>
-          <Ionicons name={isEditing ? 'create-outline' : 'person-add-outline'} size={24} color={theme.colors.primary} />
-          <Text style={styles.formTitle}>{isEditing ? 'Edit VIP Member' : 'Register New VIP'}</Text>
-          {isEditing && (
-            <TouchableOpacity
-              onPress={() => { resetForm() }}
-              accessibilityLabel="Cancel edit"
-              accessibilityRole="button"
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            >
-              <Text style={styles.cancelEdit}>Cancel</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        <Text style={styles.label}>First Name</Text>
-        <TextInput style={styles.input} placeholder="First name" placeholderTextColor={theme.colors.textSecondary} value={vipFirstName} onChangeText={setVipFirstName} autoCapitalize="words" />
-
-        <Text style={styles.label}>Last Name</Text>
-        <TextInput style={styles.input} placeholder="Last name" placeholderTextColor={theme.colors.textSecondary} value={vipLastName} onChangeText={setVipLastName} autoCapitalize="words" />
-
-        <Text style={styles.label}>Title (optional)</Text>
-        <TextInput style={styles.input} placeholder="e.g. Pastor, Dignitary" placeholderTextColor={theme.colors.textSecondary} value={vipTitle} onChangeText={setVipTitle} />
-
-        <Text style={styles.label}>Contact (optional)</Text>
-        <TextInput style={styles.input} placeholder="Phone number" placeholderTextColor={theme.colors.textSecondary} value={vipContact} onChangeText={setVipContact} keyboardType="phone-pad" />
-
-        <PhotoCapture label="Photo (optional)" photo={vipPhoto} onCapture={setVipPhoto} />
-
-        <TouchableOpacity
-          style={[styles.generateButton, (isCreating || isUpdating) && styles.generateButtonDisabled]}
-          onPress={handleSaveVip}
-          disabled={isCreating || isUpdating}
-          accessibilityLabel={isEditing ? 'Save changes' : 'Register VIP'}
-          accessibilityRole="button"
-        >
-          {(isCreating || isUpdating) ? (
-            <ActivityIndicator color={theme.colors.text} />
-          ) : (
-            <>
-              <Ionicons name={isEditing ? 'checkmark-outline' : 'sparkles-outline'} size={20} color={theme.colors.text} />
-              <Text style={styles.generateButtonText}>{isEditing ? 'Save Changes' : 'Register VIP'}</Text>
-            </>
-          )}
-        </TouchableOpacity>
-      </View>
-    </ScrollView>
-  )
-
   return (
     <SafeAreaView style={styles.safeArea}>
       <Header user={user} />
 
-      <View style={styles.tabContainer}>
-        {renderTabButton('list', 'VIP Directory', 'people-outline')}
-        {canManageVip && renderTabButton('add', 'Register VIP', 'person-add-outline')}
-      </View>
-
-      {activeTab === 'list' || !canManageVip ? renderVIPList() : renderAddVIP()}
+      {renderVIPList()}
 
       {canManageVip && (
         <TouchableOpacity
           style={styles.fab}
-          onPress={() => setActiveTab('add')}
+          onPress={() => router.push('/(app)/addVip' as any)}
           accessibilityLabel="Register new VIP"
           accessibilityRole="button"
         >
@@ -718,11 +522,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   headerTitle: { flex: 1, fontSize: 20, fontWeight: 'bold', color: theme.colors.text },
   headerRight: { flexDirection: 'row', alignItems: 'center' },
   headerAvatar: { width: 40, height: 40, borderRadius: 20 },
-  tabContainer: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12, gap: 12 },
-  tabButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 12, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border },
-  tabButtonActive: { backgroundColor: theme.colors.primary + '15', borderColor: theme.colors.primary },
-  tabButtonText: { fontSize: 15, fontWeight: '600', color: theme.colors.textSecondary },
-  tabButtonTextActive: { color: theme.colors.primary },
   presenceSummary: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 12, backgroundColor: theme.colors.success + '15', padding: 10, borderRadius: 10 },
   presenceSummaryText: { color: theme.colors.success, fontWeight: '700', fontSize: 13 },
   searchSection: { paddingHorizontal: 16 },
@@ -767,24 +566,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   checkOutBtn: { backgroundColor: theme.colors.foreground, borderWidth: 1, borderColor: theme.colors.border },
   checkOutBtnText: { color: theme.colors.text, fontWeight: '800', fontSize: 13 },
   actionBtn: { padding: 8, borderRadius: 8, backgroundColor: theme.colors.foreground },
-  cancelEdit: { fontSize: 14, color: theme.colors.error, fontWeight: '600', marginLeft: 'auto' },
-  formContainer: { flex: 1 },
-  formContent: { padding: 16, paddingBottom: 100 },
-  formCard: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: theme.colors.border },
-  formHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  formTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.text },
-  label: { fontSize: 14, fontWeight: '600', color: theme.colors.text, marginBottom: 8, marginTop: 12 },
-  input: { backgroundColor: theme.colors.foreground, borderRadius: 10, padding: 14, fontSize: 16, borderWidth: 1, borderColor: theme.colors.border, color: theme.colors.text },
-  photoSection: { marginTop: 8, marginBottom: 16 },
-  photoButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16, borderRadius: 10, borderWidth: 2, borderColor: theme.colors.border, borderStyle: 'dashed', backgroundColor: theme.colors.foreground },
-  photoButtonDisabled: { opacity: 0.6 },
-  photoButtonText: { fontWeight: '600', color: theme.colors.primary, fontSize: 15 },
-  photoPreviewContainer: { alignItems: 'center', paddingVertical: 8 },
-  photoPreview: { width: 140, height: 140, borderRadius: 70, borderWidth: 4, borderColor: theme.colors.primary },
-  removePhotoButton: { position: 'absolute', top: 8, backgroundColor: theme.colors.background, borderRadius: 14 },
-  generateButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.warning, paddingVertical: 16, borderRadius: 12, gap: 10, marginTop: 20 },
-  generateButtonDisabled: { opacity: 0.6 },
-  generateButtonText: { color: theme.colors.text, fontWeight: 'bold', fontSize: 17 },
   fab: { position: 'absolute', bottom: 24, right: 24, width: 60, height: 60, borderRadius: 30, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 4 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 30 },
   modalContent: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 20 },

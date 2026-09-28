@@ -294,3 +294,76 @@ func GetVipVisitHistory(memberId uint) ([]acModel.VipVisit, error) {
 	}
 	return visits, nil
 }
+
+// VipVisitSummary is one row of the cross-VIP visit report: how many times
+// this VIP has come in, when they last arrived/left, and whether they're on
+// premises right now. Nothing aggregated this way existed before — every
+// other visit query was scoped to a single VIP.
+type VipVisitSummary struct {
+	VipMemberId  uint       `json:"vip_member_id"`
+	FirstName    string     `json:"first_name"`
+	LastName     string     `json:"last_name"`
+	Title        string     `json:"title,omitempty"`
+	Present      bool       `json:"present"`
+	VisitCount   int64      `json:"visit_count"`
+	LastCheckIn  *time.Time `json:"last_check_in,omitempty"`
+	LastCheckOut *time.Time `json:"last_check_out,omitempty"`
+}
+
+// GetVipVisitReport builds the summary above for every VIP in the directory.
+// Visits are pulled once, newest first, and folded in a single pass rather
+// than queried per-member, since the directory is small enough that one
+// query beats N+1 round trips.
+func GetVipVisitReport() ([]VipVisitSummary, error) {
+	db := database.GetDB()
+	var members []acModel.VipMember
+	if err := db.Order("first_name ASC").Find(&members).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	members = attachPresence(members)
+
+	var visits []acModel.VipVisit
+	if err := db.Order("check_in_time DESC").Find(&visits).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+
+	type visitAgg struct {
+		count        int64
+		lastCheckIn  time.Time
+		lastCheckOut *time.Time
+	}
+	aggByMember := map[uint]*visitAgg{}
+	for _, v := range visits {
+		agg, ok := aggByMember[v.VipMemberId]
+		if !ok {
+			agg = &visitAgg{}
+			aggByMember[v.VipMemberId] = agg
+		}
+		agg.count++
+		// visits is ordered newest-first, so the first one seen per member is
+		// their most recent
+		if agg.count == 1 {
+			agg.lastCheckIn = v.CheckInTime
+			agg.lastCheckOut = v.CheckOutTime
+		}
+	}
+
+	summaries := make([]VipVisitSummary, 0, len(members))
+	for _, m := range members {
+		summary := VipVisitSummary{
+			VipMemberId: m.ID,
+			FirstName:   m.FirstName,
+			LastName:    m.LastName,
+			Title:       m.Title,
+			Present:     m.Present,
+		}
+		if agg, ok := aggByMember[m.ID]; ok {
+			summary.VisitCount = agg.count
+			checkIn := agg.lastCheckIn
+			summary.LastCheckIn = &checkIn
+			summary.LastCheckOut = agg.lastCheckOut
+		}
+		summaries = append(summaries, summary)
+	}
+	return summaries, nil
+}

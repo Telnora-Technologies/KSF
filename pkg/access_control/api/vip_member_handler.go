@@ -204,3 +204,14 @@ func GetVipVisitHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	req.SendSuccessResponse(w, true, visits, "VIP visit history retrieved successfully", http.StatusOK)
 }
+
+// GetVipVisitReport returns the cross-VIP visit summary: how many times each
+// VIP has come in, their last visit, and whether they're on premises now.
+func GetVipVisitReport(w http.ResponseWriter, r *http.Request) {
+	report, err := usecase.GetVipVisitReport()
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, report, "VIP visit report retrieved successfully", http.StatusOK)
+}
