@@ -202,9 +202,15 @@ func GetClosedTodayIncidents(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
+	// G-closed-today: Incident used to be embedded anonymously here, which
+	// Go's JSON encoder flattens onto the response object with no "incident"
+	// key at all - every frontend consumer of this endpoint (the closed-today
+	// list, its incident-detail link, and the analytics preview) expects the
+	// nested {incident, response_duration} shape below and crashed reading
+	// undefined.incident on every real row.
 	type ResponseItem struct {
-		model.Incident
-		ResponseDuration string `json:"response_duration"`
+		Incident         model.Incident `json:"incident"`
+		ResponseDuration string         `json:"response_duration"`
 	}
 	var responseItems []ResponseItem
 	for _, inc := range incidents {
