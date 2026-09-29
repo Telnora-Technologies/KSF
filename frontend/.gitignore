@@ -23,6 +23,13 @@ android/app/*.keystore
 !android/app/debug.keystore
 android/app/keystore.properties
 
+# Firebase credentials (B8) - google-services.json identifies the app to
+# Firebase (not secret by Google's own docs, but no reason to publish it) and
+# the admin SDK service account key is a real secret (full backend access to
+# the Firebase project) - neither belongs in git.
+google-services.json
+*firebase-adminsdk*.json
+
 # metro
 .metro-health-check*
 
