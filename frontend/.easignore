@@ -1,0 +1,9 @@
+# EAS Build's own file archiver does not reliably respect nested .gitignore
+# files (confirmed: android/build/ - which contains a Windows-absolute-path
+# autolinking.json that breaks every community native module's variant
+# registration on EAS's Linux builder - was still being uploaded despite
+# being listed in android/.gitignore). List build output dirs explicitly
+# here, since .easignore is EAS's own dedicated exclude mechanism.
+android/build/
+android/app/build/
+android/.gradle/
