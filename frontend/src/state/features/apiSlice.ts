@@ -36,6 +36,9 @@ import {
   SetParkingZoneOpenPayload,
   CreateParkingZonePayload,
   ZoneOfficerAssignment,
+  ParkingRecord,
+  RecordTrafficParkingPayload,
+  UpdateParkingStatusPayload,
   Shift,
   AssignShiftPayload,
   BlacklistEntry,
@@ -726,6 +729,7 @@ export const apiSlice = createApi({
     'AuditLogs',
     'ParkingZone',
     'ParkingAssignment',
+    'ParkingRecord',
     'Incident',
     'LostFound',
     'Vehicle',
@@ -2041,6 +2045,35 @@ export const apiSlice = createApi({
       ],
     }),
 
+    // Vehicle parking log (pkg/parking) - a Traffic officer logging a
+    // specific plate's arrival, then marking it parked/exited. Distinct
+    // from the ParkingZone endpoints above (the lot itself).
+    getCurrentlyParkedTraffic: builder.query<ParkingRecord[], void>({
+      query: () => 'parking/current?zone=TRAFFIC',
+      transformResponse: (response: { data: { data: ParkingRecord[] } }) => response.data?.data || [],
+      providesTags: (result) =>
+        result
+          ? [...result.map(({ id }) => ({ type: 'ParkingRecord' as const, id })), { type: 'ParkingRecord', id: 'LIST' }]
+          : [{ type: 'ParkingRecord', id: 'LIST' }],
+    }),
+
+    recordTrafficParking: builder.mutation<ParkingRecord, RecordTrafficParkingPayload>({
+      query: (body) => ({
+        url: 'parking/traffic',
+        method: 'POST',
+        body: { main_zone: 'TRAFFIC', ...body },
+      }),
+      invalidatesTags: [{ type: 'ParkingRecord', id: 'LIST' }],
+    }),
+
+    updateParkingStatus: builder.mutation<ParkingRecord, UpdateParkingStatusPayload>({
+      query: ({ id, ...body }) => ({
+        url: `parking/${id}/status`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: [{ type: 'ParkingRecord', id: 'LIST' }],
+    }),
 
     // --- Incident Reporting Endpoints (Updated) ---
     reportIncident: builder.mutation<Incident, { payload: CreateIncidentPayload; userId?: number }>({
@@ -3381,6 +3414,9 @@ export const {
   useGetEligibleZoneOfficersQuery,
   useAssignZoneOfficerMutation,
   useRemoveZoneOfficerMutation,
+  useGetCurrentlyParkedTrafficQuery,
+  useRecordTrafficParkingMutation,
+  useUpdateParkingStatusMutation,
   // Incidents
   useReportIncidentMutation,
   useGetIncidentsQuery,

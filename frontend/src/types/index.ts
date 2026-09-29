@@ -534,6 +534,37 @@ export interface ZoneOfficerAssignment {
   assigned_at: string;
 }
 
+// --- Vehicle parking log (pkg/parking) - a plate's arrive/park/exit record,
+// distinct from ParkingZone (the lot itself) above ---
+export type ParkingRecordStatus = 'ARRIVED' | 'PARKED' | 'EXITED';
+export type TrafficSubZone = 'A' | 'B' | 'C' | 'OVERFLOW' | 'DROP_OFF';
+
+export interface ParkingRecord {
+  id: number;
+  main_zone: 'TRAFFIC' | 'ACCESS';
+  sub_zone: string;
+  time_in: string;
+  time_out?: string;
+  status: ParkingRecordStatus;
+  plate_number?: string;
+  category?: string;
+  handled_by: string;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RecordTrafficParkingPayload {
+  sub_zone: TrafficSubZone;
+  plate_number?: string;
+  notes?: string;
+}
+
+export interface UpdateParkingStatusPayload {
+  id: number;
+  status: ParkingRecordStatus;
+  notes?: string;
+}
 
 // --- QRF Types ---
 export type QRFStatus = 'Pending' | 'Accepted' | 'EnRoute' | 'OnScene' | 'Completed';
