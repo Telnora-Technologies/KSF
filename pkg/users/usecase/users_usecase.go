@@ -1612,6 +1612,19 @@ func ChangePassword(userID uint, oldPassword, newPassword string) error {
 
 	userrepo.UpdateAuditLog(user, "change_password", "User changed their password")
 
+	// Every other password-affecting action (Admin reset, suspend/deactivate,
+	// delete) ends the person's existing sessions immediately so a stolen
+	// token/session stops working right away instead of riding out its TTL -
+	// self-service change was the one path that skipped this, so someone who
+	// noticed their account was compromised and changed their own password
+	// couldn't actually lock the attacker's live session out by doing so.
+	// Best-effort: the new password already works and the old one no longer
+	// does; ending live sessions must not fail the change itself.
+	if err := token.InvalidateUserTokens(user.ID); err != nil {
+		log.Println("ChangePassword: could not end the user's sessions:", err)
+	}
+	DisconnectChatSockets(user.ID, "password_changed")
+
 	return nil
 }
 
