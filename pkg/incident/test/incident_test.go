@@ -119,27 +119,29 @@ func TestAcceptIncident_AlreadyAssigned_Denied(t *testing.T) {
 	assert.Equal(t, uint(20), reloaded.AssignedTo, "original claimant must remain assigned")
 }
 
-// TestAcceptIncident_AdminBypassesEscalationRequirement preserves the
-// existing intended behavior: Admin may assign any unassigned incident to
-// themselves regardless of escalation status, consistent with their
-// unconditional override in authorizeCloseIncident/authorizeQRFAssignee
-// elsewhere in this package.
-func TestAcceptIncident_AdminBypassesEscalationRequirement(t *testing.T) {
+// TestAcceptIncident_AdminCannotSelfAssign: owner decision - incidents must
+// never be self-assigned outside proper dispatch. Admin is not a field
+// responder, so Admin may no longer claim an incident via Accept just
+// because they administer the app; Admin's real tools (reassign to a
+// queue, note, close) are unaffected and live elsewhere in this package.
+func TestAcceptIncident_AdminCannotSelfAssign(t *testing.T) {
 	db := setupIncidentTestDB(t)
 	inc := createTestIncident(t, db, false, 0)
 	admin := actorWithRole(1, userModel.ROLE_ADMIN)
 
-	accepted, err := usecase.AcceptIncident(uint(inc.ID), admin)
-	require.NoError(t, err)
-	assert.Equal(t, uint(1), accepted.AssignedTo)
+	_, err := usecase.AcceptIncident(uint(inc.ID), admin)
+	require.Error(t, err)
+
+	var reloaded model.Incident
+	require.NoError(t, db.First(&reloaded, inc.ID).Error)
+	assert.Equal(t, uint(0), reloaded.AssignedTo, "incident must remain unassigned")
 }
 
-// TestAcceptIncident_GideonOnlyOnOwnOperation: a Gideon is operation-only.
-// They may claim an unassigned incident that belongs to an ACTIVE operation
-// they command, and nothing else - not an unlinked incident, not another
-// operation's incident (even one already escalated to QRF), and nothing at
-// all when they command no active operation.
-func TestAcceptIncident_GideonOnlyOnOwnOperation(t *testing.T) {
+// TestAcceptIncident_GideonCannotSelfAssign: same owner decision as Admin -
+// a Gideon commands an operation but is not a field responder, so
+// commanding the operation an incident belongs to no longer lets them
+// self-claim it via Accept, escalated or not.
+func TestAcceptIncident_GideonCannotSelfAssign(t *testing.T) {
 	db := setupIncidentTestDB(t)
 	gideon := actorWithRole(2, userModel.ROLE_GIDEON)
 
@@ -162,14 +164,16 @@ func TestAcceptIncident_GideonOnlyOnOwnOperation(t *testing.T) {
 	require.Error(t, err, "another operation's incident must be refused")
 	_, err = usecase.AcceptIncident(uint(unlinked.ID), gideon)
 	require.Error(t, err, "an unlinked incident must be refused")
+	_, err = usecase.AcceptIncident(uint(inOwn.ID), gideon)
+	require.Error(t, err, "even the Gideon's own operation's incident must be refused - Gideon is not a field responder")
 
-	accepted, err := usecase.AcceptIncident(uint(inOwn.ID), gideon)
-	require.NoError(t, err)
-	assert.Equal(t, uint(2), accepted.AssignedTo)
+	var reloaded model.Incident
+	require.NoError(t, db.First(&reloaded, inOwn.ID).Error)
+	assert.Equal(t, uint(0), reloaded.AssignedTo, "incident must remain unassigned")
 
 	noOp := actorWithRole(9, userModel.ROLE_GIDEON)
 	_, err = usecase.AcceptIncident(uint(inOther.ID), noOp)
-	require.Error(t, err, "a Gideon commanding no active operation must be refused")
+	require.Error(t, err, "a Gideon commanding no active operation must also be refused")
 }
 
 // TestCreateIncident_NoLocation_DoesNotCrash proves C6c: BeforeCreate used to

@@ -1103,25 +1103,25 @@ func GetClosedTodayIncidents(userID uint) ([]model.Incident, error) {
 	return incidents, nil
 }
 
-// AcceptIncident claims a shared QRF-queue incident for actor. Uses a
-// conditional UPDATE (WHERE assigned_to = 0, plus escalated_to_qrf = 1 for
-// non-Admin/Gideon actors) instead of read-then-write, so two QRF members
-// accepting the same incident at nearly the same time can't both succeed —
-// whichever UPDATE actually flips assigned_to away from 0 wins, and the
-// loser gets a clear "already claimed" error instead of silently
-// overwriting the winner's claim.
+// AcceptIncident claims a shared-queue incident for actor - only a
+// field-response role may do this (QRF, or access_control/surveillance/
+// crowd_control/traffic claiming from their own role's queue), and only an
+// incident actually routed to that queue. Uses a conditional UPDATE (WHERE
+// assigned_to = 0, plus the queue-membership condition) instead of
+// read-then-write, so two responders accepting the same incident at nearly
+// the same time can't both succeed — whichever UPDATE actually flips
+// assigned_to away from 0 wins, and the loser gets a clear "already
+// claimed" error instead of silently overwriting the winner's claim.
 //
 // A QRF member could previously accept ANY unassigned incident, escalated
 // or not — bypassing EscalateIncidentToQRF's own role restriction on who
 // may push a report into the QRF queue in the first place. The
 // escalated_to_qrf condition below is evaluated by the database as part of
 // the same atomic UPDATE, not as a separate read beforehand, so it can't be
-// raced or bypassed by a client-supplied flag. Admin keeps its existing
-// unconditional ability to assign any unassigned incident; Gideon's bypass
-// is scoped to incidents on an operation they command (or, like everyone
-// else, anything already in the shared QRF queue) — Gideon previously had
-// the same unconditional bypass as Admin here too, letting any Gideon claim
-// any unassigned incident anywhere, not just their own operation's.
+// raced or bypassed by a client-supplied flag. Admin and Gideon no longer
+// get a bypass here at all (owner decision): neither is a field responder,
+// so neither may self-claim an incident just because they command it or
+// administer the app — see the comment below.
 func AcceptIncident(incidentID uint, actor userModel.Users) (model.Incident, error) {
 	db := database.GetDB()
 	now := time.Now()
@@ -1132,26 +1132,24 @@ func AcceptIncident(incidentID uint, actor userModel.Users) (model.Incident, err
 	// assigned_to = 0, so Admin's unconditional bypass below could otherwise
 	// "accept" an already-closed record.
 	query := db.Model(&model.Incident{}).Where("id = ? AND assigned_to = 0 AND status != ?", incidentID, "Closed")
-	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
-		// unconditional
-	} else if userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
-		opIds, err := gideonOperationIds(actor)
-		if err != nil {
-			return model.Incident{}, err
-		}
-		// A Gideon may claim only incidents on an operation they command,
-		// never another operation's QRF-queued incident.
-		if len(opIds) == 0 {
-			return model.Incident{}, fmt.Errorf("you can only accept incidents on an operation you command: %w", userUsecase.ErrForbidden)
-		}
-		query = query.Where("operation_id IN ?", opIds)
-	} else if categories := actorRoleCategories(actor); len(categories) > 0 {
+	if categories := actorRoleCategories(actor); len(categories) > 0 {
 		// A field-response role (access_control, surveillance, crowd_control,
 		// traffic) may claim an incident reassigned into their own role's
 		// queue, the same way a QRF member claims from escalated_to_qrf.
 		query = query.Where("escalated_to_qrf = ? OR escalated_role IN ?", true, categories)
-	} else {
+	} else if userUsecase.CallerHasRole(actor, userModel.ROLE_QUICK_RESPONSE) {
 		query = query.Where("escalated_to_qrf = ?", true)
+	} else {
+		// Owner decision: incidents must never be self-assigned outside
+		// proper dispatch. Admin and Gideon used to be able to Accept ANY
+		// unassigned incident (Admin: anywhere; Gideon: anywhere on an
+		// operation they command) even though neither is a field responder
+		// and the incident was never routed to a queue they're part of -
+		// putting their own name on record as the responder while bypassing
+		// ReassignIncidentToRole's role restriction entirely. Their real
+		// tools stay unchanged: reassign to a role's queue, add a note, or
+		// close (see B3) - just never self-claim.
+		return model.Incident{}, fmt.Errorf("only a field-response role may accept an incident from its queue: %w", userUsecase.ErrForbidden)
 	}
 
 	result := query.Updates(map[string]interface{}{
