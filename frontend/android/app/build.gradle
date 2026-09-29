@@ -101,9 +101,15 @@ if (hasLocalKeystoreProperties) {
 // EAS's remote-credentials build generates android/app/eas-build.gradle at
 // build time with the real production keystore (see apply-from below); its
 // presence is just as valid a "real keystore configured" signal as our own
-// local keystore.properties for the R2 guard below.
+// local keystore.properties for the R2 guard below. Also recognize AGP's own
+// standard CI-injected-signing properties (android.injected.signing.*) as a
+// fallback signal, since that's the convention most CI systems (and possibly
+// EAS for this "generic"/bare workflow project) use instead of a generated
+// file - neither can ever be set on an ordinary unsigned local build, so this
+// only widens what counts as "really configured," never weakens the guard.
 def hasEasBuildGradle = file('eas-build.gradle').exists()
-def hasReleaseKeystore = hasLocalKeystoreProperties || hasEasBuildGradle
+def hasInjectedSigningProps = project.hasProperty('android.injected.signing.store.file')
+def hasReleaseKeystore = hasLocalKeystoreProperties || hasEasBuildGradle || hasInjectedSigningProps
 
 android {
     ndkVersion rootProject.ext.ndkVersion
