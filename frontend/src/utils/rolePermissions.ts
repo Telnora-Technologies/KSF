@@ -223,6 +223,9 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'dashboard', 'vehicles', 'badgePass', 'reports', 'incidentHistory',
       'accessControlIncidents', 'notifications', 'settings', 'emergencyPush', 'addVip',
       'myLeadership',
+      // Owner decision 2026-09-29: Access Control and Admin are the only two
+      // roles with real control of Lost & Found.
+      'lost_and_found/index', 'lost_and_found/add', 'lost_and_found/[id]',
     ],
     features: {
       incidentReporting: true, incidentManagement: false, incidentClose: false,

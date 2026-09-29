@@ -79,6 +79,10 @@ const DashboardScreen = () => {
           // '#8B5CF6' is a deliberate violet accent with no matching theme token — left as a literal
           { icon: "list", iconColor: "#8B5CF6", title: "Incident History", subtitle: "View Logs", href: "/(app)/accessControlIncidents" },
           { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+          // Owner decision 2026-09-29: Access Control and Admin are the only
+          // two roles with real control of Lost & Found.
+          // '#64748B' is a decorative slate accent, no matching theme token - same as Admin's own tile
+          { icon: "search", iconColor: "#64748B", title: "Lost & Found", subtitle: "Item Registry", href: "/(app)/lost_and_found" },
         ]} />
       </DashboardSection>
 
