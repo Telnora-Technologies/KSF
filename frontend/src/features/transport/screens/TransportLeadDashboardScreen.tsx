@@ -181,7 +181,7 @@ const TransportLeadDashboardScreen = () => {
 
           <TouchableOpacity
             style={styles.actionCard}
-            onPress={() => router.push('/(app)/transportRoutesManagement')}
+            onPress={() => router.push('/(app)/transportCreateRoute')}
             accessibilityLabel="Add Route"
             accessibilityRole="button"
           >
@@ -194,7 +194,7 @@ const TransportLeadDashboardScreen = () => {
 
           <TouchableOpacity
             style={styles.actionCard}
-            onPress={() => router.push('/(app)/myLeadership')}
+            onPress={() => router.push('/(app)/transportMyTeam')}
             accessibilityLabel="My Team"
             accessibilityRole="button"
           >

@@ -850,6 +850,30 @@ export interface TransportRoute {
   updated_at: string;
 }
 
+// Everyone working transport under a Transport Lead's command on one
+// operation - not gated by the roster "is_lead" flag the generic My Team/
+// leadership screen uses, since the Lead outranks these three roles by
+// role alone.
+export interface TransportTeamGroup {
+  operation_id: number;
+  operation_name: string;
+  dispatchers: Partial<User>[];
+  coordinators: Partial<User>[];
+  conductors: Partial<User>[];
+}
+
+export interface CreateTransportRoutePayload {
+  name: string;
+  program_id: number;
+  meeting_point_address: string;
+  meeting_point_lat?: number;
+  meeting_point_lng?: number;
+  pickup_time_window: string;
+  expected_attendance: number;
+  estimated_arrival?: string;
+  notes?: string;
+}
+
 export interface TransportVehicle {
   id: number;
   plate_number: string;
@@ -861,6 +885,7 @@ export interface TransportVehicle {
   capacity: number;
   driver_id?: number;
   driver_name?: string;
+  driver_phone?: string;
   notes?: string;
   is_active: boolean;
   vehicle_image_url?: string;
@@ -895,6 +920,7 @@ export interface VehicleAssignment {
   notes?: string;
   conductor_id?: number;
   conductor?: Partial<User>;
+  checked_in_at?: string;
   headcount?: number;
   created_at: string;
   updated_at: string;
@@ -928,8 +954,20 @@ export interface FulfillVehicleRequestPayload {
   vehicle_ids: number[];
 }
 
-export interface AssignConductorPayload {
+export interface AssignRouteConductorPayload {
   conductor_id: number;
+}
+
+// A conductor rostered onto a route (see AssignRouteConductorPayload) -
+// distinct from RouteCoordinator below (one person, not a roster row shape).
+export interface RouteConductorAssignment {
+  id: number;
+  route_id: number;
+  conductor_id: number;
+  conductor?: Partial<User>;
+  assigned_by: number;
+  is_active: boolean;
+  assigned_at: string;
 }
 
 export interface ConductorReportPayload {
@@ -1132,6 +1170,8 @@ export interface CreateTransportVehiclePayload {
   year?: number;
   color?: string;
   capacity: number;
+  driver_name?: string;
+  driver_phone?: string;
   driver_id?: number;
   notes?: string;
 }

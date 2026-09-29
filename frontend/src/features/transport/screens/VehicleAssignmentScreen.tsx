@@ -121,7 +121,8 @@ const VehicleAssignmentScreen = () => {
   )
 
   const handleCallDriver = useCallback((vehicle: TransportVehicle) => {
-    Alert.alert('Driver contact', vehicle.driver_name || `Driver for ${vehicle.plate_number}`)
+    const name = vehicle.driver_name || `Driver for ${vehicle.plate_number}`
+    Alert.alert('Driver contact', vehicle.driver_phone ? `${name}\n${vehicle.driver_phone}` : name)
   }, [])
 
   const handleRequestHelp = useCallback(async () => {

@@ -1167,29 +1167,29 @@ func UpdateVehicleRequest(id uint, updates map[string]interface{}) error {
 
 // ==================== CONDUCTOR REPOSITORY ====================
 
-// AssignConductorToAssignment assigns a conductor to a vehicle assignment.
-// Locks the conductor's own user row for the check + update, the same
-// pattern used for shift assignments, so two concurrent assignments of the
-// same conductor to different vehicle assignments can't both see "no active
-// assignment" and both commit.
-func AssignConductorToAssignment(assignmentID, conductorID uint) error {
+// CheckInConductor records that conductorID is now riding vehicle
+// assignmentID — a self-service action the conductor performs on boarding,
+// not an assignment made ahead of time. Locks the conductor's own user row
+// for the check + update, the same pattern shift assignments use, so two
+// concurrent check-ins by the same conductor can't both commit. Any OTHER
+// active vehicle assignment this conductor was previously checked into (on
+// any route) is cleared first — a conductor can only be on one vehicle at a
+// time, and moving vehicles is a normal, expected event, not an error.
+func CheckInConductor(assignmentID, conductorID uint) error {
 	db := database.GetDB()
+	now := time.Now()
 	return db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&userModel.Users{}, conductorID).Error; err != nil {
 			return exception.HandleDBError(err)
 		}
-		var count int64
 		if err := tx.Model(&model.VehicleAssignment{}).
 			Where("conductor_id = ? AND id != ? AND status != ?", conductorID, assignmentID, model.VEHICLE_STATUS_RETURN_COMPLETED).
-			Count(&count).Error; err != nil {
+			Updates(map[string]interface{}{"conductor_id": nil, "checked_in_at": nil}).Error; err != nil {
 			return exception.HandleDBError(err)
-		}
-		if count > 0 {
-			return fmt.Errorf("conductor already has an active assignment")
 		}
 		if err := tx.Model(&model.VehicleAssignment{}).
 			Where("id = ?", assignmentID).
-			Update("conductor_id", conductorID).Error; err != nil {
+			Updates(map[string]interface{}{"conductor_id": conductorID, "checked_in_at": now}).Error; err != nil {
 			return exception.HandleDBError(err)
 		}
 		return nil
@@ -1227,14 +1227,79 @@ func GetVehicleAssignmentsByConductor(conductorID uint) ([]model.VehicleAssignme
 	return assignments, nil
 }
 
-// IsConductorAssignedToRoute checks if a conductor has any vehicle assignment on a route
+// IsConductorAssignedToRoute checks if a conductor is rostered onto a route
+// (see RouteConductor) — this is roster membership, independent of whether
+// they've checked into a specific vehicle yet.
 func IsConductorAssignedToRoute(conductorID, routeID uint) (bool, error) {
 	db := database.GetDB()
 	var count int64
-	if err := db.Model(&model.VehicleAssignment{}).
-		Where("conductor_id = ? AND route_id = ?", conductorID, routeID).
+	if err := db.Model(&model.RouteConductor{}).
+		Where("conductor_id = ? AND route_id = ? AND is_active = ?", conductorID, routeID, true).
 		Count(&count).Error; err != nil {
 		return false, exception.HandleDBError(err)
 	}
 	return count > 0, nil
+}
+
+// ==================== ROUTE CONDUCTOR (ROSTER) REPOSITORY ====================
+
+// AssignConductorToRoute rosters a conductor onto a route. Reactivates a
+// previously-removed roster row for the same (route, conductor) pair instead
+// of erroring on the unique index, so removing and re-adding someone works.
+func AssignConductorToRoute(assignment *model.RouteConductor) error {
+	db := database.GetDB()
+	var existing model.RouteConductor
+	result := db.Where("route_id = ? AND conductor_id = ?", assignment.RouteID, assignment.ConductorID).First(&existing)
+	if result.Error == nil {
+		if existing.IsActive {
+			return fmt.Errorf("conductor is already rostered on this route")
+		}
+		existing.IsActive = true
+		existing.AssignedBy = assignment.AssignedBy
+		if err := db.Save(&existing).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		return nil
+	}
+	if err := db.Create(assignment).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// RemoveConductorFromRoute un-rosters a conductor from a route (soft delete).
+func RemoveConductorFromRoute(routeID, conductorID uint) error {
+	db := database.GetDB()
+	if err := db.Model(&model.RouteConductor{}).
+		Where("route_id = ? AND conductor_id = ?", routeID, conductorID).
+		Update("is_active", false).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// GetRouteConductors lists everyone currently rostered onto a route.
+func GetRouteConductors(routeID uint) ([]model.RouteConductor, error) {
+	db := database.GetDB()
+	var conductors []model.RouteConductor
+	if err := db.Preload(clause.Associations).
+		Where("route_id = ? AND is_active = ?", routeID, true).
+		Order("assigned_at ASC").
+		Find(&conductors).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return conductors, nil
+}
+
+// GetRoutesForConductor lists the routes a conductor is currently rostered
+// onto — what the Conductor's own dashboard is built from.
+func GetRoutesForConductor(conductorID uint) ([]model.RouteConductor, error) {
+	db := database.GetDB()
+	var rows []model.RouteConductor
+	if err := db.Preload(clause.Associations).Preload("Route.Program").
+		Where("conductor_id = ? AND is_active = ?", conductorID, true).
+		Find(&rows).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return rows, nil
 }

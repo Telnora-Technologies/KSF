@@ -18,7 +18,13 @@ type TransportVehicle struct {
 	Year            int              `json:"year"`
 	Color           string           `json:"color"`
 	Capacity        int              `json:"capacity" gorm:"not null;default:0"`
-	DriverID        *uint            `json:"driver_id"`
+	// Drivers are external people, not app users (see project-workforce-meaning) -
+	// name/phone are plain fields, not a link to an account. DriverID/Driver are
+	// kept only for the rare case a driver also happens to have an app account;
+	// nothing requires it.
+	DriverName      string           `json:"driver_name"`
+	DriverPhone     string           `json:"driver_phone"`
+	DriverID        *uint            `json:"driver_id,omitempty"`
 	Driver          *userModel.Users `gorm:"foreignKey:DriverID" json:"driver,omitempty"`
 	IsActive        bool             `json:"is_active" gorm:"default:true"`
 	VehicleImageURL string           `json:"vehicle_image_url" gorm:"type:varchar(2048)"`
@@ -36,6 +42,8 @@ type TransportVehicleRequest struct {
 	Year        int    `json:"year"`
 	Color       string `json:"color"`
 	Capacity    int    `json:"capacity"`
+	DriverName  string `json:"driver_name"`
+	DriverPhone string `json:"driver_phone"`
 	DriverID    *uint  `json:"driver_id"`
 	Notes       string `json:"notes"`
 }

@@ -39,12 +39,15 @@ type VehicleAssignment struct {
 	AssignedAt     time.Time               `json:"assigned_at" gorm:"autoCreateTime"`
 	IsReturnTrip   bool                    `json:"is_return_trip" gorm:"default:false"`
 	Notes          string                  `json:"notes"`
-	// ConductorID is the Transport Conductor assigned to ride this specific
-	// vehicle for this route — distinct from the vehicle's permanent
-	// DriverID. They report headcount and movement status back to the
-	// route's Coordinator.
+	// ConductorID is whichever Conductor rostered on this route (see
+	// RouteConductor) is CURRENTLY riding this specific vehicle — set by the
+	// conductor's own check-in, not assigned ahead of time. Vehicles on a
+	// route can be many and change, so this is the live "who's with which
+	// driver right now" record, not a fixed pairing. Checking into a
+	// different vehicle clears this one and sets the new one.
 	ConductorID *uint            `json:"conductor_id,omitempty"`
 	Conductor   *userModel.Users `gorm:"foreignKey:ConductorID" json:"conductor,omitempty"`
+	CheckedInAt *time.Time       `json:"checked_in_at,omitempty"`
 	// Headcount is a single reported number, updated each time the
 	// conductor reports — not tracked separately per pickup/arrival.
 	Headcount *int `json:"headcount,omitempty"`
@@ -72,11 +75,6 @@ type ConductorReportRequest struct {
 	Notes     string `json:"notes,omitempty"`
 }
 
-// AssignConductorRequest assigns a Conductor to a specific vehicle
-// assignment within a route — done by the route's Coordinator.
-type AssignConductorRequest struct {
-	ConductorID uint `json:"conductor_id"`
-}
 
 // VehicleStatusLog tracks all status changes
 type VehicleStatusLog struct {
@@ -135,8 +133,3 @@ func (c ConductorReportRequest) Validate() error {
 	)
 }
 
-func (a AssignConductorRequest) Validate() error {
-	return validation.ValidateStruct(&a,
-		validation.Field(&a.ConductorID, validation.Required.Error("conductor ID is required")),
-	)
-}

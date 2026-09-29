@@ -153,6 +153,52 @@ func eligibleRosterUsers(operationId uint, role userModel.Role) ([]userModel.Use
 	return users, nil
 }
 
+// GetMyTransportTeam lists every Dispatcher, Coordinator and Conductor
+// working transport on each active operation actor is rostered as
+// transport_lead of — the Lead's own chain of command. Deliberately not
+// gated by the roster "is_lead" flag (see TransportTeamGroup) — that flag is
+// for the generic per-role-group leadership screen every other role shares,
+// not this one.
+func GetMyTransportTeam(actor userModel.Users) ([]model.TransportTeamGroup, error) {
+	operationIds, err := specialRolesUsecase.GetActiveRosterOperationIdsForRole(actor.ID, specialRolesModel.SpecialRole(userModel.ROLE_TRANSPORT_LEAD))
+	if err != nil {
+		return nil, err
+	}
+	if len(operationIds) == 0 {
+		return []model.TransportTeamGroup{}, nil
+	}
+
+	var operations []operationsModel.Operations
+	if err := database.GetDB().Where("id IN ?", operationIds).Find(&operations).Error; err != nil {
+		return nil, err
+	}
+
+	groups := make([]model.TransportTeamGroup, 0, len(operations))
+	for _, op := range operations {
+		dispatchers, err := eligibleRosterUsers(op.ID, userModel.ROLE_TRANSPORT_DISPATCHER)
+		if err != nil {
+			return nil, err
+		}
+		coordinators, err := eligibleRosterUsers(op.ID, userModel.ROLE_TRANSPORT_COORDINATOR)
+		if err != nil {
+			return nil, err
+		}
+		conductors, err := eligibleRosterUsers(op.ID, userModel.ROLE_TRANSPORT_CONDUCTOR)
+		if err != nil {
+			return nil, err
+		}
+		groups = append(groups, model.TransportTeamGroup{
+			OperationID:   op.ID,
+			OperationName: op.Name,
+			Dispatchers:   dispatchers,
+			Coordinators:  coordinators,
+			Conductors:    conductors,
+		})
+	}
+
+	return groups, nil
+}
+
 // GetProgram retrieves a program by ID
 func GetProgram(id uint) (*model.TransportProgram, error) {
 	return repository.GetProgramByID(id)
@@ -720,6 +766,8 @@ func CreateVehicle(req model.TransportVehicleRequest, creator userModel.Users) (
 		Year:        req.Year,
 		Color:       req.Color,
 		Capacity:    req.Capacity,
+		DriverName:  req.DriverName,
+		DriverPhone: req.DriverPhone,
 		DriverID:    req.DriverID,
 		Notes:       req.Notes,
 		CreatedBy:   creator.ID,
@@ -762,6 +810,8 @@ func UpdateVehicle(id uint, req model.TransportVehicleRequest, user userModel.Us
 		"year":         req.Year,
 		"color":        req.Color,
 		"capacity":     req.Capacity,
+		"driver_name":  req.DriverName,
+		"driver_phone": req.DriverPhone,
 		"driver_id":    req.DriverID,
 		"notes":        req.Notes,
 	}
@@ -1559,30 +1609,17 @@ func FulfillVehicleRequest(requestID uint, req model.FulfillVehicleRequestReques
 
 // ==================== CONDUCTOR USE CASES ====================
 
-// AssignConductor allows a route's coordinator (or lead) to assign a conductor to a vehicle assignment
-func AssignConductor(assignmentID uint, req model.AssignConductorRequest, assignedBy userModel.Users) error {
+// AssignConductorToRoute rosters a conductor onto a route — done by the
+// Transport Lead, same step as assigning the route's Coordinator. A route
+// can carry several conductors, since several vehicles may run it.
+func AssignConductorToRoute(routeID uint, req model.AssignRouteConductorRequest, assignedBy userModel.Users) error {
 	if err := req.Validate(); err != nil {
 		return err
 	}
 
-	assignment, err := repository.GetVehicleAssignmentByID(assignmentID)
+	route, err := repository.GetRouteByID(routeID)
 	if err != nil {
 		return err
-	}
-
-	coordinatorRoute, err := repository.GetCoordinatorByRoute(assignment.RouteID)
-	if err != nil || coordinatorRoute == nil || coordinatorRoute.CoordinatorID != assignedBy.ID {
-		isLead := false
-		for _, role := range assignedBy.Roles {
-			if role.Role != nil && (role.Role.Name == userModel.ROLE_TRANSPORT_LEAD ||
-				role.Role.Name == userModel.ROLE_ADMIN) {
-				isLead = true
-				break
-			}
-		}
-		if !isLead {
-			return fmt.Errorf("you are not the assigned coordinator for this route")
-		}
 	}
 
 	conductor, err := repository.GetUserByID(req.ConductorID)
@@ -1590,10 +1627,7 @@ func AssignConductor(assignmentID uint, req model.AssignConductorRequest, assign
 		return fmt.Errorf("conductor not found")
 	}
 
-	// Scoped to THIS vehicle assignment's route's operation — checking the
-	// role anywhere the person happened to hold it (any active operation)
-	// let a conductor from an unrelated operation be picked here.
-	operationId, err := operationIdForRoute(assignment.RouteID)
+	operationId, err := operationIdForRoute(routeID)
 	if err != nil {
 		return err
 	}
@@ -1605,12 +1639,78 @@ func AssignConductor(assignmentID uint, req model.AssignConductorRequest, assign
 		return fmt.Errorf("selected user is not rostered as transport conductor on this route's operation")
 	}
 
-	if err := repository.AssignConductorToAssignment(assignmentID, req.ConductorID); err != nil {
+	if err := repository.AssignConductorToRoute(&model.RouteConductor{
+		RouteID:     routeID,
+		ConductorID: req.ConductorID,
+		AssignedBy:  assignedBy.ID,
+		IsActive:    true,
+	}); err != nil {
 		return err
 	}
 
-	LogOperation(assignedBy.ID, "assign_conductor", "vehicle_assignment", assignmentID, "",
-		fmt.Sprintf("Conductor %s assigned to vehicle assignment %d by %s", conductor.UserName, assignmentID, assignedBy.UserName))
+	LogOperation(assignedBy.ID, "assign_route_conductor", "route", routeID, route.Name,
+		fmt.Sprintf("Conductor %s rostered onto route by %s", conductor.UserName, assignedBy.UserName))
+
+	return nil
+}
+
+// RemoveConductorFromRoute un-rosters a conductor from a route.
+func RemoveConductorFromRoute(routeID, conductorID uint, removedBy userModel.Users) error {
+	route, err := repository.GetRouteByID(routeID)
+	if err != nil {
+		return err
+	}
+
+	if err := repository.RemoveConductorFromRoute(routeID, conductorID); err != nil {
+		return err
+	}
+
+	LogOperation(removedBy.ID, "remove_route_conductor", "route", routeID, route.Name,
+		fmt.Sprintf("Conductor removed from route by %s", removedBy.UserName))
+
+	return nil
+}
+
+// GetRouteConductors lists everyone currently rostered onto a route.
+func GetRouteConductors(routeID uint) ([]model.RouteConductor, error) {
+	return repository.GetRouteConductors(routeID)
+}
+
+// GetMyConductorRoutes lists the routes the logged-in conductor is currently
+// rostered onto, along with the vehicles running each one — what the
+// Conductor picks a vehicle to check into from.
+func GetMyConductorRoutes(conductorID uint) ([]model.RouteConductor, error) {
+	return repository.GetRoutesForConductor(conductorID)
+}
+
+// CheckInConductor records that the conductor is now riding a specific
+// vehicle on a route they're rostered onto — a self-service action taken on
+// boarding, not an assignment made ahead of time by someone else. Checking
+// into a different vehicle later automatically clears this one.
+func CheckInConductor(assignmentID uint, conductor userModel.Users) error {
+	assignment, err := repository.GetVehicleAssignmentByID(assignmentID)
+	if err != nil {
+		return err
+	}
+
+	onRoute, err := repository.IsConductorAssignedToRoute(conductor.ID, assignment.RouteID)
+	if err != nil {
+		return err
+	}
+	if !onRoute {
+		return fmt.Errorf("you are not rostered onto this route")
+	}
+
+	if err := repository.CheckInConductor(assignmentID, conductor.ID); err != nil {
+		return err
+	}
+
+	vehiclePlate := ""
+	if assignment.Vehicle != nil {
+		vehiclePlate = assignment.Vehicle.PlateNumber
+	}
+	LogOperation(conductor.ID, "conductor_checkin", "vehicle_assignment", assignmentID, vehiclePlate,
+		fmt.Sprintf("Conductor %s checked into vehicle assignment %d", conductor.UserName, assignmentID))
 
 	return nil
 }

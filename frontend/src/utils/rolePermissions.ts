@@ -490,10 +490,10 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
       'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'transportRoutesManagement', 'transportFleet', 'transportAlertsTasks',
-      'transportVehicleAssignment', 'transportVehicleDetail', 'transportOperationsLog',
+      'transportVehicleAssignment', 'transportVehicleDetail', 'transportAddVehicle', 'transportOperationsLog',
       'transportRouteDetail', 'analytics',
       'centralMap', 'broadcast', 'notifications', 'settings',
-      'transportCreateProgram', 'myLeadership', 'emergencyPush',
+      'transportCreateProgram', 'transportCreateRoute', 'myLeadership', 'transportMyTeam', 'emergencyPush',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,

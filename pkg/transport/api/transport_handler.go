@@ -90,6 +90,21 @@ func GetEligibleConductorsHandler(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, users, "Eligible conductors retrieved", http.StatusOK)
 }
 
+// GetMyTransportTeamHandler lists everyone working transport under the
+// logged-in Transport Lead's command
+func GetMyTransportTeamHandler(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser(r)
+
+	team, err := usecase.GetMyTransportTeam(user)
+	if err != nil {
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, team, "Transport team retrieved successfully", http.StatusOK)
+}
+
 // GetProgramHandler retrieves a program by ID
 func GetProgramHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
@@ -1236,7 +1251,7 @@ func FulfillVehicleRequestHandler(w http.ResponseWriter, r *http.Request) {
 // ==================== CONDUCTOR HANDLERS ====================
 
 // AssignConductorHandler assigns a conductor to a vehicle assignment
-func AssignConductorHandler(w http.ResponseWriter, r *http.Request) {
+func CheckInConductorHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id, err := strconv.ParseUint(vars["id"], 10, 32)
 	if err != nil {
@@ -1244,19 +1259,94 @@ func AssignConductorHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var request model.AssignConductorRequest
+	user := req.GetLoggedInUser(r)
+	if err := usecase.CheckInConductor(uint(id), user); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, nil, "Checked in successfully", http.StatusOK)
+}
+
+// AssignRouteConductorHandler rosters a conductor onto a route
+func AssignRouteConductorHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	routeID, err := strconv.ParseUint(vars["route_id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid route ID", http.StatusBadRequest)
+		return
+	}
+
+	var request model.AssignRouteConductorRequest
 	if err := req.GetRequestBody(r, &request); err != nil {
 		req.SendSuccessResponse(w, false, nil, "Invalid request body", http.StatusBadRequest)
 		return
 	}
 
 	user := req.GetLoggedInUser(r)
-	if err := usecase.AssignConductor(uint(id), request, user); err != nil {
+	if err := usecase.AssignConductorToRoute(uint(routeID), request, user); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	req.SendSuccessResponse(w, true, nil, "Conductor assigned successfully", http.StatusOK)
+	req.SendSuccessResponse(w, true, nil, "Conductor rostered onto route successfully", http.StatusOK)
+}
+
+// RemoveRouteConductorHandler un-rosters a conductor from a route
+func RemoveRouteConductorHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	routeID, err := strconv.ParseUint(vars["route_id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid route ID", http.StatusBadRequest)
+		return
+	}
+	conductorID, err := strconv.ParseUint(vars["conductor_id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid conductor ID", http.StatusBadRequest)
+		return
+	}
+
+	user := req.GetLoggedInUser(r)
+	if err := usecase.RemoveConductorFromRoute(uint(routeID), uint(conductorID), user); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, nil, "Conductor removed from route successfully", http.StatusOK)
+}
+
+// GetRouteConductorsHandler lists everyone rostered onto a route
+func GetRouteConductorsHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	routeID, err := strconv.ParseUint(vars["route_id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid route ID", http.StatusBadRequest)
+		return
+	}
+
+	conductors, err := usecase.GetRouteConductors(uint(routeID))
+	if err != nil {
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, conductors, "Route conductors retrieved successfully", http.StatusOK)
+}
+
+// GetMyConductorRoutesHandler lists the routes the logged-in conductor is
+// rostered onto, with the vehicles running each one, to check into.
+func GetMyConductorRoutesHandler(w http.ResponseWriter, r *http.Request) {
+	user := req.GetLoggedInUser(r)
+
+	routes, err := usecase.GetMyConductorRoutes(user.ID)
+	if err != nil {
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, routes, "Conductor routes retrieved successfully", http.StatusOK)
 }
 
 // SubmitConductorReportHandler allows a conductor to report movement status and headcount

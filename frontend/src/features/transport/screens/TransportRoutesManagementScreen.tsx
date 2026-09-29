@@ -143,7 +143,18 @@ const TransportRoutesManagementScreen = () => {
       ) : null}
 
       <View style={styles.sectionBlock}>
-        <Text style={styles.sectionTitle}>Routes Overview</Text>
+        <View style={styles.sectionTitleRow}>
+          <Text style={styles.sectionTitle}>Routes Overview</Text>
+          <TouchableOpacity
+            style={styles.addRouteButton}
+            onPress={() => router.push('/(app)/transportCreateRoute')}
+            accessibilityLabel="Add Route"
+            accessibilityRole="button"
+          >
+            <Ionicons name="add" size={16} color={theme.colors.white} />
+            <Text style={styles.addRouteButtonText}>Add Route</Text>
+          </TouchableOpacity>
+        </View>
 
         {!activeProgram ? (
           <View style={styles.emptyState}>
@@ -356,10 +367,29 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     sectionBlock: {
       gap: 12,
     },
+    sectionTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
     sectionTitle: {
       fontSize: 17,
       fontWeight: '700',
       color: theme.colors.text,
+    },
+    addRouteButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: theme.colors.primary,
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+    },
+    addRouteButtonText: {
+      color: theme.colors.white,
+      fontSize: 12,
+      fontWeight: '700',
     },
     emptyState: {
       alignItems: 'center',

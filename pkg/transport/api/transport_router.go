@@ -24,6 +24,9 @@ func Router(router *mux.Router) {
 
 	// ==================== DASHBOARD ROUTES ====================
 	baseRoute.HandleFunc("/dashboard/overview", GetDashboardOverviewHandler).Methods("GET")
+	// Transport Lead's own team - every Dispatcher/Coordinator/Conductor on
+	// their operation(s), not the generic per-role-group leadership screen
+	baseRoute.HandleFunc("/my-team", AuthMiddlewareTransportLead(GetMyTransportTeamHandler)).Methods("GET")
 
 	// ==================== PROGRAM ROUTES ====================
 	programsRoute := baseRoute.PathPrefix("/programs").Subrouter()
@@ -77,6 +80,10 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/routes/{route_id:[0-9]+}/coordinators", AuthMiddlewareTransportLead(AssignCoordinatorHandler)).Methods("POST")
 	// Remove coordinator from route - requires transport lead role
 	baseRoute.HandleFunc("/routes/{route_id:[0-9]+}/coordinators", AuthMiddlewareTransportLead(RemoveCoordinatorHandler)).Methods("DELETE")
+	// Roster conductors onto a route (many per route) - requires transport lead role
+	baseRoute.HandleFunc("/routes/{route_id:[0-9]+}/conductors", AuthMiddlewareTransportLead(AssignRouteConductorHandler)).Methods("POST")
+	baseRoute.HandleFunc("/routes/{route_id:[0-9]+}/conductors", AuthMiddlewareRouteAccess(GetRouteConductorsHandler)).Methods("GET")
+	baseRoute.HandleFunc("/routes/{route_id:[0-9]+}/conductors/{conductor_id:[0-9]+}", AuthMiddlewareTransportLead(RemoveRouteConductorHandler)).Methods("DELETE")
 	// Get coordinator's assigned route - coordinator only
 	baseRoute.HandleFunc("/coordinator/my-route", AuthMiddlewareCoordinator(GetCoordinatorRouteHandler)).Methods("GET")
 	// Coordinator submits data - coordinator only for their route
@@ -115,8 +122,9 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/vehicle-assignments/{id:[0-9]+}/status", AuthMiddlewareTransportLeadOrOps(UpdateVehicleStatusHandler)).Methods("PUT")
 	// Remove vehicle assignment - requires transport lead role
 	baseRoute.HandleFunc("/vehicle-assignments/{id:[0-9]+}", AuthMiddlewareTransportLead(RemoveVehicleAssignmentHandler)).Methods("DELETE")
-	// Assign a conductor to a vehicle assignment - the route's coordinator or lead
-	baseRoute.HandleFunc("/vehicle-assignments/{id:[0-9]+}/conductor", AuthMiddlewareCoordinator(AssignConductorHandler)).Methods("POST")
+	// Conductor checks themselves into a specific vehicle on a route they're
+	// rostered onto - self-service, not assigned by someone else
+	baseRoute.HandleFunc("/vehicle-assignments/{id:[0-9]+}/checkin", AuthMiddlewareConductor(CheckInConductorHandler)).Methods("POST")
 
 	// ==================== VEHICLE REQUEST ROUTES (Coordinator <-> Dispatcher) ====================
 	// Coordinator requests vehicles for their route
@@ -133,6 +141,8 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/vehicle-assignments/{id:[0-9]+}/conductor-report", AuthMiddlewareConductor(SubmitConductorReportHandler)).Methods("POST")
 	// Conductor views their own active vehicle assignments
 	baseRoute.HandleFunc("/conductor/my-assignments", AuthMiddlewareConductor(GetMyConductorAssignmentsHandler)).Methods("GET")
+	// Conductor views the route(s) they're rostered onto, to pick a vehicle to check into
+	baseRoute.HandleFunc("/conductor/my-routes", AuthMiddlewareConductor(GetMyConductorRoutesHandler)).Methods("GET")
 
 	// ==================== ALERT ROUTES ====================
 	alertsRoute := baseRoute.PathPrefix("/alerts").Subrouter()

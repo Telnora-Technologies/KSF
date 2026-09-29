@@ -29,7 +29,9 @@ import {
   useAssignCoordinatorMutation,
   useUpdateTransportRouteStatusMutation,
   useCreateVehicleRequestMutation,
-  useAssignConductorMutation,
+  useGetRouteConductorsQuery,
+  useAssignRouteConductorMutation,
+  useRemoveRouteConductorMutation,
   useGetVehicleRequestsByRouteQuery,
   usePauseTransportRouteMutation,
   useResumeTransportRouteMutation,
@@ -51,7 +53,7 @@ const formatTimeAgo = (iso?: string) => {
   return `${Math.floor(diffMins / 1440)} day ago`
 }
 
-type ComposerMode = 'reply' | 'request_update' | 'request_ahead' | 'assign_coordinator' | 'request_vehicles' | 'assign_conductor' | 'pause_route' | null
+type ComposerMode = 'reply' | 'request_update' | 'request_ahead' | 'assign_coordinator' | 'request_vehicles' | 'assign_route_conductor' | 'pause_route' | null
 type LogTab = 'unread' | 'all' | 'summary'
 
 const RouteDetailScreen = () => {
@@ -67,7 +69,6 @@ const RouteDetailScreen = () => {
   const [selectedCoordinatorId, setSelectedCoordinatorId] = useState<number | null>(null)
   const [requestedVehicleCount, setRequestedVehicleCount] = useState('1')
   const [selectedConductorId, setSelectedConductorId] = useState<number | null>(null)
-  const [conductorAssignmentId, setConductorAssignmentId] = useState<number | null>(null)
   const [logTab, setLogTab] = useState<LogTab>('unread')
 
   const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
@@ -111,13 +112,18 @@ const RouteDetailScreen = () => {
   const { data: transportConductors = [] } = useGetEligibleConductorsQuery(operationId as number, {
     skip: !operationId,
   })
+  const {
+    data: routeConductors = [],
+    refetch: refetchRouteConductors,
+  } = useGetRouteConductorsQuery(parsedRouteId, { skip: !parsedRouteId })
 
   const [submitTransportMessage, { isLoading: isSubmittingMessage }] = useSubmitTransportMessageMutation()
   const [updateRouteStatus, { isLoading: isConfirmingPlan }] = useUpdateTransportRouteStatusMutation()
   const [escalateAlert, { isLoading: isEscalating }] = useEscalateTransportAlertMutation()
   const [assignCoordinator, { isLoading: isAssigning }] = useAssignCoordinatorMutation()
   const [createVehicleRequest, { isLoading: isRequestingVehicles }] = useCreateVehicleRequestMutation()
-  const [assignConductor, { isLoading: isAssigningConductor }] = useAssignConductorMutation()
+  const [assignRouteConductor, { isLoading: isAssigningConductor }] = useAssignRouteConductorMutation()
+  const [removeRouteConductor] = useRemoveRouteConductorMutation()
   const [pauseRoute, { isLoading: isPausing }] = usePauseTransportRouteMutation()
   const [resumeRoute, { isLoading: isResuming }] = useResumeTransportRouteMutation()
 
@@ -187,15 +193,18 @@ const RouteDetailScreen = () => {
   const closeComposer = useCallback(() => {
     setComposerMode(null)
     setMessageText('')
-    setConductorAssignmentId(null)
     setSelectedConductorId(null)
   }, [])
 
-  const openAssignConductor = useCallback((assignmentId: number) => {
-    setConductorAssignmentId(assignmentId)
-    setSelectedConductorId(null)
-    setComposerMode('assign_conductor')
-  }, [])
+  const handleRemoveRouteConductor = useCallback(async (conductorId: number) => {
+    try {
+      await removeRouteConductor({ routeId: parsedRouteId, conductorId }).unwrap()
+      refetchRouteConductors()
+    } catch (error) {
+      console.error('Failed to remove conductor from route:', error)
+      Alert.alert('Error', 'Failed to remove conductor. Please try again.')
+    }
+  }, [parsedRouteId, refetchRouteConductors, removeRouteConductor])
 
   const handleSendMessage = useCallback(async () => {
     if (composerMode === 'assign_coordinator') {
@@ -230,18 +239,18 @@ const RouteDetailScreen = () => {
       return
     }
 
-    if (composerMode === 'assign_conductor') {
-      if (!selectedConductorId || !conductorAssignmentId) return
+    if (composerMode === 'assign_route_conductor') {
+      if (!selectedConductorId) return
       try {
-        await assignConductor({
-          assignmentId: conductorAssignmentId,
-          payload: { conductor_id: selectedConductorId },
+        await assignRouteConductor({
+          routeId: parsedRouteId,
+          conductorId: selectedConductorId,
         }).unwrap()
         closeComposer()
-        refetchAssignments()
-      } catch (error) {
-        console.error('Failed to assign conductor:', error)
-        Alert.alert('Error', 'Failed to assign conductor. Please try again.')
+        refetchRouteConductors()
+      } catch (error: any) {
+        console.error('Failed to roster conductor onto route:', error)
+        Alert.alert('Error', error?.data?.message || 'Failed to add conductor. Please try again.')
       }
       return
     }
@@ -274,7 +283,7 @@ const RouteDetailScreen = () => {
     } catch (error) {
       console.error('Failed to send transport message:', error)
     }
-  }, [assignCoordinator, assignConductor, closeComposer, composerMode, conductorAssignmentId, createVehicleRequest, messageText, parsedRouteId, pauseRoute, refetchAssignments, refetchMessages, refetchRoute, requestedVehicleCount, selectedConductorId, selectedCoordinatorId, submitTransportMessage])
+  }, [assignCoordinator, assignRouteConductor, closeComposer, composerMode, createVehicleRequest, messageText, parsedRouteId, pauseRoute, refetchMessages, refetchRoute, refetchRouteConductors, requestedVehicleCount, selectedConductorId, selectedCoordinatorId, submitTransportMessage])
 
   const handleProceedAsPlanned = useCallback(async () => {
     try {
@@ -364,6 +373,43 @@ const RouteDetailScreen = () => {
                 </Text>
               </TouchableOpacity>
             </View>
+          </View>
+
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionHeaderLeft}>
+                <Ionicons name="people" size={16} color={theme.colors.primary} />
+                <Text style={styles.sectionTitle}>Conductors</Text>
+              </View>
+              <TouchableOpacity
+                style={{ backgroundColor: theme.colors.primary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                onPress={() => { setSelectedConductorId(null); openComposer('assign_route_conductor') }}
+                accessibilityLabel="Add conductor to route"
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              >
+                <Text style={{ color: theme.colors.white, fontSize: 11, fontWeight: '700' }}>Add</Text>
+              </TouchableOpacity>
+            </View>
+            {routeConductors.length ? (
+              routeConductors.map((rc) => (
+                <View key={rc.id} style={styles.conductorRow}>
+                  <Text style={styles.conductorVehicleName}>
+                    {rc.conductor ? `${(rc.conductor as any).firstname || ''} ${(rc.conductor as any).lastname || ''}`.trim() : `Conductor #${rc.conductor_id}`}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => handleRemoveRouteConductor(rc.conductor_id)}
+                    accessibilityLabel={`Remove conductor from route`}
+                    accessibilityRole="button"
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  >
+                    <Ionicons name="close-circle" size={20} color={theme.colors.textSecondary} />
+                  </TouchableOpacity>
+                </View>
+              ))
+            ) : (
+              <Text style={styles.emptyText}>No conductors rostered onto this route yet.</Text>
+            )}
           </View>
 
           <View style={styles.sectionCard}>
@@ -531,20 +577,33 @@ const RouteDetailScreen = () => {
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
               <Text style={styles.modalTitle}>
-                {composerMode === 'assign_coordinator' ? 'Assign Coordinator' : composerMode === 'pause_route' ? 'Pause Route' : 'Lead Message'}
+                {composerMode === 'assign_coordinator'
+                  ? 'Assign Coordinator'
+                  : composerMode === 'assign_route_conductor'
+                    ? 'Add Conductor to Route'
+                    : composerMode === 'pause_route'
+                      ? 'Pause Route'
+                      : 'Lead Message'}
               </Text>
-              {composerMode === 'assign_coordinator' ? (
+              {composerMode === 'assign_coordinator' || composerMode === 'assign_route_conductor' ? (
                 <ScrollView style={{ maxHeight: 300 }} keyboardShouldPersistTaps="handled">
-                  {transportStaff.map((staff) => (
+                  {(composerMode === 'assign_coordinator'
+                    ? transportStaff
+                    : transportConductors.filter((c) => !routeConductors.some((rc) => rc.conductor_id === Number(c.id)))
+                  ).map((staff) => (
                     <TouchableOpacity
                       key={staff.id}
                       style={{
                         padding: 12,
                         borderBottomWidth: 1,
                         borderBottomColor: theme.colors.border,
-                        backgroundColor: selectedCoordinatorId === Number(staff.id) ? theme.colors.primary + '20' : 'transparent',
+                        backgroundColor: (composerMode === 'assign_coordinator' ? selectedCoordinatorId : selectedConductorId) === Number(staff.id) ? theme.colors.primary + '20' : 'transparent',
                       }}
-                      onPress={() => setSelectedCoordinatorId(Number(staff.id))}
+                      onPress={() =>
+                        composerMode === 'assign_coordinator'
+                          ? setSelectedCoordinatorId(Number(staff.id))
+                          : setSelectedConductorId(Number(staff.id))
+                      }
                       accessibilityLabel={`${staff.firstname} ${staff.lastname} (${staff.role})`}
                       accessibilityRole="button"
                     >
@@ -578,14 +637,16 @@ const RouteDetailScreen = () => {
                   disabled={
                     composerMode === 'assign_coordinator'
                       ? isAssigning || !selectedCoordinatorId
-                      : isSubmittingMessage || !messageText.trim()
+                      : composerMode === 'assign_route_conductor'
+                        ? isAssigningConductor || !selectedConductorId
+                        : isSubmittingMessage || !messageText.trim()
                   }
-                  accessibilityLabel={composerMode === 'assign_coordinator' ? 'Assign' : 'Send message'}
+                  accessibilityLabel={composerMode === 'assign_coordinator' || composerMode === 'assign_route_conductor' ? 'Assign' : 'Send message'}
                   accessibilityRole="button"
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
                   <Text style={styles.modalSendText}>
-                    {composerMode === 'assign_coordinator' ? 'Assign' : 'Send'}
+                    {composerMode === 'assign_coordinator' || composerMode === 'assign_route_conductor' ? 'Add' : 'Send'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -749,23 +810,30 @@ const RouteDetailScreen = () => {
                     {assignment.vehicle?.plate_number} · {assignment.vehicle?.make} {assignment.vehicle?.model}
                   </Text>
                   <Text style={styles.metaText}>
-                    Conductor: {assignment.conductor ? `${(assignment.conductor as any).firstname || ''} ${(assignment.conductor as any).lastname || ''}`.trim() : 'Not assigned'}
+                    {assignment.conductor
+                      ? `Conductor on board: ${(assignment.conductor as any).firstname || ''} ${(assignment.conductor as any).lastname || ''}`.trim()
+                      : 'No conductor checked in yet'}
                   </Text>
                 </View>
-                <TouchableOpacity
-                  style={styles.assignConductorBtn}
-                  onPress={() => openAssignConductor(assignment.id)}
-                  accessibilityLabel={`${assignment.conductor_id ? 'Reassign' : 'Assign'} conductor for ${assignment.vehicle?.plate_number || 'vehicle'}`}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.assignConductorBtnText}>
-                    {assignment.conductor_id ? 'Reassign' : 'Assign Conductor'}
-                  </Text>
-                </TouchableOpacity>
               </View>
             ))
           ) : (
             <Text style={styles.emptyText}>No vehicles assigned yet.</Text>
+          )}
+        </View>
+
+        <View style={styles.sectionBlock}>
+          <Text style={styles.blockTitle}>Conductors on This Route</Text>
+          {routeConductors.length ? (
+            routeConductors.map((rc) => (
+              <View key={rc.id} style={styles.conductorRow}>
+                <Text style={styles.conductorVehicleName}>
+                  {rc.conductor ? `${(rc.conductor as any).firstname || ''} ${(rc.conductor as any).lastname || ''}`.trim() : `Conductor #${rc.conductor_id}`}
+                </Text>
+              </View>
+            ))
+          ) : (
+            <Text style={styles.emptyText}>No conductors rostered onto this route yet.</Text>
           )}
         </View>
 
@@ -794,9 +862,7 @@ const RouteDetailScreen = () => {
                   ? 'Request Route Update'
                   : composerMode === 'request_vehicles'
                     ? 'Request Vehicles'
-                    : composerMode === 'assign_conductor'
-                      ? 'Assign Conductor'
-                      : 'Request Ahead'}
+                    : 'Request Ahead'}
             </Text>
 
             {composerMode === 'request_vehicles' ? (
@@ -808,29 +874,6 @@ const RouteDetailScreen = () => {
                 placeholderTextColor={theme.colors.textSecondary}
                 style={styles.modalInput}
               />
-            ) : composerMode === 'assign_conductor' ? (
-              <ScrollView style={{ maxHeight: 300 }} keyboardShouldPersistTaps="handled">
-                {transportConductors.length ? (
-                  transportConductors.map((staff) => (
-                    <TouchableOpacity
-                      key={staff.id}
-                      style={{
-                        padding: 12,
-                        borderBottomWidth: 1,
-                        borderBottomColor: theme.colors.border,
-                        backgroundColor: selectedConductorId === Number(staff.id) ? theme.colors.primary + '20' : 'transparent',
-                      }}
-                      onPress={() => setSelectedConductorId(Number(staff.id))}
-                      accessibilityLabel={`${staff.firstname} ${staff.lastname}`}
-                      accessibilityRole="button"
-                    >
-                      <Text style={{ color: theme.colors.text }}>{staff.firstname} {staff.lastname}</Text>
-                    </TouchableOpacity>
-                  ))
-                ) : (
-                  <Text style={styles.emptyText}>No users with the Transport Conductor role yet.</Text>
-                )}
-              </ScrollView>
             ) : (
               <TextInput
                 value={messageText}
@@ -858,16 +901,14 @@ const RouteDetailScreen = () => {
                 disabled={
                   composerMode === 'request_vehicles'
                     ? isRequestingVehicles || !requestedVehicleCount || parseInt(requestedVehicleCount, 10) < 1
-                    : composerMode === 'assign_conductor'
-                      ? isAssigningConductor || !selectedConductorId
-                      : isSubmittingMessage || !messageText.trim()
+                    : isSubmittingMessage || !messageText.trim()
                 }
-                accessibilityLabel={composerMode === 'request_vehicles' ? 'Send request' : composerMode === 'assign_conductor' ? 'Assign' : 'Send message'}
+                accessibilityLabel={composerMode === 'request_vehicles' ? 'Send request' : 'Send message'}
                 accessibilityRole="button"
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
                 <Text style={styles.modalSendText}>
-                  {composerMode === 'request_vehicles' ? 'Send Request' : composerMode === 'assign_conductor' ? 'Assign' : 'Send'}
+                  {composerMode === 'request_vehicles' ? 'Send Request' : 'Send'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -1305,17 +1346,6 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       fontWeight: '700',
       color: theme.colors.text,
       marginBottom: 2,
-    },
-    assignConductorBtn: {
-      backgroundColor: theme.colors.primary,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 8,
-    },
-    assignConductorBtnText: {
-      color: theme.colors.white,
-      fontSize: 11,
-      fontWeight: '700',
     },
   })
 

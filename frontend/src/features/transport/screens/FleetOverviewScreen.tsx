@@ -45,7 +45,7 @@ const FleetOverviewScreen = () => {
   // C7e: this button was already designed (see getTransportButtonConfig's
   // 'fleet_overview' case) but never actually rendered anywhere - the real
   // Command Center screen it now points to didn't exist yet either.
-  const { showAICommandButton } = getTransportButtonConfig(selectedRole || null, 'fleet_overview')
+  const { showAICommandButton, showAddVehicleButton } = getTransportButtonConfig(selectedRole || null, 'fleet_overview')
 
   const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
   const activeProgram = programs[0]
@@ -160,6 +160,17 @@ const FleetOverviewScreen = () => {
           <Text style={styles.totalFleetTitle}>Total Fleet: {vehicles.length} Vehicles</Text>
           {shortageCount > 0 && <StatusBadge label="SHORTAGE" type="warning" />}
         </View>
+        {showAddVehicleButton && (
+          <TouchableOpacity
+            style={styles.addVehicleButton}
+            onPress={() => router.push('/(app)/transportAddVehicle')}
+            accessibilityLabel="Add vehicle to fleet"
+            accessibilityRole="button"
+          >
+            <Ionicons name="add-circle" size={16} color={theme.colors.white} />
+            <Text style={styles.addVehicleButtonText}>Add Vehicle</Text>
+          </TouchableOpacity>
+        )}
         <View style={styles.statRow}>
           <StatusBadge label={`${activeVehicles} Active`} type="info" />
           <StatusBadge label={`${idleVehicles} Idle`} type="neutral" />
@@ -213,7 +224,9 @@ const FleetOverviewScreen = () => {
                 <Text style={styles.vehicleMeta}>
                   {route ? `${route.name} · ${vehicle.capacity} seats` : `${vehicle.capacity} seats · not currently assigned`}
                 </Text>
-                <Text style={styles.vehicleMeta}>{vehicle.driver_name || 'Driver pending'} · {vehicle.make} {vehicle.model}</Text>
+                <Text style={styles.vehicleMeta}>
+                  {vehicle.driver_name || 'Driver pending'}{vehicle.driver_phone ? ` · ${vehicle.driver_phone}` : ''} · {vehicle.make} {vehicle.model}
+                </Text>
               </View>
             </TouchableOpacity>
           )
@@ -262,6 +275,17 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     },
     totalFleetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     totalFleetTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
+    addVehicleButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: 6,
+      backgroundColor: theme.colors.primary,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 8,
+    },
+    addVehicleButtonText: { color: theme.colors.white, fontSize: 12, fontWeight: '700' },
     statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     metaText: { fontSize: 11, color: theme.colors.textSecondary },
     alertCard: {

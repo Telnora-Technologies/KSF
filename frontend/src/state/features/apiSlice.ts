@@ -45,6 +45,9 @@ import {
   PlateCheckResponse,
   TransportProgram,
   TransportRoute,
+  CreateTransportRoutePayload,
+  RouteConductorAssignment,
+  TransportTeamGroup,
   TransportVehicle,
   VehicleAssignment,
   RouteDetailData,
@@ -66,7 +69,6 @@ import {
   VehicleRequest,
   CreateVehicleRequestPayload,
   FulfillVehicleRequestPayload,
-  AssignConductorPayload,
   ConductorReportPayload,
   ChatParticipant,
   ChatConversation,
@@ -2639,6 +2641,12 @@ export const apiSlice = createApi({
       transformResponse: (response: { data: OrgComplianceSummary }) => response.data,
     }),
 
+    getMyTransportTeam: builder.query<TransportTeamGroup[], void>({
+      query: () => 'transport/my-team',
+      transformResponse: (response: { data: TransportTeamGroup[] }) => response.data || [],
+      providesTags: [{ type: 'TransportDashboard' }],
+    }),
+
     // Programs
     getTransportPrograms: builder.query<TransportProgram[], { status?: TransportProgramStatus; page?: number; limit?: number }>({
       query: (params) => ({
@@ -2749,6 +2757,18 @@ export const apiSlice = createApi({
       providesTags: (result, error, programId) => [{ type: 'TransportRoute', id: `PROGRAM_${programId}` }],
     }),
 
+    createTransportRoute: builder.mutation<TransportRoute, CreateTransportRoutePayload>({
+      query: (body) => ({
+        url: 'transport/routes',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (result, error, body) => [
+        { type: 'TransportRoute', id: 'LIST' },
+        { type: 'TransportRoute', id: `PROGRAM_${body.program_id}` },
+      ],
+    }),
+
     getTransportRouteById: builder.query<RouteDetailData, number>({
       query: (id) => `transport/routes/${id}`,
       transformResponse: (response: { data: RouteDetailData }) => response.data,
@@ -2838,6 +2858,37 @@ export const apiSlice = createApi({
       ],
     }),
 
+    // Route conductor roster - many conductors per route (see
+    // RouteConductorAssignment), distinct from the single coordinator above.
+    getRouteConductors: builder.query<RouteConductorAssignment[], number>({
+      query: (routeId) => `transport/routes/${routeId}/conductors`,
+      transformResponse: (response: { data: RouteConductorAssignment[] }) => response.data || [],
+      providesTags: (result, error, routeId) => [{ type: 'TransportRoute', id: `CONDUCTORS_${routeId}` }],
+    }),
+
+    assignRouteConductor: builder.mutation<void, { routeId: number; conductorId: number }>({
+      query: ({ routeId, conductorId }) => ({
+        url: `transport/routes/${routeId}/conductors`,
+        method: 'POST',
+        body: { conductor_id: conductorId },
+      }),
+      invalidatesTags: (result, error, { routeId }) => [{ type: 'TransportRoute', id: `CONDUCTORS_${routeId}` }],
+    }),
+
+    removeRouteConductor: builder.mutation<void, { routeId: number; conductorId: number }>({
+      query: ({ routeId, conductorId }) => ({
+        url: `transport/routes/${routeId}/conductors/${conductorId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (result, error, { routeId }) => [{ type: 'TransportRoute', id: `CONDUCTORS_${routeId}` }],
+    }),
+
+    getMyConductorRoutes: builder.query<RouteConductorAssignment[], void>({
+      query: () => 'transport/conductor/my-routes',
+      transformResponse: (response: { data: RouteConductorAssignment[] }) => response.data || [],
+      providesTags: [{ type: 'TransportRoute', id: 'MY_CONDUCTOR_ROUTES' }],
+    }),
+
 
     // Fleet/Vehicles
     getTransportVehicles: builder.query<TransportVehicle[], { is_active?: boolean; page?: number; limit?: number }>({
@@ -2872,6 +2923,15 @@ export const apiSlice = createApi({
         body: payload,
       }),
       invalidatesTags: (result, error, { id }) => [{ type: 'TransportVehicle', id }],
+    }),
+
+    createTransportVehicle: builder.mutation<TransportVehicle, CreateTransportVehiclePayload>({
+      query: (body) => ({
+        url: 'transport/fleet/vehicles',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [{ type: 'TransportVehicle', id: 'LIST' }],
     }),
 
 
@@ -3033,15 +3093,18 @@ export const apiSlice = createApi({
     }),
 
     // Conductor Workflow
-    assignConductor: builder.mutation<void, { assignmentId: number; payload: AssignConductorPayload }>({
-      query: ({ assignmentId, payload }) => ({
-        url: `transport/vehicle-assignments/${assignmentId}/conductor`,
+    // Conductor self-check-in - "I'm on this vehicle now", not assigned by
+    // someone else. Replaces the old coordinator-assigns-conductor-to-a-
+    // vehicle-ahead-of-time flow.
+    checkInConductor: builder.mutation<void, { assignmentId: number }>({
+      query: ({ assignmentId }) => ({
+        url: `transport/vehicle-assignments/${assignmentId}/checkin`,
         method: 'POST',
-        body: payload,
       }),
       invalidatesTags: (result, error, { assignmentId }) => [
         { type: 'VehicleAssignment', id: assignmentId },
         { type: 'VehicleAssignment', id: 'LIST' },
+        { type: 'TransportRoute', id: 'MY_CONDUCTOR_ROUTES' },
       ],
     }),
 
@@ -3328,9 +3391,11 @@ export const {
   useCreateTransportProgramMutation,
   useUpdateTransportProgramStatusMutation,
   useGetProgramCreatableOperationsQuery,
+  useGetMyTransportTeamQuery,
   useGetEligibleCoordinatorsQuery,
   useGetEligibleConductorsQuery,
   useGetTransportRoutesByProgramQuery,
+  useCreateTransportRouteMutation,
   useGetTransportRouteByIdQuery,
   useUpdateTransportRouteStatusMutation,
   usePauseTransportRouteMutation,
@@ -3338,10 +3403,15 @@ export const {
   useGetMyAssignedRouteQuery,
   useSubmitCoordinatorDataMutation,
   useAssignCoordinatorMutation,
+  useGetRouteConductorsQuery,
+  useAssignRouteConductorMutation,
+  useRemoveRouteConductorMutation,
+  useGetMyConductorRoutesQuery,
   useGetTransportVehiclesQuery,
   useGetTransportVehicleByIdQuery,
   useGetTransportVehicleHistoryQuery,
   useUpdateTransportVehicleMutation,
+  useCreateTransportVehicleMutation,
   useAssignVehicleToRouteMutation,
   useGetVehicleAssignmentsByRouteQuery,
   useGetVehicleAssignmentsByProgramQuery,
@@ -3349,7 +3419,7 @@ export const {
   useGetPendingVehicleRequestsQuery,
   useGetVehicleRequestsByRouteQuery,
   useFulfillVehicleRequestMutation,
-  useAssignConductorMutation,
+  useCheckInConductorMutation,
   useSubmitConductorReportMutation,
   useGetMyConductorAssignmentsQuery,
   useGetTransportAlertQuery,

@@ -16,6 +16,9 @@ import {
   useGetMyConductorAssignmentsQuery,
   useSubmitConductorReportMutation,
   useGetBroadcastsQuery,
+  useGetMyConductorRoutesQuery,
+  useGetVehicleAssignmentsByRouteQuery,
+  useCheckInConductorMutation,
 } from '../../../state/features/apiSlice'
 import { VehicleAssignment, VehicleStatus } from '../../../types'
 
@@ -70,13 +73,34 @@ const ConductorDashboardScreen = () => {
     isLoading,
   } = useGetMyConductorAssignmentsQuery()
 
+  // My Route: the route(s) I'm rostered onto, and the vehicles running on
+  // them - what I check into when I physically board one. Most conductors
+  // work one route at a time, so this takes the first.
+  const { data: myRoutes = [], refetch: refetchMyRoutes } = useGetMyConductorRoutesQuery()
+  const myRoute = myRoutes[0]
+  const {
+    data: routeVehicles = [],
+    refetch: refetchRouteVehicles,
+  } = useGetVehicleAssignmentsByRouteQuery({ routeId: myRoute?.route_id as number }, { skip: !myRoute })
+
   const [submitReport, { isLoading: isSubmitting }] = useSubmitConductorReportMutation()
+  const [checkIn, { isLoading: isCheckingIn }] = useCheckInConductorMutation()
 
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true)
-    await refetch()
+    await Promise.all([refetch(), refetchMyRoutes(), ...(myRoute ? [refetchRouteVehicles()] : [])])
     setRefreshing(false)
-  }, [refetch])
+  }, [myRoute, refetch, refetchMyRoutes, refetchRouteVehicles])
+
+  const handleCheckIn = React.useCallback(async (assignmentId: number) => {
+    try {
+      await checkIn({ assignmentId }).unwrap()
+      refetchRouteVehicles()
+      refetch()
+    } catch (err: any) {
+      Alert.alert('Check-in Failed', err?.data?.message || 'Could not check in. Please try again.')
+    }
+  }, [checkIn, refetch, refetchRouteVehicles])
 
   const activeAssignments = useMemo(
     () => assignments.filter((a) => a.status !== 'return_completed'),
@@ -110,6 +134,44 @@ const ConductorDashboardScreen = () => {
       <AppHeader title="My Vehicle" notificationCount={broadcastCount} userAvatar={user?.avatar} />
 
       <EmergencyAlertButton />
+
+      <DashboardSection title="My Route">
+        {!myRoute ? (
+          <Text style={styles.emptyText}>Not rostered onto a route right now.</Text>
+        ) : routeVehicles.length === 0 ? (
+          <Text style={styles.emptyText}>No vehicles assigned to this route yet.</Text>
+        ) : (
+          routeVehicles.map((v) => {
+            const isMe = v.conductor_id != null && String(v.conductor_id) === String(user?.id)
+            return (
+              <View key={v.id} style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.vehicleName}>{v.vehicle?.make} {v.vehicle?.model}</Text>
+                    <Text style={styles.plateNumber}>{v.vehicle?.plate_number}</Text>
+                    {v.vehicle?.driver_name ? (
+                      <Text style={styles.plateNumber}>Driver: {v.vehicle.driver_name}{v.vehicle.driver_phone ? ` · ${v.vehicle.driver_phone}` : ''}</Text>
+                    ) : null}
+                  </View>
+                  {isMe ? <StatusBadge label="YOU'RE HERE" type="success" /> : null}
+                </View>
+                {!isMe ? (
+                  <TouchableOpacity
+                    style={styles.advanceBtn}
+                    onPress={() => handleCheckIn(v.id)}
+                    disabled={isCheckingIn}
+                    accessibilityLabel={`I'm on ${v.vehicle?.make || ''} ${v.vehicle?.model || ''} ${v.vehicle?.plate_number || ''}`.replace(/\s+/g, ' ').trim()}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="checkmark-circle" size={20} color={theme.colors.white} />
+                    <Text style={styles.advanceBtnText}>I&apos;m on this vehicle</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            )
+          })
+        )}
+      </DashboardSection>
 
       <DashboardSection title="Assigned Vehicles">
         {isLoading ? (

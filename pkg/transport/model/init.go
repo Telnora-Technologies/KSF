@@ -20,6 +20,7 @@ func Init() {
 		db.Migrator().AlterColumn(&TransportRoute{}, "Status")
 	}
 	dbmigrate.Check(db.AutoMigrate(&RouteCoordinator{}))
+	dbmigrate.Check(db.AutoMigrate(&RouteConductor{}))
 	dbmigrate.Check(db.AutoMigrate(&TransportVehicle{}))
 	dbmigrate.Check(db.AutoMigrate(&VehicleAssignment{}))
 	dbmigrate.Check(db.AutoMigrate(&VehicleStatusLog{}))
