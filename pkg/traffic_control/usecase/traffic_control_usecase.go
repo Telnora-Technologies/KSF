@@ -7,12 +7,35 @@ import (
 
 	"github.com/ksf-service/config/database"
 	blacklistUsecase "github.com/ksf-service/pkg/blacklist/usecase"
+	specialRolesModel "github.com/ksf-service/pkg/special_roles/model"
+	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	tcModel "github.com/ksf-service/pkg/traffic_control/model"
 	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+// authorizeZoneManagement decides who may create or manage a parking zone -
+// Admin unconditionally, or whoever currently leads the Traffic Unit role on
+// an active operation. ParkingZone carries no operation id of its own (it's
+// a physical lot, not tied to one event), so this only decides WHETHER the
+// actor may act, not which zone - unlike Transport's per-route checks.
+func authorizeZoneManagement(actor userModel.Users) error {
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		return nil
+	}
+	_, isLead, err := specialRolesUsecase.IsCurrentlyATeamLeadOfRole(actor.ID, specialRolesModel.SpecialRole(userModel.ROLE_TRAFFIC_UNIT))
+	if err != nil {
+		return err
+	}
+	if !isLead {
+		return fmt.Errorf("only an Admin or the Traffic Team Lead may manage parking zones")
+	}
+	return nil
+}
 
 // CheckNumberPlate answers the checkpoint question "can this plate go
 // through" — is it registered, is its owner blacklisted, and is it cleared.
@@ -73,6 +96,9 @@ func CheckNumberPlate(number string) (tcModel.PlateCheckResponse, error) {
 // CreateParkingZone stores a new parking zone
 func CreateParkingZone(req tcModel.ParkingZoneRequest, creator userModel.Users) (tcModel.ParkingZone, error) {
 	if err := req.Validate(); err != nil {
+		return tcModel.ParkingZone{}, err
+	}
+	if err := authorizeZoneManagement(creator); err != nil {
 		return tcModel.ParkingZone{}, err
 	}
 	zone := tcModel.ParkingZone{
@@ -330,7 +356,10 @@ func GetZoneCapacity(zoneId uint) (tcModel.ParkingZone, error) {
 }
 
 // UpdateZoneCapacity sets a new capacity for a zone (cannot be less than current occupied)
-func UpdateZoneCapacity(zoneId uint, capacity int) (tcModel.ParkingZone, error) {
+func UpdateZoneCapacity(zoneId uint, capacity int, actor userModel.Users) (tcModel.ParkingZone, error) {
+	if err := authorizeZoneManagement(actor); err != nil {
+		return tcModel.ParkingZone{}, err
+	}
 	db := database.GetDB()
 	var zone tcModel.ParkingZone
 	if err := db.First(&zone, zoneId).Error; err != nil {
@@ -347,7 +376,10 @@ func UpdateZoneCapacity(zoneId uint, capacity int) (tcModel.ParkingZone, error) 
 }
 
 // SetZoneOpenClose sets zone open state
-func SetZoneOpenClose(zoneId uint, open bool) (tcModel.ParkingZone, error) {
+func SetZoneOpenClose(zoneId uint, open bool, actor userModel.Users) (tcModel.ParkingZone, error) {
+	if err := authorizeZoneManagement(actor); err != nil {
+		return tcModel.ParkingZone{}, err
+	}
 	db := database.GetDB()
 	var zone tcModel.ParkingZone
 	if err := db.First(&zone, zoneId).Error; err != nil {
@@ -358,6 +390,128 @@ func SetZoneOpenClose(zoneId uint, open bool) (tcModel.ParkingZone, error) {
 		return tcModel.ParkingZone{}, exception.HandleDBError(err)
 	}
 	return zone, nil
+}
+
+// ==================== ZONE OFFICER ASSIGNMENT ====================
+
+// AssignOfficerToZone rosters a Traffic Unit officer onto a zone - a
+// standing assignment the Traffic Team Lead (or Admin) sets independently,
+// deliberately NOT tied to the officer's shift check-in (owner decision).
+// An officer covers one zone at a time; assigning them to a new zone
+// replaces their previous active assignment rather than stacking.
+func AssignOfficerToZone(zoneId, officerId uint, assignedBy userModel.Users) (tcModel.ZoneOfficerAssignment, error) {
+	if err := authorizeZoneManagement(assignedBy); err != nil {
+		return tcModel.ZoneOfficerAssignment{}, err
+	}
+	db := database.GetDB()
+	var zone tcModel.ParkingZone
+	if err := db.First(&zone, zoneId).Error; err != nil {
+		return tcModel.ZoneOfficerAssignment{}, exception.HandleDBError(err)
+	}
+	officer, err := userrepo.GetUserById(officerId)
+	if err != nil {
+		return tcModel.ZoneOfficerAssignment{}, fmt.Errorf("officer not found")
+	}
+	// GetUserById's Preload(clause.Associations) only loads the Roles slice
+	// itself, not the nested Role inside each row, so CallerHasRole below
+	// would always see a roleless user - GetRoles() is the one path that
+	// populates it correctly (same fix used at every other call site that
+	// checks a role fetched via GetUserById rather than the auth middleware).
+	if err := officer.GetRoles(); err != nil {
+		return tcModel.ZoneOfficerAssignment{}, err
+	}
+	if !userUsecase.CallerHasRole(officer, userModel.ROLE_TRAFFIC_UNIT) {
+		return tcModel.ZoneOfficerAssignment{}, fmt.Errorf("selected user does not hold the Traffic Unit role")
+	}
+
+	if err := db.Model(&tcModel.ZoneOfficerAssignment{}).
+		Where("officer_id = ? AND is_active = ?", officerId, true).
+		Update("is_active", false).Error; err != nil {
+		return tcModel.ZoneOfficerAssignment{}, exception.HandleDBError(err)
+	}
+
+	assignment := tcModel.ZoneOfficerAssignment{
+		ZoneID:     zoneId,
+		OfficerID:  officerId,
+		AssignedBy: assignedBy.ID,
+		IsActive:   true,
+		AssignedAt: time.Now(),
+	}
+	if err := db.Create(&assignment).Error; err != nil {
+		return tcModel.ZoneOfficerAssignment{}, exception.HandleDBError(err)
+	}
+	return assignment, nil
+}
+
+// RemoveOfficerFromZone un-rosters an officer from a zone (soft delete).
+func RemoveOfficerFromZone(zoneId, officerId uint, actor userModel.Users) error {
+	if err := authorizeZoneManagement(actor); err != nil {
+		return err
+	}
+	if err := database.GetDB().Model(&tcModel.ZoneOfficerAssignment{}).
+		Where("zone_id = ? AND officer_id = ? AND is_active = ?", zoneId, officerId, true).
+		Update("is_active", false).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// GetZoneOfficers lists everyone currently assigned to a zone.
+func GetZoneOfficers(zoneId uint) ([]tcModel.ZoneOfficerAssignment, error) {
+	var rows []tcModel.ZoneOfficerAssignment
+	if err := database.GetDB().Preload(clause.Associations).
+		Where("zone_id = ? AND is_active = ?", zoneId, true).
+		Find(&rows).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return rows, nil
+}
+
+// GetMyZoneAssignment returns the logged-in officer's own current zone
+// assignment, or nil if they aren't currently assigned to one.
+func GetMyZoneAssignment(officerId uint) (*tcModel.ZoneOfficerAssignment, error) {
+	var row tcModel.ZoneOfficerAssignment
+	err := database.GetDB().Preload(clause.Associations).
+		Where("officer_id = ? AND is_active = ?", officerId, true).
+		First(&row).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, exception.HandleDBError(err)
+	}
+	return &row, nil
+}
+
+// GetEligibleZoneOfficers lists everyone holding the Traffic Unit role -
+// what the Lead picks a zone's officers from. Zones carry no operation id
+// (see ParkingZone), so this is system-wide rather than scoped to one
+// operation's roster, the same simplification AssignOfficerToZone itself
+// uses. Traffic Unit is a roster-granted role (see RosterGrantedRoles), so
+// most members hold it only through an active-operation roster row, not a
+// permanent user_roles row - both sources have to be combined or the list
+// comes back empty for exactly the people a Lead needs to assign.
+func GetEligibleZoneOfficers() ([]userModel.Users, error) {
+	var ids []uint
+	if err := database.GetDB().Model(&userModel.UserRoles{}).
+		Joins("JOIN roles ON roles.id = user_roles.role_id").
+		Where("roles.name = ?", userModel.ROLE_TRAFFIC_UNIT).
+		Pluck("user_roles.user_id", &ids).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	rosterIds, err := specialRolesUsecase.ActiveRosterUserIdsForRole(string(userModel.ROLE_TRAFFIC_UNIT))
+	if err != nil {
+		return nil, err
+	}
+	ids = append(ids, rosterIds...)
+	if len(ids) == 0 {
+		return []userModel.Users{}, nil
+	}
+	var users []userModel.Users
+	if err := database.GetDB().Where("id IN ?", ids).Find(&users).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return users, nil
 }
 
 // RecordVehicleActivity records a vehicle entry or exit

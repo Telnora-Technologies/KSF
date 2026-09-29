@@ -15,6 +15,9 @@ func Router(router *mux.Router) {
 	readRoute.HandleFunc("/vehicles/{vehicle_id:[0-9]+}/activity/history", GetVehicleActivityHistory).Methods("GET")
 	readRoute.HandleFunc("/parking_zones", GetAllParkingZones).Methods("GET")
 	readRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/capacity", GetZoneCapacity).Methods("GET")
+	readRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/officers", GetZoneOfficers).Methods("GET")
+	readRoute.HandleFunc("/officers/my-zone", GetMyZoneAssignment).Methods("GET")
+	readRoute.HandleFunc("/officers/eligible", GetEligibleZoneOfficers).Methods("GET")
 
 	// Owner-PII routes: a plate check and the full vehicle registry both
 	// return the owner's name/contact/photo — restricted to the same
@@ -41,6 +44,12 @@ func Router(router *mux.Router) {
 	writeRoute.HandleFunc("/parking_zones", CreateParkingZone).Methods("POST")
 	writeRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/capacity", UpdateZoneCapacity).Methods("PATCH")
 	writeRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/open", SetZoneOpenClose).Methods("PATCH")
+	// Zone officer assignment: authorizeZoneManagement (in the usecase) further
+	// narrows this from "any Traffic Unit member" to "Admin or the Traffic
+	// Team Lead" - kept at this broad router gate, like zone creation above,
+	// rather than a separate middleware, so the refusal comes from one place.
+	writeRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/officers", AssignZoneOfficer).Methods("POST")
+	writeRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/officers/{officer_id:[0-9]+}", RemoveZoneOfficer).Methods("DELETE")
 	writeRoute.HandleFunc("/assignments", CreateAssignment).Methods("POST")
 	writeRoute.HandleFunc("/assignments/{id}", MarkAssignmentExit).Methods("PUT")
 }

@@ -4,7 +4,10 @@ import {
   Text,
   StyleSheet,
   ActivityIndicator,
+  TouchableOpacity,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
@@ -12,7 +15,8 @@ import {
     useGetParkingZonesQuery,
     useGetVehiclesQuery,
     useGetUserInfoQuery,
-    useGetBroadcastsQuery
+    useGetBroadcastsQuery,
+    useGetMyLeadershipDashboardQuery,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
@@ -31,6 +35,8 @@ const ParkingZoneMapScreen = () => {
     const { data: zones, isLoading: isLoadingZones } = useGetParkingZonesQuery();
     const { data: vehicles } = useGetVehiclesQuery();
     const { data: userInfo } = useGetUserInfoQuery();
+    const { data: leadershipGroups } = useGetMyLeadershipDashboardQuery();
+    const isTrafficTeamLead = (leadershipGroups || []).some(g => g.role === 'traffic_unit');
 
     const broadcastCount = broadcasts?.length || 0;
     const openSlots = (zones || []).reduce((sum, z: any) => sum + Math.max((z.capacity || 0) - (z.occupied || 0), 0), 0);
@@ -44,6 +50,29 @@ const ParkingZoneMapScreen = () => {
     return (
         <ScreenContainer edges={['top']}>
             <AppHeader title="Zone Logistics" subtitle="Parking & Flow Control" icon="car" showBackButton userAvatar={user?.avatar} notificationCount={broadcastCount} />
+
+            {isTrafficTeamLead ? (
+                <View style={styles.leadActionsRow}>
+                    <TouchableOpacity
+                        style={styles.leadActionBtn}
+                        onPress={() => router.push('/(app)/trafficCreateZone')}
+                        accessibilityLabel="Create zone"
+                        accessibilityRole="button"
+                    >
+                        <Ionicons name="add" size={16} color={theme.colors.white} />
+                        <Text style={styles.leadActionBtnText}>Create Zone</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={styles.leadActionBtn}
+                        onPress={() => router.push('/(app)/trafficAssignZoneOfficers')}
+                        accessibilityLabel="Assign team to zones"
+                        accessibilityRole="button"
+                    >
+                        <Ionicons name="people" size={16} color={theme.colors.white} />
+                        <Text style={styles.leadActionBtnText}>Assign Team</Text>
+                    </TouchableOpacity>
+                </View>
+            ) : null}
 
             <View style={styles.statsRow}>
                 <StatCard count={zones?.length || 0} label="Force Zones" color={theme.colors.info} />
@@ -80,6 +109,12 @@ const ParkingZoneMapScreen = () => {
 };
 
 const createStyles = (theme: any) => StyleSheet.create({
+  leadActionsRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, marginTop: -20, marginBottom: 16 },
+  leadActionBtn: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    backgroundColor: theme.colors.primary, borderRadius: 10, paddingVertical: 10,
+  },
+  leadActionBtnText: { color: theme.colors.white, fontSize: 12, fontWeight: '700' },
   statsRow: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginTop: -24, marginBottom: 20 },
   mapCard: { height: 300, marginHorizontal: 20, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: theme.colors.border, marginBottom: 20 },
   map: { ...StyleSheet.absoluteFillObject },

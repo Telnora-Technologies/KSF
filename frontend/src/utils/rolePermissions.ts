@@ -327,6 +327,10 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'dashboard', 'liveVehicleEntry', 'reports', 'settings', 'map',
       'incidentHistory', 'vehicles', 'notifications', 'addVipVehicle',
       'vipVehicles', 'myLeadership', 'emergencyPush',
+      // Reachable by the whole role - the backend narrows creating a zone or
+      // assigning the team to zones down to the actual Traffic Team Lead (or
+      // Admin); a non-lead who taps through just gets a clean refusal.
+      'trafficCreateZone', 'trafficAssignZoneOfficers',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,

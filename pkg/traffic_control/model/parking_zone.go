@@ -59,6 +59,36 @@ type ParkingZoneAssignment struct {
 	ExitTime  *time.Time   `json:"exit_time,omitempty"`
 }
 
+// ZoneOfficerAssignment rosters a Traffic Unit officer onto a parking zone
+// for their shift — assigned by their team lead, not tied to shift check-in
+// itself (owner decision: a standing assignment the lead sets independently).
+// An officer covers one zone at a time; assigning them to a new one replaces
+// this row rather than stacking (see AssignOfficerToZone).
+type ZoneOfficerAssignment struct {
+	ID             uint             `json:"id,omitempty"`
+	CreatedAt      time.Time        `json:"created_at"`
+	UpdatedAt      time.Time        `json:"updated_at"`
+	Zone           *ParkingZone     `gorm:"foreignKey:ZoneID" json:"zone,omitempty"`
+	ZoneID         uint             `gorm:"index" json:"zone_id"`
+	Officer        *userModel.Users `gorm:"foreignKey:OfficerID" json:"officer,omitempty"`
+	OfficerID      uint             `gorm:"index" json:"officer_id"`
+	AssignedBy     uint             `json:"assigned_by"`
+	AssignedByUser *userModel.Users `gorm:"foreignKey:AssignedBy" json:"assigned_by_user,omitempty"`
+	IsActive       bool             `gorm:"default:true" json:"is_active"`
+	AssignedAt     time.Time        `json:"assigned_at"`
+}
+
+// AssignZoneOfficerRequest rosters an officer onto a zone.
+type AssignZoneOfficerRequest struct {
+	OfficerID uint `json:"officer_id"`
+}
+
+func (a AssignZoneOfficerRequest) Validate() error {
+	return validation.ValidateStruct(&a,
+		validation.Field(&a.OfficerID, validation.Required),
+	)
+}
+
 // NumberPlateHistoryResponse wraps a vehicle, its owner, and their parking history
 type NumberPlateHistoryResponse struct {
 	Vehicle Vehicle                 `json:"vehicle"`
@@ -121,4 +151,5 @@ func Init() {
 	db := database.GetDB()
 	dbmigrate.Check(db.AutoMigrate(&ParkingZone{}))
 	dbmigrate.Check(db.AutoMigrate(&ParkingZoneAssignment{}))
+	dbmigrate.Check(db.AutoMigrate(&ZoneOfficerAssignment{}))
 }

@@ -582,6 +582,30 @@ func IsCurrentlyATeamLead(userId uint) (bool, error) {
 	return count > 0, nil
 }
 
+// IsCurrentlyATeamLeadOfRole reports whether userId currently leads role
+// specifically (not just any role) on an active operation, and if so, which
+// one — used to scope a role-specific team-lead power (e.g. Traffic Unit's
+// own authority to create/manage parking zones) to the operation the lead
+// actually serves on, unlike IsCurrentlyATeamLead above which doesn't care
+// which role is led.
+func IsCurrentlyATeamLeadOfRole(userId uint, role model.SpecialRole) (operationId uint, isLead bool, err error) {
+	if userId == 0 {
+		return 0, false, nil
+	}
+	var assignment model.SpecialRoleAssignment
+	dbErr := database.GetDB().
+		Joins("JOIN operations ON operations.id = special_role_assignments.operation_id AND operations.status = ?", operationsModel.OperationStatusActive).
+		Where("special_role_assignments.user_id = ? AND special_role_assignments.role = ? AND special_role_assignments.is_lead = ?", userId, role, true).
+		First(&assignment).Error
+	if dbErr != nil {
+		if errors.Is(dbErr, gorm.ErrRecordNotFound) {
+			return 0, false, nil
+		}
+		return 0, false, exception.HandleDBError(dbErr)
+	}
+	return assignment.OperationID, true, nil
+}
+
 // GetAllCurrentTeamLeadUserIds returns the distinct ids of every person
 // currently leading any (operation, role) group org-wide - the "team leads
 // only" broadcast target's recipient list, same standing IsCurrentlyATeamLead

@@ -145,7 +145,7 @@ func UpdateZoneCapacity(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	zone, err := usecase.UpdateZoneCapacity(uint(zid), p.Capacity)
+	zone, err := usecase.UpdateZoneCapacity(uint(zid), p.Capacity, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -173,7 +173,7 @@ func SetZoneOpenClose(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	zone, err := usecase.SetZoneOpenClose(uint(zid), p.Open)
+	zone, err := usecase.SetZoneOpenClose(uint(zid), p.Open, req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -183,6 +183,104 @@ func SetZoneOpenClose(w http.ResponseWriter, r *http.Request) {
 		msg = "zone opened"
 	}
 	req.SendSuccessResponse(w, true, zone, msg, http.StatusOK)
+}
+
+// AssignZoneOfficer rosters an officer onto a zone
+func AssignZoneOfficer(w http.ResponseWriter, r *http.Request) {
+	zoneStr, err := req.GetRequestParams(r, "zone_id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	zid, err := strconv.ParseUint(zoneStr, 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid zone id", http.StatusBadRequest)
+		return
+	}
+	var body tcModel.AssignZoneOfficerRequest
+	if err := req.GetRequestBody(r, &body); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := body.Validate(); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	assignment, err := usecase.AssignOfficerToZone(uint(zid), body.OfficerID, req.GetLoggedInUser(r))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, assignment, "officer assigned to zone", http.StatusCreated)
+}
+
+// RemoveZoneOfficer un-rosters an officer from a zone
+func RemoveZoneOfficer(w http.ResponseWriter, r *http.Request) {
+	zoneStr, err := req.GetRequestParams(r, "zone_id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	zid, err := strconv.ParseUint(zoneStr, 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid zone id", http.StatusBadRequest)
+		return
+	}
+	officerStr, err := req.GetRequestParams(r, "officer_id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	oid, err := strconv.ParseUint(officerStr, 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid officer id", http.StatusBadRequest)
+		return
+	}
+	if err := usecase.RemoveOfficerFromZone(uint(zid), uint(oid), req.GetLoggedInUser(r)); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, nil, "officer removed from zone", http.StatusOK)
+}
+
+// GetZoneOfficers lists everyone currently assigned to a zone
+func GetZoneOfficers(w http.ResponseWriter, r *http.Request) {
+	zoneStr, err := req.GetRequestParams(r, "zone_id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	zid, err := strconv.ParseUint(zoneStr, 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid zone id", http.StatusBadRequest)
+		return
+	}
+	officers, err := usecase.GetZoneOfficers(uint(zid))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, officers, "zone officers retrieved", http.StatusOK)
+}
+
+// GetMyZoneAssignment returns the logged-in officer's own current zone
+func GetMyZoneAssignment(w http.ResponseWriter, r *http.Request) {
+	assignment, err := usecase.GetMyZoneAssignment(req.GetLoggedInUser(r).ID)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, assignment, "current zone assignment retrieved", http.StatusOK)
+}
+
+// GetEligibleZoneOfficers lists everyone holding the Traffic Unit role
+func GetEligibleZoneOfficers(w http.ResponseWriter, r *http.Request) {
+	officers, err := usecase.GetEligibleZoneOfficers()
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, officers, "eligible officers retrieved", http.StatusOK)
 }
 
 // CreateVehicle registers a vehicle to an owner (OtherUser)

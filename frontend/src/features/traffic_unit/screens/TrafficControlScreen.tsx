@@ -4,12 +4,15 @@ import {
     Text,
     StyleSheet,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import {
     useGetBroadcastsQuery,
     useGetParkingZonesQuery,
     useGetIncidentsQuery,
+    useGetMyLeadershipDashboardQuery,
+    useGetMyZoneAssignmentQuery,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
@@ -32,11 +35,16 @@ const TrafficControlScreen = () => {
     const { data: broadcasts } = useGetBroadcastsQuery();
     const { data: parkingZonesData } = useGetParkingZonesQuery();
     const { data: incidentsData } = useGetIncidentsQuery();
+    const { data: leadershipGroups } = useGetMyLeadershipDashboardQuery();
+    const { data: myZone } = useGetMyZoneAssignmentQuery();
 
     const broadcastCount = broadcasts?.length || 0;
     const activeAlerts = incidentsData?.filter(inc => (inc.status || '').toLowerCase() === 'open').length || 0;
     const totalOccupied = parkingZonesData?.reduce((acc, z) => acc + (z.occupied || 0), 0) || 0;
     const totalCapacity = parkingZonesData?.reduce((acc, z) => acc + (z.capacity || 0), 0) || 0;
+    // Zone creation/assignment is Admin-or-Traffic-Team-Lead only (enforced
+    // server-side); this just decides whether to show those two tiles at all.
+    const isTrafficTeamLead = (leadershipGroups || []).some(g => g.role === 'traffic_unit');
 
     return (
         <ScreenContainer edges={['top']}>
@@ -52,6 +60,16 @@ const TrafficControlScreen = () => {
 
             <EmergencyAlertButton />
 
+            {myZone ? (
+                <View style={styles.myZoneCard}>
+                    <Ionicons name="location" size={20} color={theme.colors.primary} />
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.myZoneTitle}>My Zone: {myZone.zone?.name || `Zone #${myZone.zone_id}`}</Text>
+                        <Text style={styles.myZoneMeta}>{myZone.zone?.address}</Text>
+                    </View>
+                </View>
+            ) : null}
+
             <DashboardSection title="Operations">
                 <ActionGrid items={[
                     // '#9333EA' has no matching theme token — deliberately not themed
@@ -63,6 +81,10 @@ const TrafficControlScreen = () => {
                     // '#0EA5E9' is a distinct cyan accent, close to but not the same as
                     // theme.colors.info ('#3B82F6') — no exact matching token, left as a literal
                     { icon: "car", iconColor: "#0EA5E9", title: "Vehicles", subtitle: "Access & entry logs", href: "/(app)/vehicles" },
+                    ...(isTrafficTeamLead ? [
+                        { icon: "add-circle" as const, iconColor: theme.colors.primary, title: "Create Zone", subtitle: "New parking zone", href: "/(app)/trafficCreateZone" },
+                        { icon: "people" as const, iconColor: theme.colors.primary, title: "Assign Team", subtitle: "Officers to zones", href: "/(app)/trafficAssignZoneOfficers" },
+                    ] : []),
                 ]} />
             </DashboardSection>
 
@@ -86,6 +108,13 @@ const TrafficControlScreen = () => {
 
 const createStyles = (theme: any) => StyleSheet.create({
   statsContainer: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginTop: -24, marginBottom: 16 },
+  myZoneCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.colors.card,
+    borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, padding: 14,
+    marginHorizontal: 20, marginBottom: 16,
+  },
+  myZoneTitle: { fontSize: 14, fontWeight: '700', color: theme.colors.text },
+  myZoneMeta: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
   zoneRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.card, padding: 16, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: theme.colors.border },
   zoneInfo: { flex: 1 },
   zoneName: { fontSize: 16, fontWeight: '700', color: theme.colors.text },

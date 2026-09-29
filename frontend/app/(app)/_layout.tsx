@@ -361,6 +361,8 @@ export default function AppLayout() {
     transportCreateProgram: { title: 'Create Program', icon: 'add-circle-outline' },
     transportCreateRoute: { title: 'Create Route', icon: 'add-circle-outline' },
     transportMyTeam: { title: 'My Team', icon: 'people-outline' },
+    trafficCreateZone: { title: 'Create Zone', icon: 'add-circle-outline' },
+    trafficAssignZoneOfficers: { title: 'Assign Team', icon: 'people-outline' },
     transportFleet: { title: 'Fleet', icon: 'bus-outline' },
     transportAlerts: { title: 'Alerts', icon: 'warning-outline' },
     transportAlertsTasks: { title: 'Alerts', icon: 'warning-outline' },

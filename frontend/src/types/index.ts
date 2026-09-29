@@ -521,6 +521,19 @@ export interface SetParkingZoneOpenPayload {
   open: boolean;
 }
 
+// A Traffic Unit officer rostered onto a zone by their Team Lead - a
+// standing assignment, not tied to shift check-in.
+export interface ZoneOfficerAssignment {
+  id: number;
+  zone_id: number;
+  zone?: ParkingZone;
+  officer_id: number;
+  officer?: Partial<User>;
+  assigned_by: number;
+  is_active: boolean;
+  assigned_at: string;
+}
+
 
 // --- QRF Types ---
 export type QRFStatus = 'Pending' | 'Accepted' | 'EnRoute' | 'OnScene' | 'Completed';

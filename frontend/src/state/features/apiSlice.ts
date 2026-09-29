@@ -34,6 +34,8 @@ import {
   Vehicle,
   UpdateParkingZoneCapacityPayload,
   SetParkingZoneOpenPayload,
+  CreateParkingZonePayload,
+  ZoneOfficerAssignment,
   Shift,
   AssignShiftPayload,
   BlacklistEntry,
@@ -1988,6 +1990,57 @@ export const apiSlice = createApi({
         invalidatesTags: (result, error, { zoneId }) => [{ type: 'ParkingZone', id: zoneId }],
     }),
 
+    createParkingZone: builder.mutation<ParkingZone, CreateParkingZonePayload>({
+      query: (body) => ({
+        url: 'traffic_control/parking_zones',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [{ type: 'ParkingZone', id: 'LIST' }],
+    }),
+
+    // Zone officer roster - who the Traffic Team Lead has assigned to which
+    // zone. Standing assignment, not tied to shift check-in.
+    getZoneOfficers: builder.query<ZoneOfficerAssignment[], number>({
+      query: (zoneId) => `traffic_control/parking_zones/${zoneId}/officers`,
+      transformResponse: (response: { data: ZoneOfficerAssignment[] }) => response.data || [],
+      providesTags: (result, error, zoneId) => [{ type: 'ParkingZone', id: `OFFICERS_${zoneId}` }],
+    }),
+
+    getMyZoneAssignment: builder.query<ZoneOfficerAssignment | null, void>({
+      query: () => 'traffic_control/officers/my-zone',
+      transformResponse: (response: { data: ZoneOfficerAssignment | null }) => response.data ?? null,
+      providesTags: [{ type: 'ParkingZone', id: 'MY_ZONE' }],
+    }),
+
+    getEligibleZoneOfficers: builder.query<Partial<User>[], void>({
+      query: () => 'traffic_control/officers/eligible',
+      transformResponse: (response: { data: Partial<User>[] }) => response.data || [],
+    }),
+
+    assignZoneOfficer: builder.mutation<ZoneOfficerAssignment, { zoneId: number; officerId: number }>({
+      query: ({ zoneId, officerId }) => ({
+        url: `traffic_control/parking_zones/${zoneId}/officers`,
+        method: 'POST',
+        body: { officer_id: officerId },
+      }),
+      invalidatesTags: (result, error, { zoneId }) => [
+        { type: 'ParkingZone', id: `OFFICERS_${zoneId}` },
+        { type: 'ParkingZone', id: 'MY_ZONE' },
+      ],
+    }),
+
+    removeZoneOfficer: builder.mutation<void, { zoneId: number; officerId: number }>({
+      query: ({ zoneId, officerId }) => ({
+        url: `traffic_control/parking_zones/${zoneId}/officers/${officerId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (result, error, { zoneId }) => [
+        { type: 'ParkingZone', id: `OFFICERS_${zoneId}` },
+        { type: 'ParkingZone', id: 'MY_ZONE' },
+      ],
+    }),
+
 
     // --- Incident Reporting Endpoints (Updated) ---
     reportIncident: builder.mutation<Incident, { payload: CreateIncidentPayload; userId?: number }>({
@@ -3322,6 +3375,12 @@ export const {
   useGetVehiclesQuery,
   useUpdateParkingZoneCapacityMutation,
   useSetParkingZoneOpenMutation,
+  useCreateParkingZoneMutation,
+  useGetZoneOfficersQuery,
+  useGetMyZoneAssignmentQuery,
+  useGetEligibleZoneOfficersQuery,
+  useAssignZoneOfficerMutation,
+  useRemoveZoneOfficerMutation,
   // Incidents
   useReportIncidentMutation,
   useGetIncidentsQuery,
