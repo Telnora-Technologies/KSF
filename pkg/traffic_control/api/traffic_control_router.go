@@ -15,9 +15,7 @@ func Router(router *mux.Router) {
 	readRoute.HandleFunc("/vehicles/{vehicle_id:[0-9]+}/activity/history", GetVehicleActivityHistory).Methods("GET")
 	readRoute.HandleFunc("/parking_zones", GetAllParkingZones).Methods("GET")
 	readRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/capacity", GetZoneCapacity).Methods("GET")
-	readRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/officers", GetZoneOfficers).Methods("GET")
 	readRoute.HandleFunc("/officers/my-zone", GetMyZoneAssignment).Methods("GET")
-	readRoute.HandleFunc("/officers/eligible", GetEligibleZoneOfficers).Methods("GET")
 
 	// Owner-PII routes: a plate check and the full vehicle registry both
 	// return the owner's name/contact/photo — restricted to the same
@@ -25,10 +23,19 @@ func Router(router *mux.Router) {
 	// frontend consumer (frontend/src/features/traffic_unit). This used to
 	// sit behind plain AuthMiddleware, letting any authenticated user in the
 	// app (any role, any unit) harvest every registered owner's PII.
+	//
+	// The zone-officer-roster routes carry the same class of leak (officer
+	// contact/live-location/photo, not just a name) and were missed in that
+	// original pass - any authenticated user of any role could list every
+	// Traffic Unit officer's PII via /officers/eligible or see a zone's
+	// assigned officers' PII via /parking_zones/{id}/officers. Moved here to
+	// match.
 	ownerReadRoute := router.PathPrefix("/api/v1/traffic_control").Subrouter()
 	ownerReadRoute.Use(req.AuthMiddlewareAdminOrTrafficUnit)
 	ownerReadRoute.HandleFunc("/plate/{number}", CheckNumberPlate).Methods("GET")
 	ownerReadRoute.HandleFunc("/vehicles", GetAllVehicles).Methods("GET")
+	ownerReadRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/officers", GetZoneOfficers).Methods("GET")
+	ownerReadRoute.HandleFunc("/officers/eligible", GetEligibleZoneOfficers).Methods("GET")
 
 	// Write routes: creating/editing a vehicle record, changing its status,
 	// or controlling a parking zone (capacity, open/close) is restricted to
