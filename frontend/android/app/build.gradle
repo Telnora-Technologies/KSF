@@ -92,11 +92,18 @@ def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 // key - closing the actual risk, not just today's snapshot of it (same
 // approach as R1's fix).
 def keystorePropertiesFile = file('keystore.properties')
-def hasReleaseKeystore = keystorePropertiesFile.exists()
+def hasLocalKeystoreProperties = keystorePropertiesFile.exists()
 def keystoreProperties = new Properties()
-if (hasReleaseKeystore) {
+if (hasLocalKeystoreProperties) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
+
+// EAS's remote-credentials build generates android/app/eas-build.gradle at
+// build time with the real production keystore (see apply-from below); its
+// presence is just as valid a "real keystore configured" signal as our own
+// local keystore.properties for the R2 guard below.
+def hasEasBuildGradle = file('eas-build.gradle').exists()
+def hasReleaseKeystore = hasLocalKeystoreProperties || hasEasBuildGradle
 
 android {
     ndkVersion rootProject.ext.ndkVersion
@@ -119,7 +126,7 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
-        if (hasReleaseKeystore) {
+        if (hasLocalKeystoreProperties) {
             release {
                 storeFile file(keystoreProperties['storeFile'])
                 storePassword keystoreProperties['storePassword']
@@ -139,7 +146,7 @@ android {
             // only runs for an actual assembleRelease/bundleRelease attempt,
             // not for every Gradle command) turns that into a clear, immediate
             // failure instead of a silently-unsigned or debug-signed artifact.
-            if (hasReleaseKeystore) {
+            if (hasLocalKeystoreProperties) {
                 signingConfig signingConfigs.release
             }
             shrinkResources false
@@ -156,6 +163,15 @@ android {
     androidResources {
         ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~'
     }
+}
+
+// EAS's remote-credentials build generates this file at build time with the
+// real production keystore, pulled from a credentials.json EAS writes to the
+// project root - it directly sets android.signingConfigs.release itself, so
+// this must come after the android {} block above. Never present (and
+// harmless to skip) for local/non-EAS builds.
+if (file('eas-build.gradle').exists()) {
+    apply from: './eas-build.gradle'
 }
 
 // R2: block an actual release build (not every Gradle command - `help`,
