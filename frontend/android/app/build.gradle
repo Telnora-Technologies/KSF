@@ -247,3 +247,11 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+// Wires this app to the real Firebase project (frontend/google-services.json,
+// referenced by app.json's googleServicesFile) so a local build can register
+// for real push notifications without needing an EAS cloud build - this app
+// is never published through the Play Store, so EAS's managed build service
+// was never actually required for that credential to be present, only for
+// this plugin+file wiring, which is done here instead.
+apply plugin: 'com.google.gms.google-services'
