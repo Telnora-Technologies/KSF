@@ -24,6 +24,7 @@ import { useAppTheme } from '../../../theme/useAppTheme'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton'
+import { ActionGrid } from '../../shared/components/ActionGrid'
 import { TransportProgramStatus } from '../../../types'
 
 const formatRouteCode = (id?: number) => `KSF-${String(id || 0).padStart(4, '0')}`
@@ -165,72 +166,13 @@ const TransportLeadDashboardScreen = () => {
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Quick Actions</Text>
-        <View style={styles.actionCardsRow}>
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => router.push('/(app)/transportCreateProgram')}
-            accessibilityLabel="Add Program"
-            accessibilityRole="button"
-          >
-            <View style={styles.actionCardIcon}>
-              <Ionicons name="add-circle" size={24} color={theme.colors.info} />
-            </View>
-            <Text style={styles.actionCardTitle}>Add Program</Text>
-            <Text style={styles.actionCardDesc}>Create a new transport program</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => router.push('/(app)/transportCreateRoute')}
-            accessibilityLabel="Add Route"
-            accessibilityRole="button"
-          >
-            <View style={styles.actionCardIcon}>
-              <Ionicons name="git-network" size={24} color={theme.colors.info} />
-            </View>
-            <Text style={styles.actionCardTitle}>Add Route</Text>
-            <Text style={styles.actionCardDesc}>Create a new route for a program</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => router.push('/(app)/transportMyTeam')}
-            accessibilityLabel="My Team"
-            accessibilityRole="button"
-          >
-            <View style={styles.actionCardIcon}>
-              <Ionicons name="star" size={24} color={theme.colors.info} />
-            </View>
-            <Text style={styles.actionCardTitle}>My Team</Text>
-            <Text style={styles.actionCardDesc}>Lead duties for this operation</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => router.push('/(app)/centralMap')}
-            accessibilityLabel="Central Map"
-            accessibilityRole="button"
-          >
-            <View style={styles.actionCardIcon}>
-              <Ionicons name="map" size={24} color={theme.colors.info} />
-            </View>
-            <Text style={styles.actionCardTitle}>Central Map</Text>
-            <Text style={styles.actionCardDesc}>Live operations map</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => router.push('/(app)/transportOperationsLog')}
-            accessibilityLabel="Operations Log"
-            accessibilityRole="button"
-          >
-            <View style={styles.actionCardIcon}>
-              <Ionicons name="list" size={24} color={theme.colors.info} />
-            </View>
-            <Text style={styles.actionCardTitle}>Operations Log</Text>
-            <Text style={styles.actionCardDesc}>Activity log</Text>
-          </TouchableOpacity>
-        </View>
+        <ActionGrid items={[
+          { icon: 'add-circle', iconColor: theme.colors.info, title: 'Add Program', subtitle: 'Create a new transport program', href: '/(app)/transportCreateProgram' },
+          { icon: 'git-network', iconColor: theme.colors.info, title: 'Add Route', subtitle: 'Create a new route for a program', href: '/(app)/transportCreateRoute' },
+          { icon: 'star', iconColor: theme.colors.info, title: 'My Team', subtitle: 'Lead duties for this operation', href: '/(app)/transportMyTeam' },
+          { icon: 'map', iconColor: theme.colors.info, title: 'Central Map', subtitle: 'Live operations map', href: '/(app)/centralMap' },
+          { icon: 'list', iconColor: theme.colors.info, title: 'Operations Log', subtitle: 'Activity log', href: '/(app)/transportOperationsLog' },
+        ]} />
       </View>
 
       <View style={styles.section}>
@@ -769,35 +711,6 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
     emptyText: {
       color: theme.colors.textSecondary,
       fontSize: 13,
-    },
-    actionCardsRow: {
-      flexDirection: 'row',
-      gap: 12,
-    },
-    actionCard: {
-      flex: 1,
-      backgroundColor: theme.colors.card,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      padding: 16,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    actionCardIcon: {
-      marginBottom: 10,
-    },
-    actionCardTitle: {
-      fontSize: 14,
-      fontWeight: '700',
-      color: theme.colors.text,
-      textAlign: 'center',
-      marginBottom: 4,
-    },
-    actionCardDesc: {
-      fontSize: 11,
-      color: theme.colors.textSecondary,
-      textAlign: 'center',
     },
     resolutionCard: {
       backgroundColor: theme.colors.card,
