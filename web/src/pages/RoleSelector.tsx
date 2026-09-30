@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, ArrowRight } from 'lucide-react';
+import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, ArrowRight, Crosshair } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import Button from '../components/ui/Button';
 
@@ -89,6 +89,20 @@ const RoleSelector: React.FC = () => {
       features: [
         'Program Schedules',
         'Pickup & Drop-off Coordination',
+      ],
+    },
+    {
+      id: 'gideon',
+      title: 'Gideon',
+      description: 'Command an operation: incidents, broadcasts, team and shifts',
+      icon: Crosshair,
+      color: 'bg-red-600',
+      hoverColor: 'hover:bg-red-700',
+      features: [
+        'Operation Command Center',
+        'Incident Oversight & Escalation',
+        'Team Tracking & Broadcasts',
+        'Shift Scheduling',
       ],
     },
   ];

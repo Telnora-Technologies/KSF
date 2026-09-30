@@ -7,8 +7,8 @@ export interface User {
   id: string;
   username: string;
   email: string;
-  roles: ('admin' | 'surveillance' | 'access_control' | 'transport_lead' | 'transport_dispatcher' | 'transport_coordinator')[];
-  selectedRole?: 'admin' | 'surveillance' | 'access_control' | 'transport_lead' | 'transport_dispatcher' | 'transport_coordinator';
+  roles: ('admin' | 'surveillance' | 'access_control' | 'transport_lead' | 'transport_dispatcher' | 'transport_coordinator' | 'gideon')[];
+  selectedRole?: 'admin' | 'surveillance' | 'access_control' | 'transport_lead' | 'transport_dispatcher' | 'transport_coordinator' | 'gideon';
   firstName?: string;
   lastName?: string;
   contact?: string;
@@ -28,7 +28,7 @@ export interface AuthContextType {
   needsRoleSelection: boolean;
 }
 
-export type UserRole = 'admin' | 'surveillance' | 'access_control' | 'transport_lead' | 'transport_dispatcher' | 'transport_coordinator';
+export type UserRole = 'admin' | 'surveillance' | 'access_control' | 'transport_lead' | 'transport_dispatcher' | 'transport_coordinator' | 'gideon';
 
 export interface Alert {
   id: string;

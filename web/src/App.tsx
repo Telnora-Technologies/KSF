@@ -9,6 +9,7 @@ import AdminLayout from './pages/admin/AdminLayout';
 import AccessControlLayout from './pages/access-control/AccessControlLayout';
 import TransportLayout from './pages/transport/TransportLayout';
 import CoordinatorDashboard from './pages/transport/CoordinatorDashboard';
+import GideonLayout from './pages/gideon/GideonLayout';
 
 function App() {
   return (
@@ -69,6 +70,16 @@ function App() {
               } 
             />
             
+            {/* Gideon Dashboard - Operation commander */}
+            <Route
+              path="/gideon"
+              element={
+                <ProtectedRoute requiredRole="gideon">
+                  <GideonLayout />
+                </ProtectedRoute>
+              }
+            />
+
             <Route path="/" element={<Navigate to="/login" replace />} />
           </Routes>
         </div>

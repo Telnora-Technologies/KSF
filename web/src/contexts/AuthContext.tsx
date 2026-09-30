@@ -76,10 +76,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         if (userRoles.includes('transport_lead')) allowedRoles.push('transport_lead');
         if (userRoles.includes('transport_dispatcher')) allowedRoles.push('transport_dispatcher');
         if (userRoles.includes('transport_coordinator')) allowedRoles.push('transport_coordinator');
+        if (userRoles.includes('gideon')) allowedRoles.push('gideon');
 
         if (allowedRoles.length === 0) {
           throw new Error(
-            `Access denied. Your role(s) "${userRoles.join(', ') || 'none'}" are not authorized for this system. Required roles: admin, surveillance, access_control, transport_lead, transport_dispatcher, transport_coordinator.`
+            `Access denied. Your role(s) "${userRoles.join(', ') || 'none'}" are not authorized for this system. Required roles: admin, surveillance, access_control, transport_lead, transport_dispatcher, transport_coordinator, gideon.`
           );
         }
 
@@ -167,6 +168,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       navigate('/transport');
     } else if (role === 'transport_coordinator') {
       navigate('/coordinator');
+    } else if (role === 'gideon') {
+      navigate('/gideon');
     }
   }, [navigate]);
 

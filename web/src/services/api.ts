@@ -1326,6 +1326,29 @@ class ApiClient {
     return this.request(`/gideon/operations/${operationId}/incidents${queryString ? `?${queryString}` : ''}`);
   }
 
+  // The operation(s) the signed-in Gideon actually commands - not every
+  // operation in the system (that's getAllOperations, Admin's own view).
+  async getGideonOperations(): Promise<{ success: boolean; data: ApiOperation[] }> {
+    return this.request('/gideon/operations');
+  }
+
+  async sendOperationReport(operationId: number, reportData: {
+    narrative: string;
+  }): Promise<{ success: boolean; message: string }> {
+    return this.request(`/gideon/operations/${operationId}/report`, {
+      method: 'POST',
+      body: JSON.stringify(reportData),
+    });
+  }
+
+  // Live position for every user with a current_location on file. The route
+  // lives under /admin but is open to any signed-in user server-side
+  // (AuthMiddleware, not an admin-only gate) - matches the phone app's own
+  // use of this same endpoint for the Gideon tactical map.
+  async getUsersLocations(): Promise<{ success: boolean; data: ApiUser[] }> {
+    return this.request('/admin/users/locations');
+  }
+
   // --- Operation Roster / Special Role Assignments ---
   async getSpecialRoleAssignments(operationId: number): Promise<{ success: boolean; data: ApiSpecialRoleAssignment[] }> {
     return this.request(`/special-roles/assignments?operation_id=${operationId}`);
@@ -1879,6 +1902,7 @@ export const adminApi = {
   createTrainingMaterial: (materialData: Parameters<ApiClient['createTrainingMaterial']>[0]) => 
     apiClient.createTrainingMaterial(materialData),
   getAdminTrainingMaterials: () => apiClient.getAdminTrainingMaterials(),
+  getUsersLocations: () => apiClient.getUsersLocations(),
 };
 
 export const unitsApi = {
@@ -1927,6 +1951,9 @@ export const operationsApi = {
   deleteOperation: (operationId: number) => apiClient.deleteOperation(operationId),
   getOperationIncidents: (operationId: number, params?: Parameters<ApiClient['getOperationIncidents']>[1]) =>
     apiClient.getOperationIncidents(operationId, params),
+  getGideonOperations: () => apiClient.getGideonOperations(),
+  sendOperationReport: (operationId: number, reportData: Parameters<ApiClient['sendOperationReport']>[1]) =>
+    apiClient.sendOperationReport(operationId, reportData),
 };
 
 export const specialRolesApi = {
