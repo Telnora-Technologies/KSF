@@ -87,6 +87,16 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
         return `/(app)/transportAlertsTasks?id=${referenceId}`;
       }
       return canAccessScreen(role, 'transportAlertsTasks') ? '/(app)/transportAlertsTasks' : '/(app)/dashboard';
+    case 'transport_message':
+      // A route's Info/Urgent update, sent to the sender's whole transport
+      // team (pkg/transport/usecase SubmitMessage) - always carries the
+      // route's own id. Conductors have no route detail screen of their own
+      // (see rolePermissions.ts - "My Vehicle" is dashboard-only), so they
+      // correctly fall back to the dashboard rather than guessing at one.
+      if (referenceId && canAccessScreen(role, 'transportRouteDetail')) {
+        return `/(app)/transportRouteDetail?routeId=${referenceId}`;
+      }
+      return '/(app)/dashboard';
     case 'shift_handover':
       // The Transport shift/handover feature was removed entirely (owner
       // decision, 2026-09-28: Transport doesn't use shifts in real life) -

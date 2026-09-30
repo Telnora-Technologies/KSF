@@ -251,7 +251,13 @@ export default function AppLayout() {
 
   const navigateToScreen = (screenName: string) => {
     closeDrawer();
-    router.push(screenName as any);
+    // A bare, un-prefixed push (e.g. 'chat') resolves relative to whatever
+    // screen the drawer happened to be opened from, not to this group's
+    // root - from a screen nested under (app) (e.g. transportRouteDetail)
+    // that silently tried to resolve a route that doesn't exist instead of
+    // the intended top-level tab, so the drawer item did nothing. Always
+    // pushing the absolute path removes that ambiguity.
+    router.push(`/(app)/${screenName}` as any);
   };
 
   // ── Route Guard: block navigation to screens the role cannot access ──

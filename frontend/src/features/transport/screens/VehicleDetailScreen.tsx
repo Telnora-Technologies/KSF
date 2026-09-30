@@ -15,6 +15,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useSelector } from 'react-redux'
 
 import {
+  useGetMyTransportTeamQuery,
   useGetTransportProgramsQuery,
   useGetTransportRoutesByProgramQuery,
   useGetTransportVehicleByIdQuery,
@@ -27,6 +28,7 @@ import { RootState } from '../../../state/store'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { StatusBadge } from '../../shared/components/StatusBadge'
+import { getDispatcherId } from '../../../utils/transportDispatcher'
 
 const formatTimeAgo = (iso?: string) => {
   if (!iso) return 'Unknown'
@@ -88,6 +90,7 @@ const VehicleDetailScreen = () => {
   }, [vehicle, parsedVehicleId, updateVehicle])
 
   const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
+  const { data: team = [] } = useGetMyTransportTeamQuery()
   const activeProgram = programs[0]
   const { data: routes = [], refetch: refetchRoutes } = useGetTransportRoutesByProgramQuery(activeProgram?.id || 0, {
     skip: !activeProgram,
@@ -231,7 +234,10 @@ const VehicleDetailScreen = () => {
       <View style={styles.bottomActions}>
         <TouchableOpacity
           style={styles.bottomButton}
-          onPress={() => router.push('/(app)/chat')}
+          onPress={() => {
+            const dispatcherId = getDispatcherId(team, activeProgram?.operation_id);
+            router.push({ pathname: '/(app)/chat', params: dispatcherId ? { startUserId: String(dispatcherId) } : {} });
+          }}
           accessibilityLabel="Message Dispatcher"
           accessibilityRole="button"
         >

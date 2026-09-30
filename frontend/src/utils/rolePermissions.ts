@@ -438,7 +438,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'dashboard', 'transportRoutes', 'transportRouteDetail', 'transportAlertsTasks',
       'transportFleet', 'transportOperationsLog', 'centralMap', 'broadcast',
       'transportVehicleAssignment', 'emergencyPush',
-      'notifications', 'settings',
+      'notifications', 'settings', 'chat',
     ],
     features: {
       incidentReporting: true, incidentManagement: false, incidentClose: false,
@@ -501,6 +501,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'transportRouteDetail', 'analytics',
       'centralMap', 'broadcast', 'notifications', 'settings',
       'transportCreateProgram', 'transportCreateRoute', 'myLeadership', 'transportMyTeam', 'emergencyPush',
+      'chat',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,

@@ -13,6 +13,7 @@ import { router } from 'expo-router'
 import { useSelector } from 'react-redux'
 
 import {
+  useGetMyTransportTeamQuery,
   useGetTransportProgramsQuery,
   useGetTransportRoutesByProgramQuery,
   useGetTransportVehiclesQuery,
@@ -24,6 +25,7 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { StatusBadge } from '../../shared/components/StatusBadge'
 import { getTransportButtonConfig } from '../utils/transportPermissions'
+import { getDispatcherId } from '../../../utils/transportDispatcher'
 
 const STATUS_LABELS: Record<string, string> = {
   assigned: 'Assigned',
@@ -48,8 +50,10 @@ const FleetOverviewScreen = () => {
   const { showAICommandButton, showAddVehicleButton } = getTransportButtonConfig(selectedRole || null, 'fleet_overview')
 
   const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
+  const { data: team = [] } = useGetMyTransportTeamQuery()
   const activeProgram = programs[0]
   const programId = activeProgram?.id || 0
+  const dispatcherId = getDispatcherId(team, activeProgram?.operation_id)
 
   const {
     data: vehicles = [],
@@ -236,7 +240,7 @@ const FleetOverviewScreen = () => {
       <View style={styles.bottomActions}>
         <TouchableOpacity
           style={styles.bottomButton}
-          onPress={() => router.push('/(app)/chat')}
+          onPress={() => router.push({ pathname: '/(app)/chat', params: dispatcherId ? { startUserId: String(dispatcherId) } : {} })}
           accessibilityLabel="Message dispatcher"
           accessibilityRole="button"
         >

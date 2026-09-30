@@ -1481,6 +1481,32 @@ func GetReturnStatus(routeID uint) (*model.ReturnStatusView, error) {
 
 // ==================== MESSAGE USE CASES ====================
 
+// notifyRouteMessageTeam tells the sender's whole transport team (the same
+// "teammate" definition chat uses - the operation's Lead/Dispatcher/
+// Coordinator(s)/Conductor(s) together) that a route message arrived. Any
+// route message used to only ever land in the route's own message thread -
+// nobody was actually told one arrived unless they happened to already be
+// looking at that exact route, regardless of it being marked urgent or a
+// vehicle request explicitly claiming to notify dispatchers.
+func notifyRouteMessageTeam(message *model.TransportMessage, sender userModel.Users) {
+	teammates, err := specialRolesUsecase.GetTeammateUserIds(sender.ID)
+	if err != nil {
+		log.Printf("transport message %d: looking up teammates for %d failed: %v", message.ID, sender.ID, err)
+		return
+	}
+	title := "New route update"
+	if message.Type == model.MESSAGE_TYPE_URGENT {
+		title = "Urgent route update"
+	}
+	body := fmt.Sprintf("%s %s: %s", sender.Firstname, sender.Lastname, message.Content)
+	routeID := message.RouteID
+	for _, id := range teammates {
+		if _, err := notificationsUsecase.CreateNotification(id, notificationsModel.NotifMessage, title, body, "transport_message", &routeID); err != nil {
+			log.Printf("transport message %d: notifying user %d failed: %v", message.ID, id, err)
+		}
+	}
+}
+
 // SubmitMessage allows transport personnel to send a message
 func SubmitMessage(req model.TransportMessageRequest, sender userModel.Users) (*model.TransportMessage, error) {
 	message := &model.TransportMessage{
@@ -1497,6 +1523,8 @@ func SubmitMessage(req model.TransportMessageRequest, sender userModel.Users) (*
 
 	// Preload sender for response
 	message.Sender = &sender
+
+	notifyRouteMessageTeam(message, sender)
 
 	return message, nil
 }
@@ -1549,7 +1577,9 @@ func CreateVehicleRequest(req model.CreateVehicleRequestRequest, coordinator use
 		Type:     model.TransportMessageType("urgent"),
 		Content:  fmt.Sprintf("Requesting %d vehicles for this route.", req.RequestedCount),
 	}
-	repository.CreateMessage(dispatcherNote)
+	if err := repository.CreateMessage(dispatcherNote); err == nil {
+		notifyRouteMessageTeam(dispatcherNote, coordinator)
+	}
 
 	return request, nil
 }

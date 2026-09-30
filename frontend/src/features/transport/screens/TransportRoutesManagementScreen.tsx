@@ -13,6 +13,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useSelector } from 'react-redux'
 
 import {
+  useGetMyTransportTeamQuery,
   useGetTransportAlertsQuery,
   useGetTransportProgramsQuery,
   useGetTransportRoutesByProgramQuery,
@@ -22,6 +23,7 @@ import { RootState } from '../../../state/store'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { StatusBadge } from '../../shared/components/StatusBadge'
+import { getDispatcherId } from '../../../utils/transportDispatcher'
 
 const TransportRoutesManagementScreen = () => {
   const theme = useAppTheme()
@@ -31,9 +33,11 @@ const TransportRoutesManagementScreen = () => {
   const [refreshing, setRefreshing] = useState(false)
 
   const { data: programs = [], isLoading: isLoadingPrograms, refetch: refetchPrograms } = useGetTransportProgramsQuery({})
+  const { data: team = [] } = useGetMyTransportTeamQuery()
   const explicitProgramId = Number(params.programId || 0)
   const activeProgram = programs.find((program) => program.id === explicitProgramId) || programs.find((program) => program.status === 'pickup_active') || programs[0]
   const programId = activeProgram?.id || 0
+  const dispatcherId = getDispatcherId(team, activeProgram?.operation_id)
 
   const {
     data: routes = [],
@@ -122,7 +126,7 @@ const TransportRoutesManagementScreen = () => {
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.messageButton}
-                  onPress={() => router.push('/(app)/chat')}
+                  onPress={() => router.push({ pathname: '/(app)/chat', params: dispatcherId ? { startUserId: String(dispatcherId) } : {} })}
                   accessibilityLabel="Message Dispatcher"
                   accessibilityRole="button"
                 >
@@ -219,7 +223,7 @@ const TransportRoutesManagementScreen = () => {
       <View style={styles.bottomActions}>
         <TouchableOpacity
           style={styles.bottomButton}
-          onPress={() => router.push('/(app)/chat')}
+          onPress={() => router.push({ pathname: '/(app)/chat', params: dispatcherId ? { startUserId: String(dispatcherId) } : {} })}
           accessibilityLabel="Message Dispatcher"
           accessibilityRole="button"
         >

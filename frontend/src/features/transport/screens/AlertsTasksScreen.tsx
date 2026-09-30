@@ -16,6 +16,7 @@ import { useSelector } from 'react-redux'
 
 import {
   useEscalateTransportAlertMutation,
+  useGetMyTransportTeamQuery,
   useGetTransportAlertQuery,
   useGetTransportAlertsQuery,
   useGetTransportProgramsQuery,
@@ -28,6 +29,7 @@ import { useAppTheme } from '../../../theme/useAppTheme'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { StatusBadge } from '../../shared/components/StatusBadge'
+import { getDispatcherId } from '../../../utils/transportDispatcher'
 
 type AlertTab = 'pending' | 'resolved'
 type LeadFilter = 'critical' | 'warning' | 'all'
@@ -60,6 +62,7 @@ const AlertsTasksScreen = () => {
   const [resolveNote, setResolveNote] = useState('')
 
   const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
+  const { data: team = [] } = useGetMyTransportTeamQuery()
   const activeProgram = programs[0]
   const programId = activeProgram?.id || 0
 
@@ -248,7 +251,10 @@ const AlertsTasksScreen = () => {
         <View style={styles.bottomActionRow}>
           <TouchableOpacity
             style={styles.bottomActionButton}
-            onPress={() => router.push('/(app)/chat')}
+            onPress={() => {
+              const dispatcherId = getDispatcherId(team, activeProgram?.operation_id);
+              router.push({ pathname: '/(app)/chat', params: dispatcherId ? { startUserId: String(dispatcherId) } : {} });
+            }}
             accessibilityLabel="Message Dispatcher"
             accessibilityRole="button"
           >

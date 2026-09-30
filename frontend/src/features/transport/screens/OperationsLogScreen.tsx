@@ -13,12 +13,17 @@ import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
 import { useSelector } from 'react-redux'
 
-import { useGetTransportOperationsLogQuery } from '../../../state/features/apiSlice'
+import {
+  useGetMyTransportTeamQuery,
+  useGetTransportOperationsLogQuery,
+  useGetTransportProgramsQuery,
+} from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { RootState } from '../../../state/store'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { StatusBadge } from '../../shared/components/StatusBadge'
+import { getDispatcherId } from '../../../utils/transportDispatcher'
 
 type LogTab = 'all' | 'route' | 'vehicle' | 'program' | 'alert' | 'shift_handover'
 
@@ -37,6 +42,11 @@ const OperationsLogScreen = () => {
   const [refreshing, setRefreshing] = useState(false)
   const [activeTab, setActiveTab] = useState<LogTab>('all')
   const [searchQuery, setSearchQuery] = useState('')
+
+  const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
+  const { data: team = [] } = useGetMyTransportTeamQuery()
+  const activeProgram = programs[0]
+  const dispatcherId = getDispatcherId(team, activeProgram?.operation_id)
 
   const {
     data: logs = [],
@@ -130,7 +140,7 @@ const OperationsLogScreen = () => {
       <View style={styles.bottomActionRow}>
         <TouchableOpacity
           style={styles.bottomButton}
-          onPress={() => router.push('/(app)/chat')}
+          onPress={() => router.push({ pathname: '/(app)/chat', params: dispatcherId ? { startUserId: String(dispatcherId) } : {} })}
           accessibilityLabel="Message dispatcher"
           accessibilityRole="button"
         >

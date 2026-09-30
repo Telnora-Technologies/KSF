@@ -476,25 +476,78 @@ func GetUserIdsOnOperations(operationIds []uint) ([]uint, error) {
 	return ids, nil
 }
 
+// transportTeamRoles are the whole Transport chain of command on one
+// operation. Unlike a same-role roster group (e.g. Traffic Unit officers,
+// who really are each other's only peers), Transport's 4 roles are a
+// hierarchy that has to talk to itself: a Lead needs to reach their
+// Dispatcher, a Dispatcher their Coordinators, a Coordinator their
+// Conductors, and an emergency alert from any one of them needs to reach
+// the rest of the chain, not just people who happen to share that exact
+// role. GetTeammateUserIds treats all 4 as one team for this reason.
+var transportTeamRoles = []string{
+	string(userModel.ROLE_TRANSPORT_LEAD),
+	string(userModel.ROLE_TRANSPORT_DISPATCHER),
+	string(userModel.ROLE_TRANSPORT_COORDINATOR),
+	string(userModel.ROLE_TRANSPORT_CONDUCTOR),
+}
+
+func isTransportTeamRole(role string) bool {
+	for _, r := range transportTeamRoles {
+		if r == role {
+			return true
+		}
+	}
+	return false
+}
+
 // GetTeammateUserIds returns the people on userId's team(s), excluding userId:
-// everyone with the same role on the same ACTIVE operation, team lead included.
-// A person's team is exactly one (operation, role) roster group, so someone who
-// holds two roles on an operation (or is on two operations) has more than one.
-// Used to say who an emergency alert from userId reaches.
+// everyone with the same role on the same ACTIVE operation, team lead
+// included - except Transport's 4 roles, which count as one team on that
+// operation (see transportTeamRoles). A person's team is exactly one
+// (operation, role-or-role-group) roster group, so someone who holds two
+// roles on an operation (or is on two operations) has more than one.
+// Used to say who an emergency alert from userId reaches, and who a chat
+// directory offers as messageable.
 func GetTeammateUserIds(userId uint) ([]uint, error) {
 	if userId == 0 {
 		return nil, nil
 	}
-	var ids []uint
-	err := database.GetDB().
-		Table("special_role_assignments AS me").
-		Joins("JOIN operations AS op ON op.id = me.operation_id AND op.status = ?", operationsModel.OperationStatusActive).
-		Joins("JOIN special_role_assignments AS mate ON mate.operation_id = me.operation_id AND mate.role = me.role").
-		Where("me.user_id = ? AND mate.user_id <> ?", userId, userId).
-		Distinct("mate.user_id").
-		Pluck("mate.user_id", &ids).Error
-	if err != nil {
+
+	type rosterRow struct {
+		OperationID uint
+		Role        string
+	}
+	var mine []rosterRow
+	if err := database.GetDB().
+		Table("special_role_assignments AS sra").
+		Joins("JOIN operations AS op ON op.id = sra.operation_id AND op.status = ?", operationsModel.OperationStatusActive).
+		Where("sra.user_id = ?", userId).
+		Select("sra.operation_id, sra.role").
+		Scan(&mine).Error; err != nil {
 		return nil, exception.HandleDBError(err)
+	}
+
+	seen := map[uint]bool{}
+	var ids []uint
+	for _, m := range mine {
+		roles := []string{m.Role}
+		if isTransportTeamRole(m.Role) {
+			roles = transportTeamRoles
+		}
+		var mateIds []uint
+		if err := database.GetDB().
+			Model(&model.SpecialRoleAssignment{}).
+			Where("operation_id = ? AND role IN ? AND user_id <> ?", m.OperationID, roles, userId).
+			Distinct("user_id").
+			Pluck("user_id", &mateIds).Error; err != nil {
+			return nil, exception.HandleDBError(err)
+		}
+		for _, id := range mateIds {
+			if !seen[id] {
+				seen[id] = true
+				ids = append(ids, id)
+			}
+		}
 	}
 	return ids, nil
 }

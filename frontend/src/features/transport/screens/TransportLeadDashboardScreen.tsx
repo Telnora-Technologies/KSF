@@ -14,11 +14,13 @@ import { useSelector } from 'react-redux'
 import { useNotificationReadStatus } from '../../../../hooks/useNotificationReadStatus'
 import {
   useGetBroadcastsQuery,
+  useGetMyTransportTeamQuery,
   useGetTransportAlertsQuery,
   useGetTransportProgramsQuery,
   useGetTransportRoutesByProgramQuery,
   useUpdateTransportProgramStatusMutation,
 } from '../../../state/features/apiSlice'
+import { getDispatcherId } from '../../../utils/transportDispatcher'
 import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { AppHeader } from '../../shared/components/AppHeader'
@@ -79,6 +81,7 @@ const TransportLeadDashboardScreen = () => {
   }, [updateProgramStatus])
 
   const { data: broadcasts = [] } = useGetBroadcastsQuery()
+  const { data: team = [] } = useGetMyTransportTeamQuery()
   const { data: programs = [] } = useGetTransportProgramsQuery({})
   const activeProgram = programs.find((program) => program.status === 'pickup_active') || programs[0]
   const programId = activeProgram?.id || 0
@@ -135,9 +138,11 @@ const TransportLeadDashboardScreen = () => {
       case 'assign':
         router.push({ pathname: '/(app)/transportVehicleAssignment', params: { routeId: String(routeId) } });
         break;
-      case 'message':
-        router.push({ pathname: '/(app)/chat', params: { routeId: String(routeId) } });
+      case 'message': {
+        const dispatcherId = getDispatcherId(team, activeProgram?.operation_id);
+        router.push({ pathname: '/(app)/chat', params: dispatcherId ? { startUserId: String(dispatcherId) } : {} });
         break;
+      }
     }
   }
 
@@ -339,7 +344,10 @@ const TransportLeadDashboardScreen = () => {
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.messageButton}
-                  onPress={() => router.push('/(app)/chat')}
+                  onPress={() => {
+                    const dispatcherId = getDispatcherId(team, program.operation_id);
+                    router.push({ pathname: '/(app)/chat', params: dispatcherId ? { startUserId: String(dispatcherId) } : {} });
+                  }}
                   accessibilityLabel={`Message Dispatcher for ${program.name}`}
                   accessibilityRole="button"
                 >
