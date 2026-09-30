@@ -3,10 +3,13 @@ package usecase
 import (
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/ksf-service/config/database"
 	blacklistUsecase "github.com/ksf-service/pkg/blacklist/usecase"
+	notificationsModel "github.com/ksf-service/pkg/notifications/model"
+	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	specialRolesModel "github.com/ksf-service/pkg/special_roles/model"
 	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	tcModel "github.com/ksf-service/pkg/traffic_control/model"
@@ -440,6 +443,17 @@ func AssignOfficerToZone(zoneId, officerId uint, assignedBy userModel.Users) (tc
 	if err := db.Create(&assignment).Error; err != nil {
 		return tcModel.ZoneOfficerAssignment{}, exception.HandleDBError(err)
 	}
+
+	// This used to just create the roster row and stop - the officer was
+	// never told they'd been put on a zone at all, unlike every other roster
+	// change in the app (special_role_assignments already notifies "added to
+	// a roster"/"removed from a roster" on every add/remove).
+	title := "New zone assignment"
+	body := fmt.Sprintf("%s %s assigned you to %s.", assignedBy.Firstname, assignedBy.Lastname, zone.Name)
+	if _, err := notificationsUsecase.CreateNotification(officerId, notificationsModel.NotifOperationalUpdate, title, body, "parking_zone", &zoneId); err != nil {
+		log.Printf("zone assignment %d: notifying officer %d failed: %v", assignment.ID, officerId, err)
+	}
+
 	return assignment, nil
 }
 

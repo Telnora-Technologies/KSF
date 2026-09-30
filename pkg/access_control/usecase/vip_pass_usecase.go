@@ -424,6 +424,9 @@ func ReportVIPPassLost(passID uint, reporter userModel.Users, notes string) (acM
 	userrepo.UpdateAuditLog(reporter, "report_vip_pass_lost",
 		fmt.Sprintf("Reported VIP pass %s as lost for %s", vipPass.PassNumber, fullName))
 
+	notifyAccessControlTeam(reporter, passID, "VIP pass reported lost",
+		fmt.Sprintf("%s %s reported VIP pass %s (%s) lost - it's now deactivated.", reporter.Firstname, reporter.Lastname, vipPass.PassNumber, fullName))
+
 	return activity, nil
 }
 

@@ -2,17 +2,41 @@ package usecase
 
 import (
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
 	"github.com/ksf-service/config/database"
 	acModel "github.com/ksf-service/pkg/access_control/model"
 	blacklistUsecase "github.com/ksf-service/pkg/blacklist/usecase"
+	notificationsModel "github.com/ksf-service/pkg/notifications/model"
+	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
+	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
 )
+
+// notifyAccessControlTeam tells the reporter's Access Control teammates
+// about a security-relevant event - a lost badge, lost pass, or blocked
+// vehicle used to just write an activity record and stop, so nobody on the
+// team knew to watch for it at a checkpoint unless they happened to open
+// that exact record later. Ordinary VIP check-in/vehicle-log activity is
+// left as plain record-keeping, same as before - this is only for the
+// events someone should actually act on.
+func notifyAccessControlTeam(reporter userModel.Users, refID uint, title, body string) {
+	teammates, err := specialRolesUsecase.GetTeammateUserIds(reporter.ID)
+	if err != nil {
+		log.Printf("access control notify: looking up teammates for %d failed: %v", reporter.ID, err)
+		return
+	}
+	for _, id := range teammates {
+		if _, err := notificationsUsecase.CreateNotification(id, notificationsModel.NotifOperationalUpdate, title, body, "access_control_alert", &refID); err != nil {
+			log.Printf("access control notify: notifying user %d failed: %v", id, err)
+		}
+	}
+}
 
 // CreateEntryBadge creates a new entry badge
 func CreateEntryBadge(req acModel.EntryBadgeRequest, issuer userModel.Users) (acModel.EntryBadge, error) {
@@ -370,6 +394,9 @@ func ReportBadgeLost(badgeID uint, reporter userModel.Users, notes string) (acMo
 	fullName := strings.TrimSpace(fmt.Sprintf("%s %s %s %s %s", badge.Prefix, badge.FirstName, badge.MiddleName, badge.LastName, badge.Suffix))
 	userrepo.UpdateAuditLog(reporter, "report_badge_lost",
 		fmt.Sprintf("Reported badge %s as lost for %s", badge.BadgeNumber, fullName))
+
+	notifyAccessControlTeam(reporter, badgeID, "Badge reported lost",
+		fmt.Sprintf("%s %s reported badge %s (%s) lost - it's now deactivated.", reporter.Firstname, reporter.Lastname, badge.BadgeNumber, fullName))
 
 	return activity, nil
 }

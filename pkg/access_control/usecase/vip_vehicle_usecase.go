@@ -427,6 +427,9 @@ func BlockVIPVehicle(id uint, blocker userModel.Users, reason string) (acModel.V
 	userrepo.UpdateAuditLog(blocker, "block_vip_vehicle",
 		fmt.Sprintf("Blocked VIP vehicle %s. Reason: %s", vehicle.PlateNumber, reason))
 
+	notifyAccessControlTeam(blocker, vehicle.ID, "Vehicle blocked",
+		fmt.Sprintf("%s %s blocked vehicle %s. Reason: %s", blocker.Firstname, blocker.Lastname, vehicle.PlateNumber, reason))
+
 	return vehicle, nil
 }
 

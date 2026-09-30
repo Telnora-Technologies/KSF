@@ -99,6 +99,30 @@ func EscalateSeverity(incidentID uint, newSeverity string, actor userModel.Users
 	if saveErr.Error != nil {
 		return incidentModel.Incident{}, exception.HandleDBError(saveErr.Error)
 	}
+
+	// This used to just save the new severity and stop - unlike
+	// CreateReportAndNotify (the original filing), bumping an already-filed
+	// report's severity told nobody, even when raising it all the way to
+	// critical. Same broadcast convention as the original filing: QRF,
+	// Gideon and Admin.
+	roleTarget := func(role userModel.Role) broadcastModel.BroadcastTarget {
+		roleName := string(role)
+		return broadcastModel.BroadcastTarget{RoleName: &roleName}
+	}
+	escalationBroadcast := broadcastModel.Broadcast{
+		Title:   fmt.Sprintf("Crowd Control: severity raised to %s", newSeverity),
+		Type:    "text",
+		Message: fmt.Sprintf("%s %s raised incident %s from %s to %s severity.", actor.Firstname, actor.Lastname, incident.IncidentCode, oldSeverity, newSeverity),
+		Targets: []broadcastModel.BroadcastTarget{
+			roleTarget(userModel.ROLE_QUICK_RESPONSE),
+			roleTarget(userModel.ROLE_GIDEON),
+			roleTarget(userModel.ROLE_ADMIN),
+		},
+	}
+	if _, bErr := broadcastUsecase.BroadCastMessage(escalationBroadcast, actor); bErr != nil {
+		log.Printf("Incident %s: severity-escalation broadcast failed: %v", incident.IncidentCode, bErr)
+	}
+
 	return incident, nil
 }
 
