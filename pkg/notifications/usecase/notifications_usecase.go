@@ -10,7 +10,25 @@ import (
 	"gorm.io/gorm"
 )
 
-// CreateNotification creates a single notification for one user.
+// pushDataFor builds the data payload SendExpoPush carries alongside a push -
+// one consistent shape (type + reference_id) for every notification, rather
+// than each call site inventing its own key names.
+func pushDataFor(refType string, refId *uint) map[string]string {
+	data := map[string]string{"type": refType}
+	if refId != nil {
+		data["reference_id"] = fmt.Sprint(*refId)
+	}
+	return data
+}
+
+// CreateNotification creates a single notification for one user, and - since
+// every notification in the app is meant to actually reach the person, not
+// just wait in the bell for them to notice - also pushes it to their phone if
+// they have one registered. Owner decision: every notification type should
+// buzz the phone, not only emergencies/critical reports/roster changes (the
+// original 3 call sites that used to call SendExpoPush by hand); this is now
+// the one place that decision is made, so nothing added here in the future
+// can forget it.
 func CreateNotification(userId uint, nType model.NotificationType, title, body, refType string, refId *uint) (model.Notification, error) {
 	notification := model.Notification{
 		UserId:        userId,
@@ -23,13 +41,19 @@ func CreateNotification(userId uint, nType model.NotificationType, title, body, 
 	if err := database.GetDB().Create(&notification).Error; err != nil {
 		return model.Notification{}, exception.HandleDBError(err)
 	}
+	SendExpoPush([]uint{userId}, title, body, pushDataFor(refType, refId))
 	return notification, nil
 }
 
 // CreateNotificationsBulk creates the same notification for many users at once
-// (e.g. every recipient of a broadcast).
+// (e.g. every recipient of a broadcast), and pushes it to each of them - see
+// CreateNotification's comment on why every notification pushes now.
 func CreateNotificationsBulk(userIds []uint, nType model.NotificationType, title, body, refType string, refId *uint) error {
-	return CreateNotificationsBulkTx(database.GetDB(), userIds, nType, title, body, refType, refId)
+	if err := CreateNotificationsBulkTx(database.GetDB(), userIds, nType, title, body, refType, refId); err != nil {
+		return err
+	}
+	SendExpoPush(userIds, title, body, pushDataFor(refType, refId))
+	return nil
 }
 
 // CreateNotificationsBulkTx is CreateNotificationsBulk against a caller-supplied

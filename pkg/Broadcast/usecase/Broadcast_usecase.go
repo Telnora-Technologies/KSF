@@ -519,14 +519,14 @@ func deliverBroadcast(item model.Broadcast, user userModel.Users, auditText stri
 	// attempt never happened as far as the record is concerned.
 	userrepo.UpdateAuditLog(user, "broadcast", auditText)
 
-	// An emergency is the one broadcast kind that should wake someone's phone,
-	// not just wait in the bell — groundwork for B8 (real push notifications);
-	// does nothing until a device is actually registered (needs the phone's
-	// own build with the push module, and the Firebase project the server
-	// doesn't need but Expo's build step does).
-	if item.Type == "emergency" {
-		notificationsUsecase.SendExpoPush(recipientIds, item.Title, item.Message, map[string]string{"type": "broadcast", "broadcast_id": fmt.Sprint(item.ID)})
-	}
+	// Every broadcast pushes to the phone now (owner decision), not only
+	// emergencies - CreateNotificationsBulkTx above wrote the in-app rows
+	// inside the transaction, but a push is an external call that must never
+	// fire before that transaction is known to have committed, so it stays
+	// here rather than moving inside the shared notification function the
+	// way CreateNotification/CreateNotificationsBulk's callers get it for
+	// free.
+	notificationsUsecase.SendExpoPush(recipientIds, item.Title, item.Message, map[string]string{"type": "broadcast", "broadcast_id": fmt.Sprint(item.ID)})
 
 	return item, nil
 }

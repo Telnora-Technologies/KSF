@@ -66,10 +66,11 @@ func notifyRosterChange(a model.SpecialRoleAssignment, title, body string) {
 	// misdirect. A plain field on the row itself, always populated
 	// regardless of whether Operation was preloaded.
 	refId := a.OperationID
+	// CreateNotification pushes to the phone itself now - no separate
+	// SendExpoPush call needed here.
 	if _, err := notificationsUsecase.CreateNotification(a.UserID, notificationsModel.NotifOperationalUpdate, title, body, "special_role_assignment", &refId); err != nil {
 		log.Printf("roster change on assignment %d: could not notify user %d: %v", a.ID, a.UserID, err)
 	}
-	notificationsUsecase.SendExpoPush([]uint{a.UserID}, title, body, map[string]string{"type": "special_role_assignment", "operation_id": fmt.Sprint(refId)})
 }
 
 // notifyGideonOfRosterChange (C15b) tells the operation's own commander when

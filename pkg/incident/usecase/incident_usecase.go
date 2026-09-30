@@ -403,17 +403,14 @@ func notifyAdminsOfCriticalReport(incident model.Incident, creator userModel.Use
 	}
 	body := fmt.Sprintf("%s %s filed a CRITICAL %s report%s", creator.Firstname, creator.Lastname, incident.Type, where)
 	incidentId := uint(incident.ID)
-	var notifiedIds []uint
 	for _, id := range activeAdminUserIds() {
 		if id == creator.ID || alreadyTold[id] {
 			continue
 		}
+		// CreateNotification pushes to the phone itself now - no separate
+		// SendExpoPush call needed here.
 		notificationsUsecase.CreateNotification(id, notificationsModel.NotifNewReport,
 			"CRITICAL report", body, "incident", &incidentId)
-		notifiedIds = append(notifiedIds, id)
-	}
-	if len(notifiedIds) > 0 {
-		notificationsUsecase.SendExpoPush(notifiedIds, "CRITICAL report", body, map[string]string{"type": "incident", "incident_id": fmt.Sprint(incidentId)})
 	}
 }
 
