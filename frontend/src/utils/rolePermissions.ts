@@ -145,7 +145,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'tracking', 'incidentHistory', 'team', 'emergencyPush',
       'notifications', 'alerts', 'shiftScheduler',
       'analytics', 'centralMap', 'sendOperationReport',
-      'badgePass',
+      'badgePass', 'gideonEscalation',
       // B13b: read-only access to their own operation's roster, so an
       // "operation" notification can deep-link straight to it. The screen
       // itself already hides every add/remove/lead control behind

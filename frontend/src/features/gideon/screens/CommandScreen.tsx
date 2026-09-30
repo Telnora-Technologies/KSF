@@ -145,6 +145,13 @@ const GideonCommandScreen = () => {
           href="/(app)/reports"
         />
         <ActionRow
+          icon="git-branch"
+          iconColor={theme.colors.warning}
+          title="Escalations"
+          subtitle="Escalate to Admin or reassign to a unit"
+          href="/(app)/gideonEscalation"
+        />
+        <ActionRow
           icon="notifications"
           iconColor={theme.colors.warning}
           title="Alerts"
