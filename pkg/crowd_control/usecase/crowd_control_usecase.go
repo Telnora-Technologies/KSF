@@ -12,6 +12,7 @@ import (
 	incidentModel "github.com/ksf-service/pkg/incident/model"
 	incidentUsecase "github.com/ksf-service/pkg/incident/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
@@ -160,6 +161,7 @@ func AddNote(incidentID uint, note string, actor userModel.Users) (incidentModel
 	if saveErr.Error != nil {
 		return incidentModel.Incident{}, exception.HandleDBError(saveErr.Error)
 	}
+	userrepo.UpdateAuditLog(actor, "incident_note", fmt.Sprintf("added a note to incident %s", incident.IncidentCode))
 	return incident, nil
 }
 
