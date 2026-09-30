@@ -57,6 +57,8 @@ func main() {
 	cmd.StartNotificationRetentionScheduler()
 	//start the in-process incident archiving scheduler (E5) - archives, never deletes
 	cmd.StartIncidentArchiveScheduler()
+	//start the in-process Rule Engine scheduler for missed-checkin/GPS-anomaly triggers
+	cmd.StartRuleEngineScheduler()
 	//start application
 	numWorkers := runtime.NumCPU()
 	environment := os.Getenv("ENVIRONMENT")

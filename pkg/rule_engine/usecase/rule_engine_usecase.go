@@ -182,6 +182,32 @@ func ProcessRules(incident incidentModel.Incident) {
 	}
 }
 
+// ProcessTimeBasedRules evaluates the two trigger types that have nothing to
+// do with any one incident (missed check-in, GPS anomaly) - ProcessRules
+// only ever runs when someone happens to file an incident report, so on a
+// quiet day (or even a busy one, between reports) these two condition types
+// never got evaluated at all, no matter how overdue a check-in was or how
+// implausible a GPS jump was. Meant to be called on its own periodic ticker
+// (see cmd.StartRuleEngineScheduler), independent of incident filing.
+func ProcessTimeBasedRules() {
+	defer safego.Recover("rule_engine.ProcessTimeBasedRules")
+	db := database.GetDB()
+	var triggers []model.Trigger
+	if err := db.Where("is_active = ?", true).Find(&triggers).Error; err != nil {
+		log.Println("Error fetching triggers:", err)
+		return
+	}
+
+	for _, trigger := range triggers {
+		switch trigger.ConditionType {
+		case model.CONDITION_MISSED_CHECKIN:
+			evaluateMissedCheckIn(trigger)
+		case model.CONDITION_GPS_ANOMALY:
+			evaluateGPSAnomaly(trigger)
+		}
+	}
+}
+
 // escapeLikeWildcards escapes MySQL LIKE's own wildcard characters so a
 // value that merely CONTAINS "%" or "_" is matched literally instead of as
 // a pattern.

@@ -9,6 +9,7 @@ import (
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	operationsUsecase "github.com/ksf-service/pkg/operations/usecase"
+	ruleEngineUsecase "github.com/ksf-service/pkg/rule_engine/usecase"
 	shiftsUsecase "github.com/ksf-service/pkg/shifts/usecase"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/safego"
@@ -17,6 +18,13 @@ import (
 const (
 	shiftReminderCheckInterval = 5 * time.Minute
 	shiftReminderWindow        = 30 * time.Minute
+
+	// Missed check-in and GPS anomaly are the Rule Engine's two time-based
+	// condition types - previously only ever (re-)evaluated as a side effect
+	// of someone filing an unrelated incident report, so they went silent on
+	// any quiet day. Same cadence as the shift-reminder check above, since a
+	// missed check-in is exactly as time-sensitive.
+	ruleEngineCheckInterval = 5 * time.Minute
 
 	// A day boundary, not an urgent event — checking hourly is more than
 	// responsive enough for a status that only changes with the calendar
@@ -92,6 +100,22 @@ func runShiftReminderCheck() {
 			"shift", &shiftId,
 		)
 	}
+}
+
+// StartRuleEngineScheduler runs an in-process ticker that evaluates the Rule
+// Engine's time-based triggers (missed check-in, GPS anomaly) on their own
+// schedule, independent of incident filing - see ProcessTimeBasedRules for
+// why that independence matters.
+func StartRuleEngineScheduler() {
+	go func() {
+		defer safego.Recover("cmd.StartRuleEngineScheduler")
+
+		ticker := time.NewTicker(ruleEngineCheckInterval)
+		defer ticker.Stop()
+		for range ticker.C {
+			safego.Run("rule engine time-based check", ruleEngineUsecase.ProcessTimeBasedRules)
+		}
+	}()
 }
 
 // StartOperationCompletionScheduler runs an in-process ticker that moves
