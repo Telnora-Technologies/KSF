@@ -208,7 +208,11 @@ func AttachOperationToUser(userId uint, operationId uint, actor userModel.Users)
 	if previousGideonId != 0 && previousGideonId != us.ID {
 		syncGideonRoleRevoke(previousGideonId)
 	}
-	//send email to gideon and in app notification
+	title := "You've been assigned command"
+	body := fmt.Sprintf("%s %s assigned you as Gideon commander of %s.", actor.Firstname, actor.Lastname, operation.Name)
+	if _, err := notificationsUsecase.CreateNotification(us.ID, notificationsModel.NotifNewAssignment, title, body, "operation", &operation.ID); err != nil {
+		log.Printf("operation %d: notifying new gideon %d failed: %v", operation.ID, us.ID, err)
+	}
 	return operation, nil
 }
 
