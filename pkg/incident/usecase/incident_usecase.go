@@ -852,15 +852,17 @@ func GetIncidentsByUserID(userID uint, actor userModel.Users) ([]model.Incident,
 }
 
 // authorizeCloseIncident enforces that an incident can only be closed by the
-// reporter's own Unit Head, by Admin unconditionally, by the Gideon who
-// commands the operation the incident belongs to, or by the QRF officer it
-// is actually assigned to. Admin bypasses unconditionally, including on a
+// reporter's own Unit Head, by Admin unconditionally, or by the QRF officer
+// it is actually assigned to. Admin bypasses unconditionally, including on a
 // report they filed themselves, since they're already the top of the
-// escalation chain; Gideon gets the same bypass but only within their own
-// operation (see isIncidentInGideonScope) — Gideon previously bypassed this
-// unconditionally too, identical to Admin, letting any Gideon close any
-// incident anywhere in the system regardless of which operation it belonged
-// to. Quick Response does NOT get an unconditional
+// escalation chain. Gideon deliberately does NOT get a bypass here — Gideon
+// is a command/oversight role (escalate to Admin, reassign to a unit) and
+// closing is left to whichever field role is actually working the incident;
+// Gideon previously bypassed this unconditionally, identical to Admin,
+// letting any Gideon close any incident anywhere in the system regardless of
+// which operation it belonged to, then later only within their own operation
+// (see isIncidentInGideonScope) — both were broader than intended. Quick
+// Response does NOT get an unconditional
 // bypass: a QRF member must be the incident's own AssignedTo responder (the
 // same rule authorizeQRFAssignee applies to En Route/On Scene/Note/Media) —
 // otherwise any quick_response account could close any other responder's
@@ -871,15 +873,6 @@ func GetIncidentsByUserID(userID uint, actor userModel.Users) ([]model.Incident,
 func authorizeCloseIncident(incident model.Incident, actor userModel.Users) error {
 	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		return nil
-	}
-	if userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
-		inScope, err := isIncidentInGideonScope(incident, actor)
-		if err != nil {
-			return err
-		}
-		if inScope {
-			return nil
-		}
 	}
 	// G2: the actual assigned responder may always close their own incident —
 	// this used to be checked ONLY inside the Quick Response branch below
@@ -915,7 +908,7 @@ func authorizeCloseIncident(incident model.Incident, actor userModel.Users) erro
 			return nil
 		}
 	}
-	return fmt.Errorf("only the reporter's team lead for this operation, admin, gideon, or the assigned quick response responder can close this incident")
+	return fmt.Errorf("only the reporter's team lead for this operation, admin, or the assigned quick response responder can close this incident")
 }
 
 // Lookups that hit the database in production; package variables so the rule in

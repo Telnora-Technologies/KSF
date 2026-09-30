@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
-  Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
@@ -15,7 +14,6 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import {
     useGetBroadcastsQuery,
     useGetIncidentsQuery,
-    useUpdateIncidentStatusMutation,
 } from '../../../state/features/apiSlice';
 
 
@@ -33,8 +31,7 @@ const GideonIncidentScreen = () => {
     const [activePriority, setActivePriority] = useState<'Critical' | 'Medium' | 'Low' | 'All'>('All');
 
     const { data: broadcasts } = useGetBroadcastsQuery();
-    const { data: incidentsData, isLoading, refetch } = useGetIncidentsQuery();
-    const [updateIncidentStatus] = useUpdateIncidentStatusMutation();
+    const { data: incidentsData, isLoading } = useGetIncidentsQuery();
 
     const filteredIncidents = useMemo(() => {
         if (!incidentsData) return [];
@@ -85,15 +82,6 @@ const GideonIncidentScreen = () => {
                         <Text style={styles.cardDesc} numberOfLines={2}>{inc.description}</Text>
                         <View style={styles.cardFooter}>
                             <Text style={styles.cardMeta}>By {inc.creator?.firstname || 'System'} • {new Date(inc.created_at).toLocaleTimeString()}</Text>
-                            <TouchableOpacity
-                                style={styles.resolveBtn}
-                                onPress={() => updateIncidentStatus({ id: inc.id, payload: { status: 'Closed' } }).unwrap().then(() => refetch()).catch(() => Alert.alert('Error', 'Failed to resolve incident. Please try again.'))}
-                                accessibilityLabel={`Resolve incident: ${inc.type}`}
-                                accessibilityRole="button"
-                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                            >
-                                <Text style={styles.resolveBtnText}>RESOLVE</Text>
-                            </TouchableOpacity>
                         </View>
                     </View>
                  ))
@@ -140,8 +128,6 @@ const createStyles = (theme: any) => StyleSheet.create({
   // from theme.colors.success itself (same technique used for primary tints
   // elsewhere in this app) rather than a hardcoded hex, so it still tracks the
   // token if success is ever restyled.
-  resolveBtn: { backgroundColor: theme.isDark ? theme.colors.success + '1A' : theme.colors.success + '15', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
-  resolveBtnText: { color: theme.colors.success, fontSize: 11, fontWeight: '800' },
   resolvedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.colors.card, padding: 12, borderRadius: 12, marginBottom: 8, borderWidth: 1, borderColor: theme.colors.border },
   resolvedTitle: { fontSize: 14, fontWeight: '700', color: theme.colors.text },
   resolvedMeta: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 2 },
