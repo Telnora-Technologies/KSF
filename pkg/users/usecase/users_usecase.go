@@ -15,6 +15,8 @@ import (
 	"github.com/ksf-service/config/database"
 	bulkjobModel "github.com/ksf-service/pkg/bulkjob/model"
 	bulkjobUsecase "github.com/ksf-service/pkg/bulkjob/usecase"
+	notificationsModel "github.com/ksf-service/pkg/notifications/model"
+	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
@@ -1176,6 +1178,24 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 
 	userrepo.UpdateAuditLogAbout(admin, user.ID, "update_roles",
 		fmt.Sprintf("%s set the Admin/M&E role of %s to: %s", AuditPerson(admin), AuditPerson(user), roleNamesText(requested, managedRoles)))
+
+	// Unlike a status change (UpdateUser), this doesn't end the user's
+	// sessions - they keep working with the old role in memory unless told,
+	// so (unlike suspend/deactivate) a notification can actually reach them.
+	changed := false
+	for _, id := range managedIDs {
+		if heldSet[id] != requestedSet[id] {
+			changed = true
+			break
+		}
+	}
+	if changed {
+		title := "Your role has changed"
+		body := fmt.Sprintf("%s set your Admin/M&E access to: %s.", AuditPerson(admin), roleNamesText(requested, managedRoles))
+		if _, err := notificationsUsecase.CreateNotification(user.ID, notificationsModel.NotifOperationalUpdate, title, body, "user_role", &user.ID); err != nil {
+			log.Printf("update user role: notifying user %d failed: %v", user.ID, err)
+		}
+	}
 
 	return nil
 }
