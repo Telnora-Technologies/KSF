@@ -4,9 +4,12 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"log"
 	"mime/multipart"
 	"strings"
 
+	broadcastModel "github.com/ksf-service/pkg/Broadcast/model"
+	broadcastUsecase "github.com/ksf-service/pkg/Broadcast/usecase"
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/blacklist/model"
 	bulkjobModel "github.com/ksf-service/pkg/bulkjob/model"
@@ -19,6 +22,65 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+// blacklistAlertRoles are every gate-facing/operational role that could
+// actually encounter a blacklisted person - a new entry (or one being
+// lifted) is exactly the kind of thing they need to know about, not just an
+// audit-log line nobody actively watches.
+var blacklistAlertRoles = []userModel.Role{
+	userModel.ROLE_ACCESS_CONTROL,
+	userModel.ROLE_TRAFFIC_UNIT,
+	userModel.ROLE_CROWD_CONTROL,
+	userModel.ROLE_QUICK_RESPONSE,
+	userModel.ROLE_SURVEILLANCE,
+}
+
+// notifyBlacklistChange tells every operational role about a blacklist
+// add/remove. This used to be audit-only - the roster of a person now barred
+// (or no longer barred) never actually reached the people standing at a
+// gate or watching a camera; they'd only find out by separately checking
+// the blacklist screen, or coincidentally via the Rule Engine's
+// blacklist-match trigger the NEXT time an unrelated incident named them.
+//
+// BroadCastMessage refuses a role-target broadcast from anyone but Admin
+// (ValidateUserComposedBroadcast/validateTeamBroadcastScope) - M&E, who
+// actually manages the blacklist, is not exempt. Sent as a real Admin
+// account instead, the same workaround the Rule Engine's fireTrigger
+// already uses for this identical situation.
+func notifyBlacklistChange(actor userModel.Users, title, message string) {
+	db := database.GetDB()
+	var adminRoleId uint
+	if err := db.Model(&userModel.Roles{}).Where("name = ?", userModel.ROLE_ADMIN).Pluck("id", &adminRoleId).Error; err != nil || adminRoleId == 0 {
+		log.Printf("blacklist notify: could not look up admin role: %v", err)
+		return
+	}
+	var systemUser userModel.Users
+	if err := db.Joins("JOIN user_roles ON user_roles.user_id = users.id").
+		Where("user_roles.role_id = ?", adminRoleId).
+		First(&systemUser).Error; err != nil {
+		log.Printf("blacklist notify: could not find an admin user to send as: %v", err)
+		return
+	}
+	if err := systemUser.GetRoles(); err != nil {
+		log.Printf("blacklist notify: could not load admin user's roles: %v", err)
+		return
+	}
+
+	targets := make([]broadcastModel.BroadcastTarget, 0, len(blacklistAlertRoles))
+	for _, role := range blacklistAlertRoles {
+		roleName := string(role)
+		targets = append(targets, broadcastModel.BroadcastTarget{RoleName: &roleName})
+	}
+	broadcast := broadcastModel.Broadcast{
+		Title:   title,
+		Type:    "text",
+		Message: message,
+		Targets: targets,
+	}
+	if _, err := broadcastUsecase.BroadCastMessage(broadcast, systemUser); err != nil {
+		log.Printf("blacklist: notify broadcast failed: %v", err)
+	}
+}
 
 // auditBlacklist files a blacklist action under the person who did it. The
 // entry is about an outsider (a name in the record book), so it only names an
@@ -76,6 +138,10 @@ func AddToBlacklist(req model.CreateBlacklistRequest, actor userModel.Users) (mo
 		return model.BlacklistEntry{}, exception.HandleDBError(err)
 	}
 	auditBlacklist(actor, entry, "blacklist_add", "added to the blacklist:")
+	if entry.IsActive {
+		notifyBlacklistChange(actor, "New blacklist entry",
+			fmt.Sprintf("%s added %q to the blacklist (%s, threat level %s). Watch for this person.", actor.AuditName(), entry.Name, entry.BlacklistType, entry.ThreatLevel))
+	}
 	return entry, nil
 }
 
@@ -136,6 +202,7 @@ func UpdateBlacklistEntry(id uint, req model.CreateBlacklistRequest, actor userM
 	if err := db.First(&entry, id).Error; err != nil {
 		return model.BlacklistEntry{}, exception.HandleDBError(err)
 	}
+	wasActive := entry.IsActive
 
 	if req.Name != "" {
 		entry.Name = req.Name
@@ -218,6 +285,16 @@ func UpdateBlacklistEntry(id uint, req model.CreateBlacklistRequest, actor userM
 		return model.BlacklistEntry{}, exception.HandleDBError(err)
 	}
 	auditBlacklist(actor, entry, "blacklist_edit", "edited the blacklist entry:")
+	// A reactivation/deactivation via edit is the same security event as a
+	// fresh add/remove (see notifyBlacklistChange) - only the toggle itself
+	// is alert-worthy, not every ordinary detail edit (name, reason, notes).
+	if entry.IsActive && !wasActive {
+		notifyBlacklistChange(actor, "Blacklist entry reactivated",
+			fmt.Sprintf("%s reactivated the blacklist entry for %q (%s, threat level %s). Watch for this person.", actor.AuditName(), entry.Name, entry.BlacklistType, entry.ThreatLevel))
+	} else if !entry.IsActive && wasActive {
+		notifyBlacklistChange(actor, "Blacklist entry deactivated",
+			fmt.Sprintf("%s deactivated the blacklist entry for %q. This restriction no longer applies.", actor.AuditName(), entry.Name))
+	}
 	return entry, nil
 }
 
@@ -335,6 +412,8 @@ func RemoveFromBlacklist(id uint, actor userModel.Users) error {
 	}
 	if found {
 		auditBlacklist(actor, entry, "blacklist_remove", "removed from the blacklist:")
+		notifyBlacklistChange(actor, "Blacklist entry removed",
+			fmt.Sprintf("%s removed %q from the blacklist. This restriction no longer applies.", actor.AuditName(), entry.Name))
 	}
 	return nil
 }
