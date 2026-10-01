@@ -23,6 +23,7 @@ import IdManagement from './IdManagement';
 import OnboardingWizard from './OnboardingWizard';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
+import Settings from '../shared/Settings';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import ChangePasswordModal from '../../components/modals/ChangePasswordModal';
@@ -90,6 +91,8 @@ const AdminLayout: React.FC = () => {
         return <TeamChat />;
       case 'notifications':
         return <NotificationsPage />;
+      case 'settings':
+        return <Settings />;
       default:
         return <AdminDashboard />;
     }

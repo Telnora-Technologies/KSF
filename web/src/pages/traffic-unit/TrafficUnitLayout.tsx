@@ -12,6 +12,7 @@ import ParkingZones from './ParkingZones';
 import Blacklist from './Blacklist';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
+import Settings from '../shared/Settings';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
@@ -69,14 +70,7 @@ const TrafficUnitLayout: React.FC = () => {
       case 'notifications':
         return <NotificationsPage />;
       case 'settings':
-        return (
-          <div className="p-6 flex items-center justify-center h-full">
-            <div className="text-center">
-              <h1 className="text-2xl font-bold text-white mb-4">Settings</h1>
-              <p className="text-gray-400">Coming soon...</p>
-            </div>
-          </div>
-        );
+        return <Settings />;
       default:
         return <TrafficDashboard isLead={isLead} />;
     }

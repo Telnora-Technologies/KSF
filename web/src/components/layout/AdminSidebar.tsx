@@ -62,6 +62,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'workforce-management', title: 'Workforce Management', icon: Briefcase },
     { id: 'chat', title: 'Team Chat', icon: MessageCircle },
     { id: 'notifications', title: 'Notifications', icon: Bell },
+    { id: 'settings', title: 'Settings', icon: Settings },
   ];
 
   return (

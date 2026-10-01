@@ -33,6 +33,7 @@ const menuItemsLead = [
   { id: 'operations', label: 'Operations Log', icon: History },
   { id: 'chat', label: 'Team Chat', icon: MessageCircle },
   { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
 const menuItemsDispatcher = [
@@ -42,6 +43,7 @@ const menuItemsDispatcher = [
   { id: 'operations', label: 'Operations Log', icon: History },
   { id: 'chat', label: 'Team Chat', icon: MessageCircle },
   { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
 // Conductor is a minimal role on web - one dashboard screen (mirrors the

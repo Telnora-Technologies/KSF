@@ -12,6 +12,7 @@ import ShiftsManagement from './ShiftsManagement';
 import OperationsLog from './OperationsLog';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
+import Settings from '../shared/Settings';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
@@ -57,6 +58,8 @@ const TransportLayout: React.FC = () => {
         return <TeamChat />;
       case 'notifications':
         return <NotificationsPage />;
+      case 'settings':
+        return <Settings />;
       default:
         return <TransportDashboard />;
     }
