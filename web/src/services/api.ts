@@ -2670,8 +2670,11 @@ class ApiClient {
       return this.request(`/lost_and_found/${id}`);
   }
   
-  async claimLostAndFoundItem(id: number): Promise<any> {
-      return this.request(`/lost_and_found/${id}/claim`);
+  async claimLostAndFoundItem(id: number, claim: { name: string; phone: string }): Promise<any> {
+      return this.request(`/lost_and_found/${id}/claim`, {
+          method: 'POST',
+          body: JSON.stringify(claim),
+      });
   }
 
   // --- Mock Dashboard APIs ---
@@ -3036,7 +3039,8 @@ export const lostAndFoundApi = {
         apiClient.createLostAndFoundItem(itemData),
     getLostAndFoundItems: () => apiClient.getLostAndFoundItems(),
     getLostAndFoundItemById: (id: number) => apiClient.getLostAndFoundItemById(id),
-    claimLostAndFoundItem: (id: number) => apiClient.claimLostAndFoundItem(id),
+    claimLostAndFoundItem: (id: number, claim: Parameters<ApiClient['claimLostAndFoundItem']>[1]) =>
+        apiClient.claimLostAndFoundItem(id, claim),
 };
 // performace apis
 export const performanceApi = {

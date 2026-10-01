@@ -196,6 +196,10 @@ const LostAndFound: React.FC = () => {
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [selectedItem, setSelectedItem] = useState<ApiLostAndFoundItem | null>(null);
+  const [claimingItemId, setClaimingItemId] = useState<number | null>(null);
+  const [claimForm, setClaimForm] = useState({ name: '', phone: '' });
+  const [isClaiming, setIsClaiming] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
 
   // --- Dynamic category list ---
   const categories = useMemo(() => {
@@ -259,19 +263,40 @@ const LostAndFound: React.FC = () => {
   // -------------------------
   
   // --- API Handlers ---
-  const handleClaimItem = async (itemId: number) => {
-    if (window.confirm('Are you sure you want to mark this item as claimed? This action cannot be undone.')) {
-      try {
-        const res = await lostAndFoundApi.claimLostAndFoundItem(itemId);
-        if (res.success) {
-          alert('Item successfully claimed!');
-          fetchData(); // Refresh the list
-        } else {
-          throw new Error((res as any).message || 'Failed to claim item');
-        }
-      } catch (err: any) {
-        alert(`Error: ${err.message}`);
+  // The backend requires the claimer's name and phone on every claim (it logs
+  // who an OUTSIDER'S item was picked up by, not an action on the signed-in
+  // user's own behalf - see pkg/lost_and_found/model ClaimRequest.Validate())
+  // so this opens a small form instead of acting on a bare confirm().
+  const openClaimModal = (itemId: number) => {
+    setClaimingItemId(itemId);
+    setClaimForm({ name: '', phone: '' });
+    setClaimError(null);
+  };
+
+  const handleClaimSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (claimingItemId === null) return;
+    if (!claimForm.name.trim() || !claimForm.phone.trim()) {
+      setClaimError('Name and phone are required.');
+      return;
+    }
+    setIsClaiming(true);
+    setClaimError(null);
+    try {
+      const res = await lostAndFoundApi.claimLostAndFoundItem(claimingItemId, {
+        name: claimForm.name.trim(),
+        phone: claimForm.phone.trim(),
+      });
+      if (res.success) {
+        setClaimingItemId(null);
+        fetchData();
+      } else {
+        throw new Error((res as any).message || 'Failed to claim item');
       }
+    } catch (err: any) {
+      setClaimError(err.message);
+    } finally {
+      setIsClaiming(false);
     }
   };
 
@@ -385,7 +410,7 @@ const LostAndFound: React.FC = () => {
                   <div className="flex items-center justify-between mb-2">
                     <h4 className="text-sm font-medium text-gray-900">{item.type}</h4>
                     <div className="flex items-center space-x-2">
-                      <Button size="sm" className="bg-green-600 hover:bg-green-700 text-xs" onClick={() => handleClaimItem(item.id)}>
+                      <Button size="sm" className="bg-green-600 hover:bg-green-700 text-xs" onClick={() => openClaimModal(item.id)}>
                         <Hand className="w-3 h-3 mr-1" />
                         Claim
                       </Button>
@@ -427,6 +452,29 @@ const LostAndFound: React.FC = () => {
          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
            <Loader2 className="w-8 h-8 animate-spin text-white" />
          </div>
+      )}
+
+      {claimingItemId !== null && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">Claim Item</h3>
+              <Button variant="ghost" size="sm" onClick={() => setClaimingItemId(null)}><X className="w-4 h-4" /></Button>
+            </div>
+            {claimError && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md">{claimError}</div>}
+            <form onSubmit={handleClaimSubmit} className="space-y-4">
+              <Input label="Claimer's Name" value={claimForm.name} onChange={(e) => setClaimForm({ ...claimForm, name: e.target.value })} required />
+              <Input label="Claimer's Phone" value={claimForm.phone} onChange={(e) => setClaimForm({ ...claimForm, phone: e.target.value })} required />
+              <div className="flex justify-end space-x-3 pt-2">
+                <Button type="button" variant="outline" onClick={() => setClaimingItemId(null)} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
+                <Button type="submit" className="bg-green-600 hover:bg-green-700 text-white" disabled={isClaiming}>
+                  {isClaiming ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Hand className="w-4 h-4 mr-2" />}
+                  Confirm Claim
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );
