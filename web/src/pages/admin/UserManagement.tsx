@@ -26,6 +26,7 @@ import {
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import { exportToCsv } from '../../utils/exportCsv';
+import { useAuth } from '../../hooks/useAuth';
 import {
   adminApi,
   authApi,
@@ -35,6 +36,27 @@ import {
   ApiAuditLog,
   ApiBlacklistEntry // Added
 } from '../../services/api';
+
+// Same rule the server enforces (pkg/users/model CheckNewPassword, mirrored
+// from frontend/src/utils/passwordRules.ts) - checked here too so the admin
+// sees the reason before anything is sent, not after a failed request.
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_BYTES = 72;
+const utf8Bytes = (text: string): number => {
+  let bytes = 0;
+  for (const ch of text) {
+    const code = ch.codePointAt(0) as number;
+    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+  }
+  return bytes;
+};
+const passwordProblem = (password: string, username?: string): string | null => {
+  if (password.trim() === '') return 'Password cannot be empty or only spaces.';
+  if (Array.from(password).length < MIN_PASSWORD_LENGTH) return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+  if (utf8Bytes(password) > MAX_PASSWORD_BYTES) return `Password is too long: use at most ${MAX_PASSWORD_BYTES} characters.`;
+  if (username && password.trim().toLowerCase() === username.trim().toLowerCase()) return 'Password cannot be the same as the username.';
+  return null;
+};
 
 // Helper to format date
 const formatDate = (dateString: string) => {
@@ -55,6 +77,7 @@ const formatDate = (dateString: string) => {
 
 const UserManagement: React.FC = () => {
   // State for active page, default to 'All Users'
+  const { user: signedInUser } = useAuth();
   const [activePage, setActivePage] = useState<string>('All Users');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive' | 'suspended'>('all');
@@ -77,6 +100,7 @@ const UserManagement: React.FC = () => {
   const [lastName, setLastName] = useState('');
   const [userName, setUserName] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [contact, setContact] = useState('');
   const [email, setEmail] = useState('');
   const [rank, setRank] = useState('');
@@ -88,6 +112,8 @@ const UserManagement: React.FC = () => {
   const [userToEdit, setUserToEdit] = useState<ApiUser | null>(null); // Basic user info from table
   const [editingUser, setEditingUser] = useState<ApiUser | null>(null); // Full user info from API
   const [isFetchingEditUser, setIsFetchingEditUser] = useState(false);
+  const [resettingPassword, setResettingPassword] = useState(false);
+  const [tempPassword, setTempPassword] = useState<string | null>(null);
 
   // State for Upload Users
   const [csvFile, setCsvFile] = useState<File | null>(null);
@@ -268,6 +294,15 @@ const UserManagement: React.FC = () => {
   // Handle Add User form submission
   const handleAddUserSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const problem = passwordProblem(password, userName);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Password and confirmation do not match.');
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
     try {
@@ -294,6 +329,7 @@ const UserManagement: React.FC = () => {
         setLastName('');
         setUserName('');
         setPassword('');
+        setConfirmPassword('');
         setContact('');
         setEmail('');
         setRank('');
@@ -390,6 +426,27 @@ const UserManagement: React.FC = () => {
     }
   };
 
+  // Mirrors UsersScreen.tsx's handleResetPassword - generates a one-time
+  // temp password and signs the person out everywhere. Never existed on web
+  // before this (U-reset).
+  const handleResetPassword = async (user: ApiUser) => {
+    if (!window.confirm(`Reset ${user.firstname} ${user.lastname}'s password? They will be signed out everywhere and given a new temporary password.`)) {
+      return;
+    }
+    setResettingPassword(true);
+    setTempPassword(null);
+    setError(null);
+    try {
+      const res = await adminApi.resetUserPassword(user.id);
+      if (!res.success) throw new Error((res as any).message || 'Failed to reset password.');
+      setTempPassword(res.data.temp_password);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setResettingPassword(false);
+    }
+  };
+
   // Handle Delete User
   const handleDeleteUser = async (user: ApiUser) => {
     if (!window.confirm(`Are you sure you want to permanently delete ${user.firstname} ${user.lastname}? This cannot be undone.`)) {
@@ -458,17 +515,20 @@ const UserManagement: React.FC = () => {
     { title: 'Add User', icon: UserPlus },
     { title: 'Active Users', icon: UserCheck },
     { title: 'Inactive Users', icon: UserX },
-    { title: 'Upload Users', icon: Upload },
+    { title: 'Upload VIPs/Regulars', icon: Upload },
     { title: 'Audit Logs', icon: History },
     { title: 'Blocked Users', icon: AlertCircle },
   ];
 
-  // Adjusted status color logic for light theme
+  // Reads the real `status` field (active/inactive/suspended), same as the
+  // Status filter dropdown and the Edit form already do - this used to judge
+  // "active" purely from whether a role was assigned, so a Suspended user
+  // who still held a role showed a green "Active" badge here regardless.
   const getStatusDisplay = (user: ApiUser): { text: string; color: string; icon: React.ReactNode } => {
-    const isActive = user.roles && (Array.isArray(user.roles) ? user.roles.length > 0 : true);
-    return isActive
-      ? { text: 'Active', color: 'text-green-700 bg-green-100', icon: <UserCheck className="w-3 h-3 mr-1" /> }
-      : { text: 'Inactive', color: 'text-gray-700 bg-gray-100', icon: <UserX className="w-3 h-3 mr-1" /> };
+    const status = user.status || 'active';
+    if (status === 'suspended') return { text: 'Suspended', color: 'text-red-700 bg-red-100', icon: <Lock className="w-3 h-3 mr-1" /> };
+    if (status === 'inactive') return { text: 'Inactive', color: 'text-gray-700 bg-gray-100', icon: <UserX className="w-3 h-3 mr-1" /> };
+    return { text: 'Active', color: 'text-green-700 bg-green-100', icon: <UserCheck className="w-3 h-3 mr-1" /> };
   };
 
   // Helper to get details from a blacklist entry
@@ -500,10 +560,10 @@ const UserManagement: React.FC = () => {
     const HeaderIcon = currentPageInfo?.icon || Users;
     const headerTitle = currentPageInfo?.title || 'User Management';
 
-    if (loading && !['Add User', 'Edit User', 'Upload Users', 'Audit Logs', 'Blocked Users'].includes(activePage)) {
+    if (loading && !['Add User', 'Edit User', 'Upload VIPs/Regulars', 'Audit Logs', 'Blocked Users'].includes(activePage)) {
          return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-gray-500" /></div>;
      }
-     if (error && !['Add User', 'Edit User', 'Upload Users'].includes(activePage)) {
+     if (error && !['Add User', 'Edit User', 'Upload VIPs/Regulars'].includes(activePage)) {
          return <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>;
      }
 
@@ -637,12 +697,14 @@ const UserManagement: React.FC = () => {
                             <span className="text-xs text-gray-500">{new Date(user.updated_at).toLocaleDateString()}</span>
                             </div>
                              <div className="flex items-center justify-end space-x-1">
-                                <Button title="Edit User" size="sm" variant="ghost" className="w-8 h-8 p-0 text-gray-500 hover:text-blue-600" onClick={() => { setUserToEdit(user); setActivePage('Edit User'); }}>
+                                <Button title="Edit User" size="sm" variant="ghost" className="w-8 h-8 p-0 text-gray-500 hover:text-blue-600" onClick={() => { setUserToEdit(user); setTempPassword(null); setActivePage('Edit User'); }}>
                                     <Settings className="w-4 h-4" />
                                 </Button>
-                                <Button title="Delete User" size="sm" variant="ghost" className="w-8 h-8 p-0 text-gray-500 hover:text-red-600" onClick={() => handleDeleteUser(user)}>
-                                    <Trash2 className="w-4 h-4" />
-                                </Button>
+                                {user.id !== signedInUser?.id && (
+                                  <Button title="Delete User" size="sm" variant="ghost" className="w-8 h-8 p-0 text-gray-500 hover:text-red-600" onClick={() => handleDeleteUser(user)}>
+                                      <Trash2 className="w-4 h-4" />
+                                  </Button>
+                                )}
                             </div>
                         </div>
                     );
@@ -676,7 +738,10 @@ const UserManagement: React.FC = () => {
                             <Input className='bg-gray-50 text-gray-900' label="Last Name" id="lastName" value={lastName} onChange={e => setLastName(e.target.value)} required />
                          </div>
                          <Input className='bg-gray-50 text-gray-900' label="Username" id="userName" value={userName} onChange={e => setUserName(e.target.value)} required />
-                         <Input className='bg-gray-50 text-gray-900' label="Password" id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} required />
+                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <Input className='bg-gray-50 text-gray-900' label="Password" id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} required />
+                            <Input className='bg-gray-50 text-gray-900' label="Confirm Password" id="confirmPassword" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required />
+                         </div>
                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <Input className='bg-gray-50 text-gray-900' label="Contact (Optional)" id="contact" value={contact} onChange={e => setContact(e.target.value)} />
                             <Input className='bg-gray-50 text-gray-900' label="Email (Optional)" id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} />
@@ -789,11 +854,29 @@ const UserManagement: React.FC = () => {
                              </Button>
                          </div>
                      </form>
+
+                     <div className="mt-6 pt-6 border-t border-gray-200">
+                         <h3 className="text-sm font-semibold text-gray-900 mb-1">Password</h3>
+                         <p className="text-xs text-gray-500 mb-3">
+                             If this person is locked out or forgot their password, reset it here. They'll be signed out everywhere and given a one-time temporary password.
+                         </p>
+                         {tempPassword ? (
+                             <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-md">
+                                 <p className="text-sm text-emerald-800 mb-1">New temporary password (share this with them now — it won't be shown again):</p>
+                                 <p className="text-lg font-mono font-semibold text-emerald-900">{tempPassword}</p>
+                             </div>
+                         ) : (
+                             <Button type="button" variant="outline" disabled={resettingPassword} onClick={() => handleResetPassword(editingUser)} className="text-gray-700 border-gray-300 hover:bg-gray-50">
+                                 {resettingPassword ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Key className="mr-2 h-4 w-4" />}
+                                 Reset Password
+                             </Button>
+                         )}
+                     </div>
                  </div>
             </>
         );
 
-    case 'Upload Users':
+    case 'Upload VIPs/Regulars':
         return (
             <>
                 <div className="flex items-center justify-between mb-6">
@@ -801,7 +884,7 @@ const UserManagement: React.FC = () => {
                         <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
                         <Upload className="w-5 h-5 text-gray-900" />
                         </div>
-                        <h1 className="text-2xl font-bold text-gray-900">Upload Users via CSV</h1>
+                        <h1 className="text-2xl font-bold text-gray-900">Upload VIPs/Regulars via CSV</h1>
                     </div>
                      <Button variant="outline" onClick={() => setActivePage('All Users')} className="text-gray-700 border-gray-300 ">
                         Back to User List

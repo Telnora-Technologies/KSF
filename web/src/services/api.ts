@@ -988,6 +988,16 @@ class ApiClient {
     });
   }
 
+  // Mirrors frontend/src/features/admin/screens/UsersScreen.tsx's reset-
+  // password flow - generates a one-time temp password and signs the person
+  // out everywhere. Never existed on web before this (U-reset): there was no
+  // way to help a locked-out admin from the dashboard at all.
+  async resetUserPassword(userId: number): Promise<{ success: boolean; data: { temp_password: string } }> {
+    return this.request(`/admin/users/${userId}/reset-password`, {
+      method: 'POST',
+    });
+  }
+
   async updateUser(userId: number, userData: {
     firstname?: string;
     lastname?: string;
@@ -1963,6 +1973,7 @@ export const adminApi = {
   updateUser: (userId: number, userData: Parameters<ApiClient['updateUser']>[1]) =>
     apiClient.updateUser(userId, userData),
   deleteUser: (userId: number) => apiClient.deleteUser(userId),
+  resetUserPassword: (userId: number) => apiClient.resetUserPassword(userId),
   getUserLocationHistory: (userId: number, limit?: number) => apiClient.getUserLocationHistory(userId, limit),
   updateUserRoles: (userId: number, roles: number[]) => apiClient.updateUserRoles(userId, roles),
   changePassword: (passwordData: Parameters<ApiClient['changePassword']>[0]) =>
