@@ -24,10 +24,11 @@ const formatDate = (dateString: string) => {
 };
 
 // Broadcasts scoped to the Gideon's own operation/roster - a cut-down
-// version of admin/CommunicationCenter.tsx. "Everyone" here means everyone
-// on this operation's roster (targets: [{ operation_id }]), "Team Leads"
-// means the roster's team leads, and "Specific People" is limited to the
-// roster rather than every user in the org.
+// version of admin/CommunicationCenter.tsx. The backend rejects an
+// operation_id target from a non-admin Gideon, so "Everyone" here resolves
+// to individual user_id targets for the whole roster, "Team Leads" means
+// the roster's team leads, and "Specific People" is limited to the roster
+// rather than every user in the org.
 const GideonBroadcast: React.FC = () => {
   const [tab, setTab] = useState<'recent' | 'send'>('recent');
   const [loading, setLoading] = useState(true);
@@ -85,11 +86,20 @@ const GideonBroadcast: React.FC = () => {
       setError('Select at least one roster member.');
       return;
     }
+    if (targetMode === 'operation' && roster.length === 0) {
+      setError('No one is rostered to this operation yet.');
+      return;
+    }
 
+    // The backend rejects an operation_id target from a non-admin Gideon
+    // (it must reach its own roster through individual user_id targets
+    // instead - see pkg/broadcast's validateGideonBroadcastScope), so
+    // "Everyone on Roster" resolves to the same roster this screen already
+    // fetches, same as "Specific People" but with everyone selected.
     let targets: ApiBroadcastTarget[];
     if (targetMode === 'team_leads') targets = [{ team_leads_only: true }];
     else if (targetMode === 'users') targets = selectedUserIds.map((user_id) => ({ user_id }));
-    else targets = [{ operation_id: operation.id }];
+    else targets = roster.map((r) => ({ user_id: r.user_id }));
 
     setIsSubmitting(true);
     setError(null);
