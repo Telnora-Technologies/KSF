@@ -7,6 +7,10 @@ import {
   Loader2,
   ShieldCheck,
   BarChart3,
+  Layers,
+  Star,
+  Award,
+  Car,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import {
@@ -185,6 +189,61 @@ const MEDashboard: React.FC = () => {
           </div>
           <p className="text-sm text-gray-600 mb-6">Org-wide attendance and incident-handling metrics.</p>
           <Button className="w-full bg-gray-900 hover:bg-gray-800 text-white">View Compliance</Button>
+        </div>
+      </div>
+
+      {/* Read-only report links */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div
+          onClick={() => window.location.href = '/monitoring-evaluation?page=operations'}
+          className="bg-white rounded-lg border border-gray-200 p-6 hover:border-gray-300 transition-colors cursor-pointer shadow-sm group"
+        >
+          <div className="flex items-center space-x-3 mb-3">
+            <div className="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center group-hover:bg-blue-100 transition-colors">
+              <Layers className="w-5 h-5 text-blue-600" />
+            </div>
+            <h3 className="text-base font-semibold text-gray-900">Operation History</h3>
+          </div>
+          <p className="text-sm text-gray-600">View operations, event summaries and rosters.</p>
+        </div>
+
+        <div
+          onClick={() => window.location.href = '/monitoring-evaluation?page=my-leadership'}
+          className="bg-white rounded-lg border border-gray-200 p-6 hover:border-gray-300 transition-colors cursor-pointer shadow-sm group"
+        >
+          <div className="flex items-center space-x-3 mb-3">
+            <div className="w-10 h-10 bg-amber-50 rounded-lg flex items-center justify-center group-hover:bg-amber-100 transition-colors">
+              <Star className="w-5 h-5 text-amber-600" />
+            </div>
+            <h3 className="text-base font-semibold text-gray-900">My Leadership</h3>
+          </div>
+          <p className="text-sm text-gray-600">Teams and operations where you are lead.</p>
+        </div>
+
+        <div
+          onClick={() => window.location.href = '/monitoring-evaluation?page=vip-report'}
+          className="bg-white rounded-lg border border-gray-200 p-6 hover:border-gray-300 transition-colors cursor-pointer shadow-sm group"
+        >
+          <div className="flex items-center space-x-3 mb-3">
+            <div className="w-10 h-10 bg-emerald-50 rounded-lg flex items-center justify-center group-hover:bg-emerald-100 transition-colors">
+              <Award className="w-5 h-5 text-emerald-600" />
+            </div>
+            <h3 className="text-base font-semibold text-gray-900">VIP Report</h3>
+          </div>
+          <p className="text-sm text-gray-600">Visit frequency and attendance.</p>
+        </div>
+
+        <div
+          onClick={() => window.location.href = '/monitoring-evaluation?page=transport-reports'}
+          className="bg-white rounded-lg border border-gray-200 p-6 hover:border-gray-300 transition-colors cursor-pointer shadow-sm group"
+        >
+          <div className="flex items-center space-x-3 mb-3">
+            <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center group-hover:bg-gray-200 transition-colors">
+              <Car className="w-5 h-5 text-gray-700" />
+            </div>
+            <h3 className="text-base font-semibold text-gray-900">Transport Reports</h3>
+          </div>
+          <p className="text-sm text-gray-600">Routes, vehicles & alert activity log.</p>
         </div>
       </div>
     </div>

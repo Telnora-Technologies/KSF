@@ -581,6 +581,20 @@ export interface ApiVipPass {
   is_lost?: boolean;
 }
 
+// Cross-VIP report - visit counts, last visit, current presence - for
+// Admin and M&E, not scoped to any one VIP like a single visit history.
+// Mirrors frontend/src/state/features/apiSlice.ts's VipVisitSummary.
+export interface ApiVipVisitSummary {
+  vip_member_id: number;
+  first_name: string;
+  last_name: string;
+  title?: string;
+  present: boolean;
+  visit_count: number;
+  last_check_in?: string;
+  last_check_out?: string;
+}
+
 export interface CreateVipPassRequest {
   prefix?: string;
   first_name: string;
@@ -2876,10 +2890,16 @@ export const accessControlApi = {
   getExpiredVipPasses: () => 
     apiClient.request<{ success: boolean; data: ApiVipPass[] }>('/access_control/vip-passes/expired'),
 
-  getActiveVipPasses: () => 
+  getActiveVipPasses: () =>
     apiClient.request<{ success: boolean; data: ApiVipPass[] }>('/access_control/vip-passes/active'),
 
-  reportLostVipPass: (id: number) => 
+  // Admin + M&E only (see frontend/src/utils/rolePermissions.ts 'vipReport').
+  // How often has this VIP actually come in, and did their last visit end
+  // with a safe check-out - not scoped to any single VIP.
+  getVipVisitReport: () =>
+    apiClient.request<{ success: boolean; data: ApiVipVisitSummary[] }>('/access_control/vip-members/report'),
+
+  reportLostVipPass: (id: number) =>
     apiClient.request<{ success: boolean; data: any }>(`/access_control/vip-passes/${id}/report-lost`, { method: 'POST' }),
 
   recordVipPassReprint: (id: number) => 

@@ -8,6 +8,10 @@ import Reports from './Reports';
 import MEBlacklist from './MEBlacklist';
 import Triggers from './Triggers';
 import Compliance from './Compliance';
+import Operations from './Operations';
+import MyLeadership from './MyLeadership';
+import VipReport from './VipReport';
+import TransportReports from './TransportReports';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -40,6 +44,14 @@ const MonitoringEvaluationLayout: React.FC = () => {
         return <MEAnalytics />;
       case 'reports':
         return <Reports />;
+      case 'operations':
+        return <Operations />;
+      case 'my-leadership':
+        return <MyLeadership />;
+      case 'vip-report':
+        return <VipReport />;
+      case 'transport-reports':
+        return <TransportReports />;
       case 'blacklist':
         return <MEBlacklist />;
       case 'triggers':

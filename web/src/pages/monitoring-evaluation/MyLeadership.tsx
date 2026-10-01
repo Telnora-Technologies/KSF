@@ -1,0 +1,140 @@
+import React, { useEffect, useState } from 'react';
+import { Star, Loader2, Flag } from 'lucide-react';
+import { leadershipApi, ApiLeadershipGroup } from '../../services/api';
+
+// Covers M&E's 'myLeadership' allowed screen - mirrors
+// frontend/src/features/shared/screens/MyLeadershipScreen.tsx, but
+// read-only: that phone screen lets a team lead escalate/close a team
+// member's incident, which M&E's features block (incidentManagement: false,
+// incidentClose: false, incidentEscalate: false) does not grant. This page
+// only shows the team and their incidents, no action links.
+const ROLE_LABELS: Record<string, string> = {
+  monitoring_evaluation: 'M&E',
+  surveillance: 'Surveillance',
+  access_control: 'Access Control',
+  traffic_unit: 'Traffic Unit',
+  crowd_control: 'Crowd Control',
+  quick_response: 'Quick Response (QRF)',
+  transport_lead: 'Transport Lead',
+};
+const roleLabel = (role: string) => ROLE_LABELS[role] || role;
+
+const severityClasses = (severity: string) => {
+  switch ((severity || '').toLowerCase()) {
+    case 'critical': return 'bg-red-100 text-red-800';
+    case 'moderate': return 'bg-amber-100 text-amber-800';
+    default: return 'bg-gray-100 text-gray-700';
+  }
+};
+
+const statusClasses = (status: string) => {
+  switch ((status || '').toLowerCase()) {
+    case 'closed': return 'bg-green-100 text-green-800';
+    case 'open':
+    case 'pending': return 'bg-amber-100 text-amber-800';
+    default: return 'bg-gray-100 text-gray-700';
+  }
+};
+
+const MyLeadership: React.FC = () => {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [groups, setGroups] = useState<ApiLeadershipGroup[]>([]);
+
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await leadershipApi.getMyLeadershipDashboard();
+        setGroups(res.success && Array.isArray(res.data) ? res.data : []);
+      } catch (err: any) {
+        setError(err.message || 'Failed to load your leadership groups.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, []);
+
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex items-center space-x-3">
+        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
+          <Star className="w-5 h-5 text-gray-900" />
+        </div>
+        <h1 className="text-2xl font-bold text-gray-900">My Leadership</h1>
+        <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium">Read-only</span>
+      </div>
+      <p className="text-sm text-gray-500 -mt-4">Operations and teams where you are marked as team lead.</p>
+
+      {loading ? (
+        <div className="flex items-center justify-center py-16">
+          <Loader2 className="w-8 h-8 animate-spin text-gray-500" />
+        </div>
+      ) : error ? (
+        <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>
+      ) : groups.length === 0 ? (
+        <div className="text-center text-sm text-gray-500 py-16 bg-white rounded-lg border border-gray-200">
+          <Star className="w-8 h-8 mx-auto text-gray-300 mb-2" />
+          You aren&apos;t the team lead for any role on any operation right now.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {groups.map((g, idx) => (
+            <div key={`${g.operation_id}-${g.role}-${idx}`} className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900">{g.operation_name || `Operation #${g.operation_id}`}</h3>
+                  <p className="text-sm text-gray-500">{roleLabel(g.role)} lead &middot; {(g.members || []).length} on the team</p>
+                </div>
+              </div>
+
+              <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Team</h4>
+              <div className="flex flex-wrap gap-2 mb-5">
+                {(g.members || []).map((m: any) => (
+                  <span key={m.user_id} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-gray-200 text-xs text-gray-700">
+                    {m.is_lead && <Star className="w-3 h-3 text-amber-500" />}
+                    {m.name || `User #${m.user_id}`}
+                  </span>
+                ))}
+                {(g.members || []).length === 0 && <span className="text-xs text-gray-400">No team members assigned.</span>}
+              </div>
+
+              <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
+                Incidents &middot; {(g.incidents || []).length}
+              </h4>
+              {(g.incidents || []).length === 0 ? (
+                <p className="text-sm text-gray-500">No one on this team has filed a report for this operation yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {(g.incidents || []).map((inc: any) => (
+                    <div key={inc.id} className="flex items-start justify-between border rounded-lg p-3 bg-gray-50">
+                      <div>
+                        <p className="text-sm font-medium text-gray-900">{inc.description}</p>
+                        <p className="text-xs text-gray-500 mt-1">
+                          {inc.creator?.firstname} {inc.creator?.lastname} &middot; {new Date(inc.created_at).toLocaleString()}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0 ml-3">
+                        <span className={`px-2 py-0.5 rounded text-xs font-medium capitalize ${severityClasses(inc.severity)}`}>{inc.severity}</span>
+                        <span className={`px-2 py-0.5 rounded text-xs font-medium ${statusClasses(inc.status)}`}>{inc.status}</span>
+                        {inc.escalated_to_qrf && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-700">
+                            <Flag className="w-3 h-3" /> Escalated
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default MyLeadership;

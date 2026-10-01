@@ -13,6 +13,10 @@ import {
   UserX as SwitchIcon,
   MessageCircle,
   Bell,
+  Layers,
+  Star,
+  Car,
+  Award,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button';
@@ -33,7 +37,11 @@ const MESidebar: React.FC<MESidebarProps> = ({
   const menuItems = [
     { id: 'dashboard', title: 'Dashboard', icon: Home },
     { id: 'analytics', title: 'Analytics', icon: BarChart3 },
+    { id: 'operations', title: 'Operation History', icon: Layers },
+    { id: 'my-leadership', title: 'My Leadership', icon: Star },
     { id: 'reports', title: 'Incident Reports', icon: AlertTriangle },
+    { id: 'vip-report', title: 'VIP Report', icon: Award },
+    { id: 'transport-reports', title: 'Transport Reports', icon: Car },
     { id: 'blacklist', title: 'Blacklist', icon: UserX },
     { id: 'triggers', title: 'Triggers', icon: Zap },
     { id: 'compliance', title: 'Compliance', icon: ShieldCheck },
