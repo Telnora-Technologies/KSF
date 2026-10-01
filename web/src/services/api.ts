@@ -19,7 +19,9 @@ import {
   TransportOperationsLog,
   TransportDashboardOverview,
   CoordinatorMyRouteResponse,
-  TransportDashboardProgramOverview
+  TransportDashboardProgramOverview,
+  ConductorRoute,
+  ConductorVehicleAssignment
 } from '../types';
 
 export interface ApiRole {
@@ -299,6 +301,24 @@ export interface ApiIncident {
   action_taken: string;
   name_of_responder: string;
   outcome: string;
+  // Field-response lifecycle (pkg/incident/model Incident) - populated once a
+  // field-response role (QRF, access_control, surveillance, crowd_control,
+  // traffic) accepts an incident out of its shared queue.
+  qrf_status?: 'Pending' | 'Accepted' | 'EnRoute' | 'OnScene' | 'Completed';
+  time_accepted?: string;
+  time_en_route?: string;
+  time_on_scene?: string;
+  time_resolved?: string;
+  resolution_type?: 'Resolved' | 'Transferred' | 'False Alarm' | '';
+  notes?: string;
+}
+
+// Mirrors the phone app's ClosedTodayIncident (frontend/src/types - the
+// GetClosedTodayIncidents usecase wraps each incident with its computed
+// response_duration, it isn't a field on Incident itself).
+export interface ApiClosedTodayIncident {
+  incident: ApiIncident;
+  response_duration: string;
 }
 
 export interface ApiBlacklistEntry {
@@ -386,6 +406,82 @@ export interface ApiVehicleRegistration {
   color: string;
   owner?: ApiOtherUser;
   owner_id?: number;
+}
+
+export interface ApiVipVehicle {
+  id: number;
+  vip_member_id?: number;
+  plate_number: string;
+  vehicle_type: string;
+  vehicle_make?: string;
+  vehicle_model?: string;
+  vehicle_color?: string;
+  vehicle_year?: number;
+  owner_name: string;
+  owner_phone?: string;
+  owner_email?: string;
+  owner_address?: string;
+  owner_title?: string;
+  owner_affiliation?: string;
+  driver_name?: string;
+  driver_phone?: string;
+  vip_level: 'standard' | 'priority' | 'vvip';
+  access_areas?: string;
+  parking_slot?: string;
+  is_motorcade: boolean;
+  motorcade_id?: string;
+  status: 'active' | 'inactive' | 'blacklisted' | 'expired';
+  is_on_premises: boolean;
+  last_entry_time?: string;
+  last_exit_time?: string;
+  entry_gate?: string;
+  exit_gate?: string;
+  expires_at?: string;
+  photo?: string;
+  notes?: string;
+  tags?: string;
+  registered_by_id: number;
+  vehicle_code?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ApiCreateVipVehiclePayload {
+  vip_member_id?: number;
+  plate_number: string;
+  vehicle_type: string;
+  vehicle_make?: string;
+  vehicle_model?: string;
+  vehicle_color?: string;
+  vehicle_year?: number;
+  owner_name: string;
+  owner_phone?: string;
+  owner_email?: string;
+  owner_address?: string;
+  owner_title?: string;
+  owner_affiliation?: string;
+  driver_name?: string;
+  driver_phone?: string;
+  vip_level?: string;
+  access_areas?: string;
+  parking_slot?: string;
+  is_motorcade?: boolean;
+  motorcade_id?: string;
+  expires_at?: string;
+  photo?: string;
+  notes?: string;
+  tags?: string;
+}
+
+// "What am I leading right now" - every operation+role group the caller
+// currently leads, mirrors frontend's LeadershipGroup from incident/my-leadership.
+// Only the `role` field is needed here to decide whether to show traffic_unit
+// lead-only actions (Create Zone / Assign Zone Officers) - the backend
+// enforces the real permission check regardless of what this shows.
+export interface ApiLeadershipGroup {
+  role: string;
+  unit?: string;
+  [key: string]: any;
 }
 
 export interface ApiLostAndFoundItem {
@@ -816,6 +912,33 @@ export interface ApiOrgComplianceSummary {
   incident_count: number;
   resolved_incident_count: number;
   compliance_score: number;
+}
+
+// pkg/rule_engine/model - M&E (and Admin) trigger configuration and the log
+// of when those triggers fired. Never had a web presence before this.
+export type ApiTriggerConditionType = 'blacklist_match' | 'gps_anomaly' | 'incident_frequency' | 'missed_checkin';
+
+export interface ApiTrigger {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  name: string;
+  condition_type: ApiTriggerConditionType;
+  threshold_value: string;
+  escalation_target: string;
+  is_active: boolean;
+  creator_id: number;
+  creator?: Partial<ApiUser>;
+}
+
+export interface ApiTriggerLog {
+  id: number;
+  created_at: string;
+  trigger_id: number;
+  trigger?: ApiTrigger;
+  related_incident_id?: number;
+  related_user_id?: number;
+  details: string;
 }
 
 export interface ApiParkingRecord {
@@ -1279,6 +1402,46 @@ class ApiClient {
 
   async deleteZone(zoneId: number): Promise<{ success: boolean; message: string }> {
     return this.request(`/operations/zone/${zoneId}`, { method: 'DELETE' });
+  }
+
+  // pkg/rule_engine - Admin/M&E-only trigger configuration + fired-trigger
+  // log (phone: rule_engine/index, rule_engine/logs). New to web.
+  async createTrigger(triggerData: {
+    name: string;
+    condition_type: ApiTriggerConditionType;
+    threshold_value: string;
+    escalation_target: string;
+    is_active?: boolean;
+  }): Promise<{ success: boolean; data: ApiTrigger }> {
+    return this.request('/rules/triggers', {
+      method: 'POST',
+      body: JSON.stringify(triggerData),
+    });
+  }
+
+  async listTriggers(): Promise<{ success: boolean; data: ApiTrigger[] }> {
+    return this.request('/rules/triggers');
+  }
+
+  async updateTrigger(triggerId: number, triggerData: Partial<{
+    name: string;
+    condition_type: ApiTriggerConditionType;
+    threshold_value: string;
+    escalation_target: string;
+    is_active: boolean;
+  }>): Promise<{ success: boolean; data: ApiTrigger }> {
+    return this.request(`/rules/triggers/${triggerId}`, {
+      method: 'PUT',
+      body: JSON.stringify(triggerData),
+    });
+  }
+
+  async deleteTrigger(triggerId: number): Promise<{ success: boolean; message: string }> {
+    return this.request(`/rules/triggers/${triggerId}`, { method: 'DELETE' });
+  }
+
+  async getTriggerLogs(): Promise<{ success: boolean; data: ApiTriggerLog[] }> {
+    return this.request('/rules/logs');
   }
 
   // Phone's OperationsScreen lifecycle actions (O-lifecycle) - web only had
@@ -1749,6 +1912,95 @@ class ApiClient {
       });
   }
 
+  // --- Crowd Control (dedicated endpoints, mirror frontend/src/state/features/apiSlice.ts) ---
+  // Real severity escalation - actually changes incident.severity server-side,
+  // unlike updateIncidentDetails which only writes a descriptive note.
+  async escalateCrowdControlSeverity(incidentId: number, severity: 'minor' | 'moderate' | 'critical'): Promise<{ success: boolean; data: ApiIncident }> {
+      return this.request(`/crowd_control/incident/${incidentId}/escalate-severity`, {
+          method: 'POST',
+          body: JSON.stringify({ severity }),
+      });
+  }
+
+  // Crowd Control's own note endpoint (distinct from /qrf/incident/{id}/note,
+  // which is gated to Admin/Gideon/QRF only).
+  async addCrowdControlNote(incidentId: number, note: string): Promise<{ success: boolean; data: ApiIncident }> {
+      return this.request(`/crowd_control/incident/${incidentId}/note`, {
+          method: 'POST',
+          body: JSON.stringify({ note }),
+      });
+  }
+
+  // Uploads a single captured photo/video (as a base64 data URI) to S3 and
+  // returns its public URL, for inclusion in a subsequent report's media_urls.
+  async uploadCrowdControlMedia(media: string): Promise<{ success: boolean; data: { url: string } }> {
+      return this.request('/crowd_control/media', {
+          method: 'POST',
+          body: JSON.stringify({ media }),
+      });
+  }
+
+  // Atomic report+notify - creates the incident and fires the selected
+  // broadcast notification(s) (QRF/Gideon/Admin) in one request.
+  async reportCrowdControlIncident(payload: {
+      type: string;
+      description: string;
+      severity: 'minor' | 'moderate' | 'critical';
+      location: string;
+      region: string;
+      media_urls?: string[];
+      reporting_officer?: string;
+      officer_contact?: string;
+      notify_qrf?: boolean;
+      notify_gideon?: boolean;
+      notify_admin?: boolean;
+      emergency?: boolean;
+  }): Promise<{ success: boolean; data: ApiIncident; metadata?: { alert_not_sent?: string } }> {
+      return this.request('/crowd_control/report', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+      });
+  }
+
+  // --- QRF / Field Response (pkg/incident/api/incident_router.go "qrfRoute")
+  // Shared by any field-response role (QRF, access_control, surveillance,
+  // crowd_control, traffic) - none of this existed on web before; the phone
+  // app's QRF module (frontend/src/features/qrf) was the only client.
+  async getQRFAssignedIncidents(): Promise<{ success: boolean; data: ApiIncident[] }> {
+      return this.request('/qrf/incidents/assigned');
+  }
+
+  async getQRFEscalationQueue(): Promise<{ success: boolean; data: ApiIncident[] }> {
+      return this.request('/qrf/incidents/queue');
+  }
+
+  async getClosedTodayIncidents(): Promise<{ success: boolean; data: ApiClosedTodayIncident[] }> {
+      return this.request('/qrf/incidents/closed-today');
+  }
+
+  async acceptIncident(incidentId: number): Promise<{ success: boolean; data: ApiIncident }> {
+      return this.request(`/qrf/incident/${incidentId}/accept`, { method: 'POST' });
+  }
+
+  async releaseIncident(incidentId: number): Promise<{ success: boolean; data: ApiIncident }> {
+      return this.request(`/qrf/incident/${incidentId}/release`, { method: 'POST' });
+  }
+
+  async markEnRoute(incidentId: number): Promise<{ success: boolean; data: ApiIncident }> {
+      return this.request(`/qrf/incident/${incidentId}/enroute`, { method: 'POST' });
+  }
+
+  async markOnScene(incidentId: number): Promise<{ success: boolean; data: ApiIncident }> {
+      return this.request(`/qrf/incident/${incidentId}/onscene`, { method: 'POST' });
+  }
+
+  async attachIncidentMedia(incidentId: number, mediaBase64: string, mediaType: 'image' | 'video'): Promise<{ success: boolean; data: ApiIncident }> {
+      return this.request(`/qrf/incident/${incidentId}/media`, {
+          method: 'POST',
+          body: JSON.stringify({ media_base64: mediaBase64, media_type: mediaType }),
+      });
+  }
+
   // --- Blacklist ---
   // The real backend payload (pkg/blacklist/model CreateBlacklistRequest)
   // requires name, reason, and blacklist_type on every entry - the previous
@@ -1967,6 +2219,79 @@ class ApiClient {
           method: 'PATCH',
           body: JSON.stringify(openData)
       });
+  }
+
+  // --- VIP Vehicles (access_control/vip-vehicles - distinct from VIP Passes,
+  // which are badges for people; these are the traffic_unit's VIP vehicle
+  // registry with its own entry/exit/block flow) ---
+  async getVipVehicles(): Promise<{ success: boolean; data: ApiVipVehicle[] }> {
+      return this.request('/access_control/vip-vehicles');
+  }
+
+  async getVipVehicleById(id: number): Promise<{ success: boolean; data: ApiVipVehicle }> {
+      return this.request(`/access_control/vip-vehicles/${id}`);
+  }
+
+  async createVipVehicle(data: ApiCreateVipVehiclePayload): Promise<{ success: boolean; data: ApiVipVehicle }> {
+      return this.request('/access_control/vip-vehicles', {
+          method: 'POST',
+          body: JSON.stringify(data)
+      });
+  }
+
+  async updateVipVehicle(id: number, data: Partial<ApiCreateVipVehiclePayload>): Promise<{ success: boolean; data: ApiVipVehicle }> {
+      return this.request(`/access_control/vip-vehicles/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(data)
+      });
+  }
+
+  async deleteVipVehicle(id: number): Promise<{ success: boolean; message: string }> {
+      return this.request(`/access_control/vip-vehicles/${id}`, {
+          method: 'DELETE'
+      });
+  }
+
+  async markVipVehicleEntry(id: number, payload?: { gate?: string; notes?: string; location?: string }): Promise<{ success: boolean; data: ApiVipVehicle }> {
+      return this.request(`/access_control/vip-vehicles/${id}/entry`, {
+          method: 'POST',
+          body: JSON.stringify(payload || {})
+      });
+  }
+
+  async markVipVehicleExit(id: number, payload?: { gate?: string; notes?: string; location?: string }): Promise<{ success: boolean; data: ApiVipVehicle }> {
+      return this.request(`/access_control/vip-vehicles/${id}/exit`, {
+          method: 'POST',
+          body: JSON.stringify(payload || {})
+      });
+  }
+
+  async blockVipVehicle(id: number, reason?: string): Promise<{ success: boolean; data: ApiVipVehicle }> {
+      return this.request(`/access_control/vip-vehicles/${id}/block`, {
+          method: 'POST',
+          body: JSON.stringify({ reason })
+      });
+  }
+
+  async unblockVipVehicle(id: number): Promise<{ success: boolean; data: ApiVipVehicle }> {
+      return this.request(`/access_control/vip-vehicles/${id}/unblock`, {
+          method: 'POST'
+      });
+  }
+
+  // --- Incident Media Upload (mirrors phone's uploadIncidentMedia) ---
+  async uploadIncidentMedia(data: { media: string }): Promise<{ success: boolean; url: string }> {
+      return this.request('/incident/media', {
+          method: 'POST',
+          body: JSON.stringify(data)
+      });
+  }
+
+  // --- Leadership (what the current user leads right now - used to decide
+  // whether to show lead-only actions like Create Zone / Assign Zone
+  // Officers; the backend enforces the real check regardless) ---
+  async getMyLeadershipDashboard(): Promise<{ success: boolean; data: ApiLeadershipGroup[] }> {
+      return this.request('/incident/my-leadership');
   }
 
   // --- Lost and Found ---
@@ -2215,6 +2540,26 @@ export const incidentApi = {
     exportIncidents: (params?: Parameters<ApiClient['exportIncidents']>[0]) => apiClient.exportIncidents(params),
     getRecurringRiskPatterns: () => apiClient.getRecurringRiskPatterns(),
     getIncidentEscalations: () => apiClient.getIncidentEscalations(),
+    uploadIncidentMedia: (data: { media: string }) => apiClient.uploadIncidentMedia(data),
+    // QRF / field-response lifecycle
+    getQRFAssignedIncidents: () => apiClient.getQRFAssignedIncidents(),
+    getQRFEscalationQueue: () => apiClient.getQRFEscalationQueue(),
+    getClosedTodayIncidents: () => apiClient.getClosedTodayIncidents(),
+    acceptIncident: (incidentId: number) => apiClient.acceptIncident(incidentId),
+    releaseIncident: (incidentId: number) => apiClient.releaseIncident(incidentId),
+    markEnRoute: (incidentId: number) => apiClient.markEnRoute(incidentId),
+    markOnScene: (incidentId: number) => apiClient.markOnScene(incidentId),
+    attachIncidentMedia: (incidentId: number, mediaBase64: string, mediaType: 'image' | 'video') =>
+        apiClient.attachIncidentMedia(incidentId, mediaBase64, mediaType),
+};
+
+export const crowdControlApi = {
+    escalateSeverity: (incidentId: number, severity: 'minor' | 'moderate' | 'critical') =>
+        apiClient.escalateCrowdControlSeverity(incidentId, severity),
+    addNote: (incidentId: number, note: string) => apiClient.addCrowdControlNote(incidentId, note),
+    uploadMedia: (media: string) => apiClient.uploadCrowdControlMedia(media),
+    reportIncident: (payload: Parameters<ApiClient['reportCrowdControlIncident']>[0]) =>
+        apiClient.reportCrowdControlIncident(payload),
 };
 
 export const blacklistApi = {
@@ -2272,6 +2617,22 @@ export const trafficControlApi = {
         apiClient.setZoneOpenStatus(zoneId, openData),
 };
 
+export const vipVehicleApi = {
+    getVipVehicles: () => apiClient.getVipVehicles(),
+    getVipVehicleById: (id: number) => apiClient.getVipVehicleById(id),
+    createVipVehicle: (data: ApiCreateVipVehiclePayload) => apiClient.createVipVehicle(data),
+    updateVipVehicle: (id: number, data: Partial<ApiCreateVipVehiclePayload>) => apiClient.updateVipVehicle(id, data),
+    deleteVipVehicle: (id: number) => apiClient.deleteVipVehicle(id),
+    markVipVehicleEntry: (id: number, payload?: Parameters<ApiClient['markVipVehicleEntry']>[1]) => apiClient.markVipVehicleEntry(id, payload),
+    markVipVehicleExit: (id: number, payload?: Parameters<ApiClient['markVipVehicleExit']>[1]) => apiClient.markVipVehicleExit(id, payload),
+    blockVipVehicle: (id: number, reason?: string) => apiClient.blockVipVehicle(id, reason),
+    unblockVipVehicle: (id: number) => apiClient.unblockVipVehicle(id),
+};
+
+export const leadershipApi = {
+    getMyLeadershipDashboard: () => apiClient.getMyLeadershipDashboard(),
+};
+
 export const lostAndFoundApi = {
     createLostAndFoundItem: (itemData: Parameters<ApiClient['createLostAndFoundItem']>[0]) =>
         apiClient.createLostAndFoundItem(itemData),
@@ -2295,6 +2656,15 @@ export const performanceApi = {
 
   getComplianceSummary: () =>
     apiClient.request<{ success: boolean; data: ApiOrgComplianceSummary }>('/performance/compliance-summary'),
+};
+
+export const ruleEngineApi = {
+  createTrigger: (triggerData: Parameters<ApiClient['createTrigger']>[0]) => apiClient.createTrigger(triggerData),
+  listTriggers: () => apiClient.listTriggers(),
+  updateTrigger: (triggerId: number, triggerData: Parameters<ApiClient['updateTrigger']>[1]) =>
+    apiClient.updateTrigger(triggerId, triggerData),
+  deleteTrigger: (triggerId: number) => apiClient.deleteTrigger(triggerId),
+  getTriggerLogs: () => apiClient.getTriggerLogs(),
 };
 
 export const parkingApi = {
@@ -2703,6 +3073,33 @@ export const transportApi = {
     notes?: string;
   }) =>
     apiClient.request<{ success: boolean; message: string }>(`/transport/return/routes/${routeId}/data`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  // Conductor - routes they're rostered onto
+  getMyConductorRoutes: () =>
+    apiClient.request<{ success: boolean; data: ConductorRoute[] }>('/transport/conductor/my-routes'),
+
+  // Conductor - their own active vehicle assignments
+  getMyConductorAssignments: () =>
+    apiClient.request<{ success: boolean; data: ConductorVehicleAssignment[] }>('/transport/conductor/my-assignments'),
+
+  // Conductor - vehicles running a route they're rostered onto (same route-vehicles
+  // endpoint as getRouteVehicles above, typed with the nested vehicle/driver details
+  // the conductor screens need)
+  getConductorRouteVehicles: (routeId: number) =>
+    apiClient.request<{ success: boolean; data: ConductorVehicleAssignment[] }>(`/transport/routes/${routeId}/vehicles`),
+
+  // Conductor - self check-in to a vehicle ("I'm on this vehicle now")
+  checkInConductor: (assignmentId: number) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/vehicle-assignments/${assignmentId}/checkin`, {
+      method: 'POST',
+    }),
+
+  // Conductor - report movement status + headcount for their checked-in vehicle
+  submitConductorReport: (assignmentId: number, data: { status: string; headcount?: number; notes?: string }) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/vehicle-assignments/${assignmentId}/conductor-report`, {
       method: 'POST',
       body: JSON.stringify(data),
     }),

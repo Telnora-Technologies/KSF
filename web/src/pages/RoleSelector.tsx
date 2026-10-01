@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, ArrowRight, Crosshair } from 'lucide-react';
+import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, ArrowRight, Crosshair, Users, Siren, Zap, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import Button from '../components/ui/Button';
 
@@ -53,6 +53,58 @@ const RoleSelector: React.FC = () => {
       ],
     },
     {
+      id: 'crowd_control',
+      title: 'Crowd Control',
+      description: 'Manage crowd flow, capacity and public safety on the ground',
+      icon: Users,
+      color: 'bg-pink-600',
+      hoverColor: 'hover:bg-pink-700',
+      features: [
+        'Crowd Monitoring',
+        'Incident Reporting',
+        'Capacity Management',
+      ],
+    },
+    {
+      id: 'traffic_unit',
+      title: 'Traffic Unit',
+      description: 'Direct traffic flow and manage road incidents',
+      icon: Siren,
+      color: 'bg-yellow-600',
+      hoverColor: 'hover:bg-yellow-700',
+      features: [
+        'Traffic Monitoring',
+        'Incident Reporting',
+        'Route Management',
+      ],
+    },
+    {
+      id: 'quick_response',
+      title: 'Quick Response Force',
+      description: 'Respond rapidly to escalated and critical incidents',
+      icon: Zap,
+      color: 'bg-red-700',
+      hoverColor: 'hover:bg-red-800',
+      features: [
+        'Incident Response',
+        'Escalation Queue',
+        'Real-Time Dispatch',
+      ],
+    },
+    {
+      id: 'monitoring_evaluation',
+      title: 'M & E',
+      description: 'Oversight and evaluation without being part of the response chain',
+      icon: ClipboardCheck,
+      color: 'bg-cyan-600',
+      hoverColor: 'hover:bg-cyan-700',
+      features: [
+        'Blacklist Review',
+        'Audit & Compliance',
+        'Recurring Risk Patterns',
+      ],
+    },
+    {
       id: 'transport_lead',
       title: 'Transport Lead',
       description: 'Oversee fleet operations and transport programs',
@@ -89,6 +141,18 @@ const RoleSelector: React.FC = () => {
       features: [
         'Program Schedules',
         'Pickup & Drop-off Coordination',
+      ],
+    },
+    {
+      id: 'transport_conductor',
+      title: 'Conductor',
+      description: 'Manage passengers and vehicle operations on the ground',
+      icon: Truck,
+      color: 'bg-lime-600',
+      hoverColor: 'hover:bg-lime-700',
+      features: [
+        'Passenger Management',
+        'Vehicle Operations',
       ],
     },
     {

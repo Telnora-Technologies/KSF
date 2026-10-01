@@ -170,6 +170,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       navigate('/coordinator');
     } else if (role === 'gideon') {
       navigate('/gideon');
+    } else if (role === 'crowd_control') {
+      navigate('/crowd-control');
+    } else if (role === 'traffic_unit') {
+      navigate('/traffic-unit');
+    } else if (role === 'quick_response') {
+      navigate('/quick-response');
+    } else if (role === 'monitoring_evaluation') {
+      navigate('/m-and-e');
+    } else if (role === 'transport_conductor') {
+      navigate('/conductor');
     }
   }, [navigate]);
 

@@ -1,13 +1,15 @@
 import React from 'react';
-import { 
-  LayoutDashboard, 
-  Bus, 
-  Route, 
-  Users, 
+import {
+  LayoutDashboard,
+  Bus,
+  Route,
+  Users,
   Calendar,
   Bell,
   History,
   Truck,
+  UserX,
+  Settings,
   X
 } from 'lucide-react';
 
@@ -16,7 +18,7 @@ interface TransportSidebarProps {
   onClose: () => void;
   currentPage: string;
   onPageChange: (page: string) => void;
-  userRole?: 'transport_lead' | 'transport_dispatcher';
+  userRole?: 'transport_lead' | 'transport_dispatcher' | 'transport_conductor';
 }
 
 const menuItemsLead = [
@@ -37,14 +39,26 @@ const menuItemsDispatcher = [
   { id: 'operations', label: 'Operations Log', icon: History },
 ];
 
-const TransportSidebar: React.FC<TransportSidebarProps> = ({ 
-  isOpen, 
-  onClose, 
-  currentPage, 
+// Conductor is a minimal role on web - one dashboard screen (mirrors the
+// phone app's ConductorDashboardScreen), plus a read-only Blacklist lookup
+// and a Settings placeholder, same as every other role's sidebar.
+const menuItemsConductor = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'blacklist', label: 'Blacklist', icon: UserX },
+  { id: 'settings', label: 'Settings', icon: Settings },
+];
+
+const TransportSidebar: React.FC<TransportSidebarProps> = ({
+  isOpen,
+  onClose,
+  currentPage,
   onPageChange,
   userRole
 }) => {
-  const menuItems = userRole === 'transport_dispatcher' ? menuItemsDispatcher : menuItemsLead;
+  const menuItems =
+    userRole === 'transport_dispatcher' ? menuItemsDispatcher :
+    userRole === 'transport_conductor' ? menuItemsConductor :
+    menuItemsLead;
   return (
     <>
       {/* Mobile overlay */}

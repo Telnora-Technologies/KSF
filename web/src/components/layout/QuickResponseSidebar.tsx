@@ -1,0 +1,125 @@
+import React from 'react';
+import {
+  Home,
+  AlertTriangle,
+  CheckCircle,
+  Map as MapIcon,
+  UserX,
+  Settings,
+  LogOut,
+  User,
+  Zap
+} from 'lucide-react';
+import { cn } from '../../utils/cn';
+import Button from '../ui/Button';
+
+interface QuickResponseSidebarProps {
+  isOpen: boolean;
+  onClose: () => void;
+  currentPage: string;
+  onPageChange: (page: string) => void;
+}
+
+const QuickResponseSidebar: React.FC<QuickResponseSidebarProps> = ({
+  isOpen,
+  onClose,
+  currentPage,
+  onPageChange
+}) => {
+  const menuItems = [
+    { id: 'dashboard', title: 'Dashboard', icon: Home },
+    { id: 'assigned-incidents', title: 'Assigned Incidents', icon: AlertTriangle },
+    { id: 'closed-today', title: 'Closed Today', icon: CheckCircle },
+    { id: 'map', title: 'Tactical Map', icon: MapIcon },
+    { id: 'blacklist', title: 'Blacklist', icon: UserX },
+    { id: 'settings', title: 'Settings', icon: Settings },
+  ];
+
+  return (
+    <>
+      {/* Mobile backdrop */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          onClick={onClose}
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside className={cn(
+        "fixed left-0 top-0 z-50 h-full w-64 bg-gray-900 border-r border-gray-700 transform transition-transform duration-300 ease-in-out lg:relative lg:translate-x-0",
+        isOpen ? "translate-x-0" : "-translate-x-full"
+      )}>
+        <div className="flex flex-col h-full">
+          {/* Header */}
+          <div className="p-4 border-b border-gray-700">
+            <div className="flex items-center space-x-3">
+              <div className="w-8 h-8 bg-gray-700 rounded-lg flex items-center justify-center">
+                <Zap className="w-5 h-5 text-gray-900" />
+              </div>
+              <span className="text-lg font-semibold text-gray-300">Quick Response</span>
+            </div>
+          </div>
+
+          {/* Navigation */}
+          <div className="flex-1 overflow-y-auto p-4">
+            <div className="space-y-1">
+              {menuItems.map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => onPageChange(item.id)}
+                  className={cn(
+                    "w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors",
+                    currentPage === item.id
+                      ? "bg-gray-700 text-gray-300"
+                      : "text-gray-500 hover:text-gray-300 hover:bg-gray-800"
+                  )}
+                >
+                  <item.icon className="w-5 h-5" />
+                  <span className="text-sm font-medium">{item.title}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Footer */}
+          <div className="p-4 border-t border-gray-700">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <div className="w-8 h-8 bg-gray-600 rounded-full flex items-center justify-center">
+                  <User className="w-4 h-4 text-gray-300" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium text-gray-300">Quick Response</div>
+                  <div className="text-xs text-gray-500">QRF</div>
+                </div>
+              </div>
+              <div className="flex items-center space-x-1">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-gray-400 hover:text-white"
+                  onClick={() => window.location.href = '/role-selector'}
+                  title="Switch Role"
+                >
+                  <UserX className="w-4 h-4" />
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-gray-400 hover:text-white"
+                  onClick={() => window.location.href = '/login'}
+                  title="Logout"
+                >
+                  <LogOut className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+};
+
+export default QuickResponseSidebar;

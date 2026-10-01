@@ -10,6 +10,11 @@ import AccessControlLayout from './pages/access-control/AccessControlLayout';
 import TransportLayout from './pages/transport/TransportLayout';
 import CoordinatorDashboard from './pages/transport/CoordinatorDashboard';
 import GideonLayout from './pages/gideon/GideonLayout';
+import CrowdControlLayout from './pages/crowd-control/CrowdControlLayout';
+import TrafficUnitLayout from './pages/traffic-unit/TrafficUnitLayout';
+import QuickResponseLayout from './pages/quick-response/QuickResponseLayout';
+import MonitoringEvaluationLayout from './pages/monitoring-evaluation/MonitoringEvaluationLayout';
+import ConductorLayout from './pages/conductor/ConductorLayout';
 
 function App() {
   return (
@@ -76,6 +81,56 @@ function App() {
               element={
                 <ProtectedRoute requiredRole="gideon">
                   <GideonLayout />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Crowd Control Dashboard */}
+            <Route
+              path="/crowd-control"
+              element={
+                <ProtectedRoute requiredRole="crowd_control">
+                  <CrowdControlLayout />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Traffic Unit Dashboard */}
+            <Route
+              path="/traffic-unit"
+              element={
+                <ProtectedRoute requiredRole="traffic_unit">
+                  <TrafficUnitLayout />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Quick Response (QRF) Dashboard */}
+            <Route
+              path="/quick-response"
+              element={
+                <ProtectedRoute requiredRole="quick_response">
+                  <QuickResponseLayout />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Monitoring & Evaluation Dashboard */}
+            <Route
+              path="/m-and-e"
+              element={
+                <ProtectedRoute requiredRole="monitoring_evaluation">
+                  <MonitoringEvaluationLayout />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Transport Conductor Dashboard */}
+            <Route
+              path="/conductor"
+              element={
+                <ProtectedRoute requiredRole="transport_conductor">
+                  <ConductorLayout />
                 </ProtectedRoute>
               }
             />

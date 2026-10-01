@@ -28,7 +28,7 @@ export interface AuthContextType {
   needsRoleSelection: boolean;
 }
 
-export type UserRole = 'admin' | 'surveillance' | 'access_control' | 'transport_lead' | 'transport_dispatcher' | 'transport_coordinator' | 'gideon';
+export type UserRole = 'admin' | 'surveillance' | 'access_control' | 'transport_lead' | 'transport_dispatcher' | 'transport_coordinator' | 'gideon' | 'crowd_control' | 'traffic_unit' | 'quick_response' | 'monitoring_evaluation' | 'transport_conductor';
 
 export interface Alert {
   id: string;
@@ -116,10 +116,42 @@ export interface TransportFleetVehicle {
   capacity: number;
   driver_id?: number;
   driver_name?: string;
+  driver_phone?: string;
   notes?: string;
   is_active: boolean;
   created_at: string;
   updated_at: string;
+}
+
+// Conductor-facing vehicle assignment - same backend row as
+// TransportVehicleAssignment below, but the conductor screens need the
+// nested route/vehicle/driver details that flat view omits (who's driving,
+// which route this belongs to, who's currently checked in).
+export interface ConductorVehicleAssignment {
+  id: number;
+  route_id: number;
+  route?: TransportRoute;
+  vehicle_id: number;
+  vehicle?: TransportFleetVehicle;
+  is_return_trip: boolean;
+  status: VehicleAssignmentStatus;
+  notes?: string;
+  conductor_id?: number;
+  checked_in_at?: string;
+  headcount?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+// A route the logged-in conductor is rostered onto (see RouteConductor on
+// the backend) - distinct from the single-coordinator-per-route model.
+export interface ConductorRoute {
+  id: number;
+  route_id: number;
+  route?: TransportRoute;
+  conductor_id: number;
+  is_active: boolean;
+  assigned_at: string;
 }
 
 export interface TransportVehicleAssignment {
