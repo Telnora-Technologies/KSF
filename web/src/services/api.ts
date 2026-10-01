@@ -1529,7 +1529,70 @@ class ApiClient {
   async getAllRegions(): Promise<{ success: boolean; data: ApiRegion[] }> {
       return this.request('/workforce/location');
   }
-  
+
+  // --- Workforce/Department/Region/Organization search, edit, delete ---
+  // (mirrors frontend/src/features/admin/screens/ManageStructureScreen.tsx -
+  // the web dashboard previously had no way to search, page, edit, or
+  // delete any of these at all, just a single unpaginated create-only list.)
+  async searchWorkforce(params: { page?: number; limit?: number; search?: string } = {}): Promise<{ success: boolean; data: { workforce: ApiWorkforce[]; total: number } }> {
+    const q = new URLSearchParams();
+    if (params.page) q.set('page', String(params.page));
+    if (params.limit) q.set('limit', String(params.limit));
+    if (params.search) q.set('search', params.search);
+    const qs = q.toString();
+    return this.request(`/workforce/search${qs ? `?${qs}` : ''}`);
+  }
+
+  async updateWorkforce(id: number, data: { name?: string; age?: number; phone_number?: string; department_id?: number; location_id?: number }): Promise<{ success: boolean; data: ApiWorkforce }> {
+    return this.request(`/workforce/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  }
+
+  async deleteWorkforce(id: number): Promise<{ success: boolean }> {
+    return this.request(`/workforce/${id}`, { method: 'DELETE' });
+  }
+
+  async searchDepartments(params: { page?: number; limit?: number; search?: string } = {}): Promise<{ success: boolean; data: { departments: ApiDepartment[]; total: number } }> {
+    const q = new URLSearchParams();
+    if (params.page) q.set('page', String(params.page));
+    if (params.limit) q.set('limit', String(params.limit));
+    if (params.search) q.set('search', params.search);
+    const qs = q.toString();
+    return this.request(`/workforce/department/search${qs ? `?${qs}` : ''}`);
+  }
+
+  async updateDepartment(id: number, data: { name?: string; expression?: string }): Promise<{ success: boolean; data: ApiDepartment }> {
+    return this.request(`/workforce/department/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  }
+
+  async deleteDepartment(id: number): Promise<{ success: boolean }> {
+    return this.request(`/workforce/department/${id}`, { method: 'DELETE' });
+  }
+
+  async updateRegion(id: number, data: { name?: string; expression?: string }): Promise<{ success: boolean; data: ApiRegion }> {
+    return this.request(`/workforce/location/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  }
+
+  async deleteRegion(id: number): Promise<{ success: boolean }> {
+    return this.request(`/workforce/location/${id}`, { method: 'DELETE' });
+  }
+
+  async searchOrganizations(params: { page?: number; limit?: number; search?: string } = {}): Promise<{ success: boolean; data: { organizations: ApiOrganization[]; total: number } }> {
+    const q = new URLSearchParams();
+    if (params.page) q.set('page', String(params.page));
+    if (params.limit) q.set('limit', String(params.limit));
+    if (params.search) q.set('search', params.search);
+    const qs = q.toString();
+    return this.request(`/workforce/organization/search${qs ? `?${qs}` : ''}`);
+  }
+
+  async updateOrganization(id: number, data: { name?: string; code?: string }): Promise<{ success: boolean; data: ApiOrganization }> {
+    return this.request(`/workforce/organization/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+  }
+
+  async deleteOrganization(id: number): Promise<{ success: boolean }> {
+    return this.request(`/workforce/organization/${id}`, { method: 'DELETE' });
+  }
+
   // --- Incidents ---
   async reportIncident(incidentData: {
       title?: string;
@@ -1995,6 +2058,17 @@ export const workforceApi = {
   getIdSlots: (organizationId: number) => apiClient.getIdSlots(organizationId),
   getIdSlotHistory: (slotId: number) => apiClient.getIdSlotHistory(slotId),
   revokeWorkforceId: (id: number, reason: string) => apiClient.revokeWorkforceId(id, reason),
+  searchWorkforce: (params?: Parameters<ApiClient['searchWorkforce']>[0]) => apiClient.searchWorkforce(params),
+  updateWorkforce: (id: number, data: Parameters<ApiClient['updateWorkforce']>[1]) => apiClient.updateWorkforce(id, data),
+  deleteWorkforce: (id: number) => apiClient.deleteWorkforce(id),
+  searchDepartments: (params?: Parameters<ApiClient['searchDepartments']>[0]) => apiClient.searchDepartments(params),
+  updateDepartment: (id: number, data: Parameters<ApiClient['updateDepartment']>[1]) => apiClient.updateDepartment(id, data),
+  deleteDepartment: (id: number) => apiClient.deleteDepartment(id),
+  updateRegion: (id: number, data: Parameters<ApiClient['updateRegion']>[1]) => apiClient.updateRegion(id, data),
+  deleteRegion: (id: number) => apiClient.deleteRegion(id),
+  searchOrganizations: (params?: Parameters<ApiClient['searchOrganizations']>[0]) => apiClient.searchOrganizations(params),
+  updateOrganization: (id: number, data: Parameters<ApiClient['updateOrganization']>[1]) => apiClient.updateOrganization(id, data),
+  deleteOrganization: (id: number) => apiClient.deleteOrganization(id),
 };
 
 export const incidentApi = {
