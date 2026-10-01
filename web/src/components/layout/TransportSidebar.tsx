@@ -29,7 +29,6 @@ const menuItemsLead = [
   { id: 'fleet', label: 'Fleet', icon: Truck },
   { id: 'assignments', label: 'Route Operations', icon: Bus },
   { id: 'alerts', label: 'Alerts', icon: Bell },
-  { id: 'shifts', label: 'Shifts & Roster', icon: Users },
   { id: 'myteam', label: 'My Team', icon: Users },
   { id: 'operations', label: 'Operations Log', icon: History },
   { id: 'chat', label: 'Team Chat', icon: MessageCircle },

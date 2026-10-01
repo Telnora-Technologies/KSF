@@ -7,7 +7,15 @@ interface AssignmentWithRouteName extends TransportVehicleAssignment {
   route_name: string;
 }
 
-const VehicleAssignments: React.FC = () => {
+interface VehicleAssignmentsProps {
+  // POST /transport/assignments (createVehicleAssignment) is gated
+  // AuthMiddlewareTransportLead only - a Dispatcher hitting it gets a 403,
+  // so the create button/modal only renders for a Lead. Dispatcher's real
+  // equivalent action is fulfilling a VehicleRequest from the dashboard.
+  isLead?: boolean;
+}
+
+const VehicleAssignments: React.FC<VehicleAssignmentsProps> = ({ isLead = true }) => {
   const [assignments, setAssignments] = useState<AssignmentWithRouteName[]>([]);
   const [routes, setRoutes] = useState<TransportRoute[]>([]);
   const [vehicles, setVehicles] = useState<TransportFleetVehicle[]>([]);
@@ -101,13 +109,15 @@ const VehicleAssignments: React.FC = () => {
           <h1 className="text-2xl font-bold text-gray-800">Vehicle Assignments</h1>
           <p className="text-gray-600">Assign vehicles to routes and track status</p>
         </div>
-        <button
-          onClick={() => setShowModal(true)}
-          className="flex items-center space-x-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          <span>New Assignment</span>
-        </button>
+        {isLead && (
+          <button
+            onClick={() => setShowModal(true)}
+            className="flex items-center space-x-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Assignment</span>
+          </button>
+        )}
       </div>
 
       {/* Assignments Table */}
@@ -181,7 +191,7 @@ const VehicleAssignments: React.FC = () => {
       )}
 
       {/* Modal */}
-      {showModal && (
+      {isLead && showModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto">
             <h2 className="text-xl font-bold text-gray-800 mb-6">New Vehicle Assignment</h2>

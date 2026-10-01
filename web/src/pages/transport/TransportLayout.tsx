@@ -8,7 +8,6 @@ import RoutesManagement from './RoutesManagement';
 import FleetManagement from './FleetManagement';
 import VehicleAssignments from './VehicleAssignments';
 import AlertsManagement from './AlertsManagement';
-import ShiftsManagement from './ShiftsManagement';
 import OperationsLog from './OperationsLog';
 import TransportMyTeam from './TransportMyTeam';
 import TeamChat from '../shared/TeamChat';
@@ -47,11 +46,9 @@ const TransportLayout: React.FC = () => {
       case 'fleet':
         return <FleetManagement />;
       case 'assignments':
-        return <VehicleAssignments />;
+        return <VehicleAssignments isLead={user?.selectedRole !== 'transport_dispatcher'} />;
       case 'alerts':
         return <AlertsManagement />;
-      case 'shifts':
-        return <ShiftsManagement />;
       case 'myteam':
         return <TransportMyTeam />;
       case 'operations':

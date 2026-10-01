@@ -13,8 +13,7 @@ import {
   TransportProgram, 
   TransportRoute, 
   TransportFleetVehicle, 
-  TransportAlert, 
-  TransportShift, 
+  TransportAlert,
   TransportVehicleAssignment,
   TransportOperationsLog,
   TransportDashboardOverview,
@@ -3486,38 +3485,6 @@ export const transportApi = {
 
   escalateTransportAlert: (id: number) =>
     apiClient.request<{ success: boolean; message: string }>(`/transport/alerts/${id}/escalate`, {
-      method: 'POST',
-    }),
-
-  // Shifts
-  getAllTransportShifts: () =>
-    apiClient.request<{ success: boolean; data: TransportShift[] }>('/transport/shifts'),
-  
-  getMyTransportShifts: () =>
-    apiClient.request<{ success: boolean; data: TransportShift[] }>('/transport/shifts/my'),
-  
-  getTransportShiftById: (id: number) =>
-    apiClient.request<{ success: boolean; data: TransportShift }>(`/transport/shifts/${id}`),
-  
-  createTransportShift: (data: Partial<TransportShift>) =>
-    apiClient.request<{ success: boolean; data: TransportShift }>('/transport/shifts', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-  
-  updateTransportShift: (id: number, data: Partial<TransportShift>) =>
-    apiClient.request<{ success: boolean; data: TransportShift }>(`/transport/shifts/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    }),
-  
-  deleteTransportShift: (id: number) =>
-    apiClient.request<{ success: boolean; message: string }>(`/transport/shifts/${id}`, {
-      method: 'DELETE',
-    }),
-  
-  checkinTransportShift: (id: number, action: 'check_in' | 'check_out') =>
-    apiClient.request<{ success: boolean; data: TransportShift }>(`/transport/shifts/${id}/${action}`, {
       method: 'POST',
     }),
 
