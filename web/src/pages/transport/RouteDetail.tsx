@@ -513,6 +513,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
           <div className="flex items-center space-x-2">
             <input
               type="number"
+              inputMode="numeric"
               min={1}
               value={requestCount}
               onChange={(e) => setRequestCount(parseInt(e.target.value, 10) || 1)}

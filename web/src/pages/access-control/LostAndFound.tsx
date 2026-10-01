@@ -464,7 +464,7 @@ const LostAndFound: React.FC = () => {
             {claimError && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md">{claimError}</div>}
             <form onSubmit={handleClaimSubmit} className="space-y-4">
               <Input label="Claimer's Name" value={claimForm.name} onChange={(e) => setClaimForm({ ...claimForm, name: e.target.value })} required />
-              <Input label="Claimer's Phone" value={claimForm.phone} onChange={(e) => setClaimForm({ ...claimForm, phone: e.target.value })} required />
+              <Input type="tel" inputMode="tel" label="Claimer's Phone" value={claimForm.phone} onChange={(e) => setClaimForm({ ...claimForm, phone: e.target.value })} required />
               <div className="flex justify-end space-x-3 pt-2">
                 <Button type="button" variant="outline" onClick={() => setClaimingItemId(null)} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
                 <Button type="submit" className="bg-green-600 hover:bg-green-700 text-white" disabled={isClaiming}>

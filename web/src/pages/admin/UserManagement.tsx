@@ -842,7 +842,7 @@ const UserManagement: React.FC = () => {
                             <Input className='bg-gray-50 text-gray-900' label="Confirm Password" id="confirmPassword" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required />
                          </div>
                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <Input className='bg-gray-50 text-gray-900' label="Contact (Optional)" id="contact" value={contact} onChange={e => setContact(e.target.value)} />
+                            <Input type="tel" inputMode="tel" className='bg-gray-50 text-gray-900' label="Contact (Optional)" id="contact" value={contact} onChange={e => setContact(e.target.value)} />
                             <Input className='bg-gray-50 text-gray-900' label="Email (Optional)" id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} />
                          </div>
                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

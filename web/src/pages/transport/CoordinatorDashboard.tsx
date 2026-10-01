@@ -199,6 +199,7 @@ const CoordinatorDashboard: React.FC = () => {
               </label>
               <input
                 type="number"
+                inputMode="numeric"
                 min="0"
                 value={confirmedCount}
                 onChange={(e) => setConfirmedCount(parseInt(e.target.value) || 0)}
@@ -273,6 +274,7 @@ const CoordinatorDashboard: React.FC = () => {
                 </label>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min="0"
                   value={returnExpectedCount}
                   onChange={(e) => setReturnExpectedCount(parseInt(e.target.value) || 0)}
@@ -285,6 +287,7 @@ const CoordinatorDashboard: React.FC = () => {
                 </label>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min="0"
                   value={extraRidersCount}
                   onChange={(e) => setExtraRidersCount(parseInt(e.target.value) || 0)}

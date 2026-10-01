@@ -119,6 +119,8 @@ const TagIncident: React.FC = () => {
             placeholder="Officer name"
           />
           <Input
+            type="tel"
+            inputMode="tel"
             label="Contact (optional)"
             value={officerContact}
             onChange={(e) => setOfficerContact(e.target.value)}

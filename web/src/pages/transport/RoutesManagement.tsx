@@ -320,6 +320,7 @@ const RoutesManagement: React.FC = () => {
                   <input
                     type="number"
                     step="any"
+                    inputMode="decimal"
                     value={formData.meeting_point_lat}
                     onChange={(e) => setFormData({ ...formData, meeting_point_lat: parseFloat(e.target.value) })}
                     className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
@@ -330,6 +331,7 @@ const RoutesManagement: React.FC = () => {
                   <input
                     type="number"
                     step="any"
+                    inputMode="decimal"
                     value={formData.meeting_point_lng}
                     onChange={(e) => setFormData({ ...formData, meeting_point_lng: parseFloat(e.target.value) })}
                     className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
@@ -352,6 +354,7 @@ const RoutesManagement: React.FC = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-1">Expected Attendance</label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     required
                     min="0"
                     value={formData.expected_attendance}

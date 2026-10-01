@@ -911,8 +911,8 @@ const LiveOperations: React.FC = () => {
                 </div>
                 <Input label="Address" value={zoneForm.address} onChange={(e) => setZoneForm(prev => ({ ...prev, address: e.target.value }))} />
                 <div className="grid grid-cols-2 gap-3">
-                  <Input label="Latitude" type="number" step="any" value={zoneForm.latitude} onChange={(e) => setZoneForm(prev => ({ ...prev, latitude: e.target.value }))} />
-                  <Input label="Longitude" type="number" step="any" value={zoneForm.longitude} onChange={(e) => setZoneForm(prev => ({ ...prev, longitude: e.target.value }))} />
+                  <Input label="Latitude" type="number" step="any" inputMode="decimal" value={zoneForm.latitude} onChange={(e) => setZoneForm(prev => ({ ...prev, latitude: e.target.value }))} />
+                  <Input label="Longitude" type="number" step="any" inputMode="decimal" value={zoneForm.longitude} onChange={(e) => setZoneForm(prev => ({ ...prev, longitude: e.target.value }))} />
                 </div>
                 <label className="flex items-center gap-2 text-sm text-gray-700">
                   <input type="checkbox" checked={zoneForm.is_restricted} onChange={(e) => setZoneForm(prev => ({ ...prev, is_restricted: e.target.checked }))} />

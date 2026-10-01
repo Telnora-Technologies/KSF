@@ -745,9 +745,9 @@ const ParkingManagement: React.FC = () => {
                 <div className="grid grid-cols-2 gap-4">
                   <Input label="Zone Name" value={newZoneData.name} onChange={e => setNewZoneData(prev => ({...prev, name: e.target.value}))} required />
                   <Input label="Address" value={newZoneData.address} onChange={e => setNewZoneData(prev => ({...prev, address: e.target.value}))} required />
-                  <Input label="Capacity" type="number" value={newZoneData.capacity} onChange={e => setNewZoneData(prev => ({...prev, capacity: Number(e.target.value)}))} required />
-                  <Input label="Latitude" type="number" value={newZoneData.latitude} onChange={e => setNewZoneData(prev => ({...prev, latitude: Number(e.target.value)}))} />
-                  <Input label="Longitude" type="number" value={newZoneData.longitude} onChange={e => setNewZoneData(prev => ({...prev, longitude: Number(e.target.value)}))} />
+                  <Input label="Capacity" type="number" inputMode="numeric" value={newZoneData.capacity} onChange={e => setNewZoneData(prev => ({...prev, capacity: Number(e.target.value)}))} required />
+                  <Input label="Latitude" type="number" inputMode="decimal" value={newZoneData.latitude} onChange={e => setNewZoneData(prev => ({...prev, latitude: Number(e.target.value)}))} />
+                  <Input label="Longitude" type="number" inputMode="decimal" value={newZoneData.longitude} onChange={e => setNewZoneData(prev => ({...prev, longitude: Number(e.target.value)}))} />
                 </div>
                 <Button type="submit" disabled={isSubmitting} className="w-full bg-gray-900 text-white">Create Zone</Button>
               </form>
@@ -756,7 +756,7 @@ const ParkingManagement: React.FC = () => {
             {/* Update Capacity Form */}
             {modalType === 'updateCapacity' && (
               <form onSubmit={handleUpdateCapacity} className="space-y-4">
-                <Input label="New Capacity" type="number" value={newZoneData.capacity} onChange={e => setNewZoneData(prev => ({...prev, capacity: Number(e.target.value)}))} required />
+                <Input label="New Capacity" type="number" inputMode="numeric" value={newZoneData.capacity} onChange={e => setNewZoneData(prev => ({...prev, capacity: Number(e.target.value)}))} required />
                 <Button type="submit" disabled={isSubmitting} className="w-full bg-gray-900 text-white">Update</Button>
               </form>
             )}

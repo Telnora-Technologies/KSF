@@ -206,7 +206,7 @@ const Settings: React.FC = () => {
           {profileSaveError && <div className="p-3 text-red-700 bg-red-100 border border-red-300 rounded-md text-sm">{profileSaveError}</div>}
           {profileSaveSuccess && <div className="p-3 text-emerald-800 bg-emerald-50 border border-emerald-300 rounded-md text-sm">{profileSaveSuccess}</div>}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input label="Contact" id="contact" value={contact} onChange={e => setContact(e.target.value)} placeholder="Phone number" />
+            <Input type="tel" inputMode="tel" label="Contact" id="contact" value={contact} onChange={e => setContact(e.target.value)} placeholder="Phone number" />
             <Input label="Email" id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" />
           </div>
           <Input label="Photo URL" id="photo" value={photo} onChange={e => setPhoto(e.target.value)} placeholder="https://..." />

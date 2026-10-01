@@ -327,7 +327,7 @@ const BadgeManagement: React.FC = () => {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Input label="Contact Number" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.contact_number} onChange={e => setBadgeFormData({...badgeFormData, contact_number: e.target.value})} required />
+                    <Input type="tel" inputMode="tel" label="Contact Number" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.contact_number} onChange={e => setBadgeFormData({...badgeFormData, contact_number: e.target.value})} required />
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Access Type</label>
                       <select
@@ -399,26 +399,26 @@ const BadgeManagement: React.FC = () => {
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <Input label="Number of Children" className='bg-white text-gray-900 border-gray-300' type="number" value={badgeFormData.number_of_children} onChange={e => setBadgeFormData({...badgeFormData, number_of_children: e.target.value})} />
+                        <Input label="Number of Children" className='bg-white text-gray-900 border-gray-300' type="number" inputMode="numeric" value={badgeFormData.number_of_children} onChange={e => setBadgeFormData({...badgeFormData, number_of_children: e.target.value})} />
                         <Input label="Membership Status" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.membership_status} onChange={e => setBadgeFormData({...badgeFormData, membership_status: e.target.value})} />
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <Input label="Year Joined" className='bg-white text-gray-900 border-gray-300' type="number" value={badgeFormData.year_joined} onChange={e => setBadgeFormData({...badgeFormData, year_joined: e.target.value})} />
+                        <Input label="Year Joined" className='bg-white text-gray-900 border-gray-300' type="number" inputMode="numeric" value={badgeFormData.year_joined} onChange={e => setBadgeFormData({...badgeFormData, year_joined: e.target.value})} />
                         <Input label="Department / Unit" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.department_affiliation} onChange={e => setBadgeFormData({...badgeFormData, department_affiliation: e.target.value})} />
                         <Input label="Hospitality Needs" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.hospitality_needs} onChange={e => setBadgeFormData({...badgeFormData, hospitality_needs: e.target.value})} placeholder="Water, Tea, Light Snack" />
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <Input label="Personal Assistant Name" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.personal_assistant_name} onChange={e => setBadgeFormData({...badgeFormData, personal_assistant_name: e.target.value})} />
-                        <Input label="Personal Assistant Number" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.personal_assistant_number} onChange={e => setBadgeFormData({...badgeFormData, personal_assistant_number: e.target.value})} />
+                        <Input type="tel" inputMode="tel" label="Personal Assistant Number" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.personal_assistant_number} onChange={e => setBadgeFormData({...badgeFormData, personal_assistant_number: e.target.value})} />
                         <Input label="Personal Assistant Address" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.personal_assistant_address} onChange={e => setBadgeFormData({...badgeFormData, personal_assistant_address: e.target.value})} />
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <Input label="Emergency Contact Name" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.emergency_contact_name} onChange={e => setBadgeFormData({...badgeFormData, emergency_contact_name: e.target.value})} />
                         <Input label="Relationship" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.emergency_contact_relationship} onChange={e => setBadgeFormData({...badgeFormData, emergency_contact_relationship: e.target.value})} />
-                        <Input label="Emergency Contact Number" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.emergency_contact_number} onChange={e => setBadgeFormData({...badgeFormData, emergency_contact_number: e.target.value})} />
+                        <Input type="tel" inputMode="tel" label="Emergency Contact Number" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.emergency_contact_number} onChange={e => setBadgeFormData({...badgeFormData, emergency_contact_number: e.target.value})} />
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -447,7 +447,7 @@ const BadgeManagement: React.FC = () => {
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <Input label="Number of Cars in Motorcade" className='bg-white text-gray-900 border-gray-300' type="number" value={badgeFormData.number_of_cars_in_motorcade} onChange={e => setBadgeFormData({...badgeFormData, number_of_cars_in_motorcade: e.target.value})} />
+                        <Input label="Number of Cars in Motorcade" className='bg-white text-gray-900 border-gray-300' type="number" inputMode="numeric" value={badgeFormData.number_of_cars_in_motorcade} onChange={e => setBadgeFormData({...badgeFormData, number_of_cars_in_motorcade: e.target.value})} />
                         <Input label="Plate Number of Priority Car" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.plate_number_priority_car} onChange={e => setBadgeFormData({...badgeFormData, plate_number_priority_car: e.target.value})} />
                       </div>
                     </div>

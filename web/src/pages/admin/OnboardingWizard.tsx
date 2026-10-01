@@ -231,7 +231,7 @@ const OnboardingWizard: React.FC = () => {
                 <p className="text-xs font-bold text-gray-500 uppercase">First person on the workforce</p>
                 <input type="text" value={personName} onChange={(e) => setPersonName(e.target.value)} placeholder="Full name" className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm" />
                 <input type="text" value={personAge} onChange={(e) => setPersonAge(e.target.value)} placeholder="Age" maxLength={3} className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm" />
-                <input type="text" value={personPhone} onChange={(e) => setPersonPhone(e.target.value)} placeholder="Phone number" className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm" />
+                <input type="tel" inputMode="tel" value={personPhone} onChange={(e) => setPersonPhone(e.target.value)} placeholder="Phone number" className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm" />
               </div>
             ) : (
               <div className="flex flex-col items-center text-center py-4 gap-2">

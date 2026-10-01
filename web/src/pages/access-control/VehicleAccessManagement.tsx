@@ -357,7 +357,7 @@ const VehicleAccessManagement: React.FC = () => {
                   <Input label="Title" value={formData.owner_title} onChange={e => setFormData({ ...formData, owner_title: e.target.value })} placeholder="e.g. Pastor, Bishop" />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                  <Input label="Phone" value={formData.owner_phone} onChange={e => setFormData({ ...formData, owner_phone: e.target.value })} />
+                  <Input type="tel" inputMode="tel" label="Phone" value={formData.owner_phone} onChange={e => setFormData({ ...formData, owner_phone: e.target.value })} />
                   <Input label="Email" type="email" value={formData.owner_email} onChange={e => setFormData({ ...formData, owner_email: e.target.value })} />
                 </div>
                 <Input label="Affiliation" value={formData.owner_affiliation} onChange={e => setFormData({ ...formData, owner_affiliation: e.target.value })} placeholder="Department or Ministry" />
@@ -367,7 +367,7 @@ const VehicleAccessManagement: React.FC = () => {
                 <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Driver (Optional)</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input label="Driver Name" value={formData.driver_name} onChange={e => setFormData({ ...formData, driver_name: e.target.value })} />
-                  <Input label="Driver Phone" value={formData.driver_phone} onChange={e => setFormData({ ...formData, driver_phone: e.target.value })} />
+                  <Input type="tel" inputMode="tel" label="Driver Phone" value={formData.driver_phone} onChange={e => setFormData({ ...formData, driver_phone: e.target.value })} />
                 </div>
               </div>
 

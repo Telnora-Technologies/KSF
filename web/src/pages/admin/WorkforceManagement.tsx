@@ -587,8 +587,8 @@ const WorkforceManagement: React.FC = () => {
             {error && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md">{error}</div>}
             <form onSubmit={handleCreateOrEditWorkforce} className="space-y-4">
               <Input label="Full name" name="name" value={workforceFormData.name} onChange={(e) => setWorkforceFormData({ ...workforceFormData, name: e.target.value })} required />
-              <Input label="Age" name="age" type="number" value={workforceFormData.age} onChange={(e) => setWorkforceFormData({ ...workforceFormData, age: e.target.value })} required />
-              <Input label="Phone number" name="phone_number" value={workforceFormData.phone_number} onChange={(e) => setWorkforceFormData({ ...workforceFormData, phone_number: e.target.value })} required />
+              <Input label="Age" name="age" type="number" inputMode="numeric" value={workforceFormData.age} onChange={(e) => setWorkforceFormData({ ...workforceFormData, age: e.target.value })} required />
+              <Input type="tel" inputMode="tel" label="Phone number" name="phone_number" value={workforceFormData.phone_number} onChange={(e) => setWorkforceFormData({ ...workforceFormData, phone_number: e.target.value })} required />
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Organization</label>
                 <select

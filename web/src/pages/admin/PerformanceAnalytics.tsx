@@ -402,7 +402,7 @@ const BlacklistManagement: React.FC = () => {
         <div className="space-y-2 p-3 bg-gray-50 rounded-md border border-gray-200">
           <Input label="Name" value={newOutsider.name} onChange={(e) => setNewOutsider({ ...newOutsider, name: e.target.value })} required />
           <Input label="Identification" value={newOutsider.identity} onChange={(e) => setNewOutsider({ ...newOutsider, identity: e.target.value })} required />
-          <Input label="Contact" value={newOutsider.contact} onChange={(e) => setNewOutsider({ ...newOutsider, contact: e.target.value })} required />
+          <Input type="tel" inputMode="tel" label="Contact" value={newOutsider.contact} onChange={(e) => setNewOutsider({ ...newOutsider, contact: e.target.value })} required />
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Tag</label>
             <select value={newOutsider.tag} onChange={(e) => setNewOutsider({ ...newOutsider, tag: e.target.value as 'regular' | 'VIP' })} className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm">
@@ -426,7 +426,7 @@ const BlacklistManagement: React.FC = () => {
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
           <Input label="Identification" value={form.identification} onChange={(e) => setForm({ ...form, identification: e.target.value })} />
-          <Input label="Contact" value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} />
+          <Input type="tel" inputMode="tel" label="Contact" value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} />
 
           {renderLinkPicker()}
 

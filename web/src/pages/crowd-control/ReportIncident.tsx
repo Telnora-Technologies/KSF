@@ -170,7 +170,7 @@ const ReportIncident: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input label="Reporting Officer Name" placeholder="Officer name" value={officerName} onChange={(e) => setOfficerName(e.target.value)} />
-          <Input label="Contact Number (Optional)" placeholder="Phone number" value={officerContact} onChange={(e) => setOfficerContact(e.target.value)} />
+          <Input type="tel" inputMode="tel" label="Contact Number (Optional)" placeholder="Phone number" value={officerContact} onChange={(e) => setOfficerContact(e.target.value)} />
         </div>
 
         <div>
