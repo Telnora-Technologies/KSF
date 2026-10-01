@@ -14,7 +14,6 @@ import LiveOperations from './LiveOperations';
 import OperationReports from './OperationReports';
 import Schedules from './Schedules';
 import GPSTracking from './GPSTracking';
-import UnitManagement from './UnitManagement'; // <-- 1. IMPORT THE NEW PAGE
 import WorkforceManagement from './WorkforceManagement';
 import DailySummary from './DailySummary';
 import VerifyPersonnel from './VerifyPersonnel';
@@ -25,7 +24,6 @@ import OnboardingWizard from './OnboardingWizard';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
-import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import ChangePasswordModal from '../../components/modals/ChangePasswordModal';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
@@ -73,9 +71,6 @@ const AdminLayout: React.FC = () => {
         return <Schedules />;
       case 'gps-tracking':
         return <GPSTracking />;
-      // --- UPDATED CASE ---
-      case 'unit-management':
-        return <UnitManagement />; // <-- 2. THIS NOW RENDERS YOUR IMPORTED FILE
       case 'workforce-management':
         return <WorkforceManagement />;
       case 'daily-summary':
@@ -165,7 +160,6 @@ const AdminLayout: React.FC = () => {
         
         <main className="flex-1 bg-gray-50 overflow-y-auto">
           {renderCurrentPage()}
-          <AIChatWidget />
         </main>
       </div>
 

@@ -4,12 +4,11 @@ import {
   Plus,
   Search,
   X,
-  User,
   Trash2,
   Loader2,
-  Save,
   CheckCircle,
   AlertCircle,
+  BarChart3,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import {
@@ -89,7 +88,7 @@ const BlacklistManagement: React.FC = () => {
       if (blacklistRes.success && Array.isArray(blacklistRes.data)) {
         setBlacklist(blacklistRes.data);
       } else {
-        throw new Error(blacklistRes.message || 'Failed to fetch blacklist');
+        throw new Error('Failed to fetch blacklist');
       }
 
       // Combine workforce and other users for dropdowns
@@ -186,7 +185,7 @@ const BlacklistManagement: React.FC = () => {
         setBlacklistThreatLevel('Low');
         fetchData(); // Refresh the list
       } else {
-        throw new Error(response.message || 'Failed to add user to blacklist');
+        throw new Error('Failed to add user to blacklist');
       }
     } catch (err: any) {
       setError(err.message);
@@ -221,7 +220,7 @@ const BlacklistManagement: React.FC = () => {
           isBlacklisted: response.data.blacklisted,
         });
       } else {
-        throw new Error(response.message || 'Failed to check status');
+        throw new Error('Failed to check status');
       }
     } catch (err: any) {
       setCheckResult({ message: `Error: ${err.message}`, isBlacklisted: false });
@@ -232,16 +231,6 @@ const BlacklistManagement: React.FC = () => {
   
   // --- Helper for rendering user info ---
   const getBlacklistedUserDetails = (entry: ApiBlacklistEntry) => {
-    if (entry.user) {
-      // It's a workforce user
-      return {
-        name: `${entry.user.firstname} ${entry.user.lastname}`,
-        contact: entry.user.contact,
-        photo: entry.user.photo,
-        tag: "Workforce",
-        identity: entry.user.roles?.[0]?.role?.name || "User",
-      };
-    }
     if (entry.other_user) {
       // It's a special/other user
       return {

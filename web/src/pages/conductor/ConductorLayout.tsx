@@ -7,7 +7,6 @@ import ConductorBlacklist from './ConductorBlacklist';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
-import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
@@ -116,7 +115,6 @@ const ConductorLayout: React.FC = () => {
       </div>
 
       {/* AI Chat Widget */}
-      <AIChatWidget />
     </div>
   );
 };

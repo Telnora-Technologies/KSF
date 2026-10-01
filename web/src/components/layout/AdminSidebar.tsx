@@ -13,7 +13,6 @@ import {
   Search,
   Bell,
   Calendar,
-  Package,    // Added
   Briefcase,   // Added
   BarChart3,
   FileBarChart,
@@ -59,8 +58,6 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'reports', title: 'BlackList Management', icon: FileText },
     { id: 'user-management', title: 'User Management', icon: Users },
     { id: 'role-assignment', title: 'Role Assignment', icon: UserCog },
-    // --- NEW ITEMS ADDED ---
-    { id: 'unit-management', title: 'Unit Management', icon: Package },
     { id: 'workforce-management', title: 'Workforce Management', icon: Briefcase },
     { id: 'chat', title: 'Team Chat', icon: MessageCircle },
     { id: 'notifications', title: 'Notifications', icon: Bell },

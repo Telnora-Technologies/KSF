@@ -15,7 +15,6 @@ import TransportReports from './TransportReports';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
-import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
@@ -129,7 +128,6 @@ const MonitoringEvaluationLayout: React.FC = () => {
 
         <main className="flex-1 bg-white overflow-y-auto">
           {renderCurrentPage()}
-          <AIChatWidget />
         </main>
       </div>
     </div>

@@ -12,7 +12,6 @@ import ReportIncidentModal from '../components/modals/ReportIncidentModal';
 import AllResourcesModal from '../components/modals/AllResourcesModal';
 import AllIncidentsModal from '../components/modals/AllIncidentsModal';
 import BroadcastModal from '../components/modals/BroadcastModal';
-import AIChatWidget from '../components/AIChatWidget';
 import NotificationBell from '../components/notifications/NotificationBell';
 import UnitSwitcher from '../components/units/UnitSwitcher';
 import RoleSwitcher from '../components/layout/RoleSwitcher';
@@ -542,7 +541,6 @@ const Dashboard: React.FC = () => {
       )}
 
       {/* Optional: The Floating AI Widget can still exist for quick access */}
-      <AIChatWidget />
 
     </div>
   );

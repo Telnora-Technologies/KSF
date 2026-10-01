@@ -9,8 +9,7 @@ import {
   TrendingUp,
   TrendingDown,
   FileBarChart,
-  Shield,
-  Package
+  Shield
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { adminApi, operationsApi, unitsApi, incidentApi } from '../../services/api';
@@ -189,23 +188,7 @@ const AdminDashboard: React.FC = () => {
           <div className="text-sm text-gray-700">View Analytics</div>
         </div>
         
-        {/* Replaced System Control with Unit Management */}
-        <div 
-          onClick={() => window.location.href = '/admin?page=unit-management'}
-          className="bg-white rounded-lg border border-gray-200 p-6 hover:border-gray-300 transition-colors cursor-pointer shadow-sm"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
-              <Package className="w-5 h-5 text-gray-900" />
-            </div>
-            <ArrowRight className="w-5 h-5 text-gray-600" />
-          </div>
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">Unit Management</h3>
-          <p className="text-sm text-gray-600 mb-4">Manage organizational units and sub-units</p>
-          <div className="text-sm text-gray-700">Configure Structure</div>
-        </div>
-        
-        <div 
+        <div
           onClick={() => window.location.href = '/admin?page=user-management'}
           className="bg-white rounded-lg border border-gray-200 p-6 hover:border-gray-300 transition-colors cursor-pointer shadow-sm"
         >
