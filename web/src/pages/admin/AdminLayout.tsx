@@ -17,7 +17,6 @@ import Schedules from './Schedules';
 import GPSTracking from './GPSTracking';
 import UnitManagement from './UnitManagement'; // <-- 1. IMPORT THE NEW PAGE
 import WorkforceManagement from './WorkforceManagement';
-import Performance from './Performance';
 import DailySummary from './DailySummary';
 import VerifyPersonnel from './VerifyPersonnel';
 import EmergencyPush from './EmergencyPush';
@@ -79,8 +78,6 @@ const AdminLayout: React.FC = () => {
         return <UnitManagement />; // <-- 2. THIS NOW RENDERS YOUR IMPORTED FILE
       case 'workforce-management':
         return <WorkforceManagement />;
-      case 'performance':
-        return <Performance />;
       case 'daily-summary':
         return <DailySummary />;
       case 'verify-personnel':

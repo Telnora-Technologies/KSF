@@ -1774,9 +1774,21 @@ class ApiClient {
   }
 
   // --- Blacklist ---
+  // The real backend payload (pkg/blacklist/model CreateBlacklistRequest)
+  // requires name, reason, and blacklist_type on every entry - the previous
+  // version of this method only ever sent user_id/other_user_id, so every
+  // single "Add to Blacklist" on web failed outright with a validation error
+  // (BL-add).
   async addUserToBlacklist(blacklistData: {
+      name: string;
+      reason: string;
+      blacklist_type: 'person' | 'vehicle' | 'company';
       other_user_id?: number;
       user_id?: number;
+      identification?: string;
+      contact?: string;
+      threat_level?: 'Low' | 'Medium' | 'High' | 'Critical';
+      notes?: string;
   }): Promise<{ success: boolean; data: ApiBlacklistEntry }> {
       return this.request('/blacklist', {
           method: 'POST',

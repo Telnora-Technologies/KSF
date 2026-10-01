@@ -44,7 +44,6 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'operations', title: 'Operations', icon: Shield },
     { id: 'operation-reports', title: 'Operation Reports', icon: FileBarChart },
     { id: 'schedules', title: 'Schedules', icon: Calendar },
-    { id: 'performance', title: 'Performance', icon: BarChart3 }, // Added here
     { id: 'daily-summary', title: 'Daily Summary', icon: ClipboardList },
     { id: 'verify-personnel', title: 'Verify Personnel', icon: ShieldCheck },
     { id: 'emergency-push', title: 'Emergency Push', icon: AlertTriangle },

@@ -569,7 +569,6 @@ const TrainingResources: React.FC = () => {
                      <option value="document">Document</option>
                      <option value="audio">Audio</option>
                      <option value="video">Video</option>
-                     <option value="image">Image</option>
                    </select>
                  </div>
                  {newResourceType === 'text' ? (

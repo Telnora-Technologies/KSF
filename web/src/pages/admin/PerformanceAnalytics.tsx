@@ -57,6 +57,12 @@ const BlacklistManagement: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedUserToAdd, setSelectedUserToAdd] = useState<string>('');
+  // The real backend requires these on every entry (BL-add) - previously
+  // never collected on web at all.
+  const [blacklistName, setBlacklistName] = useState('');
+  const [blacklistReason, setBlacklistReason] = useState('');
+  const [blacklistType, setBlacklistType] = useState<'person' | 'vehicle' | 'company'>('person');
+  const [blacklistThreatLevel, setBlacklistThreatLevel] = useState<'Low' | 'Medium' | 'High' | 'Critical'>('Low');
   
   // Check status state
   const [selectedUserToCheck, setSelectedUserToCheck] = useState<string>('');
@@ -144,23 +150,40 @@ const BlacklistManagement: React.FC = () => {
       alert('Please select a user.');
       return;
     }
+    if (!blacklistName.trim() || !blacklistReason.trim()) {
+      setError('Name and reason are required.');
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
-    
+
     const [type, id] = selectedUserToAdd.split('-');
-    const blacklistData: { user_id?: number; other_user_id?: number } = {};
-    
+    const blacklistData: {
+      name: string; reason: string; blacklist_type: 'person' | 'vehicle' | 'company';
+      threat_level: 'Low' | 'Medium' | 'High' | 'Critical';
+      user_id?: number; other_user_id?: number;
+    } = {
+      name: blacklistName.trim(),
+      reason: blacklistReason.trim(),
+      blacklist_type: blacklistType,
+      threat_level: blacklistThreatLevel,
+    };
+
     if (type === 'user') {
       blacklistData.user_id = Number(id);
     } else {
       blacklistData.other_user_id = Number(id);
     }
-    
+
     try {
       const response = await blacklistApi.addUserToBlacklist(blacklistData);
       if (response.success) {
         setIsModalOpen(false);
         setSelectedUserToAdd('');
+        setBlacklistName('');
+        setBlacklistReason('');
+        setBlacklistType('person');
+        setBlacklistThreatLevel('Low');
         fetchData(); // Refresh the list
       } else {
         throw new Error(response.message || 'Failed to add user to blacklist');
@@ -367,7 +390,11 @@ const BlacklistManagement: React.FC = () => {
             <label className="block text-sm font-medium text-gray-700 mb-1">Select User</label>
             <select
               value={selectedUserToAdd}
-              onChange={(e) => setSelectedUserToAdd(e.target.value)}
+              onChange={(e) => {
+                setSelectedUserToAdd(e.target.value);
+                const picked = allUsers.find(u => String(u.id) === e.target.value);
+                if (picked && !blacklistName) setBlacklistName(picked.name);
+              }}
               className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
             >
               <option value="" disabled>Select a user to blacklist...</option>
@@ -375,6 +402,36 @@ const BlacklistManagement: React.FC = () => {
                 <option key={user.id} value={user.id}>{user.name}</option>
               ))}
             </select>
+          </div>
+          <Input label="Name" value={blacklistName} onChange={(e) => setBlacklistName(e.target.value)} required />
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Reason</label>
+            <textarea
+              value={blacklistReason}
+              onChange={(e) => setBlacklistReason(e.target.value)}
+              rows={2}
+              required
+              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+              <select value={blacklistType} onChange={(e) => setBlacklistType(e.target.value as any)} className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm">
+                <option value="person">Person</option>
+                <option value="vehicle">Vehicle</option>
+                <option value="company">Company</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Threat Level</label>
+              <select value={blacklistThreatLevel} onChange={(e) => setBlacklistThreatLevel(e.target.value as any)} className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm">
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+                <option value="Critical">Critical</option>
+              </select>
+            </div>
           </div>
           <div className="mt-6 flex justify-end space-x-3">
             <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
