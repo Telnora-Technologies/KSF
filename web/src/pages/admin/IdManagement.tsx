@@ -194,7 +194,7 @@ const IdManagement: React.FC = () => {
       {/* Revoke modal */}
       {revokeTarget && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" onClick={() => { setRevokeTarget(null); setReason(''); setRevokeError(null); }}>
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6" onClick={e => e.stopPropagation()}>
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-gray-900 mb-1">Revoke {revokeTarget.label}</h3>
             <p className="text-xs text-gray-500 mb-3">This starts a 72-hour cooling-off period before the ID can be reassigned.</p>
             {revokeError && <p className="text-xs text-red-600 mb-2">{revokeError}</p>}

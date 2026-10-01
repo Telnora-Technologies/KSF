@@ -60,8 +60,8 @@ const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({ onClose, pref
 
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg w-full max-w-md overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
+      <div className="bg-white rounded-lg w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-gray-50 shrink-0">
           <h3 className="text-lg font-bold text-gray-900 flex items-center">
             <AlertTriangle className="w-5 h-5 mr-2 text-red-600" />
             Report Incident
@@ -70,8 +70,8 @@ const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({ onClose, pref
             <X className="w-5 h-5" />
           </button>
         </div>
-        
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Report Title</label>
             <input

@@ -268,7 +268,7 @@ const AlertsManagement: React.FC = () => {
 
       {selectedAlert && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4">
+          <div className="bg-white rounded-xl p-6 w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto">
             <h2 className="text-xl font-bold text-gray-800 mb-4">Resolve Alert</h2>
             <div className="mb-4 p-3 bg-gray-50 rounded-lg">
               <p className="font-medium text-gray-700">{selectedAlert.title}</p>

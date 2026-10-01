@@ -579,7 +579,7 @@ const WorkforceManagement: React.FC = () => {
       {/* --- Modals --- */}
       {isModalOpen && (modalType === 'createWorkforce' || modalType === 'editWorkforce') && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">{editingId ? 'Edit Workforce Member' : 'Add Workforce Member'}</h3>
               <Button variant="ghost" size="sm" onClick={closeModal}><X className="w-4 h-4" /></Button>
@@ -630,7 +630,7 @@ const WorkforceManagement: React.FC = () => {
 
       {isModalOpen && (modalType === 'createRegion' || modalType === 'editRegion') && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">{editingId ? 'Edit Location' : 'Create New Location'}</h3>
               <Button variant="ghost" size="sm" onClick={closeModal}><X className="w-4 h-4" /></Button>
@@ -669,7 +669,7 @@ const WorkforceManagement: React.FC = () => {
 
       {isModalOpen && (modalType === 'createOrganization' || modalType === 'editOrganization') && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">{editingId ? 'Edit Organization' : 'Create New Organization'}</h3>
               <Button variant="ghost" size="sm" onClick={closeModal}><X className="w-4 h-4" /></Button>
@@ -690,7 +690,7 @@ const WorkforceManagement: React.FC = () => {
       )}
       {isCsvModalOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">Upload Workforce CSV</h3>
               <Button variant="ghost" size="sm" onClick={closeCsvModal}><X className="w-4 h-4" /></Button>

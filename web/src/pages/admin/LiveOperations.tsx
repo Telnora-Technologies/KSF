@@ -818,7 +818,7 @@ const LiveOperations: React.FC = () => {
       {/* --- Modals --- */}
       {isOpModalOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">{editingOperationId ? 'Edit Operation' : 'Create New Operation'}</h3>
               <Button variant="ghost" size="sm" onClick={() => { setIsOpModalOpen(false); setEditingOperationId(null); }}><X className="w-4 h-4" /></Button>
@@ -952,7 +952,7 @@ const LiveOperations: React.FC = () => {
 
       {gideonModalOperation && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">Assign Gideon — {gideonModalOperation.title}</h3>
               <Button variant="ghost" size="sm" onClick={() => setGideonModalOperation(null)}><X className="w-4 h-4" /></Button>
