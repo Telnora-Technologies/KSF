@@ -1,0 +1,60 @@
+// Web dashboard's half of real browser push notifications, backed by
+// Firebase Cloud Messaging. Mirrors the phone app's requestPushToken()
+// (frontend/src/utils/pushNotifications.ts): checks permission, gets a
+// token, and the caller POSTs it to the backend's existing /push-token
+// endpoint. Only ever called from an explicit user action (a button in
+// Settings) - never auto-prompted on page load, since browsers
+// penalize/block permission requests that aren't tied to user intent.
+import { getToken } from 'firebase/messaging';
+import { firebaseAvailable, firebaseMessaging } from '../lib/firebase';
+
+export type WebPushTokenResult =
+  | { ok: true; token: string; platform: 'web' }
+  | { ok: false; reason: string };
+
+// Mirrors the phone's PushTokenResult shape/behavior - never throws. A
+// browser that can't get a token (unsupported, permission denied, no VAPID
+// key configured, Firebase not set up yet) must not break anything else the
+// dashboard does.
+export async function requestWebPushPermission(): Promise<WebPushTokenResult> {
+  try {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      return { ok: false, reason: 'this browser does not support push notifications' };
+    }
+    if (!firebaseAvailable || !firebaseMessaging) {
+      return { ok: false, reason: 'push notifications are not configured for this deployment yet' };
+    }
+
+    let status = Notification.permission;
+    if (status === 'default') {
+      status = await Notification.requestPermission();
+    }
+    if (status !== 'granted') {
+      return { ok: false, reason: 'notification permission was not granted' };
+    }
+
+    const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY;
+    if (!vapidKey) {
+      return { ok: false, reason: 'no VAPID key configured for web push yet' };
+    }
+
+    const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    const token = await getToken(firebaseMessaging, {
+      vapidKey,
+      serviceWorkerRegistration: registration,
+    });
+    if (!token) {
+      return { ok: false, reason: 'could not get a push token from Firebase' };
+    }
+    return { ok: true, token, platform: 'web' };
+  } catch (error: any) {
+    return { ok: false, reason: error?.message || 'could not get a push token yet' };
+  }
+}
+
+// Current notification permission, for display purposes (so Settings can
+// show the current state without triggering a new prompt).
+export function currentWebPushPermission(): 'granted' | 'denied' | 'default' | 'unsupported' {
+  if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+  return Notification.permission;
+}

@@ -42,6 +42,7 @@ func CreateNotification(userId uint, nType model.NotificationType, title, body, 
 		return model.Notification{}, exception.HandleDBError(err)
 	}
 	SendExpoPush([]uint{userId}, title, body, pushDataFor(refType, refId))
+	SendWebPush([]uint{userId}, title, body, pushDataFor(refType, refId))
 	return notification, nil
 }
 
@@ -53,6 +54,7 @@ func CreateNotificationsBulk(userIds []uint, nType model.NotificationType, title
 		return err
 	}
 	SendExpoPush(userIds, title, body, pushDataFor(refType, refId))
+	SendWebPush(userIds, title, body, pushDataFor(refType, refId))
 	return nil
 }
 

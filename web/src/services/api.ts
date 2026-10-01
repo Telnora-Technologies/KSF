@@ -2272,6 +2272,16 @@ class ApiClient {
       return this.request('/notifications/read-all', { method: 'PATCH' });
   }
 
+  // Registers/updates this device's push token - same endpoint the phone
+  // app's requestPushToken() posts to, with platform: 'web' for a browser
+  // (see web/src/utils/webPush.ts's requestWebPushPermission()).
+  async registerPushToken(data: { token: string; platform: 'web' | 'ios' | 'android' }): Promise<{ success: boolean; message: string }> {
+      return this.request('/notifications/push-token', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+  }
+
   // --- Team Chat ---
   async getChatUsers(): Promise<{ success: boolean; data: ApiChatParticipant[] }> {
       return this.request('/chat/users');
@@ -2862,6 +2872,7 @@ export const notificationsApi = {
     getNotifications: (unreadOnly?: boolean) => apiClient.getNotifications(unreadOnly),
     markNotificationRead: (notificationId: number) => apiClient.markNotificationRead(notificationId),
     markAllNotificationsRead: () => apiClient.markAllNotificationsRead(),
+    registerPushToken: (data: Parameters<ApiClient['registerPushToken']>[0]) => apiClient.registerPushToken(data),
 };
 
 export const chatApi = {

@@ -60,8 +60,8 @@ func RegisterPushToken(w http.ResponseWriter, r *http.Request) {
 	}
 	b := body{}
 	req.GetRequestBody(r, &b)
-	if b.Token == "" || (b.Platform != "ios" && b.Platform != "android") {
-		req.SendSuccessResponse(w, false, nil, "token and a valid platform ('ios' or 'android') are required", http.StatusBadRequest)
+	if b.Token == "" || (b.Platform != "ios" && b.Platform != "android" && b.Platform != "web") {
+		req.SendSuccessResponse(w, false, nil, "token and a valid platform ('ios', 'android' or 'web') are required", http.StatusBadRequest)
 		return
 	}
 

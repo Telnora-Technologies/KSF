@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Save, KeyRound, User as UserIcon } from 'lucide-react';
+import { Loader2, Save, KeyRound, User as UserIcon, Bell, BellOff } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import { useAuth } from '../../hooks/useAuth';
-import { adminApi, userApi, ApiUser } from '../../services/api';
+import { adminApi, userApi, notificationsApi, ApiUser } from '../../services/api';
+import { requestWebPushPermission, currentWebPushPermission } from '../../utils/webPush';
 
 // Shared Settings page, used by every role's Layout (Admin, Access Control,
 // Transport, Gideon, Crowd Control, Traffic Unit, Quick Response,
@@ -26,6 +27,10 @@ const Settings: React.FC = () => {
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileSaveError, setProfileSaveError] = useState<string | null>(null);
   const [profileSaveSuccess, setProfileSaveSuccess] = useState<string | null>(null);
+
+  const [pushPermission, setPushPermission] = useState(currentWebPushPermission());
+  const [isRequestingPush, setIsRequestingPush] = useState(false);
+  const [pushError, setPushError] = useState<string | null>(null);
 
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -118,6 +123,30 @@ const Settings: React.FC = () => {
     }
   };
 
+  // Explicit user action only - never called on page load. Browsers
+  // penalize/block a permission prompt that isn't tied to a real user
+  // gesture, and a surprise prompt is bad UX regardless.
+  const handleEnablePush = async () => {
+    setPushError(null);
+    setIsRequestingPush(true);
+    try {
+      const result = await requestWebPushPermission();
+      setPushPermission(currentWebPushPermission());
+      if (!result.ok) {
+        setPushError(result.reason);
+        return;
+      }
+      const res = await notificationsApi.registerPushToken({ token: result.token, platform: 'web' });
+      if (!res.success) {
+        setPushError((res as any).message || 'Could not register this device for push notifications.');
+      }
+    } catch (err: any) {
+      setPushError(err.message || 'Could not enable push notifications.');
+    } finally {
+      setIsRequestingPush(false);
+    }
+  };
+
   const roleNames = (profile?.roles ? (Array.isArray(profile.roles) ? profile.roles : [profile.roles]) : [])
     .map(r => r.role?.name)
     .filter(Boolean)
@@ -188,6 +217,42 @@ const Settings: React.FC = () => {
             </Button>
           </div>
         </form>
+      </div>
+
+      {/* Push notifications */}
+      <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
+        <h2 className="text-sm font-semibold text-gray-900 mb-1 flex items-center gap-2">
+          <Bell className="w-4 h-4" /> Push Notifications
+        </h2>
+        <p className="text-xs text-gray-500 mb-4">
+          Get notified in this browser even when the dashboard tab isn't open.
+        </p>
+        {pushError && (
+          <div className="p-3 mb-4 text-amber-800 bg-amber-50 border border-amber-300 rounded-md text-sm">{pushError}</div>
+        )}
+        <div className="flex items-center justify-between">
+          <div className="text-sm text-gray-700">
+            Status:{' '}
+            {pushPermission === 'granted' && <span className="text-emerald-700 font-medium">Enabled</span>}
+            {pushPermission === 'denied' && <span className="text-red-700 font-medium">Blocked by browser</span>}
+            {pushPermission === 'default' && <span className="text-gray-500 font-medium">Not enabled</span>}
+            {pushPermission === 'unsupported' && <span className="text-gray-500 font-medium">Not supported in this browser</span>}
+          </div>
+          <Button
+            type="button"
+            onClick={handleEnablePush}
+            disabled={isRequestingPush || pushPermission === 'denied' || pushPermission === 'unsupported' || pushPermission === 'granted'}
+            className="bg-gray-900 hover:bg-gray-800 text-white"
+          >
+            {isRequestingPush ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Bell className="mr-2 h-4 w-4" />}
+            {pushPermission === 'granted' ? 'Enabled' : 'Enable Push Notifications'}
+          </Button>
+        </div>
+        {pushPermission === 'denied' && (
+          <p className="text-xs text-gray-500 mt-3 flex items-center gap-1">
+            <BellOff className="w-3 h-3" /> Notifications were blocked for this site. Re-enable them from your browser's site settings to turn this back on.
+          </p>
+        )}
       </div>
 
       {/* Change password */}
