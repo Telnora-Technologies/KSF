@@ -112,6 +112,16 @@ const LiveOperations: React.FC = () => {
   const [editingOperationId, setEditingOperationId] = useState<number | null>(null);
   const [deletingOperationId, setDeletingOperationId] = useState<number | null>(null);
 
+  // Zone management - mirrors ManageZonesScreen.tsx (phone). Web could
+  // previously only pick an existing zone when creating an operation; there
+  // was no create/edit/delete UI at all (O-zones), and updateZone/deleteZone
+  // weren't even defined in api.ts.
+  const [isZonesModalOpen, setIsZonesModalOpen] = useState(false);
+  const [editingZoneId, setEditingZoneId] = useState<number | null>(null);
+  const [zoneForm, setZoneForm] = useState({ name: '', zone: '', address: '', latitude: '', longitude: '', is_restricted: false });
+  const [savingZone, setSavingZone] = useState(false);
+  const [deletingZoneId, setDeletingZoneId] = useState<number | null>(null);
+
   // Modal State: Roster / Team Lead
   const [isRosterModalOpen, setIsRosterModalOpen] = useState(false);
   const [rosterOperationId, setRosterOperationId] = useState<number | null>(null);
@@ -289,6 +299,66 @@ const LiveOperations: React.FC = () => {
       alert(`Failed to end operation: ${error.message}`);
     } finally {
       setLifecycleActionId(null);
+    }
+  };
+
+  const resetZoneForm = () => {
+    setZoneForm({ name: '', zone: '', address: '', latitude: '', longitude: '', is_restricted: false });
+    setEditingZoneId(null);
+  };
+
+  const handleOpenEditZone = (zone: ApiZone) => {
+    setEditingZoneId(zone.id);
+    setZoneForm({
+      name: zone.name || '',
+      zone: zone.zone || '',
+      address: zone.address || '',
+      latitude: zone.location?.latitude !== undefined ? String(zone.location.latitude) : '',
+      longitude: zone.location?.longitude !== undefined ? String(zone.location.longitude) : '',
+      is_restricted: zone.is_restricted || false,
+    });
+  };
+
+  const handleSaveZone = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!zoneForm.name.trim() || !zoneForm.zone.trim()) {
+      alert('Name and area code are required.');
+      return;
+    }
+    setSavingZone(true);
+    try {
+      const payload = {
+        name: zoneForm.name.trim(),
+        zone: zoneForm.zone.trim(),
+        address: zoneForm.address.trim(),
+        latitude: Number(zoneForm.latitude) || 0,
+        longitude: Number(zoneForm.longitude) || 0,
+        is_restricted: zoneForm.is_restricted,
+      };
+      if (editingZoneId) {
+        await operationsApi.updateZone(editingZoneId, payload);
+      } else {
+        await operationsApi.createZone(payload);
+      }
+      resetZoneForm();
+      fetchLiveData();
+    } catch (error: any) {
+      alert(`Failed to save zone: ${error.message}`);
+    } finally {
+      setSavingZone(false);
+    }
+  };
+
+  const handleDeleteZone = async (zoneId: number) => {
+    if (!window.confirm('Delete this zone? Operations using it will be unaffected, but it will no longer be selectable.')) return;
+    setDeletingZoneId(zoneId);
+    try {
+      await operationsApi.deleteZone(zoneId);
+      fetchLiveData();
+    } catch (error: any) {
+      alert(`Failed to delete zone: ${error.message}`);
+    } finally {
+      setDeletingZoneId(null);
     }
   };
 
@@ -491,6 +561,13 @@ const LiveOperations: React.FC = () => {
             })))}
           >
             Export
+          </Button>
+          <Button
+            variant="outline"
+            className="text-gray-600 border-gray-300 hover:bg-gray-100"
+            onClick={() => setIsZonesModalOpen(true)}
+          >
+            Manage Zones
           </Button>
         </div>
       </div>
@@ -721,6 +798,62 @@ const LiveOperations: React.FC = () => {
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {isZonesModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">Manage Zones</h3>
+              <Button variant="ghost" size="sm" onClick={() => { setIsZonesModalOpen(false); resetZoneForm(); }}><X className="w-4 h-4" /></Button>
+            </div>
+
+            <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-4">
+              <h4 className="text-sm font-semibold text-gray-900 mb-3">{editingZoneId ? 'Edit Zone' : 'Add New Zone'}</h4>
+              <form onSubmit={handleSaveZone} className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <Input label="Name" value={zoneForm.name} onChange={(e) => setZoneForm(prev => ({ ...prev, name: e.target.value }))} required />
+                  <Input label="Area Code" value={zoneForm.zone} onChange={(e) => setZoneForm(prev => ({ ...prev, zone: e.target.value }))} required />
+                </div>
+                <Input label="Address" value={zoneForm.address} onChange={(e) => setZoneForm(prev => ({ ...prev, address: e.target.value }))} />
+                <div className="grid grid-cols-2 gap-3">
+                  <Input label="Latitude" type="number" step="any" value={zoneForm.latitude} onChange={(e) => setZoneForm(prev => ({ ...prev, latitude: e.target.value }))} />
+                  <Input label="Longitude" type="number" step="any" value={zoneForm.longitude} onChange={(e) => setZoneForm(prev => ({ ...prev, longitude: e.target.value }))} />
+                </div>
+                <label className="flex items-center gap-2 text-sm text-gray-700">
+                  <input type="checkbox" checked={zoneForm.is_restricted} onChange={(e) => setZoneForm(prev => ({ ...prev, is_restricted: e.target.checked }))} />
+                  Restricted zone
+                </label>
+                <div className="flex justify-end gap-2">
+                  {editingZoneId && <Button type="button" variant="outline" size="sm" onClick={resetZoneForm} className="text-gray-700 border-gray-300">Cancel Edit</Button>}
+                  <Button type="submit" size="sm" disabled={savingZone} className="bg-gray-900 hover:bg-gray-800 text-white">
+                    {savingZone ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <Save className="w-3.5 h-3.5 mr-1" />} {editingZoneId ? 'Save' : 'Add Zone'}
+                  </Button>
+                </div>
+              </form>
+            </div>
+
+            <h4 className="text-sm font-semibold text-gray-900 mb-2">Existing Zones</h4>
+            <div className="divide-y divide-gray-200 border border-gray-200 rounded-lg">
+              {zones.length === 0 ? (
+                <p className="text-sm text-gray-500 p-4 text-center">No zones yet.</p>
+              ) : zones.map(zone => (
+                <div key={zone.id} className="flex items-center justify-between p-3">
+                  <div>
+                    <div className="text-sm font-medium text-gray-900">{zone.name} <span className="text-xs text-gray-500 font-mono ml-1">{zone.zone}</span></div>
+                    <div className="text-xs text-gray-500">{zone.address}</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="ghost" className="text-blue-600 hover:bg-blue-50" onClick={() => handleOpenEditZone(zone)}>Edit</Button>
+                    <Button size="sm" variant="ghost" className="text-red-600 hover:bg-red-50" disabled={deletingZoneId === zone.id} onClick={() => handleDeleteZone(zone.id)}>
+                      {deletingZoneId === zone.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
