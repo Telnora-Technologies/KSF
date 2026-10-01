@@ -88,15 +88,15 @@ const MEDashboard: React.FC = () => {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">M&amp;E Dashboard</h1>
+          <h1 className="text-2xl font-bold text-gray-900">M&amp;E Dashboard</h1>
           <div className="mt-2">
-            <h2 className="text-lg font-medium text-white">Monitoring &amp; Evaluation Overview</h2>
-            <p className="text-sm text-gray-400">Broadcasts, blacklist, trigger activity, and incidents at a glance</p>
+            <h2 className="text-lg font-medium text-gray-900">Monitoring &amp; Evaluation Overview</h2>
+            <p className="text-sm text-gray-500">Broadcasts, blacklist, trigger activity, and incidents at a glance</p>
           </div>
         </div>
-        <div className="flex items-center space-x-2 text-sm text-gray-400">
+        <div className="flex items-center space-x-2 text-sm text-gray-500">
           <Clock className="w-4 h-4" />
           <span>Last updated: Just now</span>
         </div>

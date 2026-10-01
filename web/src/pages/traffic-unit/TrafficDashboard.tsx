@@ -76,10 +76,10 @@ const TrafficDashboard: React.FC<TrafficDashboardProps> = ({ isLead }) => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white">Traffic Unit Dashboard</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Traffic Unit Dashboard</h1>
           <div className="mt-2">
-            <h2 className="text-lg font-medium text-white">Flow & Parking</h2>
-            <p className="text-sm text-gray-400">{isLead ? 'Team Lead view' : 'Real-time traffic control overview'}</p>
+            <h2 className="text-lg font-medium text-gray-900">Flow & Parking</h2>
+            <p className="text-sm text-gray-500">{isLead ? 'Team Lead view' : 'Real-time traffic control overview'}</p>
           </div>
         </div>
       </div>

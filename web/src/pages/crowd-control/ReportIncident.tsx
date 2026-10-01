@@ -98,8 +98,8 @@ const ReportIncident: React.FC = () => {
   return (
     <div className="p-6 space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-bold text-white">Report Incident</h1>
-        <p className="text-sm text-gray-400 mt-1">Crowd intelligence &amp; field reporting</p>
+        <h1 className="text-2xl font-bold text-gray-900">Report Incident</h1>
+        <p className="text-sm text-gray-500 mt-1">Crowd intelligence &amp; field reporting</p>
       </div>
 
       <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm space-y-6">

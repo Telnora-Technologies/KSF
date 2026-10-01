@@ -212,20 +212,20 @@ const AccessControlDashboard: React.FC = () => {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">Access Control Dashboard</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Access Control Dashboard</h1>
           <div className="mt-2">
-            <h2 className="text-lg font-medium text-white">System Overview</h2>
-            <p className="text-sm text-gray-400">Real-time monitoring of all access control systems</p>
+            <h2 className="text-lg font-medium text-gray-900">System Overview</h2>
+            <p className="text-sm text-gray-500">Real-time monitoring of all access control systems</p>
           </div>
         </div>
         <div className="flex items-center space-x-3">
-          <div className="flex items-center space-x-2 text-sm text-gray-400">
+          <div className="flex items-center space-x-2 text-sm text-gray-500">
             <Clock className="w-4 h-4" />
             <span>Last updated: Just now</span>
           </div>
-          <div className="flex items-center space-x-2 text-sm text-green-400">
+          <div className="flex items-center space-x-2 text-sm text-green-600">
             <div className="w-2 h-2 bg-green-500 rounded-full"></div>
             <span>System Operational</span>
           </div>

@@ -62,8 +62,8 @@ const FieldMap: React.FC = () => {
     <div className="p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">Field Map</h1>
-          <p className="text-sm text-gray-400 mt-1">Crowd control incidents &amp; team locations</p>
+          <h1 className="text-2xl font-bold text-gray-900">Field Map</h1>
+          <p className="text-sm text-gray-500 mt-1">Crowd control incidents &amp; team locations</p>
         </div>
         <Button variant="outline" className="text-gray-600 border-gray-300 hover:bg-gray-100 self-start" onClick={fetchData}>
           <RefreshCw className="w-4 h-4 mr-2" /> Refresh
