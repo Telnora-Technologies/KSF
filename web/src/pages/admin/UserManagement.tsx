@@ -725,6 +725,8 @@ const UserManagement: React.FC = () => {
                 </div>
               </div>
 
+               <div className="overflow-x-auto">
+               <div className="min-w-[700px]">
                {/* Table Header */}
                <div className="grid grid-cols-6 gap-4 px-4 py-3 bg-gray-50 rounded-lg mb-4 text-sm font-medium text-gray-700">
                     <div className="col-span-2">User</div>
@@ -778,6 +780,8 @@ const UserManagement: React.FC = () => {
                  }) : (
                     <div className="text-center py-8 text-gray-500">No users found matching your criteria.</div>
                  )}
+              </div>
+              </div>
               </div>
               {pagedTotal > 0 && (
                 <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-200">
@@ -1044,7 +1048,8 @@ const UserManagement: React.FC = () => {
 
                     {error && <div className="p-3 text-red-700 bg-red-100 border border-red-300 rounded-md mb-4">{error}</div>}
 
-                    <div className="border rounded-lg overflow-hidden">
+                    <div className="border rounded-lg overflow-x-auto">
+                        <div className="min-w-[500px]">
                         <div className="grid grid-cols-3 gap-4 px-4 py-3 bg-gray-50 text-sm font-medium text-gray-700">
                             <div>Timestamp</div>
                             <div>Action</div>
@@ -1062,6 +1067,7 @@ const UserManagement: React.FC = () => {
                                     <div className="text-gray-700 truncate" title={log.details}>{log.details}</div>
                                 </div>
                             ))}
+                        </div>
                         </div>
                     </div>
                     {!selectedUserForLogs && auditTotal > 0 && (
@@ -1103,7 +1109,8 @@ const UserManagement: React.FC = () => {
                 {error && <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>}
                 
                 {!loading && !error && (
-                    <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+                    <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
+                        <div className="min-w-[600px]">
                         <div className="grid grid-cols-5 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
                             <div className="col-span-2">Name</div>
                             <div>Tag/Identity</div>
@@ -1142,6 +1149,7 @@ const UserManagement: React.FC = () => {
                                 );
                                 })
                             )}
+                        </div>
                         </div>
                     </div>
                 )}

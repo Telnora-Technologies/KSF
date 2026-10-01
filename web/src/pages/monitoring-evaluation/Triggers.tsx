@@ -165,7 +165,8 @@ const Triggers: React.FC = () => {
       {loading ? (
         <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-gray-500" /></div>
       ) : activeTab === 'triggers' ? (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+        <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
+          <div className="min-w-[800px]">
           <div className="grid grid-cols-6 gap-4 px-6 py-4 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
             <div className="col-span-2">Name</div>
             <div>Condition</div>
@@ -209,6 +210,7 @@ const Triggers: React.FC = () => {
                 </div>
               ))
             )}
+          </div>
           </div>
         </div>
       ) : (

@@ -444,7 +444,8 @@ const WorkforceManagement: React.FC = () => {
     }
     if (activeTab === 'Organizations') {
       return (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+        <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
+          <div className="min-w-[600px]">
           <div className="grid grid-cols-4 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
             <div>Name</div><div>Code</div><div>Issued IDs</div><div>Actions</div>
           </div>
@@ -464,12 +465,14 @@ const WorkforceManagement: React.FC = () => {
               <div className="px-4 py-8 text-center text-sm text-gray-500 italic">{debouncedSearch ? `No organizations match "${debouncedSearch}"` : 'No organizations found'}</div>
             )}
           </div>
+          </div>
         </div>
       );
     }
     // Locations - reference data, no pagination, matching the phone app.
     return (
-      <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+      <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
+        <div className="min-w-[600px]">
         <div className="grid grid-cols-4 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
           <div>Name</div><div>Identifier Code</div><div>Organization</div><div>Actions</div>
         </div>
@@ -488,6 +491,7 @@ const WorkforceManagement: React.FC = () => {
           {!loading && visibleLocations.length === 0 && (
             <div className="px-4 py-8 text-center text-sm text-gray-500 italic">No locations found</div>
           )}
+        </div>
         </div>
       </div>
     );

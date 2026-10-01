@@ -73,7 +73,8 @@ const Blacklist: React.FC = () => {
       ) : error ? (
         <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>
       ) : (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+        <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
+          <div className="min-w-[600px]">
           <div className="grid grid-cols-4 gap-4 px-6 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
             <div className="col-span-2">Name / Contact</div>
             <div>Reason</div>
@@ -101,6 +102,7 @@ const Blacklist: React.FC = () => {
                 </div>
               ))
             )}
+          </div>
           </div>
         </div>
       )}

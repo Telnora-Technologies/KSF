@@ -76,7 +76,7 @@ const Login: React.FC = () => {
             alt="KSF Logo" 
             className="w-8 h-8 object-contain"
           />
-          <span className="text-xl font-bold text-gray-900" style={{ fontFamily: 'Inria Serif' }}>
+          <span className="text-sm sm:text-xl font-bold text-gray-900 truncate" style={{ fontFamily: 'Inria Serif' }}>
             KOINONIA SPECIAL FORCES
           </span>
         </div>
@@ -87,11 +87,11 @@ const Login: React.FC = () => {
       </div>
 
       {/* Main Content */}
-      <div className="flex items-center justify-center min-h-screen pt-16">
-        <div className="flex items-center space-x-8">
+      <div className="flex items-center justify-center min-h-screen pt-16 px-4 pb-8">
+        <div className="flex flex-col lg:flex-row items-center justify-center gap-8 w-full max-w-5xl">
           {/* Left side - Logo Container */}
-          <div className="w-[439px] h-[409px] relative">
-            <div 
+          <div className="hidden lg:block w-[439px] h-[409px] relative flex-shrink-0">
+            <div
               className="w-[409px] h-[409px] absolute left-[15px] top-0 rounded-[20px] bg-cover bg-center"
               style={{
                 backgroundImage: 'url(/logoksf.png)',
@@ -102,8 +102,8 @@ const Login: React.FC = () => {
           </div>
 
           {/* Right side - Login Form */}
-          <div 
-            className="w-[519px] h-[494px] bg-white rounded-lg relative"
+          <div
+            className="w-full max-w-[519px] min-h-[494px] bg-white rounded-lg relative"
             style={{
               boxShadow: '0px 0px 2px rgba(23, 26, 31, 0.12), 0px 2px 5px rgba(23, 26, 31, 0.09)'
             }}
@@ -172,7 +172,7 @@ const Login: React.FC = () => {
               </div>
 
               {/* Remember Me Checkbox */}
-              <div className="absolute left-[33px] top-[298px] w-[278px] h-[22px]">
+              <div className="absolute left-[33px] right-[33px] top-[298px] h-[22px]">
                 <div className="flex items-center">
                   <div className="relative">
                     <input

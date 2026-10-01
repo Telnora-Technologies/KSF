@@ -147,6 +147,8 @@ const Reports: React.FC = () => {
         <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>
       ) : (
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+          <div className="overflow-x-auto">
+          <div className="min-w-[800px]">
           <div className="grid grid-cols-6 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
             <div className="col-span-2">Incident Details</div>
             <div>Severity</div>
@@ -198,6 +200,8 @@ const Reports: React.FC = () => {
                 );
               })
             )}
+          </div>
+          </div>
           </div>
           <div className="px-4 py-3 border-t border-gray-200 text-sm text-gray-600">
             Showing {filtered.length} of {incidents.length} incidents

@@ -405,7 +405,8 @@ const GPSTracking: React.FC = () => {
             ) : locationHistory.length === 0 ? (
               <p className="text-gray-500 text-center py-12">No location history recorded for this person yet.</p>
             ) : (
-              <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+              <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
+                <div className="min-w-[600px]">
                 <div className="grid grid-cols-3 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
                   <div>Time</div>
                   <div>Address</div>
@@ -419,6 +420,7 @@ const GPSTracking: React.FC = () => {
                       <div className="text-gray-500 font-mono text-xs">{entry.latitude.toFixed(5)}, {entry.longitude.toFixed(5)}</div>
                     </div>
                   ))}
+                </div>
                 </div>
               </div>
             )}

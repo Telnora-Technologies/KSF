@@ -330,7 +330,7 @@ const VipVehicles: React.FC = () => {
             <form onSubmit={handleSubmit} className="p-6 space-y-6">
               <div>
                 <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Vehicle Information</h4>
-                <div className="grid grid-cols-2 gap-4 mb-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                   <Input label="Plate Number" value={formData.plate_number} onChange={e => setFormData({ ...formData, plate_number: e.target.value })} required />
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Vehicle Type</label>
@@ -343,7 +343,7 @@ const VipVehicles: React.FC = () => {
                     </select>
                   </div>
                 </div>
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <Input label="Make" value={formData.vehicle_make} onChange={e => setFormData({ ...formData, vehicle_make: e.target.value })} />
                   <Input label="Model" value={formData.vehicle_model} onChange={e => setFormData({ ...formData, vehicle_model: e.target.value })} />
                   <Input label="Color" value={formData.vehicle_color} onChange={e => setFormData({ ...formData, vehicle_color: e.target.value })} />
@@ -352,11 +352,11 @@ const VipVehicles: React.FC = () => {
 
               <div>
                 <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Owner Information</h4>
-                <div className="grid grid-cols-2 gap-4 mb-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                   <Input label="Owner Name" value={formData.owner_name} onChange={e => setFormData({ ...formData, owner_name: e.target.value })} required />
                   <Input label="Title" value={formData.owner_title} onChange={e => setFormData({ ...formData, owner_title: e.target.value })} placeholder="e.g. Pastor, Bishop" />
                 </div>
-                <div className="grid grid-cols-2 gap-4 mb-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                   <Input label="Phone" value={formData.owner_phone} onChange={e => setFormData({ ...formData, owner_phone: e.target.value })} />
                   <Input label="Email" type="email" value={formData.owner_email} onChange={e => setFormData({ ...formData, owner_email: e.target.value })} />
                 </div>
@@ -365,7 +365,7 @@ const VipVehicles: React.FC = () => {
 
               <div>
                 <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Driver (Optional)</h4>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input label="Driver Name" value={formData.driver_name} onChange={e => setFormData({ ...formData, driver_name: e.target.value })} />
                   <Input label="Driver Phone" value={formData.driver_phone} onChange={e => setFormData({ ...formData, driver_phone: e.target.value })} />
                 </div>
@@ -373,7 +373,7 @@ const VipVehicles: React.FC = () => {
 
               <div>
                 <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Access Level</h4>
-                <div className="grid grid-cols-3 gap-3 mb-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
                   {VIP_LEVELS.map(level => (
                     <button
                       key={level.value}

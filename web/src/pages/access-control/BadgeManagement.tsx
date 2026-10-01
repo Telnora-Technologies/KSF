@@ -243,6 +243,7 @@ const BadgeManagement: React.FC = () => {
         <div className="p-4 bg-red-50 text-red-700 rounded-md border border-red-200 text-center">{error}</div>
       ) : (
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
@@ -295,6 +296,7 @@ const BadgeManagement: React.FC = () => {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
@@ -319,12 +321,12 @@ const BadgeManagement: React.FC = () => {
               {/* CREATE FORM */}
               {modalType === 'create' && (
                 <form onSubmit={handleCreateBadge} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Input label="First Name" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.first_name} onChange={e => setBadgeFormData({...badgeFormData, first_name: e.target.value})} required />
                     <Input label="Last Name" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.last_name} onChange={e => setBadgeFormData({...badgeFormData, last_name: e.target.value})} required />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Input label="Contact Number" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.contact_number} onChange={e => setBadgeFormData({...badgeFormData, contact_number: e.target.value})} required />
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Access Type</label>
@@ -353,14 +355,14 @@ const BadgeManagement: React.FC = () => {
 
                   {showAdditionalDetails && (
                     <div className="space-y-4">
-                      <div className="grid grid-cols-4 gap-4">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                         <Input label="Prefix" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.prefix} onChange={e => setBadgeFormData({...badgeFormData, prefix: e.target.value})} />
                         <Input label="Middle Name" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.middle_name} onChange={e => setBadgeFormData({...badgeFormData, middle_name: e.target.value})} />
                         <Input label="Aliases" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.aliases} onChange={e => setBadgeFormData({...badgeFormData, aliases: e.target.value})} />
                         <Input label="Suffix" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.suffix} onChange={e => setBadgeFormData({...badgeFormData, suffix: e.target.value})} />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1">Gender</label>
                           <select className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-gray-900" value={badgeFormData.gender} onChange={e => setBadgeFormData({...badgeFormData, gender: e.target.value})}>
@@ -384,7 +386,7 @@ const BadgeManagement: React.FC = () => {
 
                       <Input label="Email" type="email" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.email} onChange={e => setBadgeFormData({...badgeFormData, email: e.target.value})} />
                       <Input label="Address" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.address} onChange={e => setBadgeFormData({...badgeFormData, address: e.target.value})} />
-                      <div className="grid grid-cols-3 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <Input label="State of Origin" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.state_of_origin} onChange={e => setBadgeFormData({...badgeFormData, state_of_origin: e.target.value})} />
                         <Input label="LGA" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.lga} onChange={e => setBadgeFormData({...badgeFormData, lga: e.target.value})} />
                         <div>
@@ -396,30 +398,30 @@ const BadgeManagement: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <Input label="Number of Children" className='bg-white text-gray-900 border-gray-300' type="number" value={badgeFormData.number_of_children} onChange={e => setBadgeFormData({...badgeFormData, number_of_children: e.target.value})} />
                         <Input label="Membership Status" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.membership_status} onChange={e => setBadgeFormData({...badgeFormData, membership_status: e.target.value})} />
                       </div>
 
-                      <div className="grid grid-cols-3 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <Input label="Year Joined" className='bg-white text-gray-900 border-gray-300' type="number" value={badgeFormData.year_joined} onChange={e => setBadgeFormData({...badgeFormData, year_joined: e.target.value})} />
                         <Input label="Department / Unit" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.department_affiliation} onChange={e => setBadgeFormData({...badgeFormData, department_affiliation: e.target.value})} />
                         <Input label="Hospitality Needs" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.hospitality_needs} onChange={e => setBadgeFormData({...badgeFormData, hospitality_needs: e.target.value})} placeholder="Water, Tea, Light Snack" />
                       </div>
 
-                      <div className="grid grid-cols-3 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <Input label="Personal Assistant Name" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.personal_assistant_name} onChange={e => setBadgeFormData({...badgeFormData, personal_assistant_name: e.target.value})} />
                         <Input label="Personal Assistant Number" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.personal_assistant_number} onChange={e => setBadgeFormData({...badgeFormData, personal_assistant_number: e.target.value})} />
                         <Input label="Personal Assistant Address" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.personal_assistant_address} onChange={e => setBadgeFormData({...badgeFormData, personal_assistant_address: e.target.value})} />
                       </div>
 
-                      <div className="grid grid-cols-3 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <Input label="Emergency Contact Name" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.emergency_contact_name} onChange={e => setBadgeFormData({...badgeFormData, emergency_contact_name: e.target.value})} />
                         <Input label="Relationship" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.emergency_contact_relationship} onChange={e => setBadgeFormData({...badgeFormData, emergency_contact_relationship: e.target.value})} />
                         <Input label="Emergency Contact Number" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.emergency_contact_number} onChange={e => setBadgeFormData({...badgeFormData, emergency_contact_number: e.target.value})} />
                       </div>
 
-                      <div className="grid grid-cols-3 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1">Parking Privileges</label>
                           <select className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-gray-900" value={badgeFormData.parking_privileges} onChange={e => setBadgeFormData({...badgeFormData, parking_privileges: e.target.value})}>
@@ -444,7 +446,7 @@ const BadgeManagement: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <Input label="Number of Cars in Motorcade" className='bg-white text-gray-900 border-gray-300' type="number" value={badgeFormData.number_of_cars_in_motorcade} onChange={e => setBadgeFormData({...badgeFormData, number_of_cars_in_motorcade: e.target.value})} />
                         <Input label="Plate Number of Priority Car" className='bg-white text-gray-900 border-gray-300' value={badgeFormData.plate_number_priority_car} onChange={e => setBadgeFormData({...badgeFormData, plate_number_priority_car: e.target.value})} />
                       </div>
@@ -529,7 +531,7 @@ const BadgeManagement: React.FC = () => {
                   </div>
 
                   {/* Additional Info */}
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="p-3 bg-white border rounded-lg">
                       <div className="text-xs text-gray-500 mb-1 flex items-center"><User className="w-3 h-3 mr-1" /> Issued By</div>
                       <div className="text-gray-700 font-medium text-sm">{selectedBadge.issued_by?.user_name || 'System'}</div>

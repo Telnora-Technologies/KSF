@@ -66,6 +66,7 @@ const Blacklist: React.FC = () => {
         <div className="p-4 bg-red-50 text-red-700 rounded-md border border-red-200">{error}</div>
       ) : (
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
@@ -92,6 +93,7 @@ const Blacklist: React.FC = () => {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

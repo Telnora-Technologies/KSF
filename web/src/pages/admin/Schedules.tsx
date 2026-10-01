@@ -214,7 +214,8 @@ const Schedules: React.FC = () => {
         {loading ? (
              <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-gray-500" /></div>
         ) : scheduleViewMode === 'mine' ? (
-            <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+            <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
+              <div className="min-w-[700px]">
                 <div className="grid grid-cols-6 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
                     <div>Date</div>
                     <div>Start Time</div>
@@ -255,9 +256,11 @@ const Schedules: React.FC = () => {
                         );
                     }) : <p className="p-8 text-center text-gray-500 italic">You have no upcoming shifts assigned.</p>}
                 </div>
+              </div>
             </div>
         ) : scheduleViewMode === 'on-duty' ? (
-            <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+            <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
+              <div className="min-w-[600px]">
                 <div className="grid grid-cols-5 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
                     <div>Personnel</div>
                     <div>Unit</div>
@@ -284,9 +287,11 @@ const Schedules: React.FC = () => {
                         </div>
                     )) : <p className="p-8 text-center text-gray-500 italic">No personnel currently on duty.</p>}
                 </div>
+              </div>
             </div>
         ) : (
-            <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+            <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
+              <div className="min-w-[500px]">
                 <div className="grid grid-cols-4 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
                     <div>Name</div>
                     <div>Role</div>
@@ -312,6 +317,7 @@ const Schedules: React.FC = () => {
                          </div>
                      )) : <p className="p-8 text-center text-gray-500">No personnel found matching search.</p>}
                 </div>
+              </div>
             </div>
         )}
 

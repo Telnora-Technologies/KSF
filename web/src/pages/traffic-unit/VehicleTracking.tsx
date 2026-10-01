@@ -123,6 +123,7 @@ const VehicleTracking: React.FC = () => {
         <div className="flex justify-center h-64 items-center"><Loader2 className="animate-spin w-8 h-8 text-gray-500" /></div>
       ) : (
         <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
@@ -160,6 +161,7 @@ const VehicleTracking: React.FC = () => {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

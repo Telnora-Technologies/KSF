@@ -108,12 +108,12 @@ const AccessLog: React.FC = () => {
             <div className="px-6 py-3 bg-gray-50 rounded-t-lg border-b border-gray-200">
               <h3 className="text-sm font-semibold text-gray-700">Recent Badge Entries</h3>
             </div>
-            <div className="divide-y divide-gray-200">
+            <div className="divide-y divide-gray-200 overflow-x-auto">
               {badges.length === 0 ? (
                 <p className="text-center text-gray-500 py-8">No badges found.</p>
               ) : (
                 badges.slice(0, 10).map(badge => (
-                  <div key={badge.id} className="grid grid-cols-4 gap-4 px-6 py-3 items-center text-sm">
+                  <div key={badge.id} className="grid grid-cols-4 gap-4 px-6 py-3 items-center text-sm min-w-[500px]">
                     <div>
                       <div className="text-gray-900 font-medium">{badge.first_name} {badge.last_name}</div>
                       <div className="text-xs text-gray-500">{badge.badge_number}</div>

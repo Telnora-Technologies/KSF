@@ -402,6 +402,7 @@ const AnalyticsAccess: React.FC = () => {
                             <h3 className="font-semibold text-gray-900">Member Performance Breakdown</h3>
                             <span className="text-sm text-gray-500">{selectedUnit.members.length} Members</span>
                         </div>
+                        <div className="overflow-x-auto">
                         <table className="min-w-full divide-y divide-gray-200">
                             <thead className="bg-gray-50">
                                 <tr>
@@ -461,6 +462,7 @@ const AnalyticsAccess: React.FC = () => {
                                 ))}
                             </tbody>
                         </table>
+                        </div>
                      </div>
                   </div>
                 </>
