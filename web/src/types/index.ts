@@ -375,17 +375,3 @@ export interface TransportDashboardProgramOverview {
   routes_requiring_action: number;
   open_alerts: number;
 }
-
-export interface TransportDashboardProgramOverview {
-  program_id: number;
-  program_name: string;
-  status: string;
-  total_routes: number;
-  total_expected_attendance: number;
-  total_confirmed_attendance: number;
-  total_seats_assigned: number;
-  coverage_percentage: number;
-  active_vehicles: number;
-  routes_requiring_action: number;
-  open_alerts: number;
-}
