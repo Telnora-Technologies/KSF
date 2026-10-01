@@ -11,9 +11,9 @@ func TestOriginAllowedRules(t *testing.T) {
 	t.Setenv("CORS_ALLOWED_ORIGINS", "https://admin.example.org/, https://other.example.org")
 
 	for _, ok := range []string{
-		"https://koinoniaspecialforces.com",
-		"https://www.koinoniaspecialforces.com",
-		"https://KOINONIASPECIALFORCES.com",
+		"https://koinoniaspecialforces.site",
+		"https://www.koinoniaspecialforces.site",
+		"https://KOINONIASPECIALFORCES.site",
 		"https://admin.example.org", // from the setting (trailing slash tolerated)
 		"https://other.example.org",
 	} {
@@ -24,9 +24,9 @@ func TestOriginAllowedRules(t *testing.T) {
 	for _, bad := range []string{
 		"", "*", "null",
 		"https://evil.example.com",
-		"https://koinoniaspecialforces.com.evil.com",
-		"http://koinoniaspecialforces.com", // wrong scheme
-		"http://localhost:3000",            // local pages are not allowed in production
+		"https://koinoniaspecialforces.site.evil.com",
+		"http://koinoniaspecialforces.site", // wrong scheme
+		"http://localhost:3000",             // local pages are not allowed in production
 		"http://127.0.0.1:8081",
 	} {
 		if originAllowed(bad) {
@@ -74,8 +74,8 @@ func TestCorsResponses(t *testing.T) {
 		return w
 	}
 
-	good := call("https://koinoniaspecialforces.com")
-	if got := good.Header().Get("Access-Control-Allow-Origin"); got != "https://koinoniaspecialforces.com" {
+	good := call("https://koinoniaspecialforces.site")
+	if got := good.Header().Get("Access-Control-Allow-Origin"); got != "https://koinoniaspecialforces.site" {
 		t.Errorf("allowed site: Allow-Origin = %q", got)
 	}
 	if good.Header().Get("Access-Control-Allow-Credentials") != "" {

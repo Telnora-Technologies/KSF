@@ -18,6 +18,8 @@ var allowedWebOrigins = []string{
 	"https://koinoniaspecialforces.site",
 	"https://www.koinoniaspecialforces.site",
 	"https://koinoniaspecialforces.vercel.app",
+	"https://ksf-command.vercel.app",
+	"https://koinonia-ksf.vercel.app",
 }
 
 // isProduction reports whether the server runs as the live service.
