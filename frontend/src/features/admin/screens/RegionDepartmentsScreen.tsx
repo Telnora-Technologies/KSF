@@ -10,13 +10,16 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
-import { useGetDepartmentsQuery, useGetOrganizationsQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
+import { useGetRegionsQuery, useGetOrganizationsQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
+// Route file is still named "regionDepartments" (kept to avoid a wider
+// expo-router file rename) but now lists an organization's Locations
+// instead of its Departments — departments are gone from the UI.
 const RegionDepartmentsScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
@@ -30,7 +33,7 @@ const RegionDepartmentsScreen = () => {
   const organizationId = parseNumberParam(params.organizationId);
   const organizationNameParam = Array.isArray(params.organizationName) ? params.organizationName[0] : params.organizationName;
 
-  const { data: departmentsData = [], isLoading, error: departmentsError } = useGetDepartmentsQuery();
+  const { data: locationsData = [], isLoading, error: locationsError } = useGetRegionsQuery();
   const { data: organizationsData = [] } = useGetOrganizationsQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
 
@@ -40,22 +43,23 @@ const RegionDepartmentsScreen = () => {
     return match?.name || 'Organization';
   }, [organizationNameParam, organizationsData, organizationId]);
 
-  const departments = useMemo(() => {
+  const locations = useMemo(() => {
     if (!organizationId) return [];
-    return departmentsData.filter(d => d.organization_id === organizationId);
-  }, [departmentsData, organizationId]);
+    return locationsData.filter(l => l.organization_id === organizationId);
+  }, [locationsData, organizationId]);
 
-  const handleAddDepartment = () => {
+  const handleAddLocation = () => {
     if (!organizationId) return;
-    router.push({ pathname: '/(app)/addDepartment', params: { organizationId: String(organizationId) } });
+    router.push({ pathname: '/(app)/addRegion', params: { organizationId: String(organizationId) } });
   };
 
-  const handleOpenDepartment = (department: { id: number; name: string; expression: string }) => {
+  const handleOpenLocation = (location: { id: number; name: string }) => {
     router.push({
       pathname: '/(app)/departmentMembers',
       params: {
-        departmentId: String(department.id),
-        departmentName: department.name,
+        organizationId: String(organizationId),
+        locationId: String(location.id),
+        locationName: location.name,
       },
     });
   };
@@ -64,7 +68,7 @@ const RegionDepartmentsScreen = () => {
     <ScreenContainer edges={['top']} scrollable={false}>
       <AppHeader
         title={organizationName}
-        subtitle="Departments"
+        subtitle="Locations"
         icon="business"
         showBackButton
         userAvatar={undefined}
@@ -74,13 +78,13 @@ const RegionDepartmentsScreen = () => {
       <View style={styles.addSection}>
         <TouchableOpacity
           style={[styles.addCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
-          onPress={handleAddDepartment}
-          accessibilityLabel="Register New Department"
+          onPress={handleAddLocation}
+          accessibilityLabel="Register New Location"
           accessibilityRole="button"
         >
           <View style={styles.addInfo}>
-            <Text style={[styles.addTitle, { color: theme.colors.text }]}>Register New Department</Text>
-            <Text style={[styles.addSubtitle, { color: theme.colors.textSecondary }]}>Add units under this organization</Text>
+            <Text style={[styles.addTitle, { color: theme.colors.text }]}>Register New Location</Text>
+            <Text style={[styles.addSubtitle, { color: theme.colors.textSecondary }]}>Add a branch under this organization</Text>
           </View>
           <View style={[styles.addIcon, { backgroundColor: theme.colors.primary }]}><Ionicons name="add" size={24} color={theme.colors.white} /></View>
         </TouchableOpacity>
@@ -90,37 +94,37 @@ const RegionDepartmentsScreen = () => {
         <ActivityIndicator style={{ marginTop: 40 }} color={theme.colors.primary} />
       ) : (
         <FlatList
-          data={departments}
+          data={locations}
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
-            departmentsError ? (
+            locationsError ? (
               <View style={styles.emptyState}>
                 <Ionicons name="cloud-offline-outline" size={32} color={theme.colors.textSecondary} />
-                <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>Failed to load departments</Text>
+                <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>Failed to load locations</Text>
                 <Text style={[styles.emptySubtitle, { color: theme.colors.textSecondary }]}>Please try again shortly.</Text>
               </View>
             ) : (
               <View style={styles.emptyState}>
-                <Ionicons name="layers-outline" size={32} color={theme.colors.textSecondary} />
-                <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>No departments yet</Text>
-                <Text style={[styles.emptySubtitle, { color: theme.colors.textSecondary }]}>Create the first department for this region.</Text>
+                <Ionicons name="location-outline" size={32} color={theme.colors.textSecondary} />
+                <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>No locations yet</Text>
+                <Text style={[styles.emptySubtitle, { color: theme.colors.textSecondary }]}>Create the first location for this organization.</Text>
               </View>
             )
           }
           renderItem={({ item }) => (
             <TouchableOpacity
               style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
-              onPress={() => handleOpenDepartment(item)}
+              onPress={() => handleOpenLocation(item)}
               activeOpacity={0.85}
-              accessibilityLabel={`${item.name}, ${item.expression || 'Department unit'}`}
+              accessibilityLabel={`${item.name}, ${item.expression || 'Location'}`}
               accessibilityRole="button"
             >
               <View style={styles.itemMain}>
-                <Ionicons name="business" size={22} color={theme.colors.textSecondary} />
+                <Ionicons name="location" size={22} color={theme.colors.textSecondary} />
                 <View style={styles.itemInfo}>
                   <Text style={[styles.itemTitle, { color: theme.colors.text }]}>{item.name}</Text>
-                  <Text style={[styles.itemSub, { color: theme.colors.textSecondary }]}>{item.expression || 'Department unit'}</Text>
+                  <Text style={[styles.itemSub, { color: theme.colors.textSecondary }]}>{item.expression}</Text>
                 </View>
               </View>
               <StatusBadge label="OPERATIONAL" type="info" />

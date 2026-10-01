@@ -20,9 +20,15 @@ const RevocationCoolingOffPeriod = 72 * time.Hour
 // AssignWorkforceID is the single entry point for giving an outside person an ID.
 // The person is recorded (name, age, phone) and issued the ID in one step. It
 // always prefers reusing the lowest-numbered eligible AVAILABLE slot for
-// this exact (organization, department, location) scope before creating a
-// brand-new sequence number — there is no manual counter to reset.
-func AssignWorkforceID(departmentId uint, locationId uint, person workforceModel.PersonDetails, actor userModel.Users) (workforceModel.Workforce, error) {
+// this exact (organization, location) scope before creating a brand-new
+// sequence number — there is no manual counter to reset.
+//
+// Department no longer exists as something an admin picks or manages (the
+// Organization/Location redesign) — every organization quietly gets one
+// internal department (see getOrCreateDefaultDepartment) that every new ID
+// slot is filed under, purely to satisfy the existing database shape. It
+// never appears in the generated label or anywhere in the UI.
+func AssignWorkforceID(organizationId uint, locationId uint, person workforceModel.PersonDetails, actor userModel.Users) (workforceModel.Workforce, error) {
 	db := database.GetDB()
 
 	person, err := person.Validated()
@@ -30,30 +36,39 @@ func AssignWorkforceID(departmentId uint, locationId uint, person workforceModel
 		return workforceModel.Workforce{}, err
 	}
 
-	var dept workforceModel.Departments
-	if err := db.Preload("Organization").First(&dept, departmentId).Error; err != nil {
-		return workforceModel.Workforce{}, fmt.Errorf("department not found")
+	var org workforceModel.Organization
+	if err := db.First(&org, organizationId).Error; err != nil {
+		return workforceModel.Workforce{}, fmt.Errorf("organization not found")
 	}
 	var location workforceModel.Location
 	if err := db.First(&location, locationId).Error; err != nil {
 		return workforceModel.Workforce{}, fmt.Errorf("location not found")
 	}
-	organizationId := dept.OrganizationId
+	if location.OrganizationId != organizationId {
+		return workforceModel.Workforce{}, fmt.Errorf("this location does not belong to the chosen organization")
+	}
+
+	dept, err := getOrCreateDefaultDepartment(db, organizationId)
+	if err != nil {
+		return workforceModel.Workforce{}, err
+	}
+	departmentId := dept.ID
 
 	var work workforceModel.Workforce
 	err = db.Transaction(func(tx *gorm.DB) error {
 		// Locking the department row serializes every concurrent assignment
-		// attempt for this department (across all its locations) so the
+		// attempt for this organization (across all its locations) so the
 		// "find lowest available slot / else next sequence" read below can
 		// never race with another assignment for the same scope.
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&workforceModel.Departments{}, departmentId).Error; err != nil {
-			return fmt.Errorf("department not found")
+			return fmt.Errorf("internal department not found")
 		}
 
-		// The same person (same phone number) must not hold two active IDs in one
-		// department. Checked under the department lock so two taps cannot both pass.
-		if existing, found := activeHolderByPhone(tx, departmentId, person.PhoneNumber, 0); found {
-			return fmt.Errorf("%s (%s) already holds ID %s in this department.", existing.Name, existing.PhoneNumber, existing.Label)
+		// The same person (same phone number) must not hold two active IDs in
+		// one organization. Checked under the department lock so two taps
+		// cannot both pass.
+		if existing, found := activeHolderByPhone(tx, organizationId, person.PhoneNumber, 0); found {
+			return fmt.Errorf("%s (%s) already holds ID %s in this organization.", existing.Name, existing.PhoneNumber, existing.Label)
 		}
 
 		now := time.Now()
@@ -93,7 +108,7 @@ func AssignWorkforceID(departmentId uint, locationId uint, person workforceModel
 				DepartmentId:   departmentId,
 				LocationId:     locationId,
 				Sequence:       maxSeq + 1,
-				Label:          fmt.Sprintf("%s/%s/%s/%04d", dept.Organization.Code, dept.Expression, location.Expression, maxSeq+1),
+				Label:          fmt.Sprintf("%s/%s/%04d", org.Code, location.Expression, maxSeq+1),
 				Status:         "ACTIVE",
 			}
 			if err := tx.Create(&slot).Error; err != nil {
@@ -145,12 +160,12 @@ func AssignWorkforceID(departmentId uint, locationId uint, person workforceModel
 	return work, nil
 }
 
-// activeHolderByPhone finds another ACTIVE workforce person in the department with
-// the same (normalised) phone number. excludeId lets an edit ignore the person
-// being edited.
-func activeHolderByPhone(tx *gorm.DB, departmentId uint, phone string, excludeId uint) (workforceModel.Workforce, bool) {
+// activeHolderByPhone finds another ACTIVE workforce person in the organization
+// with the same (normalised) phone number. excludeId lets an edit ignore the
+// person being edited.
+func activeHolderByPhone(tx *gorm.DB, organizationId uint, phone string, excludeId uint) (workforceModel.Workforce, bool) {
 	var existing workforceModel.Workforce
-	q := tx.Where("department_id = ? AND RIGHT(phone_number, 9) = ? AND is_active = ?", departmentId, workforceModel.PhoneKey(phone), true)
+	q := tx.Where("organization_id = ? AND RIGHT(phone_number, 9) = ? AND is_active = ?", organizationId, workforceModel.PhoneKey(phone), true)
 	if excludeId != 0 {
 		q = q.Where("id <> ?", excludeId)
 	}
@@ -158,6 +173,38 @@ func activeHolderByPhone(tx *gorm.DB, departmentId uint, phone string, excludeId
 		return workforceModel.Workforce{}, false
 	}
 	return existing, true
+}
+
+// getOrCreateDefaultDepartment returns the one internal department used to
+// satisfy Workforce/WorkforceIDSlot's existing DepartmentId column now that
+// Department is no longer a concept an admin picks or manages (see the
+// Organization/Location redesign). Created lazily the first time an
+// organization needs it; any real departments an organization already has
+// are left completely untouched — this never reuses or renames them.
+func getOrCreateDefaultDepartment(db *gorm.DB, organizationId uint) (workforceModel.Departments, error) {
+	const internalExpression = "GENERAL"
+	var dept workforceModel.Departments
+	err := db.Where("organization_id = ? AND expression = ?", organizationId, internalExpression).First(&dept).Error
+	if err == nil {
+		return dept, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return workforceModel.Departments{}, err
+	}
+	dept = workforceModel.Departments{
+		Name:           "General",
+		Expression:     internalExpression,
+		OrganizationId: organizationId,
+	}
+	if err := db.Create(&dept).Error; err != nil {
+		// Lost a create race with another first-ever assignment for this
+		// organization - the row now exists, so just read it back.
+		if err2 := db.Where("organization_id = ? AND expression = ?", organizationId, internalExpression).First(&dept).Error; err2 == nil {
+			return dept, nil
+		}
+		return workforceModel.Departments{}, err
+	}
+	return dept, nil
 }
 
 // RevokeWorkforceID removes a person from their currently held ID. The slot

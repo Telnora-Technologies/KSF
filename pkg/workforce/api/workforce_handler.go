@@ -12,24 +12,24 @@ import (
 	req "github.com/ksf-service/utils/http"
 )
 
-// createWorkforceRequest is an outside person: their details plus the department and
+// createWorkforceRequest is an outside person: their details plus the organization and
 // branch (location) the ID is issued for. There is no app user in this request.
 type createWorkforceRequest struct {
 	workforceModel.PersonDetails
-	DepartmentId uint `json:"department_id"`
-	LocationId   uint `json:"location_id"`
+	OrganizationId uint `json:"organization_id"`
+	LocationId     uint `json:"location_id"`
 }
 
 // WorkforceHandler handles HTTP requests
 func CreateWorkForce(w http.ResponseWriter, r *http.Request) {
 	var body createWorkforceRequest
 	req.GetRequestBody(r, &body)
-	if body.DepartmentId == 0 || body.LocationId == 0 {
-		req.SendSuccessResponse(w, false, nil, "Choose a department and a branch.", http.StatusBadRequest)
+	if body.OrganizationId == 0 || body.LocationId == 0 {
+		req.SendSuccessResponse(w, false, nil, "Choose an organization and a branch.", http.StatusBadRequest)
 		return
 	}
 	user := req.GetLoggedInUser(r)
-	work, err := usecase.AssignWorkforceID(body.DepartmentId, body.LocationId, body.PersonDetails, user)
+	work, err := usecase.AssignWorkforceID(body.OrganizationId, body.LocationId, body.PersonDetails, user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -61,9 +61,6 @@ func CreateLocation(w http.ResponseWriter, r *http.Request) {
 	location := workforceModel.Location{}
 	req.GetRequestBody(r, &location)
 	location.ID = 0 // a new location, never an overwrite of an existing one
-	if location.Type == "" {
-		location.Type = "OPERATIONAL_REGION"
-	}
 	err := location.ValidateCreateLocation()
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
@@ -372,15 +369,15 @@ func UploadWorkforceCSV(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "invalid upload - please choose a file and try again", http.StatusBadRequest)
 		return
 	}
-	departmentIDStr := r.FormValue("department_id")
+	organizationIDStr := r.FormValue("organization_id")
 	locationIDStr := r.FormValue("location_id")
-	if departmentIDStr == "" || locationIDStr == "" {
-		req.SendSuccessResponse(w, false, nil, "department_id and location_id are required", http.StatusBadRequest)
+	if organizationIDStr == "" || locationIDStr == "" {
+		req.SendSuccessResponse(w, false, nil, "organization_id and location_id are required", http.StatusBadRequest)
 		return
 	}
-	departmentID, err := strconv.ParseUint(departmentIDStr, 10, 32)
+	organizationID, err := strconv.ParseUint(organizationIDStr, 10, 32)
 	if err != nil {
-		req.SendSuccessResponse(w, false, nil, "invalid department_id", http.StatusBadRequest)
+		req.SendSuccessResponse(w, false, nil, "invalid organization_id", http.StatusBadRequest)
 		return
 	}
 	locationID, err := strconv.ParseUint(locationIDStr, 10, 32)
@@ -404,7 +401,7 @@ func UploadWorkforceCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	job, err := usecase.CreateWorkforceFromCSV(people, uint(departmentID), uint(locationID), user)
+	job, err := usecase.CreateWorkforceFromCSV(people, uint(organizationID), uint(locationID), user)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return

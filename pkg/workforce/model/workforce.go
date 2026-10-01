@@ -28,27 +28,24 @@ type Organization struct {
 	IssuedCount int64 `gorm:"-" json:"issued_count"`
 }
 
-// Location replaces the old flat WorkForceRegion with a simple hierarchy
-// (COUNTRY -> STATE -> CITY -> OPERATIONAL_REGION) via ParentId, so the
-// platform isn't limited to a single country's worth of places. Locations
-// are shared reference data across all organizations — two organizations
-// both operating in "Lagos" point at the same row.
+// Location is a simple named place (e.g. "Abuja") that belongs to exactly
+// one Organization — "KMEDIA/ABJ/0001". It used to require a
+// COUNTRY->STATE->CITY->OPERATIONAL_REGION parent chain (via a ParentId)
+// before it could be created at all, which blocked creating a single
+// standalone place with nothing to nest it under; that hierarchy and the
+// cross-organization sharing it implied are both gone. Old Type/ParentId
+// columns are left in the database (untouched, unused) so no existing row
+// is affected by this change.
 type Location struct {
-	ID        uint             `bson:"_id,omitempty" json:"id,omitempty"`
-	CreatedAt time.Time        `bson:"created_at" json:"created_at"`
-	UpdatedAt time.Time        `bson:"updated_at" json:"updated_at"`
-	Creator   *userModel.Users `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
-	CreatorId uint             `gorm:"not null" bson:"creator_id" json:"creator_id"`
-	Name      string           `gorm:"not null" bson:"name" json:"name"`
-	Expression string          `gorm:"not null;index:idx_parent_expr,unique" bson:"expression" json:"expression"`
-	// C6b: type was a MySQL-only enum(...) column - switched to a plain
-	// varchar so SQLite-backed tests can build this table too. Go-level
-	// validation already restricts the real values written here; MySQL and
-	// SQLite treat varchar identically, so this changes nothing about what
-	// can actually be stored.
-	Type      string           `gorm:"type:varchar(30);not null;default:'OPERATIONAL_REGION'" bson:"type" json:"type"`
-	ParentId  *uint            `gorm:"index:idx_parent_expr,unique" bson:"parent_id" json:"parent_id,omitempty"`
-	Parent    *Location        `gorm:"foreignKey:ParentId" json:"parent,omitempty"`
+	ID             uint             `bson:"_id,omitempty" json:"id,omitempty"`
+	CreatedAt      time.Time        `bson:"created_at" json:"created_at"`
+	UpdatedAt      time.Time        `bson:"updated_at" json:"updated_at"`
+	Creator        *userModel.Users `gorm:"foreignKey:CreatorId" json:"creator,omitempty"`
+	CreatorId      uint             `gorm:"not null" bson:"creator_id" json:"creator_id"`
+	Name           string           `gorm:"not null" bson:"name" json:"name"`
+	Expression     string           `gorm:"not null;index:idx_org_loc_expr,unique" bson:"expression" json:"expression"`
+	OrganizationId uint             `gorm:"not null;index:idx_org_loc_expr,unique" bson:"organization_id" json:"organization_id"`
+	Organization   *Organization    `gorm:"foreignKey:OrganizationId" json:"organization,omitempty"`
 	// IssuedCount is populated the same way Operations.IncidentCount is — a
 	// single batch query (see usecase.attachLocationIssuedCounts), never a
 	// per-row query. Not stored; used by the frontend to lock the
@@ -171,13 +168,6 @@ func Init() {
 	))
 }
 
-func (u Workforce) ValidateCreateWorkforce() error {
-	return validation.ValidateStruct(&u,
-		validation.Field(&u.DepartmentId, validation.Required),
-		validation.Field(&u.LocationId, validation.Required),
-	)
-}
-
 func (d Departments) ValidateCreateDepartment() error {
 	return validation.ValidateStruct(&d,
 		validation.Field(&d.Name, validation.Required),
@@ -190,7 +180,7 @@ func (l Location) ValidateCreateLocation() error {
 	return validation.ValidateStruct(&l,
 		validation.Field(&l.Name, validation.Required),
 		validation.Field(&l.Expression, validation.Required),
-		validation.Field(&l.Type, validation.Required),
+		validation.Field(&l.OrganizationId, validation.Required),
 	)
 }
 

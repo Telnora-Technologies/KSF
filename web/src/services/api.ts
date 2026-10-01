@@ -224,20 +224,6 @@ export interface ApiTrainingMaterial {
   unit_id: number;
 }
 
-export interface ApiDepartment {
-  id: number;
-  created_at: string;
-  updated_at: string;
-  creator: Partial<ApiUser>;
-  creator_id: number;
-  name: string;
-  // Real fields the backend already sends but this interface never typed -
-  // organization_id is required server-side (pkg/workforce/model), expression
-  // is the department's real short code.
-  organization_id?: number;
-  expression?: string;
-}
-
 export interface ApiWorkforce {
   id: number;
   created_at: string;
@@ -245,14 +231,19 @@ export interface ApiWorkforce {
   creator: Partial<ApiUser>;
   creator_id: number;
   label: string;
-  workforce_state: string;
   name: string;
   age: string;
-  department: ApiDepartment;
-  department_id: number;
   phone_number: string;
+  organization_id: number;
+  organization?: Partial<ApiOrganization>;
+  location_id: number;
+  location?: ApiRegion;
 }
 
+// A Location is just a named place ("Abuja") plus its Identifier Code
+// (expression) and which Organization it belongs to - the old
+// COUNTRY->STATE->CITY->OPERATIONAL_REGION Type/ParentId hierarchy is gone
+// (see pkg/workforce/model.Location).
 export interface ApiRegion {
   id: number;
   created_at: string;
@@ -261,12 +252,9 @@ export interface ApiRegion {
   creator_id: number;
   name: string;
   expression: string;
-  // Real fields the backend already sends (pkg/workforce's Location model)
-  // but this interface never typed - needed for the location hierarchy
-  // (COUNTRY -> STATE -> CITY -> OPERATIONAL_REGION) the real backend
-  // validates on create.
-  type?: 'COUNTRY' | 'STATE' | 'CITY' | 'OPERATIONAL_REGION';
-  parent_id?: number | null;
+  organization_id: number;
+  organization?: Partial<ApiOrganization>;
+  issued_count?: number;
 }
 
 export interface ApiAuditLog {
@@ -1524,20 +1512,7 @@ class ApiClient {
     return this.request(`/broadcast/${broadcastId}/receipts`);
   }
 
-  // --- Workforce and Departments ---
-  async createWorkforce(workforceData: {
-    age: string;
-    department_id: number;
-    name: string;
-    phone_number: string;
-    workforce_state: string;
-  }): Promise<{ success: boolean; data: ApiWorkforce }> {
-    return this.request('/workforce', {
-      method: 'POST',
-      body: JSON.stringify(workforceData),
-    });
-  }
-  
+  // --- Workforce ---
   async getAllWorkforce(): Promise<{ success: boolean; data: ApiWorkforce[] }> {
     return this.request('/workforce');
   }
@@ -1570,19 +1545,14 @@ class ApiClient {
   }
 
   // The real backend payload (pkg/workforce, NewWorkforcePayload on the
-  // phone app) needs department_id AND location_id, with age as a number -
-  // the existing createWorkforce() above doesn't match this (no
-  // location_id, age typed as string, an extra "workforce_state" field that
-  // isn't part of the real payload) and its one existing caller
-  // (WorkforceManagement.tsx) has its own separate, real gap (no location
-  // picker either) flagged as its own follow-up. This is a new, correctly-
-  // typed method for the Onboarding Wizard rather than a change to the
-  // existing (already broken) one, so nothing already compiling is touched.
+  // phone app) needs organization_id AND location_id, with age as a number.
+  // Department no longer exists as something an admin picks - the backend
+  // files every new ID under a quiet internal default department.
   async createWorkforceMember(data: {
     name: string;
     age: number;
     phone_number: string;
-    department_id: number;
+    organization_id: number;
     location_id: number;
   }): Promise<{ success: boolean; data: ApiWorkforce }> {
     return this.request('/workforce', {
@@ -1591,33 +1561,13 @@ class ApiClient {
     });
   }
 
-  async createDepartment(departmentData: {
-    name: string;
-    expression: string;
-    organization_id?: number;
-  }): Promise<{ success: boolean; data: ApiDepartment }> {
-    return this.request('/workforce/department', {
-      method: 'POST',
-      body: JSON.stringify(departmentData),
-    });
-  }
-
-  async getAllDepartments(): Promise<{ success: boolean; data: ApiDepartment[] }> {
-    return this.request('/workforce/department');
-  }
-  
   async createRegion(regionData: {
       name: string;
       expression: string;
-      type?: 'COUNTRY' | 'STATE' | 'CITY' | 'OPERATIONAL_REGION';
-      parent_id?: number;
+      organization_id: number;
   }): Promise<{ success: boolean; data: ApiRegion }> {
-    // G-found-during-Z4: this genuinely was the wrong URL (/workforce/region
-    // is not a real backend route - the actual route is /workforce/location,
-    // confirmed directly against pkg/workforce/api/workforce_router.go) -
-    // WorkforceManagement.tsx's own "create region" feature has been
-    // silently failing on every real use. Fixed here, not just for this
-    // new caller.
+    // The real backend route is /workforce/location, confirmed directly
+    // against pkg/workforce/api/workforce_router.go.
     return this.request('/workforce/location', {
         method: 'POST',
         body: JSON.stringify(regionData)
@@ -1628,10 +1578,12 @@ class ApiClient {
       return this.request('/workforce/location');
   }
 
-  // --- Workforce/Department/Region/Organization search, edit, delete ---
+  // --- Workforce/Region/Organization search, edit, delete ---
   // (mirrors frontend/src/features/admin/screens/ManageStructureScreen.tsx -
   // the web dashboard previously had no way to search, page, edit, or
   // delete any of these at all, just a single unpaginated create-only list.)
+  // Department CRUD still exists on the backend for backward compatibility
+  // but is no longer reachable from any UI flow.
   async searchWorkforce(params: { page?: number; limit?: number; search?: string } = {}): Promise<{ success: boolean; data: { workforce: ApiWorkforce[]; total: number } }> {
     const q = new URLSearchParams();
     if (params.page) q.set('page', String(params.page));
@@ -1641,29 +1593,12 @@ class ApiClient {
     return this.request(`/workforce/search${qs ? `?${qs}` : ''}`);
   }
 
-  async updateWorkforce(id: number, data: { name?: string; age?: number; phone_number?: string; department_id?: number; location_id?: number }): Promise<{ success: boolean; data: ApiWorkforce }> {
+  async updateWorkforce(id: number, data: { name?: string; age?: number; phone_number?: string; organization_id?: number; location_id?: number }): Promise<{ success: boolean; data: ApiWorkforce }> {
     return this.request(`/workforce/${id}`, { method: 'PUT', body: JSON.stringify(data) });
   }
 
   async deleteWorkforce(id: number): Promise<{ success: boolean }> {
     return this.request(`/workforce/${id}`, { method: 'DELETE' });
-  }
-
-  async searchDepartments(params: { page?: number; limit?: number; search?: string } = {}): Promise<{ success: boolean; data: { departments: ApiDepartment[]; total: number } }> {
-    const q = new URLSearchParams();
-    if (params.page) q.set('page', String(params.page));
-    if (params.limit) q.set('limit', String(params.limit));
-    if (params.search) q.set('search', params.search);
-    const qs = q.toString();
-    return this.request(`/workforce/department/search${qs ? `?${qs}` : ''}`);
-  }
-
-  async updateDepartment(id: number, data: { name?: string; expression?: string }): Promise<{ success: boolean; data: ApiDepartment }> {
-    return this.request(`/workforce/department/${id}`, { method: 'PUT', body: JSON.stringify(data) });
-  }
-
-  async deleteDepartment(id: number): Promise<{ success: boolean }> {
-    return this.request(`/workforce/department/${id}`, { method: 'DELETE' });
   }
 
   async updateRegion(id: number, data: { name?: string; expression?: string }): Promise<{ success: boolean; data: ApiRegion }> {
@@ -1692,12 +1627,12 @@ class ApiClient {
   }
 
   // Mirrors frontend/src/features/admin/screens/DepartmentMembersScreen.tsx's
-  // pickAndUploadCsv - bulk-adds workforce members to one department/branch
+  // pickAndUploadCsv - bulk-adds workforce members to one organization/branch
   // in one go. Never built on web before this (W-csv).
-  async uploadWorkforceCsv(file: File, departmentId: number, locationId: number): Promise<{ success: boolean; data: ApiBulkImportJob }> {
+  async uploadWorkforceCsv(file: File, organizationId: number, locationId: number): Promise<{ success: boolean; data: ApiBulkImportJob }> {
     const formData = new FormData();
     formData.append('csvFile', file);
-    formData.append('department_id', String(departmentId));
+    formData.append('organization_id', String(organizationId));
     formData.append('location_id', String(locationId));
     return this.request('/workforce/upload', { method: 'POST', body: formData });
   }
@@ -2241,14 +2176,9 @@ export const broadcastApi = {
 };
 
 export const workforceApi = {
-  createWorkforce: (workforceData: Parameters<ApiClient['createWorkforce']>[0]) =>
-    apiClient.createWorkforce(workforceData),
   createWorkforceMember: (data: Parameters<ApiClient['createWorkforceMember']>[0]) =>
     apiClient.createWorkforceMember(data),
   getAllWorkforce: () => apiClient.getAllWorkforce(),
-  createDepartment: (departmentData: Parameters<ApiClient['createDepartment']>[0]) =>
-    apiClient.createDepartment(departmentData),
-  getAllDepartments: () => apiClient.getAllDepartments(),
   createRegion: (regionData: Parameters<ApiClient['createRegion']>[0]) =>
     apiClient.createRegion(regionData),
   getAllRegions: () => apiClient.getAllRegions(),
@@ -2260,15 +2190,12 @@ export const workforceApi = {
   searchWorkforce: (params?: Parameters<ApiClient['searchWorkforce']>[0]) => apiClient.searchWorkforce(params),
   updateWorkforce: (id: number, data: Parameters<ApiClient['updateWorkforce']>[1]) => apiClient.updateWorkforce(id, data),
   deleteWorkforce: (id: number) => apiClient.deleteWorkforce(id),
-  searchDepartments: (params?: Parameters<ApiClient['searchDepartments']>[0]) => apiClient.searchDepartments(params),
-  updateDepartment: (id: number, data: Parameters<ApiClient['updateDepartment']>[1]) => apiClient.updateDepartment(id, data),
-  deleteDepartment: (id: number) => apiClient.deleteDepartment(id),
   updateRegion: (id: number, data: Parameters<ApiClient['updateRegion']>[1]) => apiClient.updateRegion(id, data),
   deleteRegion: (id: number) => apiClient.deleteRegion(id),
   searchOrganizations: (params?: Parameters<ApiClient['searchOrganizations']>[0]) => apiClient.searchOrganizations(params),
   updateOrganization: (id: number, data: Parameters<ApiClient['updateOrganization']>[1]) => apiClient.updateOrganization(id, data),
   deleteOrganization: (id: number) => apiClient.deleteOrganization(id),
-  uploadWorkforceCsv: (file: File, departmentId: number, locationId: number) => apiClient.uploadWorkforceCsv(file, departmentId, locationId),
+  uploadWorkforceCsv: (file: File, organizationId: number, locationId: number) => apiClient.uploadWorkforceCsv(file, organizationId, locationId),
   getWorkforceUploadJob: (jobId: number) => apiClient.getWorkforceUploadJob(jobId),
 };
 

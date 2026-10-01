@@ -212,14 +212,15 @@ export interface UpdateOrganizationPayload {
   code?: string;
 }
 
-// Location replaces the old flat "Region" — same {name, expression} shape,
-// plus an optional hierarchy (COUNTRY -> STATE -> CITY -> OPERATIONAL_REGION).
+// Location replaces the old flat "Region" — same {name, expression} shape.
+// The hierarchy is now flat: Organization -> Location -> Workforce. The old
+// Type/ParentId chain (COUNTRY -> STATE -> CITY -> OPERATIONAL_REGION) is gone.
 export interface Location {
   id: number;
   name: string;
   expression: string;
-  type: 'COUNTRY' | 'STATE' | 'CITY' | 'OPERATIONAL_REGION';
-  parent_id?: number | null;
+  organization_id: number;
+  organization?: Organization;
   created_at: string;
   updated_at: string;
   creator_id: number;
@@ -263,16 +264,6 @@ export interface Workforce {
     lastname: string;
   };
   user_id?: number;
-  department: {
-    id: number;
-    created_at: string;
-    updated_at: string;
-    creator_id: number;
-    name: string;
-    expression: string;
-    organization_id: number;
-  };
-  department_id: number;
   location: {
     id: number;
     created_at: string;
@@ -319,12 +310,12 @@ export interface WorkforceIdAssignment {
   created_at: string;
 }
 
-// An outside person and the department and branch (location) their ID is issued for.
+// An outside person and the organization and branch (location) their ID is issued for.
 export interface NewWorkforcePayload {
   name: string;
   age: number;
   phone_number: string;
-  department_id: number;
+  organization_id: number;
   location_id: number;
 }
 
@@ -357,8 +348,7 @@ export interface UpdateDepartmentPayload {
 export interface NewLocationPayload {
   name: string;
   expression: string;
-  type?: 'COUNTRY' | 'STATE' | 'CITY' | 'OPERATIONAL_REGION';
-  parent_id?: number;
+  organization_id: number;
 }
 
 // Deprecated alias — see `Region` above.

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,7 @@ import { Picker } from '@react-native-picker/picker';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCreateWorkforceMutation, useGetDepartmentsQuery, useGetRegionsQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
+import { useCreateWorkforceMutation, useGetOrganizationsQuery, useGetRegionsQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import { personProblem, personPayload } from '../../../utils/workforcePerson';
 
@@ -23,52 +23,64 @@ import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 
 // Adds an OUTSIDE person to the workforce (someone the organisation manages, not an
-// app user) and issues their ID in one step: name, age, phone number, the branch
-// (location) and the department.
+// app user) and issues their ID in one step: name, age, phone number, the organization
+// and the branch (location) under that organization.
 const AddWorkforceScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const params = useLocalSearchParams<{ departmentId?: string | string[]; regionId?: string | string[] }>();
+  const params = useLocalSearchParams<{ organizationId?: string | string[]; regionId?: string | string[] }>();
   const parseNumberParam = (value?: string | string[]) => {
     if (!value) return null;
     const rawValue = Array.isArray(value) ? value[0] : value;
     const parsed = parseInt(rawValue, 10);
     return Number.isNaN(parsed) ? null : parsed;
   };
-  const initialDepartmentId = parseNumberParam(params.departmentId);
+  const initialOrganizationId = parseNumberParam(params.organizationId);
   const initialRegionId = parseNumberParam(params.regionId);
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
   const [phone, setPhone] = useState('');
-  const [departmentId, setDepartmentId] = useState<number | null>(initialDepartmentId);
+  const [organizationId, setOrganizationId] = useState<number | null>(initialOrganizationId);
   const [branchId, setBranchId] = useState<number | null>(initialRegionId);
   const { user } = useSelector((state: RootState) => state.auth);
-  const lockDepartment = initialDepartmentId !== null;
+  const lockOrganization = initialOrganizationId !== null;
   const lockBranch = initialRegionId !== null;
 
   // The screen stays mounted in the background when you navigate away (shared
-  // tab navigator), so reopening it for a different department/branch would
+  // tab navigator), so reopening it for a different organization/branch would
   // otherwise keep showing the previous person's form values. Reset whenever
-  // the department or branch this screen was opened for changes.
+  // the organization or branch this screen was opened for changes.
   useEffect(() => {
-    setDepartmentId(initialDepartmentId);
+    setOrganizationId(initialOrganizationId);
     setBranchId(initialRegionId);
     setName('');
     setAge('');
     setPhone('');
-  }, [initialDepartmentId, initialRegionId]);
+  }, [initialOrganizationId, initialRegionId]);
 
   const [createWorkforce, { isLoading }] = useCreateWorkforceMutation();
-  const { data: departmentsData, isLoading: isLoadingDepartments } = useGetDepartmentsQuery();
+  const { data: organizationsData, isLoading: isLoadingOrganizations } = useGetOrganizationsQuery();
   const { data: regionsData, isLoading: isLoadingRegions } = useGetRegionsQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
+
+  // Locations are scoped to whichever organization is chosen, mirroring how
+  // department pickers used to scope locations/departments to an organization.
+  const eligibleLocations = useMemo(
+    () => (organizationId ? (regionsData || []).filter(l => l.organization_id === organizationId) : []),
+    [regionsData, organizationId]
+  );
+
+  const handleOrganizationChange = (newOrganizationId: number | null) => {
+    setOrganizationId(newOrganizationId);
+    setBranchId(null); // branch options change with organization — don't carry over a stale selection
+  };
 
   const handleAddWorkforce = async () => {
     const problem = personProblem({ name, age, phone });
     if (problem) return Alert.alert('Check the details', problem);
-    if (!departmentId || !branchId) return Alert.alert('Check the details', 'Choose a branch and a department.');
+    if (!organizationId || !branchId) return Alert.alert('Check the details', 'Choose an organization and a branch.');
     try {
-      const created = await createWorkforce({ ...personPayload({ name, age, phone }), department_id: departmentId, location_id: branchId }).unwrap();
+      const created = await createWorkforce({ ...personPayload({ name, age, phone }), organization_id: organizationId, location_id: branchId }).unwrap();
       Alert.alert('Person added', `${created.name} now holds ID ${created.label}.`);
       router.back();
     } catch (error: any) {
@@ -112,37 +124,40 @@ const AddWorkforceScreen = () => {
           keyboardType="phone-pad"
         />
 
+        <Text style={styles.label}>Organization</Text>
+        <View style={styles.pickerBox}>
+            <Picker
+              selectedValue={organizationId}
+              onValueChange={handleOrganizationChange}
+              enabled={!isLoadingOrganizations && !lockOrganization}
+              mode="dropdown"
+              dropdownIconColor={theme.colors.text}
+              style={styles.picker}
+              itemStyle={styles.pickerItem}
+            >
+                <Picker.Item label="-- Select Organization --" value={null} color={theme.colors.text} />
+                {organizationsData?.map(o => <Picker.Item key={o.id} label={o.name} value={o.id} color={theme.colors.text} />)}
+            </Picker>
+        </View>
+
         <Text style={styles.label}>Branch</Text>
         <View style={styles.pickerBox}>
             <Picker
               selectedValue={branchId}
               onValueChange={setBranchId}
-              enabled={!isLoadingRegions && !lockBranch}
+              enabled={!isLoadingRegions && !lockBranch && !!organizationId}
               mode="dropdown"
               dropdownIconColor={theme.colors.text}
               style={styles.picker}
               itemStyle={styles.pickerItem}
             >
                 <Picker.Item label="-- Select Branch --" value={null} color={theme.colors.text} />
-                {regionsData?.map(r => <Picker.Item key={r.id} label={r.name} value={r.id} color={theme.colors.text} />)}
+                {eligibleLocations.map(r => <Picker.Item key={r.id} label={r.name} value={r.id} color={theme.colors.text} />)}
             </Picker>
         </View>
-
-        <Text style={styles.label}>Department</Text>
-        <View style={styles.pickerBox}>
-            <Picker
-              selectedValue={departmentId}
-              onValueChange={setDepartmentId}
-              enabled={!isLoadingDepartments && !lockDepartment}
-              mode="dropdown"
-              dropdownIconColor={theme.colors.text}
-              style={styles.picker}
-              itemStyle={styles.pickerItem}
-            >
-                <Picker.Item label="-- Select Department --" value={null} color={theme.colors.text} />
-                {departmentsData?.map(d => <Picker.Item key={d.id} label={d.name} value={d.id} color={theme.colors.text} />)}
-            </Picker>
-        </View>
+        {organizationId && eligibleLocations.length === 0 && (
+          <Text style={styles.hintText}>No locations exist yet for this organization — create one first.</Text>
+        )}
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
@@ -166,6 +181,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   pickerBox: { backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 20, overflow: 'hidden' },
   picker: { color: theme.colors.text, backgroundColor: theme.colors.card },
   pickerItem: { color: theme.colors.text },
+  hintText: { color: theme.colors.textSecondary, fontSize: 12, marginBottom: 16, marginTop: -8 },
   submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.colors.primary, padding: 18, borderRadius: 16 },
   submitBtnText: { color: theme.colors.white, fontWeight: '900', fontSize: 16, letterSpacing: 1 },
 });

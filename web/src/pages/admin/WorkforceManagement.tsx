@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Briefcase,
   Users,
   Building,
   MapPin,
@@ -13,6 +12,7 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
+  ChevronRight as BreadcrumbArrow,
   Upload,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
@@ -20,7 +20,6 @@ import Input from '../../components/ui/Input';
 import {
   workforceApi,
   ApiWorkforce,
-  ApiDepartment,
   ApiRegion,
   ApiOrganization,
   ApiBulkImportJob,
@@ -28,19 +27,20 @@ import {
 
 const PAGE_SIZE = 20;
 
-type Tab = 'Organizations' | 'Locations' | 'Departments' | 'Members';
+type Tab = 'Organizations' | 'Locations' | 'Members';
 type ModalType =
   | 'createWorkforce' | 'editWorkforce'
-  | 'createDepartment' | 'editDepartment'
   | 'createRegion' | 'editRegion'
   | 'createOrganization' | 'editOrganization'
   | null;
 
 // Mirrors frontend/src/features/admin/screens/ManageStructureScreen.tsx (list,
-// search, page, edit, delete for all four) plus AddWorkforceScreen.tsx /
-// EditWorkforceScreen.tsx (the real create/edit payload shape: age as a
-// number, department_id AND location_id, no "workforce_state" field - that
-// field never existed on the real backend).
+// search, page, edit, delete) plus AddWorkforceScreen.tsx /
+// EditWorkforceScreen.tsx for the real create/edit payload shape. The
+// hierarchy is Organization -> Location -> Workforce; Department is no
+// longer something an admin picks, manages, or sees here (the backend files
+// every new ID under a quiet internal default department - see
+// pkg/workforce/usecase.AssignWorkforceID).
 const WorkforceManagement: React.FC = () => {
   const [activeTab, setActiveTab] = useState<Tab>('Members');
   const [loading, setLoading] = useState(true);
@@ -52,27 +52,32 @@ const WorkforceManagement: React.FC = () => {
   const [page, setPage] = useState(1);
 
   const [workforceList, setWorkforceList] = useState<ApiWorkforce[]>([]);
-  const [departmentsList, setDepartmentsList] = useState<ApiDepartment[]>([]);
   const [regionsList, setRegionsList] = useState<ApiRegion[]>([]);
   const [organizationsList, setOrganizationsList] = useState<ApiOrganization[]>([]);
-  const [allDepartments, setAllDepartments] = useState<ApiDepartment[]>([]);
   const [allRegions, setAllRegions] = useState<ApiRegion[]>([]);
+  const [allOrganizations, setAllOrganizations] = useState<ApiOrganization[]>([]);
   const [totalCount, setTotalCount] = useState(0);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalType, setModalType] = useState<ModalType>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
 
-  const [workforceFormData, setWorkforceFormData] = useState({ name: '', age: '', phone_number: '', department_id: '', location_id: '' });
-  const [departmentFormData, setDepartmentFormData] = useState({ name: '', expression: '' });
-  const [regionFormData, setRegionFormData] = useState({ name: '', expression: '' });
+  const [workforceFormData, setWorkforceFormData] = useState({ name: '', age: '', phone_number: '', organization_id: '', location_id: '' });
+  const [regionFormData, setRegionFormData] = useState({ name: '', expression: '', organization_id: '' });
   const [organizationFormData, setOrganizationFormData] = useState({ name: '', code: '' });
 
+  // Drill-down scope: Organizations -> tap an org -> see its Locations ->
+  // tap a Location -> see its Members (with the bulk upload entry point).
+  // Mirrors the phone app's Organizations tab -> org -> Locations -> Members
+  // flow now that Department no longer sits in between.
+  const [scopedOrg, setScopedOrg] = useState<ApiOrganization | null>(null);
+  const [scopedLocation, setScopedLocation] = useState<ApiRegion | null>(null);
+
   // --- Workforce CSV bulk upload (mirrors DepartmentMembersScreen.tsx's
-  // pickAndUploadCsv on the phone - never existed on web before this) ---
+  // pickAndUploadCsv on the phone) ---
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
   const [csvFile, setCsvFile] = useState<File | null>(null);
-  const [csvDepartmentId, setCsvDepartmentId] = useState('');
+  const [csvOrganizationId, setCsvOrganizationId] = useState('');
   const [csvLocationId, setCsvLocationId] = useState('');
   const [csvUploading, setCsvUploading] = useState(false);
   const [csvError, setCsvError] = useState<string | null>(null);
@@ -89,18 +94,18 @@ const WorkforceManagement: React.FC = () => {
     setPage(1);
   }, [debouncedSearch, activeTab]);
 
-  // Departments and Locations are always loaded in full (small reference
-  // lists), used to populate the pickers in the Workforce/Department forms
+  // Locations and Organizations are always loaded in full (small reference
+  // lists), used to populate the pickers in the Workforce/Location forms
   // regardless of which tab is active.
   useEffect(() => {
     (async () => {
       try {
-        const [deptRes, regionRes] = await Promise.all([
-          workforceApi.getAllDepartments(),
+        const [regionRes, orgRes] = await Promise.all([
           workforceApi.getAllRegions(),
+          workforceApi.getOrganizations(),
         ]);
-        if (deptRes.success) setAllDepartments(deptRes.data);
         if (regionRes.success) setAllRegions(regionRes.data);
+        if (orgRes.success) setAllOrganizations(orgRes.data);
       } catch {
         // Non-fatal - pickers just show empty until a retry succeeds.
       }
@@ -116,11 +121,6 @@ const WorkforceManagement: React.FC = () => {
         if (!res.success) throw new Error('Failed to fetch workforce');
         setWorkforceList(res.data.workforce);
         setTotalCount(res.data.total);
-      } else if (activeTab === 'Departments') {
-        const res = await workforceApi.searchDepartments({ page, limit: PAGE_SIZE, search: debouncedSearch || undefined });
-        if (!res.success) throw new Error('Failed to fetch departments');
-        setDepartmentsList(res.data.departments);
-        setTotalCount(res.data.total);
       } else if (activeTab === 'Organizations') {
         const res = await workforceApi.searchOrganizations({ page, limit: PAGE_SIZE, search: debouncedSearch || undefined });
         if (!res.success) throw new Error('Failed to fetch organizations');
@@ -128,7 +128,7 @@ const WorkforceManagement: React.FC = () => {
         setTotalCount(res.data.total);
       } else {
         const res = await workforceApi.getAllRegions();
-        if (!res.success) throw new Error('Failed to fetch regions');
+        if (!res.success) throw new Error('Failed to fetch locations');
         setRegionsList(res.data);
         setTotalCount(0);
       }
@@ -146,51 +146,51 @@ const WorkforceManagement: React.FC = () => {
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
-  // Locations render as a parent/child tree (COUNTRY -> STATE -> CITY ->
-  // OPERATIONAL_REGION), same as the phone app - it's reference data, not a
-  // browsable list, so it isn't paginated.
-  const locationTree = useMemo(() => {
-    const byParent = new Map<number | null, ApiRegion[]>();
-    for (const loc of regionsList) {
-      const key = loc.parent_id ?? null;
-      if (!byParent.has(key)) byParent.set(key, []);
-      byParent.get(key)!.push(loc);
-    }
-    const result: Array<ApiRegion & { depth: number }> = [];
-    const visit = (parentId: number | null, depth: number) => {
-      for (const child of byParent.get(parentId) || []) {
-        result.push({ ...child, depth });
-        visit(child.id, depth + 1);
-      }
-    };
-    visit(null, 0);
-    return result.length ? result : regionsList.map(r => ({ ...r, depth: 0 }));
-  }, [regionsList]);
+  // Locations shown on the Locations tab, scoped to the tapped-into
+  // Organization if there is one.
+  const visibleLocations = useMemo(() => {
+    if (!scopedOrg) return regionsList;
+    return regionsList.filter(r => r.organization_id === scopedOrg.id);
+  }, [regionsList, scopedOrg]);
 
-  const getDepartmentName = (deptId: number) => allDepartments.find(d => d.id === deptId)?.name || 'N/A';
+  // Members shown on the Members tab, scoped to the tapped-into Location if
+  // there is one (client-side filter of the current search/page results).
+  const visibleWorkforce = useMemo(() => {
+    if (!scopedLocation) return workforceList;
+    return workforceList.filter(w => w.location_id === scopedLocation.id);
+  }, [workforceList, scopedLocation]);
+
+  // Locations scoped to a given organization, used by the Workforce
+  // form/CSV-upload Location picker (filter client-side by organization_id).
+  const locationsForOrg = (orgId: string) => allRegions.filter(r => String(r.organization_id) === orgId);
+
+  const getOrganizationName = (orgId: number) => allOrganizations.find(o => o.id === orgId)?.name
+    || (scopedOrg?.id === orgId ? scopedOrg.name : undefined)
+    || 'N/A';
+  const getLocationName = (locationId: number) => allRegions.find(r => r.id === locationId)?.name || 'N/A';
 
   const openModal = (type: ModalType, item?: any) => {
     setError(null);
     setModalType(type);
     setEditingId(item?.id ?? null);
     if (type === 'createWorkforce') {
-      setWorkforceFormData({ name: '', age: '', phone_number: '', department_id: '', location_id: '' });
+      setWorkforceFormData({
+        name: '', age: '', phone_number: '',
+        organization_id: scopedOrg ? String(scopedOrg.id) : '',
+        location_id: scopedLocation ? String(scopedLocation.id) : '',
+      });
     } else if (type === 'editWorkforce' && item) {
       setWorkforceFormData({
         name: item.name || '',
         age: item.age ? String(item.age) : '',
         phone_number: item.phone_number || '',
-        department_id: item.department_id ? String(item.department_id) : '',
+        organization_id: item.organization_id ? String(item.organization_id) : '',
         location_id: item.location_id ? String(item.location_id) : '',
       });
-    } else if (type === 'createDepartment') {
-      setDepartmentFormData({ name: '', expression: '' });
-    } else if (type === 'editDepartment' && item) {
-      setDepartmentFormData({ name: item.name || '', expression: item.expression || '' });
     } else if (type === 'createRegion') {
-      setRegionFormData({ name: '', expression: '' });
+      setRegionFormData({ name: '', expression: '', organization_id: scopedOrg ? String(scopedOrg.id) : '' });
     } else if (type === 'editRegion' && item) {
-      setRegionFormData({ name: item.name || '', expression: item.expression || '' });
+      setRegionFormData({ name: item.name || '', expression: item.expression || '', organization_id: item.organization_id ? String(item.organization_id) : '' });
     } else if (type === 'createOrganization') {
       setOrganizationFormData({ name: '', code: '' });
     } else if (type === 'editOrganization' && item) {
@@ -214,7 +214,7 @@ const WorkforceManagement: React.FC = () => {
         name: workforceFormData.name,
         age: Number(workforceFormData.age),
         phone_number: workforceFormData.phone_number,
-        department_id: Number(workforceFormData.department_id),
+        organization_id: Number(workforceFormData.organization_id),
         location_id: Number(workforceFormData.location_id),
       };
       const res = editingId
@@ -232,8 +232,8 @@ const WorkforceManagement: React.FC = () => {
 
   const openCsvModal = () => {
     setCsvFile(null);
-    setCsvDepartmentId('');
-    setCsvLocationId('');
+    setCsvOrganizationId(scopedOrg ? String(scopedOrg.id) : '');
+    setCsvLocationId(scopedLocation ? String(scopedLocation.id) : '');
     setCsvError(null);
     setCsvJob(null);
     setIsCsvModalOpen(true);
@@ -267,14 +267,14 @@ const WorkforceManagement: React.FC = () => {
 
   const handleUploadCsv = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!csvFile || !csvDepartmentId || !csvLocationId) {
-      setCsvError('Choose a file, a department, and a branch.');
+    if (!csvFile || !csvOrganizationId || !csvLocationId) {
+      setCsvError('Choose a file, an organization, and a branch.');
       return;
     }
     setCsvUploading(true);
     setCsvError(null);
     try {
-      const res = await workforceApi.uploadWorkforceCsv(csvFile, Number(csvDepartmentId), Number(csvLocationId));
+      const res = await workforceApi.uploadWorkforceCsv(csvFile, Number(csvOrganizationId), Number(csvLocationId));
       if (!res.success) throw new Error((res as any).message || 'Upload failed');
       setCsvJob(res.data);
       pollCsvJob(res.data.id);
@@ -295,45 +295,18 @@ const WorkforceManagement: React.FC = () => {
     }
   };
 
-  const handleCreateOrEditDepartment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    setError(null);
-    try {
-      const res = editingId
-        ? await workforceApi.updateDepartment(editingId, departmentFormData)
-        : await workforceApi.createDepartment(departmentFormData);
-      if (!res.success) throw new Error((res as any).message || 'Failed to save department');
-      closeModal();
-      fetchData();
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleDeleteDepartment = async (item: ApiDepartment) => {
-    if (!window.confirm(`Delete ${item.name}? This cannot be undone.`)) return;
-    try {
-      const res = await workforceApi.deleteDepartment(item.id);
-      if (!res.success) throw new Error((res as any).message || 'Failed to delete department');
-      fetchData();
-    } catch (err: any) {
-      setError(err.message);
-    }
-  };
-
   const handleCreateOrEditRegion = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     setError(null);
     try {
       const res = editingId
-        ? await workforceApi.updateRegion(editingId, regionFormData)
-        : await workforceApi.createRegion(regionFormData);
-      if (!res.success) throw new Error((res as any).message || 'Failed to save region');
+        ? await workforceApi.updateRegion(editingId, { name: regionFormData.name, expression: regionFormData.expression })
+        : await workforceApi.createRegion({ name: regionFormData.name, expression: regionFormData.expression, organization_id: Number(regionFormData.organization_id) });
+      if (!res.success) throw new Error((res as any).message || 'Failed to save location');
       closeModal();
+      const regionRes = await workforceApi.getAllRegions();
+      if (regionRes.success) setAllRegions(regionRes.data);
       fetchData();
     } catch (err: any) {
       setError(err.message);
@@ -346,7 +319,9 @@ const WorkforceManagement: React.FC = () => {
     if (!window.confirm(`Delete ${item.name}? This cannot be undone.`)) return;
     try {
       const res = await workforceApi.deleteRegion(item.id);
-      if (!res.success) throw new Error((res as any).message || 'Failed to delete region');
+      if (!res.success) throw new Error((res as any).message || 'Failed to delete location');
+      const regionRes = await workforceApi.getAllRegions();
+      if (regionRes.success) setAllRegions(regionRes.data);
       fetchData();
     } catch (err: any) {
       setError(err.message);
@@ -382,9 +357,57 @@ const WorkforceManagement: React.FC = () => {
     }
   };
 
-  const tabIcons: Record<Tab, any> = { Organizations: Building, Locations: MapPin, Departments: Briefcase, Members: Users };
-  const addLabel: Record<Tab, string> = { Organizations: 'New Organization', Locations: 'New Region', Departments: 'New Department', Members: 'New Workforce' };
-  const addAction: Record<Tab, ModalType> = { Organizations: 'createOrganization', Locations: 'createRegion', Departments: 'createDepartment', Members: 'createWorkforce' };
+  const switchTab = (tab: Tab) => {
+    setActiveTab(tab);
+    setSearchText('');
+    // Changing tabs from the sidebar (rather than drilling in) clears any
+    // active drill-down scope.
+    setScopedOrg(null);
+    setScopedLocation(null);
+  };
+
+  const drillIntoOrganization = (org: ApiOrganization) => {
+    setScopedOrg(org);
+    setScopedLocation(null);
+    setActiveTab('Locations');
+    setSearchText('');
+  };
+
+  const drillIntoLocation = (loc: ApiRegion) => {
+    setScopedLocation(loc);
+    setActiveTab('Members');
+    setSearchText('');
+  };
+
+  const tabIcons: Record<Tab, any> = { Organizations: Building, Locations: MapPin, Members: Users };
+  const addLabel: Record<Tab, string> = { Organizations: 'New Organization', Locations: 'New Location', Members: 'New Workforce' };
+  const addAction: Record<Tab, ModalType> = { Organizations: 'createOrganization', Locations: 'createRegion', Members: 'createWorkforce' };
+
+  const breadcrumb = () => {
+    if (activeTab === 'Locations' && scopedOrg) {
+      return (
+        <div className="flex items-center text-sm text-gray-500 mb-2">
+          <button className="hover:text-gray-900" onClick={() => switchTab('Organizations')}>Organizations</button>
+          <BreadcrumbArrow className="w-3.5 h-3.5 mx-1" />
+          <span className="font-medium text-gray-700">{scopedOrg.name}</span>
+        </div>
+      );
+    }
+    if (activeTab === 'Members' && scopedLocation) {
+      return (
+        <div className="flex items-center text-sm text-gray-500 mb-2">
+          <button className="hover:text-gray-900" onClick={() => switchTab('Organizations')}>Organizations</button>
+          <BreadcrumbArrow className="w-3.5 h-3.5 mx-1" />
+          <button className="hover:text-gray-900" onClick={() => { setActiveTab('Locations'); setScopedLocation(null); }}>
+            {scopedOrg ? scopedOrg.name : 'Locations'}
+          </button>
+          <BreadcrumbArrow className="w-3.5 h-3.5 mx-1" />
+          <span className="font-medium text-gray-700">{scopedLocation.name}</span>
+        </div>
+      );
+    }
+    return null;
+  };
 
   const renderTable = () => {
     if (activeTab === 'Members') {
@@ -394,51 +417,26 @@ const WorkforceManagement: React.FC = () => {
             <div className="col-span-2">Name</div>
             <div>Age</div>
             <div>Phone</div>
-            <div>Department</div>
+            <div>Location</div>
             <div>ID / Status</div>
             <div>Actions</div>
           </div>
           <div className="divide-y divide-gray-200">
-            {workforceList.map(item => (
+            {visibleWorkforce.map(item => (
               <div key={item.id} className="grid grid-cols-7 gap-4 px-4 py-3 items-center">
                 <div className="col-span-2 text-sm font-medium text-gray-900">{item.name}</div>
                 <div className="text-sm text-gray-600">{item.age}</div>
                 <div className="text-sm text-gray-600">{item.phone_number}</div>
-                <div className="text-sm text-gray-600">{getDepartmentName(item.department_id)}</div>
-                <div className="text-sm text-gray-600">{item.label || '—'}</div>
+                <div className="text-sm text-gray-600">{item.location?.name || getLocationName(item.location_id)}</div>
+                <div className="text-sm text-gray-600">{item.label || 'â€”'}</div>
                 <div className="flex items-center gap-3">
                   <button onClick={() => openModal('editWorkforce', item)} aria-label={`Edit ${item.name}`} className="text-blue-600 hover:text-blue-800"><Pencil className="w-4 h-4" /></button>
                   <button onClick={() => handleDeleteWorkforce(item)} aria-label={`Delete ${item.name}`} className="text-red-600 hover:text-red-800"><Trash2 className="w-4 h-4" /></button>
                 </div>
               </div>
             ))}
-            {!loading && workforceList.length === 0 && (
+            {!loading && visibleWorkforce.length === 0 && (
               <div className="px-4 py-8 text-center text-sm text-gray-500 italic">{debouncedSearch ? `No members match "${debouncedSearch}"` : 'No workforce members found'}</div>
-            )}
-          </div>
-        </div>
-      );
-    }
-    if (activeTab === 'Departments') {
-      return (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
-          <div className="grid grid-cols-4 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
-            <div>Name</div><div>Expression</div><div>Creator</div><div>Actions</div>
-          </div>
-          <div className="divide-y divide-gray-200">
-            {departmentsList.map(item => (
-              <div key={item.id} className="grid grid-cols-4 gap-4 px-4 py-3 items-center">
-                <div className="text-sm font-medium text-gray-900">{item.name}</div>
-                <div className="text-sm text-gray-600">{item.expression}</div>
-                <div className="text-sm text-gray-600">{item.creator?.user_name || 'N/A'}</div>
-                <div className="flex items-center gap-3">
-                  <button onClick={() => openModal('editDepartment', item)} aria-label={`Edit ${item.name}`} className="text-blue-600 hover:text-blue-800"><Pencil className="w-4 h-4" /></button>
-                  <button onClick={() => handleDeleteDepartment(item)} aria-label={`Delete ${item.name}`} className="text-red-600 hover:text-red-800"><Trash2 className="w-4 h-4" /></button>
-                </div>
-              </div>
-            ))}
-            {!loading && departmentsList.length === 0 && (
-              <div className="px-4 py-8 text-center text-sm text-gray-500 italic">{debouncedSearch ? `No departments match "${debouncedSearch}"` : 'No departments found'}</div>
             )}
           </div>
         </div>
@@ -453,7 +451,7 @@ const WorkforceManagement: React.FC = () => {
           <div className="divide-y divide-gray-200">
             {organizationsList.map(item => (
               <div key={item.id} className="grid grid-cols-4 gap-4 px-4 py-3 items-center">
-                <div className="text-sm font-medium text-gray-900">{item.name}</div>
+                <button className="text-sm font-medium text-gray-900 text-left hover:text-blue-700 hover:underline" onClick={() => drillIntoOrganization(item)}>{item.name}</button>
                 <div className="text-sm text-gray-600">{item.code}</div>
                 <div className="text-sm text-gray-600">{item.issued_count ?? 0}</div>
                 <div className="flex items-center gap-3">
@@ -469,26 +467,26 @@ const WorkforceManagement: React.FC = () => {
         </div>
       );
     }
-    // Locations - tree, no pagination, matching the phone app.
+    // Locations - reference data, no pagination, matching the phone app.
     return (
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
         <div className="grid grid-cols-4 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
-          <div>Name</div><div>Type</div><div>Expression</div><div>Actions</div>
+          <div>Name</div><div>Identifier Code</div><div>Organization</div><div>Actions</div>
         </div>
         <div className="divide-y divide-gray-200">
-          {locationTree.map(item => (
-            <div key={item.id} className="grid grid-cols-4 gap-4 px-4 py-3 items-center" style={{ paddingLeft: `${1 + item.depth * 1.25}rem` }}>
-              <div className="text-sm font-medium text-gray-900">{item.name}</div>
-              <div className="text-sm text-gray-600">{item.type?.replace('_', ' ') || ''}</div>
+          {visibleLocations.map(item => (
+            <div key={item.id} className="grid grid-cols-4 gap-4 px-4 py-3 items-center">
+              <button className="text-sm font-medium text-gray-900 text-left hover:text-blue-700 hover:underline" onClick={() => drillIntoLocation(item)}>{item.name}</button>
               <div className="text-sm text-gray-600">{item.expression}</div>
+              <div className="text-sm text-gray-600">{item.organization?.name || getOrganizationName(item.organization_id)}</div>
               <div className="flex items-center gap-3">
                 <button onClick={() => openModal('editRegion', item)} aria-label={`Edit ${item.name}`} className="text-blue-600 hover:text-blue-800"><Pencil className="w-4 h-4" /></button>
                 <button onClick={() => handleDeleteRegion(item)} aria-label={`Delete ${item.name}`} className="text-red-600 hover:text-red-800"><Trash2 className="w-4 h-4" /></button>
               </div>
             </div>
           ))}
-          {!loading && locationTree.length === 0 && (
-            <div className="px-4 py-8 text-center text-sm text-gray-500 italic">No regions found</div>
+          {!loading && visibleLocations.length === 0 && (
+            <div className="px-4 py-8 text-center text-sm text-gray-500 italic">No locations found</div>
           )}
         </div>
       </div>
@@ -501,12 +499,12 @@ const WorkforceManagement: React.FC = () => {
         <div className="mb-6">
           <div className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-3">WORKFORCE MGMT</div>
           <div className="space-y-1">
-            {(['Organizations', 'Locations', 'Departments', 'Members'] as Tab[]).map((tab) => {
+            {(['Organizations', 'Locations', 'Members'] as Tab[]).map((tab) => {
               const Icon = tabIcons[tab];
               return (
                 <button
                   key={tab}
-                  onClick={() => { setActiveTab(tab); setSearchText(''); }}
+                  onClick={() => switchTab(tab)}
                   className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors ${activeTab === tab ? 'bg-gray-100 text-gray-900 font-medium' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'}`}
                 >
                   <Icon className="w-4 h-4" />
@@ -519,6 +517,7 @@ const WorkforceManagement: React.FC = () => {
       </div>
 
       <div className="flex-1 p-6 bg-gray-50 overflow-y-auto">
+        {breadcrumb()}
         <div className="flex items-center justify-between mb-4">
           <h1 className="text-2xl font-bold text-gray-900">{activeTab}</h1>
           <div className="flex items-center gap-3">
@@ -587,41 +586,33 @@ const WorkforceManagement: React.FC = () => {
               <Input label="Age" name="age" type="number" value={workforceFormData.age} onChange={(e) => setWorkforceFormData({ ...workforceFormData, age: e.target.value })} required />
               <Input label="Phone number" name="phone_number" value={workforceFormData.phone_number} onChange={(e) => setWorkforceFormData({ ...workforceFormData, phone_number: e.target.value })} required />
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Branch</label>
-                <select value={workforceFormData.location_id} onChange={(e) => setWorkforceFormData({ ...workforceFormData, location_id: e.target.value })} required className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
-                  <option value="" disabled>Select a branch</option>
-                  {allRegions.map(r => (<option key={r.id} value={r.id}>{r.name}</option>))}
+                <label className="block text-sm font-medium text-gray-700 mb-1">Organization</label>
+                <select
+                  value={workforceFormData.organization_id}
+                  onChange={(e) => setWorkforceFormData({ ...workforceFormData, organization_id: e.target.value, location_id: '' })}
+                  required
+                  className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="" disabled>Select an organization</option>
+                  {allOrganizations.map(o => (<option key={o.id} value={o.id}>{o.name}</option>))}
+                  {scopedOrg && !allOrganizations.some(o => o.id === scopedOrg.id) && (
+                    <option value={scopedOrg.id}>{scopedOrg.name}</option>
+                  )}
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Department</label>
-                <select value={workforceFormData.department_id} onChange={(e) => setWorkforceFormData({ ...workforceFormData, department_id: e.target.value })} required className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
-                  <option value="" disabled>Select a department</option>
-                  {allDepartments.map(d => (<option key={d.id} value={d.id}>{d.name}</option>))}
+                <label className="block text-sm font-medium text-gray-700 mb-1">Branch</label>
+                <select
+                  value={workforceFormData.location_id}
+                  onChange={(e) => setWorkforceFormData({ ...workforceFormData, location_id: e.target.value })}
+                  required
+                  disabled={!workforceFormData.organization_id}
+                  className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+                >
+                  <option value="" disabled>{workforceFormData.organization_id ? 'Select a branch' : 'Select an organization first'}</option>
+                  {locationsForOrg(workforceFormData.organization_id).map(r => (<option key={r.id} value={r.id}>{r.name}</option>))}
                 </select>
               </div>
-              <div className="mt-6 flex justify-end space-x-3">
-                <Button type="button" variant="outline" onClick={closeModal} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
-                <Button type="submit" className="bg-gray-900 hover:bg-gray-800 text-white" disabled={isSubmitting}>
-                  {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} {editingId ? 'Save' : 'Create'}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {isModalOpen && (modalType === 'createDepartment' || modalType === 'editDepartment') && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">{editingId ? 'Edit Department' : 'Create New Department'}</h3>
-              <Button variant="ghost" size="sm" onClick={closeModal}><X className="w-4 h-4" /></Button>
-            </div>
-            {error && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md">{error}</div>}
-            <form onSubmit={handleCreateOrEditDepartment} className="space-y-4">
-              <Input label="Department Name" name="name" value={departmentFormData.name} onChange={(e) => setDepartmentFormData({ ...departmentFormData, name: e.target.value })} required />
-              <Input label="Expression" name="expression" value={departmentFormData.expression} onChange={(e) => setDepartmentFormData({ ...departmentFormData, expression: e.target.value })} required />
               <div className="mt-6 flex justify-end space-x-3">
                 <Button type="button" variant="outline" onClick={closeModal} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
                 <Button type="submit" className="bg-gray-900 hover:bg-gray-800 text-white" disabled={isSubmitting}>
@@ -637,13 +628,30 @@ const WorkforceManagement: React.FC = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">{editingId ? 'Edit Region' : 'Create New Region'}</h3>
+              <h3 className="text-lg font-semibold text-gray-900">{editingId ? 'Edit Location' : 'Create New Location'}</h3>
               <Button variant="ghost" size="sm" onClick={closeModal}><X className="w-4 h-4" /></Button>
             </div>
             {error && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md">{error}</div>}
             <form onSubmit={handleCreateOrEditRegion} className="space-y-4">
-              <Input label="Region Name" name="name" value={regionFormData.name} onChange={(e) => setRegionFormData({ ...regionFormData, name: e.target.value })} required />
-              <Input label="Expression" name="expression" value={regionFormData.expression} onChange={(e) => setRegionFormData({ ...regionFormData, expression: e.target.value })} required />
+              {!editingId && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Organization</label>
+                  <select
+                    value={regionFormData.organization_id}
+                    onChange={(e) => setRegionFormData({ ...regionFormData, organization_id: e.target.value })}
+                    required
+                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                  >
+                    <option value="" disabled>Select an organization</option>
+                    {allOrganizations.map(o => (<option key={o.id} value={o.id}>{o.name}</option>))}
+                    {scopedOrg && !allOrganizations.some(o => o.id === scopedOrg.id) && (
+                      <option value={scopedOrg.id}>{scopedOrg.name}</option>
+                    )}
+                  </select>
+                </div>
+              )}
+              <Input label="Location Name" name="name" value={regionFormData.name} onChange={(e) => setRegionFormData({ ...regionFormData, name: e.target.value })} required />
+              <Input label="Identifier Code" name="expression" value={regionFormData.expression} onChange={(e) => setRegionFormData({ ...regionFormData, expression: e.target.value })} required />
               <div className="mt-6 flex justify-end space-x-3">
                 <Button type="button" variant="outline" onClick={closeModal} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
                 <Button type="submit" className="bg-gray-900 hover:bg-gray-800 text-white" disabled={isSubmitting}>
@@ -690,7 +698,7 @@ const WorkforceManagement: React.FC = () => {
                   Status: <span className="font-medium">{csvJob.status}</span>
                 </div>
                 {csvJob.status === 'processing' ? (
-                  <div className="flex items-center gap-2 text-sm text-gray-600"><Loader2 className="h-4 w-4 animate-spin" /> Processing {csvJob.processed} of {csvJob.total}…</div>
+                  <div className="flex items-center gap-2 text-sm text-gray-600"><Loader2 className="h-4 w-4 animate-spin" /> Processing {csvJob.processed} of {csvJob.total}â€¦</div>
                 ) : (
                   <div className="text-sm text-gray-700 space-y-1">
                     <div>Total rows: {csvJob.total}</div>
@@ -706,17 +714,31 @@ const WorkforceManagement: React.FC = () => {
             ) : (
               <form onSubmit={handleUploadCsv} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Department</label>
-                  <select value={csvDepartmentId} onChange={(e) => setCsvDepartmentId(e.target.value)} required className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
-                    <option value="" disabled>Select a department</option>
-                    {allDepartments.map(d => (<option key={d.id} value={d.id}>{d.name}</option>))}
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Organization</label>
+                  <select
+                    value={csvOrganizationId}
+                    onChange={(e) => setCsvOrganizationId(e.target.value)}
+                    required
+                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                  >
+                    <option value="" disabled>Select an organization</option>
+                    {allOrganizations.map(o => (<option key={o.id} value={o.id}>{o.name}</option>))}
+                    {scopedOrg && !allOrganizations.some(o => o.id === scopedOrg.id) && (
+                      <option value={scopedOrg.id}>{scopedOrg.name}</option>
+                    )}
                   </select>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Branch</label>
-                  <select value={csvLocationId} onChange={(e) => setCsvLocationId(e.target.value)} required className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
-                    <option value="" disabled>Select a branch</option>
-                    {allRegions.map(r => (<option key={r.id} value={r.id}>{r.name}</option>))}
+                  <select
+                    value={csvLocationId}
+                    onChange={(e) => setCsvLocationId(e.target.value)}
+                    required
+                    disabled={!csvOrganizationId}
+                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+                  >
+                    <option value="" disabled>{csvOrganizationId ? 'Select a branch' : 'Select an organization first'}</option>
+                    {locationsForOrg(csvOrganizationId).map(r => (<option key={r.id} value={r.id}>{r.name}</option>))}
                   </select>
                 </div>
                 <div>

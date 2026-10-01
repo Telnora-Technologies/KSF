@@ -59,65 +59,25 @@ func CreateDepartment(dept workforceModel.Departments) (workforceModel.Departmen
 	return *dep, nil
 }
 
-// expectedParentType enforces the COUNTRY -> STATE -> CITY -> OPERATIONAL_REGION
-// hierarchy: each type may only ever nest under its one direct parent type, and
-// COUNTRY is always the root. Without this, ParentId's only prior check was
-// "does a location with this id exist" — a CITY could be filed directly under
-// another CITY, or under nothing, silently corrupting the hierarchy the whole
-// point of this model is to represent.
-func expectedParentType(t string) (string, bool) {
-	switch t {
-	case "COUNTRY":
-		return "", false // no parent allowed
-	case "STATE":
-		return "COUNTRY", true
-	case "CITY":
-		return "STATE", true
-	case "OPERATIONAL_REGION":
-		return "CITY", true
-	default:
-		return "", false
-	}
-}
-
-func validateLocationHierarchy(location *workforceModel.Location) error {
-	wantParentType, needsParent := expectedParentType(location.Type)
-	if !needsParent {
-		if location.ParentId != nil {
-			return fmt.Errorf("a %s location cannot have a parent location", location.Type)
-		}
-		return nil
-	}
-	if location.ParentId == nil {
-		return fmt.Errorf("a %s location requires a %s parent", location.Type, wantParentType)
-	}
-	var parent workforceModel.Location
-	if result := database.GetDB().First(&parent, *location.ParentId); result.Error != nil {
-		return fmt.Errorf("parent location not found")
-	}
-	if parent.Type != wantParentType {
-		return fmt.Errorf("a %s location's parent must be a %s, not a %s", location.Type, wantParentType, parent.Type)
-	}
-	return nil
-}
-
 func CreateLocation(location workforceModel.Location) (workforceModel.Location, error) {
 	location.Expression = normalizeCode(location.Expression)
+	var org workforceModel.Organization
+	if result := database.GetDB().First(&org, location.OrganizationId); result.Error != nil {
+		return workforceModel.Location{}, fmt.Errorf("organization not found")
+	}
 	err := location.ValidateCreateLocation()
 	if err != nil {
 		return workforceModel.Location{}, err
 	}
-	if err := validateLocationHierarchy(&location); err != nil {
-		return workforceModel.Location{}, err
-	}
 
+	location.Organization = &org
 	loc, err := workforceRepo.SaveOrUpdateLocation(&location)
 	if err != nil {
 		return workforceModel.Location{}, err
 	}
 	if location.Creator != nil {
 		auditWorkforce(*location.Creator, 0, "location_create",
-			fmt.Sprintf("%s created the %s %q (code %s)", location.Creator.AuditName(), loc.Type, loc.Name, loc.Expression))
+			fmt.Sprintf("%s created the location %q (code %s) under %s", location.Creator.AuditName(), loc.Name, loc.Expression, org.Name))
 	}
 	return *loc, nil
 }
@@ -156,7 +116,7 @@ func GetAllDept() []workforceModel.Departments {
 func GetAllLocation() []workforceModel.Location {
 	db := database.GetDB()
 	var locations []workforceModel.Location
-	db.Preload("Parent").Order("created_at DESC").Find(&locations)
+	db.Preload("Organization").Order("created_at DESC").Find(&locations)
 	return attachLocationIssuedCounts(locations)
 }
 
@@ -387,10 +347,10 @@ func UpdateWorkforce(id uint, updates map[string]interface{}, actor userModel.Us
 	if len(edited) == 0 {
 		return nil, fmt.Errorf("nothing to change: send a new name, age or phone number")
 	}
-	// The same person must not end up holding two active IDs in a department.
+	// The same person must not end up holding two active IDs in an organization.
 	if work.IsActive {
-		if existing, found := activeHolderByPhone(database.GetDB(), work.DepartmentId, work.PhoneNumber, work.ID); found {
-			return nil, fmt.Errorf("%s (%s) already holds ID %s in this department.", existing.Name, existing.PhoneNumber, existing.Label)
+		if existing, found := activeHolderByPhone(database.GetDB(), work.OrganizationId, work.PhoneNumber, work.ID); found {
+			return nil, fmt.Errorf("%s (%s) already holds ID %s in this organization.", existing.Name, existing.PhoneNumber, existing.Label)
 		}
 	}
 	work.UpdatedAt = time.Now()
@@ -517,31 +477,6 @@ func UpdateLocation(id uint, updates map[string]interface{}, actor userModel.Use
 		return nil, fmt.Errorf("name and expression are required")
 	}
 
-	// Type is only changeable if nothing already depends on this location's
-	// current position in the hierarchy — otherwise existing children would
-	// silently point at a parent whose type no longer matches what they
-	// require (e.g. a CITY with real OPERATIONAL_REGION children becoming a
-	// STATE, orphaning the hierarchy those children assume).
-	if newType, ok := updates["type"].(string); ok && newType != location.Type {
-		var childCount int64
-		database.GetDB().Model(&workforceModel.Location{}).Where("parent_id = ?", location.ID).Count(&childCount)
-		if childCount > 0 {
-			return nil, fmt.Errorf("cannot change type: %d location(s) already exist under this one", childCount)
-		}
-		location.Type = newType
-	}
-	if rawParentId, ok := updates["parent_id"]; ok {
-		if rawParentId == nil {
-			location.ParentId = nil
-		} else if parentIdFloat, ok := rawParentId.(float64); ok {
-			parentId := uint(parentIdFloat)
-			location.ParentId = &parentId
-		}
-	}
-	if err := validateLocationHierarchy(location); err != nil {
-		return nil, err
-	}
-
 	location.UpdatedAt = time.Now()
 	err = workforceRepo.UpdateLocation(location)
 	if err == nil {
@@ -646,11 +581,6 @@ func DeleteLocation(id uint, actor userModel.Users) error {
 	if issued := countIssuedSlotsForLocation(id); issued > 0 {
 		return fmt.Errorf("cannot delete: %d badge(s) already issued under this location", issued)
 	}
-	var childCount int64
-	database.GetDB().Model(&workforceModel.Location{}).Where("parent_id = ?", id).Count(&childCount)
-	if childCount > 0 {
-		return fmt.Errorf("cannot delete: %d location(s) still exist under this one", childCount)
-	}
 	if err := workforceRepo.DeleteLocationById(id); err != nil {
 		return err
 	}
@@ -676,16 +606,16 @@ func DeleteWorkforce(id uint, actor userModel.Users, reason string) (*workforceM
 // transaction (see AssignWorkforceID), which is too slow to run hundreds of
 // times inside a single HTTP request. The caller polls the returned job
 // (via GetBulkImportJob) for progress and the final created/failed lists.
-func CreateWorkforceFromCSV(rows []PersonRow, departmentId uint, locationId uint, creator userModel.Users) (bulkjobModel.BulkImportJob, error) {
+func CreateWorkforceFromCSV(rows []PersonRow, organizationId uint, locationId uint, creator userModel.Users) (bulkjobModel.BulkImportJob, error) {
 	job, err := bulkjobUsecase.CreateJob("workforce_assign", creator.ID, len(rows))
 	if err != nil {
 		return bulkjobModel.BulkImportJob{}, err
 	}
-	go runWorkforceCSVImport(job.ID, rows, departmentId, locationId, creator)
+	go runWorkforceCSVImport(job.ID, rows, organizationId, locationId, creator)
 	return job, nil
 }
 
-func runWorkforceCSVImport(jobId uint, rows []PersonRow, departmentId uint, locationId uint, creator userModel.Users) {
+func runWorkforceCSVImport(jobId uint, rows []PersonRow, organizationId uint, locationId uint, creator userModel.Users) {
 	defer bulkjobUsecase.RecoverJob(jobId)
 	created := []workforceModel.Workforce{}
 	failed := []map[string]string{}
@@ -693,7 +623,7 @@ func runWorkforceCSVImport(jobId uint, rows []PersonRow, departmentId uint, loca
 		details, err := row.Details()
 		if err == nil {
 			var res workforceModel.Workforce
-			res, err = AssignWorkforceID(departmentId, locationId, details, creator)
+			res, err = AssignWorkforceID(organizationId, locationId, details, creator)
 			if err == nil {
 				created = append(created, res)
 			}

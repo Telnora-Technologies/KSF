@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,10 +16,8 @@ import {
   useGetBroadcastsQuery,
   useGetRegionsQuery,
   useSearchOrganizationsQuery,
-  useSearchDepartmentsQuery,
   useSearchWorkforceQuery,
   useDeleteOrganizationMutation,
-  useDeleteDepartmentMutation,
   useDeleteRegionMutation,
 } from '../../../state/features/apiSlice';
 
@@ -35,15 +33,12 @@ const ManageStructureScreen = () => {
     const [activeTab, setActiveTab] = useState('Organizations');
     const { data: broadcasts } = useGetBroadcastsQuery();
     const [deleteOrganization] = useDeleteOrganizationMutation();
-    const [deleteDepartment] = useDeleteDepartmentMutation();
     const [deleteRegion] = useDeleteRegionMutation();
 
-    // Organizations, Departments, and Members are searched and paginated
-    // server-side (same pattern as the Admin Users list). Locations stays on
-    // its existing full-fetch query — it renders as a parent/child tree, not
-    // a flat browsable list, and the reference-data hierarchy (countries →
-    // states → cities → operational regions) is bounded in size, so paging
-    // it would break the tree and buys nothing.
+    // Organizations and Members are searched and paginated server-side (same
+    // pattern as the Admin Users list). Locations stays on its existing
+    // full-fetch query — it's a flat, organization-scoped list bounded in
+    // size, so paging it buys nothing.
     const [searchText, setSearchText] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const [page, setPage] = useState(1);
@@ -63,10 +58,6 @@ const ManageStructureScreen = () => {
         { page, limit: PAGE_SIZE, search: debouncedSearch || undefined },
         { skip: activeTab !== 'Organizations' }
     );
-    const { data: deptResult, isLoading: loadingDepartments, isFetching: fetchingDepartments, error: deptError } = useSearchDepartmentsQuery(
-        { page, limit: PAGE_SIZE, search: debouncedSearch || undefined },
-        { skip: activeTab !== 'Departments' }
-    );
     const { data: workforceResult, isLoading: loadingWorkforce, isFetching: fetchingWorkforce, error: workforceError } = useSearchWorkforceQuery(
         { page, limit: PAGE_SIZE, search: debouncedSearch || undefined },
         { skip: activeTab !== 'Members' }
@@ -74,62 +65,32 @@ const ManageStructureScreen = () => {
 
     const loadError = activeTab === 'Organizations' ? orgError
         : activeTab === 'Locations' ? locationsError
-        : activeTab === 'Departments' ? deptError
         : workforceError;
 
     const organizations = orgResult?.organizations;
-    const departments = deptResult?.departments;
     const workforce = workforceResult?.workforce;
 
     const totalCount = activeTab === 'Organizations' ? (orgResult?.total || 0)
-        : activeTab === 'Departments' ? (deptResult?.total || 0)
         : activeTab === 'Members' ? (workforceResult?.total || 0)
         : 0;
     const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
     const isFetchingPage = activeTab === 'Organizations' ? fetchingOrganizations
-        : activeTab === 'Departments' ? fetchingDepartments
         : activeTab === 'Members' ? fetchingWorkforce
         : false;
 
     const loading = activeTab === 'Organizations' ? loadingOrganizations
         : activeTab === 'Locations' ? loadingLocations
-        : activeTab === 'Departments' ? loadingDepartments
         : loadingWorkforce;
 
     const isSearchableTab = activeTab !== 'Locations';
 
-    // Flatten COUNTRY -> STATE -> CITY -> OPERATIONAL_REGION into a
-    // depth-first order with a `depth` on each row, so the flat FlatList
-    // below can render it as an indented tree instead of an unordered list.
-    const locationTree = useMemo(() => {
-        if (!locations) return [];
-        const byParent = new Map<number | null, typeof locations>();
-        for (const loc of locations) {
-            const key = loc.parent_id ?? null;
-            if (!byParent.has(key)) byParent.set(key, []);
-            byParent.get(key)!.push(loc);
-        }
-        const result: Array<(typeof locations)[number] & { depth: number }> = [];
-        const visit = (parentId: number | null, depth: number) => {
-            const children = byParent.get(parentId) || [];
-            for (const child of children) {
-                result.push({ ...child, depth });
-                visit(child.id, depth + 1);
-            }
-        };
-        visit(null, 0);
-        return result;
-    }, [locations]);
-
     const displayData = activeTab === 'Organizations' ? organizations
-        : activeTab === 'Locations' ? locationTree
-        : activeTab === 'Departments' ? departments
+        : activeTab === 'Locations' ? locations
         : workforce;
 
     const handleAddPress = () => {
         if (activeTab === 'Organizations') router.push('/(app)/addOrganization');
         else if (activeTab === 'Locations') router.push('/(app)/addRegion');
-        else if (activeTab === 'Departments') router.push('/(app)/addDepartment');
         else router.push('/(app)/addWorkforce');
     };
 
@@ -138,8 +99,8 @@ const ManageStructureScreen = () => {
     // dependent rows and returns a clear "cannot delete: N ... still ..."
     // message, which is surfaced here in the error alert.
     const handleDelete = (tab: string, item: any) => {
-        const kind = tab === 'Organizations' ? 'organization' : tab === 'Departments' ? 'department' : 'location';
-        const mutation = tab === 'Organizations' ? deleteOrganization : tab === 'Departments' ? deleteDepartment : deleteRegion;
+        const kind = tab === 'Organizations' ? 'organization' : 'location';
+        const mutation = tab === 'Organizations' ? deleteOrganization : deleteRegion;
         Alert.alert(
             `Delete ${kind}`,
             `Delete ${item.name || 'this ' + kind}? This cannot be undone.`,
@@ -163,20 +124,22 @@ const ManageStructureScreen = () => {
     const handleOpenItem = (item: any) => {
         if (activeTab === 'Organizations') {
             // Route file is still named "regionDepartments" (kept to avoid a
-            // wider expo-router file rename) but now lists departments by
-            // organization instead of by region.
+            // wider expo-router file rename) but now lists Locations by
+            // organization instead of Departments by region.
             router.push({ pathname: '/(app)/regionDepartments', params: { organizationId: String(item.id), organizationName: item.name } });
-        } else if (activeTab === 'Departments') {
-            router.push({ pathname: '/(app)/departmentMembers', params: { departmentId: String(item.id), departmentName: item.name } });
+        } else if (activeTab === 'Locations') {
+            // Route file is still named "departmentMembers" but now lists a
+            // Location's members instead of a Department's.
+            router.push({ pathname: '/(app)/departmentMembers', params: { organizationId: String(item.organization_id), locationId: String(item.id), locationName: item.name } });
         }
     };
 
     return (
         <ScreenContainer edges={['top']} scrollable={false}>
-            <AppHeader title="Force Structure" subtitle="Regional & Dept Control" icon="business" showBackButton userAvatar={undefined} notificationCount={broadcasts?.length} />
+            <AppHeader title="Force Structure" subtitle="Organization & Location Control" icon="business" showBackButton userAvatar={undefined} notificationCount={broadcasts?.length} />
 
             <View style={styles.tabBar}>
-                {['Organizations', 'Locations', 'Departments', 'Members'].map(tab => (
+                {['Organizations', 'Locations', 'Members'].map(tab => (
                     <TouchableOpacity
                         key={tab}
                         style={[styles.tab, { borderColor: theme.colors.border }, activeTab === tab && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }, { backgroundColor: activeTab === tab ? theme.colors.primary : theme.colors.card }]}
@@ -254,7 +217,7 @@ const ManageStructureScreen = () => {
                         const itemLabel = item.name || (item.user ? `${item.user.firstname} ${item.user.lastname}` : 'Unnamed');
                         return (
                         <TouchableOpacity
-                            style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border, marginLeft: activeTab === 'Locations' ? (item.depth || 0) * 20 : 0 }]}
+                            style={[styles.itemCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
                             onPress={() => handleOpenItem(item)}
                             activeOpacity={activeTab === 'Members' ? 1 : 0.85}
                             disabled={activeTab === 'Members'}
@@ -266,7 +229,7 @@ const ManageStructureScreen = () => {
                                 <View style={styles.itemInfo}>
                                     <Text style={[styles.itemTitle, { color: theme.colors.text }]}>{item.name || (item.user ? `${item.user.firstname} ${item.user.lastname}` : 'Unnamed')}</Text>
                                     <Text style={[styles.itemSub, { color: theme.colors.textSecondary }]}>
-                                        {activeTab === 'Locations' ? `${item.type?.replace('_', ' ') || ''} · ${item.expression}` : activeTab === 'Members' ? `${item.label || ''}${item.phone_number ? ' · ' + item.phone_number : ''}` : (item.expression || item.code || item.label || 'Standard force unit')}
+                                        {activeTab === 'Locations' ? item.expression : activeTab === 'Members' ? `${item.label || ''}${item.phone_number ? ' · ' + item.phone_number : ''}` : (item.expression || item.code || item.label || 'Standard force unit')}
                                     </Text>
                                 </View>
                             </View>
@@ -275,7 +238,6 @@ const ManageStructureScreen = () => {
                                     onPress={() => {
                                     if (activeTab === 'Organizations') router.push({ pathname: '/editOrganization', params: { id: String(item.id), title: item.name, subtitle: item.code, issuedCount: String(item.issued_count || 0) } });
                                     else if (activeTab === 'Locations') router.push({ pathname: '/editRegion', params: { id: String(item.id), title: item.name, subtitle: item.expression, issuedCount: String(item.issued_count || 0) } });
-                                    else if (activeTab === 'Departments') router.push({ pathname: '/editDepartment', params: { id: String(item.id), title: item.name, subtitle: item.expression, issuedCount: String(item.issued_count || 0) } });
                                     else if (activeTab === 'Members') router.push({ pathname: '/editWorkforce', params: { id: String(item.id), name: item.name || (item.user ? `${item.user.firstname} ${item.user.lastname}` : ''), age: item.age ? String(item.age) : '', phone: item.phone_number || '', label: item.label || '' } });
                                     }}
                                     accessibilityLabel={`Edit ${itemLabel}`}

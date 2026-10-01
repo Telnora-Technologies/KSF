@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -12,8 +12,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Picker } from '@react-native-picker/picker';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { router } from 'expo-router';
-import { useCreateRegionMutation, useGetRegionsQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCreateRegionMutation, useGetOrganizationsQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
 // Shared Components
@@ -21,60 +21,46 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 
-type LocationType = 'COUNTRY' | 'STATE' | 'CITY' | 'OPERATIONAL_REGION';
-
-// COUNTRY -> STATE -> CITY -> OPERATIONAL_REGION. Each type's parent must be
-// exactly the type before it (enforced again server-side) — this map is what
-// decides which locations show up in the "Parent" picker for a chosen type.
-const PARENT_TYPE: Record<LocationType, LocationType | null> = {
-  COUNTRY: null,
-  STATE: 'COUNTRY',
-  CITY: 'STATE',
-  OPERATIONAL_REGION: 'CITY',
-};
-
-const TYPE_LABELS: Record<LocationType, string> = {
-  COUNTRY: 'Country',
-  STATE: 'State / Province',
-  CITY: 'City',
-  OPERATIONAL_REGION: 'Operational Region',
-};
-
 const AddRegionScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
+  const params = useLocalSearchParams<{ organizationId?: string | string[] }>();
+  const parseNumberParam = (value?: string | string[]) => {
+    if (!value) return null;
+    const rawValue = Array.isArray(value) ? value[0] : value;
+    const parsed = parseInt(rawValue, 10);
+    return Number.isNaN(parsed) ? null : parsed;
+  };
+  const initialOrganizationId = parseNumberParam(params.organizationId);
   const [name, setName] = useState('');
   const [expression, setExpression] = useState('');
-  const [type, setType] = useState<LocationType>('OPERATIONAL_REGION');
-  const [parentId, setParentId] = useState<number | null>(null);
+  const [organizationId, setOrganizationId] = useState<number | null>(initialOrganizationId);
   const { user } = useSelector((state: RootState) => state.auth);
+  const lockOrganization = initialOrganizationId !== null;
+
+  // The screen stays mounted in the background when you navigate away (shared
+  // tab navigator), so reopening it for a different organization would
+  // otherwise keep showing the previous form values. Reset whenever the
+  // organization this screen was opened for changes.
+  useEffect(() => {
+    setOrganizationId(initialOrganizationId);
+    setName('');
+    setExpression('');
+  }, [initialOrganizationId]);
 
   const [createRegion, { isLoading }] = useCreateRegionMutation();
-  const { data: allLocations = [] } = useGetRegionsQuery();
+  const { data: organizationsData, isLoading: isLoadingOrganizations } = useGetOrganizationsQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
 
-  const requiredParentType = PARENT_TYPE[type];
-  const eligibleParents = useMemo(
-    () => (requiredParentType ? allLocations.filter(l => l.type === requiredParentType) : []),
-    [allLocations, requiredParentType]
-  );
-
-  const handleTypeChange = (newType: LocationType) => {
-    setType(newType);
-    setParentId(null); // parent options change with type — don't carry over a stale selection
-  };
-
   const handleAddRegion = async () => {
-    if (!name.trim() || !expression.trim()) return Alert.alert('Error', 'Please fill all fields.');
-    if (requiredParentType && !parentId) {
-      return Alert.alert('Parent Required', `A ${TYPE_LABELS[type]} must have a ${TYPE_LABELS[requiredParentType]} parent.`);
+    if (!name.trim() || !expression.trim() || !organizationId) {
+      return Alert.alert('Error', 'Please fill all fields, including the Organization.');
     }
     try {
       await createRegion({
         name: name.trim(),
         expression: expression.trim(),
-        type,
-        ...(parentId ? { parent_id: parentId } : {}),
+        organization_id: organizationId,
       }).unwrap();
       Alert.alert('Success', 'Location created successfully.');
       router.back();
@@ -88,31 +74,22 @@ const AddRegionScreen = () => {
       <AppHeader title="Add Region" subtitle="New Location" icon="globe" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
       <DashboardSection title="Location Definition" containerStyle={{ marginTop: -20 }}>
-        <Text style={styles.label}>Location Type</Text>
+        <Text style={styles.label}>Organization</Text>
         <View style={styles.pickerBox}>
-          <Picker selectedValue={type} onValueChange={handleTypeChange} mode="dropdown" dropdownIconColor={theme.colors.text} style={{ color: theme.colors.text }}>
-            {(Object.keys(TYPE_LABELS) as LocationType[]).map(t => (
-              <Picker.Item key={t} label={TYPE_LABELS[t]} value={t} color={theme.colors.text} />
+          <Picker
+            selectedValue={organizationId}
+            onValueChange={setOrganizationId}
+            enabled={!isLoadingOrganizations && !lockOrganization}
+            mode="dropdown"
+            dropdownIconColor={theme.colors.text}
+            style={{ color: theme.colors.text }}
+          >
+            <Picker.Item label="-- Select Organization --" value={null} color={theme.colors.text} />
+            {organizationsData?.map(o => (
+              <Picker.Item key={o.id} label={o.name} value={o.id} color={theme.colors.text} />
             ))}
           </Picker>
         </View>
-
-        {requiredParentType && (
-          <>
-            <Text style={styles.label}>Parent {TYPE_LABELS[requiredParentType]}</Text>
-            <View style={styles.pickerBox}>
-              <Picker selectedValue={parentId} onValueChange={setParentId} mode="dropdown" dropdownIconColor={theme.colors.text} style={{ color: theme.colors.text }}>
-                <Picker.Item label={`-- Select ${TYPE_LABELS[requiredParentType]} --`} value={null} color={theme.colors.text} />
-                {eligibleParents.map(l => (
-                  <Picker.Item key={l.id} label={l.name} value={l.id} color={theme.colors.text} />
-                ))}
-              </Picker>
-            </View>
-            {eligibleParents.length === 0 && (
-              <Text style={styles.hintText}>No {TYPE_LABELS[requiredParentType]} exists yet — create one first.</Text>
-            )}
-          </>
-        )}
 
         <Text style={styles.label}>Location Name</Text>
         <TextInput
@@ -152,8 +129,7 @@ const AddRegionScreen = () => {
 const createStyles = (theme: any) => StyleSheet.create({
   label: { fontSize: 13, fontWeight: '800', color: theme.colors.text, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
   input: { backgroundColor: theme.colors.card, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 24, fontSize: 15, color: theme.colors.text },
-  pickerBox: { backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 12, overflow: 'hidden' },
-  hintText: { color: theme.colors.textSecondary, fontSize: 12, marginBottom: 16, marginTop: -4 },
+  pickerBox: { backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, marginBottom: 24, overflow: 'hidden' },
   textArea: { height: 100, textAlignVertical: 'top' },
   submitBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.colors.primary, padding: 18, borderRadius: 16 },
   submitBtnText: { color: theme.colors.white, fontWeight: '900', fontSize: 16, letterSpacing: 1 },
