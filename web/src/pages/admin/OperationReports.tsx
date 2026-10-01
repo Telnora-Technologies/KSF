@@ -26,6 +26,23 @@ const formatDate = (dateString?: string) => {
 
 const STATUS_OPTIONS = ['active', 'completed', 'archived', 'cancelled'] as const;
 
+// Matches frontend/src/features/admin/screens/EventSummaryScreen.tsx's
+// SUMMARY_FIELDS exactly, so a summary filled in from either app looks the
+// same.
+const SUMMARY_FIELDS: { key: string; label: string; multiline?: boolean }[] = [
+  { key: 'total_attendees', label: 'Total Attendees' },
+  { key: 'personnel_deployed', label: 'Personnel Deployed' },
+  { key: 'incidents_reported', label: 'Incidents Reported' },
+  { key: 'arrests_made', label: 'Arrests Made' },
+  { key: 'medical_cases', label: 'Medical Cases' },
+  { key: 'vehicles_on_ground', label: 'Vehicles on Ground' },
+  { key: 'duration_hours', label: 'Duration (hours)' },
+  { key: 'overall_rating', label: 'Overall Rating (1-5)' },
+  { key: 'notable_incidents', label: 'Notable Incidents', multiline: true },
+  { key: 'recommendations', label: 'Recommendations', multiline: true },
+  { key: 'conclusion', label: 'Overall Conclusion', multiline: true },
+];
+
 const statusBadgeClass = (status?: string) => {
   switch ((status || '').toLowerCase()) {
     case 'active': return 'bg-green-100 text-green-800';
@@ -57,6 +74,52 @@ const OperationReports: React.FC = () => {
   const [selectedOp, setSelectedOp] = useState<OperationRow | null>(null);
   const [selectedIncidents, setSelectedIncidents] = useState<ApiIncident[]>([]);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  // Mirrors EventSummaryScreen.tsx - web could previously only ever *view*
+  // an existing summary, never fill one in or correct it (O-summary).
+  const [isEditingSummary, setIsEditingSummary] = useState(false);
+  const [summaryForm, setSummaryForm] = useState<Record<string, string>>({});
+  const [savingSummary, setSavingSummary] = useState(false);
+
+  const handleOpenEditSummary = () => {
+    if (!selectedOp) return;
+    const source = (selectedOp.event_summary as any) || {};
+    const prefilled: Record<string, string> = {};
+    SUMMARY_FIELDS.forEach(f => {
+      if (source[f.key] !== undefined) prefilled[f.key] = String(source[f.key]);
+    });
+    setSummaryForm(prefilled);
+    setIsEditingSummary(true);
+  };
+
+  const handleSaveSummary = async () => {
+    if (!selectedOp) return;
+    for (const f of SUMMARY_FIELDS) {
+      if (f.multiline) continue;
+      const val = summaryForm[f.key]?.trim();
+      if (val && Number.isNaN(Number(val))) {
+        alert(`"${f.label}" must be a number (you entered "${val}").`);
+        return;
+      }
+    }
+    setSavingSummary(true);
+    try {
+      const payload: Record<string, any> = {};
+      SUMMARY_FIELDS.forEach(f => {
+        const val = summaryForm[f.key]?.trim();
+        if (val === undefined || val === '') return;
+        payload[f.key] = f.multiline ? val : Number(val);
+      });
+      const res = await operationsApi.updateEventSummary(selectedOp.id, payload);
+      if (!res.success) throw new Error((res as any).message || 'Failed to save summary.');
+      setSelectedOp({ ...selectedOp, event_summary: payload });
+      setIsEditingSummary(false);
+      loadReports();
+    } catch (err: any) {
+      alert(err.message || 'Failed to save summary.');
+    } finally {
+      setSavingSummary(false);
+    }
+  };
 
   const loadReports = async () => {
     setLoading(true);
@@ -399,7 +462,7 @@ const OperationReports: React.FC = () => {
                 <h3 className="text-lg font-bold text-gray-900">{selectedOp.name}</h3>
                 <p className="text-sm text-gray-500">{selectedOp.venue} &middot; {formatDate(selectedOp.event_date)}</p>
               </div>
-              <button onClick={() => setSelectedOp(null)}><X className="text-gray-500" /></button>
+              <button onClick={() => { setSelectedOp(null); setIsEditingSummary(false); }}><X className="text-gray-500" /></button>
             </div>
 
             <div className="mb-4">
@@ -408,8 +471,44 @@ const OperationReports: React.FC = () => {
               </span>
             </div>
 
-            <h4 className="text-sm font-semibold text-gray-900 mb-2">Event Summary</h4>
-            {selectedOp.event_summary && Object.keys(selectedOp.event_summary).length > 0 ? (
+            <div className="flex items-center justify-between mb-2">
+              <h4 className="text-sm font-semibold text-gray-900">Event Summary</h4>
+              {!isEditingSummary && (
+                <Button size="sm" variant="outline" className="text-gray-700 border-gray-300" onClick={handleOpenEditSummary}>
+                  {selectedOp.event_summary && Object.keys(selectedOp.event_summary).length > 0 ? 'Edit' : 'Add Summary'}
+                </Button>
+              )}
+            </div>
+            {isEditingSummary ? (
+              <div className="bg-gray-50 border rounded-lg p-3 mb-4 space-y-3">
+                {SUMMARY_FIELDS.map(f => (
+                  <div key={f.key}>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{f.label}</label>
+                    {f.multiline ? (
+                      <textarea
+                        rows={2}
+                        value={summaryForm[f.key] || ''}
+                        onChange={(e) => setSummaryForm(prev => ({ ...prev, [f.key]: e.target.value }))}
+                        className="w-full px-2 py-1.5 border border-gray-300 rounded-md text-sm"
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        value={summaryForm[f.key] || ''}
+                        onChange={(e) => setSummaryForm(prev => ({ ...prev, [f.key]: e.target.value }))}
+                        className="w-full px-2 py-1.5 border border-gray-300 rounded-md text-sm"
+                      />
+                    )}
+                  </div>
+                ))}
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button size="sm" type="button" variant="outline" onClick={() => setIsEditingSummary(false)} className="text-gray-700 border-gray-300">Cancel</Button>
+                  <Button size="sm" type="button" disabled={savingSummary} onClick={handleSaveSummary} className="bg-gray-900 hover:bg-gray-800 text-white">
+                    {savingSummary ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null} Save
+                  </Button>
+                </div>
+              </div>
+            ) : selectedOp.event_summary && Object.keys(selectedOp.event_summary).length > 0 ? (
               <div className="bg-gray-50 border rounded-lg p-3 mb-4 space-y-1">
                 {Object.entries(selectedOp.event_summary).map(([key, value]) => (
                   <div key={key} className="flex justify-between text-sm">

@@ -1419,6 +1419,16 @@ class ApiClient {
     });
   }
 
+  // Mirrors frontend/src/features/admin/screens/EventSummaryScreen.tsx's
+  // addEventSummary - web could previously only ever *view* an existing
+  // summary, never create or edit one (O-summary).
+  async updateEventSummary(operationId: number, summary: Record<string, any>): Promise<{ success: boolean; data: ApiOperation }> {
+    return this.request(`/gideon/operations/${operationId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ event_summary: summary }),
+    });
+  }
+
   // Live position for every user with a current_location on file. The route
   // lives under /admin but is open to any signed-in user server-side
   // (AuthMiddleware, not an admin-only gate) - matches the phone app's own
@@ -2203,6 +2213,7 @@ export const operationsApi = {
   getGideonOperations: () => apiClient.getGideonOperations(),
   sendOperationReport: (operationId: number, reportData: Parameters<ApiClient['sendOperationReport']>[1]) =>
     apiClient.sendOperationReport(operationId, reportData),
+  updateEventSummary: (operationId: number, summary: Record<string, any>) => apiClient.updateEventSummary(operationId, summary),
 };
 
 export const specialRolesApi = {
