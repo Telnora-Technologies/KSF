@@ -106,6 +106,11 @@ const LiveOperations: React.FC = () => {
   const [newOperationVenue, setNewOperationVenue] = useState('');
   const [newOperationDate, setNewOperationDate] = useState('');
   const [selectedZoneId, setSelectedZoneId] = useState<number | null>(null);
+  // Reuses the create-operation modal in edit mode - web previously had no
+  // way at all to correct an operation's own details once created, or
+  // delete one (O-edit); both backend routes already existed, unused.
+  const [editingOperationId, setEditingOperationId] = useState<number | null>(null);
+  const [deletingOperationId, setDeletingOperationId] = useState<number | null>(null);
 
   // Modal State: Roster / Team Lead
   const [isRosterModalOpen, setIsRosterModalOpen] = useState(false);
@@ -177,6 +182,28 @@ const LiveOperations: React.FC = () => {
   }, []);
 
   // --- Handlers: Operations ---
+  const handleOpenEditOperation = (operation: any) => {
+    setEditingOperationId(operation.id);
+    setNewOperationName(operation.name || operation.title || '');
+    setNewOperationVenue(operation.venue || '');
+    setNewOperationDate(operation.event_date ? new Date(operation.event_date).toISOString().slice(0, 16) : '');
+    setSelectedZoneId(operation.operational_zone_id || null);
+    setIsOpModalOpen(true);
+  };
+
+  const handleDeleteOperation = async (operationId: number) => {
+    if (!window.confirm('Delete this operation permanently? This cannot be undone.')) return;
+    setDeletingOperationId(operationId);
+    try {
+      await operationsApi.deleteOperation(operationId);
+      fetchLiveData();
+    } catch (error: any) {
+      alert(`Failed to delete operation: ${error.message}`);
+    } finally {
+      setDeletingOperationId(null);
+    }
+  };
+
   const handleCreateOperation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newOperationName || !newOperationVenue || !newOperationDate || !selectedZoneId) {
@@ -185,20 +212,30 @@ const LiveOperations: React.FC = () => {
     }
     setIsSubmitting(true);
     try {
-      await operationsApi.createOperation({
-        name: newOperationName,
-        venue: newOperationVenue,
-        event_date: new Date(newOperationDate).toISOString(),
-        operational_zone_id: selectedZoneId,
-      });
+      if (editingOperationId) {
+        await operationsApi.updateOperation(editingOperationId, {
+          name: newOperationName,
+          venue: newOperationVenue,
+          event_date: new Date(newOperationDate).toISOString(),
+          operational_zone_id: selectedZoneId,
+        });
+      } else {
+        await operationsApi.createOperation({
+          name: newOperationName,
+          venue: newOperationVenue,
+          event_date: new Date(newOperationDate).toISOString(),
+          operational_zone_id: selectedZoneId,
+        });
+      }
       setIsOpModalOpen(false);
+      setEditingOperationId(null);
       setNewOperationName('');
       setNewOperationVenue('');
       setNewOperationDate('');
       setSelectedZoneId(null);
       fetchLiveData();
     } catch (error: any) {
-      alert(`Failed to create operation: ${error.message}`);
+      alert(`Failed to ${editingOperationId ? 'update' : 'create'} operation: ${error.message}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -597,12 +634,31 @@ const LiveOperations: React.FC = () => {
                           size="sm"
                           variant="ghost"
                           className="text-gray-600 hover:bg-gray-100"
+                          onClick={() => handleOpenEditOperation(operation)}
+                        >
+                          Edit
+                        </Button>
+                      )}
+                      {!isArchived && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-gray-600 hover:bg-gray-100"
                           disabled={archivingOperationId === operation.id}
                           onClick={() => handleArchiveOperation(operation.id)}
                         >
                           {archivingOperationId === operation.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Archive'}
                         </Button>
                       )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-red-700 hover:bg-red-50"
+                        disabled={deletingOperationId === operation.id}
+                        onClick={() => handleDeleteOperation(operation.id)}
+                      >
+                        {deletingOperationId === operation.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                      </Button>
                     </div>
                   </div>
                 );
@@ -644,8 +700,8 @@ const LiveOperations: React.FC = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">Create New Operation</h3>
-              <Button variant="ghost" size="sm" onClick={() => setIsOpModalOpen(false)}><X className="w-4 h-4" /></Button>
+              <h3 className="text-lg font-semibold text-gray-900">{editingOperationId ? 'Edit Operation' : 'Create New Operation'}</h3>
+              <Button variant="ghost" size="sm" onClick={() => { setIsOpModalOpen(false); setEditingOperationId(null); }}><X className="w-4 h-4" /></Button>
             </div>
             <form onSubmit={handleCreateOperation} className="space-y-4">
                 <Input label="Operation Name" value={newOperationName} onChange={(e) => setNewOperationName(e.target.value)} required />
@@ -659,9 +715,9 @@ const LiveOperations: React.FC = () => {
                 </div>
                 <Input label="Event Date" type="datetime-local" value={newOperationDate} onChange={(e) => setNewOperationDate(e.target.value)} required />
               <div className="mt-6 flex justify-end space-x-3">
-                <Button type="button" variant="outline" onClick={() => setIsOpModalOpen(false)} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
+                <Button type="button" variant="outline" onClick={() => { setIsOpModalOpen(false); setEditingOperationId(null); }} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
                 <Button type="submit" className="bg-gray-900 hover:bg-gray-800 text-white" disabled={isSubmitting}>
-                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} Create
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />} {editingOperationId ? 'Save' : 'Create'}
                 </Button>
               </div>
             </form>
