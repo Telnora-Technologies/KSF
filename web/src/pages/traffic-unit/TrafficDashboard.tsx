@@ -9,6 +9,7 @@ import {
   Loader2
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import ShiftCheckInCard from '../shared/ShiftCheckInCard';
 import {
   trafficControlApi,
   incidentApi,
@@ -82,6 +83,8 @@ const TrafficDashboard: React.FC<TrafficDashboardProps> = ({ isLead }) => {
           </div>
         </div>
       </div>
+
+      <ShiftCheckInCard />
 
       {loading && (
         <div className="flex items-center justify-center py-8">

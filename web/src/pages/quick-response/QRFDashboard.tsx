@@ -9,6 +9,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import ShiftCheckInCard from '../shared/ShiftCheckInCard';
 import { incidentApi, broadcastApi, ApiIncident, ApiBroadcast } from '../../services/api';
 
 interface QRFDashboardProps {
@@ -103,6 +104,8 @@ const QRFDashboard: React.FC<QRFDashboardProps> = ({ onOpenIncident }) => {
           <p className="text-sm text-gray-500 mt-1">Rapid response center - assignments, queue, and broadcasts</p>
         </div>
       </div>
+
+      <ShiftCheckInCard />
 
       {error && (
         <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>

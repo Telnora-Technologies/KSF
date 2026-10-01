@@ -13,6 +13,7 @@ import {
   ParkingCircle
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import ShiftCheckInCard from '../shared/ShiftCheckInCard';
 import { 
   accessControlApi, 
   trafficControlApi,
@@ -230,6 +231,8 @@ const AccessControlDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <ShiftCheckInCard />
 
       {loading && (
         <div className="flex items-center justify-center py-8">

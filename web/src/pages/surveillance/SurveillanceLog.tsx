@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Eye, AlertTriangle, Loader2, Search } from 'lucide-react';
+import ShiftCheckInCard from '../shared/ShiftCheckInCard';
 import { incidentApi, ApiIncident } from '../../services/api';
 
 // Mirrors the phone's SurveillanceLogScreen - "Eyes on the Field". The
@@ -63,6 +64,8 @@ const SurveillanceLog: React.FC = () => {
           <p className="text-sm text-gray-600 mt-1">Eyes on the Field - observations reported by Surveillance</p>
         </div>
       </div>
+
+      <ShiftCheckInCard />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">

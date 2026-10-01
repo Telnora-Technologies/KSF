@@ -10,6 +10,7 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import ShiftCheckInCard from '../shared/ShiftCheckInCard';
 import { adminApi, incidentApi, ApiUser, ApiIncident } from '../../services/api';
 
 interface PersonnelRow {
@@ -146,6 +147,8 @@ const CrowdControlDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <ShiftCheckInCard />
 
       {loading && (
         <div className="flex items-center justify-center py-8">

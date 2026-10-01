@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarClock, Plus, Loader2, Clock } from 'lucide-react';
+import { CalendarClock, Loader2, Clock } from 'lucide-react';
 import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
 import {
   operationsApi,
   specialRolesApi,
@@ -26,19 +25,19 @@ const shiftStatusBadge = (shift: ApiShift) => {
   return <span className={`px-2 py-0.5 rounded text-xs font-medium ${styles[status] || 'bg-gray-100 text-gray-700'}`}>{status === 'MissedCheckIn' ? 'Missed Check-In' : status}</span>;
 };
 
-// Shift scheduler scoped to the Gideon's own operation roster - view + create
-// shifts for the people assigned to this operation, rather than the full org
-// personnel list admin/Schedules.tsx offers.
+// Shift scheduler scoped to the Gideon's own operation roster - VIEW-ONLY.
+// Gideon used to also create/reassign shifts here, but the backend
+// (pkg/shifts/usecase/shifts_usecase.go validateAssigneeInScope) and the
+// phone app (frontend/src/features/gideon/screens/ShiftSchedulerScreen.tsx)
+// both deliberately removed that: shifts aren't linked to an operation, so
+// there's no way to scope a Gideon's shift-creation authority to just their
+// own operation's roster, and Gideon simply doesn't manage shifts anymore.
 const GideonShifts: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [operation, setOperation] = useState<ApiOperation | null>(null);
   const [roster, setRoster] = useState<ApiSpecialRoleAssignment[]>([]);
   const [shiftsByUser, setShiftsByUser] = useState<Record<number, ApiShift[]>>({});
-
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [newShift, setNewShift] = useState({ start_time: '', end_time: '', assigned_personnel_id: '', special_duty_tag: '' });
   const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
 
   const load = async () => {
@@ -76,27 +75,6 @@ const GideonShifts: React.FC = () => {
   };
 
   useEffect(() => { load(); }, []);
-
-  const handleCreateShift = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    setError(null);
-    try {
-      await shiftsApi.createShift({
-        start_time: new Date(newShift.start_time).toISOString(),
-        end_time: new Date(newShift.end_time).toISOString(),
-        assigned_personnel_id: Number(newShift.assigned_personnel_id),
-        special_duty_tag: newShift.special_duty_tag,
-      });
-      setIsModalOpen(false);
-      setNewShift({ start_time: '', end_time: '', assigned_personnel_id: '', special_duty_tag: '' });
-      load();
-    } catch (err: any) {
-      setError(err.message || 'Failed to create shift.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   const handleStartShift = async (shiftId: number) => {
     setActionLoadingId(shiftId);
@@ -136,9 +114,6 @@ const GideonShifts: React.FC = () => {
             <p className="text-sm text-gray-600">{operation ? operation.name : 'No operation currently assigned'}</p>
           </div>
         </div>
-        <Button className="bg-gray-900 hover:bg-gray-800 text-white" disabled={roster.length === 0} onClick={() => setIsModalOpen(true)}>
-          <Plus className="w-4 h-4 mr-2" /> New Shift
-        </Button>
       </div>
 
       {error && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-4">{error}</div>}
@@ -202,32 +177,6 @@ const GideonShifts: React.FC = () => {
               </div>
             );
           })}
-        </div>
-      )}
-
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-bold text-gray-900">New Shift</h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-500">&times;</button>
-            </div>
-            <form onSubmit={handleCreateShift} className="space-y-4">
-              <Input type="datetime-local" label="Start Time" value={newShift.start_time} onChange={(e) => setNewShift({ ...newShift, start_time: e.target.value })} required />
-              <Input type="datetime-local" label="End Time" value={newShift.end_time} onChange={(e) => setNewShift({ ...newShift, end_time: e.target.value })} required />
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Personnel</label>
-                <select className="w-full border border-gray-300 rounded-md p-2" value={newShift.assigned_personnel_id} onChange={(e) => setNewShift({ ...newShift, assigned_personnel_id: e.target.value })} required>
-                  <option value="">Select Roster Member</option>
-                  {roster.map((r) => <option key={r.id} value={r.user_id}>{rosterName(r)}</option>)}
-                </select>
-              </div>
-              <Input label="Special Tag" value={newShift.special_duty_tag} onChange={(e) => setNewShift({ ...newShift, special_duty_tag: e.target.value })} />
-              <Button type="submit" disabled={isSubmitting} className="w-full bg-gray-900 hover:bg-gray-800 text-white">
-                {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Create Shift'}
-              </Button>
-            </form>
-          </div>
         </div>
       )}
     </div>
