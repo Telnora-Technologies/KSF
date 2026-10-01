@@ -974,6 +974,18 @@ class ApiClient {
     return this.request('/admin/users');
   }
 
+  // Mirrors frontend's useSearchUsersQuery - server-side search+pagination
+  // for the main user list. getAllUsers() above pulled every user in one
+  // shot and filtered in the browser (U-search); this never existed on web.
+  async searchUsers(params: { page?: number; limit?: number; search?: string } = {}): Promise<{ success: boolean; data: { users: ApiUser[]; total: number } }> {
+    const q = new URLSearchParams();
+    if (params.page) q.set('page', String(params.page));
+    if (params.limit) q.set('limit', String(params.limit));
+    if (params.search) q.set('search', params.search);
+    const qs = q.toString();
+    return this.request(`/admin/users/search${qs ? `?${qs}` : ''}`);
+  }
+
   async getUserLocationHistory(userId: number, limit?: number): Promise<{ success: boolean; data: ApiLocationHistoryEntry[] }> {
     return this.request(`/admin/users/${userId}/location-history${limit ? `?limit=${limit}` : ''}`);
   }
@@ -1969,6 +1981,7 @@ export const adminApi = {
   createUserAndAssignRole: (userData: Parameters<ApiClient['createUserAndAssignRole']>[0]) =>
     apiClient.createUserAndAssignRole(userData),
   getAllUsers: () => apiClient.getAllUsers(),
+  searchUsers: (params?: Parameters<ApiClient['searchUsers']>[0]) => apiClient.searchUsers(params),
   getUserById: (userId: number) => apiClient.getUserById(userId),
   updateUser: (userId: number, userData: Parameters<ApiClient['updateUser']>[1]) =>
     apiClient.updateUser(userId, userData),

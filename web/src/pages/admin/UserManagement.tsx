@@ -82,7 +82,16 @@ const UserManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive' | 'suspended'>('all');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [allUsers, setAllUsers] = useState<ApiUser[]>([]); // Store all fetched users
+  const [allUsers, setAllUsers] = useState<ApiUser[]>([]); // Store all fetched users (dashboard stats + the Audit Logs user picker need the full roster)
+  // Server-side search+pagination for the actual browsable user table
+  // (mirrors the phone app's useSearchUsersQuery) - pulling every user in
+  // one shot and filtering client-side, as this page used to, doesn't scale
+  // and never used the backend's real search endpoint (U-search).
+  const USER_PAGE_SIZE = 20;
+  const [pagedUsers, setPagedUsers] = useState<ApiUser[]>([]);
+  const [pagedTotal, setPagedTotal] = useState(0);
+  const [userPage, setUserPage] = useState(1);
+  const [debouncedUserSearch, setDebouncedUserSearch] = useState('');
   const [roles, setRoles] = useState<ApiRole[]>([]); // Store available roles
   // Admin and Monitoring/M&E are the only two roles that are genuinely
   // permanent and organization-wide, not tied to a specific operation, so
@@ -197,6 +206,36 @@ const UserManagement: React.FC = () => {
   useEffect(() => {
     fetchData();
   }, []);
+
+  // Debounce the search box before hitting the real search endpoint.
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedUserSearch(searchTerm.trim()), 350);
+    return () => clearTimeout(t);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    setUserPage(1);
+  }, [debouncedUserSearch, activePage]);
+
+  const isUserListPage = activePage === 'All Users' || activePage === 'Active Users' || activePage === 'Inactive Users';
+
+  const fetchPagedUsers = async () => {
+    try {
+      const res = await adminApi.searchUsers({ page: userPage, limit: USER_PAGE_SIZE, search: debouncedUserSearch || undefined });
+      if (res.success) {
+        setPagedUsers(res.data.users);
+        setPagedTotal(res.data.total);
+      }
+    } catch {
+      // Leave the previous page's results showing rather than clearing them.
+    }
+  };
+
+  useEffect(() => {
+    if (!isUserListPage) return;
+    fetchPagedUsers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isUserListPage, userPage, debouncedUserSearch]);
 
   // Fetch data for specific pages when activePage changes
   useEffect(() => {
@@ -337,6 +376,7 @@ const UserManagement: React.FC = () => {
         setSelectedRoles([]);
         setActivePage('All Users');
         fetchData();
+        fetchPagedUsers();
          alert("User created successfully!");
       } else {
         throw new Error((response as any).message || "Failed to create user.");
@@ -391,6 +431,7 @@ const UserManagement: React.FC = () => {
         setEditingUser(null);
         setUserToEdit(null);
         fetchData();
+        fetchPagedUsers();
     } catch (err: any) {
       console.error("Error editing user:", err);
       setError(`Failed to edit user: ${err.message || 'Unknown error'}`);
@@ -457,6 +498,7 @@ const UserManagement: React.FC = () => {
         const response = await adminApi.deleteUser(user.id);
         if (response.success) {
             fetchData();
+            fetchPagedUsers();
         } else {
             throw new Error((response as any).message || "Failed to delete user.");
         }
@@ -492,21 +534,18 @@ const UserManagement: React.FC = () => {
   };
 
   // Prepare users based on activePage and searchTerm
-  const filteredUsers = allUsers
+  // Sourced from the server-side search+paginated result (pagedUsers), not
+  // the full allUsers roster - the text search itself now happens on the
+  // server (U-search); Active/Inactive and the status dropdown still apply
+  // to whichever page is currently loaded, same as before.
+  const filteredUsers = pagedUsers
     .filter(user => {
       if (activePage === 'Active Users') return user.roles;
       if (activePage === 'Inactive Users') return !user.roles;
       return true;
     })
-    .filter(user =>
-      searchTerm === '' ||
-      user.firstname.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.lastname.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.user_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (Array.isArray(user.roles) ? user.roles.some(r => r.role.name.toLowerCase().includes(searchTerm.toLowerCase())) : (user.roles?.role?.name.toLowerCase().includes(searchTerm.toLowerCase()))) ||
-      (user.contact && user.contact.toLowerCase().includes(searchTerm.toLowerCase()))
-    )
     .filter(user => statusFilter === 'all' || (user.status || 'active') === statusFilter);
+  const userPageCount = Math.max(1, Math.ceil(pagedTotal / USER_PAGE_SIZE));
 
 
   // Sidebar items definition
@@ -625,7 +664,7 @@ const UserManagement: React.FC = () => {
             {/* User Directory */}
             <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
               <div className="flex items-center justify-between mb-6">
-                <h3 className="text-lg font-semibold text-gray-900">User Directory ({filteredUsers.length})</h3>
+                <h3 className="text-lg font-semibold text-gray-900">User Directory ({pagedTotal})</h3>
                 <div className="flex items-center space-x-3">
                   <div className="relative">
                     <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
@@ -712,6 +751,25 @@ const UserManagement: React.FC = () => {
                     <div className="text-center py-8 text-gray-500">No users found matching your criteria.</div>
                  )}
               </div>
+              {pagedTotal > 0 && (
+                <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-200">
+                  <button
+                    onClick={() => setUserPage(p => Math.max(1, p - 1))}
+                    disabled={userPage <= 1}
+                    className="px-3 py-1.5 text-sm rounded-md border border-gray-300 disabled:opacity-50"
+                  >
+                    Prev
+                  </button>
+                  <span className="text-sm text-gray-600">Page {userPage} of {userPageCount}</span>
+                  <button
+                    onClick={() => setUserPage(p => Math.min(userPageCount, p + 1))}
+                    disabled={userPage >= userPageCount}
+                    className="px-3 py-1.5 text-sm rounded-md border border-gray-300 disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
             </div>
           </>
         );
