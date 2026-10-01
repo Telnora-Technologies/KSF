@@ -151,7 +151,7 @@ export interface ApiOperation {
   event_date: string;
   operational_zone_id: number;
   operational_zone?: ApiZone;
-  gideon?: any;
+  gideon?: { id: number; firstname: string; lastname: string } | null;
   gideon_id?: number;
   status?: 'active' | 'completed' | 'archived' | 'cancelled' | string;
   event_summary?: Record<string, unknown>;

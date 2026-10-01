@@ -175,7 +175,10 @@ const LiveOperations: React.FC = () => {
         id: op.id,
         title: op.name,
         startTime: formatDate(op.event_date),
-        assignee: op.gideon || 'Unassigned',
+        // op.gideon is a GideonSummary object ({id, firstname, lastname}),
+        // never a string - rendering it directly as a React child throws
+        // "Objects are not valid as a React child".
+        assignee: op.gideon ? `${op.gideon.firstname} ${op.gideon.lastname}` : 'Unassigned',
         status: op.status || 'Active',
         icon: getOperationIcon(op.status || 'Active'),
       })));
