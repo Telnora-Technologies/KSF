@@ -508,9 +508,29 @@ const CommunicationCenter: React.FC = () => {
 
 
   return (
-    <div className="flex h-full">
+    <div className="flex flex-col lg:flex-row h-full overflow-hidden">
+      {/* Mobile tab bar - the vertical sidebar below doesn't fit a phone width */}
+      <div className="lg:hidden flex-shrink-0 border-b border-gray-200 bg-white overflow-x-auto">
+        <div className="flex gap-1 p-2 min-w-max">
+          {sidebarItems.map((item, index) => (
+            <button
+              key={index}
+              onClick={() => setActivePage(item.title)}
+              className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-left transition-colors whitespace-nowrap ${
+                activePage === item.title
+                  ? 'bg-gray-100 text-gray-900 font-medium'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+              }`}
+            >
+              <item.icon className="w-4 h-4" />
+              <span className="text-sm">{item.title}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Sidebar */}
-      <div className="w-64 bg-white border-r border-gray-200 p-4 flex-shrink-0">
+      <div className="hidden lg:block w-64 bg-white border-r border-gray-200 p-4 flex-shrink-0">
         <div className="mb-6">
           <div className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-3">
             Broadcast

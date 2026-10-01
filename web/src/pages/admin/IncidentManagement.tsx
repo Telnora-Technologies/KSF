@@ -618,8 +618,32 @@ const IncidentManagement: React.FC = () => {
   };
 
   return (
-    <div className="flex h-full bg-gray-50 overflow-hidden">
-      <div className="w-64 bg-white border-r border-gray-200 p-4 flex-shrink-0 overflow-y-auto">
+    <div className="flex flex-col lg:flex-row h-full bg-gray-50 overflow-hidden">
+      {/* Mobile tab bar - the vertical sidebar below doesn't fit a phone width */}
+      <div className="lg:hidden flex-shrink-0 border-b border-gray-200 bg-white overflow-x-auto">
+        <div className="flex gap-1 p-2 min-w-max">
+          {sidebarItems.map((item, index) => (
+            <button
+              key={index}
+              onClick={() => setActivePage(item.title)}
+              className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-left transition-colors whitespace-nowrap ${
+                activePage === item.title
+                  ? 'bg-gray-100 text-gray-900 font-medium'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+              }`}
+            >
+              <span className="text-sm">{item.title}</span>
+              {item.count !== null && (
+                <span className="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full">
+                  {item.count}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="hidden lg:block w-64 bg-white border-r border-gray-200 p-4 flex-shrink-0 overflow-y-auto">
         <div className="mb-6">
           <div className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-3">OVERVIEW</div>
           <div className="space-y-1">
