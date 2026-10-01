@@ -10,6 +10,8 @@ import AccessLog from './AccessLog';
 import SurveillanceLog from './SurveillanceLog';
 import TagIncident from './TagIncident';
 import Blacklist from './Blacklist';
+import TeamChat from '../shared/TeamChat';
+import NotificationsPage from '../shared/NotificationsPage';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
@@ -45,6 +47,10 @@ const SurveillanceLayout: React.FC = () => {
         return <TagIncident />;
       case 'blacklist':
         return <Blacklist />;
+      case 'chat':
+        return <TeamChat />;
+      case 'notifications':
+        return <NotificationsPage />;
       case 'settings':
         return (
           <div className="p-6 flex items-center justify-center h-full">

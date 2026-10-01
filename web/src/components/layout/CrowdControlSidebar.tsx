@@ -11,7 +11,9 @@ import {
   LogOut,
   Shield,
   User,
-  Search
+  Search,
+  MessageCircle,
+  Bell
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button';
@@ -37,6 +39,8 @@ const CrowdControlSidebar: React.FC<CrowdControlSidebarProps> = ({
     { id: 'team', title: 'Team', icon: Users },
     { id: 'emergency-alert', title: 'Emergency Alert', icon: Megaphone },
     { id: 'blacklist', title: 'Blacklist', icon: UserX },
+    { id: 'chat', title: 'Team Chat', icon: MessageCircle },
+    { id: 'notifications', title: 'Notifications', icon: Bell },
     { id: 'settings', title: 'Settings', icon: Settings }
   ];
 

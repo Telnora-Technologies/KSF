@@ -369,6 +369,38 @@ export interface ApiNotification {
   is_read: boolean;
 }
 
+// --- Team Chat (matches pkg/chat - see frontend's ChatScreen for the phone
+// app's equivalent usage of these same REST endpoints) ---
+export interface ApiChatParticipant {
+  id: number;
+  name: string;
+  user_name: string;
+  avatar: string;
+}
+
+export interface ApiChatMessage {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  conversation_id: number;
+  sender_id: number;
+  sender?: ApiChatParticipant;
+  message: string;
+}
+
+export interface ApiChatConversation {
+  id: number;
+  type: 'direct' | 'group';
+  name?: string;
+  created_at: string;
+  updated_at: string;
+  last_message_at?: string;
+  unread_count: number;
+  last_read_at?: string;
+  members: ApiChatParticipant[];
+  last_message?: ApiChatMessage;
+}
+
 export interface ApiParkingZone {
   id: number;
   created_at: string;
@@ -2137,6 +2169,44 @@ class ApiClient {
       return this.request('/notifications/read-all', { method: 'PATCH' });
   }
 
+  // --- Team Chat ---
+  async getChatUsers(): Promise<{ success: boolean; data: ApiChatParticipant[] }> {
+      return this.request('/chat/users');
+  }
+
+  async getChatConversations(): Promise<{ success: boolean; data: ApiChatConversation[] }> {
+      return this.request('/chat/conversations');
+  }
+
+  async createDirectChat(userId: number): Promise<{ success: boolean; data: ApiChatConversation }> {
+      return this.request('/chat/direct', {
+          method: 'POST',
+          body: JSON.stringify({ user_id: userId }),
+      });
+  }
+
+  async createGroupChat(groupData: { name: string; user_ids: number[]; operation_id?: number }): Promise<{ success: boolean; data: ApiChatConversation }> {
+      return this.request('/chat/groups', {
+          method: 'POST',
+          body: JSON.stringify(groupData),
+      });
+  }
+
+  async getChatMessages(conversationId: number): Promise<{ success: boolean; data: ApiChatMessage[] }> {
+      return this.request(`/chat/conversations/${conversationId}/messages`);
+  }
+
+  async sendChatMessage(conversationId: number, message: string): Promise<{ success: boolean; data: ApiChatMessage }> {
+      return this.request(`/chat/conversations/${conversationId}/messages`, {
+          method: 'POST',
+          body: JSON.stringify({ message }),
+      });
+  }
+
+  async markChatConversationRead(conversationId: number): Promise<{ success: boolean }> {
+      return this.request(`/chat/conversations/${conversationId}/read`, { method: 'POST' });
+  }
+
   // --- Traffic Control ---
   async createParkingZone(zoneData: {
       name: string;
@@ -2595,6 +2665,16 @@ export const notificationsApi = {
     getNotifications: (unreadOnly?: boolean) => apiClient.getNotifications(unreadOnly),
     markNotificationRead: (notificationId: number) => apiClient.markNotificationRead(notificationId),
     markAllNotificationsRead: () => apiClient.markAllNotificationsRead(),
+};
+
+export const chatApi = {
+    getChatUsers: () => apiClient.getChatUsers(),
+    getChatConversations: () => apiClient.getChatConversations(),
+    createDirectChat: (userId: number) => apiClient.createDirectChat(userId),
+    createGroupChat: (groupData: Parameters<ApiClient['createGroupChat']>[0]) => apiClient.createGroupChat(groupData),
+    getChatMessages: (conversationId: number) => apiClient.getChatMessages(conversationId),
+    sendChatMessage: (conversationId: number, message: string) => apiClient.sendChatMessage(conversationId, message),
+    markChatConversationRead: (conversationId: number) => apiClient.markChatConversationRead(conversationId),
 };
 
 export const trafficControlApi = {

@@ -14,6 +14,8 @@ import {
   Search,
   User,
   UserX,
+  MessageCircle,
+  Bell,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button';
@@ -40,6 +42,8 @@ const GideonSidebar: React.FC<GideonSidebarProps> = ({
     { id: 'analytics', title: 'Analytics', icon: BarChart3 },
     { id: 'operation-report', title: 'Send Operation Report', icon: FileText },
     { id: 'badge-pass', title: 'VIP Passes', icon: Star },
+    { id: 'chat', title: 'Team Chat', icon: MessageCircle },
+    { id: 'notifications', title: 'Notifications', icon: Bell },
     { id: 'settings', title: 'Settings', icon: Settings },
   ];
 

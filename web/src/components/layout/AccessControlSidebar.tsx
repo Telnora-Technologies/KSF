@@ -11,7 +11,9 @@ import {
   Shield,
   User,
   UserX,
-  Ticket
+  Ticket,
+  MessageCircle,
+  Bell
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button';
@@ -39,6 +41,8 @@ const AccessControlSidebar: React.FC<AccessControlSidebarProps> = ({
     { id: 'badge-management', title: 'Badge Management', icon: CreditCard },
     { id: 'lost-found', title: 'Lost & Found', icon: Search },
     { id: 'analytics', title: 'Performance Analytics', icon: BarChart3 },
+    { id: 'chat', title: 'Team Chat', icon: MessageCircle },
+    { id: 'notifications', title: 'Notifications', icon: Bell },
     // { id: 'settings', title: 'Settings', icon: Settings }
   ];
 

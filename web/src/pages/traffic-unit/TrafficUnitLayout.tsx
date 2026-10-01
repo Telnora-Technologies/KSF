@@ -10,6 +10,8 @@ import VehicleTracking from './VehicleTracking';
 import VipVehicles from './VipVehicles';
 import ParkingZones from './ParkingZones';
 import Blacklist from './Blacklist';
+import TeamChat from '../shared/TeamChat';
+import NotificationsPage from '../shared/NotificationsPage';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
@@ -62,6 +64,10 @@ const TrafficUnitLayout: React.FC = () => {
         return <ParkingZones />;
       case 'blacklist':
         return <Blacklist />;
+      case 'chat':
+        return <TeamChat />;
+      case 'notifications':
+        return <NotificationsPage />;
       case 'settings':
         return (
           <div className="p-6 flex items-center justify-center h-full">

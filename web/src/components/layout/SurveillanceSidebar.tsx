@@ -12,6 +12,8 @@ import {
   Shield,
   Search,
   User,
+  MessageCircle,
+  Bell,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button';
@@ -37,6 +39,8 @@ const SurveillanceSidebar: React.FC<SurveillanceSidebarProps> = ({
     { id: 'surveillance-log', title: 'Surveillance Log', icon: Eye },
     { id: 'tag-incident', title: 'Tag Incident', icon: FlagTriangleRight },
     { id: 'blacklist', title: 'Blacklist', icon: UserX },
+    { id: 'chat', title: 'Team Chat', icon: MessageCircle },
+    { id: 'notifications', title: 'Notifications', icon: Bell },
     { id: 'settings', title: 'Settings', icon: Settings },
   ];
 

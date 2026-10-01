@@ -10,7 +10,8 @@ import {
   Truck,
   UserX,
   Settings,
-  X
+  X,
+  MessageCircle
 } from 'lucide-react';
 
 interface TransportSidebarProps {
@@ -30,6 +31,8 @@ const menuItemsLead = [
   { id: 'alerts', label: 'Alerts', icon: Bell },
   { id: 'shifts', label: 'Shifts & Roster', icon: Users },
   { id: 'operations', label: 'Operations Log', icon: History },
+  { id: 'chat', label: 'Team Chat', icon: MessageCircle },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
 ];
 
 const menuItemsDispatcher = [
@@ -37,6 +40,8 @@ const menuItemsDispatcher = [
   { id: 'assignments', label: 'Route Operations', icon: Bus },
   { id: 'alerts', label: 'Alerts', icon: Bell },
   { id: 'operations', label: 'Operations Log', icon: History },
+  { id: 'chat', label: 'Team Chat', icon: MessageCircle },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
 ];
 
 // Conductor is a minimal role on web - one dashboard screen (mirrors the
@@ -45,6 +50,8 @@ const menuItemsDispatcher = [
 const menuItemsConductor = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'blacklist', label: 'Blacklist', icon: UserX },
+  { id: 'chat', label: 'Team Chat', icon: MessageCircle },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 

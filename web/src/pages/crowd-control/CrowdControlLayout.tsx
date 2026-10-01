@@ -9,6 +9,8 @@ import FieldMap from './FieldMap';
 import TeamStatus from './TeamStatus';
 import EmergencyAlert from './EmergencyAlert';
 import Blacklist from './Blacklist';
+import TeamChat from '../shared/TeamChat';
+import NotificationsPage from '../shared/NotificationsPage';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
@@ -46,6 +48,10 @@ const CrowdControlLayout: React.FC = () => {
         return <EmergencyAlert />;
       case 'blacklist':
         return <Blacklist />;
+      case 'chat':
+        return <TeamChat />;
+      case 'notifications':
+        return <NotificationsPage />;
       case 'settings':
         return (
           <div className="p-6 flex items-center justify-center h-full">

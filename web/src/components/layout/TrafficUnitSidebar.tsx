@@ -13,7 +13,9 @@ import {
   User,
   Search,
   PlusCircle,
-  Users as UsersIcon
+  Users as UsersIcon,
+  MessageCircle,
+  Bell
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button';
@@ -41,6 +43,8 @@ const TrafficUnitSidebar: React.FC<TrafficUnitSidebarProps> = ({
     { id: 'vip-vehicles', title: 'VIP Vehicles', icon: Car },
     { id: 'parking-zones', title: 'Parking Zones', icon: ParkingCircle },
     { id: 'blacklist', title: 'Blacklist', icon: UserX },
+    { id: 'chat', title: 'Team Chat', icon: MessageCircle },
+    { id: 'notifications', title: 'Notifications', icon: Bell },
   ];
 
   // Create Zone / Assign Zone Officers are lead-only on the phone app

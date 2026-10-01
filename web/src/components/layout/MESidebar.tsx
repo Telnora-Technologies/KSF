@@ -11,6 +11,8 @@ import {
   Eye,
   User,
   UserX as SwitchIcon,
+  MessageCircle,
+  Bell,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button';
@@ -35,6 +37,8 @@ const MESidebar: React.FC<MESidebarProps> = ({
     { id: 'blacklist', title: 'Blacklist', icon: UserX },
     { id: 'triggers', title: 'Triggers', icon: Zap },
     { id: 'compliance', title: 'Compliance', icon: ShieldCheck },
+    { id: 'chat', title: 'Team Chat', icon: MessageCircle },
+    { id: 'notifications', title: 'Notifications', icon: Bell },
     { id: 'settings', title: 'Settings', icon: Eye },
   ];
 

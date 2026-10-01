@@ -11,6 +11,8 @@ import GideonShifts from './GideonShifts';
 import GideonAnalytics from './GideonAnalytics';
 import GideonOperationReport from './GideonOperationReport';
 import GideonVipPasses from './GideonVipPasses';
+import TeamChat from '../shared/TeamChat';
+import NotificationsPage from '../shared/NotificationsPage';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
@@ -55,6 +57,10 @@ const GideonLayout: React.FC = () => {
         return <GideonOperationReport />;
       case 'badge-pass':
         return <GideonVipPasses />;
+      case 'chat':
+        return <TeamChat />;
+      case 'notifications':
+        return <NotificationsPage />;
       case 'settings':
         return <ComingSoon title="Settings" />;
       default:

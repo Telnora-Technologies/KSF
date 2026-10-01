@@ -10,6 +10,8 @@ import VehicleAssignments from './VehicleAssignments';
 import AlertsManagement from './AlertsManagement';
 import ShiftsManagement from './ShiftsManagement';
 import OperationsLog from './OperationsLog';
+import TeamChat from '../shared/TeamChat';
+import NotificationsPage from '../shared/NotificationsPage';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
@@ -51,6 +53,10 @@ const TransportLayout: React.FC = () => {
         return <ShiftsManagement />;
       case 'operations':
         return <OperationsLog />;
+      case 'chat':
+        return <TeamChat />;
+      case 'notifications':
+        return <NotificationsPage />;
       default:
         return <TransportDashboard />;
     }

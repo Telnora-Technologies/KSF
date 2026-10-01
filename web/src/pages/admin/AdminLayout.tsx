@@ -21,6 +21,8 @@ import EmergencyPush from './EmergencyPush';
 import BulkImport from './BulkImport';
 import IdManagement from './IdManagement';
 import OnboardingWizard from './OnboardingWizard';
+import TeamChat from '../shared/TeamChat';
+import NotificationsPage from '../shared/NotificationsPage';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import ChangePasswordModal from '../../components/modals/ChangePasswordModal';
@@ -84,6 +86,10 @@ const AdminLayout: React.FC = () => {
         return <IdManagement />;
       case 'onboarding-wizard':
         return <OnboardingWizard />;
+      case 'chat':
+        return <TeamChat />;
+      case 'notifications':
+        return <NotificationsPage />;
       default:
         return <AdminDashboard />;
     }

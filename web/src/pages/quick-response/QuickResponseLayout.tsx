@@ -8,6 +8,8 @@ import IncidentDetail from './IncidentDetail';
 import ClosedToday from './ClosedToday';
 import IncidentsMap from './IncidentsMap';
 import QRFBlacklist from './QRFBlacklist';
+import TeamChat from '../shared/TeamChat';
+import NotificationsPage from '../shared/NotificationsPage';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
@@ -62,6 +64,10 @@ const QuickResponseLayout: React.FC = () => {
         return <IncidentsMap onOpenIncident={openIncident} />;
       case 'blacklist':
         return <QRFBlacklist />;
+      case 'chat':
+        return <TeamChat />;
+      case 'notifications':
+        return <NotificationsPage />;
       case 'settings':
         return (
           <div className="p-6 flex items-center justify-center h-full">

@@ -10,6 +10,8 @@ import LostAndFound from './LostAndFound';
 import AnalyticsAccess from './AnalyticsAccess';
 import VipPassManagement from './VipPassManagement';
 import ParkingManagement from './ParkingManagement';
+import TeamChat from '../shared/TeamChat';
+import NotificationsPage from '../shared/NotificationsPage';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
@@ -49,6 +51,10 @@ const AccessControlLayout: React.FC = () => {
         return <AnalyticsAccess />;
       case 'vip-management':
         return <VipPassManagement />;
+      case 'chat':
+        return <TeamChat />;
+      case 'notifications':
+        return <NotificationsPage />;
       case 'settings':
         return (
           <div className="p-6 flex items-center justify-center h-full">

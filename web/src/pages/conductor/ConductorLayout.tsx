@@ -4,6 +4,8 @@ import { useAuth } from '../../hooks/useAuth';
 import TransportSidebar from '../../components/layout/TransportSidebar';
 import ConductorDashboard from './ConductorDashboard';
 import ConductorBlacklist from './ConductorBlacklist';
+import TeamChat from '../shared/TeamChat';
+import NotificationsPage from '../shared/NotificationsPage';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
@@ -37,6 +39,10 @@ const ConductorLayout: React.FC = () => {
         return <ConductorDashboard />;
       case 'blacklist':
         return <ConductorBlacklist />;
+      case 'chat':
+        return <TeamChat />;
+      case 'notifications':
+        return <NotificationsPage />;
       case 'settings':
         return (
           <div className="p-6 flex items-center justify-center h-full">
