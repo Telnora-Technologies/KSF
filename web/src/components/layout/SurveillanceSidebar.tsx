@@ -88,7 +88,7 @@ const SurveillanceSidebar: React.FC<SurveillanceSidebarProps> = ({
               {menuItems.map((item) => (
                 <button
                   key={item.id}
-                  onClick={() => onPageChange(item.id)}
+                  onClick={() => { onPageChange(item.id); onClose(); }}
                   className={cn(
                     "w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors",
                     currentPage === item.id

@@ -105,7 +105,7 @@ const TrafficUnitSidebar: React.FC<TrafficUnitSidebarProps> = ({
               {menuItems.map((item) => (
                 <button
                   key={item.id}
-                  onClick={() => onPageChange(item.id)}
+                  onClick={() => { onPageChange(item.id); onClose(); }}
                   className={cn(
                     "w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors",
                     currentPage === item.id
@@ -123,7 +123,7 @@ const TrafficUnitSidebar: React.FC<TrafficUnitSidebarProps> = ({
                   {leadShortcuts.map((item) => (
                     <button
                       key={item.title}
-                      onClick={() => onPageChange(item.id)}
+                      onClick={() => { onPageChange(item.id); onClose(); }}
                       className="w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors text-gray-500 hover:text-gray-300 hover:bg-gray-800"
                     >
                       <item.icon className="w-5 h-5" />
@@ -133,7 +133,7 @@ const TrafficUnitSidebar: React.FC<TrafficUnitSidebarProps> = ({
                 </div>
               )}
               <button
-                onClick={() => onPageChange('settings')}
+                onClick={() => { onPageChange('settings'); onClose(); }}
                 className={cn(
                   "w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors",
                   currentPage === 'settings'

@@ -5,14 +5,19 @@
 @layer base {
   * {
     @apply border-gray-200;
+    -webkit-tap-highlight-color: transparent;
   }
-  
+
   html {
     @apply antialiased;
   }
-  
+
   body {
     @apply bg-gray-900 text-gray-100 font-sans;
+  }
+
+  button, a, [role="button"] {
+    touch-action: manipulation;
   }
   
   h1 {
@@ -50,7 +55,16 @@
   }
   
   .input {
-    @apply flex h-10 w-full rounded-md border border-gray-600 bg-gray-700 px-3 py-2 text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply flex h-11 w-full rounded-md border border-gray-600 bg-gray-700 px-3 py-2 text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

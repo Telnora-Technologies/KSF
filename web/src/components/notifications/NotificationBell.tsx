@@ -93,7 +93,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ dark = false }) => 
       <button
         onClick={handleToggle}
         className={cn(
-          'relative p-2 rounded-lg transition-colors',
+          'relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-colors',
           dark ? 'hover:bg-gray-800 text-gray-300' : 'hover:bg-gray-100 text-gray-600'
         )}
         title="Notifications"
@@ -151,7 +151,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ dark = false }) => 
                   {!n.is_read && (
                     <button
                       onClick={() => handleMarkRead(n.id)}
-                      className="shrink-0 p-1.5 rounded-full hover:bg-gray-200 text-gray-500"
+                      className="shrink-0 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full hover:bg-gray-200 text-gray-500"
                       title="Mark as read"
                     >
                       <Check className="w-3.5 h-3.5" />
