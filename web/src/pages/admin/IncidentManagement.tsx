@@ -328,15 +328,17 @@ const IncidentManagement: React.FC = () => {
                   {!riskReport?.rising_zones?.length ? (
                     <p className="text-sm text-gray-500 italic">No rising zones detected.</p>
                   ) : (
-                    <div className="divide-y divide-gray-200">
-                      {riskReport.rising_zones.map((z: any, i: number) => (
-                        <div key={i} className="grid grid-cols-4 gap-4 py-2 text-sm">
-                          <div className="font-medium text-gray-900">{z.region}</div>
-                          <div className="text-gray-600">This week: {z.current_week_count}</div>
-                          <div className="text-gray-600">Last week: {z.previous_week_count}</div>
-                          <div className="text-gray-600">Total (14d): {z.total_last_14_days}</div>
-                        </div>
-                      ))}
+                    <div className="overflow-x-auto">
+                      <div className="min-w-[500px] divide-y divide-gray-200">
+                        {riskReport.rising_zones.map((z: any, i: number) => (
+                          <div key={i} className="grid grid-cols-4 gap-4 py-2 text-sm">
+                            <div className="font-medium text-gray-900">{z.region}</div>
+                            <div className="text-gray-600">This week: {z.current_week_count}</div>
+                            <div className="text-gray-600">Last week: {z.previous_week_count}</div>
+                            <div className="text-gray-600">Total (14d): {z.total_last_14_days}</div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -345,14 +347,16 @@ const IncidentManagement: React.FC = () => {
                   {!riskReport?.repeat_subjects?.length ? (
                     <p className="text-sm text-gray-500 italic">No repeat subjects detected.</p>
                   ) : (
-                    <div className="divide-y divide-gray-200">
-                      {riskReport.repeat_subjects.map((s: any, i: number) => (
-                        <div key={i} className="grid grid-cols-3 gap-4 py-2 text-sm">
-                          <div className="font-medium text-gray-900 capitalize">{s.subject_type}: {s.subject}</div>
-                          <div className="text-gray-600">Seen {s.count} times</div>
-                          <div className="text-gray-600">Incidents: {(s.incident_ids || []).join(', ')}</div>
-                        </div>
-                      ))}
+                    <div className="overflow-x-auto">
+                      <div className="min-w-[500px] divide-y divide-gray-200">
+                        {riskReport.repeat_subjects.map((s: any, i: number) => (
+                          <div key={i} className="grid grid-cols-3 gap-4 py-2 text-sm">
+                            <div className="font-medium text-gray-900 capitalize">{s.subject_type}: {s.subject}</div>
+                            <div className="text-gray-600">Seen {s.count} times</div>
+                            <div className="text-gray-600">Incidents: {(s.incident_ids || []).join(', ')}</div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -518,6 +522,8 @@ const IncidentManagement: React.FC = () => {
                     <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>
                  ) : (
                      <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+                      <div className={viewMode === 'list' ? 'overflow-x-auto' : ''}>
+                       <div className={viewMode === 'list' ? 'min-w-[800px]' : ''}>
                         {/* Table Header (List View Only) */}
                         {viewMode === 'list' && (
                             <div className="grid grid-cols-7 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700 items-center">
@@ -597,6 +603,8 @@ const IncidentManagement: React.FC = () => {
                             })
                             )}
                         </div>
+                       </div>
+                      </div>
 
                         <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200">
                             <div className="text-sm text-gray-600">
