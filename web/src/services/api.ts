@@ -332,11 +332,37 @@ export interface ApiBlacklistEntry {
   id: number;
   created_at: string;
   updated_at: string;
+  name: string;
+  identification: string;
+  contact: string;
+  user?: Partial<ApiUser>;
+  user_id?: number;
   other_user: ApiOtherUser;
   other_user_id: number;
+  blacklist_type: 'person' | 'vehicle' | 'company';
   reason: string;
+  threat_level: 'Low' | 'Medium' | 'High' | 'Critical';
+  notes: string;
+  evidence: string;
+  incident_images: string;
+  incident_video: string;
+  incident_date: string;
+  incident_location: string;
+  is_active: boolean;
   creator: Partial<ApiUser>;
   creator_id: number;
+}
+
+export interface ApiBulkBlacklistImportJob {
+  id: number;
+  job_type: string;
+  status: 'processing' | 'completed' | 'failed';
+  total: number;
+  processed: number;
+  success_count: number;
+  failed_count: number;
+  error?: string;
+  results?: { row: number; name: string; success: boolean; error?: string; entry_id?: number }[];
 }
 
 export interface ApiShift {
@@ -2158,11 +2184,11 @@ class ApiClient {
           body: JSON.stringify(blacklistData)
       });
   }
-  
+
   async getBlacklistedUsers(): Promise<{ success: boolean; data: ApiBlacklistEntry[] }> {
       return this.request('/blacklist');
   }
-  
+
   async checkIfUserBlacklisted(params: {
       user_id?: number;
       other_user_id?: number;
@@ -2170,10 +2196,65 @@ class ApiClient {
       const query = new URLSearchParams(params as any).toString();
       return this.request(`/blacklist/check?${query}`);
   }
-  
+
   async removeUserFromBlacklist(id: number): Promise<{ success: boolean; message: string }> {
       return this.request(`/blacklist/${id}`, {
           method: 'DELETE'
+      });
+  }
+
+  // PUT reuses the same required fields as create (name/reason/blacklist_type
+  // non-blank) - pkg/blacklist/model CreateBlacklistRequest.Validate() runs
+  // on update too. Blank optional fields leave the existing DB value alone.
+  async updateBlacklistEntry(id: number, blacklistData: {
+      name: string;
+      reason: string;
+      blacklist_type: 'person' | 'vehicle' | 'company';
+      other_user_id?: number;
+      user_id?: number;
+      identification?: string;
+      contact?: string;
+      threat_level?: 'Low' | 'Medium' | 'High' | 'Critical';
+      notes?: string;
+      incident_date?: string;
+      incident_location?: string;
+      is_active?: boolean;
+  }): Promise<{ success: boolean; data: ApiBlacklistEntry }> {
+      return this.request(`/blacklist/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify(blacklistData)
+      });
+  }
+
+  async uploadBlacklistCsv(file: File): Promise<{ success: boolean; data: ApiBulkBlacklistImportJob }> {
+      const formData = new FormData();
+      formData.append('csvFile', file);
+      return this.request('/blacklist/bulk', {
+          method: 'POST',
+          body: formData,
+      });
+  }
+
+  async getBulkBlacklistImportJob(jobId: number): Promise<{ success: boolean; data: ApiBulkBlacklistImportJob }> {
+      return this.request(`/blacklist/bulk/${jobId}`);
+  }
+
+  async searchBlacklistOtherUsers(params: { search?: string; tag?: string; limit?: number; page?: number } = {}): Promise<{ success: boolean; data: { total: number; users: ApiOtherUser[] } }> {
+      const query = new URLSearchParams(params as any).toString();
+      return this.request(`/blacklist/other-users/search${query ? `?${query}` : ''}`);
+  }
+
+  async createBlacklistOtherUser(otherUser: {
+      name: string;
+      identity: string;
+      contact: string;
+      tag: 'VIP' | 'regular';
+      photo?: string;
+      plate_number?: string;
+  }): Promise<{ success: boolean; data: ApiOtherUser }> {
+      return this.request('/blacklist/other-users', {
+          method: 'POST',
+          body: JSON.stringify(otherUser),
       });
   }
   
@@ -2846,6 +2927,14 @@ export const blacklistApi = {
     checkIfUserBlacklisted: (params: Parameters<ApiClient['checkIfUserBlacklisted']>[0]) =>
         apiClient.checkIfUserBlacklisted(params),
     removeUserFromBlacklist: (id: number) => apiClient.removeUserFromBlacklist(id),
+    updateBlacklistEntry: (id: number, blacklistData: Parameters<ApiClient['updateBlacklistEntry']>[1]) =>
+        apiClient.updateBlacklistEntry(id, blacklistData),
+    uploadBlacklistCsv: (file: File) => apiClient.uploadBlacklistCsv(file),
+    getBulkBlacklistImportJob: (jobId: number) => apiClient.getBulkBlacklistImportJob(jobId),
+    searchBlacklistOtherUsers: (params?: Parameters<ApiClient['searchBlacklistOtherUsers']>[0]) =>
+        apiClient.searchBlacklistOtherUsers(params),
+    createBlacklistOtherUser: (otherUser: Parameters<ApiClient['createBlacklistOtherUser']>[0]) =>
+        apiClient.createBlacklistOtherUser(otherUser),
 };
 
 export const shiftsApi = {
