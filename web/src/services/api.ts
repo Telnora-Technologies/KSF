@@ -1277,6 +1277,37 @@ class ApiClient {
     });
   }
 
+  // Never had any web wiring at all before this (O-zones) - not even a
+  // dead/unused function, the two real backend routes simply had nothing on
+  // the web side calling them.
+  async updateZone(zoneId: number, zoneData: Partial<{
+    name: string; zone: string; address: string; longitude: number; latitude: number; is_restricted: boolean;
+  }>): Promise<{ success: boolean; data: ApiZone }> {
+    return this.request(`/operations/zone/${zoneId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(zoneData),
+    });
+  }
+
+  async deleteZone(zoneId: number): Promise<{ success: boolean; message: string }> {
+    return this.request(`/operations/zone/${zoneId}`, { method: 'DELETE' });
+  }
+
+  // Phone's OperationsScreen lifecycle actions (O-lifecycle) - web only had
+  // Archive wired up; Cancel/Reactivate/End Now existed on the backend with
+  // zero web UI.
+  async cancelOperation(operationId: number): Promise<{ success: boolean; data: ApiOperation }> {
+    return this.request(`/operations/${operationId}/cancel`, { method: 'PATCH' });
+  }
+
+  async reactivateOperation(operationId: number): Promise<{ success: boolean; data: ApiOperation }> {
+    return this.request(`/operations/${operationId}/reactivate`, { method: 'PATCH' });
+  }
+
+  async endOperationNow(operationId: number): Promise<{ success: boolean; data: ApiOperation }> {
+    return this.request(`/operations/${operationId}/end-now`, { method: 'PATCH' });
+  }
+
   async getAllZones(): Promise<{ success: boolean; data: ApiZone[] }> {
     return this.request('/operations/zone');
   }
@@ -2159,6 +2190,11 @@ export const operationsApi = {
   searchOperations: (params?: Parameters<ApiClient['searchOperations']>[0]) =>
     apiClient.searchOperations(params),
   archiveOperation: (operationId: number) => apiClient.archiveOperation(operationId),
+  cancelOperation: (operationId: number) => apiClient.cancelOperation(operationId),
+  reactivateOperation: (operationId: number) => apiClient.reactivateOperation(operationId),
+  endOperationNow: (operationId: number) => apiClient.endOperationNow(operationId),
+  updateZone: (zoneId: number, zoneData: Parameters<ApiClient['updateZone']>[1]) => apiClient.updateZone(zoneId, zoneData),
+  deleteZone: (zoneId: number) => apiClient.deleteZone(zoneId),
   updateOperation: (operationId: number, operationData: Parameters<ApiClient['updateOperation']>[1]) =>
     apiClient.updateOperation(operationId, operationData),
   deleteOperation: (operationId: number) => apiClient.deleteOperation(operationId),

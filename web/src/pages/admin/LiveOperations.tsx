@@ -86,6 +86,14 @@ const LiveOperations: React.FC = () => {
   const [operations, setOperations] = useState<any[]>([]);
   const [operationSearchTerm, setOperationSearchTerm] = useState('');
   const [archivingOperationId, setArchivingOperationId] = useState<number | null>(null);
+  // Lifecycle actions (cancel/reactivate/end-now) and Gideon (re)assignment -
+  // both existed on the backend with zero web UI before this (O-lifecycle,
+  // O-gideon). Previously the only lifecycle action web had was Archive, and
+  // there was no way at all to assign or change an operation's commander.
+  const [lifecycleActionId, setLifecycleActionId] = useState<number | null>(null);
+  const [gideonModalOperation, setGideonModalOperation] = useState<{ id: number; title: string } | null>(null);
+  const [selectedGideonUserId, setSelectedGideonUserId] = useState<string>('');
+  const [assigningGideon, setAssigningGideon] = useState(false);
   const [isOperationReportsModalOpen, setIsOperationReportsModalOpen] = useState(false);
   const [selectedOperationTitle, setSelectedOperationTitle] = useState('');
   const [selectedOperationReports, setSelectedOperationReports] = useState<ApiIncident[]>([]);
@@ -206,6 +214,63 @@ const LiveOperations: React.FC = () => {
       alert(`Failed to archive operation: ${error.message}`);
     } finally {
       setArchivingOperationId(null);
+    }
+  };
+
+  const handleCancelOperation = async (operationId: number) => {
+    if (!window.confirm('Cancel this operation?')) return;
+    setLifecycleActionId(operationId);
+    try {
+      await operationsApi.cancelOperation(operationId);
+      fetchLiveData();
+    } catch (error: any) {
+      alert(`Failed to cancel operation: ${error.message}`);
+    } finally {
+      setLifecycleActionId(null);
+    }
+  };
+
+  const handleReactivateOperation = async (operationId: number) => {
+    setLifecycleActionId(operationId);
+    try {
+      await operationsApi.reactivateOperation(operationId);
+      fetchLiveData();
+    } catch (error: any) {
+      alert(`Failed to reactivate operation: ${error.message}`);
+    } finally {
+      setLifecycleActionId(null);
+    }
+  };
+
+  const handleEndOperationNow = async (operationId: number) => {
+    if (!window.confirm('End this operation right now?')) return;
+    setLifecycleActionId(operationId);
+    try {
+      await operationsApi.endOperationNow(operationId);
+      fetchLiveData();
+    } catch (error: any) {
+      alert(`Failed to end operation: ${error.message}`);
+    } finally {
+      setLifecycleActionId(null);
+    }
+  };
+
+  const handleOpenGideonModal = (operationId: number, title: string) => {
+    setGideonModalOperation({ id: operationId, title });
+    setSelectedGideonUserId('');
+  };
+
+  const handleAssignGideon = async () => {
+    if (!gideonModalOperation || !selectedGideonUserId) return;
+    setAssigningGideon(true);
+    try {
+      await operationsApi.attachGideonToOperation({ user_id: Number(selectedGideonUserId), operation_id: gideonModalOperation.id });
+      setGideonModalOperation(null);
+      fetchLiveData();
+    } catch (error: any) {
+      alert(`Failed to assign Gideon: ${error.message}`);
+    } finally {
+      setAssigningGideon(false);
     }
   };
 
@@ -488,6 +553,49 @@ const LiveOperations: React.FC = () => {
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="text-indigo-600 hover:bg-indigo-50"
+                          onClick={() => handleOpenGideonModal(operation.id, operation.title)}
+                        >
+                          <Star className="w-3.5 h-3.5 mr-1" /> Assign Gideon
+                        </Button>
+                      )}
+                      {operation.status === 'active' && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-amber-600 hover:bg-amber-50"
+                            disabled={lifecycleActionId === operation.id}
+                            onClick={() => handleEndOperationNow(operation.id)}
+                          >
+                            {lifecycleActionId === operation.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'End Now'}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-red-600 hover:bg-red-50"
+                            disabled={lifecycleActionId === operation.id}
+                            onClick={() => handleCancelOperation(operation.id)}
+                          >
+                            Cancel
+                          </Button>
+                        </>
+                      )}
+                      {operation.status === 'cancelled' && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-emerald-600 hover:bg-emerald-50"
+                          disabled={lifecycleActionId === operation.id}
+                          onClick={() => handleReactivateOperation(operation.id)}
+                        >
+                          {lifecycleActionId === operation.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Reactivate'}
+                        </Button>
+                      )}
+                      {!isArchived && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
                           className="text-gray-600 hover:bg-gray-100"
                           disabled={archivingOperationId === operation.id}
                           onClick={() => handleArchiveOperation(operation.id)}
@@ -557,6 +665,34 @@ const LiveOperations: React.FC = () => {
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {gideonModalOperation && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">Assign Gideon — {gideonModalOperation.title}</h3>
+              <Button variant="ghost" size="sm" onClick={() => setGideonModalOperation(null)}><X className="w-4 h-4" /></Button>
+            </div>
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-2 mb-4">
+              Reassigning revokes the previous commander's access to this operation.
+            </p>
+            <select
+              value={selectedGideonUserId}
+              onChange={(e) => setSelectedGideonUserId(e.target.value)}
+              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm mb-4"
+            >
+              <option value="" disabled>Select a person</option>
+              {allUsers.map(u => (<option key={u.id} value={u.id}>{u.firstname} {u.lastname} ({u.user_name})</option>))}
+            </select>
+            <div className="flex justify-end space-x-3">
+              <Button type="button" variant="outline" onClick={() => setGideonModalOperation(null)} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
+              <Button type="button" disabled={!selectedGideonUserId || assigningGideon} onClick={handleAssignGideon} className="bg-gray-900 hover:bg-gray-800 text-white">
+                {assigningGideon ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Star className="mr-2 h-4 w-4" />} Assign
+              </Button>
+            </div>
           </div>
         </div>
       )}
