@@ -30,6 +30,7 @@ const menuItemsLead = [
   { id: 'assignments', label: 'Route Operations', icon: Bus },
   { id: 'alerts', label: 'Alerts', icon: Bell },
   { id: 'shifts', label: 'Shifts & Roster', icon: Users },
+  { id: 'myteam', label: 'My Team', icon: Users },
   { id: 'operations', label: 'Operations Log', icon: History },
   { id: 'chat', label: 'Team Chat', icon: MessageCircle },
   { id: 'notifications', label: 'Notifications', icon: Bell },
@@ -46,11 +47,8 @@ const menuItemsDispatcher = [
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
-// Conductor is a minimal role on web - one dashboard screen (mirrors the
-// phone app's ConductorDashboardScreen), plus a read-only Blacklist lookup
-// and a Settings placeholder, same as every other role's sidebar.
 const menuItemsConductor = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'dashboard', label: 'My Vehicle', icon: LayoutDashboard },
   { id: 'blacklist', label: 'Blacklist', icon: UserX },
   { id: 'chat', label: 'Team Chat', icon: MessageCircle },
   { id: 'notifications', label: 'Notifications', icon: Bell },

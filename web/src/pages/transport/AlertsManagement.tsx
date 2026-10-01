@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Bell, AlertTriangle, CheckCircle, Clock } from 'lucide-react';
+import { Bell, AlertTriangle, CheckCircle, Clock, ArrowUpCircle, PlayCircle } from 'lucide-react';
 import { transportApi } from '../../services/api';
 import { TransportProgram, TransportAlert } from '../../types';
 
@@ -11,6 +11,7 @@ const AlertsManagement: React.FC = () => {
   const [showResolved, setShowResolved] = useState(false);
   const [resolveNote, setResolveNote] = useState('');
   const [selectedAlert, setSelectedAlert] = useState<TransportAlert | null>(null);
+  const [actioningId, setActioningId] = useState<number | null>(null);
 
   useEffect(() => {
     fetchData();
@@ -18,17 +19,22 @@ const AlertsManagement: React.FC = () => {
 
   const fetchData = async () => {
     try {
-      const [programsRes] = await Promise.all([
-        transportApi.getAllTransportPrograms(),
-      ]);
-      
+      const programsRes = await transportApi.getAllTransportPrograms();
+
       if (programsRes.success) setPrograms(programsRes.data || []);
-      
+
       if (programsRes.data?.length > 0) {
-        const activeProgram = programsRes.data.find((p) => p.status !== 'closed');
-        if (activeProgram) {
-          const res = await transportApi.getProgramAlerts(activeProgram.id);
+        // G: this used to ignore the `selectedProgram` filter dropdown
+        // entirely and always fetch the first non-closed program's alerts
+        // no matter what the user selected.
+        const targetProgram = selectedProgram
+          ? programsRes.data.find((p) => p.id === selectedProgram)
+          : programsRes.data.find((p) => p.status !== 'closed');
+        if (targetProgram) {
+          const res = await transportApi.getProgramAlerts(targetProgram.id);
           if (res.success) setAlerts(res.data || []);
+        } else {
+          setAlerts([]);
         }
       }
     } catch (error) {
@@ -50,6 +56,30 @@ const AlertsManagement: React.FC = () => {
       fetchData();
     } catch (error) {
       console.error('Failed to resolve alert:', error);
+    }
+  };
+
+  const handleMarkInProgress = async (id: number) => {
+    setActioningId(id);
+    try {
+      await transportApi.markTransportAlertInProgress(id);
+      fetchData();
+    } catch (error) {
+      console.error('Failed to mark alert in progress:', error);
+    } finally {
+      setActioningId(null);
+    }
+  };
+
+  const handleEscalate = async (id: number) => {
+    setActioningId(id);
+    try {
+      await transportApi.escalateTransportAlert(id);
+      fetchData();
+    } catch (error) {
+      console.error('Failed to escalate alert:', error);
+    } finally {
+      setActioningId(null);
     }
   };
 
@@ -195,12 +225,32 @@ const AlertsManagement: React.FC = () => {
                     <span>Resolved</span>
                   </span>
                 ) : (
-                  <button
-                    onClick={() => setSelectedAlert(alert)}
-                    className="px-3 py-1 bg-primary-500 text-white rounded-lg text-sm hover:bg-primary-600"
-                  >
-                    Resolve
-                  </button>
+                  <>
+                    <button
+                      onClick={() => handleMarkInProgress(alert.id)}
+                      disabled={actioningId === alert.id}
+                      className="flex items-center space-x-1 px-3 py-1 bg-yellow-500 text-white rounded-lg text-sm hover:bg-yellow-600 disabled:opacity-60"
+                      title="Mark In Progress"
+                    >
+                      <PlayCircle className="w-4 h-4" />
+                      <span>In Progress</span>
+                    </button>
+                    <button
+                      onClick={() => handleEscalate(alert.id)}
+                      disabled={actioningId === alert.id}
+                      className="flex items-center space-x-1 px-3 py-1 bg-orange-500 text-white rounded-lg text-sm hover:bg-orange-600 disabled:opacity-60"
+                      title="Escalate"
+                    >
+                      <ArrowUpCircle className="w-4 h-4" />
+                      <span>Escalate</span>
+                    </button>
+                    <button
+                      onClick={() => setSelectedAlert(alert)}
+                      className="px-3 py-1 bg-primary-500 text-white rounded-lg text-sm hover:bg-primary-600"
+                    >
+                      Resolve
+                    </button>
+                  </>
                 )}
               </div>
             </div>

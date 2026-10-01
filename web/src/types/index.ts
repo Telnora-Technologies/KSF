@@ -60,7 +60,7 @@ export interface ActivityLogEntry {
 
 // Transport Types
 export type TransportProgramStatus = 'planned' | 'pickup_active' | 'return_active' | 'closed';
-export type TransportRouteStatus = 'planned' | 'active' | 'pickup_done' | 'return' | 'completed';
+export type TransportRouteStatus = 'planned' | 'active' | 'pickup_done' | 'return' | 'completed' | 'paused';
 export type VehicleAssignmentStatus = 'assigned' | 'dispatched' | 'arrived_pickup' | 'loading' | 'departed_pickup' | 'arrived_venue' | 'return_loading' | 'return_departed' | 'return_completed';
 export type TransportAlertType = 'capacity_shortage' | 'coordinator_inactive' | 'vehicle_delay' | 'route_issue' | 'breakdown';
 export type TransportAlertSeverity = 'low' | 'medium' | 'high' | 'critical';
@@ -76,6 +76,7 @@ export interface TransportProgram {
   notes?: string;
   program_date: string;
   status: TransportProgramStatus;
+  operation_id?: number;
   created_at: string;
   updated_at: string;
 }
@@ -92,8 +93,114 @@ export interface TransportRoute {
   estimated_arrival?: string;
   notes?: string;
   status: TransportRouteStatus;
+  capacity_gap?: number;
+  risk_level?: string;
+  pause_reason?: string;
+  paused_from_status?: TransportRouteStatus;
   created_at: string;
   updated_at: string;
+}
+
+// A transport staff member as returned by the eligible-coordinators /
+// eligible-conductors / route-conductor / vehicle-assignment endpoints —
+// a trimmed-down Users record, not the web app's own local `User` shape.
+export interface TransportStaffMember {
+  id: number;
+  firstname: string;
+  lastname: string;
+  contact?: string;
+  role?: string;
+}
+
+export interface TransportMessage {
+  id: number;
+  route_id: number;
+  sender_id: number;
+  sender?: TransportStaffMember;
+  type: 'info' | 'urgent' | 'system';
+  content: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface RouteConductor {
+  id: number;
+  route_id: number;
+  conductor_id: number;
+  conductor?: TransportStaffMember;
+  assigned_by: number;
+  is_active: boolean;
+  assigned_at: string;
+}
+
+export type VehicleRequestStatus = 'pending' | 'fulfilled' | 'cancelled';
+
+export interface VehicleRequest {
+  id: number;
+  route_id: number;
+  route?: TransportRoute;
+  coordinator_id: number;
+  coordinator?: TransportStaffMember;
+  requested_count: number;
+  fulfilled_count: number;
+  status: VehicleRequestStatus;
+  notes?: string;
+  fulfilled_by?: number;
+  fulfilled_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TransportTeamGroup {
+  operation_id: number;
+  operation_name: string;
+  dispatchers: TransportStaffMember[];
+  coordinators: TransportStaffMember[];
+  conductors: TransportStaffMember[];
+}
+
+export interface VehicleAssignmentHistoryItem {
+  id: number;
+  route_name: string;
+  program_name: string;
+  program_date: string;
+  assigned_at: string;
+  completed_at?: string;
+  status: VehicleAssignmentStatus;
+}
+
+export interface VehicleHistoryView {
+  vehicle_id: number;
+  plate_number: string;
+  assignments: VehicleAssignmentHistoryItem[];
+}
+
+export interface RouteVehicleView {
+  id: number;
+  vehicle_id: number;
+  vehicle_type: string;
+  capacity: number;
+  driver_name: string;
+  plate_number: string;
+  vehicle_image_url?: string;
+  current_status: string;
+}
+
+export interface RouteDetailView {
+  route: TransportRoute;
+  coordinator?: TransportStaffMember;
+  vehicles: RouteVehicleView[];
+  latest_confirmed_count: number;
+  current_capacity_gap: number;
+  data_log_entries: Array<{
+    id: number;
+    confirmed_live_count: number;
+    route_status: string;
+    notes?: string;
+    submitted_by?: string;
+    created_at: string;
+  }>;
+  messages: TransportMessage[];
 }
 
 export interface TransportCoordinator {
@@ -159,8 +266,12 @@ export interface TransportVehicleAssignment {
   route_id: number;
   vehicle_id: number;
   vehicle_plate_number?: string;
+  vehicle?: TransportFleetVehicle;
   is_return_trip: boolean;
   status: VehicleAssignmentStatus;
+  conductor_id?: number;
+  conductor?: TransportStaffMember;
+  headcount?: number;
   notes?: string;
   created_at: string;
   updated_at: string;

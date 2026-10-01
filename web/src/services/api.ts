@@ -21,7 +21,14 @@ import {
   CoordinatorMyRouteResponse,
   TransportDashboardProgramOverview,
   ConductorRoute,
-  ConductorVehicleAssignment
+  ConductorVehicleAssignment,
+  TransportStaffMember,
+  TransportMessage,
+  RouteConductor,
+  VehicleRequest,
+  TransportTeamGroup,
+  VehicleHistoryView,
+  RouteDetailView
 } from '../types';
 
 export interface ApiRole {
@@ -428,6 +435,20 @@ export interface ApiParkingAssignment {
   exit_time?: string;
 }
 
+// Zone officer roster - who the Traffic Team Lead has assigned to which
+// zone. Standing assignment, not tied to shift check-in. Mirrors
+// frontend's ZoneOfficerAssignment (frontend/src/types).
+export interface ApiZoneOfficerAssignment {
+  id: number;
+  zone_id: number;
+  zone?: ApiParkingZone;
+  officer_id: number;
+  officer?: Partial<ApiUser>;
+  assigned_by: number;
+  is_active: boolean;
+  assigned_at: string;
+}
+
 export interface ApiVehicleRegistration {
   id: number;
   created_at: string;
@@ -503,6 +524,52 @@ export interface ApiCreateVipVehiclePayload {
   photo?: string;
   notes?: string;
   tags?: string;
+}
+
+// --- VIP Members (access_control/vip-members) — the real VIP directory
+// the phone's BadgePassScreen/ScannerScreen actually manage: a permanent
+// person directory with flag/unflag and check-in/check-out, no pass
+// number, no expiry. Distinct from ApiVipPass above (the legacy pass/badge
+// entity with pass_number/expiry/suspend/revoke) — that one is left alone
+// since it may still be real and in use elsewhere (e.g. Gideon's read-only
+// VIP Passes view), it's just no longer treated as THE VIP feature here.
+export interface ApiVipMember {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  first_name: string;
+  last_name: string;
+  title?: string;
+  contact?: string;
+  photo?: string;
+  flagged: boolean;
+  flag_reason?: string;
+  created_by?: Partial<ApiUser>;
+  created_by_id?: number;
+  present: boolean;
+  current_visit_id?: number;
+}
+
+export interface ApiCreateVipMemberPayload {
+  first_name: string;
+  last_name: string;
+  title?: string;
+  contact?: string;
+  photo?: string;
+}
+
+export interface ApiVipVisit {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  vip_member_id: number;
+  vip_member?: Partial<ApiVipMember>;
+  check_in_time: string;
+  check_out_time?: string;
+  checked_in_by?: Partial<ApiUser>;
+  checked_in_by_id?: number;
+  checked_out_by?: Partial<ApiUser>;
+  checked_out_by_id?: number;
 }
 
 // "What am I leading right now" - every operation+role group the caller
@@ -992,7 +1059,10 @@ export interface ApiParkingRecord {
   main_zone: 'TRAFFIC' | 'ACCESS';
   sub_zone: string;
   time_in: string;
-  status: 'ARRIVED' | 'PARKED' | 'EXIT';
+  // Backend's real enum is ARRIVED/PARKED/EXITED (pkg/parking/model) - 'EXIT'
+  // is kept alongside it only because access-control/ParkingManagement.tsx
+  // already sends that value; not touching that file as part of this change.
+  status: 'ARRIVED' | 'PARKED' | 'EXIT' | 'EXITED';
   plate_number: string;
   category?: string; // Only for Access records
   handled_by: string;
@@ -1211,6 +1281,25 @@ class ApiClient {
     return this.request(`/admin/users/${userId}/roles`, {
       method: 'PATCH',
       body: JSON.stringify({ roles }),
+    });
+  }
+
+  // Designates a user as the head of a functional role (e.g. "who heads
+  // Access Control") - mirrors frontend/src/features/admin/screens/
+  // RoleAssigment.tsx's narrower, role-specific head appointment. Distinct
+  // from updateUserRoles above, which grants/revokes which roles a user
+  // holds. The target user must already hold the role being headed; the
+  // backend enforces that.
+  async assignRoleHead(roleId: number, userId: number): Promise<{ success: boolean; data: ApiRole; message: string }> {
+    return this.request('/admin/roles/assign-head', {
+      method: 'POST',
+      body: JSON.stringify({ role_id: roleId, user_id: userId }),
+    });
+  }
+
+  async removeRoleHead(roleId: number): Promise<{ success: boolean; data: ApiRole; message: string }> {
+    return this.request(`/admin/roles/${roleId}/head`, {
+      method: 'DELETE',
     });
   }
 
@@ -2305,6 +2394,30 @@ class ApiClient {
       });
   }
 
+  // --- Zone Officer Assignment (frontend/src/features/traffic_unit/screens/
+  // AssignZoneOfficersScreen.tsx - assign/remove which Traffic Unit officers
+  // cover which parking zone; Team Lead-only server-side) ---
+  async getEligibleZoneOfficers(): Promise<{ success: boolean; data: Partial<ApiUser>[] }> {
+      return this.request('/traffic_control/officers/eligible');
+  }
+
+  async getZoneOfficers(zoneId: number): Promise<{ success: boolean; data: ApiZoneOfficerAssignment[] }> {
+      return this.request(`/traffic_control/parking_zones/${zoneId}/officers`);
+  }
+
+  async assignZoneOfficer(zoneId: number, officerId: number): Promise<{ success: boolean; data: ApiZoneOfficerAssignment }> {
+      return this.request(`/traffic_control/parking_zones/${zoneId}/officers`, {
+          method: 'POST',
+          body: JSON.stringify({ officer_id: officerId }),
+      });
+  }
+
+  async removeZoneOfficer(zoneId: number, officerId: number): Promise<{ success: boolean; message: string }> {
+      return this.request(`/traffic_control/parking_zones/${zoneId}/officers/${officerId}`, {
+          method: 'DELETE',
+      });
+  }
+
   // --- VIP Vehicles (access_control/vip-vehicles - distinct from VIP Passes,
   // which are badges for people; these are the traffic_unit's VIP vehicle
   // registry with its own entry/exit/block flow) ---
@@ -2361,6 +2474,74 @@ class ApiClient {
       return this.request(`/access_control/vip-vehicles/${id}/unblock`, {
           method: 'POST'
       });
+  }
+
+  // --- VIP Members (access_control/vip-members - the real VIP directory;
+  // see ApiVipMember above for why this is distinct from VIP Passes) ---
+  async getAllVipMembers(): Promise<{ success: boolean; data: ApiVipMember[] }> {
+      return this.request('/access_control/vip-members');
+  }
+
+  async searchVipMembers(params?: { page?: number; limit?: number; search?: string }): Promise<{ success: boolean; data: { vip_members: ApiVipMember[]; total: number } }> {
+      const query = new URLSearchParams();
+      if (params?.page) query.append('page', String(params.page));
+      if (params?.limit) query.append('limit', String(params.limit));
+      if (params?.search) query.append('search', params.search);
+      const qs = query.toString();
+      return this.request(`/access_control/vip-members/search${qs ? `?${qs}` : ''}`);
+  }
+
+  async getVipMemberById(id: number): Promise<{ success: boolean; data: ApiVipMember }> {
+      return this.request(`/access_control/vip-members/${id}`);
+  }
+
+  async createVipMember(data: ApiCreateVipMemberPayload): Promise<{ success: boolean; data: ApiVipMember }> {
+      return this.request('/access_control/vip-members', {
+          method: 'POST',
+          body: JSON.stringify(data)
+      });
+  }
+
+  async updateVipMember(id: number, data: Partial<ApiCreateVipMemberPayload>): Promise<{ success: boolean; data: ApiVipMember }> {
+      return this.request(`/access_control/vip-members/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify(data)
+      });
+  }
+
+  async deleteVipMember(id: number): Promise<{ success: boolean; message: string }> {
+      return this.request(`/access_control/vip-members/${id}`, {
+          method: 'DELETE'
+      });
+  }
+
+  async flagVipMember(id: number, reason?: string): Promise<{ success: boolean; data: ApiVipMember }> {
+      return this.request(`/access_control/vip-members/${id}/flag`, {
+          method: 'POST',
+          body: JSON.stringify({ reason: reason || '' })
+      });
+  }
+
+  async unflagVipMember(id: number): Promise<{ success: boolean; data: ApiVipMember }> {
+      return this.request(`/access_control/vip-members/${id}/unflag`, {
+          method: 'POST'
+      });
+  }
+
+  async checkInVipMember(id: number): Promise<{ success: boolean; data: ApiVipVisit }> {
+      return this.request(`/access_control/vip-members/${id}/check-in`, {
+          method: 'POST'
+      });
+  }
+
+  async checkOutVipMember(id: number): Promise<{ success: boolean; data: ApiVipVisit }> {
+      return this.request(`/access_control/vip-members/${id}/check-out`, {
+          method: 'POST'
+      });
+  }
+
+  async getVipVisitHistory(id: number): Promise<{ success: boolean; data: ApiVipVisit[] }> {
+      return this.request(`/access_control/vip-members/${id}/visits`);
   }
 
   // --- Incident Media Upload (mirrors phone's uploadIncidentMedia) ---
@@ -2482,6 +2663,8 @@ export const adminApi = {
     apiClient.updateUser(userId, userData),
   deleteUser: (userId: number) => apiClient.deleteUser(userId),
   resetUserPassword: (userId: number) => apiClient.resetUserPassword(userId),
+  assignRoleHead: (roleId: number, userId: number) => apiClient.assignRoleHead(roleId, userId),
+  removeRoleHead: (roleId: number) => apiClient.removeRoleHead(roleId),
   getUserLocationHistory: (userId: number, limit?: number) => apiClient.getUserLocationHistory(userId, limit),
   updateUserRoles: (userId: number, roles: number[]) => apiClient.updateUserRoles(userId, roles),
   changePassword: (passwordData: Parameters<ApiClient['changePassword']>[0]) =>
@@ -2709,6 +2892,10 @@ export const trafficControlApi = {
         apiClient.updateZoneCapacity(zoneId, capacityData),
     setZoneOpenStatus: (zoneId: number, openData: Parameters<ApiClient['setZoneOpenStatus']>[1]) =>
         apiClient.setZoneOpenStatus(zoneId, openData),
+    getEligibleZoneOfficers: () => apiClient.getEligibleZoneOfficers(),
+    getZoneOfficers: (zoneId: number) => apiClient.getZoneOfficers(zoneId),
+    assignZoneOfficer: (zoneId: number, officerId: number) => apiClient.assignZoneOfficer(zoneId, officerId),
+    removeZoneOfficer: (zoneId: number, officerId: number) => apiClient.removeZoneOfficer(zoneId, officerId),
 };
 
 export const vipVehicleApi = {
@@ -2721,6 +2908,24 @@ export const vipVehicleApi = {
     markVipVehicleExit: (id: number, payload?: Parameters<ApiClient['markVipVehicleExit']>[1]) => apiClient.markVipVehicleExit(id, payload),
     blockVipVehicle: (id: number, reason?: string) => apiClient.blockVipVehicle(id, reason),
     unblockVipVehicle: (id: number) => apiClient.unblockVipVehicle(id),
+};
+
+// The real VIP directory (access_control/vip-members) - search/flag/
+// check-in/visit-history for people, as managed on the phone's
+// BadgePassScreen/ScannerScreen. Not to be confused with accessControlApi's
+// vip-passes functions below, which are a separate legacy entity.
+export const vipMemberApi = {
+    getAllVipMembers: () => apiClient.getAllVipMembers(),
+    searchVipMembers: (params?: Parameters<ApiClient['searchVipMembers']>[0]) => apiClient.searchVipMembers(params),
+    getVipMemberById: (id: number) => apiClient.getVipMemberById(id),
+    createVipMember: (data: ApiCreateVipMemberPayload) => apiClient.createVipMember(data),
+    updateVipMember: (id: number, data: Partial<ApiCreateVipMemberPayload>) => apiClient.updateVipMember(id, data),
+    deleteVipMember: (id: number) => apiClient.deleteVipMember(id),
+    flagVipMember: (id: number, reason?: string) => apiClient.flagVipMember(id, reason),
+    unflagVipMember: (id: number) => apiClient.unflagVipMember(id),
+    checkInVipMember: (id: number) => apiClient.checkInVipMember(id),
+    checkOutVipMember: (id: number) => apiClient.checkOutVipMember(id),
+    getVipVisitHistory: (id: number) => apiClient.getVipVisitHistory(id),
 };
 
 export const leadershipApi = {
@@ -3022,9 +3227,12 @@ export const transportApi = {
   getAllTransportRoutes: () =>
     apiClient.request<{ success: boolean; data: TransportRoute[] }>('/transport/routes'),
   
+  // Route detail: the backend returns a richer RouteDetailView here
+  // (route + coordinator + vehicles + messages + data log), not a bare
+  // TransportRoute.
   getTransportRouteById: (id: number) =>
-    apiClient.request<{ success: boolean; data: TransportRoute }>(`/transport/routes/${id}`),
-  
+    apiClient.request<{ success: boolean; data: RouteDetailView }>(`/transport/routes/${id}`),
+
   createTransportRoute: (data: Partial<TransportRoute>) =>
     apiClient.request<{ success: boolean; data: TransportRoute }>('/transport/routes', {
       method: 'POST',
@@ -3048,27 +3256,110 @@ export const transportApi = {
       method: 'DELETE',
     }),
 
-  // Vehicles
-  getAllTransportVehicles: () =>
-    apiClient.request<{ success: boolean; data: TransportFleetVehicle[] }>('/transport/vehicles'),
-  
-  getTransportVehicleById: (id: number) =>
-    apiClient.request<{ success: boolean; data: TransportFleetVehicle }>(`/transport/vehicles/${id}`),
-  
-  createTransportVehicle: (data: Partial<TransportFleetVehicle>) =>
-    apiClient.request<{ success: boolean; data: TransportFleetVehicle }>('/transport/vehicles', {
+  pauseTransportRoute: (id: number, reason: string) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/routes/${id}/pause`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  resumeTransportRoute: (id: number) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/routes/${id}/resume`, {
+      method: 'POST',
+    }),
+
+  // Coordinator / conductor roster for a route
+  getEligibleCoordinators: (operationId: number) =>
+    apiClient.request<{ success: boolean; data: TransportStaffMember[] }>(`/transport/operations/${operationId}/eligible-coordinators`),
+
+  getEligibleConductors: (operationId: number) =>
+    apiClient.request<{ success: boolean; data: TransportStaffMember[] }>(`/transport/operations/${operationId}/eligible-conductors`),
+
+  assignCoordinator: (routeId: number, coordinatorId: number) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/routes/${routeId}/coordinators`, {
+      method: 'POST',
+      body: JSON.stringify({ coordinator_id: coordinatorId }),
+    }),
+
+  removeCoordinator: (routeId: number) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/routes/${routeId}/coordinators`, {
+      method: 'DELETE',
+    }),
+
+  getRouteConductors: (routeId: number) =>
+    apiClient.request<{ success: boolean; data: RouteConductor[] }>(`/transport/routes/${routeId}/conductors`),
+
+  assignRouteConductor: (routeId: number, conductorId: number) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/routes/${routeId}/conductors`, {
+      method: 'POST',
+      body: JSON.stringify({ conductor_id: conductorId }),
+    }),
+
+  removeRouteConductor: (routeId: number, conductorId: number) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/routes/${routeId}/conductors/${conductorId}`, {
+      method: 'DELETE',
+    }),
+
+  // Route-scoped messaging
+  getTransportMessages: (routeId: number, limit?: number) =>
+    apiClient.request<{ success: boolean; data: TransportMessage[] }>(`/transport/routes/${routeId}/messages${limit ? `?limit=${limit}` : ''}`),
+
+  submitTransportMessage: (data: { route_id: number; type: string; content: string }) =>
+    apiClient.request<{ success: boolean; data: TransportMessage }>('/transport/messages', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  
+
+  // Vehicle Requests (Coordinator <-> Dispatcher)
+  createVehicleRequest: (data: { route_id: number; requested_count: number; notes?: string }) =>
+    apiClient.request<{ success: boolean; data: VehicleRequest }>('/transport/vehicle-requests', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  getPendingVehicleRequests: () =>
+    apiClient.request<{ success: boolean; data: VehicleRequest[] }>('/transport/vehicle-requests/pending'),
+
+  getVehicleRequestsByRoute: (routeId: number) =>
+    apiClient.request<{ success: boolean; data: VehicleRequest[] }>(`/transport/routes/${routeId}/vehicle-requests`),
+
+  fulfillVehicleRequest: (id: number, vehicleIds: number[]) =>
+    apiClient.request<{ success: boolean; data: VehicleRequest }>(`/transport/vehicle-requests/${id}/fulfill`, {
+      method: 'POST',
+      body: JSON.stringify({ vehicle_ids: vehicleIds }),
+    }),
+
+  // Transport Lead's own team
+  getMyTransportTeam: () =>
+    apiClient.request<{ success: boolean; data: TransportTeamGroup[] }>('/transport/my-team'),
+
+  // Vehicles
+  // G: these were pointing at /transport/vehicles, but the backend only
+  // ever registered the fleet vehicle routes under /transport/fleet/vehicles
+  // (see pkg/transport/api/transport_router.go) - every one of these calls
+  // was 404ing before this fix, broken since FleetManagement was first built.
+  getAllTransportVehicles: () =>
+    apiClient.request<{ success: boolean; data: TransportFleetVehicle[] }>('/transport/fleet/vehicles'),
+
+  getTransportVehicleById: (id: number) =>
+    apiClient.request<{ success: boolean; data: TransportFleetVehicle }>(`/transport/fleet/vehicles/${id}`),
+
+  getTransportVehicleHistory: (id: number) =>
+    apiClient.request<{ success: boolean; data: VehicleHistoryView }>(`/transport/fleet/vehicles/${id}/history`),
+
+  createTransportVehicle: (data: Partial<TransportFleetVehicle>) =>
+    apiClient.request<{ success: boolean; data: TransportFleetVehicle }>('/transport/fleet/vehicles', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
   updateTransportVehicle: (id: number, data: Partial<TransportFleetVehicle>) =>
-    apiClient.request<{ success: boolean; data: TransportFleetVehicle }>(`/transport/vehicles/${id}`, {
+    apiClient.request<{ success: boolean; data: TransportFleetVehicle }>(`/transport/fleet/vehicles/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
     }),
-  
+
   deleteTransportVehicle: (id: number) =>
-    apiClient.request<{ success: boolean; message: string }>(`/transport/vehicles/${id}`, {
+    apiClient.request<{ success: boolean; message: string }>(`/transport/fleet/vehicles/${id}`, {
       method: 'DELETE',
     }),
 
@@ -3086,6 +3377,16 @@ export const transportApi = {
     apiClient.request<{ success: boolean; data: TransportAlert }>(`/transport/alerts/${id}/resolve`, {
       method: 'POST',
       body: JSON.stringify({ resolution_notes: resolutionNotes }),
+    }),
+
+  markTransportAlertInProgress: (id: number) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/alerts/${id}/in-progress`, {
+      method: 'POST',
+    }),
+
+  escalateTransportAlert: (id: number) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/alerts/${id}/escalate`, {
+      method: 'POST',
     }),
 
   // Shifts

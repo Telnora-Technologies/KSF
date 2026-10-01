@@ -10,6 +10,7 @@ import VehicleAssignments from './VehicleAssignments';
 import AlertsManagement from './AlertsManagement';
 import ShiftsManagement from './ShiftsManagement';
 import OperationsLog from './OperationsLog';
+import TransportMyTeam from './TransportMyTeam';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -52,6 +53,8 @@ const TransportLayout: React.FC = () => {
         return <AlertsManagement />;
       case 'shifts':
         return <ShiftsManagement />;
+      case 'myteam':
+        return <TransportMyTeam />;
       case 'operations':
         return <OperationsLog />;
       case 'chat':

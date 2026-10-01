@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Search, Edit, Trash2, Truck, User, Settings } from 'lucide-react';
 import { transportApi } from '../../services/api';
 import { TransportFleetVehicle } from '../../types';
+import VehicleDetail from './VehicleDetail';
 
 const FleetManagement: React.FC = () => {
   const [vehicles, setVehicles] = useState<TransportFleetVehicle[]>([]);
@@ -9,6 +10,7 @@ const FleetManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<TransportFleetVehicle | null>(null);
+  const [selectedVehicleId, setSelectedVehicleId] = useState<number | null>(null);
   const [formData, setFormData] = useState({
     plate_number: '',
     vehicle_type: 'bus' as 'bus' | 'van' | 'car',
@@ -118,6 +120,10 @@ const FleetManagement: React.FC = () => {
     );
   }
 
+  if (selectedVehicleId !== null) {
+    return <VehicleDetail vehicleId={selectedVehicleId} onBack={() => { setSelectedVehicleId(null); fetchVehicles(); }} />;
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -200,7 +206,11 @@ const FleetManagement: React.FC = () => {
       {/* Vehicles Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredVehicles.map((vehicle) => (
-          <div key={vehicle.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow">
+          <div
+            key={vehicle.id}
+            className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:shadow-md transition-shadow cursor-pointer"
+            onClick={() => setSelectedVehicleId(vehicle.id)}
+          >
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center space-x-3">
                 <div className={`p-2 rounded-lg ${getVehicleTypeColor(vehicle.vehicle_type)}`}>
@@ -214,10 +224,10 @@ const FleetManagement: React.FC = () => {
                 </div>
               </div>
               <div className="flex items-center space-x-1">
-                <button onClick={() => openEditModal(vehicle)} className="p-2 text-gray-400 hover:text-primary-500 hover:bg-gray-50 rounded-lg">
+                <button onClick={(e) => { e.stopPropagation(); openEditModal(vehicle); }} className="p-2 text-gray-400 hover:text-primary-500 hover:bg-gray-50 rounded-lg">
                   <Edit className="w-4 h-4" />
                 </button>
-                <button onClick={() => handleDelete(vehicle.id)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-gray-50 rounded-lg">
+                <button onClick={(e) => { e.stopPropagation(); handleDelete(vehicle.id); }} className="p-2 text-gray-400 hover:text-red-500 hover:bg-gray-50 rounded-lg">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
@@ -250,7 +260,7 @@ const FleetManagement: React.FC = () => {
               <span className={`text-xs px-2 py-1 rounded-full ${vehicle.is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
                 {vehicle.is_active ? 'Active' : 'Inactive'}
               </span>
-              <button onClick={() => openEditModal(vehicle)} className="flex items-center space-x-1 text-sm text-primary-500 hover:text-primary-600">
+              <button onClick={(e) => { e.stopPropagation(); setSelectedVehicleId(vehicle.id); }} className="flex items-center space-x-1 text-sm text-primary-500 hover:text-primary-600">
                 <Settings className="w-3 h-3" />
                 <span>Manage</span>
               </button>

@@ -22,7 +22,8 @@ import {
   Upload,
   BadgeCheck,
   Rocket,
-  MessageCircle
+  MessageCircle,
+  UserCog
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button'; // This path is correct for this file
@@ -57,6 +58,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'incidents', title: 'Incidents', icon: AlertTriangle },
     { id: 'reports', title: 'BlackList Management', icon: FileText },
     { id: 'user-management', title: 'User Management', icon: Users },
+    { id: 'role-assignment', title: 'Role Assignment', icon: UserCog },
     // --- NEW ITEMS ADDED ---
     { id: 'unit-management', title: 'Unit Management', icon: Package },
     { id: 'workforce-management', title: 'Workforce Management', icon: Briefcase },

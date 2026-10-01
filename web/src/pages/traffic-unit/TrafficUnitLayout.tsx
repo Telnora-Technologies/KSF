@@ -9,6 +9,7 @@ import IncidentHistory from './IncidentHistory';
 import VehicleTracking from './VehicleTracking';
 import VipVehicles from './VipVehicles';
 import ParkingZones from './ParkingZones';
+import AssignZoneOfficers from './AssignZoneOfficers';
 import Blacklist from './Blacklist';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
@@ -63,6 +64,8 @@ const TrafficUnitLayout: React.FC = () => {
         return <VipVehicles />;
       case 'parking-zones':
         return <ParkingZones />;
+      case 'assign-zone-officers':
+        return <AssignZoneOfficers />;
       case 'blacklist':
         return <Blacklist />;
       case 'chat':

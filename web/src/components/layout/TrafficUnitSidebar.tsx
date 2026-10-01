@@ -47,16 +47,18 @@ const TrafficUnitSidebar: React.FC<TrafficUnitSidebarProps> = ({
     { id: 'notifications', title: 'Notifications', icon: Bell },
   ];
 
-  // Create Zone / Assign Zone Officers are lead-only on the phone app
-  // (gated there on isTrafficTeamLead from /incident/my-leadership). Both
-  // actions already live inside the Parking Zones page's "Zones Config" tab
-  // (New Zone button, officer assignment via zone capacity/status controls),
-  // so rather than duplicating that UI in two new standalone screens, these
-  // shortcuts jump straight there - still hidden client-side for non-leads.
-  // The backend enforces the real permission check regardless.
+  // Create Zone is lead-only on the phone app (gated there on
+  // isTrafficTeamLead from /incident/my-leadership) and already lives
+  // inside the Parking Zones page's "Zones Config" tab (New Zone button),
+  // so this shortcut jumps straight there - still hidden client-side for
+  // non-leads. The backend enforces the real permission check regardless.
+  //
+  // Assign Zone Officers used to point at the same Parking Zones page too,
+  // but that page has zero officer-related code - it's a real, separate
+  // feature (assign/remove officers per zone), now its own page.
   const leadShortcuts = isLead ? [
     { id: 'parking-zones', title: 'Create Zone', icon: PlusCircle },
-    { id: 'parking-zones', title: 'Assign Zone Officers', icon: UsersIcon },
+    { id: 'assign-zone-officers', title: 'Assign Zone Officers', icon: UsersIcon },
   ] : [];
 
   return (

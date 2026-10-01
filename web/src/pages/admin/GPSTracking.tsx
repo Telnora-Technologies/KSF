@@ -5,7 +5,6 @@ import {
   Maximize2,
   Smartphone,
   Wifi,
-  Eye,
   Clock,
   TrendingUp,
   TrendingDown,
@@ -63,9 +62,14 @@ const GPSTracking: React.FC = () => {
   ]);
 
   // Simplified Sidebar Items
+  // "Routes" used to be a third tab here but had no case handler, falling
+  // through to a generic "Coming Soon" placeholder - the phone app's own
+  // GPS tracking (frontend/src/features/admin/screens/TrackingScreen.tsx)
+  // has no distinct Routes concept either, just the live map (Live
+  // Tracking) and per-person location history (History) this page already
+  // implements. Removed rather than left as a fake placeholder.
   const sidebarItems = [
     { title: 'Live Tracking', icon: MapPin },
-    { title: 'Routes', icon: Eye },
     { title: 'History', icon: Clock },
   ];
 

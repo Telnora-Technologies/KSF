@@ -1,267 +1,259 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  Car, Plus, Download, Search, Filter, Trash2, Eye, X, User, 
-  CheckCircle, Clock, Ban, Loader2, Save, ArrowLeft, Shield, 
-  FileText, Hash, Calendar, Phone, AlertCircle
+import React, { useState, useEffect } from 'react';
+import {
+  Plus,
+  Search,
+  X,
+  Save,
+  Loader2,
+  CarFront,
+  ArrowDownCircle,
+  ArrowUpCircle,
+  Ban,
+  CheckCircle,
+  Trash2,
+  Edit
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
-import { 
-  trafficControlApi, 
-  adminApi 
-} from '../../services/api';
+import { vipVehicleApi, ApiVipVehicle, ApiCreateVipVehiclePayload } from '../../services/api';
 
-// --- Types based on your JSON Response ---
-interface ApiOtherUser {
-  id: number;
-  name: string;
-  identity: string;
-  tag: string;
-  contact: string;
-  plate_number: string;
-  photo?: string;
-}
+const VEHICLE_TYPES = ['Sedan', 'SUV', 'Van', 'Bus', 'Motorcycle', 'Truck', 'Other'];
+const VIP_LEVELS: Array<{ value: 'standard' | 'priority' | 'vvip'; label: string }> = [
+  { value: 'standard', label: 'Standard' },
+  { value: 'priority', label: 'Priority' },
+  { value: 'vvip', label: 'VVIP' },
+];
 
-interface ApiVehicleRegistration {
-  id: number;
-  plate_number: string;
-  make: string;
-  model: string;
-  color: string;
-  created_at: string;
-  updated_at: string;
-  owner_id: number | null;
-  owner?: ApiOtherUser; // Nested owner object
-}
-
-// Helper for date formatting
-const formatDate = (dateString: string) => {
-  if (!dateString) return 'N/A';
-  return new Date(dateString).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
+const initialFormData: ApiCreateVipVehiclePayload = {
+  plate_number: '',
+  vehicle_type: 'Sedan',
+  vehicle_make: '',
+  vehicle_model: '',
+  vehicle_color: '',
+  owner_name: '',
+  owner_phone: '',
+  owner_email: '',
+  owner_title: '',
+  owner_affiliation: '',
+  driver_name: '',
+  driver_phone: '',
+  vip_level: 'standard',
+  parking_slot: '',
+  notes: '',
 };
 
+// Matches the phone's VehicleAccessScreen: a vehicle entry log for VIP
+// vehicles with Mark Entry/Exit, Block/Unblock, and registration. This is
+// the access_control/vip-vehicles subsystem — not the generic
+// traffic_control vehicle registry (that one has its own page under
+// Traffic Unit) — and shares the same backend routes and vipVehicleApi
+// wrapper functions as the Traffic Unit's VIP Vehicles page, so the UI
+// pattern here intentionally mirrors that one.
 const VehicleAccessManagement: React.FC = () => {
-  // Data State
-  const [vehicles, setVehicles] = useState<ApiVehicleRegistration[]>([]);
-  const [users, setUsers] = useState<ApiOtherUser[]>([]); // Initialize as empty array
+  const [vehicles, setVehicles] = useState<ApiVipVehicle[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  
-  // Modal State
+  const [filter, setFilter] = useState<'all' | 'on_premises' | 'active' | 'blacklisted'>('all');
+
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalMode, setModalMode] = useState<'create' | 'detail' | 'assign'>('detail');
-  const [selectedVehicle, setSelectedVehicle] = useState<ApiVehicleRegistration | null>(null);
+  const [modalType, setModalType] = useState<'create' | 'edit' | null>(null);
+  const [selectedVehicle, setSelectedVehicle] = useState<ApiVipVehicle | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formData, setFormData] = useState<ApiCreateVipVehiclePayload>({ ...initialFormData });
 
-  // Form State
-  const [vehicleForm, setVehicleForm] = useState({
-    plate_number: '',
-    make: '',
-    model: '',
-    color: '',
-    owner_id: ''
-  });
-  const [selectedOwnerId, setSelectedOwnerId] = useState('');
-
-  // --- Fetch Data ---
-  const fetchData = async () => {
+  const fetchVehicles = async () => {
     setLoading(true);
+    setError(null);
     try {
-      const [vehiclesRes, usersRes] = await Promise.all([
-        trafficControlApi.getAllVehicles(),
-        // Ensure your service calls the endpoint: admin/other-user?tag=regular&limit=50
-        adminApi.getAllSpecialUsers() 
-      ]);
-
-      // 1. Handle Vehicles
-      if (vehiclesRes.success && Array.isArray(vehiclesRes.data)) {
-        setVehicles(vehiclesRes.data);
-      }
-
-      // 2. Handle Users (CRITICAL FIX)
-      if (usersRes.success) {
-        const responseData = usersRes.data;
-        
-        // Check if data is directly an array OR nested inside a 'users' property (like your JSON)
-        if (Array.isArray(responseData)) {
-            setUsers(responseData);
-        } else if (responseData && Array.isArray(responseData.users)) {
-            // This matches the JSON structure: { total: 521, users: [...] }
-            setUsers(responseData.users);
-        } else {
-            console.warn("Unexpected users API structure", responseData);
-            setUsers([]);
-        }
-      }
-    } catch (error) {
-      console.error('Failed to load data:', error);
-      // Fallback to avoid crashes
-      setUsers([]); 
+      const res = await vipVehicleApi.getVipVehicles();
+      if (res.success) setVehicles(res.data);
+      else throw new Error('Failed to fetch VIP vehicles.');
+    } catch (err: any) {
+      setError(err.message || 'Failed to load VIP vehicles.');
+      setVehicles([]);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchData();
+    fetchVehicles();
   }, []);
 
-  // --- Handlers ---
-  const handleOpenCreate = (e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    setModalMode('create');
-    setVehicleForm({ plate_number: '', make: '', model: '', color: '', owner_id: '' });
+  const filteredVehicles = vehicles.filter(v => {
+    const q = searchTerm.toLowerCase();
+    const matchesSearch =
+      v.plate_number.toLowerCase().includes(q) ||
+      v.owner_name.toLowerCase().includes(q) ||
+      (v.vehicle_make || '').toLowerCase().includes(q) ||
+      (v.vehicle_model || '').toLowerCase().includes(q);
+    if (!matchesSearch) return false;
+    if (filter === 'on_premises') return v.is_on_premises;
+    if (filter === 'active') return v.status === 'active';
+    if (filter === 'blacklisted') return v.status === 'blacklisted';
+    return true;
+  });
+
+  const stats = {
+    total: vehicles.length,
+    onPremises: vehicles.filter(v => v.is_on_premises).length,
+    blocked: vehicles.filter(v => v.status === 'blacklisted').length,
+  };
+
+  const openCreateModal = () => {
+    setFormData({ ...initialFormData });
+    setModalType('create');
     setIsModalOpen(true);
   };
 
-  const handleOpenDetail = (vehicle: ApiVehicleRegistration) => {
+  const openEditModal = (vehicle: ApiVipVehicle) => {
     setSelectedVehicle(vehicle);
-    setModalMode('detail');
+    setFormData({
+      plate_number: vehicle.plate_number,
+      vehicle_type: vehicle.vehicle_type || 'Sedan',
+      vehicle_make: vehicle.vehicle_make || '',
+      vehicle_model: vehicle.vehicle_model || '',
+      vehicle_color: vehicle.vehicle_color || '',
+      owner_name: vehicle.owner_name,
+      owner_phone: vehicle.owner_phone || '',
+      owner_email: vehicle.owner_email || '',
+      owner_title: vehicle.owner_title || '',
+      owner_affiliation: vehicle.owner_affiliation || '',
+      driver_name: vehicle.driver_name || '',
+      driver_phone: vehicle.driver_phone || '',
+      vip_level: vehicle.vip_level || 'standard',
+      parking_slot: vehicle.parking_slot || '',
+      notes: vehicle.notes || '',
+    });
+    setModalType('edit');
     setIsModalOpen(true);
   };
 
-  const handleOpenAssign = () => {
-    if (!selectedVehicle) return;
-    // Pre-fill if owner exists
-    setSelectedOwnerId(selectedVehicle.owner_id ? String(selectedVehicle.owner_id) : '');
-    setModalMode('assign');
-  };
-
-  const handleCloseModal = () => {
+  const closeModal = () => {
     setIsModalOpen(false);
+    setModalType(null);
     setSelectedVehicle(null);
-    setModalMode('detail');
   };
 
-  const handleCreateSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      // 1. Create Vehicle
-      const res = await trafficControlApi.registerVehicle({
-        plate_number: vehicleForm.plate_number,
-        make: vehicleForm.make,
-        model: vehicleForm.model,
-        color: vehicleForm.color
-      });
-      
+      const res = modalType === 'edit' && selectedVehicle
+        ? await vipVehicleApi.updateVipVehicle(selectedVehicle.id, formData)
+        : await vipVehicleApi.createVipVehicle(formData);
       if (res.success) {
-        // 2. If owner selected, assign immediately
-        if (vehicleForm.owner_id) {
-            await trafficControlApi.attachOwnerToVehicle(res.data.id, {
-                owner_id: Number(vehicleForm.owner_id)
-            });
-        }
-        await fetchData();
-        handleCloseModal();
+        closeModal();
+        fetchVehicles();
       }
-    } catch (error: any) {
-      alert(`Registration failed: ${error.message}`);
+    } catch (err: any) {
+      alert(`Error: ${err.message}`);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleAssignSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedVehicle || !selectedOwnerId) return;
-
-    setIsSubmitting(true);
+  const handleMarkEntry = async (vehicle: ApiVipVehicle) => {
+    if (vehicle.status === 'blacklisted') return alert('This vehicle is blacklisted and cannot enter.');
+    if (vehicle.is_on_premises) return alert('This vehicle is already on premises.');
     try {
-      // API Call
-      const res = await trafficControlApi.attachOwnerToVehicle(selectedVehicle.id, {
-        owner_id: Number(selectedOwnerId)
-      });
-      
-      if(res.success) {
-          // Find the full user object from our list to update the UI immediately
-          const newOwner = users.find(u => u.id === Number(selectedOwnerId));
-
-          // Update the selected vehicle in local state
-          const updatedVehicle: ApiVehicleRegistration = { 
-              ...selectedVehicle, 
-              owner_id: Number(selectedOwnerId),
-              owner: newOwner
-          };
-
-          // Update Main List
-          setVehicles(prev => prev.map(v => v.id === updatedVehicle.id ? updatedVehicle : v));
-          
-          // Update Modal View
-          setSelectedVehicle(updatedVehicle);
-          setModalMode('detail');
-      }
-
-    } catch (error: any) {
-      alert(`Assignment failed: ${error.message}`);
-    } finally {
-      setIsSubmitting(false);
+      await vipVehicleApi.markVipVehicleEntry(vehicle.id);
+      fetchVehicles();
+    } catch (err: any) {
+      alert(err.message || 'Failed to mark entry.');
     }
   };
 
-  const filteredVehicles = useMemo(() => {
-    return vehicles.filter(v => 
-      v.plate_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (v.owner?.name || '').toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  }, [vehicles, searchTerm]);
+  const handleMarkExit = async (vehicle: ApiVipVehicle) => {
+    if (!vehicle.is_on_premises) return alert('This vehicle is not currently on premises.');
+    try {
+      await vipVehicleApi.markVipVehicleExit(vehicle.id);
+      fetchVehicles();
+    } catch (err: any) {
+      alert(err.message || 'Failed to mark exit.');
+    }
+  };
 
-  // Stats
-  const stats = [
-    { title: 'Total Vehicles', value: vehicles.length.toString(), icon: Car },
-    { title: 'Assigned', value: vehicles.filter(v => v.owner_id).length.toString(), icon: CheckCircle },
-    { title: 'Unassigned', value: vehicles.filter(v => !v.owner_id).length.toString(), icon: Clock },
-    { title: 'Recent (7 Days)', value: vehicles.filter(v => {
-        const d = new Date(v.created_at);
-        const now = new Date();
-        return (now.getTime() - d.getTime()) / (1000 * 3600 * 24) <= 7;
-      }).length.toString(), icon: Plus }
-  ];
+  const handleToggleBlock = async (vehicle: ApiVipVehicle) => {
+    const isBlocked = vehicle.status === 'blacklisted';
+    if (!window.confirm(isBlocked ? `Unblock ${vehicle.plate_number}?` : `Block ${vehicle.plate_number}?`)) return;
+    try {
+      if (isBlocked) await vipVehicleApi.unblockVipVehicle(vehicle.id);
+      else await vipVehicleApi.blockVipVehicle(vehicle.id, 'Blocked by access control');
+      fetchVehicles();
+    } catch (err: any) {
+      alert(err.message || 'Operation failed.');
+    }
+  };
+
+  const handleDelete = async (vehicle: ApiVipVehicle) => {
+    if (!window.confirm(`Delete ${vehicle.plate_number}? This action cannot be undone.`)) return;
+    try {
+      await vipVehicleApi.deleteVipVehicle(vehicle.id);
+      fetchVehicles();
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete vehicle.');
+    }
+  };
+
+  const getStatusBadge = (vehicle: ApiVipVehicle) => {
+    if (vehicle.status === 'blacklisted') return <span className="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">BLOCKED</span>;
+    if (vehicle.is_on_premises) return <span className="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">ON SITE</span>;
+    return <span className="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">OFF SITE</span>;
+  };
+
+  const getVipLevelBadge = (level: string) => {
+    const classes = level === 'vvip' ? 'bg-purple-100 text-purple-800' : level === 'priority' ? 'bg-orange-100 text-orange-800' : 'bg-blue-100 text-blue-800';
+    return <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${classes}`}>{level}</span>;
+  };
 
   return (
     <div className="p-6 space-y-6 bg-white min-h-screen">
-      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Vehicle Access Management</h1>
-          <p className="text-sm text-gray-600 mt-1">Manage registered vehicles and owner assignments</p>
+          <p className="text-sm text-gray-600">Entry & exit tracking for VIP vehicles at the gate</p>
         </div>
-        <div className="flex items-center space-x-3">
-          <Button className="bg-gray-900 hover:bg-gray-800 text-white" onClick={handleOpenCreate}>
-            <Plus className="w-4 h-4 mr-2" />
-            Register Vehicle
-          </Button>
+        <Button className="bg-gray-900 hover:bg-gray-700 text-white" onClick={openCreateModal}>
+          <Plus className="w-4 h-4 mr-2" /> Add VIP Vehicle
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+          <p className="text-sm text-gray-500 font-medium">Total</p>
+          <h3 className="text-2xl font-bold text-gray-900 mt-1">{stats.total}</h3>
+        </div>
+        <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+          <p className="text-sm text-gray-500 font-medium">On Site</p>
+          <h3 className="text-2xl font-bold text-gray-900 mt-1">{stats.onPremises}</h3>
+        </div>
+        <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+          <p className="text-sm text-gray-500 font-medium">Blocked</p>
+          <h3 className="text-2xl font-bold text-gray-900 mt-1">{stats.blocked}</h3>
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        {stats.map((stat, index) => (
-          <div key={index} className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm flex items-center justify-between">
-            <div>
-              <div className="text-2xl font-bold text-gray-900">{stat.value}</div>
-              <div className="text-sm text-gray-600">{stat.title}</div>
-            </div>
-            <div className="p-3 bg-gray-50 rounded-lg">
-              <stat.icon className="w-6 h-6 text-gray-600" />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Search */}
-      <div className="flex items-center justify-between">
-        <div className="relative w-full max-w-md">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex space-x-2 bg-gray-100 p-1 rounded-lg">
+          {(['all', 'on_premises', 'active', 'blacklisted'] as const).map(f => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                filter === f ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200'
+              }`}
+            >
+              {f === 'all' ? 'All' : f === 'on_premises' ? 'On Site' : f === 'active' ? 'Active' : 'Blocked'}
+            </button>
+          ))}
+        </div>
+        <div className="relative w-full sm:w-64">
           <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" />
           <input
             type="text"
-            placeholder="Search license plate, make, or owner..."
+            placeholder="Search plate, owner, make..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-white text-gray-900 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -269,259 +261,145 @@ const VehicleAccessManagement: React.FC = () => {
         </div>
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Plate</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Vehicle Info</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Owner</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Action</th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-            {loading ? (
-              <tr><td colSpan={5} className="text-center py-8"><Loader2 className="w-8 h-8 animate-spin mx-auto text-gray-400" /></td></tr>
-            ) : filteredVehicles.length === 0 ? (
-              <tr><td colSpan={5} className="text-center py-8 text-gray-500">No vehicles found.</td></tr>
-            ) : (
-              filteredVehicles.map((vehicle) => (
-                <tr 
-                  key={vehicle.id} 
-                  className="hover:bg-gray-50 cursor-pointer transition-colors"
-                  onClick={() => handleOpenDetail(vehicle)}
-                >
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center">
-                      <div className="h-8 w-8 bg-gray-100 rounded-lg flex items-center justify-center mr-3">
-                        <Car className="w-4 h-4 text-gray-600" />
-                      </div>
-                      <span className="font-mono text-sm font-medium text-gray-900">{vehicle.plate_number}</span>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-gray-900">{vehicle.make} {vehicle.model}</div>
-                    <div className="text-xs text-gray-500 capitalize">{vehicle.color}</div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    {vehicle.owner ? (
-                      <div className="flex items-center">
-                        <div className="h-6 w-6 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold mr-2">
-                          {vehicle.owner.name.charAt(0)}
-                        </div>
-                        <div>
-                          <div className="text-sm font-medium text-gray-900">{vehicle.owner.name}</div>
-                          <div className="text-xs text-gray-500">{vehicle.owner.tag}</div>
-                        </div>
-                      </div>
-                    ) : (
-                      <span className="text-sm text-gray-400 italic">Unassigned</span>
-                    )}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    {vehicle.owner_id ? (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                        Assigned
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                        Unassigned
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right">
-                    <Button variant="ghost" size="sm" className="text-gray-400 hover:text-gray-600">
-                      <Eye className="w-4 h-4" />
-                    </Button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      {loading ? (
+        <div className="flex justify-center h-64 items-center"><Loader2 className="animate-spin w-8 h-8 text-gray-500" /></div>
+      ) : error ? (
+        <div className="p-4 bg-red-50 text-red-700 rounded-md border border-red-200 text-center">{error}</div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredVehicles.length > 0 ? filteredVehicles.map(vehicle => (
+            <div key={vehicle.id} className="p-4 bg-white rounded-lg border border-gray-200 shadow-sm">
+              <div className="flex justify-between items-start mb-2">
+                <div className="flex items-center space-x-2">
+                  <span className="font-mono font-bold text-gray-900 text-lg tracking-wide">{vehicle.plate_number}</span>
+                  {getVipLevelBadge(vehicle.vip_level)}
+                </div>
+                {getStatusBadge(vehicle)}
+              </div>
+              <div className="mb-3">
+                <div className="text-sm font-semibold text-gray-900">{vehicle.owner_name}</div>
+                {vehicle.owner_title && <div className="text-xs text-blue-600">{vehicle.owner_title}</div>}
+                <div className="text-xs text-gray-500 mt-1">
+                  {[vehicle.vehicle_color, vehicle.vehicle_make, vehicle.vehicle_model].filter(Boolean).join(' ')}
+                </div>
+                {vehicle.parking_slot && <div className="text-xs text-green-600 font-medium mt-1">Reserved: {vehicle.parking_slot}</div>}
+              </div>
+              <div className="grid grid-cols-2 gap-2 pt-3 border-t border-gray-100">
+                <Button size="sm" disabled={vehicle.is_on_premises} className="bg-green-600 hover:bg-green-700 text-white disabled:opacity-40" onClick={() => handleMarkEntry(vehicle)}>
+                  <ArrowDownCircle className="w-4 h-4 mr-1" /> Entry
+                </Button>
+                <Button size="sm" disabled={!vehicle.is_on_premises} className="bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-40" onClick={() => handleMarkExit(vehicle)}>
+                  <ArrowUpCircle className="w-4 h-4 mr-1" /> Exit
+                </Button>
+                <Button size="sm" variant="outline" className={vehicle.status === 'blacklisted' ? 'border-green-300 text-green-700' : 'border-red-300 text-red-700'} onClick={() => handleToggleBlock(vehicle)}>
+                  {vehicle.status === 'blacklisted' ? <CheckCircle className="w-4 h-4 mr-1" /> : <Ban className="w-4 h-4 mr-1" />}
+                  {vehicle.status === 'blacklisted' ? 'Unblock' : 'Block'}
+                </Button>
+                <Button size="sm" variant="outline" className="border-gray-300 text-gray-700" onClick={() => openEditModal(vehicle)}>
+                  <Edit className="w-4 h-4 mr-1" /> Edit
+                </Button>
+              </div>
+              <button
+                onClick={() => handleDelete(vehicle)}
+                className="w-full mt-2 flex items-center justify-center text-xs text-red-500 hover:text-red-700 py-1"
+              >
+                <Trash2 className="w-3 h-3 mr-1" /> Delete Vehicle
+              </button>
+            </div>
+          )) : (
+            <div className="col-span-full text-center py-12 text-gray-500">
+              <CarFront className="w-12 h-12 mx-auto text-gray-300 mb-3" />
+              No VIP vehicles found.
+            </div>
+          )}
+        </div>
+      )}
 
       {/* --- MODAL --- */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" onClick={handleCloseModal}>
-          <div 
-            className="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]"
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
-              <h3 className="text-lg font-bold text-gray-900">
-                {modalMode === 'create' ? 'Register New Vehicle' : 
-                 modalMode === 'assign' ? 'Assign Vehicle Owner' : 
-                 'Vehicle Details'}
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" onClick={closeModal}>
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center px-6 py-4 border-b border-gray-100">
+              <h3 className="text-xl font-bold text-gray-900">
+                {modalType === 'create' ? 'Add VIP Vehicle' : 'Edit VIP Vehicle'}
               </h3>
-              <button onClick={handleCloseModal} className="p-2 hover:bg-gray-200 rounded-full text-gray-500 transition-colors">
+              <button onClick={closeModal} className="p-2 hover:bg-gray-100 rounded-full text-gray-500 transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
-
-            <div className="p-6 overflow-y-auto">
-              {/* CREATE MODE */}
-              {modalMode === 'create' && (
-                <form onSubmit={handleCreateSubmit} className="space-y-4">
-                   <div className="grid grid-cols-2 gap-4">
-                      <div className="col-span-2">
-                        <Input 
-                          label="License Plate" 
-                          value={vehicleForm.plate_number} 
-                          onChange={e => setVehicleForm({...vehicleForm, plate_number: e.target.value})} 
-                          required 
-                          placeholder="e.g. ABC-123"
-                        />
-                      </div>
-                      <Input label="Make" value={vehicleForm.make} onChange={e => setVehicleForm({...vehicleForm, make: e.target.value})} placeholder="e.g. Toyota" />
-                      <Input label="Model" value={vehicleForm.model} onChange={e => setVehicleForm({...vehicleForm, model: e.target.value})} placeholder="e.g. Camry" />
-                      <Input label="Color" value={vehicleForm.color} onChange={e => setVehicleForm({...vehicleForm, color: e.target.value})} placeholder="e.g. Silver" />
-                   </div>
-                   
-                   <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Assign Owner (Optional)</label>
-                      <select
-                        value={vehicleForm.owner_id}
-                        onChange={e => setVehicleForm({...vehicleForm, owner_id: e.target.value})}
-                        className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="">Select an owner...</option>
-                        {Array.isArray(users) && users.map(user => (
-                          <option key={user.id} value={user.id}>{user.name} ({user.tag})</option>
-                        ))}
-                      </select>
-                   </div>
-
-                   <div className="flex justify-end pt-4">
-                      <Button type="submit" disabled={isSubmitting} className="bg-gray-900 text-white w-full sm:w-auto">
-                         {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                         Register Vehicle
-                      </Button>
-                   </div>
-                </form>
-              )}
-
-              {/* DETAIL MODE */}
-              {modalMode === 'detail' && selectedVehicle && (
-                <div className="space-y-6">
-                   {/* Vehicle Card */}
-                   <div className="bg-gray-50 rounded-xl p-5 border border-gray-200">
-                      <div className="flex justify-between items-start mb-4">
-                         <div>
-                            <h2 className="text-2xl font-bold text-gray-900 font-mono">{selectedVehicle.plate_number}</h2>
-                            <p className="text-gray-500 text-sm mt-1">Registered on {formatDate(selectedVehicle.created_at)}</p>
-                         </div>
-                         <div className="h-10 w-10 bg-white rounded-full flex items-center justify-center border border-gray-200 shadow-sm">
-                            <Car className="w-5 h-5 text-gray-700" />
-                         </div>
-                      </div>
-                      
-                      <div className="grid grid-cols-3 gap-4 text-sm">
-                         <div>
-                            <span className="block text-xs text-gray-500 uppercase font-semibold mb-1">Make</span>
-                            <span className="font-medium text-gray-900">{selectedVehicle.make || 'N/A'}</span>
-                         </div>
-                         <div>
-                            <span className="block text-xs text-gray-500 uppercase font-semibold mb-1">Model</span>
-                            <span className="font-medium text-gray-900">{selectedVehicle.model || 'N/A'}</span>
-                         </div>
-                         <div>
-                            <span className="block text-xs text-gray-500 uppercase font-semibold mb-1">Color</span>
-                            <span className="font-medium text-gray-900 capitalize">{selectedVehicle.color || 'N/A'}</span>
-                         </div>
-                      </div>
-                   </div>
-
-                   {/* Owner Section */}
-                   <div>
-                      <h4 className="text-sm font-bold text-gray-900 uppercase mb-3 flex items-center">
-                         <User className="w-4 h-4 mr-2" /> Current Owner
-                      </h4>
-                      {selectedVehicle.owner ? (
-                         <div className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
-                            <div className="flex items-center">
-                               <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold mr-3">
-                                  {selectedVehicle.owner.name.charAt(0)}
-                               </div>
-                               <div>
-                                  <div className="font-medium text-gray-900">{selectedVehicle.owner.name}</div>
-                                  <div className="text-xs text-gray-500">{selectedVehicle.owner.tag} • {selectedVehicle.owner.identity}</div>
-                               </div>
-                            </div>
-                            <Button size="sm" variant="outline" onClick={handleOpenAssign}>
-                               Change
-                            </Button>
-                         </div>
-                      ) : (
-                         <div className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-gray-200 rounded-lg bg-gray-50 text-center">
-                            <AlertCircle className="w-8 h-8 text-gray-400 mb-2" />
-                            <p className="text-sm text-gray-600 mb-3">This vehicle has no assigned owner.</p>
-                            <Button size="sm" className="bg-blue-600 text-white hover:bg-blue-700" onClick={handleOpenAssign}>
-                               Assign Owner
-                            </Button>
-                         </div>
-                      )}
-                   </div>
-                   
-                   {/* Meta Info */}
-                   <div className="grid grid-cols-2 gap-4 pt-4 border-t border-gray-100">
-                      <div className="text-xs text-gray-500">
-                         <span className="block font-semibold">Registration ID</span>
-                         <span className="font-mono">{selectedVehicle.id}</span>
-                      </div>
-                      <div className="text-xs text-gray-500">
-                         <span className="block font-semibold">Last Updated</span>
-                         <span>{formatDate(selectedVehicle.updated_at)}</span>
-                      </div>
-                   </div>
+            <form onSubmit={handleSubmit} className="p-6 space-y-6">
+              <div>
+                <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Vehicle Information</h4>
+                <div className="grid grid-cols-2 gap-4 mb-4">
+                  <Input label="Plate Number" value={formData.plate_number} onChange={e => setFormData({ ...formData, plate_number: e.target.value })} required />
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Vehicle Type</label>
+                    <select
+                      value={formData.vehicle_type}
+                      onChange={e => setFormData({ ...formData, vehicle_type: e.target.value })}
+                      className="w-full border border-gray-300 rounded-md p-2 text-sm"
+                    >
+                      {VEHICLE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </div>
                 </div>
-              )}
+                <div className="grid grid-cols-3 gap-4">
+                  <Input label="Make" value={formData.vehicle_make} onChange={e => setFormData({ ...formData, vehicle_make: e.target.value })} />
+                  <Input label="Model" value={formData.vehicle_model} onChange={e => setFormData({ ...formData, vehicle_model: e.target.value })} />
+                  <Input label="Color" value={formData.vehicle_color} onChange={e => setFormData({ ...formData, vehicle_color: e.target.value })} />
+                </div>
+              </div>
 
-              {/* ASSIGN MODE */}
-              {modalMode === 'assign' && selectedVehicle && (
-                <form onSubmit={handleAssignSubmit} className="space-y-6">
-                   <div className="flex items-center space-x-3 p-3 bg-blue-50 text-blue-700 rounded-lg text-sm">
-                      <Car className="w-5 h-5" />
-                      <span>Assigning owner for vehicle <strong>{selectedVehicle.plate_number}</strong></span>
-                   </div>
+              <div>
+                <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Owner Information</h4>
+                <div className="grid grid-cols-2 gap-4 mb-4">
+                  <Input label="Owner Name" value={formData.owner_name} onChange={e => setFormData({ ...formData, owner_name: e.target.value })} required />
+                  <Input label="Title" value={formData.owner_title} onChange={e => setFormData({ ...formData, owner_title: e.target.value })} placeholder="e.g. Pastor, Bishop" />
+                </div>
+                <div className="grid grid-cols-2 gap-4 mb-4">
+                  <Input label="Phone" value={formData.owner_phone} onChange={e => setFormData({ ...formData, owner_phone: e.target.value })} />
+                  <Input label="Email" type="email" value={formData.owner_email} onChange={e => setFormData({ ...formData, owner_email: e.target.value })} />
+                </div>
+                <Input label="Affiliation" value={formData.owner_affiliation} onChange={e => setFormData({ ...formData, owner_affiliation: e.target.value })} placeholder="Department or Ministry" />
+              </div>
 
-                   <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Select User</label>
-                      <div className="relative">
-                         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                         <select
-                           value={selectedOwnerId}
-                           onChange={e => setSelectedOwnerId(e.target.value)}
-                           className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none"
-                           required
-                         >
-                           <option value="">Select a user...</option>
-                           {/* CRITICAL FIX: Ensure users is an array before mapping */}
-                           {Array.isArray(users) && users.map(user => (
-                             <option key={user.id} value={user.id}>
-                               {user.name} ({user.tag}) - {user.identity}
-                             </option>
-                           ))}
-                         </select>
-                      </div>
-                      <p className="text-xs text-gray-500 mt-2">Only registered VIP or Regular users can be assigned.</p>
-                   </div>
+              <div>
+                <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Driver (Optional)</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <Input label="Driver Name" value={formData.driver_name} onChange={e => setFormData({ ...formData, driver_name: e.target.value })} />
+                  <Input label="Driver Phone" value={formData.driver_phone} onChange={e => setFormData({ ...formData, driver_phone: e.target.value })} />
+                </div>
+              </div>
 
-                   <div className="flex justify-end pt-4 space-x-3">
-                      <Button type="button" variant="outline" onClick={() => setModalMode('detail')}>
-                         Back
-                      </Button>
-                      <Button type="submit" disabled={isSubmitting || !selectedOwnerId} className="bg-blue-600 hover:bg-blue-700 text-white">
-                         {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                         Confirm Assignment
-                      </Button>
-                   </div>
-                </form>
-              )}
-            </div>
+              <div>
+                <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Access Level</h4>
+                <div className="grid grid-cols-3 gap-3 mb-4">
+                  {VIP_LEVELS.map(level => (
+                    <button
+                      key={level.value}
+                      type="button"
+                      onClick={() => setFormData({ ...formData, vip_level: level.value })}
+                      className={`py-2 px-3 text-sm font-semibold rounded-md border transition-colors ${
+                        formData.vip_level === level.value ? 'bg-gray-900 border-gray-900 text-white' : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                      }`}
+                    >
+                      {level.label}
+                    </button>
+                  ))}
+                </div>
+                <Input label="Reserved Parking Slot" value={formData.parking_slot} onChange={e => setFormData({ ...formData, parking_slot: e.target.value })} placeholder="e.g. VIP-A1" />
+              </div>
+
+              <Input label="Notes" value={formData.notes} onChange={e => setFormData({ ...formData, notes: e.target.value })} />
+
+              <div className="flex justify-end pt-2 space-x-3">
+                <Button type="button" variant="outline" onClick={closeModal} className="border-gray-300 text-gray-700">Cancel</Button>
+                <Button type="submit" disabled={isSubmitting} className="bg-gray-900 text-white">
+                  {isSubmitting ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+                  {modalType === 'create' ? 'Register Vehicle' : 'Save Changes'}
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       )}

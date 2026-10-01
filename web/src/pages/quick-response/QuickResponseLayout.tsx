@@ -7,6 +7,7 @@ import AssignedIncidents from './AssignedIncidents';
 import IncidentDetail from './IncidentDetail';
 import ClosedToday from './ClosedToday';
 import IncidentsMap from './IncidentsMap';
+import VehicleEntry from './VehicleEntry';
 import QRFBlacklist from './QRFBlacklist';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
@@ -63,6 +64,8 @@ const QuickResponseLayout: React.FC = () => {
         return <ClosedToday onOpenIncident={openIncident} />;
       case 'map':
         return <IncidentsMap onOpenIncident={openIncident} />;
+      case 'vehicle-entry':
+        return <VehicleEntry />;
       case 'blacklist':
         return <QRFBlacklist />;
       case 'chat':

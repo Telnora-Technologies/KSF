@@ -9,6 +9,8 @@ import BadgeManagement from './BadgeManagement';
 import LostAndFound from './LostAndFound';
 import AnalyticsAccess from './AnalyticsAccess';
 import VipPassManagement from './VipPassManagement';
+import VipLookup from './VipLookup';
+import IncidentTagging from './IncidentTagging';
 import ParkingManagement from './ParkingManagement';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
@@ -52,6 +54,10 @@ const AccessControlLayout: React.FC = () => {
         return <AnalyticsAccess />;
       case 'vip-management':
         return <VipPassManagement />;
+      case 'vip-lookup':
+        return <VipLookup />;
+      case 'incident-tagging':
+        return <IncidentTagging />;
       case 'chat':
         return <TeamChat />;
       case 'notifications':

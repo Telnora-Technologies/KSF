@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Search, Edit, Trash2, Users, MapPin, Clock } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, Users, MapPin, Clock, ChevronRight } from 'lucide-react';
 import { transportApi } from '../../services/api';
 import { TransportRoute, TransportProgram } from '../../types';
+import RouteDetail from './RouteDetail';
 
 const RoutesManagement: React.FC = () => {
   const [routes, setRoutes] = useState<TransportRoute[]>([]);
@@ -11,6 +12,7 @@ const RoutesManagement: React.FC = () => {
   const [programFilter, setProgramFilter] = useState<string>('');
   const [showModal, setShowModal] = useState(false);
   const [editingRoute, setEditingRoute] = useState<TransportRoute | null>(null);
+  const [selectedRouteId, setSelectedRouteId] = useState<number | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     program_id: 0,
@@ -136,6 +138,10 @@ const RoutesManagement: React.FC = () => {
     );
   }
 
+  if (selectedRouteId !== null) {
+    return <RouteDetail routeId={selectedRouteId} onBack={() => { setSelectedRouteId(null); fetchRoutes(); }} />;
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -193,7 +199,11 @@ const RoutesManagement: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filteredRoutes.map((route) => (
-                <tr key={route.id} className="hover:bg-gray-50">
+                <tr
+                  key={route.id}
+                  className="hover:bg-gray-50 cursor-pointer"
+                  onClick={() => setSelectedRouteId(route.id)}
+                >
                   <td className="px-6 py-4">
                     <div className="font-medium text-gray-800">{route.name}</div>
                     <div className="text-sm text-gray-500">
@@ -226,16 +236,23 @@ const RoutesManagement: React.FC = () => {
                   <td className="px-6 py-4">
                     <div className="flex items-center space-x-2">
                       <button
-                        onClick={() => openEditModal(route)}
+                        onClick={(e) => { e.stopPropagation(); openEditModal(route); }}
                         className="p-2 text-gray-400 hover:text-primary-500 hover:bg-gray-50 rounded-lg"
                       >
                         <Edit className="w-4 h-4" />
                       </button>
                       <button
-                        onClick={() => handleDelete(route.id)}
+                        onClick={(e) => { e.stopPropagation(); handleDelete(route.id); }}
                         className="p-2 text-gray-400 hover:text-red-500 hover:bg-gray-50 rounded-lg"
                       >
                         <Trash2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setSelectedRouteId(route.id); }}
+                        className="p-2 text-gray-400 hover:text-primary-500 hover:bg-gray-50 rounded-lg"
+                        title="Manage route"
+                      >
+                        <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
                   </td>

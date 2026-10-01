@@ -1,23 +1,27 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Calendar, 
-  Route, 
-  Truck, 
-  Users, 
+import {
+  Calendar,
+  Route,
+  Truck,
+  Users,
   AlertTriangle,
   Clock,
   CheckCircle,
   ArrowUpRight,
   ArrowDownRight,
-  RefreshCw
+  RefreshCw,
+  Car,
 } from 'lucide-react';
 import { transportApi } from '../../services/api';
-import { TransportDashboardOverview, TransportProgram, TransportAlert } from '../../types';
+import { TransportDashboardOverview, TransportProgram, TransportAlert, VehicleRequest, TransportFleetVehicle } from '../../types';
 
 const TransportDashboard: React.FC = () => {
   const [stats, setStats] = useState<TransportDashboardOverview | null>(null);
   const [programs, setPrograms] = useState<TransportProgram[]>([]);
   const [alerts, setAlerts] = useState<TransportAlert[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<VehicleRequest[]>([]);
+  const [activeVehicles, setActiveVehicles] = useState<TransportFleetVehicle[]>([]);
+  const [fulfillingId, setFulfillingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<string>('');
 
@@ -27,13 +31,23 @@ const TransportDashboard: React.FC = () => {
 
   const fetchDashboard = async () => {
     try {
-      const [statsRes, programsRes] = await Promise.all([
+      const [statsRes, programsRes, pendingRes, vehiclesRes] = await Promise.all([
         transportApi.getTransportDashboardOverview(),
         transportApi.getAllTransportPrograms(),
+        transportApi.getPendingVehicleRequests(),
+        transportApi.getAllTransportVehicles(),
       ]);
 
       if (statsRes.success) {
         setStats(statsRes.data);
+      }
+
+      if (pendingRes.success) {
+        setPendingRequests(pendingRes.data || []);
+      }
+
+      if (vehiclesRes.success) {
+        setActiveVehicles((vehiclesRes.data || []).filter((v) => v.is_active));
       }
 
       if (programsRes.success && programsRes.data) {
@@ -55,6 +69,25 @@ const TransportDashboard: React.FC = () => {
     } finally {
       setLoading(false);
       setLastUpdated(new Date().toLocaleTimeString());
+    }
+  };
+
+  const handleFulfillRequest = async (request: VehicleRequest) => {
+    const stillNeeded = request.requested_count - request.fulfilled_count;
+    const vehicleIds = activeVehicles.slice(0, stillNeeded).map((v) => v.id);
+    if (vehicleIds.length < stillNeeded) {
+      alert(`This request needs ${stillNeeded} vehicle(s), but only ${vehicleIds.length} are currently active in the fleet.`);
+      return;
+    }
+    setFulfillingId(request.id);
+    try {
+      await transportApi.fulfillVehicleRequest(request.id, vehicleIds);
+      fetchDashboard();
+    } catch (error) {
+      console.error('Failed to fulfill vehicle request:', error);
+      alert('Failed to fulfill this request. Please try again.');
+    } finally {
+      setFulfillingId(null);
     }
   };
 
@@ -203,6 +236,39 @@ const TransportDashboard: React.FC = () => {
             </div>
           );
         })}
+      </div>
+
+      {/* Pending Vehicle Requests */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <h3 className="text-lg font-semibold text-gray-800 mb-4">Pending Vehicle Requests ({pendingRequests.length})</h3>
+        {pendingRequests.length === 0 ? (
+          <p className="text-gray-500 text-center py-8">No pending vehicle requests</p>
+        ) : (
+          <div className="space-y-3">
+            {pendingRequests.map((request) => (
+              <div key={request.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div className="flex items-start space-x-3">
+                  <Car className="w-5 h-5 text-primary-500 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-medium text-gray-700">
+                      {request.route?.name || `Route #${request.route_id}`} needs {request.requested_count - request.fulfilled_count} vehicle(s)
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {request.notes || `Requested by ${request.coordinator ? `${request.coordinator.firstname} ${request.coordinator.lastname}` : 'coordinator'}`}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => handleFulfillRequest(request)}
+                  disabled={fulfillingId === request.id}
+                  className="px-3 py-1 bg-primary-500 text-white rounded-lg text-sm hover:bg-primary-600 disabled:opacity-60"
+                >
+                  {fulfillingId === request.id ? 'Fulfilling...' : 'Fulfill'}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Quick Actions & Status */}
