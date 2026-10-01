@@ -507,6 +507,48 @@ func AuthMiddlewareAdminOrTrafficUnitOrAccessControl(next http.Handler) http.Han
 	})
 }
 
+// AuthMiddlewareAdminOrTrafficUnitOrAccessControlOrQRF is
+// AuthMiddlewareAdminOrTrafficUnitOrAccessControl plus Quick Response —
+// QRF's own LiveVehicleEntryScreen records/updates parking entries too (a
+// vehicle QRF stops at a checkpoint still needs a parking record), and the
+// original three-role gate above left QRF's writes 403ing with no way
+// through.
+func AuthMiddlewareAdminOrTrafficUnitOrAccessControlOrQRF(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _, err := fetchUserFromToken(r)
+		if err != nil {
+			log.Println("error fetching user from token:", err)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
+			return
+		}
+		err = user.GetRoles()
+		if err != nil {
+			log.Println("error getting user roles", err)
+			SendSuccessResponse(w, false, nil, "Invalid user", 405)
+			return
+		}
+		if len(user.Roles) == 0 {
+			log.Println("user does not have required role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+		isAuthorized := false
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_TRAFFIC_UNIT || role.Role.Name == userModel.ROLE_ACCESS_CONTROL || role.Role.Name == userModel.ROLE_QUICK_RESPONSE) {
+				isAuthorized = true
+				break
+			}
+		}
+		if !isAuthorized {
+			log.Println("user does not have admin, traffic_unit, access_control, or quick_response role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, withLoggedInUser(r, user))
+	})
+}
+
 // AuthMiddlewareAdminOrTrafficUnit gates traffic_control's vehicle/parking
 // mutation routes — that package previously used plain AuthMiddleware
 // (any authenticated user, any role) for everything, letting any user clear

@@ -27,11 +27,13 @@ func Router(router *mux.Router) {
 	readRouter.HandleFunc("/{id}", handler.GetParkingById).Methods("GET")
 
 	// Write routes: recording a parking entry or changing its status is
-	// restricted to Admin, Traffic Unit, or Access Control — this router
-	// previously used plain AuthMiddleware for everything, letting any
-	// authenticated user of any role create/mutate parking records.
+	// restricted to Admin, Traffic Unit, Access Control, or Quick Response —
+	// this router previously used plain AuthMiddleware for everything,
+	// letting any authenticated user of any role create/mutate parking
+	// records. QRF is included because its own LiveVehicleEntryScreen
+	// records/updates parking entries too.
 	writeRouter := router.PathPrefix("/api/v1/parking").Subrouter()
-	writeRouter.Use(req.AuthMiddlewareAdminOrTrafficUnitOrAccessControl)
+	writeRouter.Use(req.AuthMiddlewareAdminOrTrafficUnitOrAccessControlOrQRF)
 	writeRouter.HandleFunc("/traffic", handler.RecordTrafficParking).Methods("POST")
 	writeRouter.HandleFunc("/access", handler.RecordAccessParking).Methods("POST")
 	writeRouter.HandleFunc("/{id}/status", handler.UpdateParkingStatus).Methods("PATCH")
