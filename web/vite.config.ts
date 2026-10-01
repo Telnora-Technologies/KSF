@@ -1,9 +1,47 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['apple-touch-icon.png', 'logoksf.png'],
+      manifest: {
+        name: 'KSF Command Center',
+        short_name: 'KSF',
+        description: 'Koinonia Security Force operations dashboard',
+        start_url: '/role-selector',
+        scope: '/',
+        display: 'standalone',
+        background_color: '#111827',
+        theme_color: '#111827',
+        orientation: 'portrait-primary',
+        icons: [
+          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        // Don't cache /api/* responses in the app-shell precache - this is a
+        // live operations dashboard (incidents, broadcasts, locations); a
+        // stale cached API response would be actively dangerous, not just
+        // inconvenient. Only the built JS/CSS/HTML app shell is precached,
+        // so the app still *opens* offline, but every real request still
+        // goes to the network.
+        navigateFallbackDenylist: [/^\/api\//],
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/api\.koinoniaspecialforces\.site\/api\/v1\/.*/,
+            handler: 'NetworkOnly',
+          },
+        ],
+      },
+    }),
+  ],
   server: {
     host: true,
     port: 5173,
