@@ -80,6 +80,7 @@ const TransportSidebar: React.FC<TransportSidebarProps> = ({
         className={`
           fixed lg:static inset-y-0 left-0 z-50
           w-64 bg-gray-800 border-r border-gray-700
+          pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]
           transform transition-transform duration-300 ease-in-out
           ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
         `}
