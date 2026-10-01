@@ -177,11 +177,25 @@ export interface ApiZone {
   };
 }
 
+// Matches the real backend struct (pkg/Broadcast/model/Broadcast.go) - units
+// were fully retired there ("no units, roles only"); unit_id/unit_heads_only
+// are gone from the Go model entirely, so sending them here was a silent
+// dead end (Go dropped the unrecognized fields, the broadcast saved with an
+// empty target, and resolveAllRecipientUserIds matched nobody) even though
+// the request reported success (C-targets).
 export interface ApiBroadcastTarget {
   id?: number;
-  unit_id?: number;
   user_id?: number;
-  unit_heads_only?: boolean;
+  team_leads_only?: boolean;
+  role_name?: string;
+  operation_id?: number;
+}
+
+export interface ApiBroadcastReceipt {
+  user_id: number;
+  name: string;
+  is_read: boolean;
+  created_at: string;
 }
 
 export interface ApiBroadcast {
@@ -1459,6 +1473,16 @@ class ApiClient {
     return this.request(endpoint);
   }
 
+  // Mirrors the phone app's recall/receipts actions on a sent broadcast -
+  // neither existed on web before (C-recall, C-receipts).
+  async recallBroadcast(broadcastId: number): Promise<{ success: boolean; message: string }> {
+    return this.request(`/broadcast/${broadcastId}`, { method: 'DELETE' });
+  }
+
+  async getBroadcastReceipts(broadcastId: number): Promise<{ success: boolean; data: ApiBroadcastReceipt[] }> {
+    return this.request(`/broadcast/${broadcastId}/receipts`);
+  }
+
   // --- Workforce and Departments ---
   async createWorkforce(workforceData: {
     age: string;
@@ -2153,6 +2177,8 @@ export const broadcastApi = {
   createBroadcast: (broadcastData: Parameters<ApiClient['createBroadcast']>[0], unitId?: number) =>
     apiClient.createBroadcast(broadcastData, unitId),
   getUsersBroadcasts: (unitId?: number) => apiClient.getUsersBroadcasts(unitId),
+  recallBroadcast: (broadcastId: number) => apiClient.recallBroadcast(broadcastId),
+  getBroadcastReceipts: (broadcastId: number) => apiClient.getBroadcastReceipts(broadcastId),
 };
 
 export const workforceApi = {

@@ -19,13 +19,14 @@ import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import {
   broadcastApi,
-  unitsApi,
   adminApi,
   ApiBroadcast,
-  ApiUnit,
   ApiUser,
+  ApiOperation,
   ApiBroadcastTarget,
+  ApiBroadcastReceipt,
 } from '../../services/api';
+import { roleDetails } from '../../constants/roleDetails';
 
 // Helper to format date
 const formatDate = (dateString: string) => {
@@ -58,12 +59,23 @@ const CommunicationCenter: React.FC = () => {
     message: '', // Will hold text or base64 data URL
   });
 
-  // Targeting state
-  const [targetMode, setTargetMode] = useState<'everyone' | 'units' | 'unit_heads' | 'users'>('everyone');
-  const [units, setUnits] = useState<ApiUnit[]>([]);
+  // Targeting state - mirrors the phone app's real recipient modes
+  // (everyone/team-leads/role/operation/people); "units" and "unit heads
+  // only" were removed (C-targets) since the backend has no such concept any
+  // more and silently dropped them, sending the broadcast to nobody while
+  // reporting success.
+  const [targetMode, setTargetMode] = useState<'everyone' | 'team_leads' | 'role' | 'operation' | 'users'>('everyone');
   const [allUsers, setAllUsers] = useState<ApiUser[]>([]);
-  const [selectedUnitIds, setSelectedUnitIds] = useState<number[]>([]);
+  const [operations, setOperations] = useState<ApiOperation[]>([]);
+  const [selectedRole, setSelectedRole] = useState<string>('');
+  const [selectedOperationId, setSelectedOperationId] = useState<string>('');
   const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
+
+  // Recall / receipts
+  const [receiptsFor, setReceiptsFor] = useState<ApiBroadcast | null>(null);
+  const [receipts, setReceipts] = useState<ApiBroadcastReceipt[]>([]);
+  const [loadingReceipts, setLoadingReceipts] = useState(false);
+  const [recallingId, setRecallingId] = useState<number | null>(null);
 
   const sidebarItems = [
     { title: 'Recent Broadcasts', icon: Rss },
@@ -94,16 +106,16 @@ const CommunicationCenter: React.FC = () => {
     fetchBroadcasts();
   }, [activePage]);
 
-  // Load units/users once, for the targeting picker on the Send Broadcast page
+  // Load users/operations once, for the targeting picker on the Send Broadcast page
   useEffect(() => {
     const fetchTargetingData = async () => {
-      if (activePage === 'Send Broadcast' && units.length === 0) {
+      if (activePage === 'Send Broadcast' && allUsers.length === 0) {
         try {
-          const [unitsRes, usersRes] = await Promise.all([
-            unitsApi.getAllUnits(),
+          const [opsRes, usersRes] = await Promise.all([
+            adminApi.getAllOperations(),
             adminApi.getAllUsers(),
           ]);
-          if (unitsRes.success && Array.isArray(unitsRes.data)) setUnits(unitsRes.data);
+          if (opsRes.success && Array.isArray(opsRes.data)) setOperations(opsRes.data);
           if (usersRes.success && Array.isArray(usersRes.data)) setAllUsers(usersRes.data);
         } catch (err) {
           console.error('Failed to load targeting data:', err);
@@ -111,11 +123,7 @@ const CommunicationCenter: React.FC = () => {
       }
     };
     fetchTargetingData();
-  }, [activePage, units.length]);
-
-  const toggleUnitSelection = (unitId: number) => {
-    setSelectedUnitIds(prev => prev.includes(unitId) ? prev.filter(id => id !== unitId) : [...prev, unitId]);
-  };
+  }, [activePage, allUsers.length]);
 
   const toggleUserSelection = (userId: number) => {
     setSelectedUserIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
@@ -154,8 +162,12 @@ const CommunicationCenter: React.FC = () => {
         setError("Title and Message (or file) are required.");
         return;
     }
-    if (targetMode === 'units' && selectedUnitIds.length === 0) {
-        setError("Select at least one unit to target.");
+    if (targetMode === 'role' && !selectedRole) {
+        setError("Choose a role to target.");
+        return;
+    }
+    if (targetMode === 'operation' && !selectedOperationId) {
+        setError("Choose an operation to target.");
         return;
     }
     if (targetMode === 'users' && selectedUserIds.length === 0) {
@@ -163,11 +175,15 @@ const CommunicationCenter: React.FC = () => {
         return;
     }
 
+    // Real backend target shape (pkg/Broadcast/model) - role_name/
+    // operation_id/team_leads_only, no units concept at all (C-targets).
     let targets: ApiBroadcastTarget[] | undefined;
-    if (targetMode === 'units') {
-        targets = selectedUnitIds.map(unit_id => ({ unit_id }));
-    } else if (targetMode === 'unit_heads') {
-        targets = [{ unit_heads_only: true }];
+    if (targetMode === 'team_leads') {
+        targets = [{ team_leads_only: true }];
+    } else if (targetMode === 'role') {
+        targets = [{ role_name: selectedRole }];
+    } else if (targetMode === 'operation') {
+        targets = [{ operation_id: Number(selectedOperationId) }];
     } else if (targetMode === 'users') {
         targets = selectedUserIds.map(user_id => ({ user_id }));
     }
@@ -186,7 +202,8 @@ const CommunicationCenter: React.FC = () => {
         if (response.success) {
             setNewBroadcast({ title: '', type: 'text', message: '' }); // Reset form
             setTargetMode('everyone');
-            setSelectedUnitIds([]);
+            setSelectedRole('');
+            setSelectedOperationId('');
             setSelectedUserIds([]);
             setActivePage('Recent Broadcasts'); // Switch to recent broadcasts
         } else {
@@ -199,6 +216,33 @@ const CommunicationCenter: React.FC = () => {
     }
   };
   
+  const handleRecall = async (broadcast: ApiBroadcast) => {
+    if (!window.confirm(`Recall "${broadcast.title}"? This pulls it back for anyone who hasn't read it yet.`)) return;
+    setRecallingId(broadcast.id);
+    try {
+      const res = await broadcastApi.recallBroadcast(broadcast.id);
+      if (!res.success) throw new Error((res as any).message || 'Failed to recall broadcast.');
+      setBroadcasts(prev => prev.filter(b => b.id !== broadcast.id));
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setRecallingId(null);
+    }
+  };
+
+  const handleViewReceipts = async (broadcast: ApiBroadcast) => {
+    setReceiptsFor(broadcast);
+    setLoadingReceipts(true);
+    try {
+      const res = await broadcastApi.getBroadcastReceipts(broadcast.id);
+      if (res.success) setReceipts(res.data);
+    } catch {
+      setReceipts([]);
+    } finally {
+      setLoadingReceipts(false);
+    }
+  };
+
   // Helper to render broadcast content
   const renderBroadcastContent = (broadcast: ApiBroadcast) => {
     const { type, message } = broadcast;
@@ -257,14 +301,49 @@ const CommunicationCenter: React.FC = () => {
                                 <div className="mt-4">
                                     {renderBroadcastContent(broadcast)}
                                 </div>
+                                <div className="mt-4 pt-4 border-t border-gray-100 flex items-center gap-2">
+                                    <Button size="sm" variant="outline" className="text-gray-700 border-gray-300" onClick={() => handleViewReceipts(broadcast)}>
+                                        Who's Read It?
+                                    </Button>
+                                    <Button size="sm" variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" disabled={recallingId === broadcast.id} onClick={() => handleRecall(broadcast)}>
+                                        {recallingId === broadcast.id ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : null} Recall
+                                    </Button>
+                                </div>
                             </div>
                         ))
                     )}
                 </div>
             )}
+
+            {receiptsFor && (
+              <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setReceiptsFor(null)}>
+                <div className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                  <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+                    <h3 className="text-lg font-bold text-gray-900">Who's Read "{receiptsFor.title}"</h3>
+                    <button onClick={() => setReceiptsFor(null)} className="p-1 hover:bg-gray-100 rounded-full"><X className="w-5 h-5 text-gray-400" /></button>
+                  </div>
+                  <div className="p-4">
+                    {loadingReceipts ? (
+                      <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-gray-500" /></div>
+                    ) : receipts.length === 0 ? (
+                      <p className="text-sm text-gray-500 text-center py-8">No recipients found.</p>
+                    ) : (
+                      <div className="divide-y divide-gray-100">
+                        {receipts.map(r => (
+                          <div key={r.user_id} className="flex items-center justify-between py-2 text-sm">
+                            <span className="text-gray-900">{r.name}</span>
+                            <span className={r.is_read ? 'text-emerald-600 font-medium' : 'text-gray-400'}>{r.is_read ? 'Read' : 'Unread'}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </>
         );
-      
+
       case 'Send Broadcast':
         return (
           <>
@@ -292,8 +371,9 @@ const CommunicationCenter: React.FC = () => {
                   <div className="flex flex-wrap gap-2 mb-3">
                     {([
                       { key: 'everyone', label: 'Everyone' },
-                      { key: 'units', label: 'Selected Units' },
-                      { key: 'unit_heads', label: 'Unit Heads Only' },
+                      { key: 'team_leads', label: 'Team Leads Only' },
+                      { key: 'role', label: 'A Role' },
+                      { key: 'operation', label: 'An Operation' },
                       { key: 'users', label: 'Specific Users' },
                     ] as const).map(opt => (
                       <button
@@ -311,20 +391,30 @@ const CommunicationCenter: React.FC = () => {
                     ))}
                   </div>
 
-                  {targetMode === 'units' && (
-                    <div className="border border-gray-200 rounded-md max-h-40 overflow-y-auto p-3 space-y-2">
-                      {units.length > 0 ? units.map(unit => (
-                        <label key={unit.id} className="flex items-center">
-                          <input
-                            type="checkbox"
-                            checked={selectedUnitIds.includes(unit.id)}
-                            onChange={() => toggleUnitSelection(unit.id)}
-                            className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                          />
-                          <span className="ml-2 text-sm text-gray-700">{unit.name}</span>
-                        </label>
-                      )) : <p className="text-sm text-gray-500">No units available.</p>}
-                    </div>
+                  {targetMode === 'role' && (
+                    <select
+                      value={selectedRole}
+                      onChange={(e) => setSelectedRole(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm bg-white"
+                    >
+                      <option value="" disabled>Select a role</option>
+                      {Object.entries(roleDetails).map(([role, details]) => (
+                        <option key={role} value={role}>{details.title}</option>
+                      ))}
+                    </select>
+                  )}
+
+                  {targetMode === 'operation' && (
+                    <select
+                      value={selectedOperationId}
+                      onChange={(e) => setSelectedOperationId(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm bg-white"
+                    >
+                      <option value="" disabled>Select an operation</option>
+                      {operations.map(op => (
+                        <option key={op.id} value={op.id}>{op.name}</option>
+                      ))}
+                    </select>
                   )}
 
                   {targetMode === 'users' && (
