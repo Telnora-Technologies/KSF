@@ -44,11 +44,17 @@ const VehicleTracking: React.FC = () => {
 
   const activeIncidentsCount = incidents.filter(inc => (inc.status || '').toLowerCase() === 'open').length;
 
-  // Blacklist entries are keyed to a person/vehicle/company "other_user";
-  // cross-check by name since that's the common free-text field the
-  // blacklist and vehicle registry both carry.
+  // entry.name is the real, always-populated field on every blacklist
+  // entry (pkg/blacklist requires it); other_user is only present when the
+  // entry is linked to an existing outsider record, so it's an extra name
+  // to also match, never the primary source - an entry entered without a
+  // linked record was previously never matching here at all.
   const blacklistedNames = useMemo(
-    () => new Set(blacklist.map(b => (b.other_user?.name || '').toLowerCase()).filter(Boolean)),
+    () => new Set(
+      blacklist.flatMap(b => [b.name, b.other_user?.name])
+        .filter((n): n is string => !!n)
+        .map(n => n.toLowerCase())
+    ),
     [blacklist]
   );
 

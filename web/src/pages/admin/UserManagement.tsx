@@ -598,26 +598,35 @@ const UserManagement: React.FC = () => {
     return { text: 'Active', color: 'text-green-700 bg-green-100', icon: <UserCheck className="w-3 h-3 mr-1" /> };
   };
 
-  // Helper to get details from a blacklist entry
+  // Helper to get details from a blacklist entry. entry.name/blacklist_type/
+  // identification are the real, always-populated fields on every entry
+  // (pkg/blacklist CreateBlacklistRequest requires name - see
+  // ApiBlacklistEntry in services/api.ts); entry.user/other_user are
+  // optional linked records, only present when the entry was tied to an
+  // existing workforce member or outsider record, so they're used only to
+  // enrich the tag/identity shown, never as the name source (an entry with
+  // no linked record was previously showing as "Unknown User" here).
   const getBlacklistedUserDetails = (entry: ApiBlacklistEntry) => {
     if (entry.user) {
-      // It's a workforce user
       return {
-        name: `${entry.user.firstname} ${entry.user.lastname}`,
+        name: entry.name || `${entry.user.firstname} ${entry.user.lastname}`,
         tag: "Workforce",
         identity: entry.user.roles?.[0]?.role?.name || "User",
       };
     }
     if (entry.other_user) {
-      // It's a special/other user
       return {
-        name: entry.other_user.name,
+        name: entry.name || entry.other_user.name,
         tag: entry.other_user.tag,
-        identity: entry.other_user.identity,
+        identity: entry.identification || entry.other_user.identity,
       };
     }
-    // Fallback
-    return { name: "Unknown User", tag: "Unknown", identity: "N/A" };
+    const type = entry.blacklist_type || 'person';
+    return {
+      name: entry.name || "Unknown User",
+      tag: type.charAt(0).toUpperCase() + type.slice(1),
+      identity: entry.identification || "N/A",
+    };
   };
 
 
