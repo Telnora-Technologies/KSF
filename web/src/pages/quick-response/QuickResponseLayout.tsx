@@ -5,7 +5,6 @@ import QuickResponseSidebar from '../../components/layout/QuickResponseSidebar';
 import QRFDashboard from './QRFDashboard';
 import AssignedIncidents from './AssignedIncidents';
 import IncidentDetail from './IncidentDetail';
-import ClosedToday from './ClosedToday';
 import IncidentsMap from './IncidentsMap';
 import VehicleEntry from './VehicleEntry';
 import QRFBlacklist from './QRFBlacklist';
@@ -59,8 +58,6 @@ const QuickResponseLayout: React.FC = () => {
         ) : (
           <AssignedIncidents onOpenIncident={openIncident} />
         );
-      case 'closed-today':
-        return <ClosedToday onOpenIncident={openIncident} />;
       case 'map':
         return <IncidentsMap onOpenIncident={openIncident} />;
       case 'vehicle-entry':

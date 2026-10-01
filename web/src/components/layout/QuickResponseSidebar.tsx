@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Home,
   AlertTriangle,
-  CheckCircle,
   Map as MapIcon,
   UserX,
   Settings,
@@ -32,7 +31,6 @@ const QuickResponseSidebar: React.FC<QuickResponseSidebarProps> = ({
   const menuItems = [
     { id: 'dashboard', title: 'Dashboard', icon: Home },
     { id: 'assigned-incidents', title: 'Assigned Incidents', icon: AlertTriangle },
-    { id: 'closed-today', title: 'Closed Today', icon: CheckCircle },
     { id: 'map', title: 'Tactical Map', icon: MapIcon },
     { id: 'vehicle-entry', title: 'Vehicle Entry', icon: Car },
     { id: 'blacklist', title: 'Blacklist', icon: UserX },
