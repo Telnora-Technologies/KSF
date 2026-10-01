@@ -1112,6 +1112,17 @@ class ApiClient {
     return this.request(`/admin/audit-logs/${userId}`);
   }
 
+  // Mirrors frontend's useGetAllAuditLogsQuery - the system-wide, paginated
+  // "All Activity" feed (every admin action, not just one person's). Web
+  // could previously only ever look up one user at a time (U-audit).
+  async getAllAuditLogs(params: { page?: number; limit?: number } = {}): Promise<{ success: boolean; data: { audits: ApiAuditLog[]; total: number; failed_total: number } }> {
+    const q = new URLSearchParams();
+    if (params.page) q.set('page', String(params.page));
+    if (params.limit) q.set('limit', String(params.limit));
+    const qs = q.toString();
+    return this.request(`/admin/audit-logs${qs ? `?${qs}` : ''}`);
+  }
+
   // --- Admin - Bulk user import ---
   // Same real endpoint the phone app's BulkOperationsScreen uses
   // (frontend/src/state/features/apiSlice.ts's uploadUsersCsv/
@@ -1999,6 +2010,7 @@ export const adminApi = {
     apiClient.getAllSpecialUsers(params),
   uploadCsvForUsers: (file: File) => apiClient.uploadCsvForUsers(file),
   getAuditLogs: (userId: number) => apiClient.getAuditLogs(userId),
+  getAllAuditLogs: (params?: Parameters<ApiClient['getAllAuditLogs']>[0]) => apiClient.getAllAuditLogs(params),
   uploadUsersCsv: (file: File) => apiClient.uploadUsersCsv(file),
   getBulkImportJob: (jobId: number) => apiClient.getBulkImportJob(jobId),
   createTrainingMaterial: (materialData: Parameters<ApiClient['createTrainingMaterial']>[0]) => 

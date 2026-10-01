@@ -129,7 +129,14 @@ const UserManagement: React.FC = () => {
   
   // State for Audit Logs
   const [auditLogs, setAuditLogs] = useState<ApiAuditLog[]>([]);
+  // '' (empty) = All Activity (system-wide feed), matching the phone app's
+  // "null selectedUserId means All Activity" convention - previously web
+  // could only ever look up one user's history (U-audit).
   const [selectedUserForLogs, setSelectedUserForLogs] = useState<string>('');
+  const AUDIT_PAGE_SIZE = 25;
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditFailedTotal, setAuditFailedTotal] = useState(0);
   
   // State for Blocked Users
   const [blockedUsers, setBlockedUsers] = useState<ApiBlacklistEntry[]>([]);
@@ -243,8 +250,10 @@ const UserManagement: React.FC = () => {
         if (activePage === 'Blocked Users') {
             fetchBlockedUsers();
         }
-        // Reset audit logs when leaving the page
-        if (activePage !== 'Audit Logs') {
+        // Defaults to the All Activity feed, same as the phone app.
+        if (activePage === 'Audit Logs') {
+            fetchAllAuditLogs(1);
+        } else {
             setAuditLogs([]);
             setSelectedUserForLogs('');
         }
@@ -293,7 +302,7 @@ const UserManagement: React.FC = () => {
   // Fetch audit logs when user is selected
   const handleFetchAuditLogs = async (userId: string) => {
     if (!userId) {
-        setAuditLogs([]);
+        fetchAllAuditLogs(1);
         return;
     }
     setLoading(true);
@@ -302,6 +311,8 @@ const UserManagement: React.FC = () => {
         const response = await adminApi.getAuditLogs(Number(userId));
         if (response.success && Array.isArray(response.data)) {
             setAuditLogs(response.data);
+            setAuditTotal(response.data.length);
+            setAuditFailedTotal(0);
         } else {
             throw new Error((response as any).message || "Failed to fetch audit logs.");
         }
@@ -309,6 +320,23 @@ const UserManagement: React.FC = () => {
         setError(err.message);
     } finally {
         setLoading(false);
+    }
+  };
+
+  const fetchAllAuditLogs = async (page: number) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await adminApi.getAllAuditLogs({ page, limit: AUDIT_PAGE_SIZE });
+      if (!res.success) throw new Error((res as any).message || 'Failed to fetch audit logs.');
+      setAuditLogs(res.data.audits);
+      setAuditTotal(res.data.total);
+      setAuditFailedTotal(res.data.failed_total);
+      setAuditPage(page);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -982,7 +1010,7 @@ const UserManagement: React.FC = () => {
                         <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
                         <History className="w-5 h-5 text-gray-900" />
                         </div>
-                        <h1 className="text-2xl font-bold text-gray-900">User Audit Logs</h1>
+                        <h1 className="text-2xl font-bold text-gray-900">Audit Logs</h1>
                     </div>
                      <Button variant="outline" onClick={() => setActivePage('All Users')} className="text-gray-700 border-gray-300">
                         Back to User List
@@ -990,7 +1018,7 @@ const UserManagement: React.FC = () => {
                 </div>
                  <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
                     <div className="flex items-center space-x-4 mb-4">
-                         <label htmlFor="userSelect" className="block text-sm font-medium text-gray-700">Select User:</label>
+                         <label htmlFor="userSelect" className="block text-sm font-medium text-gray-700">Showing:</label>
                         <select
                             id="userSelect"
                             value={selectedUserForLogs}
@@ -1000,15 +1028,22 @@ const UserManagement: React.FC = () => {
                             }}
                             className="w-full md:w-1/2 px-3 py-2 text-gray-900 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                         >
-                            <option value="">-- Select a user --</option>
+                            <option value="">All Activity (everyone)</option>
                             {allUsers.map(user => (
                                 <option key={user.id} value={user.id}>{user.firstname} {user.lastname} ({user.user_name})</option>
                             ))}
                         </select>
                     </div>
-                    
+
+                    {!selectedUserForLogs && (
+                        <div className="flex items-center gap-6 mb-4 text-sm">
+                            <span className="text-gray-700">Total actions: <span className="font-semibold">{auditTotal}</span></span>
+                            {auditFailedTotal > 0 && <span className="text-red-700">Failures: <span className="font-semibold">{auditFailedTotal}</span></span>}
+                        </div>
+                    )}
+
                     {error && <div className="p-3 text-red-700 bg-red-100 border border-red-300 rounded-md mb-4">{error}</div>}
-                    
+
                     <div className="border rounded-lg overflow-hidden">
                         <div className="grid grid-cols-3 gap-4 px-4 py-3 bg-gray-50 text-sm font-medium text-gray-700">
                             <div>Timestamp</div>
@@ -1018,7 +1053,7 @@ const UserManagement: React.FC = () => {
                         <div className="divide-y divide-gray-200 max-h-96 overflow-y-auto">
                             {loading && <div className="flex justify-center items-center h-24"><Loader2 className="h-6 w-6 animate-spin text-gray-500" /></div>}
                             {!loading && auditLogs.length === 0 && (
-                                <p className="text-center text-gray-500 py-8">{selectedUserForLogs ? 'No audit logs found for this user.' : 'Please select a user to view logs.'}</p>
+                                <p className="text-center text-gray-500 py-8">No audit logs found.</p>
                             )}
                             {!loading && auditLogs.map(log => (
                                 <div key={log.id} className="grid grid-cols-3 gap-4 px-4 py-3 text-sm">
@@ -1029,6 +1064,25 @@ const UserManagement: React.FC = () => {
                             ))}
                         </div>
                     </div>
+                    {!selectedUserForLogs && auditTotal > 0 && (
+                      <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-200">
+                        <button
+                          onClick={() => fetchAllAuditLogs(Math.max(1, auditPage - 1))}
+                          disabled={auditPage <= 1}
+                          className="px-3 py-1.5 text-sm rounded-md border border-gray-300 disabled:opacity-50"
+                        >
+                          Prev
+                        </button>
+                        <span className="text-sm text-gray-600">Page {auditPage} of {Math.max(1, Math.ceil(auditTotal / AUDIT_PAGE_SIZE))}</span>
+                        <button
+                          onClick={() => fetchAllAuditLogs(auditPage + 1)}
+                          disabled={auditPage >= Math.ceil(auditTotal / AUDIT_PAGE_SIZE)}
+                          className="px-3 py-1.5 text-sm rounded-md border border-gray-300 disabled:opacity-50"
+                        >
+                          Next
+                        </button>
+                      </div>
+                    )}
                  </div>
             </>
         );
