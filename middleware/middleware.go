@@ -15,8 +15,9 @@ import (
 // change with the CORS_ALLOWED_ORIGINS setting (comma separated, full origins
 // such as https://admin.example.org).
 var allowedWebOrigins = []string{
-	"https://koinoniaspecialforces.com",
-	"https://www.koinoniaspecialforces.com",
+	"https://koinoniaspecialforces.site",
+	"https://www.koinoniaspecialforces.site",
+	"https://koinoniaspecialforces.vercel.app",
 }
 
 // isProduction reports whether the server runs as the live service.
