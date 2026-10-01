@@ -196,7 +196,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-3">
           <button onClick={onBack} className="p-2 text-gray-500 hover:bg-gray-100 rounded-lg">
             <ArrowLeft className="w-5 h-5" />
@@ -209,7 +209,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
             </p>
           </div>
         </div>
-        <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(route.status)}`}>
+        <span className={`self-start px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(route.status)}`}>
           {route.status.replace('_', ' ')}
         </span>
       </div>

@@ -114,7 +114,7 @@ const AlertsManagement: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Alerts Management</h1>
           <p className="text-gray-600">Monitor and resolve transport alerts</p>
@@ -123,7 +123,7 @@ const AlertsManagement: React.FC = () => {
           <select
             value={selectedProgram || ''}
             onChange={(e) => setSelectedProgram(e.target.value ? parseInt(e.target.value) : null)}
-            className="px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+            className="w-full sm:w-auto px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
           >
             <option value="">All Programs</option>
             {programs.map((prog) => (

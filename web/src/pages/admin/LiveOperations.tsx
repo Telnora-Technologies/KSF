@@ -562,7 +562,7 @@ const LiveOperations: React.FC = () => {
   return (
     <div className="flex-1 overflow-y-auto bg-gray-50 p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-6">
         <div className="flex items-center space-x-3">
           <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
             <Eye className="w-5 h-5 text-gray-900" />
@@ -571,7 +571,7 @@ const LiveOperations: React.FC = () => {
             Live Operations Dashboard
           </h1>
         </div>
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
             <input
@@ -579,7 +579,7 @@ const LiveOperations: React.FC = () => {
               placeholder="Search operations..."
               value={operationSearchTerm}
               onChange={(e) => setOperationSearchTerm(e.target.value)}
-              className="pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 w-56"
+              className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:w-56"
             />
           </div>
           <Button

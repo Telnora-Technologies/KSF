@@ -42,7 +42,7 @@ const CameraMap: React.FC = () => {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Camera Grid</h1>
           <p className="text-sm text-gray-600 mt-1">Interactive surveillance layout - {cameras.length}/{cameras.length} nodes registered</p>
@@ -50,7 +50,7 @@ const CameraMap: React.FC = () => {
         <Button
           variant="outline"
           size="sm"
-          className="text-gray-700 border-gray-300"
+          className="text-gray-700 border-gray-300 self-start"
           onClick={() => setLastRefreshed(new Date())}
         >
           <RefreshCcw className="w-4 h-4 mr-2" />

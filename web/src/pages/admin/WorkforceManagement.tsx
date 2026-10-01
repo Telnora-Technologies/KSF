@@ -522,9 +522,9 @@ const WorkforceManagement: React.FC = () => {
 
       <div className="flex-1 p-6 bg-gray-50 overflow-y-auto">
         {breadcrumb()}
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <h1 className="text-2xl font-bold text-gray-900">{activeTab}</h1>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             {activeTab === 'Members' && (
               <Button variant="outline" className="text-gray-700 border-gray-300 hover:bg-gray-50" onClick={openCsvModal}>
                 <Upload className="w-4 h-4 mr-2" /> Upload CSV

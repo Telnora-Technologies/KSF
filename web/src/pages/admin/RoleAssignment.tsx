@@ -132,7 +132,7 @@ const RoleAssignment: React.FC = () => {
               const isPicking = pickerRoleId === role.id;
               return (
                 <div key={role.id} className="px-6 py-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <div>
                       <div className="text-sm font-semibold text-gray-900">{formatRoleName(role.name)}</div>
                       {role.head ? (

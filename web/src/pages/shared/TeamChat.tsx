@@ -254,7 +254,7 @@ const TeamChat: React.FC = () => {
 
   return (
     <div className="h-full flex flex-col bg-white">
-      <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-6 py-4 border-b border-gray-200">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Team Chat</h1>
           {totalUnread > 0 && (
@@ -263,7 +263,7 @@ const TeamChat: React.FC = () => {
         </div>
         <button
           onClick={openCreateModal}
-          className="flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+          className="self-start flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
         >
           <MessageSquarePlus className="w-4 h-4" />
           New chat

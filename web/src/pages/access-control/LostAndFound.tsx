@@ -330,7 +330,7 @@ const LostAndFound: React.FC = () => {
   return (
     <div className="p-6 space-y-6 bg-white min-h-screen">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Lost & Found</h1>
           <p className="text-sm text-gray-600 mt-1">Manage, report, and claim found items</p>
