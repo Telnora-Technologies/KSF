@@ -10,6 +10,7 @@ import GideonBroadcast from './GideonBroadcast';
 import GideonShifts from './GideonShifts';
 import GideonOperationReport from './GideonOperationReport';
 import GideonVipPasses from './GideonVipPasses';
+import GideonBlacklist from './GideonBlacklist';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -45,6 +46,8 @@ const GideonLayout: React.FC = () => {
         return <GideonOperationReport />;
       case 'badge-pass':
         return <GideonVipPasses />;
+      case 'blacklist':
+        return <GideonBlacklist />;
       case 'chat':
         return <TeamChat />;
       case 'notifications':

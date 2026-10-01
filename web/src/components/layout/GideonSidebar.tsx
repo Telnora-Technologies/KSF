@@ -40,6 +40,7 @@ const GideonSidebar: React.FC<GideonSidebarProps> = ({
     { id: 'shifts', title: 'Shift Scheduler', icon: CalendarClock },
     { id: 'operation-report', title: 'Send Operation Report', icon: FileText },
     { id: 'badge-pass', title: 'VIP Passes', icon: Star },
+    { id: 'blacklist', title: 'Blacklist', icon: UserX },
     { id: 'chat', title: 'Team Chat', icon: MessageCircle },
     { id: 'notifications', title: 'Notifications', icon: Bell },
     { id: 'settings', title: 'Settings', icon: Settings },
