@@ -1,11 +1,9 @@
 import React from 'react';
 import {
   Home,
-  DoorOpen,
   Car,
   CreditCard,
   Search,
-  BarChart3,
   LogOut,
   Shield,
   User,
@@ -34,16 +32,12 @@ const AccessControlSidebar: React.FC<AccessControlSidebarProps> = ({
 }) => {
   const menuItems = [
     { id: 'dashboard', title: 'Dashboard', icon: Home },
-    { id: 'entry-management', title: 'Entry Management', icon: DoorOpen },
     { id: 'vip-management', title: 'VIP Management', icon: Ticket },
     { id: 'vip-lookup', title: 'VIP Lookup', icon: ScanLine },
-    { id: 'parking-management', title: 'Parking Management', icon: Car },
     { id: 'vehicle-access-management', title: 'Vehicle Access Management', icon: Car },
-
     { id: 'badge-management', title: 'Badge Management', icon: CreditCard },
     { id: 'lost-found', title: 'Lost & Found', icon: Search },
     { id: 'incident-tagging', title: 'Incident Tagging', icon: AlertTriangle },
-    { id: 'analytics', title: 'Performance Analytics', icon: BarChart3 },
     { id: 'chat', title: 'Team Chat', icon: MessageCircle },
     { id: 'notifications', title: 'Notifications', icon: Bell },
     // { id: 'settings', title: 'Settings', icon: Settings }

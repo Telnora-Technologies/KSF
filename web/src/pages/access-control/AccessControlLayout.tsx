@@ -3,15 +3,12 @@ import { LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import AccessControlSidebar from '../../components/layout/AccessControlSidebar';
 import AccessControlDashboard from './AccessControlDashboard';
-import EntryManagement from './EntryManagement';
 import VehicleAccessManagement from './VehicleAccessManagement';
 import BadgeManagement from './BadgeManagement';
 import LostAndFound from './LostAndFound';
-import AnalyticsAccess from './AnalyticsAccess';
 import VipPassManagement from './VipPassManagement';
 import VipLookup from './VipLookup';
 import IncidentTagging from './IncidentTagging';
-import ParkingManagement from './ParkingManagement';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -39,18 +36,12 @@ const AccessControlLayout: React.FC = () => {
     switch (currentPage) {
       case 'dashboard':
         return <AccessControlDashboard />;
-      case 'entry-management':
-        return <EntryManagement />;
-      case 'parking-management':
-        return <ParkingManagement />;
       case 'vehicle-access-management':
         return <VehicleAccessManagement />;
       case 'badge-management':
         return <BadgeManagement />;
       case 'lost-found':
         return <LostAndFound />;
-      case 'analytics':
-        return <AnalyticsAccess />;
       case 'vip-management':
         return <VipPassManagement />;
       case 'vip-lookup':
