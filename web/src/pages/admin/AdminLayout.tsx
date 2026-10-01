@@ -9,8 +9,6 @@ import BlacklistManagement from './PerformanceAnalytics';
 import IncidentManagement from './IncidentManagement';
 import CommunicationCenter from './CommunicationCenter';
 import UserManagement from './UserManagement';
-import SystemControl from './SystemControl';
-import FacialRecognition from './FacialRecognition';
 import LiveOperations from './LiveOperations';
 import OperationReports from './OperationReports';
 import Schedules from './Schedules';
@@ -61,10 +59,6 @@ const AdminLayout: React.FC = () => {
         return <CommunicationCenter />;
       case 'user-management':
         return <UserManagement />;
-      case 'system-control':
-        return <SystemControl />;
-      case 'facial-recognition':
-        return <FacialRecognition />;
       case 'operations':
         return <LiveOperations />;
       case 'operation-reports':

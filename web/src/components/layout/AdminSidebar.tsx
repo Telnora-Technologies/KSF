@@ -50,7 +50,6 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'bulk-import', title: 'Bulk Import', icon: Upload },
     { id: 'id-management', title: 'ID Management', icon: BadgeCheck },
     { id: 'onboarding-wizard', title: 'Admin Setup', icon: Rocket },
-    // { id: 'facial-recognition', title: 'Facial Recognition', icon: User },
     { id: 'gps-tracking', title: 'GPS Tracking', icon: MapPin },
     { id: 'communication', title: 'Communication', icon: MessageSquare },
     { id: 'training-center', title: 'Training Center', icon: GraduationCap },
