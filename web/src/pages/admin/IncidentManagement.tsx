@@ -39,6 +39,13 @@ const IncidentManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [severityFilter, setSeverityFilter] = useState<'all' | 'critical' | 'moderate' | 'minor'>('all');
   const [exporting, setExporting] = useState(false);
+  // Two read-only views the backend has always supported (Admin/M&E-only
+  // aggregate signals) that web never exposed at all (I-riskpatterns,
+  // I-escalations).
+  const [riskReport, setRiskReport] = useState<{ rising_zones: any[]; repeat_subjects: any[] } | null>(null);
+  const [loadingRiskReport, setLoadingRiskReport] = useState(false);
+  const [escalatedIncidents, setEscalatedIncidents] = useState<ApiIncident[]>([]);
+  const [loadingEscalations, setLoadingEscalations] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [bulkActionsOpen, setBulkActionsOpen] = useState(false);
 
@@ -108,6 +115,20 @@ const IncidentManagement: React.FC = () => {
   useEffect(() => {
     fetchData();
   }, []);
+
+  useEffect(() => {
+    if (activePage === 'Risk Patterns') {
+      setLoadingRiskReport(true);
+      incidentApi.getRecurringRiskPatterns()
+        .then(res => { if (res.success) setRiskReport(res.data); })
+        .finally(() => setLoadingRiskReport(false));
+    } else if (activePage === 'Escalations') {
+      setLoadingEscalations(true);
+      incidentApi.getIncidentEscalations()
+        .then(res => { if (res.success) setEscalatedIncidents(res.data); })
+        .finally(() => setLoadingEscalations(false));
+    }
+  }, [activePage]);
 
   const handleExport = async () => {
     setExporting(true);
@@ -184,6 +205,8 @@ const IncidentManagement: React.FC = () => {
     { title: 'Critical', icon: AlertTriangle, count: incidentCounts.critical, severityColor: 'bg-red-500' },
     { title: 'Moderate', icon: AlertTriangle, count: incidentCounts.moderate, severityColor: 'bg-orange-500' },
     { title: 'Minor', icon: AlertTriangle, count: incidentCounts.minor, severityColor: 'bg-green-500' },
+    { title: 'Escalations', icon: AlertTriangle, count: escalatedIncidents.length },
+    { title: 'Risk Patterns', icon: Eye, count: 0 },
   ];
 
   const getSeverityClasses = (severity: string): string => {
@@ -288,6 +311,84 @@ const IncidentManagement: React.FC = () => {
       const currentPageInfo = sidebarItems.find(item => item.title === activePage);
       const HeaderIcon = currentPageInfo?.icon || AlertTriangle;
       const headerTitle = currentPageInfo?.title || "Incident Management";
+
+      if (activePage === 'Risk Patterns') {
+        return (
+          <>
+            <div className="flex items-center space-x-3 mb-6">
+              <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center"><Eye className="w-5 h-5 text-gray-600" /></div>
+              <h1 className="text-2xl font-bold text-gray-900">Recurring Risk Patterns</h1>
+            </div>
+            {loadingRiskReport ? (
+              <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-gray-500" /></div>
+            ) : (
+              <div className="space-y-6">
+                <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4">
+                  <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Rising Zones (last 14 days)</h3>
+                  {!riskReport?.rising_zones?.length ? (
+                    <p className="text-sm text-gray-500 italic">No rising zones detected.</p>
+                  ) : (
+                    <div className="divide-y divide-gray-200">
+                      {riskReport.rising_zones.map((z: any, i: number) => (
+                        <div key={i} className="grid grid-cols-4 gap-4 py-2 text-sm">
+                          <div className="font-medium text-gray-900">{z.region}</div>
+                          <div className="text-gray-600">This week: {z.current_week_count}</div>
+                          <div className="text-gray-600">Last week: {z.previous_week_count}</div>
+                          <div className="text-gray-600">Total (14d): {z.total_last_14_days}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4">
+                  <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Repeat Subjects (last 30 days)</h3>
+                  {!riskReport?.repeat_subjects?.length ? (
+                    <p className="text-sm text-gray-500 italic">No repeat subjects detected.</p>
+                  ) : (
+                    <div className="divide-y divide-gray-200">
+                      {riskReport.repeat_subjects.map((s: any, i: number) => (
+                        <div key={i} className="grid grid-cols-3 gap-4 py-2 text-sm">
+                          <div className="font-medium text-gray-900 capitalize">{s.subject_type}: {s.subject}</div>
+                          <div className="text-gray-600">Seen {s.count} times</div>
+                          <div className="text-gray-600">Incidents: {(s.incident_ids || []).join(', ')}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        );
+      }
+
+      if (activePage === 'Escalations') {
+        return (
+          <>
+            <div className="flex items-center space-x-3 mb-6">
+              <div className="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center"><AlertTriangle className="w-5 h-5 text-red-600" /></div>
+              <h1 className="text-2xl font-bold text-gray-900">Escalated (Critical) Incidents</h1>
+            </div>
+            {loadingEscalations ? (
+              <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-gray-500" /></div>
+            ) : (
+              <div className="bg-white rounded-lg border border-gray-200 shadow-sm divide-y divide-gray-200">
+                {escalatedIncidents.length === 0 ? (
+                  <p className="text-sm text-gray-500 italic p-6 text-center">No escalated incidents.</p>
+                ) : escalatedIncidents.map(inc => (
+                  <div key={inc.id} className="p-4 flex items-center justify-between hover:bg-gray-50 cursor-pointer" onClick={() => { setSelectedIncident(inc); setIsDetailModalOpen(true); }}>
+                    <div>
+                      <div className="font-medium text-gray-900">{inc.type} <span className="text-xs font-mono text-gray-500 ml-2">{inc.incident_code}</span></div>
+                      <div className="text-sm text-gray-600">{inc.incident_location?.address}</div>
+                    </div>
+                    <div className="text-xs text-gray-500">{new Date(inc.created_at).toLocaleString()}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        );
+      }
 
       return (
              <>
