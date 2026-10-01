@@ -122,6 +122,15 @@ const LiveOperations: React.FC = () => {
   const [savingZone, setSavingZone] = useState(false);
   const [deletingZoneId, setDeletingZoneId] = useState<number | null>(null);
 
+  // Org-wide "who's online right now" (mirrors PersonnelStatusScreen.tsx) -
+  // the real-time locations endpoint was already called elsewhere (Gideon's
+  // own dashboard map) but had no equivalent reachable from Admin's
+  // Operations pages (O-personnel).
+  const [isPersonnelModalOpen, setIsPersonnelModalOpen] = useState(false);
+  const [personnelList, setPersonnelList] = useState<ApiUser[]>([]);
+  const [loadingPersonnel, setLoadingPersonnel] = useState(false);
+  const [personnelSearch, setPersonnelSearch] = useState('');
+
   // Modal State: Roster / Team Lead
   const [isRosterModalOpen, setIsRosterModalOpen] = useState(false);
   const [rosterOperationId, setRosterOperationId] = useState<number | null>(null);
@@ -362,6 +371,30 @@ const LiveOperations: React.FC = () => {
     }
   };
 
+  // Same thresholds as PersonnelStatusScreen.tsx: Online within 5 minutes,
+  // Idle within 15, Offline otherwise or if there's no location on file.
+  const presenceStatusFor = (updatedAt?: string | null): { status: 'Online' | 'Idle' | 'Offline'; lastSeen: string } => {
+    if (!updatedAt) return { status: 'Offline', lastSeen: 'No location on file' };
+    const diffMinutes = (Date.now() - new Date(updatedAt).getTime()) / 60000;
+    const lastSeen = new Date(updatedAt).toLocaleString();
+    if (diffMinutes <= 5) return { status: 'Online', lastSeen };
+    if (diffMinutes <= 15) return { status: 'Idle', lastSeen };
+    return { status: 'Offline', lastSeen };
+  };
+
+  const handleOpenPersonnelStatus = async () => {
+    setIsPersonnelModalOpen(true);
+    setLoadingPersonnel(true);
+    try {
+      const res = await operationsApi.getUsersLocations();
+      if (res.success && Array.isArray(res.data)) setPersonnelList(res.data);
+    } catch {
+      setPersonnelList([]);
+    } finally {
+      setLoadingPersonnel(false);
+    }
+  };
+
   const handleOpenGideonModal = (operationId: number, title: string) => {
     setGideonModalOperation({ id: operationId, title });
     setSelectedGideonUserId('');
@@ -568,6 +601,13 @@ const LiveOperations: React.FC = () => {
             onClick={() => setIsZonesModalOpen(true)}
           >
             Manage Zones
+          </Button>
+          <Button
+            variant="outline"
+            className="text-gray-600 border-gray-300 hover:bg-gray-100"
+            onClick={handleOpenPersonnelStatus}
+          >
+            <Activity className="w-4 h-4 mr-2" /> Personnel Status
           </Button>
         </div>
       </div>
@@ -801,6 +841,55 @@ const LiveOperations: React.FC = () => {
           </div>
         </div>
       )}
+
+      {isPersonnelModalOpen && (() => {
+        const q = personnelSearch.trim().toLowerCase();
+        const rows = personnelList
+          .map(u => ({ user: u, ...presenceStatusFor(u.current_location?.updated_at) }))
+          .filter(r => !q || `${r.user.firstname} ${r.user.lastname} ${r.user.user_name}`.toLowerCase().includes(q))
+          .sort((a, b) => ({ Online: 0, Idle: 1, Offline: 2 } as const)[a.status] - ({ Online: 0, Idle: 1, Offline: 2 } as const)[b.status]);
+        const counts = { Online: 0, Idle: 0, Offline: 0 };
+        personnelList.forEach(u => { counts[presenceStatusFor(u.current_location?.updated_at).status]++; });
+        const dotColor = { Online: 'bg-emerald-500', Idle: 'bg-amber-500', Offline: 'bg-gray-400' } as const;
+        return (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg p-6 w-full max-w-lg max-h-[85vh] overflow-y-auto">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-gray-900">Personnel Status</h3>
+                <Button variant="ghost" size="sm" onClick={() => setIsPersonnelModalOpen(false)}><X className="w-4 h-4" /></Button>
+              </div>
+              <div className="grid grid-cols-3 gap-3 mb-4 text-center">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-lg py-2"><div className="text-lg font-bold text-emerald-700">{counts.Online}</div><div className="text-xs text-emerald-700">Online</div></div>
+                <div className="bg-amber-50 border border-amber-200 rounded-lg py-2"><div className="text-lg font-bold text-amber-700">{counts.Idle}</div><div className="text-xs text-amber-700">Idle</div></div>
+                <div className="bg-gray-50 border border-gray-200 rounded-lg py-2"><div className="text-lg font-bold text-gray-700">{counts.Offline}</div><div className="text-xs text-gray-700">Offline</div></div>
+              </div>
+              <input
+                type="text"
+                placeholder="Search personnel..."
+                value={personnelSearch}
+                onChange={(e) => setPersonnelSearch(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm mb-3"
+              />
+              {loadingPersonnel ? (
+                <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-gray-500" /></div>
+              ) : (
+                <div className="divide-y divide-gray-100">
+                  {rows.map(r => (
+                    <div key={r.user.id} className="flex items-center justify-between py-2">
+                      <div className="flex items-center gap-2">
+                        <span className={`w-2 h-2 rounded-full ${dotColor[r.status]}`} />
+                        <span className="text-sm text-gray-900">{r.user.firstname} {r.user.lastname}</span>
+                      </div>
+                      <span className="text-xs text-gray-500">{r.lastSeen}</span>
+                    </div>
+                  ))}
+                  {rows.length === 0 && <p className="text-sm text-gray-500 text-center py-6">No personnel found.</p>}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {isZonesModalOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
