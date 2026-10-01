@@ -38,6 +38,7 @@ const IncidentManagement: React.FC = () => {
   const [selectedIncidents, setSelectedIncidents] = useState<number[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [severityFilter, setSeverityFilter] = useState<'all' | 'critical' | 'moderate' | 'minor'>('all');
+  const [exporting, setExporting] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [bulkActionsOpen, setBulkActionsOpen] = useState(false);
 
@@ -69,7 +70,6 @@ const IncidentManagement: React.FC = () => {
   // State for dynamic counts
   const [incidentCounts, setIncidentCounts] = useState({
     active: 0,
-    pending: 0,
     resolved: 0,
     critical: 0,
     moderate: 0,
@@ -109,6 +109,23 @@ const IncidentManagement: React.FC = () => {
     fetchData();
   }, []);
 
+  const handleExport = async () => {
+    setExporting(true);
+    setError(null);
+    try {
+      const res = await incidentApi.exportIncidents(severityFilter !== 'all' ? { severity: severityFilter } : {});
+      if (!res.success) throw new Error((res as any).message || 'Failed to export incidents.');
+      exportToCsv('incidents', res.data.map(i => ({
+        id: i.id, code: i.incident_code, type: i.type, severity: i.severity, status: i.status,
+        description: i.description, location: i.incident_location?.address || '', created_at: i.created_at,
+      })));
+    } catch (err: any) {
+      setError(err.message || 'Failed to export incidents.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   // Effect to filter incidents based on activePage
   useEffect(() => {
     let filtered = allIncidents;
@@ -117,11 +134,12 @@ const IncidentManagement: React.FC = () => {
     if (lowerCasePage === 'all incidents') {
       filtered = allIncidents;
     } else if (lowerCasePage === 'active') {
-        filtered = allIncidents.filter(inc => ['open', 'in progress', 'investigating'].includes(inc.status.toLowerCase()));
-    } else if (lowerCasePage === 'pending') {
-        filtered = allIncidents.filter(inc => inc.status.toLowerCase() === 'pending');
+        // Real backend statuses only (pkg/incident/usecase): Open/In
+        // Progress/Resolved/Closed - 'investigating'/'pending' were never
+        // real values, so nothing could ever match them (I-filters).
+        filtered = allIncidents.filter(inc => ['open', 'in progress'].includes(inc.status.toLowerCase()));
     } else if (lowerCasePage === 'resolved') {
-        filtered = allIncidents.filter(inc => inc.status.toLowerCase() === 'closed');
+        filtered = allIncidents.filter(inc => ['resolved', 'closed'].includes(inc.status.toLowerCase()));
     } else if (lowerCasePage === 'critical') {
         filtered = allIncidents.filter(inc => inc.severity.toLowerCase() === 'critical');
     } else if (lowerCasePage === 'moderate') {
@@ -148,9 +166,8 @@ const IncidentManagement: React.FC = () => {
     
     // Update counts
     setIncidentCounts({
-        active: allIncidents.filter(inc => ['open', 'in progress', 'investigating'].includes(inc.status.toLowerCase())).length,
-        pending: allIncidents.filter(inc => inc.status.toLowerCase() === 'pending').length,
-        resolved: allIncidents.filter(inc => inc.status.toLowerCase() === 'closed').length,
+        active: allIncidents.filter(inc => ['open', 'in progress'].includes(inc.status.toLowerCase())).length,
+        resolved: allIncidents.filter(inc => ['resolved', 'closed'].includes(inc.status.toLowerCase())).length,
         critical: allIncidents.filter(inc => inc.severity.toLowerCase() === 'critical').length,
         moderate: allIncidents.filter(inc => inc.severity.toLowerCase() === 'moderate').length,
         minor: allIncidents.filter(inc => inc.severity.toLowerCase() === 'minor').length,
@@ -163,7 +180,6 @@ const IncidentManagement: React.FC = () => {
   const sidebarItems = [
     { title: 'All Incidents', icon: List, count: allIncidents.length },
     { title: 'Active', icon: AlertCircle, count: incidentCounts.active },
-    { title: 'Pending', icon: Clock, count: incidentCounts.pending },
     { title: 'Resolved', icon: CheckCircle, count: incidentCounts.resolved },
     { title: 'Critical', icon: AlertTriangle, count: incidentCounts.critical, severityColor: 'bg-red-500' },
     { title: 'Moderate', icon: AlertTriangle, count: incidentCounts.moderate, severityColor: 'bg-orange-500' },
@@ -320,12 +336,10 @@ const IncidentManagement: React.FC = () => {
                      <Button
                        variant="outline"
                        className="text-gray-700 border-gray-300 "
-                       onClick={() => exportToCsv('incidents', filteredIncidents.map(i => ({
-                         id: i.id, code: i.incident_code, type: i.type, severity: i.severity, status: i.status,
-                         description: i.description, location: i.incident_location?.address || '', created_at: i.created_at,
-                       })))}
+                       disabled={exporting}
+                       onClick={handleExport}
                      >
-                     <Download className="w-4 h-4 mr-2" />
+                     {exporting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
                      Export
                      </Button>
                  </div>
@@ -611,9 +625,8 @@ const IncidentManagement: React.FC = () => {
 
       {/* Incident Detail Modal */}
       {isDetailModalOpen && selectedIncident && (
-        <IncidentDetailModal 
+        <IncidentDetailModal
           incident={selectedIncident}
-          users={allUsers}
           onClose={() => setIsDetailModalOpen(false)}
           onUpdate={() => {
             fetchData();

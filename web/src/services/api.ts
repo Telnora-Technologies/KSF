@@ -1667,12 +1667,75 @@ class ApiClient {
   }
   
   async updateIncidentStatus(incidentId: number, statusData: {
-      status: 'Open' | 'Closed';
+      // Real backend values (pkg/incident/usecase) - 'Investigating' was
+      // never one of them; the detail modal offered it anyway and it did
+      // nothing.
+      status: 'Open' | 'In Progress' | 'Resolved' | 'Closed';
   }): Promise<{ success: boolean; message: string }> {
       return this.request(`/incident/status/${incidentId}`, {
           method: 'PUT',
           body: JSON.stringify(statusData)
       });
+  }
+
+  // Mirrors the phone app's reassign-to-role-queue action (qrf,
+  // access_control, crowd_control, surveillance, traffic) - never existed on
+  // web; the detail modal's "Assign To" dropdown was a non-functional stub
+  // that sent assigned_to to an endpoint that ignores it (I-reassign).
+  async reassignIncident(incidentId: number, role: 'qrf' | 'access_control' | 'crowd_control' | 'surveillance' | 'traffic'): Promise<{ success: boolean; data: ApiIncident }> {
+      return this.request(`/incident/${incidentId}/reassign`, {
+          method: 'POST',
+          body: JSON.stringify({ role }),
+      });
+  }
+
+  async escalateIncidentToAdmin(incidentId: number): Promise<{ success: boolean; data: ApiIncident }> {
+      return this.request(`/incident/${incidentId}/escalate-admin`, { method: 'POST' });
+  }
+
+  async escalateIncidentToQRF(incidentId: number): Promise<{ success: boolean; data: ApiIncident }> {
+      return this.request(`/incident/${incidentId}/escalate-qrf`, { method: 'POST' });
+  }
+
+  // The real close flow (resolution type + notes + action taken + outcome),
+  // mirrors the phone's close-report action - web could previously only
+  // crudely flip status to "Closed" via the bulk action, never through this
+  // real endpoint (I-close).
+  async closeIncidentReport(incidentId: number, data: { resolution_type: 'Resolved' | 'Transferred' | 'False Alarm'; notes: string; action_taken: string; outcome: string }): Promise<{ success: boolean; data: ApiIncident }> {
+      return this.request(`/qrf/incident/${incidentId}/close`, {
+          method: 'POST',
+          body: JSON.stringify(data),
+      });
+  }
+
+  // Mirrors the phone's add-note action - never existed on web (I-note).
+  async addIncidentNote(incidentId: number, note: string): Promise<{ success: boolean; data: ApiIncident }> {
+      return this.request(`/qrf/incident/${incidentId}/note`, {
+          method: 'POST',
+          body: JSON.stringify({ note }),
+      });
+  }
+
+  // The real admin-wide export (pkg/incident GetAllIncidentsForExport) -
+  // web's Export button used to just CSV-dump whatever incidents happened
+  // to already be loaded client-side, never calling this, so it silently
+  // ignored the backend's own status/severity/date filtering (I-export).
+  async exportIncidents(params: { status?: string; severity?: string; from?: string; to?: string } = {}): Promise<{ success: boolean; data: ApiIncident[] }> {
+    const q = new URLSearchParams();
+    if (params.status) q.set('status', params.status);
+    if (params.severity) q.set('severity', params.severity);
+    if (params.from) q.set('from', params.from);
+    if (params.to) q.set('to', params.to);
+    const qs = q.toString();
+    return this.request(`/incident/export${qs ? `?${qs}` : ''}`);
+  }
+
+  async getRecurringRiskPatterns(): Promise<{ success: boolean; data: any }> {
+      return this.request('/incident/risk-patterns');
+  }
+
+  async getIncidentEscalations(): Promise<{ success: boolean; data: ApiIncident[] }> {
+      return this.request('/incident/escalations');
   }
 
   async updateIncidentDetails(incidentId: number, detailsData: {
@@ -2132,6 +2195,14 @@ export const incidentApi = {
         apiClient.updateIncidentStatus(incidentId, statusData),
     updateIncidentDetails: (incidentId: number, detailsData: Parameters<ApiClient['updateIncidentDetails']>[1]) =>
         apiClient.updateIncidentDetails(incidentId, detailsData),
+    reassignIncident: (incidentId: number, role: Parameters<ApiClient['reassignIncident']>[1]) => apiClient.reassignIncident(incidentId, role),
+    escalateIncidentToAdmin: (incidentId: number) => apiClient.escalateIncidentToAdmin(incidentId),
+    escalateIncidentToQRF: (incidentId: number) => apiClient.escalateIncidentToQRF(incidentId),
+    closeIncidentReport: (incidentId: number, data: Parameters<ApiClient['closeIncidentReport']>[1]) => apiClient.closeIncidentReport(incidentId, data),
+    addIncidentNote: (incidentId: number, note: string) => apiClient.addIncidentNote(incidentId, note),
+    exportIncidents: (params?: Parameters<ApiClient['exportIncidents']>[0]) => apiClient.exportIncidents(params),
+    getRecurringRiskPatterns: () => apiClient.getRecurringRiskPatterns(),
+    getIncidentEscalations: () => apiClient.getIncidentEscalations(),
 };
 
 export const blacklistApi = {
