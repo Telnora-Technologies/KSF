@@ -1200,6 +1200,38 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 	return nil
 }
 
+// ReconcileFieldRoles deletes any permanent user_roles row for a role in
+// RosterGrantedRoles (surveillance, access_control, traffic_unit,
+// crowd_control, quick_response, and the 4 transport roles). By design none
+// of these are ever supposed to be standing grants - a person holds one of
+// them only for as long as a roster row ties them to a currently active
+// operation (see Users.addRosterRoles, which computes that live, in memory,
+// on every request and never writes to user_roles). Run at server start and
+// every hour alongside ReconcileGideonRoles, so any leftover row - from
+// data older than this rule, a direct import, or any other path that used
+// to be able to write one - heals on its own instead of granting someone a
+// field role forever. Admin and Monitoring/M&E are correctly permanent and
+// are never touched here (see UpdateUserRole's managedRoles).
+func ReconcileFieldRoles() (int64, error) {
+	db := database.GetDB()
+
+	var roleIDs []uint
+	if err := db.Model(&userModel.Roles{}).
+		Where("name IN ?", userModel.RosterGrantedRoles).
+		Pluck("id", &roleIDs).Error; err != nil {
+		return 0, exception.HandleDBError(err)
+	}
+	if len(roleIDs) == 0 {
+		return 0, nil
+	}
+
+	del := db.Where("role_id IN ?", roleIDs).Delete(&userModel.UserRoles{})
+	if del.Error != nil {
+		return 0, exception.HandleDBError(del.Error)
+	}
+	return del.RowsAffected, nil
+}
+
 // authorizeIdentityChange keeps the official record of who someone is (first
 // name, last name, rank) in Admin's hands. These appear in incident reports,
 // rosters and exports, so nobody but an Admin may change them, not even on their

@@ -149,6 +149,10 @@ func runOperationCompletionCheck() {
 	// Whether or not the sweep above succeeded, keep the Gideon roles in line
 	// with who really commands a running operation.
 	runGideonReconcile()
+	// Same hourly round: take back any field role (QRF, Crowd Control, etc.)
+	// that's sitting as a standing grant instead of coming from a live roster
+	// assignment - none of those are ever supposed to be permanent.
+	runFieldRoleReconcile()
 	// Same hourly round: erase temp passwords of imports nobody came back for.
 	if n := bulkjobUsecase.ScrubUnclaimedTempPasswords(); n > 0 {
 		log.Printf("bulk import: erased the unclaimed temp passwords of %d finished import(s)\n", n)
@@ -252,5 +256,18 @@ func runGideonReconcile() {
 	if res.GhostsCleared > 0 || res.Revoked > 0 || res.Granted > 0 {
 		log.Printf("gideon reconcile: cleared %d ghost commander(s), took the Gideon role from %d person(s), granted it to %d\n",
 			res.GhostsCleared, res.Revoked, res.Granted)
+	}
+}
+
+// runFieldRoleReconcile takes back any standing (non-roster) grant of a
+// RosterGrantedRoles role (see userUsecase.ReconcileFieldRoles).
+func runFieldRoleReconcile() {
+	revoked, err := userUsecase.ReconcileFieldRoles()
+	if err != nil {
+		log.Println("field role reconcile: error:", err)
+		return
+	}
+	if revoked > 0 {
+		log.Printf("field role reconcile: took back %d standing field-role grant(s) that weren't backed by a live roster assignment\n", revoked)
 	}
 }
