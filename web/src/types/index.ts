@@ -7,8 +7,8 @@ export interface User {
   id: string;
   username: string;
   email: string;
-  roles: ('admin' | 'surveillance' | 'access_control' | 'transport_lead' | 'transport_dispatcher' | 'transport_coordinator' | 'gideon')[];
-  selectedRole?: 'admin' | 'surveillance' | 'access_control' | 'transport_lead' | 'transport_dispatcher' | 'transport_coordinator' | 'gideon';
+  roles: UserRole[];
+  selectedRole?: UserRole;
   firstName?: string;
   lastName?: string;
   contact?: string;
@@ -20,7 +20,7 @@ export interface User {
 export interface AuthContextType {
   user: User | null;
   login: (username: string, password: string, rememberMe?: boolean) => Promise<void>;
-  selectRole: (role: 'admin' | 'surveillance' | 'access_control' | 'transport_lead' | 'transport_dispatcher' | 'transport_coordinator') => void;
+  selectRole: (role: UserRole) => void;
   setActiveUnit: (unitId: number) => void;
   logout: () => void;
   isLoading: boolean;

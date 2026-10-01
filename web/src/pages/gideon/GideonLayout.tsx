@@ -4,6 +4,13 @@ import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import GideonSidebar from '../../components/layout/GideonSidebar';
 import GideonDashboard from './GideonDashboard';
+import GideonMap from './GideonMap';
+import GideonIncidents from './GideonIncidents';
+import GideonBroadcast from './GideonBroadcast';
+import GideonShifts from './GideonShifts';
+import GideonAnalytics from './GideonAnalytics';
+import GideonOperationReport from './GideonOperationReport';
+import GideonVipPasses from './GideonVipPasses';
 import AIChatWidget from '../../components/AIChatWidget';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
@@ -35,19 +42,19 @@ const GideonLayout: React.FC = () => {
       case 'dashboard':
         return <GideonDashboard />;
       case 'map':
-        return <ComingSoon title="Tactical Map" />;
+        return <GideonMap />;
       case 'incidents':
-        return <ComingSoon title="Incidents" />;
+        return <GideonIncidents />;
       case 'broadcast':
-        return <ComingSoon title="Broadcasts" />;
+        return <GideonBroadcast />;
       case 'shifts':
-        return <ComingSoon title="Shift Scheduler" />;
+        return <GideonShifts />;
       case 'analytics':
-        return <ComingSoon title="Analytics" />;
+        return <GideonAnalytics />;
       case 'operation-report':
-        return <ComingSoon title="Send Operation Report" />;
+        return <GideonOperationReport />;
       case 'badge-pass':
-        return <ComingSoon title="VIP Passes" />;
+        return <GideonVipPasses />;
       case 'settings':
         return <ComingSoon title="Settings" />;
       default:

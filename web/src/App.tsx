@@ -4,9 +4,9 @@ import { AuthProvider } from './contexts/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
 import RoleSelector from './pages/RoleSelector';
-import Dashboard from './pages/Dashboard';
 import AdminLayout from './pages/admin/AdminLayout';
 import AccessControlLayout from './pages/access-control/AccessControlLayout';
+import SurveillanceLayout from './pages/surveillance/SurveillanceLayout';
 import TransportLayout from './pages/transport/TransportLayout';
 import CoordinatorDashboard from './pages/transport/CoordinatorDashboard';
 import GideonLayout from './pages/gideon/GideonLayout';
@@ -30,7 +30,7 @@ function App() {
               path="/surveillance" 
               element={
                 <ProtectedRoute requiredRole="surveillance">
-                  <Dashboard />
+                  <SurveillanceLayout />
                 </ProtectedRoute>
               } 
             />
