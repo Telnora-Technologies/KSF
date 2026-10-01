@@ -13,6 +13,7 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
+  Upload,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -22,6 +23,7 @@ import {
   ApiDepartment,
   ApiRegion,
   ApiOrganization,
+  ApiBulkImportJob,
 } from '../../services/api';
 
 const PAGE_SIZE = 20;
@@ -65,6 +67,16 @@ const WorkforceManagement: React.FC = () => {
   const [departmentFormData, setDepartmentFormData] = useState({ name: '', expression: '' });
   const [regionFormData, setRegionFormData] = useState({ name: '', expression: '' });
   const [organizationFormData, setOrganizationFormData] = useState({ name: '', code: '' });
+
+  // --- Workforce CSV bulk upload (mirrors DepartmentMembersScreen.tsx's
+  // pickAndUploadCsv on the phone - never existed on web before this) ---
+  const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [csvDepartmentId, setCsvDepartmentId] = useState('');
+  const [csvLocationId, setCsvLocationId] = useState('');
+  const [csvUploading, setCsvUploading] = useState(false);
+  const [csvError, setCsvError] = useState<string | null>(null);
+  const [csvJob, setCsvJob] = useState<ApiBulkImportJob | null>(null);
 
   const isSearchableTab = activeTab !== 'Locations';
 
@@ -215,6 +227,60 @@ const WorkforceManagement: React.FC = () => {
       setError(err.message);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const openCsvModal = () => {
+    setCsvFile(null);
+    setCsvDepartmentId('');
+    setCsvLocationId('');
+    setCsvError(null);
+    setCsvJob(null);
+    setIsCsvModalOpen(true);
+  };
+
+  const closeCsvModal = () => {
+    setIsCsvModalOpen(false);
+    setCsvUploading(false);
+  };
+
+  // Polls the import job until it leaves "processing", same pattern as the
+  // phone app's job-status polling for this same upload.
+  const pollCsvJob = (jobId: number) => {
+    const interval = setInterval(async () => {
+      try {
+        const res = await workforceApi.getWorkforceUploadJob(jobId);
+        if (res.success) {
+          setCsvJob(res.data);
+          if (res.data.status !== 'processing') {
+            clearInterval(interval);
+            setCsvUploading(false);
+            fetchData();
+          }
+        }
+      } catch {
+        clearInterval(interval);
+        setCsvUploading(false);
+      }
+    }, 2000);
+  };
+
+  const handleUploadCsv = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!csvFile || !csvDepartmentId || !csvLocationId) {
+      setCsvError('Choose a file, a department, and a branch.');
+      return;
+    }
+    setCsvUploading(true);
+    setCsvError(null);
+    try {
+      const res = await workforceApi.uploadWorkforceCsv(csvFile, Number(csvDepartmentId), Number(csvLocationId));
+      if (!res.success) throw new Error((res as any).message || 'Upload failed');
+      setCsvJob(res.data);
+      pollCsvJob(res.data.id);
+    } catch (err: any) {
+      setCsvError(err.message);
+      setCsvUploading(false);
     }
   };
 
@@ -455,9 +521,16 @@ const WorkforceManagement: React.FC = () => {
       <div className="flex-1 p-6 bg-gray-50 overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h1 className="text-2xl font-bold text-gray-900">{activeTab}</h1>
-          <Button className="bg-gray-900 hover:bg-gray-800 text-white" onClick={() => openModal(addAction[activeTab])}>
-            <Plus className="w-4 h-4 mr-2" /> {addLabel[activeTab]}
-          </Button>
+          <div className="flex items-center gap-3">
+            {activeTab === 'Members' && (
+              <Button variant="outline" className="text-gray-700 border-gray-300 hover:bg-gray-50" onClick={openCsvModal}>
+                <Upload className="w-4 h-4 mr-2" /> Upload CSV
+              </Button>
+            )}
+            <Button className="bg-gray-900 hover:bg-gray-800 text-white" onClick={() => openModal(addAction[activeTab])}>
+              <Plus className="w-4 h-4 mr-2" /> {addLabel[activeTab]}
+            </Button>
+          </div>
         </div>
 
         {isSearchableTab && (
@@ -600,6 +673,64 @@ const WorkforceManagement: React.FC = () => {
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {isCsvModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">Upload Workforce CSV</h3>
+              <Button variant="ghost" size="sm" onClick={closeCsvModal}><X className="w-4 h-4" /></Button>
+            </div>
+            {csvError && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md text-sm">{csvError}</div>}
+            {csvJob ? (
+              <div className="space-y-3">
+                <div className="text-sm text-gray-700">
+                  Status: <span className="font-medium">{csvJob.status}</span>
+                </div>
+                {csvJob.status === 'processing' ? (
+                  <div className="flex items-center gap-2 text-sm text-gray-600"><Loader2 className="h-4 w-4 animate-spin" /> Processing {csvJob.processed} of {csvJob.total}…</div>
+                ) : (
+                  <div className="text-sm text-gray-700 space-y-1">
+                    <div>Total rows: {csvJob.total}</div>
+                    <div className="text-emerald-700">Added: {csvJob.success_count}</div>
+                    {csvJob.failed_count > 0 && <div className="text-red-700">Failed: {csvJob.failed_count}</div>}
+                    {csvJob.error && <div className="text-red-700">{csvJob.error}</div>}
+                  </div>
+                )}
+                <div className="flex justify-end">
+                  <Button type="button" variant="outline" onClick={closeCsvModal} className="text-gray-700 border-gray-300 hover:bg-gray-50">Close</Button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleUploadCsv} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Department</label>
+                  <select value={csvDepartmentId} onChange={(e) => setCsvDepartmentId(e.target.value)} required className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                    <option value="" disabled>Select a department</option>
+                    {allDepartments.map(d => (<option key={d.id} value={d.id}>{d.name}</option>))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Branch</label>
+                  <select value={csvLocationId} onChange={(e) => setCsvLocationId(e.target.value)} required className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                    <option value="" disabled>Select a branch</option>
+                    {allRegions.map(r => (<option key={r.id} value={r.id}>{r.name}</option>))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">CSV File</label>
+                  <input type="file" accept=".csv,text/csv" onChange={(e) => setCsvFile(e.target.files?.[0] || null)} required className="w-full text-sm" />
+                </div>
+                <div className="mt-6 flex justify-end space-x-3">
+                  <Button type="button" variant="outline" onClick={closeCsvModal} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
+                  <Button type="submit" className="bg-gray-900 hover:bg-gray-800 text-white" disabled={csvUploading}>
+                    {csvUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />} Upload
+                  </Button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

@@ -1593,6 +1593,21 @@ class ApiClient {
     return this.request(`/workforce/organization/${id}`, { method: 'DELETE' });
   }
 
+  // Mirrors frontend/src/features/admin/screens/DepartmentMembersScreen.tsx's
+  // pickAndUploadCsv - bulk-adds workforce members to one department/branch
+  // in one go. Never built on web before this (W-csv).
+  async uploadWorkforceCsv(file: File, departmentId: number, locationId: number): Promise<{ success: boolean; data: ApiBulkImportJob }> {
+    const formData = new FormData();
+    formData.append('csvFile', file);
+    formData.append('department_id', String(departmentId));
+    formData.append('location_id', String(locationId));
+    return this.request('/workforce/upload', { method: 'POST', body: formData });
+  }
+
+  async getWorkforceUploadJob(jobId: number): Promise<{ success: boolean; data: ApiBulkImportJob }> {
+    return this.request(`/workforce/upload/${jobId}`);
+  }
+
   // --- Incidents ---
   async reportIncident(incidentData: {
       title?: string;
@@ -2069,6 +2084,8 @@ export const workforceApi = {
   searchOrganizations: (params?: Parameters<ApiClient['searchOrganizations']>[0]) => apiClient.searchOrganizations(params),
   updateOrganization: (id: number, data: Parameters<ApiClient['updateOrganization']>[1]) => apiClient.updateOrganization(id, data),
   deleteOrganization: (id: number) => apiClient.deleteOrganization(id),
+  uploadWorkforceCsv: (file: File, departmentId: number, locationId: number) => apiClient.uploadWorkforceCsv(file, departmentId, locationId),
+  getWorkforceUploadJob: (jobId: number) => apiClient.getWorkforceUploadJob(jobId),
 };
 
 export const incidentApi = {
