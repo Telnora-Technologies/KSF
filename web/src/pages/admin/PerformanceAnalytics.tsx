@@ -595,14 +595,14 @@ const BlacklistManagement: React.FC = () => {
 
   return (
     <div className="h-full overflow-y-auto p-6 bg-gray-50">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div className="flex items-center space-x-3">
           <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
             <UserX className="w-5 h-5 text-gray-900" />
           </div>
           <h1 className="text-2xl font-bold text-gray-900">Blacklist Management</h1>
         </div>
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <Button variant="outline" className="text-gray-700 border-gray-300 hover:bg-gray-50" onClick={openBulkModal}>
             <Upload className="w-4 h-4 mr-2" />
             Bulk Import
@@ -615,7 +615,7 @@ const BlacklistManagement: React.FC = () => {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
           <div className="text-sm text-gray-500">Total Entries</div>
           <div className="text-2xl font-bold text-gray-900">{stats.total}</div>
@@ -631,8 +631,8 @@ const BlacklistManagement: React.FC = () => {
       </div>
 
       {/* Search + filter */}
-      <div className="flex items-center space-x-3 mb-4">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
+        <div className="relative flex-1 sm:max-w-sm">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
@@ -642,7 +642,7 @@ const BlacklistManagement: React.FC = () => {
             className="w-full pl-9 pr-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
-        <div className="flex items-center bg-white border border-gray-200 rounded-md overflow-hidden">
+        <div className="flex items-center bg-white border border-gray-200 rounded-md overflow-hidden self-start">
           {(['all', 'active', 'inactive'] as const).map(f => (
             <button
               key={f}

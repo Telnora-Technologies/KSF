@@ -54,7 +54,7 @@ const VipReport: React.FC = () => {
       </div>
       <p className="text-sm text-gray-500 -mt-4">Visit frequency and attendance across all VIPs.</p>
 
-      <div className="grid grid-cols-3 gap-4 max-w-xl">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-xl">
         <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm text-center">
           <div className="text-2xl font-bold text-gray-900">{totals.totalVips}</div>
           <div className="text-xs text-gray-500 mt-1">VIPs</div>

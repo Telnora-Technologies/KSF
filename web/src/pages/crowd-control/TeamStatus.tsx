@@ -76,17 +76,17 @@ const TeamStatus: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white">Team Status</h1>
           <p className="text-sm text-gray-400 mt-1">Crowd control personnel &amp; lead duties</p>
         </div>
-        <Button variant="outline" className="text-gray-600 border-gray-300 hover:bg-gray-100" onClick={fetchData}>
+        <Button variant="outline" className="text-gray-600 border-gray-300 hover:bg-gray-100 self-start" onClick={fetchData}>
           <RefreshCw className="w-4 h-4 mr-2" /> Refresh
         </Button>
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white rounded-lg border border-gray-200 p-4 text-center shadow-sm">
           <div className="text-xl font-bold text-green-600">{counts.online}</div>
           <div className="text-xs text-gray-600 mt-1">Online</div>

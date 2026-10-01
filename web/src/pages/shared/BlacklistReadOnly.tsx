@@ -102,7 +102,7 @@ const BlacklistReadOnly: React.FC<BlacklistReadOnlyProps> = ({ subtitle = 'Outsi
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
           <div className="text-sm text-gray-500">Total Entries</div>
           <div className="text-2xl font-bold text-gray-900">{stats.total}</div>
@@ -117,8 +117,8 @@ const BlacklistReadOnly: React.FC<BlacklistReadOnlyProps> = ({ subtitle = 'Outsi
         </div>
       </div>
 
-      <div className="flex items-center space-x-3">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="relative flex-1 sm:max-w-sm">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
@@ -128,7 +128,7 @@ const BlacklistReadOnly: React.FC<BlacklistReadOnlyProps> = ({ subtitle = 'Outsi
             className="w-full pl-9 pr-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
-        <div className="flex items-center bg-white border border-gray-200 rounded-md overflow-hidden">
+        <div className="flex items-center bg-white border border-gray-200 rounded-md overflow-hidden self-start">
           {(['all', 'active', 'inactive'] as const).map(f => (
             <button
               key={f}
