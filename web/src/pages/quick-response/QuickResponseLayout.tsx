@@ -89,7 +89,7 @@ const QuickResponseLayout: React.FC = () => {
 
       <div className="flex-1 flex flex-col h-full">
         {/* Header */}
-        <header className="bg-white border-b border-gray-200 px-6 pb-4 pt-[calc(1rem+env(safe-area-inset-top))] flex items-center justify-between">
+        <header className="bg-white border-b border-gray-200 px-4 sm:px-6 pb-4 pt-[calc(1rem+env(safe-area-inset-top))] flex items-center justify-between gap-2">
           <div className="flex items-center space-x-4">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -101,31 +101,31 @@ const QuickResponseLayout: React.FC = () => {
             </button>
           </div>
 
-          <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-2 text-sm text-gray-600">
+          <div className="flex items-center space-x-2 sm:space-x-4 min-w-0">
+            <div className="hidden lg:flex items-center space-x-2 text-sm text-gray-600">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <span>Last updated: Just now</span>
             </div>
-            <div className="flex items-center space-x-2 text-sm">
+            <div className="hidden lg:flex items-center space-x-2 text-sm">
               <div className="w-2 h-2 bg-green-500 rounded-full"></div>
               <span className="text-green-400">All Systems Operational</span>
             </div>
             <div className="flex items-center space-x-2">
               <RoleSwitcher />
               <NotificationBell />
-              <div className="flex items-center space-x-3">
-                <div className="text-right">
+              <div className="flex items-center space-x-2 sm:space-x-3">
+                <div className="hidden sm:block text-right">
                   <div className="text-sm font-medium text-gray-900">{user?.firstName} {user?.lastName}</div>
                   <div className="text-xs text-gray-600">Quick Response</div>
                 </div>
-                <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center">
+                <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center flex-shrink-0">
                   <span className="text-sm font-medium text-gray-700">QR</span>
                 </div>
                 <button
                   onClick={logout}
-                  className="p-2 rounded-lg hover:bg-gray-100 text-gray-600 hover:text-gray-900 transition-colors"
+                  className="p-2 rounded-lg hover:bg-gray-100 text-gray-600 hover:text-gray-900 transition-colors flex-shrink-0"
                   title="Logout"
                 >
                   <LogOut className="w-5 h-5" />
