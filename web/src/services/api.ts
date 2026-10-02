@@ -3337,9 +3337,13 @@ export const transportApi = {
       body: JSON.stringify(data),
     }),
   
+  // G: the backend only ever registered this as PUT (pkg/transport/api/
+  // transport_router.go), so every call with the PATCH this used to send
+  // 404'd before reaching the handler at all - found while wiring up the
+  // Transport Lead dashboard's "Advance Status" button.
   updateTransportProgramStatus: (id: number, status: string) =>
     apiClient.request<{ success: boolean; data: TransportProgram }>(`/transport/programs/${id}/status`, {
-      method: 'PATCH',
+      method: 'PUT',
       body: JSON.stringify({ status }),
     }),
   
@@ -3351,6 +3355,9 @@ export const transportApi = {
   // Routes
   getAllTransportRoutes: () =>
     apiClient.request<{ success: boolean; data: TransportRoute[] }>('/transport/routes'),
+
+  getTransportRoutesByProgram: (programId: number) =>
+    apiClient.request<{ success: boolean; data: TransportRoute[] }>(`/transport/programs/${programId}/routes`),
   
   // Route detail: the backend returns a richer RouteDetailView here
   // (route + coordinator + vehicles + messages + data log), not a bare
@@ -3370,9 +3377,11 @@ export const transportApi = {
       body: JSON.stringify(data),
     }),
   
+  // G: same PATCH/PUT mismatch as updateTransportProgramStatus above - the
+  // backend only ever registered this route as PUT.
   updateTransportRouteStatus: (id: number, status: string) =>
     apiClient.request<{ success: boolean; data: TransportRoute }>(`/transport/routes/${id}/status`, {
-      method: 'PATCH',
+      method: 'PUT',
       body: JSON.stringify({ status }),
     }),
   
@@ -3492,15 +3501,25 @@ export const transportApi = {
   getAllTransportAlerts: () =>
     apiClient.request<{ success: boolean; data: TransportAlert[] }>('/transport/alerts'),
   
+  // G: the backend only ever registered this under /transport/alerts/program/{id}
+  // (pkg/transport/api/transport_router.go's alertsRoute), never
+  // /transport/programs/{id}/alerts - every call 404'd, so the Transport
+  // dashboard's "Recent Alerts"/"Command Resolutions" sections and the
+  // Dispatcher's Action Queue never actually saw a real alert.
   getProgramAlerts: (programId: number) =>
-    apiClient.request<{ success: boolean; data: TransportAlert[] }>(`/transport/programs/${programId}/alerts`),
-  
+    apiClient.request<{ success: boolean; data: TransportAlert[] }>(`/transport/alerts/program/${programId}`),
+
+  // G: no backend route exists for this at all (there's no per-route alerts
+  // endpoint in transport_router.go) - left as-is rather than pointed at a
+  // path that still wouldn't resolve; RouteDetail.tsx's alerts section is a
+  // separate, still-open gap this doesn't fix.
   getRouteAlerts: (routeId: number) =>
     apiClient.request<{ success: boolean; data: TransportAlert[] }>(`/transport/routes/${routeId}/alerts`),
-  
+
+  // G: backend only ever registered this as PUT.
   resolveTransportAlert: (id: number, resolutionNotes: string) =>
     apiClient.request<{ success: boolean; data: TransportAlert }>(`/transport/alerts/${id}/resolve`, {
-      method: 'POST',
+      method: 'PUT',
       body: JSON.stringify({ resolution_notes: resolutionNotes }),
     }),
 
@@ -3518,25 +3537,31 @@ export const transportApi = {
   getRouteVehicles: (routeId: number) =>
     apiClient.request<{ success: boolean; data: TransportVehicleAssignment[] }>(`/transport/routes/${routeId}/vehicles`),
   
+  // G: the backend only ever registered vehicle assignments under
+  // /transport/vehicle-assignments (pkg/transport/api/transport_router.go),
+  // never /transport/assignments - this and the two calls below all 404'd
+  // before reaching the handler, so the whole Vehicle Assignments page
+  // never actually worked. Found while wiring the Transport Lead
+  // dashboard's "Add Vehicle" action into this same page.
   createVehicleAssignment: (data: {
     route_id: number;
     vehicle_id: number;
     is_return_trip?: boolean;
     notes?: string;
   }) =>
-    apiClient.request<{ success: boolean; data: TransportVehicleAssignment }>('/transport/assignments', {
+    apiClient.request<{ success: boolean; data: TransportVehicleAssignment }>('/transport/vehicle-assignments', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  
+
   updateVehicleAssignmentStatus: (id: number, statusData: { status: string }) =>
-    apiClient.request<{ success: boolean; data: TransportVehicleAssignment }>(`/transport/assignments/${id}/status`, {
-      method: 'PATCH',
+    apiClient.request<{ success: boolean; data: TransportVehicleAssignment }>(`/transport/vehicle-assignments/${id}/status`, {
+      method: 'PUT',
       body: JSON.stringify(statusData),
     }),
   
   deleteVehicleAssignment: (id: number) =>
-    apiClient.request<{ success: boolean; message: string }>(`/transport/assignments/${id}`, {
+    apiClient.request<{ success: boolean; message: string }>(`/transport/vehicle-assignments/${id}`, {
       method: 'DELETE',
     }),
 

@@ -99,6 +99,8 @@ const TeamChat: React.FC = () => {
   const {
     isConnected: isLiveConnected,
     newMessages: liveMessages,
+    typingUsers: liveTypingUsers,
+    sendTypingIndicator,
     clearMessages: clearLiveMessages,
   } = useWebSocket({
     conversationId: selectedConversationId,
@@ -182,6 +184,15 @@ const TeamChat: React.FC = () => {
     [conversations, selectedConversationId]
   );
 
+  // Matches ChatScreen.tsx's typingNames exactly.
+  const typingNames = useMemo(() => {
+    if (!selectedConversation || liveTypingUsers.size === 0) return '';
+    return selectedConversation.members
+      .filter((m) => m.id !== currentUserId && liveTypingUsers.has(m.id))
+      .map((m) => m.name.split(' ')[0])
+      .join(', ');
+  }, [selectedConversation, liveTypingUsers, currentUserId]);
+
   const handleSelectConversation = (conversation: ApiChatConversation) => {
     setSelectedConversationId(conversation.id);
     if (conversation.unread_count > 0) {
@@ -195,10 +206,23 @@ const TeamChat: React.FC = () => {
     }
   };
 
+  // Matches ChatScreen.tsx's handleComposerChange exactly: tell the socket
+  // we're typing, then stop after 3s of no further changes.
+  const typingStopTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const handleComposerChange = (text: string) => {
+    setComposerText(text);
+    if (!selectedConversationId || !isLiveConnected) return;
+    sendTypingIndicator(true);
+    if (typingStopTimeout.current) clearTimeout(typingStopTimeout.current);
+    typingStopTimeout.current = setTimeout(() => sendTypingIndicator(false), 3000);
+  };
+
   const handleSendMessage = async () => {
     if (!selectedConversationId || !composerText.trim() || sending) return;
     const text = composerText.trim();
     setComposerText('');
+    if (typingStopTimeout.current) clearTimeout(typingStopTimeout.current);
+    if (isLiveConnected) sendTypingIndicator(false);
     setSending(true);
     try {
       const res = await chatApi.sendChatMessage(selectedConversationId, text);
@@ -384,7 +408,9 @@ const TeamChat: React.FC = () => {
                     {getConversationTitle(selectedConversation, currentUserId)}
                   </div>
                   <div className="text-xs text-gray-500">
-                    {selectedConversation.type === 'group'
+                    {typingNames
+                      ? `${typingNames} typing…`
+                      : selectedConversation.type === 'group'
                       ? `${selectedConversation.members.length} members`
                       : selectedConversation.members.find((m) => m.id !== currentUserId)?.user_name || 'Direct chat'}
                   </div>
@@ -425,7 +451,7 @@ const TeamChat: React.FC = () => {
               <div className="flex items-end gap-2 px-4 py-3 border-t border-gray-200">
                 <textarea
                   value={composerText}
-                  onChange={(e) => setComposerText(e.target.value)}
+                  onChange={(e) => handleComposerChange(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
