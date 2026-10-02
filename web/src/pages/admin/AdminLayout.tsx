@@ -9,7 +9,6 @@ import BlacklistManagement from './PerformanceAnalytics';
 import IncidentManagement from './IncidentManagement';
 import CommunicationCenter from './CommunicationCenter';
 import UserManagement from './UserManagement';
-import RoleAssignment from './RoleAssignment';
 import LiveOperations from './LiveOperations';
 import OperationReports from './OperationReports';
 import Schedules from './Schedules';
@@ -70,8 +69,6 @@ const AdminLayout: React.FC = () => {
         return <CommunicationCenter />;
       case 'user-management':
         return <UserManagement />;
-      case 'role-assignment':
-        return <RoleAssignment />;
       case 'operations':
         return <LiveOperations />;
       case 'operation-reports':
