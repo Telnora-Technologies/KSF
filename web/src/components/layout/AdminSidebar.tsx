@@ -22,7 +22,13 @@ import {
   BadgeCheck,
   Rocket,
   MessageCircle,
-  UserCog
+  UserCog,
+  Car,
+  CreditCard,
+  Map,
+  Server,
+  FileSearch,
+  Star
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button'; // This path is correct for this file
@@ -52,13 +58,22 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'id-management', title: 'ID Management', icon: BadgeCheck },
     { id: 'onboarding-wizard', title: 'Admin Setup', icon: Rocket },
     { id: 'gps-tracking', title: 'GPS Tracking', icon: MapPin },
+    { id: 'central-map', title: 'Central Map', icon: Map },
     { id: 'communication', title: 'Communication', icon: MessageSquare },
+    { id: 'alerts', title: 'Alerts', icon: Bell },
     { id: 'training-center', title: 'Training Center', icon: GraduationCap },
+    { id: 'sops', title: 'SOPs', icon: FileSearch },
     { id: 'incidents', title: 'Incidents', icon: AlertTriangle },
     { id: 'reports', title: 'BlackList Management', icon: FileText },
+    { id: 'analytics', title: 'Analytics', icon: BarChart3 },
+    { id: 'audit-logs', title: 'System Logs', icon: Server },
     { id: 'user-management', title: 'User Management', icon: Users },
     { id: 'role-assignment', title: 'Role Assignment', icon: UserCog },
     { id: 'workforce-management', title: 'Workforce Management', icon: Briefcase },
+    { id: 'manage-vips', title: 'Manage VIPs', icon: CreditCard },
+    { id: 'vip-report', title: 'VIP Report', icon: Star },
+    { id: 'vehicles', title: 'Vehicles', icon: Car },
+    { id: 'lost-and-found', title: 'Lost & Found', icon: FileSearch },
     { id: 'chat', title: 'Team Chat', icon: MessageCircle },
     { id: 'notifications', title: 'Notifications', icon: Bell },
     { id: 'settings', title: 'Settings', icon: Settings },

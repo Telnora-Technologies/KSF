@@ -21,6 +21,14 @@ import EmergencyPush from './EmergencyPush';
 import BulkImport from './BulkImport';
 import IdManagement from './IdManagement';
 import OnboardingWizard from './OnboardingWizard';
+import VipPassManagement from '../access-control/VipPassManagement';
+import VipReportPage from '../monitoring-evaluation/VipReport';
+import VehicleAccessManagement from '../access-control/VehicleAccessManagement';
+import LostAndFound from '../access-control/LostAndFound';
+import MEAnalytics from '../monitoring-evaluation/MEAnalytics';
+import CentralMap from './CentralMap';
+import Alerts from './Alerts';
+import Sops from './Sops';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -85,6 +93,24 @@ const AdminLayout: React.FC = () => {
         return <IdManagement />;
       case 'onboarding-wizard':
         return <OnboardingWizard />;
+      case 'manage-vips':
+        return <VipPassManagement />;
+      case 'vip-report':
+        return <VipReportPage />;
+      case 'vehicles':
+        return <VehicleAccessManagement />;
+      case 'lost-and-found':
+        return <LostAndFound />;
+      case 'analytics':
+        return <MEAnalytics />;
+      case 'central-map':
+        return <CentralMap />;
+      case 'alerts':
+        return <Alerts />;
+      case 'sops':
+        return <Sops />;
+      case 'audit-logs':
+        return <UserManagement initialPage="Audit Logs" />;
       case 'chat':
         return <TeamChat />;
       case 'notifications':

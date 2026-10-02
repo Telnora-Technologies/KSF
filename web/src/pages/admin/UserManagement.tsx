@@ -75,10 +75,14 @@ const formatDate = (dateString: string) => {
   }
 };
 
-const UserManagement: React.FC = () => {
+interface UserManagementProps {
+  initialPage?: string;
+}
+
+const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All Users' }) => {
   // State for active page, default to 'All Users'
   const { user: signedInUser } = useAuth();
-  const [activePage, setActivePage] = useState<string>('All Users');
+  const [activePage, setActivePage] = useState<string>(initialPage);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive' | 'suspended'>('all');
   const [filtersOpen, setFiltersOpen] = useState(false);
