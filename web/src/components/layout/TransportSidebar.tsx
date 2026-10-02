@@ -11,7 +11,9 @@ import {
   UserX,
   Settings,
   X,
-  MessageCircle
+  MessageCircle,
+  Map,
+  AlertCircle,
 } from 'lucide-react';
 
 interface TransportSidebarProps {
@@ -31,6 +33,8 @@ const menuItemsLead = [
   { id: 'alerts', label: 'Alerts', icon: Bell },
   { id: 'myteam', label: 'My Team', icon: Users },
   { id: 'operations', label: 'Operations Log', icon: History },
+  { id: 'central-map', label: 'Central Map', icon: Map },
+  { id: 'emergency-push', label: 'Emergency Push', icon: AlertCircle },
   { id: 'chat', label: 'Team Chat', icon: MessageCircle },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -40,7 +44,10 @@ const menuItemsDispatcher = [
   { id: 'dashboard', label: 'Command Overview', icon: LayoutDashboard },
   { id: 'assignments', label: 'Route Operations', icon: Bus },
   { id: 'alerts', label: 'Alerts', icon: Bell },
+  { id: 'fleet', label: 'Fleet', icon: Truck },
   { id: 'operations', label: 'Operations Log', icon: History },
+  { id: 'central-map', label: 'Central Map', icon: Map },
+  { id: 'emergency-push', label: 'Emergency Push', icon: AlertCircle },
   { id: 'chat', label: 'Team Chat', icon: MessageCircle },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -49,6 +56,7 @@ const menuItemsDispatcher = [
 const menuItemsConductor = [
   { id: 'dashboard', label: 'My Vehicle', icon: LayoutDashboard },
   { id: 'blacklist', label: 'Blacklist', icon: UserX },
+  { id: 'emergency-push', label: 'Emergency Push', icon: AlertCircle },
   { id: 'chat', label: 'Team Chat', icon: MessageCircle },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'settings', label: 'Settings', icon: Settings },

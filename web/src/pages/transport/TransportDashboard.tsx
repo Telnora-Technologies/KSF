@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { transportApi } from '../../services/api';
 import { TransportDashboardOverview, TransportProgram, TransportAlert, VehicleRequest, TransportFleetVehicle } from '../../types';
+import EmergencyAlertButton from '../shared/EmergencyAlertButton';
 
 const TransportDashboard: React.FC = () => {
   const [stats, setStats] = useState<TransportDashboardOverview | null>(null);
@@ -207,6 +208,8 @@ const TransportDashboard: React.FC = () => {
           </button>
         </div>
       </div>
+
+      <EmergencyAlertButton basePath="/transport" />
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

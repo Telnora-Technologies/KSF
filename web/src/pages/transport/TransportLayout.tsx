@@ -10,6 +10,8 @@ import VehicleAssignments from './VehicleAssignments';
 import AlertsManagement from './AlertsManagement';
 import OperationsLog from './OperationsLog';
 import TransportMyTeam from './TransportMyTeam';
+import CentralMap from '../admin/CentralMap';
+import EmergencyPush from '../shared/EmergencyPush';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -53,6 +55,10 @@ const TransportLayout: React.FC = () => {
         return <TransportMyTeam />;
       case 'operations':
         return <OperationsLog />;
+      case 'central-map':
+        return <CentralMap />;
+      case 'emergency-push':
+        return <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin, QRF and M&E" />;
       case 'chat':
         return <TeamChat />;
       case 'notifications':

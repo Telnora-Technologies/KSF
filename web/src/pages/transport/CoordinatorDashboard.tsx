@@ -1,14 +1,27 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, Users, Clock, AlertTriangle, CheckCircle, LogOut, RefreshCw } from 'lucide-react';
+import { MapPin, Users, Clock, AlertTriangle, CheckCircle, LogOut, RefreshCw, MessageCircle, Bell as BellIcon, Settings as SettingsIcon, AlertCircle } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { transportApi } from '../../services/api';
 import { CoordinatorMyRouteResponse } from '../../types';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
+import TeamChat from '../shared/TeamChat';
+import NotificationsPage from '../shared/NotificationsPage';
+import Settings from '../shared/Settings';
+import EmergencyPush from '../shared/EmergencyPush';
 
+// Coordinator has no sidebar layout on web (rendered standalone at
+// /coordinator), but rolePermissions.ts's allowedScreens for
+// transport_coordinator includes chat/notifications/settings/emergencyPush -
+// previously unreachable here. Switches content by ?page= like every other
+// role's layout, defaulting to the dashboard itself.
 const CoordinatorDashboard: React.FC = () => {
   const { logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const currentPage = new URLSearchParams(location.search).get('page') || 'dashboard';
   const [assignedRoute, setAssignedRoute] = useState<CoordinatorMyRouteResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -92,22 +105,52 @@ const CoordinatorDashboard: React.FC = () => {
     );
   }
 
-  if (!assignedRoute) {
+  if (!assignedRoute && currentPage === 'dashboard') {
     return (
-      <div className="min-h-screen bg-gray-100 p-6">
-        <div className="max-w-4xl mx-auto">
+      <div className="min-h-screen bg-gray-100">
+        <header className="bg-white border-b border-gray-200 px-6 py-4">
+          <div className="flex items-center justify-between max-w-6xl mx-auto">
+            <div className="flex items-center space-x-4">
+              <div className="w-10 h-10 bg-primary-500 rounded-lg flex items-center justify-center">
+                <Users className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 className="text-xl font-semibold text-gray-800">Coordinator Dashboard</h1>
+                <p className="text-sm text-gray-500">Real-time route data entry</p>
+              </div>
+            </div>
+            <div className="flex items-center space-x-2">
+              <UnitSwitcher />
+              <RoleSwitcher />
+              <button onClick={() => navigate('/coordinator?page=emergency-push')} className="p-2 text-red-600 hover:bg-red-50 rounded-lg" title="Emergency Push">
+                <AlertCircle className="w-5 h-5" />
+              </button>
+              <button onClick={() => navigate('/coordinator?page=chat')} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg" title="Team Chat">
+                <MessageCircle className="w-5 h-5" />
+              </button>
+              <button onClick={() => navigate('/coordinator?page=notifications')} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg" title="Notifications">
+                <BellIcon className="w-5 h-5" />
+              </button>
+              <button onClick={() => navigate('/coordinator?page=settings')} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg" title="Settings">
+                <SettingsIcon className="w-5 h-5" />
+              </button>
+              <NotificationBell />
+              <button
+                onClick={() => logout()}
+                className="flex items-center space-x-2 px-3 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </header>
+        <div className="max-w-4xl mx-auto p-6">
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center">
             <Users className="w-16 h-16 text-gray-300 mx-auto mb-4" />
             <h2 className="text-xl font-bold text-gray-800 mb-2">No Assigned Route</h2>
             <p className="text-gray-600 mb-4">
               You don't have an assigned route at this time. Please contact your Transport Lead.
             </p>
-            <button
-              onClick={() => logout()}
-              className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
-            >
-              Logout
-            </button>
           </div>
         </div>
       </div>
@@ -134,6 +177,18 @@ const CoordinatorDashboard: React.FC = () => {
             </span>
             <UnitSwitcher />
             <RoleSwitcher />
+            <button onClick={() => navigate('/coordinator?page=emergency-push')} className="p-2 text-red-600 hover:bg-red-50 rounded-lg" title="Emergency Push">
+              <AlertCircle className="w-5 h-5" />
+            </button>
+            <button onClick={() => navigate('/coordinator?page=chat')} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg" title="Team Chat">
+              <MessageCircle className="w-5 h-5" />
+            </button>
+            <button onClick={() => navigate('/coordinator?page=notifications')} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg" title="Notifications">
+              <BellIcon className="w-5 h-5" />
+            </button>
+            <button onClick={() => navigate('/coordinator?page=settings')} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg" title="Settings">
+              <SettingsIcon className="w-5 h-5" />
+            </button>
             <NotificationBell />
             <button
               onClick={() => logout()}
@@ -146,6 +201,17 @@ const CoordinatorDashboard: React.FC = () => {
         </div>
       </header>
 
+      {currentPage === 'chat' ? (
+        <main className="max-w-6xl mx-auto"><TeamChat /></main>
+      ) : currentPage === 'notifications' ? (
+        <main className="max-w-6xl mx-auto"><NotificationsPage /></main>
+      ) : currentPage === 'settings' ? (
+        <main className="max-w-6xl mx-auto"><Settings /></main>
+      ) : currentPage === 'emergency-push' ? (
+        <main className="max-w-6xl mx-auto">
+          <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin, QRF and M&E" />
+        </main>
+      ) : (
       <main className="p-6 max-w-6xl mx-auto">
         {/* Route Summary Card */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
@@ -337,6 +403,7 @@ const CoordinatorDashboard: React.FC = () => {
           </div>
         )}
       </main>
+      )}
     </div>
   );
 };
