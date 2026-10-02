@@ -7,6 +7,10 @@ import OperationsLog from '../transport/OperationsLog';
 // -> src/features/transport/screens/OperationsLogScreen.tsx) - it's already a
 // read-only activity log with no edit/create/delete controls at all, so the
 // web equivalent is reused as-is rather than duplicated.
-const TransportReports: React.FC = () => <OperationsLog />;
+const TransportReports: React.FC = () => (
+  <div className="p-6">
+    <OperationsLog />
+  </div>
+);
 
 export default TransportReports;
