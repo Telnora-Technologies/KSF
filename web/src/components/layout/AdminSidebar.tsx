@@ -28,7 +28,8 @@ import {
   Map,
   Server,
   FileSearch,
-  Star
+  Star,
+  Activity
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button'; // This path is correct for this file
@@ -68,6 +69,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'analytics', title: 'Analytics', icon: BarChart3 },
     { id: 'audit-logs', title: 'System Logs', icon: Server },
     { id: 'user-management', title: 'User Management', icon: Users },
+    { id: 'personnel-status', title: 'Live Status', icon: Activity },
     { id: 'role-assignment', title: 'Role Assignment', icon: UserCog },
     { id: 'workforce-management', title: 'Workforce Management', icon: Briefcase },
     { id: 'manage-vips', title: 'Manage VIPs', icon: CreditCard },

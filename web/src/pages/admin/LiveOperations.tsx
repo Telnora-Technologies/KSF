@@ -389,7 +389,7 @@ const LiveOperations: React.FC = () => {
     setIsPersonnelModalOpen(true);
     setLoadingPersonnel(true);
     try {
-      const res = await operationsApi.getUsersLocations();
+      const res = await adminApi.getUsersLocations();
       if (res.success && Array.isArray(res.data)) setPersonnelList(res.data);
     } catch {
       setPersonnelList([]);
