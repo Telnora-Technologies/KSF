@@ -15,6 +15,8 @@ import {
   UserX,
   MessageCircle,
   Bell,
+  GitBranch,
+  AlertCircle,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button';
@@ -40,6 +42,10 @@ const GideonSidebar: React.FC<GideonSidebarProps> = ({
     { id: 'shifts', title: 'Shift Scheduler', icon: CalendarClock },
     { id: 'operation-report', title: 'Send Operation Report', icon: FileText },
     { id: 'badge-pass', title: 'VIP Passes', icon: Star },
+    { id: 'escalations', title: 'Escalations', icon: GitBranch },
+    { id: 'central-map', title: 'Central Map', icon: Crosshair },
+    { id: 'alerts', title: 'Alerts', icon: Bell },
+    { id: 'emergency-push', title: 'Emergency Push', icon: AlertCircle },
     { id: 'blacklist', title: 'Blacklist', icon: UserX },
     { id: 'chat', title: 'Team Chat', icon: MessageCircle },
     { id: 'notifications', title: 'Notifications', icon: Bell },

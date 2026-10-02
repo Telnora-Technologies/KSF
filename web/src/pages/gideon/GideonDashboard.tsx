@@ -6,7 +6,13 @@ import {
   Radio,
   ShieldAlert,
   Clock,
+  FileText,
+  Star,
+  CalendarClock,
+  GitBranch,
+  Bell,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import {
   operationsApi,
   specialRolesApi,
@@ -20,6 +26,7 @@ import {
 } from '../../services/api';
 
 const GideonDashboard: React.FC = () => {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [operation, setOperation] = useState<ApiOperation | null>(null);
@@ -144,6 +151,33 @@ const GideonDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Quick Actions - mirrors CommandScreen.tsx's action rows exactly */}
+      <div className="bg-white border border-gray-200 rounded-xl p-6">
+        <h2 className="text-sm font-semibold text-gray-900 mb-4">Quick Actions</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[
+            { title: 'Send Operation Report', icon: FileText, color: 'text-blue-600', bg: 'bg-blue-50', page: 'operation-report' },
+            { title: 'VIP Directory', icon: Star, color: 'text-violet-600', bg: 'bg-violet-50', page: 'badge-pass' },
+            { title: 'Shift Schedule', icon: CalendarClock, color: 'text-green-600', bg: 'bg-green-50', page: 'shifts' },
+            { title: 'Central Map', icon: Crosshair, color: 'text-violet-600', bg: 'bg-violet-50', page: 'central-map' },
+            { title: 'Reports', icon: AlertTriangle, color: 'text-red-600', bg: 'bg-red-50', page: 'incidents' },
+            { title: 'Escalations', icon: GitBranch, color: 'text-amber-600', bg: 'bg-amber-50', page: 'escalations' },
+            { title: 'Alerts', icon: Bell, color: 'text-amber-600', bg: 'bg-amber-50', page: 'alerts' },
+          ].map(tile => (
+            <button
+              key={tile.page}
+              onClick={() => navigate(`/gideon?page=${tile.page}`)}
+              className="flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:bg-gray-50 text-center"
+            >
+              <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${tile.bg}`}>
+                <tile.icon className={`w-5 h-5 ${tile.color}`} />
+              </div>
+              <div className="text-xs font-semibold text-gray-900">{tile.title}</div>
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {stats.map((stat) => (

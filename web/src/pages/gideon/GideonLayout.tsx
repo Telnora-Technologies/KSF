@@ -11,6 +11,10 @@ import GideonShifts from './GideonShifts';
 import GideonOperationReport from './GideonOperationReport';
 import GideonVipPasses from './GideonVipPasses';
 import GideonBlacklist from './GideonBlacklist';
+import GideonEscalations from './GideonEscalations';
+import CentralMap from '../admin/CentralMap';
+import Alerts from '../admin/Alerts';
+import EmergencyPush from '../shared/EmergencyPush';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -48,6 +52,14 @@ const GideonLayout: React.FC = () => {
         return <GideonVipPasses />;
       case 'blacklist':
         return <GideonBlacklist />;
+      case 'escalations':
+        return <GideonEscalations />;
+      case 'central-map':
+        return <CentralMap />;
+      case 'alerts':
+        return <Alerts />;
+      case 'emergency-push':
+        return <EmergencyPush reach="the people on your operation, plus Admin, QRF and M&E" />;
       case 'chat':
         return <TeamChat />;
       case 'notifications':
