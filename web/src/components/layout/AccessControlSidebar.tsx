@@ -12,6 +12,9 @@ import {
   MessageCircle,
   Bell,
   AlertTriangle,
+  AlertCircle,
+  History,
+  Star,
   ScanLine
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
@@ -38,6 +41,9 @@ const AccessControlSidebar: React.FC<AccessControlSidebarProps> = ({
     { id: 'badge-management', title: 'Badge Management', icon: CreditCard },
     { id: 'lost-found', title: 'Lost & Found', icon: Search },
     { id: 'incident-tagging', title: 'Incident Tagging', icon: AlertTriangle },
+    { id: 'incident-history', title: 'Incident History', icon: History },
+    { id: 'emergency-push', title: 'Escalate', icon: AlertCircle },
+    { id: 'my-leadership', title: 'My Team', icon: Star },
     { id: 'chat', title: 'Team Chat', icon: MessageCircle },
     { id: 'notifications', title: 'Notifications', icon: Bell },
     // { id: 'settings', title: 'Settings', icon: Settings }

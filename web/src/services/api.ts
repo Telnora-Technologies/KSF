@@ -1988,7 +1988,13 @@ class ApiClient {
       const endpoint = assignedTo ? `/incident?assigned_to=${assignedTo}` : '/incident';
       return this.request(endpoint);
   }
-  
+
+  // Matches the phone's useGetIncidentsByUserQuery (GET /incident/:userId) -
+  // every incident this specific user has personally submitted.
+  async getIncidentsByUser(userId: number): Promise<{ success: boolean; data: ApiIncident[] }> {
+      return this.request(`/incident/${userId}`);
+  }
+
   async updateIncidentStatus(incidentId: number, statusData: {
       // Real backend values (pkg/incident/usecase) - 'Investigating' was
       // never one of them; the detail modal offered it anyway and it did
@@ -2895,6 +2901,7 @@ export const incidentApi = {
     reportIncident: (incidentData: Parameters<ApiClient['reportIncident']>[0], assignedTo?: number) =>
         apiClient.reportIncident(incidentData, assignedTo),
     getIncidents: (assignedTo?: number) => apiClient.getIncidents(assignedTo),
+    getIncidentsByUser: (userId: number) => apiClient.getIncidentsByUser(userId),
     updateIncidentStatus: (incidentId: number, statusData: Parameters<ApiClient['updateIncidentStatus']>[1]) =>
         apiClient.updateIncidentStatus(incidentId, statusData),
     updateIncidentDetails: (incidentId: number, detailsData: Parameters<ApiClient['updateIncidentDetails']>[1]) =>

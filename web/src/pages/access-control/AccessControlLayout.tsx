@@ -9,6 +9,9 @@ import LostAndFound from './LostAndFound';
 import VipPassManagement from './VipPassManagement';
 import VipLookup from './VipLookup';
 import IncidentTagging from './IncidentTagging';
+import AccessControlIncidentHistory from './AccessControlIncidentHistory';
+import EmergencyPush from '../shared/EmergencyPush';
+import MyLeadership from '../monitoring-evaluation/MyLeadership';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -48,6 +51,12 @@ const AccessControlLayout: React.FC = () => {
         return <VipLookup />;
       case 'incident-tagging':
         return <IncidentTagging />;
+      case 'incident-history':
+        return <AccessControlIncidentHistory />;
+      case 'emergency-push':
+        return <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin, QRF and M&E" />;
+      case 'my-leadership':
+        return <MyLeadership />;
       case 'chat':
         return <TeamChat />;
       case 'notifications':
