@@ -658,23 +658,25 @@ const LiveOperations: React.FC = () => {
                 return (
                   <div
                     key={operation.id}
-                    className="flex items-center space-x-4 p-4 bg-gray-50 rounded-lg"
+                    className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-4 bg-gray-50 rounded-lg"
                   >
-                    <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
-                      <OperationIcon className="w-5 h-5 text-gray-700" />
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center space-x-3 mb-1">
-                        <h4 className="text-sm font-medium text-gray-900">
-                          {operation.title}
-                        </h4>
-                        {getStatusIcon(operation.status)}
+                    <div className="flex items-center space-x-4">
+                      <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                        <OperationIcon className="w-5 h-5 text-gray-700" />
                       </div>
-                      <div className="text-xs text-gray-600">
-                        {operation.startTime}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center space-x-3 mb-1">
+                          <h4 className="text-sm font-medium text-gray-900">
+                            {operation.title}
+                          </h4>
+                          {getStatusIcon(operation.status)}
+                        </div>
+                        <div className="text-xs text-gray-600">
+                          {operation.startTime}
+                        </div>
                       </div>
                     </div>
-                    <div className="flex items-center space-x-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                       <div className="flex items-center space-x-2">
                         <div className="w-6 h-6 bg-gray-200 rounded-full flex items-center justify-center">
                           <User className="w-3 h-3 text-gray-700" />
