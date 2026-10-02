@@ -428,17 +428,19 @@ func (c *Client) ReadMessage() {
 			continue
 		}
 
-		// Every other message type is scoped to the one conversation this
-		// connection was opened for.
-		if msg.ConvID != c.conversationID {
-			log.Printf("Unauthorized conversation access: user_id=%d, conv_id=%d\n", c.user.ID, msg.ConvID)
-			continue
-		}
-
 		switch msg.Type {
 		case "typing":
+			// The client sends conversation_id nested inside "data", not at
+			// this envelope's top level (msg.ConvID, unlike here, is never
+			// set by either the phone or web client for this message type
+			// and so was always 0) - scope against the id actually carried
+			// by the payload instead.
 			var typing TypingIndicator
 			if err := json.Unmarshal(msg.Data, &typing); err == nil {
+				if typing.ConversationID != c.conversationID {
+					log.Printf("Unauthorized conversation access: user_id=%d, conv_id=%d\n", c.user.ID, typing.ConversationID)
+					continue
+				}
 				c.hub.BroadcastTypingIndicator(typing.ConversationID, c.user.ID, typing.IsTyping)
 			}
 
