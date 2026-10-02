@@ -79,6 +79,7 @@ const TagIncident: React.FC = () => {
           value={location}
           onChange={(e) => setLocation(e.target.value)}
           placeholder="e.g. Near Gate 1, Parking Lot B..."
+          className="bg-white border-gray-300 text-gray-900"
         />
 
         <div>
@@ -117,6 +118,7 @@ const TagIncident: React.FC = () => {
             value={officerName}
             onChange={(e) => setOfficerName(e.target.value)}
             placeholder="Officer name"
+            className="bg-white border-gray-300 text-gray-900"
           />
           <Input
             type="tel"
@@ -125,6 +127,7 @@ const TagIncident: React.FC = () => {
             value={officerContact}
             onChange={(e) => setOfficerContact(e.target.value)}
             placeholder="Contact number"
+            className="bg-white border-gray-300 text-gray-900"
           />
         </div>
 
