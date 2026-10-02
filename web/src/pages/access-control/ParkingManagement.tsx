@@ -459,7 +459,7 @@ const ParkingManagement: React.FC = () => {
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex items-center">
                     <div className="h-8 w-8 rounded bg-gray-100 flex items-center justify-center mr-3 font-mono font-bold text-gray-700 text-xs">
-                      {record.plate_number.slice(0,2)}
+                      {record.plate_number?.slice(0,2) || '—'}
                     </div>
                     <div>
                       <div className="text-sm font-medium text-gray-900 font-mono">{record.plate_number}</div>
