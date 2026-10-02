@@ -28,7 +28,8 @@ import {
   Server,
   FileSearch,
   Star,
-  Activity
+  Activity,
+  Zap
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button'; // This path is correct for this file
@@ -49,6 +50,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const menuItems = [
     { id: 'dashboard', title: 'Dashboard', icon: Home },
     { id: 'operations', title: 'Operations', icon: Shield },
+    { id: 'security', title: 'Security', icon: Zap },
     { id: 'operation-reports', title: 'Operation Reports', icon: FileBarChart },
     { id: 'schedules', title: 'Schedules', icon: Calendar },
     { id: 'daily-summary', title: 'Daily Summary', icon: ClipboardList },

@@ -29,6 +29,7 @@ import CentralMap from './CentralMap';
 import Alerts from './Alerts';
 import Sops from './Sops';
 import PersonnelStatus from './PersonnelStatus';
+import Triggers from '../monitoring-evaluation/Triggers';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -111,6 +112,8 @@ const AdminLayout: React.FC = () => {
         return <UserManagement initialPage="Audit Logs" />;
       case 'personnel-status':
         return <PersonnelStatus />;
+      case 'security':
+        return <Triggers />;
       case 'chat':
         return <TeamChat />;
       case 'notifications':
