@@ -64,7 +64,7 @@ const EmergencyAlert: React.FC = () => {
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="input w-full"
+            className="input w-full bg-white border-gray-300 text-gray-900"
             placeholder="Alert title"
           />
         </div>
@@ -72,7 +72,7 @@ const EmergencyAlert: React.FC = () => {
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">Message (Optional)</label>
           <textarea
-            className="input w-full"
+            className="input w-full bg-white border-gray-300 text-gray-900"
             rows={4}
             value={message}
             onChange={(e) => setMessage(e.target.value)}

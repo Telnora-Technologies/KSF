@@ -153,7 +153,7 @@ const ReportIncident: React.FC = () => {
         <div>
           <label className="text-sm font-medium text-gray-700 block mb-2">Incident Narrative</label>
           <textarea
-            className="input w-full"
+            className="input w-full bg-white border-gray-300 text-gray-900"
             rows={4}
             placeholder="Describe the crowd dynamics..."
             value={description}

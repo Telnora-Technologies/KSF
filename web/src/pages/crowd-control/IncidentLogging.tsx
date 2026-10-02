@@ -250,7 +250,7 @@ const IncidentLogging: React.FC = () => {
           <div>
             <label className="text-sm font-medium text-gray-700 block mb-2">Description</label>
             <textarea
-              className="input w-full"
+              className="input w-full bg-white border-gray-300 text-gray-900"
               rows={3}
               placeholder="Describe the incident..."
               value={description}
@@ -333,7 +333,7 @@ const IncidentLogging: React.FC = () => {
                 {openNoteFor === inc.id && (
                   <div className="mt-3 pt-3 border-t border-gray-200">
                     <textarea
-                      className="input w-full"
+                      className="input w-full bg-white border-gray-300 text-gray-900"
                       rows={2}
                       placeholder="Enter follow-up note..."
                       value={noteDrafts[inc.id] || ''}
@@ -349,7 +349,7 @@ const IncidentLogging: React.FC = () => {
                 {openResolveFor === inc.id && (
                   <div className="mt-3 pt-3 border-t border-gray-200">
                     <textarea
-                      className="input w-full"
+                      className="input w-full bg-white border-gray-300 text-gray-900"
                       rows={2}
                       placeholder="Resolution note (required)..."
                       value={resolveDrafts[inc.id] || ''}
