@@ -6,11 +6,13 @@ import TrafficUnitSidebar from '../../components/layout/TrafficUnitSidebar';
 import TrafficDashboard from './TrafficDashboard';
 import TrafficIncidentReport from './TrafficIncidentReport';
 import IncidentHistory from '../shared/IncidentHistory';
-import VehicleTracking from './VehicleTracking';
+import VehicleAccessManagement from '../access-control/VehicleAccessManagement';
 import VipVehicles from './VipVehicles';
 import ParkingZones from './ParkingZones';
 import AssignZoneOfficers from './AssignZoneOfficers';
 import Blacklist from './Blacklist';
+import EmergencyPush from '../shared/EmergencyPush';
+import MyLeadership from '../monitoring-evaluation/MyLeadership';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -57,14 +59,18 @@ const TrafficUnitLayout: React.FC = () => {
         return <TrafficIncidentReport />;
       case 'incident-history':
         return <IncidentHistory reportType="traffic" subtitle="Traffic Reports" />;
-      case 'vehicle-tracking':
-        return <VehicleTracking />;
+      case 'vehicles':
+        return <VehicleAccessManagement />;
       case 'vip-vehicles':
         return <VipVehicles />;
       case 'parking-zones':
         return <ParkingZones />;
       case 'assign-zone-officers':
         return <AssignZoneOfficers />;
+      case 'my-leadership':
+        return <MyLeadership />;
+      case 'emergency-push':
+        return <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin, QRF and M&E" />;
       case 'blacklist':
         return <Blacklist />;
       case 'chat':

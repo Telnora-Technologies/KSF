@@ -15,7 +15,9 @@ import {
   PlusCircle,
   Users as UsersIcon,
   MessageCircle,
-  Bell
+  Bell,
+  Star,
+  AlertCircle,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button';
@@ -39,9 +41,11 @@ const TrafficUnitSidebar: React.FC<TrafficUnitSidebarProps> = ({
     { id: 'dashboard', title: 'Dashboard', icon: Home },
     { id: 'incident-report', title: 'Report Incident', icon: AlertTriangle },
     { id: 'incident-history', title: 'Incident History', icon: History },
-    { id: 'vehicle-tracking', title: 'Vehicle Entry/Tracking', icon: CarFront },
+    { id: 'vehicles', title: 'Vehicles', icon: CarFront },
     { id: 'vip-vehicles', title: 'VIP Vehicles', icon: Car },
-    { id: 'parking-zones', title: 'Parking Zones', icon: ParkingCircle },
+    { id: 'parking-zones', title: 'Live Map (Parking Zones)', icon: ParkingCircle },
+    { id: 'my-leadership', title: 'My Team', icon: Star },
+    { id: 'emergency-push', title: 'Emergency Alert', icon: AlertCircle },
     { id: 'blacklist', title: 'Blacklist', icon: UserX },
     { id: 'chat', title: 'Team Chat', icon: MessageCircle },
     { id: 'notifications', title: 'Notifications', icon: Bell },

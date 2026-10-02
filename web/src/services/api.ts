@@ -2504,6 +2504,12 @@ class ApiClient {
       return this.request('/traffic_control/officers/eligible');
   }
 
+  // Matches the phone's useGetMyZoneAssignmentQuery - the signed-in
+  // officer's own zone, shown as the "My Zone" card on TrafficControlScreen.
+  async getMyZoneAssignment(): Promise<{ success: boolean; data: ApiZoneOfficerAssignment | null }> {
+      return this.request('/traffic_control/officers/my-zone');
+  }
+
   async getZoneOfficers(zoneId: number): Promise<{ success: boolean; data: ApiZoneOfficerAssignment[] }> {
       return this.request(`/traffic_control/parking_zones/${zoneId}/officers`);
   }
@@ -3010,6 +3016,7 @@ export const trafficControlApi = {
     setZoneOpenStatus: (zoneId: number, openData: Parameters<ApiClient['setZoneOpenStatus']>[1]) =>
         apiClient.setZoneOpenStatus(zoneId, openData),
     getEligibleZoneOfficers: () => apiClient.getEligibleZoneOfficers(),
+    getMyZoneAssignment: () => apiClient.getMyZoneAssignment(),
     getZoneOfficers: (zoneId: number) => apiClient.getZoneOfficers(zoneId),
     assignZoneOfficer: (zoneId: number, officerId: number) => apiClient.assignZoneOfficer(zoneId, officerId),
     removeZoneOfficer: (zoneId: number, officerId: number) => apiClient.removeZoneOfficer(zoneId, officerId),
