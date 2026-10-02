@@ -15,13 +15,11 @@ import {
   UserX,
   Lock,
   Eye,
-  AlertCircle,
   ChevronDown,
   X,
   Save,
   Loader2,
-  Upload,  // Added
-  History  // Added
+  History
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -30,11 +28,9 @@ import { useAuth } from '../../hooks/useAuth';
 import {
   adminApi,
   authApi,
-  blacklistApi, // Added
-  ApiUser, 
-  ApiRole, 
+  ApiUser,
+  ApiRole,
   ApiAuditLog,
-  ApiBlacklistEntry // Added
 } from '../../services/api';
 
 // Same rule the server enforces (pkg/users/model CheckNewPassword, mirrored
@@ -56,23 +52,6 @@ const passwordProblem = (password: string, username?: string): string | null => 
   if (utf8Bytes(password) > MAX_PASSWORD_BYTES) return `Password is too long: use at most ${MAX_PASSWORD_BYTES} characters.`;
   if (username && password.trim().toLowerCase() === username.trim().toLowerCase()) return 'Password cannot be the same as the username.';
   return null;
-};
-
-// Helper to format date
-const formatDate = (dateString: string) => {
-  try {
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return "Invalid Date";
-    return date.toLocaleString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch (e) {
-    return dateString;
-  }
 };
 
 interface UserManagementProps {
@@ -128,9 +107,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
   const [resettingPassword, setResettingPassword] = useState(false);
   const [tempPassword, setTempPassword] = useState<string | null>(null);
 
-  // State for Upload Users
-  const [csvFile, setCsvFile] = useState<File | null>(null);
-  
   // State for Audit Logs
   const [auditLogs, setAuditLogs] = useState<ApiAuditLog[]>([]);
   // '' (empty) = All Activity (system-wide feed), matching the phone app's
@@ -141,10 +117,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
   const [auditPage, setAuditPage] = useState(1);
   const [auditTotal, setAuditTotal] = useState(0);
   const [auditFailedTotal, setAuditFailedTotal] = useState(0);
-  
-  // State for Blocked Users
-  const [blockedUsers, setBlockedUsers] = useState<ApiBlacklistEntry[]>([]);
-
 
   // Stats - dynamically update roles count
   const stats = [
@@ -169,13 +141,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
       trend: 'up',
       icon: Shield
     },
-    {
-      title: 'Blocked Users',
-      value: blockedUsers.length.toLocaleString(), // Updated
-      change: '',
-      trend: 'down',
-      icon: AlertCircle // Changed
-    }
   ];
 
   // Fetch initial data (users and roles)
@@ -251,9 +216,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
   // Fetch data for specific pages when activePage changes
   useEffect(() => {
     const fetchPageData = () => {
-        if (activePage === 'Blocked Users') {
-            fetchBlockedUsers();
-        }
         // Defaults to the All Activity feed, same as the phone app.
         if (activePage === 'Audit Logs') {
             fetchAllAuditLogs(1);
@@ -345,23 +307,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
   };
 
   // Fetch blocked users
-  const fetchBlockedUsers = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-        const response = await blacklistApi.getBlacklistedUsers();
-        if (response.success && Array.isArray(response.data)) {
-            setBlockedUsers(response.data);
-        } else {
-            throw new Error((response as any).message || "Failed to fetch blocked users.");
-        }
-    } catch (err: any) {
-        setError(err.message);
-    } finally {
-        setLoading(false);
-    }
-  };
-
   // Handle Add User form submission
   const handleAddUserSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -472,33 +417,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
     }
   };
   
-  // Handle CSV Upload
-  const handleUploadSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!csvFile) {
-        alert("Please select a CSV file to upload.");
-        return;
-    }
-    setIsSubmitting(true);
-    setError(null);
-    try {
-        const response = await adminApi.uploadCsvForUsers(csvFile);
-        if (response.success) {
-            alert("Users uploaded successfully!");
-            setCsvFile(null);
-            (e.target as HTMLFormElement).reset();
-            fetchData(); 
-        } else {
-             throw new Error((response as any).message || "Failed to upload CSV.");
-        }
-    } catch (err: any) {
-        console.error("Error uploading CSV:", err);
-        setError(`Failed to upload CSV: ${err.message || 'Unknown error'}`);
-    } finally {
-        setIsSubmitting(false);
-    }
-  };
-
   // Mirrors UsersScreen.tsx's handleResetPassword - generates a one-time
   // temp password and signs the person out everywhere. Never existed on web
   // before this (U-reset).
@@ -541,24 +459,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
   };
 
   // Handle Unblock User
-  const handleUnblockUser = async (blacklistEntryId: number) => {
-    if (!window.confirm("Are you sure you want to unblock this user?")) {
-        return;
-    }
-    setError(null);
-    try {
-        const response = await blacklistApi.removeUserFromBlacklist(blacklistEntryId);
-        if (response.success) {
-            alert("User unblocked successfully.");
-            fetchBlockedUsers(); // Refresh the list
-        } else {
-            throw new Error((response as any).message || "Failed to unblock user.");
-        }
-    } catch (err: any) {
-        setError(err.message);
-    }
-  };
-
   const handleRoleCheckboxChange = (roleId: number) => {
     setSelectedRoles(prev =>
         prev.includes(roleId) ? prev.filter(id => id !== roleId) : [...prev, roleId]
@@ -586,9 +486,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
     { title: 'Add User', icon: UserPlus },
     { title: 'Active Users', icon: UserCheck },
     { title: 'Inactive Users', icon: UserX },
-    { title: 'Upload VIPs/Regulars', icon: Upload },
     { title: 'Audit Logs', icon: History },
-    { title: 'Blocked Users', icon: AlertCircle },
   ];
 
   // Reads the real `status` field (active/inactive/suspended), same as the
@@ -602,48 +500,16 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
     return { text: 'Active', color: 'text-green-700 bg-green-100', icon: <UserCheck className="w-3 h-3 mr-1" /> };
   };
 
-  // Helper to get details from a blacklist entry. entry.name/blacklist_type/
-  // identification are the real, always-populated fields on every entry
-  // (pkg/blacklist CreateBlacklistRequest requires name - see
-  // ApiBlacklistEntry in services/api.ts); entry.user/other_user are
-  // optional linked records, only present when the entry was tied to an
-  // existing workforce member or outsider record, so they're used only to
-  // enrich the tag/identity shown, never as the name source (an entry with
-  // no linked record was previously showing as "Unknown User" here).
-  const getBlacklistedUserDetails = (entry: ApiBlacklistEntry) => {
-    if (entry.user) {
-      return {
-        name: entry.name || `${entry.user.firstname} ${entry.user.lastname}`,
-        tag: "Workforce",
-        identity: entry.user.roles?.[0]?.role?.name || "User",
-      };
-    }
-    if (entry.other_user) {
-      return {
-        name: entry.name || entry.other_user.name,
-        tag: entry.other_user.tag,
-        identity: entry.identification || entry.other_user.identity,
-      };
-    }
-    const type = entry.blacklist_type || 'person';
-    return {
-      name: entry.name || "Unknown User",
-      tag: type.charAt(0).toUpperCase() + type.slice(1),
-      identity: entry.identification || "N/A",
-    };
-  };
-
-
   // --- Main Content Rendering Logic ---
   const renderMainContent = () => {
     const currentPageInfo = sidebarItems.find((item) => item.title === activePage);
     const HeaderIcon = currentPageInfo?.icon || Users;
     const headerTitle = currentPageInfo?.title || 'User Management';
 
-    if (loading && !['Add User', 'Edit User', 'Upload VIPs/Regulars', 'Audit Logs', 'Blocked Users'].includes(activePage)) {
+    if (loading && !['Add User', 'Edit User', 'Audit Logs'].includes(activePage)) {
          return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-gray-500" /></div>;
      }
-     if (error && !['Add User', 'Edit User', 'Upload VIPs/Regulars'].includes(activePage)) {
+     if (error && !['Add User', 'Edit User'].includes(activePage)) {
          return <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>;
      }
 
@@ -985,46 +851,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
             </>
         );
 
-    case 'Upload VIPs/Regulars':
-        return (
-            <>
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-                    <div className="flex items-center space-x-3">
-                        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-                        <Upload className="w-5 h-5 text-gray-900" />
-                        </div>
-                        <h1 className="text-2xl font-bold text-gray-900">Upload VIPs/Regulars via CSV</h1>
-                    </div>
-                     <Button variant="outline" onClick={() => setActivePage('All Users')} className="text-gray-700 border-gray-300 ">
-                        Back to User List
-                     </Button>
-                </div>
-                 <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm max-w-lg mx-auto">
-                    <p className="text-sm text-gray-600 mb-4">Upload a CSV file to bulk-create non-workforce users (VIPs, Regulars). The CSV should have columns: `identity`, `name`, `contact`, `tag` (VIP or regular), `photo` (base64 or URL).</p>
-                     <form onSubmit={handleUploadSubmit} className="space-y-4">
-                         {error && <div className="p-3 text-red-700 bg-red-100 border border-red-300 rounded-md">{error}</div>}
-                        <div>
-                            <label htmlFor="csvFile" className="block text-sm font-medium text-gray-700 mb-1">CSV File</label>
-                            <input
-                                type="file"
-                                id="csvFile"
-                                accept=".csv"
-                                onChange={(e) => setCsvFile(e.target.files ? e.target.files[0] : null)}
-                                className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200"
-                                required
-                            />
-                        </div>
-                         <div className="flex justify-end pt-4">
-                             <Button type="submit" disabled={isSubmitting} className="bg-gray-900 hover:bg-gray-800 text-white">
-                                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                                 Upload File
-                             </Button>
-                         </div>
-                     </form>
-                 </div>
-            </>
-        );
-        
     case 'Audit Logs':
         return (
             <>
@@ -1112,69 +938,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
             </>
         );
 
-    case 'Blocked Users':
-        return (
-            <>
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-                    <div className="flex items-center space-x-3">
-                        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-                        <AlertCircle className="w-5 h-5 text-gray-900" />
-                        </div>
-                        <h1 className="text-2xl font-bold text-gray-900">Blocked Users (Blacklist)</h1>
-                    </div>
-                </div>
-                
-                {loading && <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-gray-500" /></div>}
-                {error && <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>}
-                
-                {!loading && !error && (
-                    <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
-                        <div className="min-w-[600px]">
-                        <div className="grid grid-cols-5 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
-                            <div className="col-span-2">Name</div>
-                            <div>Tag/Identity</div>
-                            <div>Date Added</div>
-                            <div className="text-right">Actions</div>
-                        </div>
-                        <div className="divide-y divide-gray-200">
-                            {blockedUsers.length === 0 ? (
-                                <p className="text-center text-gray-500 py-8">The blacklist is currently empty.</p>
-                            ) : (
-                                blockedUsers.map(entry => {
-                                const userDetails = getBlacklistedUserDetails(entry);
-                                return (
-                                    <div key={entry.id} className="grid grid-cols-5 gap-4 px-4 py-3 items-center">
-                                        <div className="col-span-2 flex items-center space-x-3">
-                                            <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center flex-shrink-0">
-                                                <User className="w-4 h-4 text-gray-600" />
-                                            </div>
-                                            <div>
-                                                <div className="text-sm font-medium text-gray-900">{userDetails.name}</div>
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <span className={`inline-block px-2 py-0.5 text-xs rounded-full ${userDetails.tag === 'VIP' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-800'}`}>
-                                                {userDetails.tag}
-                                            </span>
-                                            <div className="text-xs text-gray-500 mt-1">{userDetails.identity}</div>
-                                        </div>
-                                        <div className="text-sm text-gray-700">{formatDate(entry.created_at)}</div>
-                                        <div className="text-right">
-                                            <Button title="Unblock User" size="sm" variant="ghost" className="text-red-600 hover:text-red-700 hover:bg-red-50" onClick={() => handleUnblockUser(entry.id)}>
-                                                <UserX className="w-4 h-4 mr-1" /> Unblock
-                                            </Button>
-                                        </div>
-                                    </div>
-                                );
-                                })
-                            )}
-                        </div>
-                        </div>
-                    </div>
-                )}
-            </>
-        );
-
       default:
         return (
              <div className="relative h-full flex flex-col">
@@ -1208,7 +971,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
     setUserToEdit(null);
     setEditingUser(null);
     setError(null);
-    setCsvFile(null);
     setSelectedUserForLogs('');
     setAuditLogs([]);
   };
@@ -1262,7 +1024,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
         <div>
           <div className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-3">SECURITY & ADMIN</div>
           <div className="space-y-1">
-            {sidebarItems.slice(4).map((item, index) => ( // Upload, Audit, Blocked
+            {sidebarItems.slice(4).map((item, index) => ( // Audit Logs
                <button
                 key={index}
                 onClick={() => handleSidebarClick(item.title)}
