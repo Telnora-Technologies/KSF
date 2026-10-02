@@ -5,21 +5,14 @@ import {
   Plus,
   X,
   User,
-  Clock,
-  MessageSquare,
-  Mic,
-  Video,
-  FileText,
   Loader2,
-  Save,
-  PlayCircle, // for media
-  Image as ImageIcon,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import {
   broadcastApi,
   adminApi,
+  operationsApi,
   ApiBroadcast,
   ApiUser,
   ApiOperation,
@@ -59,12 +52,12 @@ const CommunicationCenter: React.FC = () => {
     message: '', // Will hold text or base64 data URL
   });
 
-  // Targeting state - mirrors the phone app's real recipient modes
-  // (everyone/team-leads/role/operation/people); "units" and "unit heads
-  // only" were removed (C-targets) since the backend has no such concept any
-  // more and silently dropped them, sending the broadcast to nobody while
-  // reporting success.
-  const [targetMode, setTargetMode] = useState<'everyone' | 'team_leads' | 'role' | 'operation' | 'users'>('everyone');
+  // Targeting state - mirrors AdminHubScreen.tsx's real recipient modes
+  // exactly (everyone/role/operation/people). "Team Leads Only" is Gideon's
+  // own broadcast mode (BroadcastScreen.tsx), not Admin's, so it's not an
+  // option here; "units" and "unit heads only" were removed (C-targets)
+  // earlier since the backend has no such concept any more.
+  const [targetMode, setTargetMode] = useState<'everyone' | 'role' | 'operation' | 'users'>('everyone');
   const [allUsers, setAllUsers] = useState<ApiUser[]>([]);
   const [operations, setOperations] = useState<ApiOperation[]>([]);
   const [selectedRole, setSelectedRole] = useState<string>('');
@@ -93,7 +86,7 @@ const CommunicationCenter: React.FC = () => {
           if (response.success && Array.isArray(response.data)) {
             setBroadcasts(response.data.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
           } else {
-            throw new Error(response.message || 'Failed to fetch broadcasts');
+            throw new Error('Failed to fetch broadcasts');
           }
         } catch (err: any) {
           setError(err.message || 'An error occurred.');
@@ -112,7 +105,7 @@ const CommunicationCenter: React.FC = () => {
       if (activePage === 'Send Broadcast' && allUsers.length === 0) {
         try {
           const [opsRes, usersRes] = await Promise.all([
-            adminApi.getAllOperations(),
+            operationsApi.getAllOperations(),
             adminApi.getAllUsers(),
           ]);
           if (opsRes.success && Array.isArray(opsRes.data)) setOperations(opsRes.data);
@@ -178,9 +171,7 @@ const CommunicationCenter: React.FC = () => {
     // Real backend target shape (pkg/Broadcast/model) - role_name/
     // operation_id/team_leads_only, no units concept at all (C-targets).
     let targets: ApiBroadcastTarget[] | undefined;
-    if (targetMode === 'team_leads') {
-        targets = [{ team_leads_only: true }];
-    } else if (targetMode === 'role') {
+    if (targetMode === 'role') {
         targets = [{ role_name: selectedRole }];
     } else if (targetMode === 'operation') {
         targets = [{ operation_id: Number(selectedOperationId) }];
@@ -372,7 +363,6 @@ const CommunicationCenter: React.FC = () => {
                   <div className="flex flex-wrap gap-2 mb-3">
                     {([
                       { key: 'everyone', label: 'Everyone' },
-                      { key: 'team_leads', label: 'Team Leads Only' },
                       { key: 'role', label: 'A Role' },
                       { key: 'operation', label: 'An Operation' },
                       { key: 'users', label: 'Specific Users' },
@@ -446,11 +436,10 @@ const CommunicationCenter: React.FC = () => {
                   >
                     <option value="text">Text</option>
                     <option value="audio">Audio</option>
-                    <option value="emergency">Emergency</option>
                   </select>
                 </div>
-                
-                {newBroadcast.type === 'text' || newBroadcast.type === 'emergency' ? (
+
+                {newBroadcast.type === 'text' ? (
                   <div>
                     <label htmlFor="message" className="block text-sm font-medium text-gray-700 mb-1">Message</label>
                     <textarea
