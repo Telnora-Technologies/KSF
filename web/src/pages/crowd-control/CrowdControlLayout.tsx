@@ -68,7 +68,7 @@ const CrowdControlLayout: React.FC = () => {
         onPageChange={setCurrentPage}
       />
 
-      <div className="flex-1 flex flex-col h-full">
+      <div className="flex-1 flex flex-col h-full min-w-0">
         {/* Header */}
         <header className="bg-white border-b border-gray-200 px-4 sm:px-6 pb-4 pt-[calc(1rem+env(safe-area-inset-top))] flex items-center justify-between gap-2">
           <div className="flex items-center space-x-4">
