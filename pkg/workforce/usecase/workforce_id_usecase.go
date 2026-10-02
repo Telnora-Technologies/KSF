@@ -8,6 +8,7 @@ import (
 	"github.com/ksf-service/config/database"
 	userModel "github.com/ksf-service/pkg/users/model"
 	workforceModel "github.com/ksf-service/pkg/workforce/model"
+	"github.com/ksf-service/utils/exception"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -48,7 +49,7 @@ func AssignWorkforceID(organizationId uint, locationId uint, person workforceMod
 		return workforceModel.Workforce{}, fmt.Errorf("this location does not belong to the chosen organization")
 	}
 
-	dept, err := getOrCreateDefaultDepartment(db, organizationId)
+	dept, err := getOrCreateDefaultDepartment(db, organizationId, actor.ID)
 	if err != nil {
 		return workforceModel.Workforce{}, err
 	}
@@ -181,7 +182,7 @@ func activeHolderByPhone(tx *gorm.DB, organizationId uint, phone string, exclude
 // Organization/Location redesign). Created lazily the first time an
 // organization needs it; any real departments an organization already has
 // are left completely untouched — this never reuses or renames them.
-func getOrCreateDefaultDepartment(db *gorm.DB, organizationId uint) (workforceModel.Departments, error) {
+func getOrCreateDefaultDepartment(db *gorm.DB, organizationId uint, creatorId uint) (workforceModel.Departments, error) {
 	const internalExpression = "GENERAL"
 	var dept workforceModel.Departments
 	err := db.Where("organization_id = ? AND expression = ?", organizationId, internalExpression).First(&dept).Error
@@ -195,6 +196,7 @@ func getOrCreateDefaultDepartment(db *gorm.DB, organizationId uint) (workforceMo
 		Name:           "General",
 		Expression:     internalExpression,
 		OrganizationId: organizationId,
+		CreatorId:      creatorId,
 	}
 	if err := db.Create(&dept).Error; err != nil {
 		// Lost a create race with another first-ever assignment for this
@@ -202,7 +204,7 @@ func getOrCreateDefaultDepartment(db *gorm.DB, organizationId uint) (workforceMo
 		if err2 := db.Where("organization_id = ? AND expression = ?", organizationId, internalExpression).First(&dept).Error; err2 == nil {
 			return dept, nil
 		}
-		return workforceModel.Departments{}, err
+		return workforceModel.Departments{}, exception.HandleDBError(err)
 	}
 	return dept, nil
 }
