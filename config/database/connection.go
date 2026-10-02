@@ -54,6 +54,23 @@ func ConnectDB() {
 	if err != nil {
 		panic("failed to connect database")
 	}
+
+	// G: database/sql defaults to an unlimited number of open connections -
+	// a burst of concurrent requests (many field staff checking in at once,
+	// a broadcast fan-out, etc.) could open far more MySQL connections than
+	// the database server allows, failing every request using the database
+	// at once rather than just queuing. Caps it instead: up to 50 open at a
+	// time, 10 kept idle and ready between requests, each recycled after an
+	// hour so a connection that's gone stale (e.g. past the DB server's own
+	// wait_timeout) doesn't linger and fail on its next use.
+	sqlDB, err := db.DB()
+	if err != nil {
+		panic("failed to configure database connection pool")
+	}
+	sqlDB.SetMaxOpenConns(50)
+	sqlDB.SetMaxIdleConns(10)
+	sqlDB.SetConnMaxLifetime(time.Hour)
+
 	fmt.Println("Connected to database")
 	dbInstance = db
 }
