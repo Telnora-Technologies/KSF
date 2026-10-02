@@ -107,7 +107,7 @@ const AdminLayout: React.FC = () => {
       
       <div className="flex-1 flex flex-col h-full">
         {/* Header */}
-        <header className="bg-white border-b border-gray-200 px-6 pb-4 pt-[calc(1rem+env(safe-area-inset-top))] flex items-center justify-between">
+        <header className="bg-white border-b border-gray-200 px-4 sm:px-6 pb-4 pt-[calc(1rem+env(safe-area-inset-top))] flex items-center justify-between gap-2">
           <div className="flex items-center space-x-4">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -118,38 +118,40 @@ const AdminLayout: React.FC = () => {
               </svg>
             </button>
           </div>
-          
-          <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-2 text-sm text-gray-600">
+
+          <div className="flex items-center space-x-2 sm:space-x-4 min-w-0">
+            <div className="hidden lg:flex items-center space-x-2 text-sm text-gray-600">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <span>Last updated: Just now</span>
             </div>
-            <div className="flex items-center space-x-2 text-sm">
+            <div className="hidden lg:flex items-center space-x-2 text-sm">
               <div className="w-2 h-2 bg-green-500 rounded-full"></div>
               <span className="text-green-400">All Systems Online</span>
             </div>
-            <UnitSwitcher />
+            <div className="hidden sm:block">
+              <UnitSwitcher />
+            </div>
             <RoleSwitcher />
             <NotificationBell />
-            <div className="flex items-center space-x-3">
+            <div className="flex items-center space-x-2 sm:space-x-3">
               <button
                 onClick={() => setIsPasswordModalOpen(true)}
-                className="text-right hover:opacity-70 transition-opacity"
+                className="hidden sm:block text-right hover:opacity-70 transition-opacity"
                 title="Change password"
               >
                 <div className="text-sm font-medium text-gray-900">{user?.firstName} {user?.lastName}</div>
                 <div className="text-xs text-gray-600">Administrator</div>
               </button>
-              <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center">
+              <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center flex-shrink-0">
                 <span className="text-sm font-medium text-gray-700">AD</span>
               </div>
               <Button
-                size="sm" 
-                variant="ghost" 
+                size="sm"
+                variant="ghost"
                 onClick={logout}
-                className="text-gray-600 hover:text-gray-900"
+                className="text-gray-600 hover:text-gray-900 flex-shrink-0"
                 title="Logout"
               >
                 <LogOut className="w-5 h-5" />

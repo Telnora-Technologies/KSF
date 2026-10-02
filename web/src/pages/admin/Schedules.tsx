@@ -165,46 +165,46 @@ const Schedules: React.FC = () => {
 
   return (
     <div className="p-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
-            <div className="flex items-center space-x-4">
+        <div className="flex flex-col gap-4 mb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                 <h1 className="text-2xl font-bold text-gray-900">Schedules</h1>
-                <div className="flex space-x-2 bg-gray-100 p-1 rounded-lg">
+                <div className="flex flex-wrap gap-2 bg-gray-100 p-1 rounded-lg">
                     <button
                         onClick={() => setScheduleViewMode('mine')}
-                        className={`px-3 py-1 text-sm rounded-md transition-colors ${scheduleViewMode === 'mine' ? 'bg-white shadow text-gray-900' : 'text-gray-600 hover:bg-gray-200'}`}
+                        className={`px-3 py-1 text-sm rounded-md transition-colors whitespace-nowrap ${scheduleViewMode === 'mine' ? 'bg-white shadow text-gray-900' : 'text-gray-600 hover:bg-gray-200'}`}
                     >
                         My Shifts
                     </button>
                     <button
                         onClick={() => setScheduleViewMode('on-duty')}
-                        className={`px-3 py-1 text-sm rounded-md transition-colors ${scheduleViewMode === 'on-duty' ? 'bg-white shadow text-gray-900' : 'text-gray-600 hover:bg-gray-200'}`}
+                        className={`px-3 py-1 text-sm rounded-md transition-colors whitespace-nowrap ${scheduleViewMode === 'on-duty' ? 'bg-white shadow text-gray-900' : 'text-gray-600 hover:bg-gray-200'}`}
                     >
                         On Duty Now
                     </button>
                     <button
                         onClick={() => setScheduleViewMode('all')}
-                        className={`px-3 py-1 text-sm rounded-md transition-colors ${scheduleViewMode === 'all' ? 'bg-white shadow text-gray-900' : 'text-gray-600 hover:bg-gray-200'}`}
+                        className={`px-3 py-1 text-sm rounded-md transition-colors whitespace-nowrap ${scheduleViewMode === 'all' ? 'bg-white shadow text-gray-900' : 'text-gray-600 hover:bg-gray-200'}`}
                     >
                         Personnel List
                     </button>
                 </div>
             </div>
 
-            <div className="flex items-center space-x-3">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                 {scheduleViewMode === 'all' && (
-                    <div className="relative">
+                    <div className="relative flex-1 sm:flex-initial">
                         <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-900" />
                         <input
                             type="text"
                             placeholder="Search personnel..."
                             value={shiftSearchTerm}
                             onChange={(e) => setShiftSearchTerm(e.target.value)}
-                            className="pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 w-64"
+                            className="pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-64"
                         />
                     </div>
                 )}
 
-                <Button className="bg-gray-900 hover:bg-gray-800 text-white" onClick={() => setIsShiftModalOpen(true)}>
+                <Button className="bg-gray-900 hover:bg-gray-800 text-white self-start" onClick={() => setIsShiftModalOpen(true)}>
                     <Plus className="w-4 h-4 mr-2" />
                     New Shift
                 </Button>

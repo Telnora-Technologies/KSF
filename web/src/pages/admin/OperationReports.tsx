@@ -318,8 +318,20 @@ const OperationReports: React.FC = () => {
               ))}
             </select>
           </div>
-          <Input label="From" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-          <Input label="To" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          <Input
+            label="From"
+            type="date"
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value)}
+            className="bg-white border-gray-300 text-gray-900"
+          />
+          <Input
+            label="To"
+            type="date"
+            value={toDate}
+            onChange={(e) => setToDate(e.target.value)}
+            className="bg-white border-gray-300 text-gray-900"
+          />
         </div>
         <div className="flex justify-end gap-2 mt-3">
           <Button type="button" variant="outline" size="sm" onClick={handleClearFilters} className="text-gray-600 border-gray-300">
