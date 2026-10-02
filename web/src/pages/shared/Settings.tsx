@@ -206,10 +206,10 @@ const Settings: React.FC = () => {
           {profileSaveError && <div className="p-3 text-red-700 bg-red-100 border border-red-300 rounded-md text-sm">{profileSaveError}</div>}
           {profileSaveSuccess && <div className="p-3 text-emerald-800 bg-emerald-50 border border-emerald-300 rounded-md text-sm">{profileSaveSuccess}</div>}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input type="tel" inputMode="tel" label="Contact" id="contact" value={contact} onChange={e => setContact(e.target.value)} placeholder="Phone number" />
-            <Input label="Email" id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" />
+            <Input type="tel" inputMode="tel" label="Contact" id="contact" value={contact} onChange={e => setContact(e.target.value)} placeholder="Phone number" className="bg-white border-gray-300 text-gray-900" />
+            <Input label="Email" id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" className="bg-white border-gray-300 text-gray-900" />
           </div>
-          <Input label="Photo URL" id="photo" value={photo} onChange={e => setPhoto(e.target.value)} placeholder="https://..." />
+          <Input label="Photo URL" id="photo" value={photo} onChange={e => setPhoto(e.target.value)} placeholder="https://..." className="bg-white border-gray-300 text-gray-900" />
           <div className="flex justify-end pt-2">
             <Button type="submit" disabled={isSavingProfile} className="bg-gray-900 hover:bg-gray-800 text-white">
               {isSavingProfile ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
@@ -264,10 +264,10 @@ const Settings: React.FC = () => {
         <form onSubmit={handlePasswordSubmit} className="space-y-4">
           {passwordError && <div className="p-3 text-red-700 bg-red-100 border border-red-300 rounded-md text-sm">{passwordError}</div>}
           {passwordSuccess && <div className="p-3 text-emerald-800 bg-emerald-50 border border-emerald-300 rounded-md text-sm">{passwordSuccess}</div>}
-          <Input label="Current Password" id="oldPassword" type="password" value={oldPassword} onChange={e => setOldPassword(e.target.value)} required />
+          <Input label="Current Password" id="oldPassword" type="password" value={oldPassword} onChange={e => setOldPassword(e.target.value)} required className="bg-white border-gray-300 text-gray-900" />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input label="New Password" id="newPassword" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} required />
-            <Input label="Confirm New Password" id="confirmPassword" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required />
+            <Input label="New Password" id="newPassword" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} required className="bg-white border-gray-300 text-gray-900" />
+            <Input label="Confirm New Password" id="confirmPassword" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required className="bg-white border-gray-300 text-gray-900" />
           </div>
           <div className="flex justify-end pt-2">
             <Button type="submit" disabled={isChangingPassword} className="bg-gray-900 hover:bg-gray-800 text-white">
