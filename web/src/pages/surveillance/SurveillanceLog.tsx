@@ -1,14 +1,19 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Eye, AlertTriangle, Loader2, Search } from 'lucide-react';
+import { Eye, AlertTriangle, Loader2, Search, FilePlus2, Bell, Star } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import ShiftCheckInCard from '../shared/ShiftCheckInCard';
+import RoleEscalationQueue from '../shared/RoleEscalationQueue';
 import { incidentApi, ApiIncident } from '../../services/api';
 
-// Mirrors the phone's SurveillanceLogScreen - "Eyes on the Field". The
-// ApiIncident model carries a report_type field ('surveillance',
-// 'access_control', 'crowd_control', etc.) set when the report is filed,
-// so this filters the shared incidentApi.getIncidents() feed down to
-// surveillance-sourced observations only (reports made from TagIncident.tsx
-// and Scanner.tsx here both set report_type: 'surveillance').
+// Mirrors the phone's SurveillanceLogScreen - "Eyes on the Field", the real
+// dashboard for this role (not a camera feed - cameraFeeds/surveillance/
+// facialRecognition/scannerIdVerify are all false in rolePermissions.ts,
+// so those screens are unreachable on the phone and have no web page here
+// either). The ApiIncident model carries a report_type field
+// ('surveillance', 'access_control', 'crowd_control', etc.) set when the
+// report is filed, so this filters the shared incidentApi.getIncidents()
+// feed down to surveillance-sourced observations only (reports made from
+// TagIncident.tsx here set report_type: 'surveillance').
 const severityBadge = (severity: ApiIncident['severity']) => {
   const map: Record<ApiIncident['severity'], string> = {
     critical: 'bg-red-100 text-red-700',
@@ -19,6 +24,7 @@ const severityBadge = (severity: ApiIncident['severity']) => {
 };
 
 const SurveillanceLog: React.FC = () => {
+  const navigate = useNavigate();
   const [incidents, setIncidents] = useState<ApiIncident[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +89,34 @@ const SurveillanceLog: React.FC = () => {
           <div className="text-sm text-gray-600">Critical</div>
         </div>
       </div>
+
+      <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
+        <h3 className="text-sm font-semibold text-gray-900 mb-4">Report &amp; Escalate</h3>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <button onClick={() => navigate('/surveillance?page=tag-incident')} className="flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:bg-gray-50">
+            <FilePlus2 className="w-5 h-5 text-blue-600" />
+            <span className="text-xs font-medium text-gray-700 text-center">Report</span>
+          </button>
+          <button onClick={() => navigate('/surveillance?page=emergency-push')} className="flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:bg-gray-50">
+            <AlertTriangle className="w-5 h-5 text-red-600" />
+            <span className="text-xs font-medium text-gray-700 text-center">Alert QRF</span>
+          </button>
+          <button onClick={() => navigate('/surveillance?page=incident-history')} className="flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:bg-gray-50">
+            <Eye className="w-5 h-5 text-purple-600" />
+            <span className="text-xs font-medium text-gray-700 text-center">My Reports</span>
+          </button>
+          <button onClick={() => navigate('/surveillance?page=notifications')} className="flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:bg-gray-50">
+            <Bell className="w-5 h-5 text-amber-600" />
+            <span className="text-xs font-medium text-gray-700 text-center">Broadcasts</span>
+          </button>
+          <button onClick={() => navigate('/surveillance?page=my-leadership')} className="flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:bg-gray-50">
+            <Star className="w-5 h-5 text-amber-600" />
+            <span className="text-xs font-medium text-gray-700 text-center">My Team</span>
+          </button>
+        </div>
+      </div>
+
+      <RoleEscalationQueue role="surveillance" />
 
       <div className="relative">
         <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />

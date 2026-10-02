@@ -28,10 +28,19 @@ const getSeverityClasses = (severity: string): string => {
   }
 };
 
-// A simple past-incidents list, filtered to traffic reports, reusing the
-// same incidentApi.getIncidents() call IncidentManagement.tsx (admin) uses
-// for its full incident listing - no separate backend wiring needed.
-const IncidentHistory: React.FC = () => {
+interface IncidentHistoryProps {
+  /** Which report_type to scope the list to. Omit for the full force audit. */
+  reportType?: 'traffic' | 'surveillance';
+  subtitle: string;
+}
+
+// Mirrors frontend/src/features/traffic_unit/screens/IncidentHistoryScreen.tsx
+// exactly - the same shared screen reached from every role's "Incident
+// History" entry (traffic_unit, surveillance, and everyone else who gets
+// the unfiltered "Full Force Audit"). Scoping is passed in by the caller
+// rather than detected, since web splits roles into separate layouts
+// instead of one role-switched screen.
+const IncidentHistory: React.FC<IncidentHistoryProps> = ({ reportType, subtitle }) => {
   const [incidents, setIncidents] = useState<ApiIncident[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,8 +59,8 @@ const IncidentHistory: React.FC = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  const trafficIncidents = useMemo(() => {
-    let list = incidents.filter(inc => inc.report_type === 'traffic');
+  const filteredIncidents = useMemo(() => {
+    let list = reportType ? incidents.filter(inc => inc.report_type === reportType) : incidents;
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase();
       list = list.filter(inc =>
@@ -62,7 +71,7 @@ const IncidentHistory: React.FC = () => {
       );
     }
     return list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  }, [incidents, searchTerm]);
+  }, [incidents, searchTerm, reportType]);
 
   return (
     <div className="p-6 space-y-6">
@@ -73,7 +82,7 @@ const IncidentHistory: React.FC = () => {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Incident History</h1>
-            <p className="text-sm text-gray-600">Past traffic incident reports</p>
+            <p className="text-sm text-gray-600">{subtitle}</p>
           </div>
         </div>
         <div className="relative w-full sm:w-64">
@@ -94,10 +103,10 @@ const IncidentHistory: React.FC = () => {
         <div className="p-4 bg-red-50 text-red-700 rounded-md border border-red-200">{error}</div>
       ) : (
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm divide-y divide-gray-200">
-          {trafficIncidents.length === 0 ? (
-            <p className="p-8 text-center text-gray-500">No traffic incidents found.</p>
+          {filteredIncidents.length === 0 ? (
+            <p className="p-8 text-center text-gray-500">No incidents found.</p>
           ) : (
-            trafficIncidents.map(inc => (
+            filteredIncidents.map(inc => (
               <div key={inc.id} className="p-4 hover:bg-gray-50 transition-colors">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
@@ -111,7 +120,7 @@ const IncidentHistory: React.FC = () => {
                 </div>
                 <p className="text-sm text-gray-600 mt-2">{inc.description}</p>
                 <div className="mt-1 text-xs text-gray-400">
-                  {inc.type} • {inc.incident_location?.address || 'No location'} • Status: {inc.status}
+                  {inc.type} &middot; {inc.incident_location?.address || 'No location'} &middot; Status: {inc.status}
                 </div>
               </div>
             ))

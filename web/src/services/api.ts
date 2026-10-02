@@ -2134,6 +2134,13 @@ class ApiClient {
       return this.request('/qrf/incidents/queue');
   }
 
+  // The generic form of getQRFEscalationQueue above - incidents Gideon has
+  // reassigned to a given role, not just quick_response. Matches the phone's
+  // useGetRoleEscalationQueueQuery(role) (qrf/incidents/queue/:role).
+  async getRoleEscalationQueue(role: string): Promise<{ success: boolean; data: ApiIncident[] }> {
+      return this.request(`/qrf/incidents/queue/${role}`);
+  }
+
   async getClosedTodayIncidents(): Promise<{ success: boolean; data: ApiClosedTodayIncident[] }> {
       return this.request('/qrf/incidents/closed-today');
   }
@@ -2904,6 +2911,7 @@ export const incidentApi = {
     // QRF / field-response lifecycle
     getQRFAssignedIncidents: () => apiClient.getQRFAssignedIncidents(),
     getQRFEscalationQueue: () => apiClient.getQRFEscalationQueue(),
+    getRoleEscalationQueue: (role: string) => apiClient.getRoleEscalationQueue(role),
     getClosedTodayIncidents: () => apiClient.getClosedTodayIncidents(),
     acceptIncident: (incidentId: number) => apiClient.acceptIncident(incidentId),
     releaseIncident: (incidentId: number) => apiClient.releaseIncident(incidentId),

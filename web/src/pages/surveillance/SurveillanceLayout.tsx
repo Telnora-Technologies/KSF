@@ -3,13 +3,12 @@ import { LogOut } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import SurveillanceSidebar from '../../components/layout/SurveillanceSidebar';
-import LiveFeed from './LiveFeed';
-import CameraMap from './CameraMap';
-import Scanner from './Scanner';
-import AccessLog from './AccessLog';
 import SurveillanceLog from './SurveillanceLog';
 import TagIncident from './TagIncident';
 import Blacklist from './Blacklist';
+import IncidentHistory from '../shared/IncidentHistory';
+import EmergencyPush from '../shared/EmergencyPush';
+import MyLeadership from '../monitoring-evaluation/MyLeadership';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -34,17 +33,15 @@ const SurveillanceLayout: React.FC = () => {
   const renderCurrentPage = () => {
     switch (currentPage) {
       case 'dashboard':
-        return <LiveFeed />;
-      case 'camera-map':
-        return <CameraMap />;
-      case 'scanner':
-        return <Scanner />;
-      case 'access-log':
-        return <AccessLog />;
-      case 'surveillance-log':
         return <SurveillanceLog />;
       case 'tag-incident':
         return <TagIncident />;
+      case 'incident-history':
+        return <IncidentHistory reportType="surveillance" subtitle="Surveillance Reports" />;
+      case 'emergency-push':
+        return <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin, QRF and M&E" />;
+      case 'my-leadership':
+        return <MyLeadership />;
       case 'blacklist':
         return <Blacklist />;
       case 'chat':
@@ -54,7 +51,7 @@ const SurveillanceLayout: React.FC = () => {
       case 'settings':
         return <Settings />;
       default:
-        return <LiveFeed />;
+        return <SurveillanceLog />;
     }
   };
 

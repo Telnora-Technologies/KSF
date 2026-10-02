@@ -5,7 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import TrafficUnitSidebar from '../../components/layout/TrafficUnitSidebar';
 import TrafficDashboard from './TrafficDashboard';
 import TrafficIncidentReport from './TrafficIncidentReport';
-import IncidentHistory from './IncidentHistory';
+import IncidentHistory from '../shared/IncidentHistory';
 import VehicleTracking from './VehicleTracking';
 import VipVehicles from './VipVehicles';
 import ParkingZones from './ParkingZones';
@@ -56,7 +56,7 @@ const TrafficUnitLayout: React.FC = () => {
       case 'incident-report':
         return <TrafficIncidentReport />;
       case 'incident-history':
-        return <IncidentHistory />;
+        return <IncidentHistory reportType="traffic" subtitle="Traffic Reports" />;
       case 'vehicle-tracking':
         return <VehicleTracking />;
       case 'vip-vehicles':

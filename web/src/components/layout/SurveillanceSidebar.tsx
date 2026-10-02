@@ -1,11 +1,10 @@
 import React from 'react';
 import {
-  Video,
-  Map,
-  ScanLine,
-  DoorOpen,
-  Eye,
+  Home,
   FlagTriangleRight,
+  History,
+  AlertTriangle,
+  Star,
   UserX,
   Settings,
   LogOut,
@@ -32,12 +31,11 @@ const SurveillanceSidebar: React.FC<SurveillanceSidebarProps> = ({
   onPageChange,
 }) => {
   const menuItems = [
-    { id: 'dashboard', title: 'Live Feed', icon: Video },
-    { id: 'camera-map', title: 'Camera Map', icon: Map },
-    { id: 'scanner', title: 'Entry Check', icon: ScanLine },
-    { id: 'access-log', title: 'Access Log', icon: DoorOpen },
-    { id: 'surveillance-log', title: 'Surveillance Log', icon: Eye },
-    { id: 'tag-incident', title: 'Tag Incident', icon: FlagTriangleRight },
+    { id: 'dashboard', title: 'Surveillance Log', icon: Home },
+    { id: 'tag-incident', title: 'Report', icon: FlagTriangleRight },
+    { id: 'incident-history', title: 'My Reports', icon: History },
+    { id: 'emergency-push', title: 'Alert QRF', icon: AlertTriangle },
+    { id: 'my-leadership', title: 'My Team', icon: Star },
     { id: 'blacklist', title: 'Blacklist', icon: UserX },
     { id: 'chat', title: 'Team Chat', icon: MessageCircle },
     { id: 'notifications', title: 'Notifications', icon: Bell },
