@@ -89,7 +89,11 @@ const GideonEscalations: React.FC = () => {
   const stats = {
     open: escalations.filter(e => e.status === 'Open').length,
     inProgress: escalations.filter(e => e.status === 'In Progress').length,
-    resolved: escalations.filter(e => e.status === 'Resolved').length,
+    // ApiIncident['status']'s TS union doesn't list 'Resolved' (a separate,
+    // pre-existing inconsistency in that type - out of scope here), but the
+    // phone's EscalationScreen.tsx counts this exact status string, so this
+    // matches its real runtime behavior rather than the incomplete type.
+    resolved: escalations.filter(e => (e.status as string) === 'Resolved').length,
   };
 
   return (

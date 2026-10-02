@@ -65,7 +65,7 @@ func GetRequestParams(r *http.Request, param string) (string, error) {
 	vars := mux.Vars(r) // Get path variables
 	item := vars[param]
 	if item == "" {
-		return "", fmt.Errorf(fmt.Sprintf("%s not found", param))
+		return "", fmt.Errorf("%s not found", param)
 	}
 	return item, nil
 }
@@ -162,7 +162,13 @@ func fetchUserFromToken(r *http.Request) (userModel.Users, string, error) {
 	if tokenStr == "" {
 		return userModel.Users{}, "", fmt.Errorf("authorization header not found")
 	}
+	return fetchUserFromTokenString(tokenStr, r)
+}
 
+// fetchUserFromTokenString is fetchUserFromToken's actual verify-decode-fetch
+// core, split out so FetchUserFromTokenOrQuery below can reuse it with a
+// token string pulled from somewhere other than the Authorization header.
+func fetchUserFromTokenString(tokenStr string, r *http.Request) (userModel.Users, string, error) {
 	// Check if token is still active in Redis
 	isActive, err := token.VerifyToken(tokenStr)
 	if err != nil {
@@ -202,6 +208,32 @@ func fetchUserFromToken(r *http.Request) (userModel.Users, string, error) {
 		return userModel.Users{}, "", err
 	}
 	return user, tokenStr, nil
+}
+
+// FetchUserFromTokenOrQuery is fetchUserFromToken plus one deliberate
+// widening: if there's no Authorization header, it also accepts the same
+// login token as a "token" query parameter. This is NOT part of the shared
+// fetchUserFromToken/AuthMiddleware every ordinary REST endpoint uses - a
+// token sitting in a URL can end up in server access logs or browser
+// history, which is fine to accept only where there's no alternative.
+// That's exactly the situation for the chat WebSocket upgrade request: a
+// browser's native WebSocket client can never attach a custom Authorization
+// header to it (the phone app's can, and keeps using the header path
+// unchanged via fetchUserFromToken above). Exported for
+// pkg/chat/websocket's HandleChatConnection, the only caller.
+func FetchUserFromTokenOrQuery(r *http.Request) (userModel.Users, string, error) {
+	header := GetRequestHeaderItem(r, "Authorization")
+	const bearerPrefix = "Bearer "
+	if len(header) >= len(bearerPrefix) && header[:len(bearerPrefix)] == bearerPrefix {
+		if tokenStr := strings.TrimSpace(header[len(bearerPrefix):]); tokenStr != "" {
+			return fetchUserFromTokenString(tokenStr, r)
+		}
+	}
+	tokenStr := strings.TrimSpace(GetRequestQueryItem(r, "token"))
+	if tokenStr == "" {
+		return userModel.Users{}, "", fmt.Errorf("authorization header not found")
+	}
+	return fetchUserFromTokenString(tokenStr, r)
 }
 
 func AuthMiddleware(next http.Handler) http.Handler {

@@ -17,5 +17,12 @@ func Router(router *mux.Router, wsHandler *websocket.Handler) {
 	baseRoute.HandleFunc("/conversations/{conversation_id}/messages", GetMessagesHandler).Methods("GET")
 	baseRoute.HandleFunc("/conversations/{conversation_id}/messages", SendMessageHandler).Methods("POST")
 	baseRoute.HandleFunc("/conversations/{conversation_id}/read", MarkConversationReadHandler).Methods("POST")
-	baseRoute.HandleFunc("/ws", wsHandler.HandleChatConnection).Methods("GET")
+
+	// /ws is registered on the parent router, outside baseRoute's
+	// AuthMiddleware, because it does its own auth
+	// (httputil.FetchUserFromTokenOrQuery) that accepts a browser's web
+	// dashboard connecting with the token as a query parameter, alongside
+	// the phone app's existing Authorization-header path. See that
+	// function's comment and HandleChatConnection for why.
+	router.HandleFunc("/api/v1/chat/ws", wsHandler.HandleChatConnection).Methods("GET")
 }

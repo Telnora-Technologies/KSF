@@ -9,28 +9,31 @@ import {
   Search,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { useWebSocket } from '../../hooks/useWebSocket';
 import { cn } from '../../utils/cn';
 import {
   chatApi,
+  API_BASE_URL,
   ApiChatConversation,
   ApiChatMessage,
   ApiChatParticipant,
 } from '../../services/api';
 
+const getStoredToken = () =>
+  localStorage.getItem('ksf_auth_token') || sessionStorage.getItem('ksf_auth_token') || undefined;
+
 // Team Chat - the web equivalent of the phone app's ChatScreen
 // (frontend/src/features/shared/chat/ChatScreen.tsx), backed by the same
 // pkg/chat REST endpoints (GetChatUsers/GetConversations/CreateDirect/
-// CreateGroup/GetMessages/SendMessage/MarkConversationRead).
-//
-// The phone app layers a WebSocket (pkg/chat/websocket) on top of REST for
-// live delivery. The web dashboard has no WebSocket client infrastructure
-// yet (no "ws"/"socket.io" dependency in package.json, no existing web
-// socket hook), so this uses short-interval polling instead - the same
-// pattern WorkforceManagement.tsx already uses for its bulk-upload job
-// status (setInterval at a few seconds). This keeps the web side on the
-// existing REST surface rather than introducing new realtime plumbing.
+// CreateGroup/GetMessages/SendMessage/MarkConversationRead) plus, now, the
+// same live chat websocket the phone app uses (hooks/useWebSocket.ts,
+// authenticating with the token as a query parameter instead of a header -
+// see that file and backend FetchUserFromTokenOrQuery for why). REST message
+// polling stays on as a slower fallback for whenever the socket isn't
+// connected yet, same as the phone screen's own pattern.
 const CONVERSATIONS_POLL_MS = 15000;
-const MESSAGES_POLL_MS = 4000;
+const MESSAGES_POLL_MS_CONNECTED = 30000;
+const MESSAGES_POLL_MS_DISCONNECTED = 4000;
 
 const formatRelativeTime = (value?: string) => {
   if (!value) return '';
@@ -93,6 +96,16 @@ const TeamChat: React.FC = () => {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  const {
+    isConnected: isLiveConnected,
+    newMessages: liveMessages,
+    clearMessages: clearLiveMessages,
+  } = useWebSocket({
+    conversationId: selectedConversationId,
+    token: getStoredToken(),
+    baseUrl: API_BASE_URL,
+  });
+
   const fetchConversations = useCallback(async () => {
     try {
       const res = await chatApi.getChatConversations();
@@ -133,13 +146,36 @@ const TeamChat: React.FC = () => {
       return;
     }
     fetchMessages(selectedConversationId, true);
-    const interval = setInterval(() => fetchMessages(selectedConversationId, false), MESSAGES_POLL_MS);
+    const pollMs = isLiveConnected ? MESSAGES_POLL_MS_CONNECTED : MESSAGES_POLL_MS_DISCONNECTED;
+    const interval = setInterval(() => fetchMessages(selectedConversationId, false), pollMs);
     return () => clearInterval(interval);
-  }, [selectedConversationId, fetchMessages]);
+  }, [selectedConversationId, fetchMessages, isLiveConnected]);
+
+  // Live messages accumulate across reconnects - clear them whenever the
+  // selected conversation changes so switching chats doesn't leak a
+  // previous conversation's live messages into the next one (same as the
+  // phone screen).
+  useEffect(() => {
+    clearLiveMessages();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedConversationId]);
+
+  // Merge REST history with live-delivered messages, de-duplicating by id -
+  // a message the current user just sent arrives back over the socket too.
+  const combinedMessages = useMemo(() => {
+    const byId = new Map<number, ApiChatMessage>();
+    for (const m of messages) byId.set(m.id, m);
+    for (const m of liveMessages) {
+      if (m.conversation_id === selectedConversationId) byId.set(m.id, m as unknown as ApiChatMessage);
+    }
+    return Array.from(byId.values()).sort(
+      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
+  }, [messages, liveMessages, selectedConversationId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [combinedMessages]);
 
   const selectedConversation = useMemo(
     () => conversations.find((c) => c.id === selectedConversationId) || null,
@@ -358,10 +394,10 @@ const TeamChat: React.FC = () => {
               <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-gray-50">
                 {messagesLoading ? (
                   <div className="text-center text-sm text-gray-400">Loading messages...</div>
-                ) : messages.length === 0 ? (
+                ) : combinedMessages.length === 0 ? (
                   <div className="text-center text-sm text-gray-400">No messages yet. Say hello.</div>
                 ) : (
-                  messages.map((message) => {
+                  combinedMessages.map((message) => {
                     const own = message.sender_id === currentUserId;
                     return (
                       <div key={message.id} className={cn('flex', own ? 'justify-end' : 'justify-start')}>

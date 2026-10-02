@@ -4,7 +4,6 @@ import (
 	"log"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/gorilla/websocket"
 	chatRepo "github.com/ksf-service/pkg/chat/repository"
@@ -13,20 +12,6 @@ import (
 	httputil "github.com/ksf-service/utils/http"
 	"gorm.io/gorm"
 )
-
-// extractBearerToken pulls the raw token string out of the Authorization
-// header the same way the REST AuthMiddleware does. By the time this is
-// called, GetLoggedInUser has already succeeded, so the header is known to
-// be well-formed; this just needs the underlying string to hand to
-// token.VerifyToken later for the periodic re-check.
-func extractBearerToken(r *http.Request) string {
-	header := httputil.GetRequestHeaderItem(r, "Authorization")
-	const bearerPrefix = "Bearer "
-	if len(header) < len(bearerPrefix) || header[:len(bearerPrefix)] != bearerPrefix {
-		return ""
-	}
-	return strings.TrimSpace(header[len(bearerPrefix):])
-}
 
 var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
@@ -62,9 +47,14 @@ func (h *Handler) HandleChatConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get current user
-	currentUser := httputil.GetLoggedInUser(r)
-	if currentUser.ID == 0 {
+	// This route isn't behind baseRoute's shared AuthMiddleware (see
+	// chat_router.go) - a browser's native WebSocket client can never attach
+	// a custom Authorization header to this handshake the way the phone
+	// app's does, so this accepts the same login token a second way too, as
+	// a "token" query parameter, with the header path unchanged for the
+	// phone.
+	currentUser, authToken, err := httputil.FetchUserFromTokenOrQuery(r)
+	if err != nil || currentUser.ID == 0 {
 		httputil.SendErrorResponse(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -93,10 +83,10 @@ func (h *Handler) HandleChatConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// G7d: captured so WriteMessage's keep-alive ticker can periodically
-	// re-verify this connection's token is still active (see hub.go) - the
-	// handshake above only ever checks it once.
-	authToken := extractBearerToken(r)
+	// authToken (from FetchUserFromTokenOrQuery above, whichever source it
+	// came from) is captured so WriteMessage's keep-alive ticker can
+	// periodically re-verify this connection's token is still active (see
+	// hub.go) - the handshake above only ever checks it once.
 
 	// Create and register client
 	client := NewClientWithToken(h.hub, conn, &currentUser, uint(conversationID), authToken)

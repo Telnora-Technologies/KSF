@@ -4,7 +4,7 @@
 // setting. VITE_API_BASE_URL is now the real, changeable setting; the
 // existing address stays as the fallback so nothing changes for the
 // current AWS deployment if it's left unset.
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
   || (import.meta.env.PROD
     ? 'https://api.koinoniaspecialforces.com/api/v1'
     : '/api/v1');
