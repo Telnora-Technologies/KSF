@@ -1,9 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Plus,
   Loader2,
-  Search,
   Clock,
+  MapPin,
+  UserPlus,
+  X,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -13,19 +15,14 @@ import {
   ApiUser,
   ApiShift,
 } from '../../services/api';
-import { useAuth } from '../../hooks/useAuth';
 
 const Schedules: React.FC = () => {
-  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [personnelList, setPersonnelList] = useState<ApiUser[]>([]);
-  const [myShifts, setMyShifts] = useState<ApiShift[]>([]);
-  const [onDutyList, setOnDutyList] = useState<ApiShift[]>([]);
-  const [scheduleViewMode, setScheduleViewMode] = useState<'all' | 'mine' | 'on-duty'>('all');
-  const [shiftSearchTerm, setShiftSearchTerm] = useState('');
-  const [shiftActionLoadingId, setShiftActionLoadingId] = useState<number | null>(null);
+  const [allShifts, setAllShifts] = useState<ApiShift[]>([]);
+  const [activeTab, setActiveTab] = useState<'current' | 'upcoming' | 'availability'>('current');
 
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
   const [newShiftData, setNewShiftData] = useState({
@@ -35,10 +32,8 @@ const Schedules: React.FC = () => {
       special_duty_tag: ''
   });
 
-  const [isUserShiftsModalOpen, setIsUserShiftsModalOpen] = useState(false);
-  const [selectedUserShifts, setSelectedUserShifts] = useState<ApiShift[]>([]);
-  const [selectedUserName, setSelectedUserName] = useState('');
-  const [loadingUserShifts, setLoadingUserShifts] = useState(false);
+  const [reassignShift, setReassignShift] = useState<ApiShift | null>(null);
+  const [isReassigning, setIsReassigning] = useState(false);
 
   const fetchPersonnel = async () => {
     try {
@@ -54,23 +49,12 @@ const Schedules: React.FC = () => {
   const fetchShifts = async () => {
       setLoading(true);
       try {
-          if (user) {
-              const myShiftsRes = await shiftsApi.getShiftsByUser(Number(user.id));
-              if (myShiftsRes.success && Array.isArray(myShiftsRes.data)) {
-                  setMyShifts(myShiftsRes.data);
-              }
-          }
-
-          try {
-              const onDutyRes = await shiftsApi.getOnDutyPersonnel();
-              if (onDutyRes.success && Array.isArray(onDutyRes.data)) {
-                  setOnDutyList(onDutyRes.data);
-              }
-          } catch (e) {
-              console.error("Failed to fetch on-duty personnel", e);
+          const res = await shiftsApi.getAllShifts();
+          if (res.success && Array.isArray(res.data)) {
+              setAllShifts(res.data);
           }
       } catch (e) {
-          console.error("Failed to fetch shifts", e);
+          console.error('Failed to fetch shifts', e);
       } finally {
           setLoading(false);
       }
@@ -79,31 +63,24 @@ const Schedules: React.FC = () => {
   useEffect(() => {
     fetchPersonnel();
     fetchShifts();
+  }, []);
+
+  const now = new Date();
+
+  // Matches ShiftSchedulerScreen.tsx (G1): "on duty" reflects the real
+  // server-tracked Active status (set only on check-in), not a guess from
+  // the scheduled time window.
+  const currentShifts = useMemo(() => allShifts.filter(s => s.status === 'Active'), [allShifts]);
+  const upcomingShifts = useMemo(() => {
+    return allShifts
+      .filter(s => new Date(s.start_time) > now)
+      .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  }, [allShifts]);
 
-  const handleStartShift = async (shiftId: number) => {
-      setShiftActionLoadingId(shiftId);
-      try {
-          await shiftsApi.startShift(shiftId);
-          await fetchShifts();
-      } catch (error: any) {
-          alert(`Failed to start shift: ${error.message}`);
-      } finally {
-          setShiftActionLoadingId(null);
-      }
-  };
-
-  const handleEndShift = async (shiftId: number) => {
-      setShiftActionLoadingId(shiftId);
-      try {
-          await shiftsApi.endShift(shiftId);
-          await fetchShifts();
-      } catch (error: any) {
-          alert(`Failed to end shift: ${error.message}`);
-      } finally {
-          setShiftActionLoadingId(null);
-      }
+  const shiftPersonName = (shift: ApiShift) => {
+    const p = shift.assigned_personnel;
+    return p && (p.firstname || p.lastname) ? `${p.firstname || ''} ${p.lastname || ''}`.trim() : 'Unassigned';
   };
 
   const handleCreateShift = async (e: React.FormEvent) => {
@@ -126,19 +103,19 @@ const Schedules: React.FC = () => {
     }
   };
 
-  const handleViewUserShifts = async (u: ApiUser) => {
-      setSelectedUserName(`${u.firstname} ${u.lastname}`);
-      setLoadingUserShifts(true);
-      setIsUserShiftsModalOpen(true);
-      try {
-          const res = await shiftsApi.getShiftsByUser(u.id);
-          setSelectedUserShifts(res.success && Array.isArray(res.data) ? res.data : []);
-      } catch (e) {
-          console.error(e);
-          setSelectedUserShifts([]);
-      } finally {
-          setLoadingUserShifts(false);
-      }
+  const handleReassign = async (targetUser: ApiUser) => {
+    if (!reassignShift) return;
+    if (!window.confirm(`Reassign this shift to ${targetUser.firstname} ${targetUser.lastname}?`)) return;
+    setIsReassigning(true);
+    try {
+      await shiftsApi.assignShiftToPersonnel(reassignShift.id, { user_id: targetUser.id });
+      setReassignShift(null);
+      fetchShifts();
+    } catch (error: any) {
+      alert(error.message || 'Failed to reassign shift');
+    } finally {
+      setIsReassigning(false);
+    }
   };
 
   const shiftStatusBadge = (shift: ApiShift) => {
@@ -157,169 +134,113 @@ const Schedules: React.FC = () => {
       );
   };
 
-  const filteredPersonnelList = personnelList.filter(p =>
-      p.firstname.toLowerCase().includes(shiftSearchTerm.toLowerCase()) ||
-      p.lastname.toLowerCase().includes(shiftSearchTerm.toLowerCase()) ||
-      (p.user_name && p.user_name.toLowerCase().includes(shiftSearchTerm.toLowerCase()))
-  );
+  const renderShiftRow = (shift: ApiShift) => {
+    return (
+      <div key={shift.id} className="flex items-center justify-between gap-4 px-4 py-3 border-b border-gray-100 last:border-b-0">
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-semibold text-gray-900 truncate">{shiftPersonName(shift)}</div>
+          <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
+            <Clock className="w-3 h-3" />
+            {new Date(shift.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - {new Date(shift.end_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </div>
+          {(shift.duty_location || shift.special_duty_tag) && (
+            <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
+              <MapPin className="w-3 h-3" />
+              {shift.duty_location || shift.special_duty_tag}
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {shiftStatusBadge(shift)}
+          <Button
+            size="sm"
+            variant="ghost"
+            title="Reassign shift"
+            className="text-gray-600 hover:bg-gray-100"
+            onClick={() => setReassignShift(shift)}
+          >
+            <UserPlus className="w-4 h-4" />
+          </Button>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="p-6">
-        <div className="flex flex-col gap-4 mb-6">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                <h1 className="text-2xl font-bold text-gray-900">Schedules</h1>
-                <div className="flex flex-wrap gap-2 bg-gray-100 p-1 rounded-lg">
-                    <button
-                        onClick={() => setScheduleViewMode('mine')}
-                        className={`px-3 py-1 text-sm rounded-md transition-colors whitespace-nowrap ${scheduleViewMode === 'mine' ? 'bg-white shadow text-gray-900' : 'text-gray-600 hover:bg-gray-200'}`}
-                    >
-                        My Shifts
-                    </button>
-                    <button
-                        onClick={() => setScheduleViewMode('on-duty')}
-                        className={`px-3 py-1 text-sm rounded-md transition-colors whitespace-nowrap ${scheduleViewMode === 'on-duty' ? 'bg-white shadow text-gray-900' : 'text-gray-600 hover:bg-gray-200'}`}
-                    >
-                        On Duty Now
-                    </button>
-                    <button
-                        onClick={() => setScheduleViewMode('all')}
-                        className={`px-3 py-1 text-sm rounded-md transition-colors whitespace-nowrap ${scheduleViewMode === 'all' ? 'bg-white shadow text-gray-900' : 'text-gray-600 hover:bg-gray-200'}`}
-                    >
-                        Personnel List
-                    </button>
-                </div>
-            </div>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Schedules</h1>
+        <Button className="bg-gray-900 hover:bg-gray-800 text-white self-start" onClick={() => setIsShiftModalOpen(true)}>
+          <Plus className="w-4 h-4 mr-2" />
+          Schedule New Shift
+        </Button>
+      </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                {scheduleViewMode === 'all' && (
-                    <div className="relative flex-1 sm:flex-initial">
-                        <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-900" />
-                        <input
-                            type="text"
-                            placeholder="Search personnel..."
-                            value={shiftSearchTerm}
-                            onChange={(e) => setShiftSearchTerm(e.target.value)}
-                            className="pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-64"
-                        />
-                    </div>
-                )}
-
-                <Button className="bg-gray-900 hover:bg-gray-800 text-white self-start" onClick={() => setIsShiftModalOpen(true)}>
-                    <Plus className="w-4 h-4 mr-2" />
-                    New Shift
-                </Button>
-            </div>
+      {/* Stats row - matches ShiftSchedulerScreen.tsx's On Duty / Upcoming / Staff Pool cards */}
+      <div className="grid grid-cols-3 gap-4 mb-6">
+        <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
+          <div className="text-xs text-gray-600 mb-1">On Duty</div>
+          <div className="text-2xl font-bold text-green-600">{currentShifts.length}</div>
         </div>
+        <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
+          <div className="text-xs text-gray-600 mb-1">Upcoming</div>
+          <div className="text-2xl font-bold text-blue-600">{upcomingShifts.length}</div>
+        </div>
+        <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
+          <div className="text-xs text-gray-600 mb-1">Staff Pool</div>
+          <div className="text-2xl font-bold text-gray-900">{personnelList.length}</div>
+        </div>
+      </div>
 
-        {loading ? (
-             <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-gray-500" /></div>
-        ) : scheduleViewMode === 'mine' ? (
-            <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
-              <div className="min-w-[700px]">
-                <div className="grid grid-cols-6 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
-                    <div>Date</div>
-                    <div>Start Time</div>
-                    <div>End Time</div>
-                    <div>Duty</div>
-                    <div>Status</div>
-                    <div className="text-right">Action</div>
+      <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-lg mb-4 w-fit">
+        {(['current', 'upcoming', 'availability'] as const).map(tab => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className={`px-4 py-1.5 text-sm rounded-md transition-colors capitalize ${activeTab === tab ? 'bg-white shadow text-gray-900 font-medium' : 'text-gray-600 hover:text-gray-900'}`}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-gray-500" /></div>
+      ) : activeTab === 'current' ? (
+        <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+          {currentShifts.length > 0 ? currentShifts.map(renderShiftRow) : (
+            <p className="p-8 text-center text-gray-500 italic">No active shifts right now</p>
+          )}
+        </div>
+      ) : activeTab === 'upcoming' ? (
+        <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+          {upcomingShifts.length > 0 ? upcomingShifts.map(renderShiftRow) : (
+            <p className="p-8 text-center text-gray-500 italic">No upcoming shifts scheduled</p>
+          )}
+        </div>
+      ) : (
+        <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+          <div className="divide-y divide-gray-100">
+            {personnelList.length > 0 ? personnelList.map(p => (
+              <div key={p.id} className="flex items-center justify-between px-4 py-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600 flex-shrink-0">
+                    {p.firstname.charAt(0)}{p.lastname.charAt(0)}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-gray-900 truncate">{p.firstname} {p.lastname}</div>
+                    <div className="text-xs text-gray-500">{Array.isArray(p.roles) ? p.roles[0]?.role?.name : 'User'}</div>
+                  </div>
                 </div>
-                <div className="divide-y divide-gray-200">
-                    {myShifts.length > 0 ? myShifts.map(shift => {
-                        const status = shift.status || 'Upcoming';
-                        const isBusy = shiftActionLoadingId === shift.id;
-                        return (
-                        <div key={shift.id} className="grid grid-cols-6 gap-4 px-4 py-3 items-center">
-                            <div className="text-sm font-medium text-gray-900">{new Date(shift.start_time).toLocaleDateString()}</div>
-                            <div className="text-sm text-gray-700">{new Date(shift.start_time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
-                            <div className="text-sm text-gray-700">{new Date(shift.end_time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
-                            <div className="text-sm text-gray-700">
-                                {shift.special_duty_tag ? <span className="bg-blue-100 text-blue-800 px-2 py-0.5 rounded text-xs">{shift.special_duty_tag}</span> : 'Regular'}
-                            </div>
-                            <div className="flex items-center gap-1">
-                                {shiftStatusBadge(shift)}
-                                {shift.is_late_check_in && <span title="Late check-in"><Clock className="w-3.5 h-3.5 text-amber-500" /></span>}
-                            </div>
-                            <div className="text-right">
-                                {status === 'Upcoming' && (
-                                    <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" disabled={isBusy} onClick={() => handleStartShift(shift.id)}>
-                                        {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Start Shift'}
-                                    </Button>
-                                )}
-                                {status === 'Active' && (
-                                    <Button size="sm" className="bg-red-600 hover:bg-red-700 text-white" disabled={isBusy} onClick={() => handleEndShift(shift.id)}>
-                                        {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'End Shift'}
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
-                        );
-                    }) : <p className="p-8 text-center text-gray-500 italic">You have no upcoming shifts assigned.</p>}
-                </div>
-              </div>
-            </div>
-        ) : scheduleViewMode === 'on-duty' ? (
-            <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
-              <div className="min-w-[600px]">
-                <div className="grid grid-cols-5 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
-                    <div>Personnel</div>
-                    <div>Unit</div>
-                    <div>Duty Location</div>
-                    <div>Checked In</div>
-                    <div>Status</div>
-                </div>
-                <div className="divide-y divide-gray-200">
-                    {onDutyList.length > 0 ? onDutyList.map(shift => (
-                        <div key={shift.id} className="grid grid-cols-5 gap-4 px-4 py-3 items-center">
-                            <div className="text-sm font-medium text-gray-900 flex items-center">
-                                <div className="w-2 h-2 rounded-full bg-green-500 mr-2" />
-                                {shift.assigned_personnel?.firstname} {shift.assigned_personnel?.lastname}
-                            </div>
-                            <div className="text-sm text-gray-600">{shift.unit || 'N/A'}</div>
-                            <div className="text-sm text-gray-600">{shift.duty_location || 'N/A'}</div>
-                            <div className="text-sm text-gray-600">
-                                {shift.check_in_time ? new Date(shift.check_in_time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : 'N/A'}
-                            </div>
-                            <div className="flex items-center gap-1">
-                                {shiftStatusBadge(shift)}
-                                {shift.is_late_check_in && <span className="text-xs text-amber-600 font-medium">Late</span>}
-                            </div>
-                        </div>
-                    )) : <p className="p-8 text-center text-gray-500 italic">No personnel currently on duty.</p>}
+                <div className="flex items-center gap-1.5 flex-shrink-0">
+                  <div className={`w-2 h-2 rounded-full ${p.current_location ? 'bg-green-500' : 'bg-gray-300'}`} />
+                  <span className="text-xs text-gray-500">{p.current_location ? 'Available' : 'Offline'}</span>
                 </div>
               </div>
-            </div>
-        ) : (
-            <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
-              <div className="min-w-[500px]">
-                <div className="grid grid-cols-4 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
-                    <div>Name</div>
-                    <div>Role</div>
-                    <div>Contact</div>
-                    <div className="text-right">Actions</div>
-                </div>
-                <div className="divide-y divide-gray-200">
-                     {filteredPersonnelList.length > 0 ? filteredPersonnelList.map(p => (
-                         <div key={p.id} className="grid grid-cols-4 gap-4 px-4 py-3 items-center">
-                             <div className="text-sm font-medium text-gray-900 flex items-center">
-                                 <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center mr-3 text-xs font-bold text-gray-600">
-                                     {p.firstname.charAt(0)}{p.lastname.charAt(0)}
-                                 </div>
-                                 {p.firstname} {p.lastname}
-                             </div>
-                             <div className="text-sm text-gray-600">{Array.isArray(p.roles) ? p.roles[0]?.role.name : 'User'}</div>
-                             <div className="text-sm text-gray-600">{p.contact || 'N/A'}</div>
-                             <div className="text-right">
-                                 <Button size="sm" variant="ghost" className="text-blue-600 hover:bg-blue-50" onClick={() => handleViewUserShifts(p)}>
-                                     View Shifts
-                                 </Button>
-                             </div>
-                         </div>
-                     )) : <p className="p-8 text-center text-gray-500">No personnel found matching search.</p>}
-                </div>
-              </div>
-            </div>
-        )}
+            )) : <p className="p-8 text-center text-gray-500">No personnel found.</p>}
+          </div>
+        </div>
+      )}
 
       {isShiftModalOpen && (
          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
@@ -345,37 +266,31 @@ const Schedules: React.FC = () => {
          </div>
       )}
 
-      {isUserShiftsModalOpen && (
+      {reassignShift && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-              <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[80vh] overflow-y-auto">
+              <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto max-h-[80vh] overflow-y-auto">
                   <div className="flex justify-between items-center mb-4 border-b pb-2">
-                      <h3 className="text-lg font-bold">Shifts for {selectedUserName}</h3>
-                      <button onClick={() => setIsUserShiftsModalOpen(false)} className="text-gray-500">&times;</button>
+                      <h3 className="text-lg font-bold text-gray-900">Reassign Shift</h3>
+                      <button onClick={() => setReassignShift(null)} className="text-gray-500"><X className="w-5 h-5" /></button>
                   </div>
-
-                  {loadingUserShifts ? (
-                      <div className="flex justify-center p-8"><Loader2 className="animate-spin h-8 w-8 text-blue-600"/></div>
-                  ) : selectedUserShifts.length > 0 ? (
-                      <div className="space-y-2">
-                          {selectedUserShifts.map(shift => (
-                              <div key={shift.id} className="border p-3 rounded-lg flex justify-between items-center bg-gray-50">
-                                  <div>
-                                      <p className="text-sm font-medium">{new Date(shift.start_time).toLocaleDateString()}</p>
-                                      <p className="text-xs text-gray-500">
-                                          {new Date(shift.start_time).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})} - {new Date(shift.end_time).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}
-                                      </p>
-                                  </div>
-                                  <div className="text-right">
-                                      <span className={`px-2 py-1 rounded text-xs ${shift.special_duty_tag ? 'bg-blue-100 text-blue-800' : 'bg-gray-200 text-gray-700'}`}>
-                                          {shift.special_duty_tag || 'Regular Duty'}
-                                      </span>
-                                  </div>
+                  <div className="space-y-2">
+                      {personnelList.length > 0 ? personnelList.map(p => (
+                          <button
+                              key={p.id}
+                              disabled={isReassigning}
+                              onClick={() => handleReassign(p)}
+                              className="w-full flex items-center gap-3 p-2.5 rounded-lg border border-gray-200 hover:bg-gray-50 text-left disabled:opacity-50"
+                          >
+                              <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600 flex-shrink-0">
+                                  {p.firstname.charAt(0)}{p.lastname.charAt(0)}
                               </div>
-                          ))}
-                      </div>
-                  ) : (
-                      <p className="text-center text-gray-500 py-6">No shifts assigned to this user.</p>
-                  )}
+                              <div className="min-w-0">
+                                  <div className="text-sm font-medium text-gray-900 truncate">{p.firstname} {p.lastname}</div>
+                                  <div className="text-xs text-gray-500">{Array.isArray(p.roles) ? p.roles[0]?.role?.name : 'No role'}</div>
+                              </div>
+                          </button>
+                      )) : <p className="text-center text-gray-500 py-6">No one available to reassign to</p>}
+                  </div>
               </div>
           </div>
       )}
