@@ -91,6 +91,7 @@ const VipLookup: React.FC = () => {
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Type a name..."
           icon={<Search className="w-4 h-4" />}
+          className="bg-white border-gray-300 text-gray-900"
         />
       </div>
 

@@ -108,8 +108,10 @@ const ReportItemModal = ({ onClose, onSave }: { onClose: () => void; onSave: () 
         </div>
         {error && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md">{error}</div>}
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Input label="Item Type (e.g., Phone, Wallet, Keys)" name="type" value={itemData.type} onChange={handleInputChange} required />
-          <Input label="Location Found (e.g., Cafeteria, Room B)" name="address" value={itemData.address.name} onChange={handleInputChange} required />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" label="Item Type (e.g., Phone, Wallet, Keys)" name="type" value={itemData.type} onChange={handleInputChange} required />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" label="Location Found (e.g., Cafeteria, Room B)" name="address" value={itemData.address.name} onChange={handleInputChange} required />
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
             <textarea
@@ -463,8 +465,10 @@ const LostAndFound: React.FC = () => {
             </div>
             {claimError && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md">{claimError}</div>}
             <form onSubmit={handleClaimSubmit} className="space-y-4">
-              <Input label="Claimer's Name" value={claimForm.name} onChange={(e) => setClaimForm({ ...claimForm, name: e.target.value })} required />
-              <Input type="tel" inputMode="tel" label="Claimer's Phone" value={claimForm.phone} onChange={(e) => setClaimForm({ ...claimForm, phone: e.target.value })} required />
+              <Input
+              className="bg-white border-gray-300 text-gray-900" label="Claimer's Name" value={claimForm.name} onChange={(e) => setClaimForm({ ...claimForm, name: e.target.value })} required />
+              <Input
+              className="bg-white border-gray-300 text-gray-900" type="tel" inputMode="tel" label="Claimer's Phone" value={claimForm.phone} onChange={(e) => setClaimForm({ ...claimForm, phone: e.target.value })} required />
               <div className="flex justify-end space-x-3 pt-2">
                 <Button type="button" variant="outline" onClick={() => setClaimingItemId(null)} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
                 <Button type="submit" className="bg-green-600 hover:bg-green-700 text-white" disabled={isClaiming}>

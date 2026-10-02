@@ -241,6 +241,7 @@ const IncidentLogging: React.FC = () => {
             </select>
           </div>
           <Input
+              className="bg-white border-gray-300 text-gray-900"
             label="Incident Location"
             placeholder="e.g. Main Gate, Wuse Market, Stadium Road"
             value={location}

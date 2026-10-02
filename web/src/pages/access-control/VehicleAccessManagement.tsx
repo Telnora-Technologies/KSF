@@ -331,7 +331,8 @@ const VehicleAccessManagement: React.FC = () => {
               <div>
                 <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Vehicle Information</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                  <Input label="Plate Number" value={formData.plate_number} onChange={e => setFormData({ ...formData, plate_number: e.target.value })} required />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Plate Number" value={formData.plate_number} onChange={e => setFormData({ ...formData, plate_number: e.target.value })} required />
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Vehicle Type</label>
                     <select
@@ -344,30 +345,40 @@ const VehicleAccessManagement: React.FC = () => {
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <Input label="Make" value={formData.vehicle_make} onChange={e => setFormData({ ...formData, vehicle_make: e.target.value })} />
-                  <Input label="Model" value={formData.vehicle_model} onChange={e => setFormData({ ...formData, vehicle_model: e.target.value })} />
-                  <Input label="Color" value={formData.vehicle_color} onChange={e => setFormData({ ...formData, vehicle_color: e.target.value })} />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Make" value={formData.vehicle_make} onChange={e => setFormData({ ...formData, vehicle_make: e.target.value })} />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Model" value={formData.vehicle_model} onChange={e => setFormData({ ...formData, vehicle_model: e.target.value })} />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Color" value={formData.vehicle_color} onChange={e => setFormData({ ...formData, vehicle_color: e.target.value })} />
                 </div>
               </div>
 
               <div>
                 <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Owner Information</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                  <Input label="Owner Name" value={formData.owner_name} onChange={e => setFormData({ ...formData, owner_name: e.target.value })} required />
-                  <Input label="Title" value={formData.owner_title} onChange={e => setFormData({ ...formData, owner_title: e.target.value })} placeholder="e.g. Pastor, Bishop" />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Owner Name" value={formData.owner_name} onChange={e => setFormData({ ...formData, owner_name: e.target.value })} required />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Title" value={formData.owner_title} onChange={e => setFormData({ ...formData, owner_title: e.target.value })} placeholder="e.g. Pastor, Bishop" />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                  <Input type="tel" inputMode="tel" label="Phone" value={formData.owner_phone} onChange={e => setFormData({ ...formData, owner_phone: e.target.value })} />
-                  <Input label="Email" type="email" value={formData.owner_email} onChange={e => setFormData({ ...formData, owner_email: e.target.value })} />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" type="tel" inputMode="tel" label="Phone" value={formData.owner_phone} onChange={e => setFormData({ ...formData, owner_phone: e.target.value })} />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Email" type="email" value={formData.owner_email} onChange={e => setFormData({ ...formData, owner_email: e.target.value })} />
                 </div>
-                <Input label="Affiliation" value={formData.owner_affiliation} onChange={e => setFormData({ ...formData, owner_affiliation: e.target.value })} placeholder="Department or Ministry" />
+                <Input
+              className="bg-white border-gray-300 text-gray-900" label="Affiliation" value={formData.owner_affiliation} onChange={e => setFormData({ ...formData, owner_affiliation: e.target.value })} placeholder="Department or Ministry" />
               </div>
 
               <div>
                 <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Driver (Optional)</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Input label="Driver Name" value={formData.driver_name} onChange={e => setFormData({ ...formData, driver_name: e.target.value })} />
-                  <Input type="tel" inputMode="tel" label="Driver Phone" value={formData.driver_phone} onChange={e => setFormData({ ...formData, driver_phone: e.target.value })} />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Driver Name" value={formData.driver_name} onChange={e => setFormData({ ...formData, driver_name: e.target.value })} />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" type="tel" inputMode="tel" label="Driver Phone" value={formData.driver_phone} onChange={e => setFormData({ ...formData, driver_phone: e.target.value })} />
                 </div>
               </div>
 
@@ -387,10 +398,12 @@ const VehicleAccessManagement: React.FC = () => {
                     </button>
                   ))}
                 </div>
-                <Input label="Reserved Parking Slot" value={formData.parking_slot} onChange={e => setFormData({ ...formData, parking_slot: e.target.value })} placeholder="e.g. VIP-A1" />
+                <Input
+              className="bg-white border-gray-300 text-gray-900" label="Reserved Parking Slot" value={formData.parking_slot} onChange={e => setFormData({ ...formData, parking_slot: e.target.value })} placeholder="e.g. VIP-A1" />
               </div>
 
-              <Input label="Notes" value={formData.notes} onChange={e => setFormData({ ...formData, notes: e.target.value })} />
+              <Input
+              className="bg-white border-gray-300 text-gray-900" label="Notes" value={formData.notes} onChange={e => setFormData({ ...formData, notes: e.target.value })} />
 
               <div className="flex justify-end pt-2 space-x-3">
                 <Button type="button" variant="outline" onClick={closeModal} className="border-gray-300 text-gray-700">Cancel</Button>

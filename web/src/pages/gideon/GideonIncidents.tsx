@@ -413,10 +413,13 @@ const GideonIncidents: React.FC = () => {
               <Button variant="ghost" size="sm" onClick={() => setIsModalOpen(false)}><X className="w-4 h-4" /></Button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <Input label="Type (e.g., Fire, Theft)" value={newIncident.type} onChange={(e) => setNewIncident({ ...newIncident, type: e.target.value })} required />
+              <Input
+              className="bg-white border-gray-300 text-gray-900" label="Type (e.g., Fire, Theft)" value={newIncident.type} onChange={(e) => setNewIncident({ ...newIncident, type: e.target.value })} required />
               <div className="grid grid-cols-2 gap-4">
-                <Input label="Location Address" value={newIncident.address} onChange={(e) => setNewIncident({ ...newIncident, address: e.target.value })} required />
-                <Input label="Region" value={newIncident.region} onChange={(e) => setNewIncident({ ...newIncident, region: e.target.value })} required />
+                <Input
+              className="bg-white border-gray-300 text-gray-900" label="Location Address" value={newIncident.address} onChange={(e) => setNewIncident({ ...newIncident, address: e.target.value })} required />
+                <Input
+              className="bg-white border-gray-300 text-gray-900" label="Region" value={newIncident.region} onChange={(e) => setNewIncident({ ...newIncident, region: e.target.value })} required />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Severity</label>

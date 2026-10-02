@@ -607,9 +607,12 @@ const WorkforceManagement: React.FC = () => {
             </div>
             {error && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md">{error}</div>}
             <form onSubmit={handleCreateOrEditWorkforce} className="space-y-4">
-              <Input label="Full name" name="name" value={workforceFormData.name} onChange={(e) => setWorkforceFormData({ ...workforceFormData, name: e.target.value })} required />
-              <Input label="Age" name="age" type="number" inputMode="numeric" value={workforceFormData.age} onChange={(e) => setWorkforceFormData({ ...workforceFormData, age: e.target.value })} required />
-              <Input type="tel" inputMode="tel" label="Phone number" name="phone_number" value={workforceFormData.phone_number} onChange={(e) => setWorkforceFormData({ ...workforceFormData, phone_number: e.target.value })} required />
+              <Input
+              className="bg-white border-gray-300 text-gray-900" label="Full name" name="name" value={workforceFormData.name} onChange={(e) => setWorkforceFormData({ ...workforceFormData, name: e.target.value })} required />
+              <Input
+              className="bg-white border-gray-300 text-gray-900" label="Age" name="age" type="number" inputMode="numeric" value={workforceFormData.age} onChange={(e) => setWorkforceFormData({ ...workforceFormData, age: e.target.value })} required />
+              <Input
+              className="bg-white border-gray-300 text-gray-900" type="tel" inputMode="tel" label="Phone number" name="phone_number" value={workforceFormData.phone_number} onChange={(e) => setWorkforceFormData({ ...workforceFormData, phone_number: e.target.value })} required />
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Organization</label>
                 <select
@@ -675,8 +678,10 @@ const WorkforceManagement: React.FC = () => {
                   </select>
                 </div>
               )}
-              <Input label="Location Name" name="name" value={regionFormData.name} onChange={(e) => setRegionFormData({ ...regionFormData, name: e.target.value })} required />
-              <Input label="Identifier Code" name="expression" value={regionFormData.expression} onChange={(e) => setRegionFormData({ ...regionFormData, expression: e.target.value })} required />
+              <Input
+              className="bg-white border-gray-300 text-gray-900" label="Location Name" name="name" value={regionFormData.name} onChange={(e) => setRegionFormData({ ...regionFormData, name: e.target.value })} required />
+              <Input
+              className="bg-white border-gray-300 text-gray-900" label="Identifier Code" name="expression" value={regionFormData.expression} onChange={(e) => setRegionFormData({ ...regionFormData, expression: e.target.value })} required />
               <div className="mt-6 flex justify-end space-x-3">
                 <Button type="button" variant="outline" onClick={closeModal} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
                 <Button type="submit" className="bg-gray-900 hover:bg-gray-800 text-white" disabled={isSubmitting}>
@@ -697,8 +702,10 @@ const WorkforceManagement: React.FC = () => {
             </div>
             {error && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md">{error}</div>}
             <form onSubmit={handleCreateOrEditOrganization} className="space-y-4">
-              <Input label="Organization Name" name="name" value={organizationFormData.name} onChange={(e) => setOrganizationFormData({ ...organizationFormData, name: e.target.value })} required />
-              <Input label="Code" name="code" value={organizationFormData.code} onChange={(e) => setOrganizationFormData({ ...organizationFormData, code: e.target.value })} required />
+              <Input
+              className="bg-white border-gray-300 text-gray-900" label="Organization Name" name="name" value={organizationFormData.name} onChange={(e) => setOrganizationFormData({ ...organizationFormData, name: e.target.value })} required />
+              <Input
+              className="bg-white border-gray-300 text-gray-900" label="Code" name="code" value={organizationFormData.code} onChange={(e) => setOrganizationFormData({ ...organizationFormData, code: e.target.value })} required />
               <div className="mt-6 flex justify-end space-x-3">
                 <Button type="button" variant="outline" onClick={closeModal} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
                 <Button type="submit" className="bg-gray-900 hover:bg-gray-800 text-white" disabled={isSubmitting}>

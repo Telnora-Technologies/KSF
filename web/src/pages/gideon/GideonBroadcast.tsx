@@ -191,7 +191,8 @@ const GideonBroadcast: React.FC = () => {
       ) : (
         <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm max-w-2xl mx-auto">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <Input label="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
+            <Input
+              className="bg-white border-gray-300 text-gray-900" label="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Send To</label>

@@ -87,7 +87,8 @@ const BroadcastModal: React.FC<BroadcastModalProps> = ({ onClose }) => {
         <div className="p-6 overflow-y-auto">
           {activeTab === 'send' ? (
             <form onSubmit={handleSend} className="space-y-4">
-              <Input 
+              <Input
+              className="bg-white border-gray-300 text-gray-900" 
                 label="Title" 
                 value={formData.title} 
                 onChange={e => setFormData({...formData, title: e.target.value})}

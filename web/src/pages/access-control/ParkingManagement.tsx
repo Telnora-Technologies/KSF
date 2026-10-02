@@ -631,15 +631,19 @@ const ParkingManagement: React.FC = () => {
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <Input label="Sub Zone" value={checkInForm.sub_zone} onChange={e => setCheckInForm(prev => ({...prev, sub_zone: e.target.value}))} placeholder={checkInForm.main_zone === 'TRAFFIC' ? "e.g. A, B, C" : "e.g. VIP"} required />
-                  <Input label="Plate Number" value={checkInForm.plate_number} onChange={e => setCheckInForm(prev => ({...prev, plate_number: e.target.value}))} placeholder="ABC-123" required />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Sub Zone" value={checkInForm.sub_zone} onChange={e => setCheckInForm(prev => ({...prev, sub_zone: e.target.value}))} placeholder={checkInForm.main_zone === 'TRAFFIC' ? "e.g. A, B, C" : "e.g. VIP"} required />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Plate Number" value={checkInForm.plate_number} onChange={e => setCheckInForm(prev => ({...prev, plate_number: e.target.value}))} placeholder="ABC-123" required />
                 </div>
 
                 {checkInForm.main_zone === 'ACCESS' && (
-                  <Input label="Category" value={checkInForm.category} onChange={e => setCheckInForm(prev => ({...prev, category: e.target.value}))} placeholder="e.g. VIP, STAFF" required />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Category" value={checkInForm.category} onChange={e => setCheckInForm(prev => ({...prev, category: e.target.value}))} placeholder="e.g. VIP, STAFF" required />
                 )}
 
-                <Input label="Notes" value={checkInForm.notes} onChange={e => setCheckInForm(prev => ({...prev, notes: e.target.value}))} />
+                <Input
+              className="bg-white border-gray-300 text-gray-900" label="Notes" value={checkInForm.notes} onChange={e => setCheckInForm(prev => ({...prev, notes: e.target.value}))} />
 
                 <div className="flex justify-end pt-4">
                   <Button type="submit" disabled={isSubmitting} className="w-full bg-gray-900 text-white">
@@ -670,7 +674,8 @@ const ParkingManagement: React.FC = () => {
                   </select>
                 </div>
 
-                <Input label="Notes / Updates" value={statusForm.notes} onChange={e => setStatusForm(prev => ({...prev, notes: e.target.value}))} placeholder="e.g. Vehicle secured in slot A-12" />
+                <Input
+              className="bg-white border-gray-300 text-gray-900" label="Notes / Updates" value={statusForm.notes} onChange={e => setStatusForm(prev => ({...prev, notes: e.target.value}))} placeholder="e.g. Vehicle secured in slot A-12" />
                 
                 <div className="flex justify-end pt-4">
                   <Button type="submit" disabled={isSubmitting} className="w-full bg-blue-600 text-white">
@@ -743,11 +748,16 @@ const ParkingManagement: React.FC = () => {
             {modalType === 'createZone' && (
               <form onSubmit={handleCreateZone} className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
-                  <Input label="Zone Name" value={newZoneData.name} onChange={e => setNewZoneData(prev => ({...prev, name: e.target.value}))} required />
-                  <Input label="Address" value={newZoneData.address} onChange={e => setNewZoneData(prev => ({...prev, address: e.target.value}))} required />
-                  <Input label="Capacity" type="number" inputMode="numeric" value={newZoneData.capacity} onChange={e => setNewZoneData(prev => ({...prev, capacity: Number(e.target.value)}))} required />
-                  <Input label="Latitude" type="number" inputMode="decimal" value={newZoneData.latitude} onChange={e => setNewZoneData(prev => ({...prev, latitude: Number(e.target.value)}))} />
-                  <Input label="Longitude" type="number" inputMode="decimal" value={newZoneData.longitude} onChange={e => setNewZoneData(prev => ({...prev, longitude: Number(e.target.value)}))} />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Zone Name" value={newZoneData.name} onChange={e => setNewZoneData(prev => ({...prev, name: e.target.value}))} required />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Address" value={newZoneData.address} onChange={e => setNewZoneData(prev => ({...prev, address: e.target.value}))} required />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Capacity" type="number" inputMode="numeric" value={newZoneData.capacity} onChange={e => setNewZoneData(prev => ({...prev, capacity: Number(e.target.value)}))} required />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Latitude" type="number" inputMode="decimal" value={newZoneData.latitude} onChange={e => setNewZoneData(prev => ({...prev, latitude: Number(e.target.value)}))} />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Longitude" type="number" inputMode="decimal" value={newZoneData.longitude} onChange={e => setNewZoneData(prev => ({...prev, longitude: Number(e.target.value)}))} />
                 </div>
                 <Button type="submit" disabled={isSubmitting} className="w-full bg-gray-900 text-white">Create Zone</Button>
               </form>
@@ -756,7 +766,8 @@ const ParkingManagement: React.FC = () => {
             {/* Update Capacity Form */}
             {modalType === 'updateCapacity' && (
               <form onSubmit={handleUpdateCapacity} className="space-y-4">
-                <Input label="New Capacity" type="number" inputMode="numeric" value={newZoneData.capacity} onChange={e => setNewZoneData(prev => ({...prev, capacity: Number(e.target.value)}))} required />
+                <Input
+              className="bg-white border-gray-300 text-gray-900" label="New Capacity" type="number" inputMode="numeric" value={newZoneData.capacity} onChange={e => setNewZoneData(prev => ({...prev, capacity: Number(e.target.value)}))} required />
                 <Button type="submit" disabled={isSubmitting} className="w-full bg-gray-900 text-white">Update</Button>
               </form>
             )}

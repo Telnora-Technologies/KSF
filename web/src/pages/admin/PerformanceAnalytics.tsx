@@ -377,7 +377,8 @@ const BlacklistManagement: React.FC = () => {
 
       {linkType === 'outsider_existing' && (
         <div className="space-y-2">
-          <Input placeholder="Search outsiders by name, ID or contact..." value={outsiderSearch} onChange={(e) => setOutsiderSearch(e.target.value)} />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" placeholder="Search outsiders by name, ID or contact..." value={outsiderSearch} onChange={(e) => setOutsiderSearch(e.target.value)} />
           <div className="max-h-40 overflow-y-auto border border-gray-200 rounded-md divide-y divide-gray-100">
             {outsiderSearching ? (
               <div className="p-3 text-center text-sm text-gray-500"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Searching...</div>
@@ -400,9 +401,12 @@ const BlacklistManagement: React.FC = () => {
 
       {linkType === 'outsider_new' && (
         <div className="space-y-2 p-3 bg-gray-50 rounded-md border border-gray-200">
-          <Input label="Name" value={newOutsider.name} onChange={(e) => setNewOutsider({ ...newOutsider, name: e.target.value })} required />
-          <Input label="Identification" value={newOutsider.identity} onChange={(e) => setNewOutsider({ ...newOutsider, identity: e.target.value })} required />
-          <Input type="tel" inputMode="tel" label="Contact" value={newOutsider.contact} onChange={(e) => setNewOutsider({ ...newOutsider, contact: e.target.value })} required />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" label="Name" value={newOutsider.name} onChange={(e) => setNewOutsider({ ...newOutsider, name: e.target.value })} required />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" label="Identification" value={newOutsider.identity} onChange={(e) => setNewOutsider({ ...newOutsider, identity: e.target.value })} required />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" type="tel" inputMode="tel" label="Contact" value={newOutsider.contact} onChange={(e) => setNewOutsider({ ...newOutsider, contact: e.target.value })} required />
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Tag</label>
             <select value={newOutsider.tag} onChange={(e) => setNewOutsider({ ...newOutsider, tag: e.target.value as 'regular' | 'VIP' })} className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm">
@@ -424,9 +428,12 @@ const BlacklistManagement: React.FC = () => {
         </div>
         {formError && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md">{formError}</div>}
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Input label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          <Input label="Identification" value={form.identification} onChange={(e) => setForm({ ...form, identification: e.target.value })} />
-          <Input type="tel" inputMode="tel" label="Contact" value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" label="Identification" value={form.identification} onChange={(e) => setForm({ ...form, identification: e.target.value })} />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" type="tel" inputMode="tel" label="Contact" value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} />
 
           {renderLinkPicker()}
 
@@ -460,8 +467,10 @@ const BlacklistManagement: React.FC = () => {
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <Input label="Incident Date" type="date" value={form.incident_date} onChange={(e) => setForm({ ...form, incident_date: e.target.value })} />
-            <Input label="Incident Location" value={form.incident_location} onChange={(e) => setForm({ ...form, incident_location: e.target.value })} />
+            <Input
+              className="bg-white border-gray-300 text-gray-900" label="Incident Date" type="date" value={form.incident_date} onChange={(e) => setForm({ ...form, incident_date: e.target.value })} />
+            <Input
+              className="bg-white border-gray-300 text-gray-900" label="Incident Location" value={form.incident_location} onChange={(e) => setForm({ ...form, incident_location: e.target.value })} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>

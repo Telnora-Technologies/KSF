@@ -826,8 +826,10 @@ const LiveOperations: React.FC = () => {
               <Button variant="ghost" size="sm" onClick={() => { setIsOpModalOpen(false); setEditingOperationId(null); }}><X className="w-4 h-4" /></Button>
             </div>
             <form onSubmit={handleCreateOperation} className="space-y-4">
-                <Input label="Operation Name" value={newOperationName} onChange={(e) => setNewOperationName(e.target.value)} required />
-                <Input label="Venue" value={newOperationVenue} onChange={(e) => setNewOperationVenue(e.target.value)} required />
+                <Input
+              className="bg-white border-gray-300 text-gray-900" label="Operation Name" value={newOperationName} onChange={(e) => setNewOperationName(e.target.value)} required />
+                <Input
+              className="bg-white border-gray-300 text-gray-900" label="Venue" value={newOperationVenue} onChange={(e) => setNewOperationVenue(e.target.value)} required />
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Operational Zone</label>
                   <select value={selectedZoneId || ''} onChange={(e) => setSelectedZoneId(Number(e.target.value))} required className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
@@ -835,7 +837,8 @@ const LiveOperations: React.FC = () => {
                     {zones.map((zone) => (<option key={zone.id} value={zone.id}>{zone.name}</option>))}
                   </select>
                 </div>
-                <Input label="Event Date" type="datetime-local" value={newOperationDate} onChange={(e) => setNewOperationDate(e.target.value)} required />
+                <Input
+              className="bg-white border-gray-300 text-gray-900" label="Event Date" type="datetime-local" value={newOperationDate} onChange={(e) => setNewOperationDate(e.target.value)} required />
               <div className="mt-6 flex justify-end space-x-3">
                 <Button type="button" variant="outline" onClick={() => { setIsOpModalOpen(false); setEditingOperationId(null); }} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
                 <Button type="submit" className="bg-gray-900 hover:bg-gray-800 text-white" disabled={isSubmitting}>
@@ -908,13 +911,18 @@ const LiveOperations: React.FC = () => {
               <h4 className="text-sm font-semibold text-gray-900 mb-3">{editingZoneId ? 'Edit Zone' : 'Add New Zone'}</h4>
               <form onSubmit={handleSaveZone} className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
-                  <Input label="Name" value={zoneForm.name} onChange={(e) => setZoneForm(prev => ({ ...prev, name: e.target.value }))} required />
-                  <Input label="Area Code" value={zoneForm.zone} onChange={(e) => setZoneForm(prev => ({ ...prev, zone: e.target.value }))} required />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Name" value={zoneForm.name} onChange={(e) => setZoneForm(prev => ({ ...prev, name: e.target.value }))} required />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Area Code" value={zoneForm.zone} onChange={(e) => setZoneForm(prev => ({ ...prev, zone: e.target.value }))} required />
                 </div>
-                <Input label="Address" value={zoneForm.address} onChange={(e) => setZoneForm(prev => ({ ...prev, address: e.target.value }))} />
+                <Input
+              className="bg-white border-gray-300 text-gray-900" label="Address" value={zoneForm.address} onChange={(e) => setZoneForm(prev => ({ ...prev, address: e.target.value }))} />
                 <div className="grid grid-cols-2 gap-3">
-                  <Input label="Latitude" type="number" step="any" inputMode="decimal" value={zoneForm.latitude} onChange={(e) => setZoneForm(prev => ({ ...prev, latitude: e.target.value }))} />
-                  <Input label="Longitude" type="number" step="any" inputMode="decimal" value={zoneForm.longitude} onChange={(e) => setZoneForm(prev => ({ ...prev, longitude: e.target.value }))} />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Latitude" type="number" step="any" inputMode="decimal" value={zoneForm.latitude} onChange={(e) => setZoneForm(prev => ({ ...prev, latitude: e.target.value }))} />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Longitude" type="number" step="any" inputMode="decimal" value={zoneForm.longitude} onChange={(e) => setZoneForm(prev => ({ ...prev, longitude: e.target.value }))} />
                 </div>
                 <label className="flex items-center gap-2 text-sm text-gray-700">
                   <input type="checkbox" checked={zoneForm.is_restricted} onChange={(e) => setZoneForm(prev => ({ ...prev, is_restricted: e.target.checked }))} />

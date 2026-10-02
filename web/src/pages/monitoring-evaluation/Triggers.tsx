@@ -248,6 +248,7 @@ const Triggers: React.FC = () => {
             </div>
             <form onSubmit={handleCreate} className="space-y-4">
               <Input
+              className="bg-white border-gray-300 text-gray-900"
                 label="Name"
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
@@ -266,6 +267,7 @@ const Triggers: React.FC = () => {
                 </select>
               </div>
               <Input
+              className="bg-white border-gray-300 text-gray-900"
                 label="Threshold Value (e.g. 5 minutes, 3 incidents)"
                 value={form.threshold_value}
                 onChange={(e) => setForm((f) => ({ ...f, threshold_value: e.target.value }))}

@@ -100,6 +100,7 @@ const Scanner: React.FC = () => {
               onChange={(e) => setBadgeNumber(e.target.value)}
               placeholder="e.g. BDG-00123"
               icon={<Search className="w-4 h-4" />}
+              className="bg-white border-gray-300 text-gray-900"
             />
           </div>
           <Button type="submit" disabled={searching} className="bg-gray-900 hover:bg-gray-800 text-white">

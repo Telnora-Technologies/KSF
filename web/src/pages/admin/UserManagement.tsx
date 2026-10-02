@@ -900,16 +900,22 @@ const UserManagement: React.FC = () => {
                      <form onSubmit={handleEditUserSubmit} className="space-y-4">
                          {error && <div className="p-3 text-red-700 bg-red-100 border border-red-300 rounded-md">{error}</div>}
                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                             <Input label="First Name" id="firstName" value={firstName} onChange={e => setFirstName(e.target.value)} required />
-                             <Input label="Last Name" id="lastName" value={lastName} onChange={e => setLastName(e.target.value)} required />
+                             <Input
+              className="bg-white border-gray-300 text-gray-900" label="First Name" id="firstName" value={firstName} onChange={e => setFirstName(e.target.value)} required />
+                             <Input
+              className="bg-white border-gray-300 text-gray-900" label="Last Name" id="lastName" value={lastName} onChange={e => setLastName(e.target.value)} required />
                          </div>
-                         <Input label="Username" id="userName" value={userName} onChange={e => setUserName(e.target.value)} required disabled />
+                         <Input
+              className="bg-white border-gray-300 text-gray-900" label="Username" id="userName" value={userName} onChange={e => setUserName(e.target.value)} required disabled />
                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <Input label="Contact (Optional)" id="contact" value={contact} onChange={e => setContact(e.target.value)} />
-                            <Input label="Email (Optional)" id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} />
+                            <Input
+              className="bg-white border-gray-300 text-gray-900" label="Contact (Optional)" id="contact" value={contact} onChange={e => setContact(e.target.value)} />
+                            <Input
+              className="bg-white border-gray-300 text-gray-900" label="Email (Optional)" id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} />
                          </div>
                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <Input label="Rank (Optional)" id="rank" value={rank} onChange={e => setRank(e.target.value)} />
+                            <Input
+              className="bg-white border-gray-300 text-gray-900" label="Rank (Optional)" id="rank" value={rank} onChange={e => setRank(e.target.value)} />
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
                                 <select

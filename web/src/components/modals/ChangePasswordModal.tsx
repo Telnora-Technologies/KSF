@@ -72,6 +72,7 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && <div className="p-3 text-red-700 bg-red-100 border border-red-300 rounded-md text-sm">{error}</div>}
           <Input
+              className="bg-white border-gray-300 text-gray-900"
             label="Current Password"
             type="password"
             value={oldPassword}
@@ -79,6 +80,7 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
             required
           />
           <Input
+              className="bg-white border-gray-300 text-gray-900"
             label="New Password"
             type="password"
             value={newPassword}
@@ -86,6 +88,7 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
             required
           />
           <Input
+              className="bg-white border-gray-300 text-gray-900"
             label="Confirm New Password"
             type="password"
             value={confirmPassword}

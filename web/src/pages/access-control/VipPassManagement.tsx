@@ -397,11 +397,15 @@ const VipPassManagement: React.FC = () => {
               {(modalType === 'create' || modalType === 'edit') && (
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Input label="First Name" value={formData.first_name} onChange={(e) => setFormData({ ...formData, first_name: e.target.value })} required />
-                    <Input label="Last Name" value={formData.last_name} onChange={(e) => setFormData({ ...formData, last_name: e.target.value })} required />
+                    <Input
+              className="bg-white border-gray-300 text-gray-900" label="First Name" value={formData.first_name} onChange={(e) => setFormData({ ...formData, first_name: e.target.value })} required />
+                    <Input
+              className="bg-white border-gray-300 text-gray-900" label="Last Name" value={formData.last_name} onChange={(e) => setFormData({ ...formData, last_name: e.target.value })} required />
                   </div>
-                  <Input label="Title" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="e.g. Pastor, Bishop" />
-                  <Input label="Contact" value={formData.contact} onChange={(e) => setFormData({ ...formData, contact: e.target.value })} placeholder="Phone or email" />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Title" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="e.g. Pastor, Bishop" />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Contact" value={formData.contact} onChange={(e) => setFormData({ ...formData, contact: e.target.value })} placeholder="Phone or email" />
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Photo</label>
@@ -437,7 +441,8 @@ const VipPassManagement: React.FC = () => {
                       <p className="text-sm text-yellow-700 mt-1">This just adds a visible warning marker — it will not block check-in.</p>
                     </div>
                   </div>
-                  <Input label="Reason (optional)" value={flagReason} onChange={(e) => setFlagReason(e.target.value)} placeholder="Reason for flagging" />
+                  <Input
+              className="bg-white border-gray-300 text-gray-900" label="Reason (optional)" value={flagReason} onChange={(e) => setFlagReason(e.target.value)} placeholder="Reason for flagging" />
                   <div className="flex justify-end pt-4 space-x-3">
                     <Button type="button" variant="outline" onClick={closeModal} className="border-gray-300 text-gray-700">Cancel</Button>
                     <Button type="submit" disabled={isSubmitting} className="bg-yellow-600 text-white hover:bg-yellow-700">

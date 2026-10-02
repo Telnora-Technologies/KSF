@@ -715,10 +715,13 @@ const IncidentManagement: React.FC = () => {
             </div>
             {error && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md">{error}</div>}
             <form onSubmit={handleIncidentSubmit} className="space-y-4">
-              <Input label="Type (e.g., Fire, Theft)" name="type" value={newIncident.type} onChange={handleModalInputChange} required />
+              <Input
+              className="bg-white border-gray-300 text-gray-900" label="Type (e.g., Fire, Theft)" name="type" value={newIncident.type} onChange={handleModalInputChange} required />
               <div className="grid grid-cols-2 gap-4">
-                <Input label="Location Address" name="address" value={newIncident.address} onChange={handleModalInputChange} required />
-                <Input label="Region (e.g., Abj)" name="region" value={newIncident.region} onChange={handleModalInputChange} required />
+                <Input
+              className="bg-white border-gray-300 text-gray-900" label="Location Address" name="address" value={newIncident.address} onChange={handleModalInputChange} required />
+                <Input
+              className="bg-white border-gray-300 text-gray-900" label="Region (e.g., Abj)" name="region" value={newIncident.region} onChange={handleModalInputChange} required />
               </div>
               <div>
                 <label htmlFor="severity" className="block text-sm font-medium text-gray-700 mb-1">Severity</label>

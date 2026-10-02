@@ -145,8 +145,10 @@ const ReportIncident: React.FC = () => {
           </div>
         </div>
 
-        <Input label="Force Location / Sector" placeholder="e.g. Near North Gate" value={location} onChange={(e) => setLocation(e.target.value)} />
-        <Input label="Region / Zone" placeholder="e.g. Main Arena" value={region} onChange={(e) => setRegion(e.target.value)} />
+        <Input
+              className="bg-white border-gray-300 text-gray-900" label="Force Location / Sector" placeholder="e.g. Near North Gate" value={location} onChange={(e) => setLocation(e.target.value)} />
+        <Input
+              className="bg-white border-gray-300 text-gray-900" label="Region / Zone" placeholder="e.g. Main Arena" value={region} onChange={(e) => setRegion(e.target.value)} />
 
         <div>
           <label className="text-sm font-medium text-gray-700 block mb-2">Incident Narrative</label>
@@ -169,8 +171,10 @@ const ReportIncident: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Input label="Reporting Officer Name" placeholder="Officer name" value={officerName} onChange={(e) => setOfficerName(e.target.value)} />
-          <Input type="tel" inputMode="tel" label="Contact Number (Optional)" placeholder="Phone number" value={officerContact} onChange={(e) => setOfficerContact(e.target.value)} />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" label="Reporting Officer Name" placeholder="Officer name" value={officerName} onChange={(e) => setOfficerName(e.target.value)} />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" type="tel" inputMode="tel" label="Contact Number (Optional)" placeholder="Phone number" value={officerContact} onChange={(e) => setOfficerContact(e.target.value)} />
         </div>
 
         <div>

@@ -359,6 +359,7 @@ const CommunicationCenter: React.FC = () => {
                 {error && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md">{error}</div>}
 
                 <Input
+              className="bg-white border-gray-300 text-gray-900"
                   label="Title"
                   name="title"
                   value={newBroadcast.title}

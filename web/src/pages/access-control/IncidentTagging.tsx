@@ -114,8 +114,10 @@ const IncidentTagging: React.FC = () => {
 
       <form onSubmit={handleSubmit} className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm space-y-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input label="Incident Location *" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Main Gate, Lobby..." />
-          <Input label="Region / Zone" value={region} onChange={(e) => setRegion(e.target.value)} placeholder="e.g. Access Control Zone" />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" label="Incident Location *" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Main Gate, Lobby..." />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" label="Region / Zone" value={region} onChange={(e) => setRegion(e.target.value)} placeholder="e.g. Access Control Zone" />
         </div>
 
         <div>

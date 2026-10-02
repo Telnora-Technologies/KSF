@@ -326,8 +326,10 @@ const Schedules: React.FC = () => {
              <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto max-h-[90vh] overflow-y-auto">
                  <div className="flex justify-between items-center mb-4"><h3 className="text-lg font-bold">New Shift</h3><button onClick={() => setIsShiftModalOpen(false)}>&times;</button></div>
                  <form onSubmit={handleCreateShift} className="space-y-4">
-                     <Input type="datetime-local" label="Start Time" value={newShiftData.start_time} onChange={e => setNewShiftData({...newShiftData, start_time: e.target.value})} required/>
-                     <Input type="datetime-local" label="End Time" value={newShiftData.end_time} onChange={e => setNewShiftData({...newShiftData, end_time: e.target.value})} required/>
+                     <Input
+              className="bg-white border-gray-300 text-gray-900" type="datetime-local" label="Start Time" value={newShiftData.start_time} onChange={e => setNewShiftData({...newShiftData, start_time: e.target.value})} required/>
+                     <Input
+              className="bg-white border-gray-300 text-gray-900" type="datetime-local" label="End Time" value={newShiftData.end_time} onChange={e => setNewShiftData({...newShiftData, end_time: e.target.value})} required/>
                      <div>
                          <label className="block text-sm font-medium text-gray-700">Personnel</label>
                          <select className="w-full border rounded p-2" value={newShiftData.assigned_personnel_id} onChange={e => setNewShiftData({...newShiftData, assigned_personnel_id: e.target.value})} required>
@@ -335,7 +337,8 @@ const Schedules: React.FC = () => {
                              {personnelList.map(p => <option key={p.id} value={p.id}>{p.firstname} {p.lastname}</option>)}
                          </select>
                      </div>
-                     <Input label="Special Tag" value={newShiftData.special_duty_tag} onChange={e => setNewShiftData({...newShiftData, special_duty_tag: e.target.value})} />
+                     <Input
+              className="bg-white border-gray-300 text-gray-900" label="Special Tag" value={newShiftData.special_duty_tag} onChange={e => setNewShiftData({...newShiftData, special_duty_tag: e.target.value})} />
                      <Button type="submit" disabled={isSubmitting} className="w-full bg-gray-900 text-white">Create Shift</Button>
                  </form>
              </div>

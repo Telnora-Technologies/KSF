@@ -132,8 +132,10 @@ const TrafficIncidentReport: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <Input label="Location Address" value={address} onChange={e => setAddress(e.target.value)} placeholder="Street / landmark" required />
-          <Input label="Region / Sector" value={region} onChange={e => setRegion(e.target.value)} placeholder="e.g. Traffic Sector" required />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" label="Location Address" value={address} onChange={e => setAddress(e.target.value)} placeholder="Street / landmark" required />
+          <Input
+              className="bg-white border-gray-300 text-gray-900" label="Region / Sector" value={region} onChange={e => setRegion(e.target.value)} placeholder="e.g. Traffic Sector" required />
         </div>
 
         <div>
