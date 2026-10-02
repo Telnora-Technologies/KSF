@@ -13,7 +13,10 @@ import {
   User,
   Search,
   MessageCircle,
-  Bell
+  Bell,
+  History,
+  AlertCircle,
+  Star,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button';
@@ -36,8 +39,12 @@ const CrowdControlSidebar: React.FC<CrowdControlSidebarProps> = ({
     { id: 'incident-logging', title: 'Incident Logging', icon: ClipboardList },
     { id: 'report-incident', title: 'Report Incident', icon: FileWarning },
     { id: 'map', title: 'Field Map', icon: Map },
+    { id: 'incident-history', title: 'Incident History', icon: History },
     { id: 'team', title: 'Team', icon: Users },
-    { id: 'emergency-alert', title: 'Emergency Alert', icon: Megaphone },
+    { id: 'my-leadership', title: 'My Team', icon: Star },
+    { id: 'alerts', title: 'Alerts', icon: Bell },
+    { id: 'emergency-push', title: 'Emergency Push', icon: AlertCircle },
+    { id: 'emergency-alert', title: 'Broadcast', icon: Megaphone },
     { id: 'blacklist', title: 'Blacklist', icon: UserX },
     { id: 'chat', title: 'Team Chat', icon: MessageCircle },
     { id: 'notifications', title: 'Notifications', icon: Bell },

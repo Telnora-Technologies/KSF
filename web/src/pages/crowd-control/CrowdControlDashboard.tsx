@@ -7,10 +7,15 @@ import {
   Megaphone,
   Activity,
   Clock,
-  AlertTriangle
+  AlertTriangle,
+  Bell,
+  AlertCircle,
+  Star,
+  Mic,
 } from 'lucide-react';
-import Button from '../../components/ui/Button';
+import { useNavigate } from 'react-router-dom';
 import ShiftCheckInCard from '../shared/ShiftCheckInCard';
+import RoleEscalationQueue from '../shared/RoleEscalationQueue';
 import { adminApi, incidentApi, ApiUser, ApiIncident } from '../../services/api';
 
 interface PersonnelRow {
@@ -27,6 +32,7 @@ const getRoleNames = (user: ApiUser): string[] => {
 };
 
 const CrowdControlDashboard: React.FC = () => {
+  const navigate = useNavigate();
   const [users, setUsers] = useState<ApiUser[]>([]);
   const [usersLocations, setUsersLocations] = useState<ApiUser[]>([]);
   const [incidents, setIncidents] = useState<ApiIncident[]>([]);
@@ -174,78 +180,49 @@ const CrowdControlDashboard: React.FC = () => {
         ))}
       </div>
 
-      {/* Quick Actions */}
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
-        <div
-          onClick={() => window.location.href = '/crowd-control?page=incident-logging'}
-          className="bg-white rounded-lg border border-gray-200 p-6 hover:border-gray-300 transition-colors cursor-pointer shadow-sm group"
-        >
-          <div className="flex items-center space-x-3 mb-4">
-            <div className="w-10 h-10 bg-purple-50 rounded-lg flex items-center justify-center group-hover:bg-purple-100 transition-colors">
-              <ClipboardList className="w-5 h-5 text-purple-600" />
-            </div>
-            <h3 className="text-base font-semibold text-gray-900">Incident Log</h3>
-          </div>
-          <p className="text-sm text-gray-600 mb-4">Manage &amp; resolve active incidents.</p>
-          <Button className="w-full bg-gray-900 hover:bg-gray-800 text-white" size="sm">Open</Button>
-        </div>
-
-        <div
-          onClick={() => window.location.href = '/crowd-control?page=report-incident'}
-          className="bg-white rounded-lg border border-gray-200 p-6 hover:border-gray-300 transition-colors cursor-pointer shadow-sm group"
-        >
-          <div className="flex items-center space-x-3 mb-4">
-            <div className="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center group-hover:bg-blue-100 transition-colors">
-              <FileWarning className="w-5 h-5 text-blue-600" />
-            </div>
-            <h3 className="text-base font-semibold text-gray-900">Report</h3>
-          </div>
-          <p className="text-sm text-gray-600 mb-4">File a field incident report.</p>
-          <Button className="w-full bg-gray-900 hover:bg-gray-800 text-white" size="sm">Open</Button>
-        </div>
-
-        <div
-          onClick={() => window.location.href = '/crowd-control?page=map'}
-          className="bg-white rounded-lg border border-gray-200 p-6 hover:border-gray-300 transition-colors cursor-pointer shadow-sm group"
-        >
-          <div className="flex items-center space-x-3 mb-4">
-            <div className="w-10 h-10 bg-amber-50 rounded-lg flex items-center justify-center group-hover:bg-amber-100 transition-colors">
-              <MapIcon className="w-5 h-5 text-amber-600" />
-            </div>
-            <h3 className="text-base font-semibold text-gray-900">Field Map</h3>
-          </div>
-          <p className="text-sm text-gray-600 mb-4">Unit &amp; incident locations.</p>
-          <Button className="w-full bg-gray-900 hover:bg-gray-800 text-white" size="sm">Open</Button>
-        </div>
-
-        <div
-          onClick={() => window.location.href = '/crowd-control?page=emergency-alert'}
-          className="bg-white rounded-lg border border-gray-200 p-6 hover:border-gray-300 transition-colors cursor-pointer shadow-sm group"
-        >
-          <div className="flex items-center space-x-3 mb-4">
-            <div className="w-10 h-10 bg-red-50 rounded-lg flex items-center justify-center group-hover:bg-red-100 transition-colors">
-              <Megaphone className="w-5 h-5 text-red-600" />
-            </div>
-            <h3 className="text-base font-semibold text-gray-900">Emergency Alert</h3>
-          </div>
-          <p className="text-sm text-gray-600 mb-4">Broadcast a force-wide alert.</p>
-          <Button className="w-full bg-gray-900 hover:bg-gray-800 text-white" size="sm">Open</Button>
-        </div>
-
-        <div
-          onClick={() => window.location.href = '/crowd-control?page=team'}
-          className="bg-white rounded-lg border border-gray-200 p-6 hover:border-gray-300 transition-colors cursor-pointer shadow-sm group"
-        >
-          <div className="flex items-center space-x-3 mb-4">
-            <div className="w-10 h-10 bg-green-50 rounded-lg flex items-center justify-center group-hover:bg-green-100 transition-colors">
-              <Users className="w-5 h-5 text-green-600" />
-            </div>
-            <h3 className="text-base font-semibold text-gray-900">My Team</h3>
-          </div>
-          <p className="text-sm text-gray-600 mb-4">Personnel &amp; lead duties.</p>
-          <Button className="w-full bg-gray-900 hover:bg-gray-800 text-white" size="sm">Open</Button>
+      {/* Quick Actions - mirrors CommandCenterScreen.tsx's Quick Actions grid exactly */}
+      <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
+        <h3 className="text-sm font-semibold text-gray-900 mb-4">Quick Actions</h3>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[
+            { title: 'Reports', subtitle: 'Incident filing', icon: FileWarning, color: 'text-blue-600', bg: 'bg-blue-50', page: 'report-incident' },
+            { title: 'Incident Log', subtitle: 'Manage & resolve', icon: ClipboardList, color: 'text-violet-600', bg: 'bg-violet-50', page: 'incident-logging' },
+            { title: 'Live Map', subtitle: 'Unit locations', icon: MapIcon, color: 'text-amber-600', bg: 'bg-amber-50', page: 'map' },
+            { title: 'Alerts', subtitle: 'Unit wide', icon: Bell, color: 'text-red-600', bg: 'bg-red-50', page: 'alerts' },
+            { title: 'My Team', subtitle: 'Lead duties', icon: Star, color: 'text-amber-600', bg: 'bg-amber-50', page: 'my-leadership' },
+            { title: 'Emergency Push', subtitle: 'Instant emergency alert', icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-50', page: 'emergency-push' },
+            { title: 'Broadcast', subtitle: 'Force alert', icon: Megaphone, color: 'text-green-600', bg: 'bg-green-50', page: 'emergency-alert' },
+          ].map(tile => (
+            <button
+              key={tile.page + tile.title}
+              onClick={() => navigate(`/crowd-control?page=${tile.page}`)}
+              className="flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:bg-gray-50 text-center"
+            >
+              <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${tile.bg}`}>
+                <tile.icon className={`w-5 h-5 ${tile.color}`} />
+              </div>
+              <div>
+                <div className="text-xs font-semibold text-gray-900">{tile.title}</div>
+                <div className="text-xs text-gray-500">{tile.subtitle}</div>
+              </div>
+            </button>
+          ))}
         </div>
       </div>
+
+      {/* Radio Transmission - matches the phone's stub exactly (not built yet) */}
+      <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6 flex flex-col items-center">
+        <h3 className="text-sm font-semibold text-gray-900 self-start mb-4">Radio Transmission</h3>
+        <button
+          onClick={() => alert('Not Available Yet: Radio/voice transmission is not built yet.')}
+          className="w-20 h-20 rounded-full bg-red-600 flex items-center justify-center shadow-lg hover:bg-red-700"
+        >
+          <Mic className="w-8 h-8 text-white" />
+        </button>
+        <p className="text-sm font-semibold text-gray-700 mt-4">Hold to Talk - Unit Channel</p>
+      </div>
+
+      <RoleEscalationQueue role="crowd_control" />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Personnel Status */}
@@ -277,6 +254,12 @@ const CrowdControlDashboard: React.FC = () => {
               <p className="text-center text-gray-500 py-6 text-sm">No crowd control personnel found.</p>
             )}
           </div>
+          <button
+            onClick={() => navigate('/crowd-control?page=team')}
+            className="w-full text-center text-sm font-semibold text-blue-600 hover:text-blue-800 mt-3 pt-3 border-t border-gray-100"
+          >
+            See All Personnel
+          </button>
         </div>
 
         {/* Recent Activity */}

@@ -9,6 +9,10 @@ import FieldMap from './FieldMap';
 import TeamStatus from './TeamStatus';
 import EmergencyAlert from './EmergencyAlert';
 import Blacklist from './Blacklist';
+import IncidentHistory from '../shared/IncidentHistory';
+import EmergencyPush from '../shared/EmergencyPush';
+import MyLeadership from '../monitoring-evaluation/MyLeadership';
+import Alerts from '../admin/Alerts';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -46,6 +50,14 @@ const CrowdControlLayout: React.FC = () => {
         return <TeamStatus />;
       case 'emergency-alert':
         return <EmergencyAlert />;
+      case 'incident-history':
+        return <IncidentHistory subtitle="Full Force Audit" />;
+      case 'emergency-push':
+        return <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin, QRF and M&E" />;
+      case 'my-leadership':
+        return <MyLeadership />;
+      case 'alerts':
+        return <Alerts />;
       case 'blacklist':
         return <Blacklist />;
       case 'chat':
