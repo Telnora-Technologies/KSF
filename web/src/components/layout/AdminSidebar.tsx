@@ -50,6 +50,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const menuItems = [
     { id: 'dashboard', title: 'Dashboard', icon: Home },
     { id: 'operations', title: 'Operations', icon: Shield },
+    { id: 'special-roles', title: 'Special Roles', icon: Star },
     { id: 'security', title: 'Security', icon: Zap },
     { id: 'operation-reports', title: 'Operation Reports', icon: FileBarChart },
     { id: 'schedules', title: 'Schedules', icon: Calendar },

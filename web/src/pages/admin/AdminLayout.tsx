@@ -10,6 +10,7 @@ import IncidentManagement from './IncidentManagement';
 import CommunicationCenter from './CommunicationCenter';
 import UserManagement from './UserManagement';
 import LiveOperations from './LiveOperations';
+import SpecialRoles from './SpecialRoles';
 import OperationReports from './OperationReports';
 import Schedules from './Schedules';
 import GPSTracking from './GPSTracking';
@@ -72,6 +73,8 @@ const AdminLayout: React.FC = () => {
         return <UserManagement />;
       case 'operations':
         return <LiveOperations />;
+      case 'special-roles':
+        return <SpecialRoles />;
       case 'operation-reports':
         return <OperationReports />;
       case 'schedules':

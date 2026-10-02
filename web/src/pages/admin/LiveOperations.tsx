@@ -31,8 +31,9 @@ import {
 } from '../../services/api';
 import { exportToCsv } from '../../utils/exportCsv';
 
-// Roster role options — mirrors the mobile app's ROLE_LABELS so the same
-// role names are used consistently across both clients.
+// Roster role LABELS — mirrors the mobile app's ROLE_LABELS so the same
+// role names are used consistently across both clients. Used for DISPLAYING
+// any roster entry that already exists, whatever role it holds.
 const ROSTER_ROLE_LABELS: Record<string, string> = {
   monitoring_evaluation: 'M&E',
   surveillance: 'Surveillance',
@@ -53,6 +54,29 @@ const ROSTER_ROLE_LABELS: Record<string, string> = {
   comms: 'Comms Officer',
   logistics: 'Logistics',
 };
+
+// The roles Admin can actually put someone IN, for the "Select a role"
+// dropdown when ADDING a new roster entry — matches the mobile app's
+// ROSTER_ROLES exactly. M&E is a permanent, org-wide role granted from the
+// separate User Management role editor, not a per-operation roster role, so
+// it's excluded here even though it displays fine if it already exists. The
+// old specialist tags (qrf/medical/k9/vip_detail/intel/crowd/comms/
+// logistics) are retired and grant no role - the mobile app only shows them
+// for existing rows so Admin can remove them, never lets you create new
+// ones. This dropdown now matches that: you can't accidentally re-create a
+// dead role tag or grant M&E from here.
+const ROSTER_ADD_ROLES = [
+  'surveillance', 'access_control', 'traffic_unit', 'crowd_control', 'quick_response',
+  'transport_lead', 'transport_dispatcher', 'transport_coordinator', 'transport_conductor',
+];
+
+// Transport already has its own real commanding role (transport_lead) with
+// authority over every dispatcher/coordinator/conductor on the operation.
+// The generic roster "team lead" star only unlocks OTHER, unrelated features
+// (broadcast/chat/incident scope) - nothing in the transport domain itself
+// reads it. Showing a star that looks like it grants transport authority but
+// doesn't is misleading, so it's hidden for these roles, matching mobile.
+const NO_LEAD_STAR_ROLES = ['transport_lead', 'transport_dispatcher', 'transport_coordinator', 'transport_conductor'];
 
 // Helper to format date
 const formatDate = (dateString: string) => {
@@ -1051,8 +1075,8 @@ const LiveOperations: React.FC = () => {
                   className="w-full px-2 py-2 bg-white border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                 >
                   <option value="" disabled>Select a role</option>
-                  {Object.entries(ROSTER_ROLE_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
+                  {ROSTER_ADD_ROLES.map((value) => (
+                    <option key={value} value={value}>{ROSTER_ROLE_LABELS[value]}</option>
                   ))}
                 </select>
               </div>
@@ -1093,18 +1117,20 @@ const LiveOperations: React.FC = () => {
                       </p>
                     </div>
                     <div className="flex items-center gap-1">
-                      <button
-                        title={entry.is_lead ? 'Unset as team lead' : 'Set as team lead for this operation'}
-                        onClick={() => handleToggleLead(entry)}
-                        disabled={togglingLeadId === entry.id}
-                        className="p-2 rounded hover:bg-gray-200"
-                      >
-                        {togglingLeadId === entry.id ? (
-                          <Loader2 className="w-4 h-4 animate-spin text-gray-500" />
-                        ) : (
-                          <Star className={`w-4 h-4 ${entry.is_lead ? 'text-amber-500 fill-amber-500' : 'text-gray-400'}`} />
-                        )}
-                      </button>
+                      {ROSTER_ADD_ROLES.includes(entry.role) && !NO_LEAD_STAR_ROLES.includes(entry.role) && (
+                        <button
+                          title={entry.is_lead ? 'Unset as team lead' : 'Set as team lead for this operation'}
+                          onClick={() => handleToggleLead(entry)}
+                          disabled={togglingLeadId === entry.id}
+                          className="p-2 rounded hover:bg-gray-200"
+                        >
+                          {togglingLeadId === entry.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin text-gray-500" />
+                          ) : (
+                            <Star className={`w-4 h-4 ${entry.is_lead ? 'text-amber-500 fill-amber-500' : 'text-gray-400'}`} />
+                          )}
+                        </button>
+                      )}
                       <button
                         title="Remove from roster"
                         onClick={() => handleRemoveRosterEntry(entry.id)}
