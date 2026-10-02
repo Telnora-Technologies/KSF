@@ -288,9 +288,9 @@ const GPSTracking: React.FC = () => {
       case 'Live Tracking':
         return (
           <>
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
               <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
+                <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
                   <MapPin className="w-5 h-5 text-gray-900" />
                 </div>
                 <h1 className="text-2xl font-bold text-gray-900">GPS Tracking Control Center</h1>
