@@ -10,7 +10,10 @@ import {
   Zap,
   MessageCircle,
   Bell,
-  Car
+  Car,
+  FileText,
+  Star,
+  AlertCircle,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button';
@@ -31,7 +34,11 @@ const QuickResponseSidebar: React.FC<QuickResponseSidebarProps> = ({
   const menuItems = [
     { id: 'dashboard', title: 'Dashboard', icon: Home },
     { id: 'assigned-incidents', title: 'Assigned Incidents', icon: AlertTriangle },
+    { id: 'report', title: 'Report', icon: FileText },
     { id: 'map', title: 'Tactical Map', icon: MapIcon },
+    { id: 'central-map', title: 'Central Map', icon: MapIcon },
+    { id: 'my-leadership', title: 'My Team', icon: Star },
+    { id: 'emergency-push', title: 'Emergency Push', icon: AlertCircle },
     { id: 'vehicle-entry', title: 'Vehicle Entry', icon: Car },
     { id: 'blacklist', title: 'Blacklist', icon: UserX },
     { id: 'chat', title: 'Team Chat', icon: MessageCircle },

@@ -8,6 +8,10 @@ import IncidentDetail from './IncidentDetail';
 import IncidentsMap from './IncidentsMap';
 import VehicleEntry from './VehicleEntry';
 import QRFBlacklist from './QRFBlacklist';
+import ReportIncident from '../crowd-control/ReportIncident';
+import CentralMap from '../admin/CentralMap';
+import MyLeadership from '../monitoring-evaluation/MyLeadership';
+import EmergencyPush from '../shared/EmergencyPush';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -62,6 +66,14 @@ const QuickResponseLayout: React.FC = () => {
         return <IncidentsMap onOpenIncident={openIncident} />;
       case 'vehicle-entry':
         return <VehicleEntry />;
+      case 'report':
+        return <ReportIncident />;
+      case 'central-map':
+        return <CentralMap />;
+      case 'my-leadership':
+        return <MyLeadership />;
+      case 'emergency-push':
+        return <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin, QRF and M&E" />;
       case 'blacklist':
         return <QRFBlacklist />;
       case 'chat':

@@ -7,7 +7,14 @@ import {
   Loader2,
   MapPin,
   ChevronRight,
+  Users,
+  FileText,
+  Settings as SettingsIcon,
+  Star,
+  Map as MapIcon,
+  History,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import Button from '../../components/ui/Button';
 import ShiftCheckInCard from '../shared/ShiftCheckInCard';
 import { incidentApi, broadcastApi, ApiIncident, ApiBroadcast } from '../../services/api';
@@ -35,6 +42,7 @@ const getSeverityClasses = (severity: string): string => {
 };
 
 const QRFDashboard: React.FC<QRFDashboardProps> = ({ onOpenIncident }) => {
+  const navigate = useNavigate();
   const [assignedIncidents, setAssignedIncidents] = useState<ApiIncident[]>([]);
   const [escalationQueue, setEscalationQueue] = useState<ApiIncident[]>([]);
   const [closedTodayCount, setClosedTodayCount] = useState(0);
@@ -103,6 +111,21 @@ const QRFDashboard: React.FC<QRFDashboardProps> = ({ onOpenIncident }) => {
           <h1 className="text-2xl font-bold text-gray-900">QRF Operations Dashboard</h1>
           <p className="text-sm text-gray-500 mt-1">Rapid response center - assignments, queue, and broadcasts</p>
         </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <button
+          onClick={() => navigate('/quick-response?page=emergency-push')}
+          className="flex items-center justify-center gap-2 py-4 rounded-lg bg-red-600 text-white font-extrabold hover:bg-red-700"
+        >
+          <AlertTriangle className="w-5 h-5" /> SOS
+        </button>
+        <button
+          onClick={() => navigate('/quick-response?page=emergency-push')}
+          className="flex items-center justify-center gap-2 py-4 rounded-lg bg-amber-500 text-white font-extrabold hover:bg-amber-600"
+        >
+          <Users className="w-5 h-5" /> BACKUP
+        </button>
       </div>
 
       <ShiftCheckInCard />
@@ -203,6 +226,47 @@ const QRFDashboard: React.FC<QRFDashboardProps> = ({ onOpenIncident }) => {
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Tactical Map */}
+          <button
+            onClick={() => navigate('/quick-response?page=map')}
+            className="w-full bg-white rounded-lg border border-gray-200 p-6 shadow-sm flex items-center justify-between hover:bg-gray-50"
+          >
+            <div className="flex items-center gap-3">
+              <MapIcon className="w-5 h-5 text-gray-700" />
+              <h3 className="text-lg font-semibold text-gray-900">Tactical Map</h3>
+            </div>
+            <ChevronRight className="w-5 h-5 text-gray-400" />
+          </button>
+
+          {/* Quick Links - mirrors QRFDashboardScreen.tsx's Quick Links grid exactly */}
+          <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
+            <h3 className="text-sm font-semibold text-gray-900 mb-4">Quick Links</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {[
+                { title: 'Report', subtitle: 'Field Entry', icon: FileText, color: 'text-green-600', bg: 'bg-green-50', page: 'report' },
+                { title: 'Broadcasts', subtitle: 'Alerts Feed', icon: Bell, color: 'text-amber-600', bg: 'bg-amber-50', page: 'notifications' },
+                { title: 'Config', subtitle: 'App settings', icon: SettingsIcon, color: 'text-gray-600', bg: 'bg-gray-100', page: 'settings' },
+                { title: 'My Team', subtitle: 'Lead duties', icon: Star, color: 'text-amber-600', bg: 'bg-amber-50', page: 'my-leadership' },
+                { title: 'Central Map', subtitle: 'Live operations map', icon: MapIcon, color: 'text-violet-600', bg: 'bg-violet-50', page: 'central-map' },
+                { title: 'Incident History', subtitle: 'Past Incidents', icon: History, color: 'text-red-600', bg: 'bg-red-50', page: 'assigned-incidents' },
+              ].map(tile => (
+                <button
+                  key={tile.page + tile.title}
+                  onClick={() => navigate(`/quick-response?page=${tile.page}`)}
+                  className="flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:bg-gray-50 text-center"
+                >
+                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${tile.bg}`}>
+                    <tile.icon className={`w-5 h-5 ${tile.color}`} />
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-gray-900">{tile.title}</div>
+                    <div className="text-xs text-gray-500">{tile.subtitle}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Broadcasts */}
