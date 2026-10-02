@@ -412,7 +412,8 @@ const WorkforceManagement: React.FC = () => {
   const renderTable = () => {
     if (activeTab === 'Members') {
       return (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+        <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
+          <div className="min-w-[640px]">
           <div className="grid grid-cols-7 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
             <div className="col-span-2">Name</div>
             <div>Age</div>
@@ -438,6 +439,7 @@ const WorkforceManagement: React.FC = () => {
             {!loading && visibleWorkforce.length === 0 && (
               <div className="px-4 py-8 text-center text-sm text-gray-500 italic">{debouncedSearch ? `No members match "${debouncedSearch}"` : 'No workforce members found'}</div>
             )}
+          </div>
           </div>
         </div>
       );
