@@ -650,7 +650,7 @@ const UserManagement: React.FC = () => {
         return (
           <>
             {/* Header */}
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
               <div className="flex items-center space-x-3">
                 <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
                   <HeaderIcon className="w-5 h-5 text-gray-900" />
@@ -700,7 +700,7 @@ const UserManagement: React.FC = () => {
 
             {/* User Directory */}
             <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-              <div className="flex items-center justify-between mb-6">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
                 <h3 className="text-lg font-semibold text-gray-900">User Directory ({pagedTotal})</h3>
                 <div className="flex items-center space-x-3">
                   <div className="relative">
@@ -818,7 +818,7 @@ const UserManagement: React.FC = () => {
      case 'Add User':
         return (
             <>
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
                     <div className="flex items-center space-x-3">
                         <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
                         <UserPlus className="w-5 h-5 text-gray-900" />
@@ -885,7 +885,7 @@ const UserManagement: React.FC = () => {
         }
         return (
             <>
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
                     <div className="flex items-center space-x-3">
                         <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
                         <Settings className="w-5 h-5 text-gray-900" />
@@ -978,7 +978,7 @@ const UserManagement: React.FC = () => {
     case 'Upload VIPs/Regulars':
         return (
             <>
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
                     <div className="flex items-center space-x-3">
                         <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
                         <Upload className="w-5 h-5 text-gray-900" />
@@ -1018,7 +1018,7 @@ const UserManagement: React.FC = () => {
     case 'Audit Logs':
         return (
             <>
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
                     <div className="flex items-center space-x-3">
                         <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
                         <History className="w-5 h-5 text-gray-900" />
@@ -1105,7 +1105,7 @@ const UserManagement: React.FC = () => {
     case 'Blocked Users':
         return (
             <>
-                <div className="flex items-center justify-between mb-6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
                     <div className="flex items-center space-x-3">
                         <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
                         <AlertCircle className="w-5 h-5 text-gray-900" />
@@ -1168,7 +1168,7 @@ const UserManagement: React.FC = () => {
       default:
         return (
              <div className="relative h-full flex flex-col">
-                 <div className="flex items-center justify-between mb-6 flex-shrink-0">
+                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6 flex-shrink-0">
                      <div className="flex items-center space-x-3">
                          <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
                              <HeaderIcon className="w-5 h-5 text-gray-900" />
