@@ -881,6 +881,27 @@ func GetAlertsByProgramHandler(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponseWithMetadata(w, true, alerts, "Alerts retrieved successfully", http.StatusOK, metadata)
 }
 
+// GetRouteAlertsHandler retrieves every alert raised against one route -
+// the route detail screen's alerts section, which previously called a path
+// the backend never registered at all.
+func GetRouteAlertsHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	routeID, err := strconv.ParseUint(vars["id"], 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid route ID", http.StatusBadRequest)
+		return
+	}
+
+	alerts, err := usecase.GetAlertsByRoute(uint(routeID))
+	if err != nil {
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
+		return
+	}
+
+	req.SendSuccessResponse(w, true, alerts, "Route alerts retrieved successfully", http.StatusOK)
+}
+
 // ResolveAlertHandler resolves an alert
 func ResolveAlertHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)

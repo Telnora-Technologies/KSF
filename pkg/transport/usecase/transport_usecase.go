@@ -1097,6 +1097,13 @@ func GetAlertsByProgram(programID uint, isResolved *bool, severity string, page,
 	return repository.GetAlertsByProgram(programID, isResolved, severity, page, limit)
 }
 
+// GetAlertsByRoute retrieves every alert raised against one specific route -
+// the route detail screen's own alerts section, distinct from the
+// program-wide list above.
+func GetAlertsByRoute(routeID uint) ([]model.TransportAlert, error) {
+	return repository.GetAlertsByRoute(routeID)
+}
+
 // ResolveAlert resolves an alert
 func ResolveAlert(id uint, req model.ResolveAlertRequest, resolvedBy userModel.Users) error {
 	if err := req.Validate(); err != nil {

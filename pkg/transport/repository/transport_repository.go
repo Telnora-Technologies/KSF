@@ -693,6 +693,25 @@ func GetAlertsByProgram(programID uint, isResolved *bool, severity string, page,
 	return alerts, total, nil
 }
 
+// GetAlertsByRoute retrieves every alert raised against one specific route,
+// most recent first. Unlike GetAlertsByProgram this has no pagination or
+// filters - a single route's alert history is small enough that the route
+// detail screen just wants the whole list in one call.
+func GetAlertsByRoute(routeID uint) ([]model.TransportAlert, error) {
+	db := database.GetDB()
+	var alerts []model.TransportAlert
+
+	if err := db.Model(&model.TransportAlert{}).
+		Where("route_id = ?", routeID).
+		Preload(clause.Associations).
+		Order("created_at DESC").
+		Find(&alerts).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+
+	return alerts, nil
+}
+
 // ResolveAlert resolves an alert
 func ResolveAlert(id uint, resolvedBy uint, notes string) error {
 	db := database.GetDB()

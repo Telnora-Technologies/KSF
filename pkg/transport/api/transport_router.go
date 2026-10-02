@@ -60,6 +60,10 @@ func Router(router *mux.Router) {
 	routesRoute.HandleFunc("", AuthMiddlewareTransportLeadOrDispatcher(GetAllRoutesHandler)).Methods("GET")
 	// Get route by ID - coordinators can only view their assigned route
 	routesRoute.HandleFunc("/{id:[0-9]+}", AuthMiddlewareRouteAccess(GetRouteHandler)).Methods("GET")
+	// Get alerts for one route - same access scope as the route itself.
+	// Added for web's RouteDetail.tsx, which called this path all along
+	// with no backend route ever registered for it.
+	routesRoute.HandleFunc("/{id:[0-9]+}/alerts", AuthMiddlewareRouteAccess(GetRouteAlertsHandler)).Methods("GET")
 	// Update route - requires transport lead role
 	routesRoute.HandleFunc("/{id:[0-9]+}", AuthMiddlewareTransportLead(UpdateRouteHandler)).Methods("PUT")
 	// Update route status - requires transport lead or ops
