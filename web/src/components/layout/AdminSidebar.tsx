@@ -82,18 +82,18 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
         <div className="flex flex-col h-full">
           {/* Header */}
           <div className="p-4 border-b border-gray-700">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gray-700 rounded-lg flex items-center justify-center">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center space-x-3 min-w-0">
+                <div className="w-8 h-8 bg-gray-700 rounded-lg flex items-center justify-center flex-shrink-0">
                   <Shield className="w-5 h-5 text-white" />
                 </div>
-                <div>
-                  <span className="text-lg font-semibold text-white">Admin</span>
-                  <div className="text-sm font-medium text-gray-300">Operations Admin</div>
-                  <div className="text-xs text-gray-500">Admin Role</div>
+                <div className="min-w-0">
+                  <span className="block text-lg font-semibold text-white truncate">Admin</span>
+                  <div className="text-sm font-medium text-gray-300 truncate">Operations Admin</div>
+                  <div className="text-xs text-gray-500 truncate">Admin Role</div>
                 </div>
               </div>
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-1 flex-shrink-0">
                 <Button size="sm" variant="ghost">
                   <Bell className="w-4 h-4 text-gray-400" />
                 </Button>
