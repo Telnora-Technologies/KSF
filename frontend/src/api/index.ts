@@ -5,7 +5,7 @@ import { LoginResponse } from '../types';
 import { extractRenewedToken } from '../utils/sessionRenewal';
 import { FALLBACK_AVATAR_URL } from '../utils/userAvatar';
 
-const API_HOST = process.env.EXPO_PUBLIC_API_HOST || 'api.koinoniaspecialforces.com';
+const API_HOST = process.env.EXPO_PUBLIC_API_HOST || 'api.koinoniaspecialforces.site';
 const API_PROTOCOL = process.env.EXPO_PUBLIC_API_PROTOCOL || 'https';
 
 // Create an Axios instance with the base URL

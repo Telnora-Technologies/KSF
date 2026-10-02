@@ -134,7 +134,7 @@ Use the centralized theme from `/src/theme/theme.ts`:
 
 ## API Configuration
 
-- **Base URL:** `https://api.koinoniaspecialforces.com/api/v1`
+- **Base URL:** `https://api.koinoniaspecialforces.site/api/v1`
 - **Authentication:** JWT with automatic token refresh
 - **Client:** Axios with RTK Query
 - **Interceptors:** Request/response logging enabled
