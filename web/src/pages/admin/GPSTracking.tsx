@@ -1,17 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   MapPin,
-  Settings,
-  Maximize2,
-  Smartphone,
-  Wifi,
+  Download,
+  Megaphone,
   Clock,
-  TrendingUp,
-  TrendingDown,
-  Locate
+  X,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import Button from '../../components/ui/Button';
-import { adminApi, userApi, ApiUser, ApiLocationHistoryEntry } from '../../services/api';
+import { adminApi, ApiUser, ApiLocationHistoryEntry } from '../../services/api';
+import { exportToCsv } from '../../utils/exportCsv';
 
 declare global {
   interface Window {
@@ -20,485 +18,270 @@ declare global {
   }
 }
 
+// Mirrors frontend/src/features/admin/screens/TrackingScreen.tsx exactly:
+// one screen (not Live Tracking/History tabs), live map, an Active
+// Personnel list (only people with a current_location, Active/Idle by the
+// same 15-minute threshold), a per-person history icon opening a history
+// view, and the "Tracking Commands" actions (Export, Alert Unit). The
+// phone has no Locate Me, Settings, or Fullscreen controls, so those are
+// gone here too - Settings in particular was a stub that just alerted
+// "not configurable yet".
 const GPSTracking: React.FC = () => {
-  const [activePage, setActivePage] = useState<string>('Live Tracking');
+  const navigate = useNavigate();
   const [users, setUsers] = useState<ApiUser[]>([]);
-  const [currentUser, setCurrentUser] = useState<ApiUser | null>(null);
-  const [historyUserId, setHistoryUserId] = useState<string>('');
-  const [locationHistory, setLocationHistory] = useState<ApiLocationHistoryEntry[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(false);
-
-  useEffect(() => {
-    if (!historyUserId) {
-      setLocationHistory([]);
-      return;
-    }
-    setLoadingHistory(true);
-    adminApi.getUserLocationHistory(Number(historyUserId), 100)
-      .then(res => setLocationHistory(res.success ? res.data : []))
-      .catch(() => setLocationHistory([]))
-      .finally(() => setLoadingHistory(false));
-  }, [historyUserId]);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
 
-  // Statistics State
-  const [stats, setStats] = useState([
-    {
-      title: 'Active Personnel',
-      value: '0',
-      change: 'Loading...',
-      trend: 'up',
-      icon: Smartphone
-    },
-    {
-      title: 'Online Status',
-      value: '0%',
-      change: 'Loading...',
-      trend: 'up',
-      icon: Wifi
-    }
-  ]);
+  const [historyMember, setHistoryMember] = useState<{ id: number; name: string } | null>(null);
+  const [locationHistory, setLocationHistory] = useState<ApiLocationHistoryEntry[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
-  // Simplified Sidebar Items
-  // "Routes" used to be a third tab here but had no case handler, falling
-  // through to a generic "Coming Soon" placeholder - the phone app's own
-  // GPS tracking (frontend/src/features/admin/screens/TrackingScreen.tsx)
-  // has no distinct Routes concept either, just the live map (Live
-  // Tracking) and per-person location history (History) this page already
-  // implements. Removed rather than left as a fake placeholder.
-  const sidebarItems = [
-    { title: 'Live Tracking', icon: MapPin },
-    { title: 'History', icon: Clock },
-  ];
+  const teamMembers = useMemo(() => {
+    return users
+      .filter(u => u.current_location)
+      .map(u => {
+        const lastUpdate = new Date(u.current_location!.updated_at || u.updated_at).getTime();
+        const diffMinutes = (Date.now() - lastUpdate) / (1000 * 60);
+        const status: 'Active' | 'Idle' = diffMinutes > 15 ? 'Idle' : 'Active';
+        const lastSeen = diffMinutes < 1 ? 'Just now' : `${Math.floor(diffMinutes)}m ago`;
+        return { ...u, status, lastSeen };
+      });
+  }, [users]);
 
-  // Initialize Map
-  const initMap = React.useCallback(() => {
-    if (!mapRef.current || !window.google) return;
-
-    // Default center (Addis Ababa)
-    let defaultCenter = { lat: 9.005401, lng: 38.763611 };
-    
-    // If current user has location, start there
-    if (currentUser?.current_location?.latitude && currentUser?.current_location?.longitude) {
-        defaultCenter = {
-            lat: Number(currentUser.current_location.latitude),
-            lng: Number(currentUser.current_location.longitude)
-        };
-    }
-
-    const mapOptions = {
-        center: defaultCenter,
-        zoom: 12,
-        mapTypeId: 'roadmap',
-        styles: [ 
-            { elementType: 'geometry', stylers: [{ color: '#242f3e' }] },
-            { elementType: 'labels.text.stroke', stylers: [{ color: '#242f3e' }] },
-            { elementType: 'labels.text.fill', stylers: [{ color: '#746855' }] },
-            { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: '#d59563' }] },
-            { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#d59563' }] },
-            { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#263c3f' }] },
-            { featureType: 'poi.park', elementType: 'labels.text.fill', stylers: [{ color: '#6b9a76' }] },
-            { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#38414e' }] },
-            { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#212a37' }] },
-            { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#9ca5b3' }] },
-            { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#746855' }] },
-            { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#1f2835' }] },
-            { featureType: 'road.highway', elementType: 'labels.text.fill', stylers: [{ color: '#f3d19c' }] },
-            { featureType: 'transit', elementType: 'geometry', stylers: [{ color: '#2f3948' }] },
-            { featureType: 'transit.station', elementType: 'labels.text.fill', stylers: [{ color: '#d59563' }] },
-            { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#17263c' }] },
-            { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#515c6d' }] },
-            { featureType: 'water', elementType: 'labels.text.stroke', stylers: [{ color: '#17263c' }] },
-        ],
-    };
-
-    const map = new window.google.maps.Map(mapRef.current, mapOptions);
-    mapInstanceRef.current = map;
-
-    const bounds = new window.google.maps.LatLngBounds();
-    let markersAdded = 0;
-
-    // Helper to add marker
-    const addMarker = (user: ApiUser, isSelf = false) => {
-        if (user.current_location && user.current_location.latitude && user.current_location.longitude) {
-            const position = {
-                lat: Number(user.current_location.latitude),
-                lng: Number(user.current_location.longitude),
-            };
-
-            // Create a marker for each user
-            const marker = new window.google.maps.Marker({
-                position: position,
-                map: map,
-                title: `${user.firstname} ${user.lastname}`,
-                // Simple label with first letter of first name
-                label: {
-                    text: isSelf ? "ME" : user.firstname.charAt(0).toUpperCase(),
-                    color: "white",
-                    fontWeight: "bold",
-                    fontSize: "12px"
-                },
-                animation: window.google.maps.Animation.DROP
-            });
-
-            // Info window content
-            const infoWindow = new window.google.maps.InfoWindow({
-                content: `
-                    <div style="color: black; padding: 8px; min-width: 150px;">
-                        <h4 style="margin: 0 0 5px 0; font-weight: bold; font-size: 14px;">${user.firstname} ${user.lastname} ${isSelf ? '(You)' : ''}</h4>
-                        <p style="margin: 0; font-size: 12px; color: #333;">@${user.user_name}</p>
-                        <p style="margin: 5px 0 0 0; font-size: 11px; color: #666;">
-                           <strong style="color: #444;">Loc:</strong> ${user.current_location.address || 'Unknown'}
-                        </p>
-                        <p style="margin: 2px 0 0 0; font-size: 10px; color: #888;">
-                           Updated: ${new Date(user.current_location.updated_at || user.updated_at).toLocaleTimeString()}
-                        </p>
-                    </div>
-                `,
-            });
-
-            marker.addListener('click', () => {
-                infoWindow.open(map, marker);
-            });
-
-            bounds.extend(position);
-            markersAdded++;
-        }
-    };
-
-    // Add markers for all users found in the list
-    users.forEach(user => addMarker(user, user.id === currentUser?.id));
-
-    // Ensure map fits all markers
-    if (markersAdded > 0) {
-        map.fitBounds(bounds);
-        // If only one marker, zoom out a bit so it's not too close
-        if (markersAdded === 1) {
-             const listener = window.google.maps.event.addListener(map, "idle", () => { 
-                map.setZoom(15); 
-                window.google.maps.event.removeListener(listener); 
-            });
-        }
-    }
-  }, [users, currentUser]);
-
-  // Locate Me Button Handler
-  const handleLocateMe = async () => {
-      setLoading(true);
-      try {
-          const res = await userApi.getUserProfile();
-          if (res.success && res.data.current_location) {
-              setCurrentUser(res.data);
-              if (mapInstanceRef.current) {
-                  const pos = {
-                      lat: Number(res.data.current_location.latitude),
-                      lng: Number(res.data.current_location.longitude)
-                  };
-                  mapInstanceRef.current.setCenter(pos);
-                  mapInstanceRef.current.setZoom(15);
-              }
-          } else {
-              alert("Your location is not available.");
-          }
-      } catch (error) {
-          console.error("Failed to locate user:", error);
-      } finally {
-          setLoading(false);
-      }
-  };
-
-  // Initial Data Fetch
   useEffect(() => {
-    const fetchAndInitialize = async () => {
+    const fetchUsers = async () => {
       setLoading(true);
       try {
-        const [usersResponse, profileResponse] = await Promise.all([
-            adminApi.getAllUsers(),
-            userApi.getUserProfile()
-        ]);
-
-        if (profileResponse.success) {
-            setCurrentUser(profileResponse.data);
-        }
-
-        if (usersResponse.success && Array.isArray(usersResponse.data)) {
-          const fetchedUsers: ApiUser[] = usersResponse.data;
-          setUsers(fetchedUsers);
-
-          // Calculate stats
-          const onlineUsers = fetchedUsers.filter(u => u.current_location).length;
-          const onlinePercentage = fetchedUsers.length > 0 ? (onlineUsers / fetchedUsers.length) * 100 : 0;
-
-          setStats(prevStats => [
-            { ...prevStats[0], value: fetchedUsers.length.toLocaleString(), change: `${onlineUsers} Located` },
-            { ...prevStats[1], value: `${onlinePercentage.toFixed(1)}%`, change: 'Fetched from API' },
-          ]);
-        }
+        const res = await adminApi.getAllUsers();
+        if (res.success && Array.isArray(res.data)) setUsers(res.data);
       } catch (error) {
         console.error('Failed to fetch tracking data:', error);
       } finally {
         setLoading(false);
       }
     };
-
-    fetchAndInitialize();
+    fetchUsers();
+    const interval = setInterval(fetchUsers, 10000);
+    return () => clearInterval(interval);
   }, []);
 
-  // Load Map Script
   useEffect(() => {
-    if (!loading) {
-        if (window.google && window.google.maps) {
-            initMap();
-        } else {
-            const existingScript = document.getElementById('googleMapsScript');
-            if (!existingScript) {
-                const script = document.createElement('script');
-                script.id = 'googleMapsScript';
-                const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-                script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&callback=initMap`;
-                script.async = true;
-                script.defer = true;
-                window.initMap = initMap;
-                document.head.appendChild(script);
-                script.onerror = () => { console.error("Google Maps script failed to load."); };
-            } else {
-                 window.initMap = initMap;
-                 if (window.google && window.google.maps) {
-                     initMap();
-                 }
-            }
-        }
+    if (!historyMember) {
+      setLocationHistory([]);
+      return;
     }
-  }, [loading, users, initMap]);
+    setLoadingHistory(true);
+    adminApi.getUserLocationHistory(historyMember.id, 100)
+      .then(res => setLocationHistory(res.success ? res.data : []))
+      .catch(() => setLocationHistory([]))
+      .finally(() => setLoadingHistory(false));
+  }, [historyMember]);
 
+  const initMap = React.useCallback(() => {
+    if (!mapRef.current || !window.google) return;
+    let defaultCenter = { lat: 9.005401, lng: 38.763611 };
+    if (teamMembers[0]?.current_location) {
+      defaultCenter = {
+        lat: Number(teamMembers[0].current_location.latitude),
+        lng: Number(teamMembers[0].current_location.longitude),
+      };
+    }
 
-  const renderMainContent = () => {
-     if (loading && activePage === 'Live Tracking') {
-        return (
-             <div className="flex items-center justify-center h-full">
-                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mr-3"></div>
-                 Loading Tracking Data...
-             </div>
-        )
-     }
+    const map = new window.google.maps.Map(mapRef.current, {
+      center: defaultCenter,
+      zoom: 12,
+      mapTypeId: 'hybrid',
+    });
+    mapInstanceRef.current = map;
 
-    switch (activePage) {
-      case 'Live Tracking':
-        return (
-          <>
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                  <MapPin className="w-5 h-5 text-gray-900" />
-                </div>
-                <h1 className="text-2xl font-bold text-gray-900">GPS Tracking Control Center</h1>
-              </div>
-              <div className="flex items-center space-x-3">
-                <Button className="bg-gray-900 hover:bg-gray-800 text-white" onClick={handleLocateMe}>
-                  <Locate className="w-4 h-4 mr-2" />
-                  Locate Me
-                </Button>
-                <Button
-                  variant="outline"
-                  className="text-gray-700 border-gray-300"
-                  onClick={() => alert('GPS tracking settings (refresh interval, geofence sensitivity, etc.) are not configurable yet.')}
-                >
-                  Settings
-                </Button>
-              </div>
-            </div>
+    const bounds = new window.google.maps.LatLngBounds();
+    let markersAdded = 0;
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-              {stats.map((stat, index) => (
-                <div key={index} className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="text-sm text-gray-600">{stat.title}</div>
-                    <stat.icon className="w-5 h-5 text-gray-600" />
-                  </div>
-                  <div className="text-2xl font-bold text-gray-900 mb-2">{stat.value}</div>
-                  <div className="flex items-center text-sm">
-                    {stat.trend === 'up' ? (
-                      <TrendingUp className="w-4 h-4 text-green-600 mr-1" />
-                    ) : stat.trend === 'down' ? (
-                      <TrendingDown className="w-4 h-4 text-red-600 mr-1" />
-                    ) : null }
-                    <span className={stat.trend === 'up' ? 'text-green-600' : stat.trend === 'down' ? 'text-red-600' : 'text-gray-500'}>
-                      {stat.change}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Map Section - Now Full Width */}
-            <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm mb-6 h-[600px] flex flex-col">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-gray-900">Live User Map</h3>
-                <div className="flex items-center space-x-3">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-gray-700 border-gray-300 "
-                    onClick={() => {
-                      const el = mapRef.current?.parentElement;
-                      if (!el) return;
-                      if (document.fullscreenElement) {
-                        document.exitFullscreen();
-                      } else {
-                        el.requestFullscreen().catch(() => alert('Fullscreen is not supported in this browser.'));
-                      }
-                    }}
-                  >
-                    <Maximize2 className="w-4 h-4 mr-2" />
-                    Fullscreen
-                  </Button>
-                </div>
-              </div>
-
-              <div className="flex-1 bg-gray-100 rounded-lg border border-gray-200 relative overflow-hidden">
-                <div ref={mapRef} style={{ height: '100%', width: '100%' }}></div>
-                 {loading && !mapInstanceRef.current && (
-                       <div className="absolute inset-0 flex items-center justify-center bg-gray-100 rounded-lg z-10">
-                          <div className="flex flex-col items-center">
-                              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mb-2"></div>
-                              <span className="text-gray-500 text-sm">Initializing Map...</span>
-                          </div>
-                       </div>
-                  )}
-              </div>
-              
-              <div className="mt-4 flex items-center gap-4 text-sm text-gray-600">
-                  <div className="flex items-center"><span className="w-3 h-3 bg-red-500 rounded-full mr-2"></span> Users (Red Pin)</div>
-                  <div className="flex items-center"><span className="w-3 h-3 bg-blue-500 rounded-full mr-2"></span> You (If available)</div>
-              </div>
-            </div>
-          </>
-        );
-      case 'History':
-        return (
-          <div className="p-6">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-                  <Clock className="w-5 h-5 text-gray-900" />
-                </div>
-                <h1 className="text-2xl font-bold text-gray-900">Location History</h1>
-              </div>
-              <select
-                value={historyUserId}
-                onChange={(e) => setHistoryUserId(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">Select a person...</option>
-                {users.map(u => (
-                  <option key={u.id} value={u.id}>{u.firstname} {u.lastname}</option>
-                ))}
-              </select>
-            </div>
-
-            {!historyUserId ? (
-              <p className="text-gray-500 text-center py-12">Select a person above to see their recorded location history.</p>
-            ) : loadingHistory ? (
-              <p className="text-gray-500 text-center py-12">Loading...</p>
-            ) : locationHistory.length === 0 ? (
-              <p className="text-gray-500 text-center py-12">No location history recorded for this person yet.</p>
-            ) : (
-              <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
-                <div className="min-w-[600px]">
-                <div className="grid grid-cols-3 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
-                  <div>Time</div>
-                  <div>Address</div>
-                  <div>Coordinates</div>
-                </div>
-                <div className="divide-y divide-gray-200 max-h-[500px] overflow-y-auto">
-                  {locationHistory.map(entry => (
-                    <div key={entry.id} className="grid grid-cols-3 gap-4 px-4 py-3 text-sm">
-                      <div className="text-gray-900">{new Date(entry.created_at).toLocaleString()}</div>
-                      <div className="text-gray-700">{entry.address || 'Unknown'}</div>
-                      <div className="text-gray-500 font-mono text-xs">{entry.latitude.toFixed(5)}, {entry.longitude.toFixed(5)}</div>
-                    </div>
-                  ))}
-                </div>
-                </div>
-              </div>
-            )}
+    teamMembers.forEach(user => {
+      const loc = user.current_location;
+      if (!loc?.latitude || !loc?.longitude) return;
+      const position = { lat: Number(loc.latitude), lng: Number(loc.longitude) };
+      const marker = new window.google.maps.Marker({
+        position,
+        map,
+        title: `${user.firstname} ${user.lastname}`,
+        label: { text: user.firstname.charAt(0).toUpperCase(), color: 'white', fontWeight: 'bold', fontSize: '12px' },
+      });
+      const infoWindow = new window.google.maps.InfoWindow({
+        content: `
+          <div style="color: black; padding: 8px; min-width: 150px;">
+            <h4 style="margin: 0 0 5px 0; font-weight: bold; font-size: 14px;">${user.firstname} ${user.lastname}</h4>
+            <p style="margin: 0; font-size: 12px; color: #333;">@${user.user_name}</p>
+            <p style="margin: 5px 0 0 0; font-size: 11px; color: #666;">${loc.address || 'Unknown'}</p>
           </div>
-        );
-      default:
-        return (
-          <div className="flex items-center justify-center h-full">
-             <div className="flex items-center justify-between mb-6 w-full absolute top-6 px-6">
-              <div className="flex items-center space-x-3">
-                 {(() => {
-                    const IconComponent = sidebarItems.find(item => item.title === activePage)?.icon || Settings;
-                    return (
-                        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-                            <IconComponent className="w-5 h-5 text-gray-900" />
-                        </div>
-                    );
-                 })()}
-                <h1 className="text-2xl font-bold text-gray-900">{activePage}</h1>
-              </div>
-            </div>
-            <h2 className="text-xl font-semibold text-gray-500">
-              {activePage} - Coming Soon...
-            </h2>
-          </div>
-        );
+        `,
+      });
+      marker.addListener('click', () => infoWindow.open(map, marker));
+      bounds.extend(position);
+      markersAdded++;
+    });
+
+    if (markersAdded > 0) {
+      map.fitBounds(bounds);
+      if (markersAdded === 1) {
+        const listener = window.google.maps.event.addListener(map, 'idle', () => {
+          map.setZoom(15);
+          window.google.maps.event.removeListener(listener);
+        });
+      }
+    }
+  }, [teamMembers]);
+
+  useEffect(() => {
+    if (loading) return;
+    if (window.google && window.google.maps) {
+      initMap();
+      return;
+    }
+    const existingScript = document.getElementById('googleMapsScript');
+    if (!existingScript) {
+      const script = document.createElement('script');
+      script.id = 'googleMapsScript';
+      const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&callback=initMap`;
+      script.async = true;
+      script.defer = true;
+      window.initMap = initMap;
+      document.head.appendChild(script);
+      script.onerror = () => console.error('Google Maps script failed to load.');
+    } else {
+      window.initMap = initMap;
+      if (window.google && window.google.maps) initMap();
+    }
+  }, [loading, initMap]);
+
+  const handleExport = () => {
+    if (teamMembers.length === 0) {
+      alert('There is no currently-tracked personnel data to export.');
+      return;
+    }
+    setExporting(true);
+    try {
+      exportToCsv('tracking-export', teamMembers.map(m => ({
+        Name: `${m.firstname} ${m.lastname}`,
+        Role: Array.isArray(m.roles) ? m.roles[0]?.role?.name : 'No role',
+        Status: m.status,
+        'Last Seen': m.lastSeen,
+        Latitude: m.current_location!.latitude,
+        Longitude: m.current_location!.longitude,
+        Address: m.current_location!.address || '',
+      })));
+    } finally {
+      setExporting(false);
     }
   };
 
   return (
-    <div className="flex flex-col lg:flex-row h-full overflow-hidden">
-      {/* Mobile tab bar - the vertical sidebar below doesn't fit a phone width */}
-      <div className="lg:hidden flex-shrink-0 border-b border-gray-200 bg-white overflow-x-auto">
-        <div className="flex gap-1 p-2 min-w-max">
-          {sidebarItems.map((item, index) => (
-            <button
-              key={index}
-              onClick={() => setActivePage(item.title)}
-              className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-left transition-colors whitespace-nowrap ${
-                activePage === item.title
-                  ? 'bg-gray-100 text-gray-900'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-              }`}
-            >
-              <item.icon className="w-4 h-4" />
-              <span className="text-sm">{item.title}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Sidebar */}
-      <div className="hidden lg:block w-64 bg-white border-r border-gray-200 p-4 flex-shrink-0">
-        <div className="mb-6">
-          <div className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-3">MONITORING</div>
-          <div className="space-y-1">
-            {sidebarItems.map((item, index) => (
-              <button
-                key={index}
-                onClick={() => setActivePage(item.title)}
-                className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors ${
-                  activePage === item.title
-                    ? 'bg-gray-100 text-gray-900'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                }`}
-              >
-                <item.icon className="w-4 h-4" />
-                <span className="text-sm">{item.title}</span>
-              </button>
-            ))}
+    <div className="p-6 overflow-y-auto h-full">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <div className="flex items-center space-x-3">
+          <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
+            <MapPin className="w-5 h-5 text-gray-900" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">GPS Tracking</h1>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+              <span className="text-xs font-bold text-green-600 tracking-wide">LIVE TRACKING ACTIVE</span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Main Content Area */}
-      <div className="flex-1 p-6 overflow-y-auto">
-        {renderMainContent()}
+      <div className="bg-white rounded-lg border border-gray-200 shadow-sm h-[400px] mb-6 overflow-hidden relative">
+        <div ref={mapRef} style={{ height: '100%', width: '100%' }} />
+        {loading && (
+          <div className="absolute inset-0 flex items-center justify-center bg-gray-100">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
+          </div>
+        )}
       </div>
+
+      <div className="bg-white rounded-lg border border-gray-200 shadow-sm mb-6">
+        <div className="px-6 py-4 border-b border-gray-200">
+          <h3 className="text-sm font-semibold text-gray-900">Active Personnel</h3>
+        </div>
+        <div className="divide-y divide-gray-100">
+          {loading ? (
+            <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500" /></div>
+          ) : teamMembers.length === 0 ? (
+            <p className="text-center text-gray-500 text-sm py-8">No personnel currently reporting a location.</p>
+          ) : (
+            teamMembers.map(m => (
+              <div key={m.id} className="flex items-center gap-3 px-6 py-3">
+                <div className="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600 flex-shrink-0">
+                  {m.firstname.charAt(0)}{m.lastname.charAt(0)}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-semibold text-gray-900 truncate">{m.firstname} {m.lastname}</div>
+                  <div className="text-xs text-gray-500 capitalize">
+                    {(Array.isArray(m.roles) ? m.roles[0]?.role?.name : 'No role')?.replace(/_/g, ' ')} &middot; {m.lastSeen}
+                  </div>
+                </div>
+                <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${m.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}>
+                  {m.status}
+                </span>
+                <button
+                  onClick={() => setHistoryMember({ id: m.id, name: `${m.firstname} ${m.lastname}` })}
+                  title={`View location history for ${m.firstname} ${m.lastname}`}
+                  className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-full"
+                >
+                  <Clock className="w-4 h-4" />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4">
+        <h3 className="text-sm font-semibold text-gray-900 mb-3">Tracking Commands</h3>
+        <div className="flex flex-wrap gap-3">
+          <Button variant="outline" className="text-gray-700 border-gray-300" disabled={exporting} onClick={handleExport}>
+            <Download className="w-4 h-4 mr-2" /> {exporting ? 'Exporting...' : 'Export'}
+          </Button>
+          <Button variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" onClick={() => navigate('/admin?page=communication')}>
+            <Megaphone className="w-4 h-4 mr-2" /> Alert Unit
+          </Button>
+        </div>
+      </div>
+
+      {/* History modal */}
+      {historyMember && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" onClick={() => setHistoryMember(null)}>
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+              <h3 className="font-bold text-gray-900 truncate">{historyMember.name} - Location History</h3>
+              <button onClick={() => setHistoryMember(null)} className="p-1 text-gray-400 hover:text-gray-600 flex-shrink-0">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5">
+              {loadingHistory ? (
+                <div className="flex justify-center py-6"><div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500" /></div>
+              ) : locationHistory.length === 0 ? (
+                <p className="text-sm text-gray-500 text-center py-6">No location history recorded for this person yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {locationHistory.map(h => (
+                    <div key={h.id} className="border-b border-gray-100 pb-3">
+                      <div className="text-sm font-semibold text-gray-900">{new Date(h.created_at).toLocaleString()}</div>
+                      <div className="text-xs text-gray-500 mt-0.5">{h.address || `${h.latitude.toFixed(5)}, ${h.longitude.toFixed(5)}`}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
