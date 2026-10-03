@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   Plus,
   Search,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
+import VehicleRegistryPanel from './VehicleRegistryPanel';
 import { vipVehicleApi, broadcastApi, ApiVipVehicle, ApiCreateVipVehiclePayload } from '../../services/api';
 
 const VEHICLE_TYPES = ['Sedan', 'SUV', 'Van', 'Bus', 'Motorcycle', 'Truck', 'Other'];
@@ -45,9 +46,9 @@ const initialFormData: ApiCreateVipVehiclePayload = {
 
 // Matches the phone's VehicleAccessScreen: a vehicle entry log for VIP
 // vehicles with Mark Entry/Exit, Block/Unblock, and registration. This is
-// the access_control/vip-vehicles subsystem — not the generic
+// the access_control/vip-vehicles subsystem â€” not the generic
 // traffic_control vehicle registry (that one has its own page under
-// Traffic Unit) — and shares the same backend routes and vipVehicleApi
+// Traffic Unit) â€” and shares the same backend routes and vipVehicleApi
 // wrapper functions as the Traffic Unit's VIP Vehicles page, so the UI
 // pattern here intentionally mirrors that one.
 const VehicleAccessManagement: React.FC = () => {
@@ -234,13 +235,17 @@ const VehicleAccessManagement: React.FC = () => {
     <div className="p-6 space-y-6 bg-white min-h-screen">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Vehicle Access Management</h1>
-          <p className="text-sm text-gray-600">Entry & exit tracking for VIP vehicles at the gate</p>
+          <h1 className="text-2xl font-bold text-gray-900">Vehicle Registry</h1>
+          <p className="text-sm text-gray-600">VIP & Entry Log</p>
         </div>
         <Button className="bg-gray-900 hover:bg-gray-700 text-white" onClick={openCreateModal}>
           <Plus className="w-4 h-4 mr-2" /> Add VIP Vehicle
         </Button>
       </div>
+
+      <VehicleRegistryPanel vehicles={vehicles} loading={loading} onChanged={fetchVehicles} />
+
+      <h2 className="text-lg font-bold text-gray-900 pt-4 border-t border-gray-200">All VIP Vehicles</h2>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">

@@ -2587,6 +2587,10 @@ class ApiClient {
       });
   }
 
+  async getVipVehicleActivities(id: number): Promise<{ success: boolean; data: Array<{ id: number; activity_type: string; gate?: string; notes?: string; created_at: string }> }> {
+      return this.request(`/access_control/vip-vehicles/${id}/activities`);
+  }
+
   async markVipVehicleEntry(id: number, payload?: { gate?: string; notes?: string; location?: string }): Promise<{ success: boolean; data: ApiVipVehicle }> {
       return this.request(`/access_control/vip-vehicles/${id}/entry`, {
           method: 'POST',
@@ -3065,6 +3069,7 @@ export const vipVehicleApi = {
     markVipVehicleExit: (id: number, payload?: Parameters<ApiClient['markVipVehicleExit']>[1]) => apiClient.markVipVehicleExit(id, payload),
     blockVipVehicle: (id: number, reason?: string) => apiClient.blockVipVehicle(id, reason),
     unblockVipVehicle: (id: number) => apiClient.unblockVipVehicle(id),
+    getVipVehicleActivities: (id: number) => apiClient.getVipVehicleActivities(id),
 };
 
 // The real VIP directory (access_control/vip-members) - search/flag/
