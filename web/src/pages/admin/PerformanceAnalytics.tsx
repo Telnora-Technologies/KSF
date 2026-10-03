@@ -1,17 +1,11 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   UserX,
-  Plus,
-  Search,
   X,
-  Trash2,
-  Pencil,
-  Eye,
   Upload,
   Loader2,
-  ShieldAlert,
-  ShieldCheck,
 } from 'lucide-react';
+import BlacklistCards from '../../components/blacklist/BlacklistCards';
 import Button from '../../components/ui/Button';
 import {
   adminApi,
@@ -75,8 +69,6 @@ const BlacklistManagement: React.FC = () => {
   const [blacklist, setBlacklist] = useState<ApiBlacklistEntry[]>([]);
   const [staffUsers, setStaffUsers] = useState<ApiUser[]>([]);
 
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
 
   const [modal, setModal] = useState<'add' | 'edit' | 'view' | 'bulk' | null>(null);
   const [activeEntry, setActiveEntry] = useState<ApiBlacklistEntry | null>(null);
@@ -143,28 +135,6 @@ const BlacklistManagement: React.FC = () => {
     }, 300);
     return () => window.clearTimeout(handle);
   }, [outsiderSearch, linkType]);
-
-  const stats = useMemo(() => {
-    const total = blacklist.length;
-    const active = blacklist.filter(e => e.is_active).length;
-    const highRisk = blacklist.filter(e => e.threat_level === 'High' || e.threat_level === 'Critical').length;
-    return { total, active, highRisk };
-  }, [blacklist]);
-
-  const filteredBlacklist = useMemo(() => {
-    return blacklist.filter(entry => {
-      if (statusFilter === 'active' && !entry.is_active) return false;
-      if (statusFilter === 'inactive' && entry.is_active) return false;
-      if (!search.trim()) return true;
-      const q = search.trim().toLowerCase();
-      return (
-        entry.name?.toLowerCase().includes(q) ||
-        entry.reason?.toLowerCase().includes(q) ||
-        entry.identification?.toLowerCase().includes(q) ||
-        entry.other_user?.name?.toLowerCase().includes(q)
-      );
-    });
-  }, [blacklist, search, statusFilter]);
 
   const resetForm = () => {
     setForm(emptyForm);
@@ -603,128 +573,17 @@ const BlacklistManagement: React.FC = () => {
   );
 
   return (
-    <div className="h-full overflow-y-auto p-6 bg-gray-50">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-            <UserX className="w-5 h-5 text-gray-900" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900">Blacklist Management</h1>
-        </div>
-        <div className="flex items-center gap-3 flex-wrap">
-          <Button variant="outline" className="text-gray-700 border-gray-300 hover:bg-gray-50" onClick={openBulkModal}>
-            <Upload className="w-4 h-4 mr-2" />
-            Bulk Import
-          </Button>
-          <Button className="bg-gray-900 hover:bg-gray-800 text-white" onClick={openAddModal}>
-            <Plus className="w-4 h-4 mr-2" />
-            Add to Blacklist
-          </Button>
-        </div>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
-          <div className="text-sm text-gray-500">Total Entries</div>
-          <div className="text-2xl font-bold text-gray-900">{stats.total}</div>
-        </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
-          <div className="text-sm text-gray-500 flex items-center"><ShieldCheck className="w-4 h-4 mr-1" />Active</div>
-          <div className="text-2xl font-bold text-gray-900">{stats.active}</div>
-        </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
-          <div className="text-sm text-gray-500 flex items-center"><ShieldAlert className="w-4 h-4 mr-1" />High Risk</div>
-          <div className="text-2xl font-bold text-red-600">{stats.highRisk}</div>
-        </div>
-      </div>
-
-      {/* Search + filter */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
-        <div className="relative flex-1 sm:max-w-sm">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Search by name, reason or ID..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-          />
-        </div>
-        <div className="flex items-center bg-white border border-gray-200 rounded-md overflow-hidden self-start">
-          {(['all', 'active', 'inactive'] as const).map(f => (
-            <button
-              key={f}
-              onClick={() => setStatusFilter(f)}
-              className={`px-3 py-2 text-sm capitalize ${statusFilter === f ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-50'}`}
-            >
-              {f}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-gray-500" /></div>
-      ) : error ? (
-        <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>
-      ) : (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
-          <div className="min-w-[900px]">
-            <div className="grid grid-cols-7 gap-4 px-6 py-4 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
-              <div className="col-span-2">Name</div>
-              <div>Threat Level</div>
-              <div>Status</div>
-              <div>Added By</div>
-              <div>Date Added</div>
-              <div className="text-right">Actions</div>
-            </div>
-            <div className="divide-y divide-gray-200">
-              {filteredBlacklist.length === 0 ? (
-                <p className="text-center text-gray-500 py-8">
-                  {blacklist.length === 0 ? 'The blacklist is currently empty.' : 'No entries match your search/filter.'}
-                </p>
-              ) : (
-                filteredBlacklist.map(entry => (
-                  <div key={entry.id} className="grid grid-cols-7 gap-4 px-6 py-4 items-center">
-                    <div className="col-span-2 flex items-center space-x-3">
-                      <img
-                        src={entry.other_user?.photo || `https://ui-avatars.com/api/?name=${encodeURIComponent(entry.name)}&background=e2e8f0&color=334155`}
-                        alt="avatar"
-                        className="w-8 h-8 rounded-full"
-                      />
-                      <div>
-                        <div className="text-sm font-medium text-gray-900">{entry.name}</div>
-                        <div className="text-xs text-gray-600">{entry.reason}</div>
-                      </div>
-                    </div>
-                    <div>{threatBadge(entry.threat_level)}</div>
-                    <div>
-                      <span className={`inline-block px-2 py-0.5 text-xs rounded-full font-medium ${entry.is_active ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-600'}`}>
-                        {entry.is_active ? 'Active' : 'Inactive'}
-                      </span>
-                    </div>
-                    <div className="text-sm text-gray-700">{entry.creator?.user_name || 'N/A'}</div>
-                    <div className="text-sm text-gray-700">{formatDate(entry.created_at)}</div>
-                    <div className="text-right flex justify-end space-x-1">
-                      <Button title="View Details" size="sm" variant="ghost" className="text-gray-600 hover:text-gray-900 hover:bg-gray-100" onClick={() => openViewModal(entry)}>
-                        <Eye className="w-4 h-4" />
-                      </Button>
-                      <Button title="Edit" size="sm" variant="ghost" className="text-blue-600 hover:text-blue-700 hover:bg-blue-50" onClick={() => openEditModal(entry)}>
-                        <Pencil className="w-4 h-4" />
-                      </Button>
-                      <Button title="Remove from Blacklist" size="sm" variant="ghost" className="text-red-600 hover:text-red-700 hover:bg-red-50" onClick={() => handleRemove(entry.id)}>
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
+    <div className="h-full">
+      <BlacklistCards
+        entries={blacklist}
+        loading={loading}
+        error={error}
+        onOpen={openViewModal}
+        onEdit={openEditModal}
+        onRemove={(entry) => handleRemove(entry.id)}
+        onAdd={openAddModal}
+        onBulk={openBulkModal}
+      />
       {(modal === 'add' || modal === 'edit') && renderFormModal()}
       {modal === 'view' && renderViewModal()}
       {modal === 'bulk' && renderBulkModal()}
