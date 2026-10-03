@@ -1,14 +1,5 @@
-import React, { useState } from 'react';
-import {
-  AlertTriangle,
-  Save,
-  Loader2,
-  Upload,
-  X,
-  Image as ImageIcon
-} from 'lucide-react';
-import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
+﻿import React, { useState } from 'react';
+import { Camera, Send, Loader2, Video, Mic, MapPin, X, Image as ImageIcon } from 'lucide-react';
 import { incidentApi } from '../../services/api';
 
 const INCIDENT_TYPES = ['Traffic', 'Medical', 'Security', 'Accident', 'Fire'];
@@ -49,8 +40,8 @@ const TrafficIncidentReport: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!description.trim() || !address.trim() || !region.trim()) {
-      setError('Description, address, and region are required.');
+    if (!description.trim()) {
+      setError('Provide description');
       return;
     }
     setIsSubmitting(true);
@@ -63,7 +54,8 @@ const TrafficIncidentReport: React.FC = () => {
         setIsUploading(true);
         for (const file of mediaFiles) {
           const res = await incidentApi.uploadIncidentMedia({ media: file.dataUrl });
-          if (res.success && res.url) mediaUrls.push(res.url);
+          const u = (res as any).data?.url ?? res.url;
+          if (res.success && u) mediaUrls.push(u);
         }
         setIsUploading(false);
       }
@@ -74,12 +66,13 @@ const TrafficIncidentReport: React.FC = () => {
         type: incidentType,
         description,
         severity,
-        incident_location: { address, region },
+        incident_location: { address: address.trim() || 'Location unavailable', region: region.trim() || 'Unknown Zone' },
         media_urls: mediaUrls.join(','),
       });
 
       if (res.success) {
         setSuccess(true);
+        setIncidentType('Traffic');
         setDescription('');
         setAddress('');
         setRegion('');
@@ -95,34 +88,44 @@ const TrafficIncidentReport: React.FC = () => {
     }
   };
 
+  const pickBtn = (label: string, Icon: React.ElementType, color: string, accept: string, capture?: string) => (
+    <label className="flex-1 flex flex-col items-center gap-2 bg-white rounded-2xl border border-gray-200 p-4 cursor-pointer hover:bg-gray-50">
+      <Icon className="w-6 h-6" style={{ color }} />
+      <span className="text-[11px] font-bold text-gray-500">{label}</span>
+      <input type="file" accept={accept} capture={capture as any} multiple className="hidden" onChange={handleFileSelect} />
+    </label>
+  );
+
+  const sectionTitle = 'text-lg font-bold text-gray-900 mb-3';
+  const fieldLabel = 'block text-[11px] font-extrabold uppercase text-gray-500 mb-2';
+  const inputCls = 'w-full px-3 py-3 bg-white border border-gray-300 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500';
+
   return (
-    <div className="p-6 max-w-3xl mx-auto space-y-6">
+    <div className="p-6 max-w-3xl space-y-6">
       <div className="flex items-center space-x-3">
-        <div className="w-10 h-10 bg-red-50 rounded-lg flex items-center justify-center">
-          <AlertTriangle className="w-5 h-5 text-red-600" />
+        <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+          <Camera className="w-5 h-5 text-blue-700" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Report Traffic Incident</h1>
-          <p className="text-sm text-gray-600">Evidence & reporting for traffic control</p>
+          <h1 className="text-2xl font-bold text-gray-900">Incident Capture</h1>
+          <p className="text-sm text-gray-600">Evidence & Reporting</p>
         </div>
       </div>
 
       {error && <div className="p-3 text-red-700 bg-red-100 border border-red-300 rounded-md text-sm">{error}</div>}
-      {success && <div className="p-3 text-green-700 bg-green-100 border border-green-300 rounded-md text-sm">Incident report filed successfully.</div>}
+      {success && <div className="p-3 text-green-700 bg-green-100 border border-green-300 rounded-md text-sm">Report filed</div>}
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-lg border border-gray-200 shadow-sm p-6 space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-6">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Incident Type</label>
-          <div className="flex flex-wrap gap-2">
+          <h2 className={sectionTitle}>Incident Type</h2>
+          <div className="flex flex-wrap gap-2.5">
             {INCIDENT_TYPES.map(t => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setIncidentType(t)}
-                className={`px-4 py-2 text-sm font-medium rounded-full border transition-colors ${
-                  incidentType === t
-                    ? 'bg-gray-900 border-gray-900 text-white'
-                    : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                className={`px-4 py-2 text-[11px] font-extrabold uppercase rounded-full border ${
+                  incidentType === t ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-gray-300 text-gray-500'
                 }`}
               >
                 {t}
@@ -131,77 +134,81 @@ const TrafficIncidentReport: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <Input
-              className="bg-white border-gray-300 text-gray-900" label="Location Address" value={address} onChange={e => setAddress(e.target.value)} placeholder="Street / landmark" required />
-          <Input
-              className="bg-white border-gray-300 text-gray-900" label="Region / Sector" value={region} onChange={e => setRegion(e.target.value)} placeholder="e.g. Traffic Sector" required />
+        <div>
+          <h2 className={sectionTitle}>Evidence Capture</h2>
+          <div className="flex gap-3">
+            {pickBtn('Photo', Camera, '#3B82F6', 'image/*', 'environment')}
+            {pickBtn('Video', Video, '#8B5CF6', 'video/*', 'environment')}
+            {pickBtn('Audio', Mic, '#10B981', 'audio/*')}
+          </div>
+          {mediaFiles.length > 0 && (
+            <>
+              <p className="text-xs text-gray-500 mt-2">{mediaFiles.length} file{mediaFiles.length > 1 ? 's' : ''} attached</p>
+              <div className="mt-2 space-y-2">
+                {mediaFiles.map((f, i) => (
+                  <div key={i} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg text-sm">
+                    <div className="flex items-center space-x-2 text-gray-700">
+                      <ImageIcon className="w-4 h-4 text-gray-400" />
+                      <span className="truncate max-w-xs">{f.name}</span>
+                    </div>
+                    <button type="button" onClick={() => removeFile(i)} className="text-gray-400 hover:text-red-600">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Severity Level</label>
-          <div className="grid grid-cols-3 gap-3">
+          <h2 className={sectionTitle}>Report Details</h2>
+
+          <label className={fieldLabel}>Location</label>
+          <div className="flex items-center gap-2 mb-2 bg-white rounded-xl border border-gray-200 p-3">
+            <MapPin className="w-4 h-4 text-blue-600 flex-shrink-0" />
+            <input className="flex-1 text-sm text-gray-900 outline-none bg-transparent" placeholder="Street / landmark" value={address} onChange={e => setAddress(e.target.value)} />
+          </div>
+          <input className={`${inputCls} mb-5`} placeholder="Region / sector (e.g. Traffic Sector)" value={region} onChange={e => setRegion(e.target.value)} />
+
+          <label className={fieldLabel}>Severity Level</label>
+          <div className="flex gap-2 mb-5">
             {SEVERITIES.map(s => (
               <button
                 key={s}
                 type="button"
                 onClick={() => setSeverity(s)}
-                className={`py-2 px-3 text-sm font-semibold rounded-md border uppercase transition-colors ${
+                className={`flex-1 py-2.5 text-[10px] font-extrabold uppercase rounded-xl border ${
                   severity === s
                     ? s === 'critical' ? 'bg-red-600 border-red-600 text-white'
-                      : s === 'moderate' ? 'bg-orange-500 border-orange-500 text-white'
+                      : s === 'moderate' ? 'bg-amber-500 border-amber-500 text-white'
                       : 'bg-green-600 border-green-600 text-white'
-                    : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                    : 'bg-white border-gray-300 text-gray-500'
                 }`}
               >
                 {s}
               </button>
             ))}
           </div>
-        </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Detailed Description</label>
+          <label className={fieldLabel}>Detailed Description</label>
           <textarea
-            rows={4}
+            rows={5}
             value={description}
             onChange={e => setDescription(e.target.value)}
             placeholder="Describe the incident precisely..."
-            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm outline-none focus:ring-2 focus:ring-blue-500"
-            required
+            className="w-full px-4 py-4 bg-white border border-gray-300 rounded-2xl text-[15px] text-gray-900 outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Evidence Capture</label>
-          <label className="flex items-center justify-center space-x-2 border-2 border-dashed border-gray-300 rounded-lg py-6 cursor-pointer hover:border-gray-400 transition-colors">
-            <Upload className="w-5 h-5 text-gray-400" />
-            <span className="text-sm text-gray-500">Upload photo, video, or audio evidence</span>
-            <input type="file" accept="image/*,video/*,audio/*" multiple className="hidden" onChange={handleFileSelect} />
-          </label>
-          {mediaFiles.length > 0 && (
-            <div className="mt-3 space-y-2">
-              {mediaFiles.map((f, i) => (
-                <div key={i} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg text-sm">
-                  <div className="flex items-center space-x-2 text-gray-700">
-                    <ImageIcon className="w-4 h-4 text-gray-400" />
-                    <span className="truncate max-w-xs">{f.name}</span>
-                  </div>
-                  <button type="button" onClick={() => removeFile(i)} className="text-gray-400 hover:text-red-600">
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="flex justify-end pt-2">
-          <Button type="submit" disabled={isSubmitting} className="bg-gray-900 hover:bg-gray-800 text-white">
-            {isSubmitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
-            {isUploading ? 'Uploading evidence...' : 'Submit Report'}
-          </Button>
-        </div>
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="w-full flex items-center justify-center gap-2.5 bg-gray-900 hover:bg-gray-800 disabled:opacity-60 text-white font-black text-[15px] tracking-wider rounded-2xl p-4"
+        >
+          {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
+          {isUploading ? 'UPLOADING EVIDENCE...' : 'PROCEED TO COMMAND'}
+        </button>
       </form>
     </div>
   );
