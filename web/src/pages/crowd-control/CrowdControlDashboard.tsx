@@ -1,18 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import {
-  Users,
-  ClipboardList,
-  FileWarning,
-  Map as MapIcon,
-  Megaphone,
-  Activity,
-  Clock,
-  AlertTriangle,
-  Bell,
-  AlertCircle,
-  Star,
-  Mic,
-} from 'lucide-react';
+import { Users, FileText, List, Map as MapIcon, Bell, Star, Mic, AlertTriangle, MessageCircle } from 'lucide-react';
+import { PageHeader, StatBox, StatRow, Section, TileGrid, COLORS, STAT } from '../../components/dashboard/DashboardParts';
 import { useNavigate } from 'react-router-dom';
 import ShiftCheckInCard from '../shared/ShiftCheckInCard';
 import RoleEscalationQueue from '../shared/RoleEscalationQueue';
@@ -73,13 +61,9 @@ const CrowdControlDashboard: React.FC = () => {
     fetchData();
   }, []);
 
-  const crowdControlUsers = useMemo(
-    () => users.filter(u => getRoleNames(u).includes('crowd_control')),
-    [users]
-  );
-
   const personnel: PersonnelRow[] = useMemo(() => {
-    return crowdControlUsers.slice(0, 10).map(u => {
+    // Like the phone: the first ten people the server shows this role.
+    return users.slice(0, 10).map(u => {
       const locationUser = usersLocations.find(lu => lu.id === u.id);
       let status: PersonnelRow['status'] = 'Available';
       if (locationUser?.current_location) {
@@ -88,203 +72,117 @@ const CrowdControlDashboard: React.FC = () => {
         if (diffMinutes < 10) status = 'On Scene';
         else if (diffMinutes < 30) status = 'En Route';
       }
+      const roleName = getRoleNames(u)[0];
       return {
         id: u.id,
         name: `${u.firstname || ''} ${u.lastname || ''}`.trim() || u.user_name,
-        role: u.rank || 'Crowd Control',
+        role: roleName ? roleName.replace(/_/g, ' ').toUpperCase() : 'Member',
         photo: u.photo,
         status,
       };
     });
-  }, [crowdControlUsers, usersLocations]);
+  }, [users, usersLocations]);
 
   const crowdControlIncidents = useMemo(
     () => incidents.filter(i => i.report_type === 'crowd_control'),
     [incidents]
   );
 
-  const stats = useMemo(() => {
-    const ready = personnel.filter(p => p.status === 'Available').length;
-    const inField = personnel.filter(p => p.status === 'On Scene').length;
-    const today = new Date().toDateString();
-    const reportsToday = crowdControlIncidents.filter(
-      i => new Date(i.created_at).toDateString() === today
-    ).length;
-    return { ready, inField, reportsToday };
-  }, [personnel, crowdControlIncidents]);
+  const ready = personnel.filter(p => p.status === 'Available').length;
+  const inField = personnel.filter(p => p.status === 'On Scene').length;
 
-  const recentActivity = useMemo(() => {
-    return [...crowdControlIncidents]
-      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      .slice(0, 6)
-      .map(i => ({
-        id: i.id,
-        title: i.status === 'Closed' ? 'Incident Resolved' : 'Incident Logged',
-        subtitle: i.description || i.type || 'Field report',
-        time: new Date(i.created_at).toLocaleString(),
-      }));
-  }, [crowdControlIncidents]);
+  const actionLogs = useMemo(
+    () => crowdControlIncidents.slice(0, 5).map(i => ({
+      id: i.id,
+      time: new Date(i.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      title: i.status === 'Closed' ? 'Incident Resolved' : 'Incident Logged',
+      subtitle: i.description || i.type || 'Field report',
+    })),
+    [crowdControlIncidents]
+  );
 
-  const statCards = [
-    { title: 'Ready', value: stats.ready, icon: Users, color: 'text-green-600' },
-    { title: 'In Field', value: stats.inField, icon: Activity, color: 'text-red-600' },
-    { title: 'Reports Today', value: stats.reportsToday, icon: FileWarning, color: 'text-blue-600' },
-  ];
+  const go = (page: string) => () => navigate(`/crowd-control?page=${page}`);
+  const statusTone = (s: PersonnelRow['status']) =>
+    s === 'On Scene' ? 'bg-red-100 text-red-800' : s === 'En Route' ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800';
 
+  // Mirrors frontend/src/features/crowd_control/screens/CommandCenterScreen.tsx (phone).
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Crowd Control Dashboard</h1>
-          <div className="mt-2">
-            <h2 className="text-lg font-medium text-gray-900">Unit Command</h2>
-            <p className="text-sm text-gray-500">Crowd control operations overview</p>
-          </div>
-        </div>
-        <div className="flex items-center space-x-3">
-          <div className="flex items-center space-x-2 text-sm text-gray-500">
-            <Clock className="w-4 h-4" />
-            <span>Last updated: Just now</span>
-          </div>
-          <div className="flex items-center space-x-2 text-sm text-green-600">
-            <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-            <span>System Operational</span>
-          </div>
-        </div>
-      </div>
+    <div className="p-6 space-y-6 max-w-3xl">
+      <PageHeader title="Unit Command" subtitle="Crowd Control Operations" Icon={Users} />
+
+      <StatRow>
+        <StatBox value={ready} label="Ready" color={STAT.success} />
+        <StatBox value={inField} label="In Field" color={STAT.error} />
+        <StatBox value={crowdControlIncidents.length} label="Reports" color={STAT.info} />
+      </StatRow>
 
       <ShiftCheckInCard />
 
-      {loading && (
-        <div className="flex items-center justify-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
-          <span className="ml-2 text-gray-400">Loading dashboard data...</span>
+      {error && !loading && <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>}
+
+      <Section title="Quick Actions">
+        <TileGrid items={[
+          { Icon: FileText, color: COLORS.info, title: 'Reports', subtitle: 'Incident filing', onClick: go('report-incident') },
+          { Icon: List, color: COLORS.violet, title: 'Incident Log', subtitle: 'Manage & resolve', onClick: go('incident-logging') },
+          { Icon: MapIcon, color: COLORS.warning, title: 'Live Map', subtitle: 'Unit locations', onClick: go('map') },
+          { Icon: Bell, color: COLORS.error, title: 'Alerts', subtitle: 'Unit wide', onClick: go('alerts') },
+          { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', onClick: go('my-leadership') },
+          { Icon: AlertTriangle, color: COLORS.error, title: 'Emergency Push', subtitle: 'Instant emergency alert', onClick: go('emergency-push') },
+          { Icon: MessageCircle, color: COLORS.success, title: 'Broadcast', subtitle: 'Force alert', onClick: go('emergency-alert') },
+        ]} />
+      </Section>
+
+      <Section title="Radio Transmission">
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 flex flex-col items-center">
+          <button onClick={() => alert('Not Available Yet: Radio/voice transmission is not built yet.')} aria-label="Hold to talk, unit channel"
+            className="w-20 h-20 rounded-full bg-red-500 flex items-center justify-center shadow-lg hover:bg-red-600">
+            <Mic className="w-10 h-10 text-white" />
+          </button>
+          <p className="text-sm font-semibold text-gray-500 mt-4">Hold to Talk - Unit Channel</p>
         </div>
-      )}
-
-      {error && !loading && (
-        <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>
-      )}
-
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {statCards.map((stat, index) => (
-          <div key={index} className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <stat.icon className={`w-6 h-6 ${stat.color}`} />
-            </div>
-            <div className="text-2xl font-bold text-gray-900 mb-1">{stat.value}</div>
-            <div className="text-sm text-gray-600">{stat.title}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Quick Actions - mirrors CommandCenterScreen.tsx's Quick Actions grid exactly */}
-      <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
-        <h3 className="text-sm font-semibold text-gray-900 mb-4">Quick Actions</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {[
-            { title: 'Reports', subtitle: 'Incident filing', icon: FileWarning, color: 'text-blue-600', bg: 'bg-blue-50', page: 'report-incident' },
-            { title: 'Incident Log', subtitle: 'Manage & resolve', icon: ClipboardList, color: 'text-violet-600', bg: 'bg-violet-50', page: 'incident-logging' },
-            { title: 'Live Map', subtitle: 'Unit locations', icon: MapIcon, color: 'text-amber-600', bg: 'bg-amber-50', page: 'map' },
-            { title: 'Alerts', subtitle: 'Unit wide', icon: Bell, color: 'text-red-600', bg: 'bg-red-50', page: 'alerts' },
-            { title: 'My Team', subtitle: 'Lead duties', icon: Star, color: 'text-amber-600', bg: 'bg-amber-50', page: 'my-leadership' },
-            { title: 'Emergency Push', subtitle: 'Instant emergency alert', icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-50', page: 'emergency-push' },
-            { title: 'Broadcast', subtitle: 'Force alert', icon: Megaphone, color: 'text-green-600', bg: 'bg-green-50', page: 'emergency-alert' },
-          ].map(tile => (
-            <button
-              key={tile.page + tile.title}
-              onClick={() => navigate(`/crowd-control?page=${tile.page}`)}
-              className="flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:bg-gray-50 text-center"
-            >
-              <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${tile.bg}`}>
-                <tile.icon className={`w-5 h-5 ${tile.color}`} />
-              </div>
-              <div>
-                <div className="text-xs font-semibold text-gray-900">{tile.title}</div>
-                <div className="text-xs text-gray-500">{tile.subtitle}</div>
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Radio Transmission - matches the phone's stub exactly (not built yet) */}
-      <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6 flex flex-col items-center">
-        <h3 className="text-sm font-semibold text-gray-900 self-start mb-4">Radio Transmission</h3>
-        <button
-          onClick={() => alert('Not Available Yet: Radio/voice transmission is not built yet.')}
-          className="w-20 h-20 rounded-full bg-red-600 flex items-center justify-center shadow-lg hover:bg-red-700"
-        >
-          <Mic className="w-8 h-8 text-white" />
-        </button>
-        <p className="text-sm font-semibold text-gray-700 mt-4">Hold to Talk - Unit Channel</p>
-      </div>
+      </Section>
 
       <RoleEscalationQueue role="crowd_control" />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Personnel Status */}
-        <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Personnel Status</h3>
-          <div className="space-y-3">
-            {personnel.length > 0 ? (
-              personnel.slice(0, 5).map(p => (
-                <div key={p.id} className="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
-                  <img
-                    src={p.photo || `https://ui-avatars.com/api/?name=${encodeURIComponent(p.name)}&background=e2e8f0&color=334155`}
-                    alt={p.name}
-                    className="w-9 h-9 rounded-full"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-gray-900 truncate">{p.name}</div>
-                    <div className="text-xs text-gray-500">{p.role}</div>
-                  </div>
-                  <span className={`text-xs font-medium px-2 py-1 rounded-full ${
-                    p.status === 'On Scene' ? 'bg-red-100 text-red-700' :
-                    p.status === 'En Route' ? 'bg-amber-100 text-amber-700' :
-                    'bg-green-100 text-green-700'
-                  }`}>
-                    {p.status}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <p className="text-center text-gray-500 py-6 text-sm">No crowd control personnel found.</p>
-            )}
+      <Section title="Personnel Status">
+        {loading ? (
+          <div className="flex justify-center py-4"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600" /></div>
+        ) : personnel.slice(0, 5).map(p => (
+          <div key={p.id} className="flex items-center py-2.5 border-b border-gray-200">
+            <img src={p.photo || `https://ui-avatars.com/api/?name=${encodeURIComponent(p.name)}&background=e2e8f0&color=334155`} alt="" className="w-11 h-11 rounded-full mr-3" />
+            <div className="flex-1 min-w-0">
+              <div className="text-[15px] font-semibold text-gray-900 truncate">{p.name}</div>
+              <div className="text-xs text-gray-500">{p.role}</div>
+            </div>
+            <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full ${statusTone(p.status)}`}>{p.status}</span>
           </div>
-          <button
-            onClick={() => navigate('/crowd-control?page=team')}
-            className="w-full text-center text-sm font-semibold text-blue-600 hover:text-blue-800 mt-3 pt-3 border-t border-gray-100"
-          >
-            See All Personnel
-          </button>
-        </div>
+        ))}
+        <button onClick={go('team')} aria-label="See all personnel" className="w-full py-3 text-sm font-bold text-indigo-600">See All Personnel</button>
+      </Section>
 
-        {/* Recent Activity */}
-        <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Recent Activity Log</h3>
-          <div className="space-y-3">
-            {recentActivity.length > 0 ? (
-              recentActivity.map(a => (
-                <div key={a.id} className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
-                  <div className="w-8 h-8 bg-white rounded-full border border-gray-200 flex items-center justify-center flex-shrink-0">
-                    <AlertTriangle className="w-4 h-4 text-amber-500" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-gray-900">{a.title}</div>
-                    <div className="text-xs text-gray-600 truncate">{a.subtitle}</div>
-                    <div className="text-xs text-gray-400 mt-1">{a.time}</div>
-                  </div>
+      <Section title="Recent Activity Log">
+        {loading ? (
+          <div className="flex justify-center py-3"><div className="animate-spin rounded-full h-5 w-5 border-b-2 border-indigo-600" /></div>
+        ) : actionLogs.length > 0 ? (
+          <div>
+            {actionLogs.map((log, i) => (
+              <div key={log.id} className="flex gap-3">
+                <div className="flex flex-col items-center">
+                  <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 mt-1.5" />
+                  {i < actionLogs.length - 1 && <span className="w-px flex-1 bg-gray-300" />}
                 </div>
-              ))
-            ) : (
-              <p className="text-center text-gray-500 py-6 text-sm">No recent activity</p>
-            )}
+                <div className="pb-4">
+                  <div className="text-xs text-gray-500">{log.time}</div>
+                  <div className="text-[15px] font-bold text-gray-900">{log.title}</div>
+                  <div className="text-[13px] text-gray-500 line-clamp-2">{log.subtitle}</div>
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
-      </div>
+        ) : (
+          <p className="text-center text-sm italic text-gray-500 py-3">No recent activity</p>
+        )}
+      </Section>
     </div>
   );
 };

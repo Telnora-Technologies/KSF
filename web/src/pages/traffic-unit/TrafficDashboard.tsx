@@ -1,15 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Car,
-  AlertTriangle,
-  MapPin,
-  Loader2,
-  FileText,
-  List,
-  Star,
-  PlusCircle,
-  Users as UsersIcon,
-} from 'lucide-react';
+import { Car, AlertTriangle, MapPin, Loader2, List, Star, PlusCircle, Users as UsersIcon, Map } from 'lucide-react';
+import { PageHeader, StatBox, StatRow, Section, TileGrid, COLORS, STAT, TileItem } from '../../components/dashboard/DashboardParts';
 import { useNavigate } from 'react-router-dom';
 import ShiftCheckInCard from '../shared/ShiftCheckInCard';
 import EmergencyAlertButton from '../shared/EmergencyAlertButton';
@@ -69,108 +60,68 @@ const TrafficDashboard: React.FC<TrafficDashboardProps> = ({ isLead }) => {
   const totalCapacity = parkingZones.reduce((acc, z) => acc + (z.capacity || 0), 0);
   const activeAlerts = incidents.filter(inc => (inc.status || '').toLowerCase() === 'open').length;
 
-  const tiles = [
-    { title: 'VIP Vehicles', subtitle: 'Entry & Exit', icon: Car, color: 'text-violet-600', bg: 'bg-violet-50', page: 'vip-vehicles' },
-    { title: 'Live Map', subtitle: 'Parking Zones', icon: MapPin, color: 'text-green-600', bg: 'bg-green-50', page: 'parking-zones' },
-    { title: 'Incidents', subtitle: 'Report Traffic', icon: AlertTriangle, color: 'text-red-600', bg: 'bg-red-50', page: 'incident-report' },
-    { title: 'History', subtitle: 'Traffic Logs', icon: List, color: 'text-amber-600', bg: 'bg-amber-50', page: 'incident-history' },
-    { title: 'My Team', subtitle: 'Lead duties', icon: Star, color: 'text-amber-600', bg: 'bg-amber-50', page: 'my-leadership' },
-    { title: 'Vehicles', subtitle: 'Access & entry logs', icon: FileText, color: 'text-sky-600', bg: 'bg-sky-50', page: 'vehicles' },
+  const go = (page: string) => () => navigate(`/traffic-unit?page=${page}`);
+  const tiles: TileItem[] = [
+    { title: 'VIP Vehicles', subtitle: 'Entry & Exit', Icon: Car, color: '#9333EA', onClick: go('vip-vehicles') },
+    { title: 'Live Map', subtitle: 'Parking Zones', Icon: Map, color: COLORS.success, onClick: go('parking-zones') },
+    { title: 'Incidents', subtitle: 'Report Traffic', Icon: AlertTriangle, color: COLORS.error, onClick: go('incident-report') },
+    { title: 'History', subtitle: 'Traffic Logs', Icon: List, color: COLORS.warning, onClick: go('incident-history') },
+    { title: 'My Team', subtitle: 'Lead duties', Icon: Star, color: COLORS.warning, onClick: go('my-leadership') },
+    { title: 'Vehicles', subtitle: 'Access & entry logs', Icon: Car, color: '#0EA5E9', onClick: go('vehicles') },
     ...(isLead ? [
-      { title: 'Create Zone', subtitle: 'New parking zone', icon: PlusCircle, color: 'text-blue-600', bg: 'bg-blue-50', page: 'parking-zones' },
-      { title: 'Assign Team', subtitle: 'Officers to zones', icon: UsersIcon, color: 'text-blue-600', bg: 'bg-blue-50', page: 'assign-zone-officers' },
+      { title: 'Create Zone', subtitle: 'New parking zone', Icon: PlusCircle, color: '#4F46E5', onClick: go('parking-zones') },
+      { title: 'Assign Team', subtitle: 'Officers to zones', Icon: UsersIcon, color: '#4F46E5', onClick: go('assign-zone-officers') },
     ] : []),
   ];
 
+  // Mirrors frontend/src/features/traffic_unit/screens/TrafficControlScreen.tsx (phone).
   return (
-    <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Traffic Unit</h1>
-        <p className="text-sm text-gray-600 mt-1">Flow &amp; Parking</p>
-      </div>
+    <div className="p-6 space-y-6 max-w-3xl">
+      <PageHeader title="Traffic Unit" subtitle="Flow & Parking" Icon={Car} />
 
       {loading ? (
-        <div className="flex items-center justify-center py-8">
-          <Loader2 className="w-8 h-8 animate-spin text-primary-500" />
-          <span className="ml-2 text-gray-400">Loading dashboard data...</span>
-        </div>
+        <div className="flex items-center justify-center py-8"><Loader2 className="w-8 h-8 animate-spin text-indigo-600" /></div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
-              <div className="text-xs text-gray-500 mb-1">Vehicles In</div>
-              <div className="text-2xl font-bold text-blue-600">{totalOccupied}</div>
-            </div>
-            <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
-              <div className="text-xs text-gray-500 mb-1">Slots Left</div>
-              <div className="text-2xl font-bold text-green-600">{Math.max(0, totalCapacity - totalOccupied)}</div>
-            </div>
-            <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
-              <div className="text-xs text-gray-500 mb-1">Alerts</div>
-              <div className="text-2xl font-bold text-red-600">{activeAlerts}</div>
-            </div>
-          </div>
+          <StatRow>
+            <StatBox value={totalOccupied} label="Vehicles In" color={STAT.info} />
+            <StatBox value={Math.max(0, totalCapacity - totalOccupied)} label="Slots Left" color={STAT.success} />
+            <StatBox value={activeAlerts} label="Alerts" color={STAT.error} />
+          </StatRow>
 
           <ShiftCheckInCard />
 
           <EmergencyAlertButton basePath="/traffic-unit" />
 
           {myZone && (
-            <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm flex items-center gap-3">
-              <MapPin className="w-5 h-5 text-blue-600 flex-shrink-0" />
+            <div className="bg-white rounded-xl border border-gray-200 p-3.5 flex items-center gap-2.5">
+              <MapPin className="w-5 h-5 text-indigo-600 flex-shrink-0" />
               <div>
-                <div className="text-sm font-semibold text-gray-900">My Zone: {myZone.zone?.name || `Zone #${myZone.zone_id}`}</div>
+                <div className="text-sm font-bold text-gray-900">My Zone: {myZone.zone?.name || `Zone #${myZone.zone_id}`}</div>
                 <div className="text-xs text-gray-500">{myZone.zone?.address}</div>
               </div>
             </div>
           )}
 
-          <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">Operations</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {tiles.map((tile, i) => (
-                <button
-                  key={`${tile.page}-${i}`}
-                  onClick={() => navigate(`/traffic-unit?page=${tile.page}`)}
-                  className="flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:bg-gray-50 text-center"
-                >
-                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${tile.bg}`}>
-                    <tile.icon className={`w-5 h-5 ${tile.color}`} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-gray-900">{tile.title}</div>
-                    <div className="text-xs text-gray-500">{tile.subtitle}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
+          <Section title="Operations">
+            <TileGrid items={tiles} />
+          </Section>
 
           <RoleEscalationQueue role="traffic" />
 
-          <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">Parking Zones</h3>
-            </div>
-            <div className="space-y-3">
-              {parkingZones.length > 0 ? parkingZones.map(z => (
-                <div key={z.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                  <div className="flex items-center space-x-3">
-                    <MapPin className="w-4 h-4 text-gray-400" />
-                    <div>
-                      <div className="text-sm font-medium text-gray-900">{z.name}</div>
-                      <div className="text-xs text-gray-500">{z.occupied || 0}/{z.capacity || 0} slots filled</div>
-                    </div>
-                  </div>
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${z.is_open ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                    {z.is_open ? 'OPEN' : 'CLOSED'}
-                  </span>
+          <Section title="Parking Zones">
+            {parkingZones.map((z) => (
+              <div key={z.id} className="flex items-center bg-white rounded-xl border border-gray-200 p-4">
+                <div className="flex-1">
+                  <div className="text-base font-bold text-gray-900">{z.name}</div>
+                  <div className="text-xs text-gray-500 mt-0.5">{z.occupied}/{z.capacity} slots filled</div>
                 </div>
-              )) : (
-                <p className="text-sm text-gray-500 italic">No parking zones found.</p>
-              )}
-            </div>
-          </div>
+                <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full ${z.is_open ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                  {z.is_open ? 'OPEN' : 'CLOSED'}
+                </span>
+              </div>
+            ))}
+          </Section>
         </>
       )}
     </div>

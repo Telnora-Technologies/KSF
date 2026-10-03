@@ -239,7 +239,7 @@ const MEAnalytics: React.FC = () => {
                         <div className="text-[11px] text-gray-500 mt-0.5">{s.subject_type === 'vehicle' ? 'Vehicle' : 'Person'} · {s.count} incidents</div>
                       </div>
                       <a
-                        href="/monitoring-evaluation?page=blacklist"
+                        href={window.location.pathname.startsWith('/admin') ? '/admin?page=reports' : '/m-and-e?page=blacklist'}
                         aria-label={`Suggest review for ${s.subject}`}
                         className="text-[11px] font-bold text-indigo-600 border border-indigo-600 rounded-lg px-2.5 py-1.5 bg-white"
                       >

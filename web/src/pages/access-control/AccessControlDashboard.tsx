@@ -1,52 +1,33 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Star,
-  Car,
-  FileText,
-  AlertCircle,
-  List,
-  Search,
-  AlertTriangle,
-} from 'lucide-react';
+import { Star, Car, FileText, AlertCircle, List, Search, AlertTriangle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import ShiftCheckInCard from '../shared/ShiftCheckInCard';
+import RoleEscalationQueue from '../shared/RoleEscalationQueue';
+import { PageHeader, StatBox, StatRow, Section, TileGrid, COLORS, STAT } from '../../components/dashboard/DashboardParts';
 import { vipMemberApi, trafficControlApi, incidentApi, broadcastApi } from '../../services/api';
 
 // Mirrors frontend/src/features/access_control/screens/DashboardScreen.tsx
-// ("VIP & Access") exactly: three stats, a shift check-in card, the "Core
-// Functions" action grid (every tile in rolePermissions.ts's allowedScreens
-// list for this role), entry guidelines, and the Contact Command button
-// (a direct text broadcast to admin+gideon, not the Escalate/emergencyPush
-// screen - that's a separate tile on the phone too).
+// ("VIP & Access / Security Perimeter"): three stats, the shift check-in card,
+// "Core Functions", the role's escalation queue, Entry Guidelines and the
+// CONTACT COMMAND button (a direct text broadcast to admin + gideon).
 const AccessControlDashboard: React.FC = () => {
-  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
   const [vipsPresent, setVipsPresent] = useState(0);
   const [totalVehicles, setTotalVehicles] = useState(0);
   const [totalIncidents, setTotalIncidents] = useState(0);
   const [contactSending, setContactSending] = useState(false);
 
   useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        const results = await Promise.allSettled([
-          vipMemberApi.getAllVipMembers(),
-          trafficControlApi.getAllVehicles(),
-          incidentApi.getIncidents(),
-        ]);
-        if (results[0].status === 'fulfilled' && results[0].value.success) {
-          setVipsPresent(results[0].value.data.filter(v => v.present).length);
-        }
-        if (results[1].status === 'fulfilled' && results[1].value.success) {
-          setTotalVehicles(results[1].value.data.length);
-        }
-        if (results[2].status === 'fulfilled' && results[2].value.success) {
-          setTotalIncidents(results[2].value.data.length);
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
+    (async () => {
+      const results = await Promise.allSettled([
+        vipMemberApi.getAllVipMembers(),
+        trafficControlApi.getAllVehicles(),
+        incidentApi.getIncidents(),
+      ]);
+      if (results[0].status === 'fulfilled' && results[0].value.success) setVipsPresent(results[0].value.data.filter((v) => v.present).length);
+      if (results[1].status === 'fulfilled' && results[1].value.success) setTotalVehicles(results[1].value.data.length);
+      if (results[2].status === 'fulfilled' && results[2].value.success) setTotalIncidents(results[2].value.data.length);
+    })();
   }, []);
 
   const handleContactCommand = async () => {
@@ -66,79 +47,45 @@ const AccessControlDashboard: React.FC = () => {
     }
   };
 
-  const tiles = [
-    { title: 'Manage VIPs', subtitle: 'Directory & Vehicles', icon: Star, color: 'text-amber-600', bg: 'bg-amber-50', page: 'vip-management' },
-    { title: 'Vehicle Log', subtitle: 'Entry/Exit', icon: Car, color: 'text-green-600', bg: 'bg-green-50', page: 'vehicle-access-management' },
-    { title: 'Report Incident', subtitle: 'Create New', icon: FileText, color: 'text-blue-600', bg: 'bg-blue-50', page: 'incident-tagging' },
-    { title: 'Escalate', subtitle: 'Alert QRF', icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-50', page: 'emergency-push' },
-    { title: 'Incident History', subtitle: 'View Logs', icon: List, color: 'text-violet-600', bg: 'bg-violet-50', page: 'incident-history' },
-    { title: 'My Team', subtitle: 'Lead duties', icon: Star, color: 'text-amber-600', bg: 'bg-amber-50', page: 'my-leadership' },
-    { title: 'Lost & Found', subtitle: 'Item Registry', icon: Search, color: 'text-slate-600', bg: 'bg-slate-50', page: 'lost-found' },
-  ];
+  const go = (page: string) => () => navigate(`/access-control?page=${page}`);
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">VIP &amp; Access</h1>
-          <p className="text-sm text-gray-600 mt-1">Security Perimeter</p>
-        </div>
-      </div>
+    <div className="p-6 space-y-6 max-w-3xl">
+      <PageHeader title="VIP & Access" subtitle="Security Perimeter" Icon={Star} />
+
+      <StatRow>
+        <StatBox value={vipsPresent} label="VIPs On Site" color={STAT.warning} />
+        <StatBox value={totalVehicles} label="Vehicles" color={STAT.success} />
+        <StatBox value={totalIncidents} label="Incidents" color={STAT.error} />
+      </StatRow>
 
       <ShiftCheckInCard />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
-          <div className="text-xs text-gray-500 mb-1">VIPs On Site</div>
-          <div className="text-2xl font-bold text-amber-600">{loading ? '-' : vipsPresent}</div>
-        </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
-          <div className="text-xs text-gray-500 mb-1">Vehicles</div>
-          <div className="text-2xl font-bold text-green-600">{loading ? '-' : totalVehicles}</div>
-        </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
-          <div className="text-xs text-gray-500 mb-1">Incidents</div>
-          <div className="text-2xl font-bold text-red-600">{loading ? '-' : totalIncidents}</div>
-        </div>
-      </div>
+      <Section title="Core Functions">
+        <TileGrid items={[
+          { Icon: Star, color: COLORS.warning, title: 'Manage VIPs', subtitle: 'Directory & Vehicles', onClick: go('vip-management') },
+          { Icon: Car, color: COLORS.success, title: 'Vehicle Log', subtitle: 'Entry/Exit', onClick: go('vehicle-access-management') },
+          { Icon: FileText, color: COLORS.info, title: 'Report Incident', subtitle: 'Create New', onClick: go('incident-tagging') },
+          { Icon: AlertCircle, color: COLORS.error, title: 'Escalate', subtitle: 'Alert QRF', onClick: go('emergency-push') },
+          { Icon: List, color: COLORS.violet, title: 'Incident History', subtitle: 'View Logs', onClick: go('incident-history') },
+          { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', onClick: go('my-leadership') },
+          { Icon: Search, color: COLORS.slate, title: 'Lost & Found', subtitle: 'Item Registry', onClick: go('lost-found') },
+        ]} />
+      </Section>
 
-      <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
-        <h3 className="text-sm font-semibold text-gray-900 mb-4">Core Functions</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {tiles.map(tile => (
-            <button
-              key={tile.page}
-              onClick={() => window.location.href = `/access-control?page=${tile.page}`}
-              className="flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:bg-gray-50 text-center"
-            >
-              <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${tile.bg}`}>
-                <tile.icon className={`w-5 h-5 ${tile.color}`} />
-              </div>
-              <div>
-                <div className="text-xs font-semibold text-gray-900">{tile.title}</div>
-                <div className="text-xs text-gray-500">{tile.subtitle}</div>
-              </div>
-            </button>
-          ))}
+      <RoleEscalationQueue role="access_control" />
+
+      <Section title="Entry Guidelines">
+        <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-2">
+          <p className="text-sm font-semibold text-gray-500">• Verify VIP identity using registry photo</p>
+          <p className="text-sm font-semibold text-gray-500">• Capture vehicle plate for all VIP arrivals</p>
+          <p className="text-sm font-semibold text-gray-500">• Escalate any unauthorized entry attempts</p>
         </div>
-      </div>
+      </Section>
 
-      <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
-        <h3 className="text-sm font-semibold text-gray-900 mb-3">Entry Guidelines</h3>
-        <ul className="space-y-2 text-sm text-gray-600">
-          <li>&bull; Verify VIP identity using registry photo</li>
-          <li>&bull; Capture vehicle plate for all VIP arrivals</li>
-          <li>&bull; Escalate any unauthorized entry attempts</li>
-        </ul>
-      </div>
-
-      <button
-        onClick={handleContactCommand}
-        disabled={contactSending}
-        className="w-full flex items-center justify-center gap-3 py-4 rounded-lg bg-red-600 text-white font-extrabold tracking-wide hover:bg-red-700 disabled:opacity-50"
-      >
-        <AlertTriangle className="w-5 h-5" />
-        {contactSending ? 'SENDING...' : 'CONTACT COMMAND'}
+      <button onClick={handleContactCommand} disabled={contactSending} aria-label="Contact command center"
+        className="w-full flex items-center justify-center gap-3 py-[18px] rounded-2xl bg-red-500 text-white font-black text-base tracking-wide hover:bg-red-600 disabled:opacity-50">
+        <AlertTriangle className="w-6 h-6" /> {contactSending ? 'SENDING...' : 'CONTACT COMMAND'}
       </button>
     </div>
   );
