@@ -1,10 +1,22 @@
-import React from 'react';
-import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, ArrowRight, Crosshair, Users, Siren, Zap, ClipboardCheck } from 'lucide-react';
+import React, { useState } from 'react';
+import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, ArrowRight, Crosshair, Users, Siren, Zap, ClipboardCheck, Info, KeyRound } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import Button from '../components/ui/Button';
+import ChangePasswordModal from '../components/modals/ChangePasswordModal';
 
 const RoleSelector: React.FC = () => {
-  const { user, selectRole, logout } = useAuth();
+  const { user, selectRole, logout, refreshRoles } = useAuth();
+  const [isPasswordModalOpen, setPasswordModalOpen] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkedNothing, setCheckedNothing] = useState(false);
+
+  const handleCheckAgain = async () => {
+    setChecking(true);
+    setCheckedNothing(false);
+    const result = await refreshRoles();
+    setChecking(false);
+    if (result === 'same' || result === 'error') setCheckedNothing(true);
+  };
 
   const roles = [
     {
@@ -201,6 +213,29 @@ const RoleSelector: React.FC = () => {
           </p>
         </div>
 
+        {/* Not on an active operation - mirrors the phone app's
+            RoleSelectorScreen empty state instead of refusing login outright */}
+        {availableRoles.length === 0 && (
+          <div className="max-w-md mx-auto bg-white rounded-xl border border-gray-200 p-8 text-center space-y-4 mb-12">
+            <Info className="w-8 h-8 text-gray-400 mx-auto" />
+            <h3 className="text-lg font-bold text-gray-900">You&apos;re not on an active operation right now.</h3>
+            <p className="text-sm text-gray-600">
+              Your access returns when an admin puts you on an operation that is running.
+              You can check again, or change your password below.
+            </p>
+            <Button
+              onClick={handleCheckAgain}
+              disabled={checking}
+              className="bg-gray-900 hover:bg-gray-800 text-white"
+            >
+              {checking ? 'Checking...' : 'Check again'}
+            </Button>
+            {checkedNothing && (
+              <p className="text-sm text-gray-500">Still not on an active operation.</p>
+            )}
+          </div>
+        )}
+
         {/* Role Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {availableRoles.map((role) => (
@@ -262,10 +297,18 @@ const RoleSelector: React.FC = () => {
         </div>
 
         {/* Footer - adjusted text colors */}
-        <div className="text-center mt-12">
-          <p className="text-gray-600 text-sm">
-            Your access level: {user?.roles.join(', ').toUpperCase()}
-          </p>
+        <div className="text-center mt-12 space-y-3">
+          {availableRoles.length > 0 && (
+            <p className="text-gray-600 text-sm">
+              Your access level: {user?.roles.join(', ').toUpperCase()}
+            </p>
+          )}
+          <button
+            onClick={() => setPasswordModalOpen(true)}
+            className="flex items-center justify-center gap-1.5 text-gray-600 hover:text-gray-800 text-sm mx-auto"
+          >
+            <KeyRound className="w-3.5 h-3.5" /> Change password
+          </button>
           <button
             onClick={() => logout()}
             className="text-gray-500 hover:text-gray-700 text-sm mt-2 underline"
@@ -274,6 +317,7 @@ const RoleSelector: React.FC = () => {
           </button>
         </div>
       </div>
+      <ChangePasswordModal isOpen={isPasswordModalOpen} onClose={() => setPasswordModalOpen(false)} />
     </div>
   );
 };

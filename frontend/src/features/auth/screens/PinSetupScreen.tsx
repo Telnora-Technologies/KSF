@@ -79,7 +79,11 @@ export default function PinSetupScreen() {
           Alert.alert('Success', 'PIN has been set successfully', [
             {
               text: 'OK',
-              onPress: () => router.replace('/(app)/dashboard'),
+              // Same destination LoginScreen uses once a PIN already exists -
+              // never jump straight to the dashboard, which needs a role
+              // already picked and has no way to send a role-less person
+              // back to pick one (it just sits on a bare loading spinner).
+              onPress: () => router.replace('/(auth)/roleSelector'),
             },
           ])
         } catch {
@@ -104,7 +108,9 @@ export default function PinSetupScreen() {
           text: 'Skip',
           onPress: async () => {
             if (user?.id) await setPinEnabled(user.id, false)
-            router.replace('/(app)/dashboard')
+            // Same destination LoginScreen uses once a PIN already exists -
+            // never jump straight to the dashboard (see the note above).
+            router.replace('/(auth)/roleSelector')
           },
         },
       ]

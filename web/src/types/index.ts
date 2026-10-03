@@ -26,6 +26,7 @@ export interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   needsRoleSelection: boolean;
+  refreshRoles: () => Promise<'same' | 'changed' | 'error'>;
 }
 
 export type UserRole = 'admin' | 'surveillance' | 'access_control' | 'transport_lead' | 'transport_dispatcher' | 'transport_coordinator' | 'gideon' | 'crowd_control' | 'traffic_unit' | 'quick_response' | 'monitoring_evaluation' | 'transport_conductor';

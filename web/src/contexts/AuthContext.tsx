@@ -1,9 +1,31 @@
 import React, { createContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, AuthContextType } from '../types';
-import { authApi, apiClient } from '../services/api';
+import { authApi, apiClient, userApi } from '../services/api';
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+// The only roles this dashboard knows how to show. Mirrors the phone app's
+// RoleSelectorScreen: a person with none of these (not currently rostered on
+// a running operation) still logs in - they land on a "not on an active
+// operation" state instead of being refused at the login step.
+const ALLOWED_ROLES: User['roles'] = [
+  'admin', 'surveillance', 'access_control', 'transport_lead', 'transport_dispatcher',
+  'transport_coordinator', 'gideon', 'crowd_control', 'traffic_unit', 'quick_response',
+  'monitoring_evaluation', 'transport_conductor',
+];
+
+function extractAllowedRoles(apiUser: any): User['roles'] {
+  let userRoles: string[] = [];
+  if (Array.isArray(apiUser.roles)) {
+    userRoles = apiUser.roles
+      .map((r: any) => r.role && r.role.name ? r.role.name.toLowerCase() : null)
+      .filter(Boolean);
+  } else if (apiUser.role && apiUser.role.name) {
+    userRoles = [apiUser.role.name.toLowerCase()];
+  }
+  return ALLOWED_ROLES.filter((r) => userRoles.includes(r));
+}
 
 interface AuthProviderProps {
   children: React.ReactNode;
@@ -59,35 +81,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const { token, user: apiUser } = response.data;
 
 
-        let userRoles: string[] = [];
-        if (Array.isArray(apiUser.roles)) {
-          userRoles = apiUser.roles
-            .map((r: any) => r.role && r.role.name ? r.role.name.toLowerCase() : null)
-            .filter(Boolean);
-        } else if (apiUser.role && apiUser.role.name) {
-          userRoles = [apiUser.role.name.toLowerCase()];
-        }
-
-        // Only allow these roles
-        const allowedRoles: User['roles'] = [];
-        if (userRoles.includes('admin')) allowedRoles.push('admin');
-        if (userRoles.includes('surveillance')) allowedRoles.push('surveillance');
-        if (userRoles.includes('access_control')) allowedRoles.push('access_control');
-        if (userRoles.includes('transport_lead')) allowedRoles.push('transport_lead');
-        if (userRoles.includes('transport_dispatcher')) allowedRoles.push('transport_dispatcher');
-        if (userRoles.includes('transport_coordinator')) allowedRoles.push('transport_coordinator');
-        if (userRoles.includes('gideon')) allowedRoles.push('gideon');
-        if (userRoles.includes('crowd_control')) allowedRoles.push('crowd_control');
-        if (userRoles.includes('traffic_unit')) allowedRoles.push('traffic_unit');
-        if (userRoles.includes('quick_response')) allowedRoles.push('quick_response');
-        if (userRoles.includes('monitoring_evaluation')) allowedRoles.push('monitoring_evaluation');
-        if (userRoles.includes('transport_conductor')) allowedRoles.push('transport_conductor');
-
-        if (allowedRoles.length === 0) {
-          throw new Error(
-            `Access denied. Your role(s) "${userRoles.join(', ') || 'none'}" are not authorized for this system. Required roles: admin, surveillance, access_control, transport_lead, transport_dispatcher, transport_coordinator, gideon, crowd_control, traffic_unit, quick_response, monitoring_evaluation, transport_conductor.`
-          );
-        }
+        const allowedRoles = extractAllowedRoles(apiUser);
 
         // Convert API user to our User type
         const units = Array.isArray(apiUser.units)
@@ -111,13 +105,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         storeAuthData(token, userData, rememberMe);
         setUser(userData);
 
-        if (allowedRoles.length > 1) {
-          setNeedsRoleSelection(true);
-        } else {
+        if (allowedRoles.length === 1) {
           const selectedUser = { ...userData, selectedRole: allowedRoles[0] };
           setUser(selectedUser);
           storeAuthData(token, selectedUser, rememberMe);
           redirectToRole(allowedRoles[0]);
+        } else {
+          // Zero roles (not yet rostered on a running operation) or multiple
+          // roles both land on the role selector - mirrors the phone app's
+          // RoleSelectorScreen, which shows a "not on an active operation"
+          // state instead of refusing the login outright.
+          setNeedsRoleSelection(true);
         }
       } else {
         throw new Error('Login failed - invalid response from server');
@@ -188,6 +186,41 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }, [navigate]);
 
+  // Re-reads this person's roles from the server. Mirrors the phone app's
+  // RoleRefreshContext "check again" - roles come and go with operations, so
+  // someone with none right now may have just been rostered onto one.
+  const refreshRoles = useCallback(async (): Promise<'same' | 'changed' | 'error'> => {
+    if (!user) return 'error';
+    try {
+      const res = await userApi.getUserProfile();
+      if (!res.success || !res.data) return 'error';
+      const allowedRoles = extractAllowedRoles(res.data);
+
+      const current = user.roles || [];
+      const same = allowedRoles.length === current.length && allowedRoles.every((r) => current.includes(r));
+      if (same) return 'same';
+
+      const token = getStoredToken();
+      const rememberMe = !!localStorage.getItem('ksf_auth_token');
+
+      if (allowedRoles.length === 1) {
+        const selectedUser = { ...user, roles: allowedRoles, selectedRole: allowedRoles[0] };
+        setUser(selectedUser);
+        setNeedsRoleSelection(false);
+        if (token) storeAuthData(token, selectedUser, rememberMe);
+        redirectToRole(allowedRoles[0]);
+      } else {
+        const updatedUser = { ...user, roles: allowedRoles, selectedRole: undefined };
+        setUser(updatedUser);
+        setNeedsRoleSelection(true);
+        if (token) storeAuthData(token, updatedUser, rememberMe);
+      }
+      return 'changed';
+    } catch {
+      return 'error';
+    }
+  }, [user, getStoredToken, storeAuthData, redirectToRole]);
+
   const setActiveUnit = useCallback((unitId: number) => {
     if (!user) return;
     const updatedUser = { ...user, activeUnitId: unitId };
@@ -216,8 +249,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       apiClient.setToken(token);
       setUser(userData);
       
-      // Check if user has selected role or needs to select one
-      if (userData.roles.length > 1 && !userData.selectedRole) {
+      // Check if user has selected role or needs to select one (zero roles -
+      // not on an active operation right now - lands here too, same as > 1)
+      if (userData.roles.length !== 1 && !userData.selectedRole) {
         setNeedsRoleSelection(true);
       } else if (userData.selectedRole) {
         setNeedsRoleSelection(false);
@@ -236,6 +270,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     isLoading,
     isAuthenticated: !!user,
     needsRoleSelection,
+    refreshRoles,
   };
 
   return (
