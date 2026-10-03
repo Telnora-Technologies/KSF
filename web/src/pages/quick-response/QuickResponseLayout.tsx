@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import QuickResponseSidebar from '../../components/layout/QuickResponseSidebar';
@@ -63,7 +63,7 @@ const QuickResponseLayout: React.FC = () => {
           <AssignedIncidents onOpenIncident={openIncident} />
         );
       case 'map':
-        return <IncidentsMap onOpenIncident={openIncident} />;
+        return <IncidentsMap onOpenIncident={openIncident} onUrgentBackup={() => setCurrentPage('emergency-push')} />;
       case 'vehicle-entry':
         return <VehicleEntry />;
       case 'report':
