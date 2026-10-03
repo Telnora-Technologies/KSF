@@ -9,6 +9,7 @@ import (
 	lfModel "github.com/ksf-service/pkg/lost_and_found/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/misc"
+	"gorm.io/gorm"
 )
 
 // CreateLostFound stores a lost/found item, uploading its photo synchronously
@@ -74,7 +75,7 @@ func GetLostFoundList(filters map[string]string) ([]lfModel.LostFound, int64, er
 	var total int64
 	q.Count(&total)
 	var items []lfModel.LostFound
-	if err := q.Order("created_at DESC").Limit(limit).Offset(page * limit).Find(&items).Error; err != nil {
+	if err := q.Preload("Creator", taggerFields).Order("created_at DESC").Limit(limit).Offset(page * limit).Find(&items).Error; err != nil {
 		return nil, 0, err
 	}
 	return items, total, nil
@@ -84,10 +85,19 @@ func GetLostFoundList(filters map[string]string) ([]lfModel.LostFound, int64, er
 func GetLostFoundByID(id uint) (lfModel.LostFound, error) {
 	db := database.GetDB()
 	var item lfModel.LostFound
-	if err := db.First(&item, id).Error; err != nil {
+	if err := db.Preload("Creator", taggerFields).First(&item, id).Error; err != nil {
 		return lfModel.LostFound{}, err
 	}
 	return item, nil
+}
+
+// taggerFields limits the "Tagged by" person attached to an item to the three
+// fields the screens show (name and username) - the creator used to never be
+// attached at all, so every item read "Tagged by: Unknown", and attaching the
+// whole account would hand every viewer of the registry the tagger's contact
+// details and more.
+func taggerFields(db *gorm.DB) *gorm.DB {
+	return db.Select("id", "firstname", "lastname", "user_name")
 }
 
 // ClaimLostFound sets claimer details on a record if not yet claimed

@@ -18,6 +18,26 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
 
+// The server never sends a status or an item name for a lost/found item. It
+// sends `type`, `description`, `address`, `creator` and, once someone has
+// collected the item, `claimer_name`. Everything below is derived from those:
+// an item is "Returned" once it has a claimer, otherwise "Awaiting" (shown as
+// "High Value" when its description says so).
+const isReturned = (item: any): boolean => !!(item?.claimer_name && String(item.claimer_name).trim());
+const isHighValue = (item: any): boolean => /high value|valuable/i.test(item?.description || '');
+const displayStatus = (item: any): 'Returned' | 'High Value' | 'Awaiting' =>
+  isReturned(item) ? 'Returned' : isHighValue(item) ? 'High Value' : 'Awaiting';
+const iconForType = (type?: string): any => {
+  const t = (type || '').toLowerCase();
+  if (t.includes('phone')) return 'phone-portrait-outline';
+  if (t.includes('wallet')) return 'wallet-outline';
+  if (t.includes('key')) return 'key-outline';
+  if (t.includes('laptop') || t.includes('macbook')) return 'laptop-outline';
+  return 'cube-outline';
+};
+const personLabel = (p?: { firstname?: string; lastname?: string; user_name?: string } | null): string =>
+  (p ? [p.firstname, p.lastname].filter(Boolean).join(' ') || p.user_name : '') || 'Unknown';
+
 const FilterTab = ({
   title,
   isActive,
@@ -66,18 +86,19 @@ const ItemCard = ({
     Returned: { color: '#16A34A', bg: '#D1FAE5', label: 'Returned' }
   };
 
-  const config = statusConfig[item.status] || statusConfig.Awaiting;
+  const returned = isReturned(item);
+  const config = statusConfig[displayStatus(item)];
 
   return (
     <View style={styles.itemCard}>
       <View style={styles.itemHeader}>
         <View style={styles.itemLeft}>
           <View style={styles.itemIconContainer}>
-            <Ionicons name={item.iconName || 'help-circle-outline'} size={24} color={theme.colors.textSecondary} />
+            <Ionicons name={iconForType(item.type)} size={24} color={theme.colors.textSecondary} />
           </View>
           <View style={styles.itemInfo}>
             <View style={styles.itemTitleRow}>
-              <Text style={styles.itemName}>{item.item_name || item.name}</Text>
+              <Text style={styles.itemName}>{item.type}</Text>
               <View style={[styles.statusBadge, { backgroundColor: config.bg }]}>
                 <Text style={[styles.statusText, { color: config.color }]}>
                   {config.label}
@@ -92,11 +113,11 @@ const ItemCard = ({
       <View style={styles.itemDetails}>
         <View style={styles.detailRow}>
           <Ionicons name="location" size={16} color={theme.colors.textSecondary} />
-          <Text style={styles.detailText}>Found: {item.address?.name || item.location_found || 'Unknown location'}</Text>
+          <Text style={styles.detailText}>Found: {item.address?.name || 'Unknown location'}</Text>
         </View>
         <View style={styles.detailRow}>
           <Ionicons name="person" size={16} color={theme.colors.textSecondary} />
-          <Text style={styles.detailText}>Tagged by: {item.creator?.name || item.found_by || 'Unknown'}</Text>
+          <Text style={styles.detailText}>Tagged by: {personLabel(item.creator)}</Text>
         </View>
         <View style={styles.detailRow}>
           <Ionicons name="time" size={16} color={theme.colors.textSecondary} />
@@ -112,16 +133,16 @@ const ItemCard = ({
         <TouchableOpacity
           style={styles.viewDetailsButton}
           onPress={onViewDetails}
-          accessibilityLabel={`View details for ${item.item_name || item.name || 'item'}`}
+          accessibilityLabel={`View details for ${item.type || 'item'}`}
           accessibilityRole="button"
         >
           <Text style={styles.viewDetailsButtonText}>View Details</Text>
         </TouchableOpacity>
-        {item.status !== 'Escalated' && item.status !== 'Returned' && (
+        {!returned && (
           <TouchableOpacity
             style={styles.markReturnedButton}
             onPress={onMarkReturned}
-            accessibilityLabel={`Mark ${item.item_name || item.name || 'item'} returned`}
+            accessibilityLabel={`Mark ${item.type || 'item'} returned`}
             accessibilityRole="button"
           >
             <Text style={styles.markReturnedButtonText}>Mark Returned</Text>
@@ -159,25 +180,14 @@ const LostFoundScreen = () => {
 
     let items = [...lostItems];
 
-    if (activeFilter !== 'All Items') {
-      const filterMap: Record<string, string[]> = {
-        Awaiting: ['pending', 'awaiting'],
-        'High Value': ['high value', 'valuable'],
-        Returned: ['returned', 'claimed']
-      };
-      const filterTerms = filterMap[activeFilter] || [];
-      items = items.filter(item =>
-        filterTerms.some(term =>
-          (item.status?.toLowerCase() || '').includes(term) ||
-          (item.description?.toLowerCase() || '').includes(term)
-        )
-      );
-    }
+    if (activeFilter === 'Awaiting') items = items.filter(item => !isReturned(item));
+    else if (activeFilter === 'High Value') items = items.filter(item => isHighValue(item));
+    else if (activeFilter === 'Returned') items = items.filter(item => isReturned(item));
 
     if (searchText) {
       const search = searchText.toLowerCase();
       items = items.filter(item =>
-        (item.item_name?.toLowerCase() || '').includes(search) ||
+        (item.type?.toLowerCase() || '').includes(search) ||
         (item.description?.toLowerCase() || '').includes(search) ||
         (item.address?.name?.toLowerCase() || '').includes(search)
       );
@@ -277,12 +287,12 @@ const LostFoundScreen = () => {
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{lostItems?.filter((i: any) => i.status === 'pending').length || 0}</Text>
+            <Text style={styles.statNumber}>{lostItems?.filter((i: any) => !isReturned(i)).length || 0}</Text>
             <Text style={styles.statLabel}>Pending</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{lostItems?.filter((i: any) => i.status === 'returned').length || 0}</Text>
+            <Text style={styles.statNumber}>{lostItems?.filter((i: any) => isReturned(i)).length || 0}</Text>
             <Text style={styles.statLabel}>Returned</Text>
           </View>
         </View>
