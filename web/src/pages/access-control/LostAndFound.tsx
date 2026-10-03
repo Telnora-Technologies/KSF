@@ -1,15 +1,13 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  Search, 
-  Filter, 
-  Plus, 
-  Eye, 
-  Package, 
-  CheckCircle, 
-  Clock, 
+﻿import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Search,
+  Plus,
+  Package,
+  Clock,
   AlertTriangle,
-  ChevronDown,
-  Hand,
+  MapPin,
+  User,
+  Tag,
   Loader2,
   X,
   Save,
@@ -177,23 +175,36 @@ const ViewItemModal = ({ item, onClose }: { item: ApiLostAndFoundItem; onClose: 
 };
 
 
+const PAGE_SIZE = 20;
+const FILTERS = ['All Items', 'Awaiting', 'High Value', 'Returned'] as const;
+type LostFilter = (typeof FILTERS)[number];
+
+// The server never sends a status for a lost/found item; an item is "Returned"
+// once someone has claimed it (claimer_name is filled), otherwise it is
+// "Awaiting". (The phone app reads a `status` field that does not exist, so it
+// shows every item as Awaiting - web reads the real data instead.)
+const isReturned = (item: ApiLostAndFoundItem) => !!(item.claimer_name && item.claimer_name.trim());
+const isHighValue = (item: ApiLostAndFoundItem) => /high value|valuable/i.test(item.description || '');
+
+const personName = (p?: { firstname?: string; lastname?: string; user_name?: string } | null) => {
+  if (!p) return '';
+  return [p.firstname, p.lastname].filter(Boolean).join(' ') || p.user_name || '';
+};
+
+// Mirrors frontend/src/features/shared/screens/LostFoundScreen.tsx (phone):
+// "Item registry & management", a Total/Pending/Returned bar, the four filter
+// chips, "Search lost items...", one card per item with View Details / Mark
+// Returned, a "Mark as Returned" claimant form, and "Load More (N more)".
 const LostAndFound: React.FC = () => {
   const [loading, setLoading] = useState(true);
+  const [fetchingMore, setFetchingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
-  // --- STATE FOR FILTERING ---
-  const [items, setItems] = useState<ApiLostAndFoundItem[]>([]); // Master list
-  const [filteredItems, setFilteredItems] = useState<ApiLostAndFoundItem[]>([]); // Displayed list
+  const [items, setItems] = useState<ApiLostAndFoundItem[]>([]);
+  const [totalItems, setTotalItems] = useState(0);
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  // -------------------------
+  const [activeFilter, setActiveFilter] = useState<LostFilter>('All Items');
 
-  const [stats, setStats] = useState([
-    { title: 'Total Items Found', value: '0', change: '', icon: Package },
-    { title: 'Items Claimed', value: 'N/A', change: 'API N/A', icon: CheckCircle },
-    { title: 'Pending Claims', value: 'N/A', change: 'API N/A', icon: Clock }
-  ]);
-  
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
@@ -202,86 +213,65 @@ const LostAndFound: React.FC = () => {
   const [claimForm, setClaimForm] = useState({ name: '', phone: '' });
   const [isClaiming, setIsClaiming] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  // --- Dynamic category list ---
-  const categories = useMemo(() => {
-    const allCategories = items.map(item => item.type);
-    return ['All', ...new Set(allCategories)];
-  }, [items]);
-
-  // Fetch all items on mount
-  const fetchData = async () => {
-    setLoading(true);
+  const fetchData = async (currentLimit: number) => {
     setError(null);
     try {
-      const res = await lostAndFoundApi.getLostAndFoundItems();
+      const res = await lostAndFoundApi.getLostAndFoundItems({ limit: currentLimit });
       if (res.success && Array.isArray(res.data)) {
         setItems(res.data);
-        setFilteredItems(res.data); // Initialize filtered list
+        setTotalItems(res.metadata?.total ?? res.data.length);
       } else {
         throw new Error((res as any).message || 'Failed to fetch items');
       }
-    } catch (err: any) {
-      setError(err.message);
+    } catch {
+      setError('Failed to load items. Please try again.');
     } finally {
       setLoading(false);
+      setFetchingMore(false);
     }
   };
 
   useEffect(() => {
-    fetchData();
-  }, []);
-  
-  // Update stats when items change
-  useEffect(() => {
-    setStats(prev => [
-      { ...prev[0], value: items.length.toLocaleString() },
-      prev[1],
-      prev[2]
-    ]);
-  }, [items]);
-  
-  // --- EFFECT FOR FILTERING ---
-  useEffect(() => {
-    let tempItems = items;
-    const lowerSearchTerm = searchTerm.toLowerCase();
+    fetchData(limit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [limit]);
 
-    // Filter by search term
-    if (lowerSearchTerm) {
-      tempItems = tempItems.filter(item => 
-        item.type.toLowerCase().includes(lowerSearchTerm) ||
-        item.description.toLowerCase().includes(lowerSearchTerm) ||
-        item.address.name.toLowerCase().includes(lowerSearchTerm)
+  const filteredItems = useMemo(() => {
+    let list = [...items];
+    if (activeFilter === 'Awaiting') list = list.filter((i) => !isReturned(i));
+    else if (activeFilter === 'High Value') list = list.filter(isHighValue);
+    else if (activeFilter === 'Returned') list = list.filter(isReturned);
+    const q = searchTerm.trim().toLowerCase();
+    if (q) {
+      list = list.filter((i) =>
+        (i.type || '').toLowerCase().includes(q) ||
+        (i.description || '').toLowerCase().includes(q) ||
+        (i.address?.name || '').toLowerCase().includes(q)
       );
     }
+    return list;
+  }, [items, activeFilter, searchTerm]);
 
-    // Filter by category
-    if (selectedCategory !== 'All') {
-      tempItems = tempItems.filter(item => item.type === selectedCategory);
-    }
+  const returnedCount = items.filter(isReturned).length;
+  const pendingCount = items.length - returnedCount;
+  const hasMoreItems = items.length < totalItems;
 
-    setFilteredItems(tempItems);
-  }, [searchTerm, selectedCategory, items]);
-  // -------------------------
-  
-  // --- API Handlers ---
-  // The backend requires the claimer's name and phone on every claim (it logs
-  // who an OUTSIDER'S item was picked up by, not an action on the signed-in
-  // user's own behalf - see pkg/lost_and_found/model ClaimRequest.Validate())
-  // so this opens a small form instead of acting on a bare confirm().
   const openClaimModal = (itemId: number) => {
     setClaimingItemId(itemId);
     setClaimForm({ name: '', phone: '' });
     setClaimError(null);
   };
 
+  const closeClaimModal = () => {
+    setClaimingItemId(null);
+    setClaimForm({ name: '', phone: '' });
+  };
+
   const handleClaimSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (claimingItemId === null) return;
-    if (!claimForm.name.trim() || !claimForm.phone.trim()) {
-      setClaimError('Name and phone are required.');
-      return;
-    }
+    if (claimingItemId === null || !claimForm.name.trim() || !claimForm.phone.trim()) return;
     setIsClaiming(true);
     setClaimError(null);
     try {
@@ -289,14 +279,12 @@ const LostAndFound: React.FC = () => {
         name: claimForm.name.trim(),
         phone: claimForm.phone.trim(),
       });
-      if (res.success) {
-        setClaimingItemId(null);
-        fetchData();
-      } else {
-        throw new Error((res as any).message || 'Failed to claim item');
-      }
-    } catch (err: any) {
-      setClaimError(err.message);
+      if (!res.success) throw new Error('claim failed');
+      closeClaimModal();
+      setNotice('Item marked as returned successfully');
+      fetchData(limit);
+    } catch {
+      setClaimError('Failed to update item status');
     } finally {
       setIsClaiming(false);
     }
@@ -319,9 +307,9 @@ const LostAndFound: React.FC = () => {
       setIsDetailLoading(false);
     }
   };
-  
+
   const getItemIcon = (type: string) => {
-    const itemType = type.toLowerCase();
+    const itemType = (type || '').toLowerCase();
     if (itemType.includes('phone') || itemType.includes('iphone')) return <Smartphone className="w-6 h-6" />;
     if (itemType.includes('wallet')) return <Wallet className="w-6 h-6" />;
     if (itemType.includes('key')) return <Key className="w-6 h-6" />;
@@ -329,151 +317,213 @@ const LostAndFound: React.FC = () => {
     return <Package className="w-6 h-6" />;
   };
 
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 py-24 text-gray-600">
+        <Loader2 className="w-8 h-8 animate-spin" />
+        <p className="text-sm">Loading lost &amp; found items...</p>
+      </div>
+    );
+  }
+
+  if (error && items.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 py-24 text-gray-700">
+        <AlertTriangle className="w-12 h-12 text-red-500" />
+        <p className="font-semibold">{error}</p>
+        <Button className="bg-gray-900 hover:bg-gray-800 text-white" onClick={() => { setLoading(true); fetchData(limit); }}>Retry</Button>
+      </div>
+    );
+  }
+
   return (
-    <div className="p-6 space-y-6 bg-white min-h-screen">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="p-6 space-y-6 bg-white min-h-screen max-w-3xl">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Lost & Found</h1>
-          <p className="text-sm text-gray-600 mt-1">Manage, report, and claim found items</p>
+          <h1 className="text-2xl font-bold text-gray-900">Lost &amp; Found</h1>
+          <p className="text-sm text-gray-600 mt-1">Item registry &amp; management</p>
         </div>
-        <div className="flex items-center space-x-3">
-          <Button className="bg-gray-900 hover:bg-gray-800 text-white" onClick={() => setIsModalOpen(true)}>
-            <Plus className="w-4 h-4 mr-2" />
-            Report Found Item
-          </Button>
+        <Button
+          className="bg-gray-900 hover:bg-gray-800 text-white"
+          onClick={() => setIsModalOpen(true)}
+          aria-label="Add lost or found item"
+        >
+          <Plus className="w-4 h-4 mr-2" />
+          Add lost or found item
+        </Button>
+      </div>
+
+      {notice && (
+        <div className="flex items-start justify-between gap-3 p-3 text-green-800 bg-green-100 border border-green-300 rounded-md text-sm">
+          <span>{notice}</span>
+          <button onClick={() => setNotice(null)} aria-label="Dismiss"><X className="w-4 h-4" /></button>
+        </div>
+      )}
+      {error && <div className="p-3 text-red-700 bg-red-100 border border-red-300 rounded-md text-sm">{error}</div>}
+
+      <div className="grid grid-cols-3 rounded-2xl bg-blue-500 text-white py-5 text-center">
+        <div>
+          <div className="text-3xl font-extrabold">{items.length}</div>
+          <div className="text-sm">Total Items</div>
+        </div>
+        <div className="border-x border-white/40">
+          <div className="text-3xl font-extrabold">{pendingCount}</div>
+          <div className="text-sm">Pending</div>
+        </div>
+        <div>
+          <div className="text-3xl font-extrabold">{returnedCount}</div>
+          <div className="text-sm">Returned</div>
         </div>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {stats.map((stat, index) => (
-          <div key={index} className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <stat.icon className="w-6 h-6 text-gray-600" />
-              <div className="text-sm text-gray-600">{stat.change}</div>
-            </div>
-            <div className="text-2xl font-bold text-gray-900 mb-2">{stat.value}</div>
-            <div className="text-sm text-gray-600">{stat.title}</div>
-          </div>
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {FILTERS.map((f) => (
+          <button
+            key={f}
+            onClick={() => setActiveFilter(f)}
+            aria-label={f}
+            className={`flex-shrink-0 px-5 py-2 rounded-full text-sm font-bold ${activeFilter === f ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+          >
+            {f}
+          </button>
         ))}
       </div>
 
-      {/* Search and Filter */}
-      <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-        <div className="flex items-center space-x-4 mb-4">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" />
-            <input
-              type="text"
-              placeholder="Search by item type, description, or location..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          <select
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            {categories.map(category => (
-              <option key={category} value={category}>{category}</option>
-            ))}
-          </select>
-        </div>
+      <div className="relative">
+        <Search className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" />
+        <input
+          type="text"
+          placeholder="Search lost items..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full pl-11 pr-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
       </div>
 
-      {/* All Found Items List */}
-      <div className="lg:col-span-2 bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-lg font-semibold text-gray-900">
-            All Found Items ({filteredItems.length})
-          </h3>
+      {filteredItems.length === 0 ? (
+        <div className="flex flex-col items-center text-center gap-2 py-14 text-gray-500">
+          <Package className="w-16 h-16" />
+          <p className="text-lg font-bold text-gray-900">No items found</p>
+          <p className="text-sm">{searchTerm ? 'Try a different search term' : 'No items match the selected filter'}</p>
         </div>
-        
-        {loading && <div className="flex justify-center p-8"><Loader2 className="w-8 h-8 animate-spin text-gray-500" /></div>}
-        {error && <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>}
-        
-        {!loading && !error && items.length === 0 && (
-          <p className="text-center text-gray-500 py-8">No found items have been reported yet.</p>
-        )}
-        
-        {!loading && !error && items.length > 0 && filteredItems.length === 0 && (
-          <p className="text-center text-gray-500 py-8">No items match your search criteria.</p>
-        )}
-        
-        {!loading && !error && filteredItems.length > 0 && (
-          <div className="space-y-4">
-            {filteredItems.map((item) => (
-              <div key={item.id} className="flex items-start space-x-4 p-4 bg-gray-50 rounded-lg">
-                <div className="text-gray-600">{getItemIcon(item.type)}</div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-2">
-                    <h4 className="text-sm font-medium text-gray-900">{item.type}</h4>
-                    <div className="flex items-center space-x-2">
-                      <Button size="sm" className="bg-green-600 hover:bg-green-700 text-xs" onClick={() => openClaimModal(item.id)}>
-                        <Hand className="w-3 h-3 mr-1" />
-                        Claim
-                      </Button>
-                      <Button size="sm" variant="ghost" className="w-6 h-6 p-0 text-gray-600 hover:text-gray-900" onClick={() => handleViewDetails(item.id)}>
-                        <Eye className="w-4 h-4" />
-                      </Button>
+      ) : (
+        <div className="space-y-4">
+          {filteredItems.map((item) => {
+            const returned = isReturned(item);
+            const highValue = !returned && isHighValue(item);
+            const badge = returned
+              ? { label: 'Returned', cls: 'bg-emerald-100 text-green-700' }
+              : highValue
+                ? { label: 'High Value', cls: 'bg-violet-100 text-violet-700' }
+                : { label: 'Awaiting', cls: 'bg-yellow-100 text-yellow-800' };
+            return (
+              <div key={item.id} className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
+                <div className="flex items-start gap-3">
+                  <div className="text-gray-500 mt-0.5">{getItemIcon(item.type)}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-base font-bold text-gray-900 truncate">{item.type}</h4>
+                      <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${badge.cls}`}>{badge.label}</span>
                     </div>
-                  </div>
-                  <p className="text-sm text-gray-600 mb-2 truncate" title={item.description}>{item.description}</p>
-                  <div className="text-xs text-gray-600">
-                    Found at: {item.address.name} • {formatDate(item.created_at)}
+                    <p className="text-sm text-gray-600 mt-1">{item.description || item.type}</p>
                   </div>
                 </div>
+                <div className="mt-3 space-y-1.5 text-sm text-gray-600">
+                  <div className="flex items-center gap-2"><MapPin className="w-4 h-4" /> Found: {item.address?.name || 'Unknown location'}</div>
+                  <div className="flex items-center gap-2"><User className="w-4 h-4" /> Tagged by: {personName(item.creator) || 'Unknown'}</div>
+                  <div className="flex items-center gap-2"><Clock className="w-4 h-4" /> {item.created_at ? new Date(item.created_at).toLocaleString() : 'Unknown time'}</div>
+                  <div className="flex items-center gap-2"><Tag className="w-4 h-4" /> Item ID: {item.id}</div>
+                </div>
+                <div className="flex gap-2 mt-4">
+                  <Button
+                    variant="outline"
+                    className="flex-1 text-indigo-700 border-indigo-300 hover:bg-indigo-50"
+                    onClick={() => handleViewDetails(item.id)}
+                    aria-label={`View details for ${item.type || 'item'}`}
+                  >
+                    View Details
+                  </Button>
+                  {!returned && (
+                    <Button
+                      className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                      onClick={() => openClaimModal(item.id)}
+                      aria-label={`Mark ${item.type || 'item'} returned`}
+                    >
+                      Mark Returned
+                    </Button>
+                  )}
+                </div>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
-      {/* Modals */}
+      {hasMoreItems && (
+        <Button
+          variant="outline"
+          className="w-full text-indigo-700 border-indigo-300 hover:bg-indigo-50"
+          disabled={fetchingMore}
+          onClick={() => { setFetchingMore(true); setLimit((prev) => prev + PAGE_SIZE); }}
+          aria-label="Load more items"
+        >
+          {fetchingMore ? <Loader2 className="w-4 h-4 animate-spin" /> : `Load More (${totalItems - items.length} more)`}
+        </Button>
+      )}
+
       {isModalOpen && (
-        <ReportItemModal 
-          onClose={() => setIsModalOpen(false)} 
-          onSave={() => fetchData()}
+        <ReportItemModal
+          onClose={() => setIsModalOpen(false)}
+          onSave={() => fetchData(limit)}
         />
       )}
-      
+
       {isDetailModalOpen && selectedItem && (
-        <ViewItemModal 
-          item={selectedItem} 
+        <ViewItemModal
+          item={selectedItem}
           onClose={() => {
             setIsDetailModalOpen(false);
             setSelectedItem(null);
           }}
         />
       )}
-      
+
       {isDetailModalOpen && isDetailLoading && (
-         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-           <Loader2 className="w-8 h-8 animate-spin text-white" />
-         </div>
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <Loader2 className="w-8 h-8 animate-spin text-white" />
+        </div>
       )}
 
       {claimingItemId !== null && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">Claim Item</h3>
-              <Button variant="ghost" size="sm" onClick={() => setClaimingItemId(null)}><X className="w-4 h-4" /></Button>
-            </div>
-            {claimError && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md">{claimError}</div>}
-            <form onSubmit={handleClaimSubmit} className="space-y-4">
-              <Input
-              className="bg-white border-gray-300 text-gray-900" label="Claimer's Name" value={claimForm.name} onChange={(e) => setClaimForm({ ...claimForm, name: e.target.value })} required />
-              <Input
-              className="bg-white border-gray-300 text-gray-900" type="tel" inputMode="tel" label="Claimer's Phone" value={claimForm.phone} onChange={(e) => setClaimForm({ ...claimForm, phone: e.target.value })} required />
-              <div className="flex justify-end space-x-3 pt-2">
-                <Button type="button" variant="outline" onClick={() => setClaimingItemId(null)} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
-                <Button type="submit" className="bg-green-600 hover:bg-green-700 text-white" disabled={isClaiming}>
-                  {isClaiming ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Hand className="w-4 h-4 mr-2" />}
-                  Confirm Claim
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md mx-auto">
+            <h3 className="text-lg font-bold text-gray-900">Mark as Returned</h3>
+            <p className="text-sm text-gray-600 mb-4">Who is claiming this item?</p>
+            {claimError && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md text-sm">{claimError}</div>}
+            <form onSubmit={handleClaimSubmit} className="space-y-3">
+              <input
+                type="text"
+                placeholder="Claimant name"
+                value={claimForm.name}
+                onChange={(e) => setClaimForm({ ...claimForm, name: e.target.value })}
+                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <input
+                type="tel"
+                inputMode="tel"
+                placeholder="Claimant phone"
+                value={claimForm.phone}
+                onChange={(e) => setClaimForm({ ...claimForm, phone: e.target.value })}
+                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <div className="flex justify-end gap-3 pt-2">
+                <Button type="button" variant="outline" onClick={closeClaimModal} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
+                <Button
+                  type="submit"
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white"
+                  disabled={isClaiming || !claimForm.name.trim() || !claimForm.phone.trim()}
+                >
+                  {isClaiming ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Confirm'}
                 </Button>
               </div>
             </form>

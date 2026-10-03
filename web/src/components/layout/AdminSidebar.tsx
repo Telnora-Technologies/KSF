@@ -69,7 +69,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'alerts', title: 'Alerts', icon: Bell },
     { id: 'training-center', title: 'Training Center', icon: GraduationCap },
     { id: 'sops', title: 'SOPs', icon: FileSearch },
-    { id: 'incidents', title: 'Incidents', icon: AlertTriangle },
+    { id: 'incidents', title: 'Incident History', icon: AlertTriangle },
     { id: 'reports', title: 'BlackList Management', icon: FileText },
     { id: 'analytics', title: 'Analytics', icon: BarChart3 },
     { id: 'audit-logs', title: 'System Logs', icon: Server },

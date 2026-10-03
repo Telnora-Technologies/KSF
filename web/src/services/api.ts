@@ -631,6 +631,9 @@ export interface ApiLostAndFoundItem {
   photo: string;
   creator: Partial<ApiUser>;
   creator_id: number;
+  // Set once the item has been handed back; empty while it is still awaiting.
+  claimer_name?: string;
+  claimer_phone?: string;
 }
 
 // --- New Interfaces for Access Control ---
@@ -2690,8 +2693,9 @@ class ApiClient {
       });
   }
   
-  async getLostAndFoundItems(): Promise<{ success: boolean; data: ApiLostAndFoundItem[]; metadata: any }> {
-      return this.request('/lost_and_found');
+  async getLostAndFoundItems(params: { limit?: number } = {}): Promise<{ success: boolean; data: ApiLostAndFoundItem[]; metadata: any }> {
+      const qs = params.limit ? `?limit=${params.limit}` : '';
+      return this.request(`/lost_and_found${qs}`);
   }
   
   async getLostAndFoundItemById(id: number): Promise<{ success: boolean; data: ApiLostAndFoundItem }> {
@@ -3068,7 +3072,7 @@ export const leadershipApi = {
 export const lostAndFoundApi = {
     createLostAndFoundItem: (itemData: Parameters<ApiClient['createLostAndFoundItem']>[0]) =>
         apiClient.createLostAndFoundItem(itemData),
-    getLostAndFoundItems: () => apiClient.getLostAndFoundItems(),
+    getLostAndFoundItems: (params?: Parameters<ApiClient['getLostAndFoundItems']>[0]) => apiClient.getLostAndFoundItems(params),
     getLostAndFoundItemById: (id: number) => apiClient.getLostAndFoundItemById(id),
     claimLostAndFoundItem: (id: number, claim: Parameters<ApiClient['claimLostAndFoundItem']>[1]) =>
         apiClient.claimLostAndFoundItem(id, claim),

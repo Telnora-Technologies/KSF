@@ -61,6 +61,8 @@ const Sops: React.FC = () => {
         ))}
       </div>
 
+      <h2 className="text-lg font-bold text-gray-900">{activeTab === 'sops' ? 'SOP Registry' : 'Training Materials'}</h2>
+
       {activeTab === 'sops' ? (
         <div className="bg-white rounded-lg border border-gray-200 p-8 text-center space-y-2">
           <Construction className="w-7 h-7 text-gray-400 mx-auto" />
