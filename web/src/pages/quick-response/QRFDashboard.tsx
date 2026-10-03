@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  CheckCircle,
   Clock,
   Bell,
   Loader2,
@@ -13,9 +12,9 @@ import {
   Star,
   Map as MapIcon,
   History,
+  ShieldCheck,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import Button from '../../components/ui/Button';
 import ShiftCheckInCard from '../shared/ShiftCheckInCard';
 import { incidentApi, broadcastApi, ApiIncident, ApiBroadcast } from '../../services/api';
 
@@ -23,30 +22,12 @@ interface QRFDashboardProps {
   onOpenIncident: (incidentId: number) => void;
 }
 
-const formatDate = (dateString?: string) => {
-  if (!dateString) return '';
-  try {
-    return new Date(dateString).toLocaleString();
-  } catch {
-    return dateString;
-  }
-};
-
-const getSeverityClasses = (severity: string): string => {
-  switch (severity?.toLowerCase()) {
-    case 'critical': return 'text-red-700 bg-red-100 border-red-200';
-    case 'moderate': return 'text-orange-700 bg-orange-100 border-orange-200';
-    case 'minor': return 'text-green-700 bg-green-100 border-green-200';
-    default: return 'text-gray-700 bg-gray-100 border-gray-200';
-  }
-};
-
 const QRFDashboard: React.FC<QRFDashboardProps> = ({ onOpenIncident }) => {
   const navigate = useNavigate();
   const [assignedIncidents, setAssignedIncidents] = useState<ApiIncident[]>([]);
   const [escalationQueue, setEscalationQueue] = useState<ApiIncident[]>([]);
   const [closedTodayCount, setClosedTodayCount] = useState(0);
-  const [broadcasts, setBroadcasts] = useState<ApiBroadcast[]>([]);
+  const [, setBroadcasts] = useState<ApiBroadcast[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [acceptingId, setAcceptingId] = useState<number | null>(null);
@@ -97,197 +78,156 @@ const QRFDashboard: React.FC<QRFDashboardProps> = ({ onOpenIncident }) => {
     }
   };
 
-  const stats = [
-    { title: 'Active Tasks', value: assignedIncidents.length, icon: AlertTriangle, color: 'text-red-600' },
-    { title: 'Escalation Queue', value: escalationQueue.length, icon: Clock, color: 'text-orange-600' },
-    { title: 'Closed Today', value: closedTodayCount, icon: CheckCircle, color: 'text-green-600' },
-    { title: 'Broadcasts', value: broadcasts.length, icon: Bell, color: 'text-blue-600' },
+  const REPORT_TYPE_LABELS: Record<string, string> = {
+    access_control: 'Access Control',
+    surveillance: 'Surveillance',
+    crowd_control: 'Crowd Control',
+    traffic: 'Traffic',
+    qrf: 'Quick Response',
+  };
+  const sevHex = (s?: string) => {
+    switch (s?.toLowerCase()) {
+      case 'critical': return '#EF4444';
+      case 'moderate': return '#F59E0B';
+      case 'minor': return '#10B981';
+      default: return '#6B7280';
+    }
+  };
+  const when = (d?: string) => (d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+  const assigned = assignedIncidents.slice(0, 5);
+  const section = (title: string, body: React.ReactNode, action?: React.ReactNode) => (
+    <section className="space-y-3">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-xl font-extrabold text-gray-900">{title}</h2>
+        {action}
+      </div>
+      {body}
+    </section>
+  );
+  const statBox = (value: string | number, label: string, color: string) => (
+    <div className="rounded-xl text-white p-5 text-center shadow-sm" style={{ backgroundColor: color }}>
+      <div className="text-4xl font-extrabold">{value}</div>
+      <div className="text-sm font-bold mt-1">{label}</div>
+    </div>
+  );
+  const links = [
+    { title: 'Report', subtitle: 'Field Entry', Icon: FileText, color: '#10B981', page: 'report' },
+    { title: 'Broadcasts', subtitle: 'Alerts Feed', Icon: Bell, color: '#F59E0B', page: 'notifications' },
+    { title: 'Config', subtitle: 'App settings', Icon: SettingsIcon, color: '#6B7280', page: 'settings' },
+    { title: 'My Team', subtitle: 'Lead duties', Icon: Star, color: '#F59E0B', page: 'my-leadership' },
+    { title: 'Central Map', subtitle: 'Live operations map', Icon: MapIcon, color: '#8B5CF6', page: 'central-map' },
+    { title: 'Incident History', subtitle: 'Past Incidents', Icon: History, color: '#EF4444', page: 'assigned-incidents' },
   ];
 
+  // Mirrors frontend/src/features/qrf/screens/DashboardScreen.tsx (phone).
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="p-6 space-y-6 max-w-3xl">
+      <div className="flex items-center gap-4">
+        <span className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center"><ShieldCheck className="w-6 h-6 text-indigo-600" /></span>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">QRF Operations Dashboard</h1>
-          <p className="text-sm text-gray-500 mt-1">Rapid response center - assignments, queue, and broadcasts</p>
+          <h1 className="text-2xl font-bold text-gray-900">QRF Operations</h1>
+          <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase">Rapid Response Center</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <button
-          onClick={() => navigate('/quick-response?page=emergency-push')}
-          className="flex items-center justify-center gap-2 py-4 rounded-lg bg-red-600 text-white font-extrabold hover:bg-red-700"
-        >
-          <AlertTriangle className="w-5 h-5" /> SOS
+      <div className="grid grid-cols-3 gap-3">
+        {statBox(assigned.length, 'Active Tasks', '#9B2C2C')}
+        {statBox(closedTodayCount, 'Closed Today', '#0C7A52')}
+        {statBox('A', 'Rating', '#2563EB')}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <button onClick={() => navigate('/quick-response?page=emergency-push')} aria-label="SOS, send emergency alert"
+          className="flex items-center justify-center gap-2 py-4 rounded-xl bg-red-500 text-white font-extrabold hover:bg-red-600">
+          <AlertTriangle className="w-6 h-6" /> SOS
         </button>
-        <button
-          onClick={() => navigate('/quick-response?page=emergency-push')}
-          className="flex items-center justify-center gap-2 py-4 rounded-lg bg-amber-500 text-white font-extrabold hover:bg-amber-600"
-        >
-          <Users className="w-5 h-5" /> BACKUP
+        <button onClick={() => navigate('/quick-response?page=emergency-push')} aria-label="Request backup"
+          className="flex items-center justify-center gap-2 py-4 rounded-xl bg-amber-500 text-white font-extrabold hover:bg-amber-600">
+          <Users className="w-6 h-6" /> BACKUP
         </button>
       </div>
 
       <ShiftCheckInCard />
 
-      {error && (
-        <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>
-      )}
+      {error && <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>}
 
-      {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="w-6 h-6 animate-spin text-gray-500" />
-          <span className="ml-2 text-gray-500">Loading dashboard...</span>
+      {section('QRF Escalation Queue', loading ? (
+        <div className="flex justify-center py-4"><Loader2 className="w-6 h-6 animate-spin text-indigo-600" /></div>
+      ) : escalationQueue.length > 0 ? (
+        <div className="space-y-3">
+          {escalationQueue.map((inc) => (
+            <div key={inc.id} className="flex items-center bg-white rounded-xl border border-gray-200 p-4">
+              <span className="w-1 self-stretch rounded-sm mr-3" style={{ backgroundColor: sevHex(inc.severity) }} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-base font-bold text-gray-900 truncate">{inc.type}</span>
+                  <span className="text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 flex-shrink-0">
+                    {REPORT_TYPE_LABELS[(inc as any).report_type || ''] || 'Unknown Unit'}
+                  </span>
+                </div>
+                <p className="text-[13px] text-gray-500 truncate mt-0.5">{inc.description}</p>
+                <div className="flex items-center gap-1 text-xs text-gray-500 mt-1"><Clock className="w-3 h-3" /> {when(inc.created_at)}</div>
+              </div>
+              <button onClick={() => handleAccept(inc.id)} disabled={acceptingId === inc.id} aria-label={`Accept incident ${inc.type}`}
+                className="ml-3 px-4 py-2 rounded-lg bg-green-600 text-white text-xs font-extrabold hover:bg-green-700 disabled:opacity-60">
+                {acceptingId === inc.id ? <Loader2 className="w-4 h-4 animate-spin" /> : 'ACCEPT'}
+              </button>
+            </div>
+          ))}
         </div>
       ) : (
-        <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {stats.map((stat, index) => (
-              <div key={index} className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-                <div className="flex items-center justify-between mb-4">
-                  <stat.icon className={`w-6 h-6 ${stat.color}`} />
+        <p className="text-center text-sm italic text-gray-500 py-4">No escalated incidents waiting</p>
+      ))}
+
+      {section('Critical Assignments', loading ? (
+        <div className="flex justify-center py-4"><Loader2 className="w-6 h-6 animate-spin text-indigo-600" /></div>
+      ) : assigned.length > 0 ? (
+        <div className="space-y-3">
+          {assigned.map((inc) => (
+            <button key={inc.id} onClick={() => onOpenIncident(inc.id)} aria-label={`View incident ${inc.type}, ${inc.status}`}
+              className="w-full flex items-center text-left bg-white rounded-xl border border-gray-200 p-4 hover:border-gray-300">
+              <span className="w-1 self-stretch rounded-sm mr-3" style={{ backgroundColor: sevHex(inc.severity) }} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-base font-bold text-gray-900 truncate">{inc.type}</span>
+                  <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full flex-shrink-0 ${inc.severity === 'critical' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>
+                    {String(inc.status || '').toUpperCase()}
+                  </span>
                 </div>
-                <div className="text-2xl font-bold text-gray-900 mb-1">{stat.value}</div>
-                <div className="text-sm text-gray-600">{stat.title}</div>
+                <p className="text-[13px] text-gray-500 truncate mt-0.5">{inc.description}</p>
+                <div className="flex items-center gap-3 text-xs text-gray-500 mt-1">
+                  <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {when(inc.created_at)}</span>
+                  {inc.incident_location?.address && <span className="flex items-center gap-1 truncate"><MapPin className="w-3 h-3" /> {inc.incident_location.address}</span>}
+                </div>
               </div>
-            ))}
-          </div>
+              <ChevronRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="text-center text-sm italic text-gray-500 py-4">No assigned incidents</p>
+      ), <button onClick={() => navigate('/quick-response?page=assigned-incidents')} className="text-sm font-bold text-indigo-600">View All</button>)}
 
-          {/* Escalation Queue */}
-          <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Escalation Queue</h3>
-            {escalationQueue.length === 0 ? (
-              <p className="text-sm text-gray-500 italic py-4 text-center">No escalated incidents waiting.</p>
-            ) : (
-              <div className="divide-y divide-gray-200">
-                {escalationQueue.map((inc) => (
-                  <div key={inc.id} className="py-3 flex items-center justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-gray-900 truncate">{inc.type}</span>
-                        <span className={`px-2 py-0.5 rounded text-xs font-medium border uppercase ${getSeverityClasses(inc.severity)}`}>
-                          {inc.severity}
-                        </span>
-                      </div>
-                      <p className="text-sm text-gray-600 truncate">{inc.description}</p>
-                      <p className="text-xs text-gray-400 mt-1">{formatDate(inc.created_at)}</p>
-                    </div>
-                    <Button
-                      size="sm"
-                      className="bg-green-600 hover:bg-green-700 text-white"
-                      disabled={acceptingId === inc.id}
-                      onClick={() => handleAccept(inc.id)}
-                    >
-                      {acceptingId === inc.id ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Accept'}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+      {section('Tactical Map', (
+        <button onClick={() => navigate('/quick-response?page=map')} aria-label="Open the tactical map"
+          className="w-full bg-white rounded-2xl border border-gray-200 p-5 flex items-center justify-between hover:border-gray-300">
+          <span className="flex items-center gap-2"><MapIcon className="w-5 h-5 text-indigo-600" /><span className="text-sm font-bold text-gray-900">{assigned.length} assigned on the map</span></span>
+          <span className="text-xs font-bold text-indigo-600">OPEN MAP</span>
+        </button>
+      ))}
 
-          {/* Assigned Incidents */}
-          <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Critical Assignments</h3>
-            {assignedIncidents.length === 0 ? (
-              <p className="text-sm text-gray-500 italic py-4 text-center">No assigned incidents.</p>
-            ) : (
-              <div className="divide-y divide-gray-200">
-                {assignedIncidents.slice(0, 5).map((inc) => (
-                  <button
-                    key={inc.id}
-                    onClick={() => onOpenIncident(inc.id)}
-                    className="w-full py-3 flex items-center justify-between gap-4 text-left hover:bg-gray-50 transition-colors"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-gray-900 truncate">{inc.type}</span>
-                        <span className={`px-2 py-0.5 rounded text-xs font-medium border uppercase ${getSeverityClasses(inc.severity)}`}>
-                          {inc.severity}
-                        </span>
-                        <span className="px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700 border border-blue-200">
-                          {inc.qrf_status || 'Pending'}
-                        </span>
-                      </div>
-                      <p className="text-sm text-gray-600 truncate">{inc.description}</p>
-                      <div className="flex items-center gap-4 mt-1">
-                        <span className="text-xs text-gray-400 flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> {formatDate(inc.created_at)}
-                        </span>
-                        {inc.incident_location?.address && (
-                          <span className="text-xs text-gray-400 flex items-center gap-1 truncate">
-                            <MapPin className="w-3 h-3" /> {inc.incident_location.address}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <ChevronRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Tactical Map */}
-          <button
-            onClick={() => navigate('/quick-response?page=map')}
-            className="w-full bg-white rounded-lg border border-gray-200 p-6 shadow-sm flex items-center justify-between hover:bg-gray-50"
-          >
-            <div className="flex items-center gap-3">
-              <MapIcon className="w-5 h-5 text-gray-700" />
-              <h3 className="text-lg font-semibold text-gray-900">Tactical Map</h3>
-            </div>
-            <ChevronRight className="w-5 h-5 text-gray-400" />
-          </button>
-
-          {/* Quick Links - mirrors QRFDashboardScreen.tsx's Quick Links grid exactly */}
-          <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">Quick Links</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {[
-                { title: 'Report', subtitle: 'Field Entry', icon: FileText, color: 'text-green-600', bg: 'bg-green-50', page: 'report' },
-                { title: 'Broadcasts', subtitle: 'Alerts Feed', icon: Bell, color: 'text-amber-600', bg: 'bg-amber-50', page: 'notifications' },
-                { title: 'Config', subtitle: 'App settings', icon: SettingsIcon, color: 'text-gray-600', bg: 'bg-gray-100', page: 'settings' },
-                { title: 'My Team', subtitle: 'Lead duties', icon: Star, color: 'text-amber-600', bg: 'bg-amber-50', page: 'my-leadership' },
-                { title: 'Central Map', subtitle: 'Live operations map', icon: MapIcon, color: 'text-violet-600', bg: 'bg-violet-50', page: 'central-map' },
-                { title: 'Incident History', subtitle: 'Past Incidents', icon: History, color: 'text-red-600', bg: 'bg-red-50', page: 'assigned-incidents' },
-              ].map(tile => (
-                <button
-                  key={tile.page + tile.title}
-                  onClick={() => navigate(`/quick-response?page=${tile.page}`)}
-                  className="flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:bg-gray-50 text-center"
-                >
-                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${tile.bg}`}>
-                    <tile.icon className={`w-5 h-5 ${tile.color}`} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-gray-900">{tile.title}</div>
-                    <div className="text-xs text-gray-500">{tile.subtitle}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Broadcasts */}
-          <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Recent Broadcasts</h3>
-            {broadcasts.length === 0 ? (
-              <p className="text-sm text-gray-500 italic py-4 text-center">No broadcasts.</p>
-            ) : (
-              <div className="divide-y divide-gray-200">
-                {broadcasts.slice(0, 5).map((b) => (
-                  <div key={b.id} className="py-3">
-                    <div className="font-medium text-gray-900">{b.title}</div>
-                    <p className="text-sm text-gray-600">{b.message}</p>
-                    <p className="text-xs text-gray-400 mt-1">{formatDate(b.created_at)}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </>
-      )}
+      {section('Quick Links', (
+        <div className="grid grid-cols-2 gap-4">
+          {links.map(({ title, subtitle, Icon, color, page }) => (
+            <button key={title} onClick={() => navigate(`/quick-response?page=${page}`)} aria-label={`${title} - ${subtitle}`}
+              className="text-left bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition">
+              <span className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: color }}><Icon className="w-6 h-6 text-white" /></span>
+              <span className="block text-base font-bold text-gray-900">{title}</span>
+              <span className="block text-sm text-gray-500 mt-0.5">{subtitle}</span>
+            </button>
+          ))}
+        </div>
+      ))}
     </div>
   );
 };
