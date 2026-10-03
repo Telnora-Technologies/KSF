@@ -265,6 +265,12 @@ export interface ApiRegion {
   issued_count?: number;
 }
 
+export interface ApiAuditPerson {
+  firstname?: string;
+  lastname?: string;
+  user_name?: string;
+}
+
 export interface ApiAuditLog {
   id: number;
   created_at: string;
@@ -272,6 +278,9 @@ export interface ApiAuditLog {
   action: string;
   user_id: number;
   details: string;
+  user?: ApiAuditPerson | null;
+  target_user_id?: number | null;
+  target_user?: ApiAuditPerson | null;
 }
 
 export interface ApiIncidentLocation {

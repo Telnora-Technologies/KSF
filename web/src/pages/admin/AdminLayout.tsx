@@ -31,6 +31,7 @@ import MEAnalytics from '../monitoring-evaluation/MEAnalytics';
 import CentralMap from './CentralMap';
 import Alerts from './Alerts';
 import Sops from './Sops';
+import AuditLogs from './AuditLogs';
 import PersonnelStatus from './PersonnelStatus';
 import Triggers from '../monitoring-evaluation/Triggers';
 import TeamChat from '../shared/TeamChat';
@@ -118,7 +119,7 @@ const AdminLayout: React.FC = () => {
       case 'sops':
         return <Sops />;
       case 'audit-logs':
-        return <UserManagement initialPage="Audit Logs" />;
+        return <AuditLogs />;
       case 'personnel-status':
         return <PersonnelStatus />;
       case 'security':

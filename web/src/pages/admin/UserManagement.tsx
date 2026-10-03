@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   Users,
   Plus,
@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
+import AuditLogs from './AuditLogs';
 import { exportToCsv } from '../../utils/exportCsv';
 import { useAuth } from '../../hooks/useAuth';
 import {
@@ -30,7 +31,6 @@ import {
   authApi,
   ApiUser,
   ApiRole,
-  ApiAuditLog,
 } from '../../services/api';
 
 // Same rule the server enforces (pkg/users/model CheckNewPassword, mirrored
@@ -97,17 +97,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
   const [isFetchingEditUser, setIsFetchingEditUser] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
   const [tempPassword, setTempPassword] = useState<string | null>(null);
-
-  // State for Audit Logs
-  const [auditLogs, setAuditLogs] = useState<ApiAuditLog[]>([]);
-  // '' (empty) = All Activity (system-wide feed), matching the phone app's
-  // "null selectedUserId means All Activity" convention - previously web
-  // could only ever look up one user's history (U-audit).
-  const [selectedUserForLogs, setSelectedUserForLogs] = useState<string>('');
-  const AUDIT_PAGE_SIZE = 25;
-  const [auditPage, setAuditPage] = useState(1);
-  const [auditTotal, setAuditTotal] = useState(0);
-  const [auditFailedTotal, setAuditFailedTotal] = useState(0);
 
   // Stats - dynamically update roles count
   const stats = [
@@ -204,20 +193,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isUserListPage, userPage, debouncedUserSearch]);
 
-  // Fetch data for specific pages when activePage changes
-  useEffect(() => {
-    const fetchPageData = () => {
-        // Defaults to the All Activity feed, same as the phone app.
-        if (activePage === 'Audit Logs') {
-            fetchAllAuditLogs(1);
-        } else {
-            setAuditLogs([]);
-            setSelectedUserForLogs('');
-        }
-    };
-    fetchPageData();
-  }, [activePage]);
-
   // Fetch full user details when starting an edit
   useEffect(() => {
     const fetchUserForEdit = async () => {
@@ -251,47 +226,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
     fetchUserForEdit();
   }, [activePage, userToEdit]);
   
-  // Fetch audit logs when user is selected
-  const handleFetchAuditLogs = async (userId: string) => {
-    if (!userId) {
-        fetchAllAuditLogs(1);
-        return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-        const response = await adminApi.getAuditLogs(Number(userId));
-        if (response.success && Array.isArray(response.data)) {
-            setAuditLogs(response.data);
-            setAuditTotal(response.data.length);
-            setAuditFailedTotal(0);
-        } else {
-            throw new Error((response as any).message || "Failed to fetch audit logs.");
-        }
-    } catch (err: any) {
-        setError(err.message);
-    } finally {
-        setLoading(false);
-    }
-  };
-
-  const fetchAllAuditLogs = async (page: number) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await adminApi.getAllAuditLogs({ page, limit: AUDIT_PAGE_SIZE });
-      if (!res.success) throw new Error((res as any).message || 'Failed to fetch audit logs.');
-      setAuditLogs(res.data.audits);
-      setAuditTotal(res.data.total);
-      setAuditFailedTotal(res.data.failed_total);
-      setAuditPage(page);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // Fetch blocked users
   // Handle Add User form submission
   const handleAddUserSubmit = async (e: React.FormEvent) => {
@@ -317,12 +251,12 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
         email: email || undefined,
         rank: rank || undefined,
         status: status,
-        // A new account starts with no role at all — access_control,
+        // A new account starts with no role at all â€” access_control,
         // surveillance, etc. only ever get granted by putting the person on
         // an operation's roster; Admin/M&E get granted afterward from the
         // Edit User screen.
         roles: [],
-        // No photo: admin-created users no longer require one — the new
+        // No photo: admin-created users no longer require one â€” the new
         // user uploads their own after their first login.
       });
 
@@ -698,7 +632,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
                          </div>
 
                          <p className="text-xs text-gray-500">
-                             No role is assigned here — this account starts bare. Personnel
+                             No role is assigned here â€” this account starts bare. Personnel
                              roles (access control, surveillance, etc.) are granted by putting
                              this person on an operation's roster; Admin or M&amp;E standing can
                              be granted afterward from the Roles page.
@@ -781,7 +715,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
                          </p>
                          {tempPassword ? (
                              <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-md">
-                                 <p className="text-sm text-emerald-800 mb-1">New temporary password (share this with them now — it won't be shown again):</p>
+                                 <p className="text-sm text-emerald-800 mb-1">New temporary password (share this with them now â€” it won't be shown again):</p>
                                  <p className="text-lg font-mono font-semibold text-emerald-900">{tempPassword}</p>
                              </div>
                          ) : (
@@ -796,91 +730,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
         );
 
     case 'Audit Logs':
-        return (
-            <>
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-                    <div className="flex items-center space-x-3">
-                        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-                        <History className="w-5 h-5 text-gray-900" />
-                        </div>
-                        <h1 className="text-2xl font-bold text-gray-900">Audit Logs</h1>
-                    </div>
-                     <Button variant="outline" onClick={() => setActivePage('All Users')} className="text-gray-700 border-gray-300">
-                        Back to User List
-                     </Button>
-                </div>
-                 <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-                    <div className="flex items-center space-x-4 mb-4">
-                         <label htmlFor="userSelect" className="block text-sm font-medium text-gray-700">Showing:</label>
-                        <select
-                            id="userSelect"
-                            value={selectedUserForLogs}
-                            onChange={(e) => {
-                                setSelectedUserForLogs(e.target.value);
-                                handleFetchAuditLogs(e.target.value);
-                            }}
-                            className="w-full md:w-1/2 px-3 py-2 text-gray-900 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                        >
-                            <option value="">All Activity (everyone)</option>
-                            {allUsers.map(user => (
-                                <option key={user.id} value={user.id}>{user.firstname} {user.lastname} ({user.user_name})</option>
-                            ))}
-                        </select>
-                    </div>
-
-                    {!selectedUserForLogs && (
-                        <div className="flex items-center gap-6 mb-4 text-sm">
-                            <span className="text-gray-700">Total actions: <span className="font-semibold">{auditTotal}</span></span>
-                            {auditFailedTotal > 0 && <span className="text-red-700">Failures: <span className="font-semibold">{auditFailedTotal}</span></span>}
-                        </div>
-                    )}
-
-                    {error && <div className="p-3 text-red-700 bg-red-100 border border-red-300 rounded-md mb-4">{error}</div>}
-
-                    <div className="border rounded-lg overflow-x-auto">
-                        <div className="min-w-[500px]">
-                        <div className="grid grid-cols-3 gap-4 px-4 py-3 bg-gray-50 text-sm font-medium text-gray-700">
-                            <div>Timestamp</div>
-                            <div>Action</div>
-                            <div>Details</div>
-                        </div>
-                        <div className="divide-y divide-gray-200 max-h-96 overflow-y-auto">
-                            {loading && <div className="flex justify-center items-center h-24"><Loader2 className="h-6 w-6 animate-spin text-gray-500" /></div>}
-                            {!loading && auditLogs.length === 0 && (
-                                <p className="text-center text-gray-500 py-8">No audit logs found.</p>
-                            )}
-                            {!loading && auditLogs.map(log => (
-                                <div key={log.id} className="grid grid-cols-3 gap-4 px-4 py-3 text-sm">
-                                    <div className="text-gray-600">{new Date(log.created_at).toLocaleString()}</div>
-                                    <div className="font-medium text-gray-900">{log.action}</div>
-                                    <div className="text-gray-700 truncate" title={log.details}>{log.details}</div>
-                                </div>
-                            ))}
-                        </div>
-                        </div>
-                    </div>
-                    {!selectedUserForLogs && auditTotal > 0 && (
-                      <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-200">
-                        <button
-                          onClick={() => fetchAllAuditLogs(Math.max(1, auditPage - 1))}
-                          disabled={auditPage <= 1}
-                          className="px-3 py-1.5 text-sm rounded-md border border-gray-300 disabled:opacity-50"
-                        >
-                          Prev
-                        </button>
-                        <span className="text-sm text-gray-600">Page {auditPage} of {Math.max(1, Math.ceil(auditTotal / AUDIT_PAGE_SIZE))}</span>
-                        <button
-                          onClick={() => fetchAllAuditLogs(auditPage + 1)}
-                          disabled={auditPage >= Math.ceil(auditTotal / AUDIT_PAGE_SIZE)}
-                          className="px-3 py-1.5 text-sm rounded-md border border-gray-300 disabled:opacity-50"
-                        >
-                          Next
-                        </button>
-                      </div>
-                    )}
-                 </div>
-            </>
-        );
+        return <AuditLogs onBack={() => setActivePage('All Users')} />;
 
       default:
         return (
@@ -915,8 +765,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
     setUserToEdit(null);
     setEditingUser(null);
     setError(null);
-    setSelectedUserForLogs('');
-    setAuditLogs([]);
   };
 
   return (
