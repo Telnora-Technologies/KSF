@@ -24,7 +24,7 @@ const ITEMS: RoleNavItem[] = [
   { id: 'my-leadership', title: 'My Leadership', icon: Star },
 ];
 const PARENTS: Record<string, string> = {
-  operations: 'dashboard', 'vip-report': 'dashboard',
+  operations: 'dashboard', 'operation-history': 'dashboard', 'operation-summaries': 'dashboard', 'incident-history': 'dashboard', 'vip-report': 'dashboard',
   'transport-reports': 'dashboard', notifications: 'dashboard',
 };
 

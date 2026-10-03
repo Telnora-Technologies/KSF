@@ -45,7 +45,7 @@ const MEDashboard: React.FC = () => {
           { Icon: Zap, color: COLORS.violet, title: 'Rule Engine', subtitle: 'Detections', onClick: go('triggers') },
           { Icon: ShieldCheck, color: COLORS.success, title: 'Compliance', subtitle: 'Metrics', onClick: go('compliance') },
           { Icon: BarChart3, color: COLORS.info, title: 'Analytics', subtitle: 'Efficiency', onClick: go('analytics') },
-          { Icon: Layers, color: COLORS.warning, title: 'Operations', subtitle: 'For Assessment', onClick: go('operations') },
+          { Icon: Layers, color: COLORS.warning, title: 'Operations', subtitle: 'For Assessment', onClick: go('operation-history') },
           { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', onClick: go('my-leadership') },
         ]} />
       </Section>
@@ -68,7 +68,7 @@ const MEDashboard: React.FC = () => {
           { Icon: List, color: COLORS.warning, title: 'View Trigger Logs', subtitle: 'Full history of fired rules', onClick: go('triggers') },
           { Icon: Download, color: COLORS.success, title: 'Export Compliance', subtitle: 'Download audit reports', onClick: go('compliance') },
           { Icon: Car, color: COLORS.info, title: 'Transport Reports', subtitle: 'Routes, vehicles & alert activity log', onClick: go('transport-reports') },
-          { Icon: Clock, color: COLORS.error, title: 'Incident History', subtitle: 'Past Incidents', onClick: go('reports') },
+          { Icon: Clock, color: COLORS.error, title: 'Incident History', subtitle: 'Past Incidents', onClick: go('incident-history') },
           { Icon: Star, color: COLORS.warning, title: 'VIP Report', subtitle: 'Visit frequency & attendance', onClick: go('vip-report') },
         ]} />
       </Section>

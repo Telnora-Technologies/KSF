@@ -7,7 +7,9 @@ import { loadPhoneOps, PhoneOp } from '../../utils/phoneOps';
 const ENDED_STATUSES = ['Completed', 'Archived', 'Cancelled'];
 
 // Mirrors frontend/src/features/admin/screens/OperationHistoryScreen.tsx (phone).
-const OperationHistory: React.FC = () => {
+// me: M&E opens the same screen from its dashboard's Operations tile; like the
+// phone it cannot assign a Gideon, and the roster/summary links stay inside M&E.
+const OperationHistory: React.FC<{ me?: boolean }> = ({ me = false }) => {
   const navigate = useNavigate();
   const [ops, setOps] = useState<PhoneOp[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,7 +37,7 @@ const OperationHistory: React.FC = () => {
     <div className="p-6 bg-gray-50 h-full overflow-y-auto">
       <div className="max-w-3xl space-y-4">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate('/admin?page=operations')} aria-label="Go back" className="p-2 text-gray-900 hover:bg-gray-100 rounded-lg">←</button>
+          <button onClick={() => navigate(me ? '/m-and-e?page=dashboard' : '/admin?page=operations')} aria-label="Go back" className="p-2 text-gray-900 hover:bg-gray-100 rounded-lg">←</button>
           <div className="flex-1">
             <h1 className="text-2xl font-extrabold text-gray-900">Operation History</h1>
             <p className="text-sm text-gray-500">{ops.length} total operations</p>
@@ -129,16 +131,16 @@ const OperationHistory: React.FC = () => {
                       {chip(CheckCircle2, op.checkins, 'Check-ins', '#10B981')}
                     </div>
                     <div className="flex gap-2">
-                      <button className={btn} onClick={() => navigate(`/admin?page=operation-reports&opId=${op.id}`)}
+                      <button className={btn} onClick={() => navigate(me ? `/m-and-e?page=operation-summaries&opId=${op.id}` : `/admin?page=operation-reports&opId=${op.id}`)}
                         aria-label={`${op.hasSummary ? 'View' : 'Add'} summary for ${op.title}`}>
                         <FileText className="w-3.5 h-3.5" /> {op.hasSummary ? 'View Summary' : 'Add Summary'}
                       </button>
-                      {!ENDED_STATUSES.includes(op.status) && (
+                      {!me && !ENDED_STATUSES.includes(op.status) && (
                         <button className={btn} onClick={() => navigate(`/admin?page=operations&roster=${op.id}`)} aria-label={`View roster for ${op.title}`}>
                           <Users className="w-3.5 h-3.5" /> Roster
                         </button>
                       )}
-                      {!op.gideonAssigned && (
+                      {!me && !op.gideonAssigned && (
                         <button onClick={() => navigate(`/admin?page=assign-gideon&operationId=${op.id}`)} aria-label={`Assign Gideon for ${op.title}`}
                           className="flex items-center justify-center gap-1.5 py-2 px-3.5 rounded-lg bg-indigo-600 text-sm font-semibold text-white">
                           <UserPlus className="w-3.5 h-3.5" /> Assign

@@ -8,7 +8,9 @@ import OperationReportsReview from '../shared/OperationReportsReview';
 import MEBlacklist from './MEBlacklist';
 import Triggers from './Triggers';
 import Compliance from './Compliance';
-import Operations from './Operations';
+import OperationHistory from '../admin/OperationHistory';
+import OperationReports from '../admin/OperationReports';
+import IncidentHistory from '../shared/IncidentHistory';
 import MyLeadership from './MyLeadership';
 import VipReport from './VipReport';
 import TransportReports from './TransportReports';
@@ -44,7 +46,12 @@ const MonitoringEvaluationLayout: React.FC = () => {
       case 'reports':
         return <OperationReportsReview readOnly />;
       case 'operations':
-        return <Operations />;
+      case 'operation-history':
+        return <OperationHistory me />;
+      case 'operation-summaries':
+        return <OperationReports />;
+      case 'incident-history':
+        return <IncidentHistory subtitle="Full Force Audit" />;
       case 'my-leadership':
         return <MyLeadership readOnly />;
       case 'vip-report':
