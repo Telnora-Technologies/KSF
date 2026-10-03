@@ -1,8 +1,26 @@
 import React, { useState } from 'react';
-import { AlertCircle, Users, Briefcase, PersonStanding, Lock, Loader2, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, Users, Briefcase, PersonStanding, Lock, Loader2, CheckCircle2, Camera, Video, Trash2 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
-import { incidentApi } from '../../services/api';
+import { useAuth } from '../../hooks/useAuth';
+import { incidentApi, broadcastApi, ApiBroadcastTarget } from '../../services/api';
+
+const fileToDataUri = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+// Who actually gets notified at each level - same as the phone: Level 1
+// Gideon, Level 2 Admin, Level 3 QRF and Admin.
+const TARGETS_BY_LEVEL: Record<number, ApiBroadcastTarget[]> = {
+  1: [{ role_name: 'gideon' }],
+  2: [{ role_name: 'admin' }],
+  3: [{ role_name: 'quick_response' }, { role_name: 'admin' }],
+};
+const ROLE_LABELS: Record<string, string> = { gideon: 'Gideon', admin: 'Admin', quick_response: 'QRF' };
 
 // Web counterpart of the phone's TagIncidentScreen.tsx - report/tag an
 // incident while watching the feeds. Submits through the same
@@ -27,8 +45,12 @@ const TagIncident: React.FC = () => {
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
   const [escalationLevel, setEscalationLevel] = useState(3);
-  const [officerName, setOfficerName] = useState('');
+  const { user } = useAuth();
+  const [officerName, setOfficerName] = useState(
+    (user && `${user.firstName || ''} ${user.lastName || ''}`.trim()) || ''
+  );
   const [officerContact, setOfficerContact] = useState('');
+  const [mediaFiles, setMediaFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,14 +59,29 @@ const TagIncident: React.FC = () => {
     e.preventDefault();
     setError(null);
     setSuccess(null);
-    if (!location.trim() || !description.trim() || !officerName.trim()) {
-      setError('Location, observation details, and reporting officer are required.');
+    if (!description.trim()) {
+      setError('Please enter a description');
+      return;
+    }
+    if (!location.trim()) {
+      setError('Please enter the location of the incident');
+      return;
+    }
+    if (!officerName.trim()) {
+      setError('Please enter the reporting officer name');
       return;
     }
 
     const level = escalationLevels.find(l => l.id === escalationLevel) || escalationLevels[2];
+    const targets = TARGETS_BY_LEVEL[escalationLevel] || [];
     setSubmitting(true);
     try {
+      const mediaUrls: string[] = [];
+      for (const file of mediaFiles) {
+        const up: any = await incidentApi.uploadIncidentMedia({ media: await fileToDataUri(file) });
+        const u = up?.data?.url ?? up?.url;
+        if (u) mediaUrls.push(u);
+      }
       await incidentApi.reportIncident({
         title: selectedType,
         report_type: 'surveillance',
@@ -52,12 +89,32 @@ const TagIncident: React.FC = () => {
         description,
         severity: level.severity,
         incident_location: { address: location, region: 'External Observation' },
-        media_urls: '',
+        media_urls: mediaUrls.join(','),
+        notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`,
       });
-      setSuccess(`Incident reported successfully - ${level.subtitle}`);
+
+      // The report is saved; the alert is sent after it, and a failed alert is
+      // said out loud instead of hiding behind "reported successfully".
+      let alertFailed = false;
+      if (targets.length > 0) {
+        try {
+          await broadcastApi.createBroadcast({
+            title: `Surveillance: ${selectedType}`,
+            type: level.severity === 'critical' ? 'emergency' : 'text',
+            message: `A surveillance report (${selectedType}, ${level.severity} severity) was logged at ${location}: ${description}`,
+            targets,
+          });
+        } catch {
+          alertFailed = true;
+        }
+      }
+      setSuccess(alertFailed
+        ? `Report saved, but the alert to ${targets.map(t => ROLE_LABELS[t.role_name || ''] || t.role_name).join(', ')} could not be sent. Check Incident History to confirm.`
+        : `Incident reported successfully - ${level.subtitle}`);
       setLocation('');
       setDescription('');
       setOfficerContact('');
+      setMediaFiles([]);
       setEscalationLevel(3);
     } catch (err: any) {
       setError(err.message || 'Failed to submit this report. Please try again.');
@@ -69,8 +126,8 @@ const TagIncident: React.FC = () => {
   return (
     <div className="p-6 max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Tag Incident</h1>
-        <p className="text-sm text-gray-600 mt-1">Create a field report while watching the feeds</p>
+        <h1 className="text-2xl font-bold text-gray-900">Report Incident</h1>
+        <p className="text-sm text-gray-600 mt-1">Create field report</p>
       </div>
 
       <form onSubmit={handleSubmit} className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm space-y-6">
@@ -110,6 +167,26 @@ const TagIncident: React.FC = () => {
             rows={4}
             className="w-full px-3 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Attach Evidence</label>
+          <div className="flex gap-3">
+            <label className="flex-1 flex items-center justify-center gap-2 py-3 bg-white border border-gray-300 rounded-xl cursor-pointer text-sm font-semibold text-gray-800 hover:bg-gray-50">
+              <Camera className="w-5 h-5 text-blue-600" /> Photo
+              <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setMediaFiles(p => [...p, f]); e.target.value = ''; }} />
+            </label>
+            <label className="flex-1 flex items-center justify-center gap-2 py-3 bg-white border border-gray-300 rounded-xl cursor-pointer text-sm font-semibold text-gray-800 hover:bg-gray-50">
+              <Video className="w-5 h-5 text-blue-600" /> Video
+              <input type="file" accept="video/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setMediaFiles(p => [...p, f]); e.target.value = ''; }} />
+            </label>
+          </div>
+          {mediaFiles.length > 0 && (
+            <div className="mt-2 flex items-center gap-2 text-xs text-gray-500">
+              {mediaFiles.length} file{mediaFiles.length > 1 ? 's' : ''} attached
+              <button type="button" onClick={() => setMediaFiles([])} aria-label="Remove files"><Trash2 className="w-4 h-4 text-red-600" /></button>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
