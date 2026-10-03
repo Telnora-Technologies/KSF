@@ -1,26 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Clock, MapPin, ChevronRight, Loader2, Search } from 'lucide-react';
+import { List, Loader2, Search } from 'lucide-react';
 import { incidentApi, ApiIncident } from '../../services/api';
 
 interface AssignedIncidentsProps {
   onOpenIncident: (incidentId: number) => void;
 }
 
-const formatDate = (dateString?: string) => {
-  if (!dateString) return '';
-  try {
-    return new Date(dateString).toLocaleString();
-  } catch {
-    return dateString;
-  }
-};
-
-const getSeverityClasses = (severity: string): string => {
+// Mirrors frontend/app/(app)/qrfIncidentHistory.tsx: StatusBadge shows the
+// incident status, coloured by severity (critical red, moderate amber, else blue).
+const getBadgeClasses = (severity: string): string => {
   switch (severity?.toLowerCase()) {
     case 'critical': return 'text-red-700 bg-red-100 border-red-200';
-    case 'moderate': return 'text-orange-700 bg-orange-100 border-orange-200';
-    case 'minor': return 'text-green-700 bg-green-100 border-green-200';
-    default: return 'text-gray-700 bg-gray-100 border-gray-200';
+    case 'moderate': return 'text-amber-700 bg-amber-100 border-amber-200';
+    default: return 'text-blue-700 bg-blue-100 border-blue-200';
   }
 };
 
@@ -59,10 +51,13 @@ const AssignedIncidents: React.FC<AssignedIncidentsProps> = ({ onOpenIncident })
     <div className="p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center flex-shrink-0">
-            <AlertTriangle className="w-5 h-5 text-red-600" />
+          <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
+            <List className="w-5 h-5 text-blue-700" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">Assigned Incidents</h1>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Incident History</h1>
+            <p className="text-sm text-gray-600">QRF Assignments</p>
+          </div>
         </div>
         <div className="relative w-full sm:w-72">
           <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
@@ -83,46 +78,28 @@ const AssignedIncidents: React.FC<AssignedIncidentsProps> = ({ onOpenIncident })
       {loading ? (
         <div className="flex items-center justify-center py-12">
           <Loader2 className="w-6 h-6 animate-spin text-gray-500" />
-          <span className="ml-2 text-gray-500">Loading incidents...</span>
         </div>
+      ) : filtered.length === 0 ? (
+        <p className="p-10 text-center text-gray-500 text-base">No incident history</p>
       ) : (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm divide-y divide-gray-200">
-          {filtered.length === 0 ? (
-            <p className="p-6 text-center text-gray-500">No assigned incidents found.</p>
-          ) : (
-            filtered.map((inc) => (
-              <button
-                key={inc.id}
-                onClick={() => onOpenIncident(inc.id)}
-                className="w-full p-4 flex items-center justify-between gap-4 text-left hover:bg-gray-50 transition-colors"
-              >
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-semibold text-gray-900 truncate">{inc.type}</span>
-                    <span className="text-xs font-mono text-gray-400">{inc.incident_code}</span>
-                    <span className={`px-2 py-0.5 rounded text-xs font-medium border uppercase ${getSeverityClasses(inc.severity)}`}>
-                      {inc.severity}
-                    </span>
-                    <span className="px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700 border border-blue-200">
-                      {inc.qrf_status || 'Pending'}
-                    </span>
-                  </div>
-                  <p className="text-sm text-gray-600 truncate">{inc.description}</p>
-                  <div className="flex items-center gap-4 mt-1">
-                    <span className="text-xs text-gray-400 flex items-center gap-1">
-                      <Clock className="w-3 h-3" /> {formatDate(inc.created_at)}
-                    </span>
-                    {inc.incident_location?.address && (
-                      <span className="text-xs text-gray-400 flex items-center gap-1 truncate">
-                        <MapPin className="w-3 h-3" /> {inc.incident_location.address}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <ChevronRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
-              </button>
-            ))
-          )}
+        <div className="space-y-3">
+          {filtered.map((inc) => (
+            <button
+              key={inc.id}
+              onClick={() => onOpenIncident(inc.id)}
+              className="w-full p-4 text-left bg-white rounded-xl border border-gray-200 hover:bg-gray-50 transition-colors"
+            >
+              <div className="flex items-center justify-between mb-2 gap-2">
+                <span className="text-xs font-semibold text-gray-500">#{inc.incident_code}</span>
+                <span className={`px-2 py-0.5 rounded text-xs font-medium border uppercase ${getBadgeClasses(inc.severity)}`}>
+                  {inc.status}
+                </span>
+              </div>
+              <p className="text-base font-bold text-gray-900 mb-1">{inc.type}</p>
+              <p className="text-sm text-gray-600 mb-2 line-clamp-2">{inc.description}</p>
+              <p className="text-xs text-gray-500">{new Date(inc.created_at).toLocaleDateString()}</p>
+            </button>
+          ))}
         </div>
       )}
     </div>
