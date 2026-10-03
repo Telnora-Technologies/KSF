@@ -1,5 +1,12 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
+  Upload,
+  Activity,
+  ShieldCheck,
+  Pencil,
+  ChevronLeft,
+  ChevronRight,
   Users,
   Plus,
   Download,
@@ -54,6 +61,22 @@ const passwordProblem = (password: string, username?: string): string | null => 
   return null;
 };
 
+// Same wording as the phone's Users screen.
+const formatLastSeen = (lastLogin?: string): string => {
+  if (!lastLogin) return 'Unknown';
+  const loginDate = new Date(lastLogin);
+  if (isNaN(loginDate.getTime())) return 'Unknown';
+  const diffMins = Math.floor((Date.now() - loginDate.getTime()) / 60000);
+  const diffHours = Math.floor(diffMins / 60);
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays === 1) return 'Yesterday';
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return loginDate.toLocaleDateString();
+};
+
 interface UserManagementProps {
   initialPage?: string;
 }
@@ -61,6 +84,7 @@ interface UserManagementProps {
 const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All Users' }) => {
   // State for active page, default to 'All Users'
   const { user: signedInUser } = useAuth();
+  const navigate = useNavigate();
   const [activePage, setActivePage] = useState<string>(initialPage);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive' | 'suspended'>('all');
@@ -416,174 +440,181 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
     switch (activePage) {
       case 'All Users':
       case 'Active Users':
-      case 'Inactive Users':
+      case 'Inactive Users': {
+        // Mirrors frontend/src/features/admin/screens/UsersScreen.tsx (phone):
+        // "User Management / Accounts & Permissions", search + add button, the
+        // four Administrative Actions, the paged "Active Users" list (all users,
+        // 20 per page) with Edit / Delete on each card, and Roles Overview.
+        const userRoleNames = (u: ApiUser): string[] =>
+          (Array.isArray(u.roles) ? u.roles.map((r) => r?.role?.name) : [(u.roles as any)?.role?.name]).filter(Boolean) as string[];
+        const roleLabel = (u: ApiUser): string => {
+          const names = userRoleNames(u);
+          return names.length ? names[0].replace(/_/g, ' ') : 'No Role';
+        };
+        const roleCounts: Record<string, number> = {};
+        for (const u of allUsers) for (const n of userRoleNames(u)) { const k = n.toLowerCase().replace(/\s+/g, '_'); roleCounts[k] = (roleCounts[k] || 0) + 1; }
+
+        const tiles = [
+          { Icon: UserPlus, color: '#3B82F6', title: 'Add User', subtitle: 'Single entry', onClick: () => setActivePage('Add User') },
+          { Icon: Upload, color: '#8B5CF6', title: 'Bulk Import', subtitle: 'CSV upload', onClick: () => navigate('/admin?page=bulk-import') },
+          { Icon: ShieldCheck, color: '#EF4444', title: 'Audit', subtitle: 'View logs', onClick: () => setActivePage('Audit Logs') },
+          { Icon: Activity, color: '#10B981', title: 'Live Status', subtitle: "Who's online now", onClick: () => navigate('/admin?page=personnel-status') },
+        ];
+
+        const badge = (text: string, cls: string) => (
+          <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full ${cls}`}>{text}</span>
+        );
+
         return (
-          <>
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-                  <HeaderIcon className="w-5 h-5 text-gray-900" />
-                </div>
-                <h1 className="text-2xl font-bold text-gray-900">{headerTitle}</h1>
-              </div>
-              <div className="flex items-center space-x-3">
-                 {activePage === 'All Users' && (
-                     <Button
-                        className="bg-gray-900 hover:bg-gray-800 text-white"
-                        onClick={() => setActivePage('Add User')}
-                     >
-                       <Plus className="w-4 h-4 mr-2" />
-                       Add New User
-                     </Button>
-                 )}
-                <Button
-                  variant="outline"
-                  className="text-gray-700 border-gray-300 "
-                  onClick={() => exportToCsv('users', filteredUsers.map(u => ({
-                    id: u.id, first_name: u.firstname, last_name: u.lastname, username: u.user_name,
-                    email: u.email || '', rank: u.rank || '', status: u.status || 'active', contact: u.contact,
-                    roles: Array.isArray(u.roles) ? u.roles.map(r => r.role.name).join('; ') : (u.roles as any)?.role?.name || '',
-                  })))}
-                >
-                   <Download className="w-4 h-4 mr-2" />
-                  Export Users
-                </Button>
-              </div>
+          <div className="max-w-3xl space-y-6">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900">User Management</h1>
+              <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase">Accounts &amp; Permissions</p>
             </div>
 
-            {/* Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-              {stats.map((stat, index) => (
-                 <div key={index} className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-                   <div className="flex items-center justify-between mb-4">
-                     <div className="text-sm text-gray-600">{stat.title}</div>
-                     <stat.icon className="w-5 h-5 text-gray-600" />
-                   </div>
-                   <div className="text-2xl font-bold text-gray-900 mb-2">{stat.value}</div>
-                   <div className="flex items-center text-sm text-green-600">
-                     <span>{stat.change}</span>
-                   </div>
-                 </div>
-              ))}
+            <div className="flex items-center gap-3">
+              <div className="relative flex-1">
+                <Search className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" />
+                <input
+                  type="text"
+                  placeholder="Search users..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-11 pr-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <button
+                onClick={() => setActivePage('Add User')}
+                aria-label="Add user"
+                className="w-12 h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center flex-shrink-0"
+              >
+                <Plus className="w-6 h-6" />
+              </button>
             </div>
 
-            {/* User Directory */}
-            <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-                <h3 className="text-lg font-semibold text-gray-900">User Directory ({pagedTotal})</h3>
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                  <div className="relative">
-                    <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="text"
-                      placeholder="Search users..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="w-full sm:w-80 pl-10 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                   <div className="relative">
-                     <Button size="sm" variant="outline" className="text-gray-700 border-gray-300 " onClick={() => setFiltersOpen(v => !v)}>
-                         Filters {statusFilter !== 'all' && `(${statusFilter})`} <ChevronDown className="w-4 h-4 ml-1" />
-                     </Button>
-                     {filtersOpen && (
-                       <div className="absolute right-0 mt-2 w-44 bg-white rounded-lg border border-gray-200 shadow-lg z-50 overflow-hidden">
-                         {(['all', 'active', 'inactive', 'suspended'] as const).map(s => (
-                           <button
-                             key={s}
-                             className={`w-full text-left px-4 py-2 text-sm capitalize hover:bg-gray-50 ${statusFilter === s ? 'text-gray-900 font-semibold' : 'text-gray-600'}`}
-                             onClick={() => { setStatusFilter(s); setFiltersOpen(false); }}
-                           >
-                             {s === 'all' ? 'All Statuses' : s}
-                           </button>
-                         ))}
-                       </div>
-                     )}
-                   </div>
-                </div>
-              </div>
-
-               <div className="overflow-x-auto">
-               <div className="min-w-[700px]">
-               {/* Table Header */}
-               <div className="grid grid-cols-6 gap-4 px-4 py-3 bg-gray-50 rounded-lg mb-4 text-sm font-medium text-gray-700">
-                    <div className="col-span-2">User</div>
-                    <div>Role(s)</div>
-                    <div>Status</div>
-                    <div>Last Update</div>
-                    <div className="text-right">Actions</div>
-               </div>
-
-              {/* User Rows */}
-              <div className="space-y-0 divide-y divide-gray-200">
-                 {filteredUsers.length > 0 ? filteredUsers.map((user) => {
-                    const statusInfo = getStatusDisplay(user);
-                    return (
-                        <div key={user.id} className="grid grid-cols-6 gap-4 px-4 py-3 hover:bg-gray-50 transition-colors items-center">
-                            <div className="flex items-center space-x-3 col-span-2">
-                            <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center flex-shrink-0">
-                                <User className="w-4 h-4 text-gray-600" />
-                            </div>
-                            <div>
-                                <div className="text-sm font-medium text-gray-900 truncate">{user.firstname} {user.lastname}</div>
-                                <div className="text-xs text-gray-500 truncate">{user.user_name}</div>
-                            </div>
-                            </div>
-                            <div className="flex items-center text-xs text-gray-600 truncate">
-                             {Array.isArray(user.roles)
-                                ? user.roles.map(r => r.role.name).join(', ')
-                                : (user.roles as any)?.role?.name || 'N/A'}
-                            </div>
-                            <div className="flex items-center">
-                             <span className={`inline-flex items-center text-xs font-medium px-2 py-0.5 rounded-full ${statusInfo.color}`}>
-                                {statusInfo.icon}
-                                {statusInfo.text}
-                             </span>
-                            </div>
-                            <div className="flex items-center">
-                            <span className="text-xs text-gray-500">{new Date(user.updated_at).toLocaleDateString()}</span>
-                            </div>
-                             <div className="flex items-center justify-end space-x-1">
-                                <Button title="Edit User" size="sm" variant="ghost" className="w-8 h-8 p-0 text-gray-500 hover:text-blue-600" onClick={() => { setUserToEdit(user); setTempPassword(null); setActivePage('Edit User'); }}>
-                                    <Settings className="w-4 h-4" />
-                                </Button>
-                                {user.id !== signedInUser?.id && (
-                                  <Button title="Delete User" size="sm" variant="ghost" className="w-8 h-8 p-0 text-gray-500 hover:text-red-600" onClick={() => handleDeleteUser(user)}>
-                                      <Trash2 className="w-4 h-4" />
-                                  </Button>
-                                )}
-                            </div>
-                        </div>
-                    );
-                 }) : (
-                    <div className="text-center py-8 text-gray-500">No users found matching your criteria.</div>
-                 )}
-              </div>
-              </div>
-              </div>
-              {pagedTotal > 0 && (
-                <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-200">
+            <section className="space-y-3">
+              <h2 className="text-xl font-extrabold text-gray-900">Administrative Actions</h2>
+              <div className="grid grid-cols-2 gap-4">
+                {tiles.map((t) => (
                   <button
-                    onClick={() => setUserPage(p => Math.max(1, p - 1))}
-                    disabled={userPage <= 1}
-                    className="px-3 py-1.5 text-sm rounded-md border border-gray-300 disabled:opacity-50"
+                    key={t.title}
+                    onClick={t.onClick}
+                    aria-label={`${t.title}, ${t.subtitle}`}
+                    className="text-left bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition"
                   >
-                    Prev
+                    <span className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: t.color }}>
+                      <t.Icon className="w-6 h-6 text-white" />
+                    </span>
+                    <span className="block text-base font-bold text-gray-900">{t.title}</span>
+                    <span className="block text-sm text-gray-500 mt-0.5">{t.subtitle}</span>
                   </button>
-                  <span className="text-sm text-gray-600">Page {userPage} of {userPageCount}</span>
+                ))}
+              </div>
+            </section>
+
+            <section className="space-y-3">
+              <div className="flex items-baseline justify-between">
+                <h2 className="text-xl font-extrabold text-gray-900">Active Users</h2>
+                <span className="text-sm font-bold text-indigo-600">{pagedTotal} total</span>
+              </div>
+
+              {filteredUsers.length === 0 ? (
+                <p className="text-sm text-gray-500 p-3">
+                  {debouncedUserSearch ? `No users match "${debouncedUserSearch}".` : 'No users yet.'}
+                </p>
+              ) : (
+                filteredUsers.map((u) => {
+                  const st = u.status || 'active';
+                  const isSelf = String(u.id) === String(signedInUser?.id);
+                  const name = `${u.firstname ?? ''} ${u.lastname ?? ''}`.trim() || u.user_name || `Unnamed user #${u.id}`;
+                  return (
+                    <div key={u.id} className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
+                      <div className="flex items-center gap-4 p-4">
+                        {u.photo ? (
+                          <img src={u.photo} alt="" className="w-14 h-14 rounded-full object-cover flex-shrink-0" />
+                        ) : (
+                          <span className="w-14 h-14 rounded-full bg-gray-200 text-gray-600 font-bold flex items-center justify-center flex-shrink-0">
+                            {(u.firstname?.[0] ?? u.user_name?.[0] ?? '?').toUpperCase()}
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-base font-bold text-gray-900 truncate">{name}</div>
+                          <div className="text-sm text-gray-500 truncate">{roleLabel(u)}</div>
+                          <div className="flex flex-wrap gap-2 mt-2">
+                            {st === 'active' && badge('Active', 'bg-green-100 text-green-800')}
+                            {st === 'inactive' && badge('Inactive', 'bg-gray-100 text-gray-700')}
+                            {st === 'suspended' && badge('Suspended', 'bg-red-100 text-red-800')}
+                            {badge(roleLabel(u), 'bg-blue-100 text-blue-800')}
+                          </div>
+                        </div>
+                        <div className="text-right flex-shrink-0">
+                          <div className="text-xs text-gray-500">Last seen</div>
+                          <div className="text-sm font-bold text-gray-500">{formatLastSeen(u.last_login)}</div>
+                        </div>
+                      </div>
+                      <div className="flex border-t border-gray-200">
+                        <button
+                          onClick={() => { setUserToEdit(u); setTempPassword(null); setActivePage('Edit User'); }}
+                          aria-label={`Edit ${name}`}
+                          className="flex-1 flex items-center justify-center gap-2 py-3 text-sm font-bold text-blue-600 hover:bg-blue-50"
+                        >
+                          <Pencil className="w-4 h-4" /> Edit
+                        </button>
+                        {!isSelf && (
+                          <>
+                            <span className="w-px bg-gray-200" />
+                            <button
+                              onClick={() => handleDeleteUser(u)}
+                              aria-label={`Delete ${name}`}
+                              className="flex-1 flex items-center justify-center gap-2 py-3 text-sm font-bold text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 className="w-4 h-4" /> Delete
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+
+              {pagedTotal > 0 && (
+                <div className="flex items-center justify-between pt-2">
                   <button
-                    onClick={() => setUserPage(p => Math.min(userPageCount, p + 1))}
-                    disabled={userPage >= userPageCount}
-                    className="px-3 py-1.5 text-sm rounded-md border border-gray-300 disabled:opacity-50"
+                    onClick={() => setUserPage((p) => Math.max(1, p - 1))}
+                    disabled={userPage <= 1}
+                    aria-label="Previous page"
+                    className="flex items-center gap-1 p-2 text-[13px] font-bold text-indigo-600 disabled:opacity-50 disabled:text-gray-500"
                   >
-                    Next
+                    <ChevronLeft className="w-4 h-4" /> Prev
+                  </button>
+                  <span className="text-xs text-gray-500">{loading ? 'Loading…' : `Page ${userPage} of ${userPageCount}`}</span>
+                  <button
+                    onClick={() => setUserPage((p) => Math.min(userPageCount, p + 1))}
+                    disabled={userPage >= userPageCount}
+                    aria-label="Next page"
+                    className="flex items-center gap-1 p-2 text-[13px] font-bold text-indigo-600 disabled:opacity-50 disabled:text-gray-500"
+                  >
+                    Next <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
               )}
-            </div>
-          </>
+            </section>
+
+            <section className="space-y-3">
+              <h2 className="text-xl font-extrabold text-gray-900">Roles Overview</h2>
+              <div className="grid grid-cols-2 gap-3">
+                {roles.filter((r) => r.name !== 'admin').map((r) => (
+                  <div key={r.id} className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
+                    <div className="text-sm font-bold text-gray-900 capitalize mb-2">{r.name.replace(/_/g, ' ')}</div>
+                    {badge(`${roleCounts[r.name.toLowerCase().replace(/\s+/g, '_')] || 0} Users`, 'bg-blue-100 text-blue-800')}
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
         );
+      }
 
      case 'Add User':
         return (
@@ -753,91 +784,9 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
     }
   };
 
-  const handleSidebarClick = (title: string) => {
-    setActivePage(title);
-    // Reset forms and errors when switching pages
-    setFirstName('');
-    setLastName('');
-    setUserName('');
-    setPassword('');
-    setContact('');
-    setSelectedRoles([]);
-    setUserToEdit(null);
-    setEditingUser(null);
-    setError(null);
-  };
-
   return (
-    <div className="flex flex-col lg:flex-row h-full overflow-hidden">
-      {/* Mobile tab bar - the vertical sidebar below doesn't fit a phone width */}
-      <div className="lg:hidden flex-shrink-0 border-b border-gray-200 bg-white overflow-x-auto">
-        <div className="flex gap-1 p-2 min-w-max">
-          {sidebarItems.map((item, index) => (
-            <button
-              key={index}
-              onClick={() => handleSidebarClick(item.title)}
-              className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-left transition-colors whitespace-nowrap ${
-                activePage === item.title
-                  ? 'bg-gray-100 text-gray-900 font-medium'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-              }`}
-            >
-              <item.icon className="w-4 h-4" />
-              <span className="text-sm">{item.title}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Sidebar */}
-      <div className="hidden lg:block w-64 bg-white border-r border-gray-200 p-4 flex-shrink-0 overflow-y-auto">
-        {/* Users Section */}
-        <div className="mb-6">
-          <div className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-3">USERS</div>
-          <div className="space-y-1">
-            {sidebarItems.slice(0, 4).map((item, index) => ( // All Users, Add, Active, Inactive
-              <button
-                key={index}
-                onClick={() => handleSidebarClick(item.title)}
-                className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors ${
-                  activePage === item.title
-                    ? 'bg-gray-100 text-gray-900 font-medium'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                }`}
-              >
-                <item.icon className="w-4 h-4" />
-                <span className="text-sm">{item.title}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Security & Admin Section */}
-        <div>
-          <div className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-3">SECURITY & ADMIN</div>
-          <div className="space-y-1">
-            {sidebarItems.slice(4).map((item, index) => ( // Audit Logs
-               <button
-                key={index}
-                onClick={() => handleSidebarClick(item.title)}
-                 className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors ${
-                  activePage === item.title
-                    ? 'bg-gray-100 text-gray-900 font-medium'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                }`}
-              >
-                <item.icon className="w-4 h-4" />
-                <span className="text-sm">{item.title}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content Area */}
-       <div className="flex-1 p-6 bg-gray-50 overflow-y-auto">
-         {renderMainContent()}
-       </div>
+    <div className="p-6 bg-gray-50 h-full overflow-y-auto">
+      {renderMainContent()}
     </div>
   );
 };
