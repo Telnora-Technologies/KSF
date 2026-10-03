@@ -1,14 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  Rss, // Icon for Broadcasts
-  Send,
-  Plus,
-  X,
-  User,
-  Loader2,
+  FileText, Mic, Square, Loader2, X, Play, Pause, CheckSquare, Square as SquareIcon,
 } from 'lucide-react';
-import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
 import {
   broadcastApi,
   adminApi,
@@ -21,211 +15,168 @@ import {
 } from '../../services/api';
 import { roleDetails } from '../../constants/roleDetails';
 
-// Helper to format date
-const formatDate = (dateString: string) => {
-  try {
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return "Invalid Date";
-    return date.toLocaleString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch (e) {
-    return dateString;
-  }
-};
+// Mirrors frontend/src/features/admin/screens/AdminHubScreen.tsx (phone):
+// one page, "Broadcast / Message center", a New Broadcast card (Text / Audio,
+// Title, Send to Everyone / A Role / An Operation / People, message or audio
+// recorder, Send Broadcast with a confirmation), then Recent Broadcasts (the
+// latest four; tapping one opens "Who read it" with the Recall button) and
+// "See More Broadcasts".
+type RecipientMode = 'everyone' | 'role' | 'operation' | 'people';
+
+const PRIMARY = '#4F46E5';
+
+const formatTime = (dateString: string) =>
+  new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(dateString));
 
 const CommunicationCenter: React.FC = () => {
-  const [activePage, setActivePage] = useState<string>('Recent Broadcasts');
-  const [loading, setLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  
-  // Data State
+  const navigate = useNavigate();
+
+  const [broadcastType, setBroadcastType] = useState<'text' | 'audio'>('text');
+  const [title, setTitle] = useState('');
+  const [message, setMessage] = useState('');
+  const [isSending, setIsSending] = useState(false);
+
   const [broadcasts, setBroadcasts] = useState<ApiBroadcast[]>([]);
-  const [newBroadcast, setNewBroadcast] = useState({
-    title: '',
-    type: 'text', // 'text', 'audio', 'video', 'document', 'image'
-    message: '', // Will hold text or base64 data URL
-  });
+  const [loadingBroadcasts, setLoadingBroadcasts] = useState(true);
 
-  // Targeting state - mirrors AdminHubScreen.tsx's real recipient modes
-  // exactly (everyone/role/operation/people). "Team Leads Only" is Gideon's
-  // own broadcast mode (BroadcastScreen.tsx), not Admin's, so it's not an
-  // option here; "units" and "unit heads only" were removed (C-targets)
-  // earlier since the backend has no such concept any more.
-  const [targetMode, setTargetMode] = useState<'everyone' | 'role' | 'operation' | 'users'>('everyone');
-  const [allUsers, setAllUsers] = useState<ApiUser[]>([]);
-  const [operations, setOperations] = useState<ApiOperation[]>([]);
-  const [selectedRole, setSelectedRole] = useState<string>('');
-  const [selectedOperationId, setSelectedOperationId] = useState<string>('');
+  const [recipientMode, setRecipientMode] = useState<RecipientMode>('everyone');
+  const [selectedRole, setSelectedRole] = useState<string | null>(null);
+  const [selectedOperationId, setSelectedOperationId] = useState<number | null>(null);
   const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
+  const [operations, setOperations] = useState<ApiOperation[]>([]);
+  const [people, setPeople] = useState<ApiUser[]>([]);
 
-  // Recall / receipts
-  const [receiptsFor, setReceiptsFor] = useState<ApiBroadcast | null>(null);
+  // Audio: record in the browser (like the phone's mic button) or pick a file.
+  const [recording, setRecording] = useState(false);
+  const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+
+  // Who read it
+  const [receiptsFor, setReceiptsFor] = useState<{ id: number; title: string } | null>(null);
   const [receipts, setReceipts] = useState<ApiBroadcastReceipt[]>([]);
   const [loadingReceipts, setLoadingReceipts] = useState(false);
-  const [recallingId, setRecallingId] = useState<number | null>(null);
+  const [isRecalling, setIsRecalling] = useState(false);
 
-  const sidebarItems = [
-    { title: 'Recent Broadcasts', icon: Rss },
-    { title: 'Send Broadcast', icon: Send },
-  ];
-  
-  // Fetch data when activePage changes
-  useEffect(() => {
-    const fetchBroadcasts = async () => {
-      if (activePage === 'Recent Broadcasts') {
-        setLoading(true);
-        setError(null);
-        try {
-          const response = await broadcastApi.getUsersBroadcasts();
-          if (response.success && Array.isArray(response.data)) {
-            setBroadcasts(response.data.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
-          } else {
-            throw new Error('Failed to fetch broadcasts');
-          }
-        } catch (err: any) {
-          setError(err.message || 'An error occurred.');
-        } finally {
-          setLoading(false);
-        }
+  const [playingId, setPlayingId] = useState<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const loadBroadcasts = async () => {
+    setLoadingBroadcasts(true);
+    try {
+      const res = await broadcastApi.getUsersBroadcasts();
+      if (res.success && Array.isArray(res.data)) {
+        setBroadcasts([...res.data].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
       }
-    };
-
-    fetchBroadcasts();
-  }, [activePage]);
-
-  // Load users/operations once, for the targeting picker on the Send Broadcast page
-  useEffect(() => {
-    const fetchTargetingData = async () => {
-      if (activePage === 'Send Broadcast' && allUsers.length === 0) {
-        try {
-          const [opsRes, usersRes] = await Promise.all([
-            operationsApi.getAllOperations(),
-            adminApi.getAllUsers(),
-          ]);
-          if (opsRes.success && Array.isArray(opsRes.data)) setOperations(opsRes.data);
-          if (usersRes.success && Array.isArray(usersRes.data)) setAllUsers(usersRes.data);
-        } catch (err) {
-          console.error('Failed to load targeting data:', err);
-        }
-      }
-    };
-    fetchTargetingData();
-  }, [activePage, allUsers.length]);
-
-  const toggleUserSelection = (userId: number) => {
-    setSelectedUserIds(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
-  };
-
-  // --- Form Handlers ---
-  
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    setNewBroadcast(prev => ({ ...prev, [name]: value }));
-    
-    // Clear message if type changes to a file-based type
-    if (name === 'type' && value === 'audio') {
-        setNewBroadcast(prev => ({ ...prev, message: '' }));
+    } catch {
+      setBroadcasts([]);
+    } finally {
+      setLoadingBroadcasts(false);
     }
   };
-  
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+
+  useEffect(() => { loadBroadcasts(); }, []);
+
+  useEffect(() => {
+    if (recipientMode === 'operation' && operations.length === 0) {
+      operationsApi.getAllOperations().then((r) => { if (r.success && Array.isArray(r.data)) setOperations(r.data); }).catch(() => undefined);
+    }
+    if (recipientMode === 'people' && people.length === 0) {
+      adminApi.getAllUsers().then((r) => { if (r.success && Array.isArray(r.data)) setPeople(r.data); }).catch(() => undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recipientMode]);
+
+  const toggleUser = (id: number) =>
+    setSelectedUserIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  const recipientTargets = (): ApiBroadcastTarget[] | undefined => {
+    switch (recipientMode) {
+      case 'role': return selectedRole ? [{ role_name: selectedRole }] : undefined;
+      case 'operation': return selectedOperationId ? [{ operation_id: selectedOperationId }] : undefined;
+      case 'people': return selectedUserIds.length > 0 ? selectedUserIds.map((user_id) => ({ user_id })) : undefined;
+      default: return undefined;
+    }
+  };
+  const recipientReady = recipientMode === 'everyone' || !!recipientTargets();
+  const recipientSummary =
+    recipientMode === 'everyone' ? 'Everyone' :
+    recipientMode === 'role' ? (selectedRole ? (roleDetails as any)[selectedRole]?.title || selectedRole : 'Choose a role') :
+    recipientMode === 'operation' ? (operations.find((o) => o.id === selectedOperationId)?.name || 'Choose an operation') :
+    selectedUserIds.length > 0 ? `${selectedUserIds.length} ${selectedUserIds.length === 1 ? 'person' : 'people'}` : 'Choose people';
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : undefined;
+      const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      chunksRef.current = [];
+      rec.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+      rec.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunksRef.current, { type: rec.mimeType || 'audio/webm' });
+        const reader = new FileReader();
+        reader.onload = () => setRecordedUrl(String(reader.result));
+        reader.readAsDataURL(blob);
+      };
+      recorderRef.current = rec;
+      rec.start();
+      setRecording(true);
+    } catch {
+      alert('Could not start recording. Allow microphone access, or upload an audio file instead.');
+    }
+  };
+
+  const stopRecording = () => {
+    recorderRef.current?.stop();
+    setRecording(false);
+  };
+
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (loadEvent) => {
-        const base64String = loadEvent.target?.result as string;
-        setNewBroadcast(prev => ({ ...prev, message: base64String }));
-      };
-      reader.onerror = () => {
-        setError("Failed to read file.");
-      };
-      reader.readAsDataURL(file);
-    }
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setRecordedUrl(String(reader.result));
+    reader.readAsDataURL(file);
   };
-  
-  const handleSubmitBroadcast = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newBroadcast.title || !newBroadcast.message) {
-        setError("Title and Message (or file) are required.");
-        return;
-    }
-    if (targetMode === 'role' && !selectedRole) {
-        setError("Choose a role to target.");
-        return;
-    }
-    if (targetMode === 'operation' && !selectedOperationId) {
-        setError("Choose an operation to target.");
-        return;
-    }
-    if (targetMode === 'users' && selectedUserIds.length === 0) {
-        setError("Select at least one user to target.");
-        return;
-    }
 
-    // Real backend target shape (pkg/Broadcast/model) - role_name/
-    // operation_id/team_leads_only, no units concept at all (C-targets).
-    let targets: ApiBroadcastTarget[] | undefined;
-    if (targetMode === 'role') {
-        targets = [{ role_name: selectedRole }];
-    } else if (targetMode === 'operation') {
-        targets = [{ operation_id: Number(selectedOperationId) }];
-    } else if (targetMode === 'users') {
-        targets = selectedUserIds.map(user_id => ({ user_id }));
+  const handleSend = async () => {
+    if (!title) { alert('Please provide a title for the broadcast.'); return; }
+    if (!recipientReady) { alert('Pick a role, operation or at least one person, or switch back to Everyone.'); return; }
+    const targets = recipientTargets();
+    let payloadMessage: string;
+    if (broadcastType === 'text') {
+      if (!message) { alert('Please enter a message.'); return; }
+      payloadMessage = message;
+    } else {
+      if (!recordedUrl) { alert('Please record an audio message.'); return; }
+      payloadMessage = recordedUrl;
     }
+    if (!window.confirm(
+      `Send this broadcast to ${recipientSummary}${recipientMode === 'everyone' ? ' — every account in the system' : ''}? This creates an in-app notification for each recipient and can only be recalled before anyone reads it.`
+    )) return;
 
-    setIsSubmitting(true);
-    setError(null);
-
+    setIsSending(true);
     try {
-        const response = await broadcastApi.createBroadcast({
-            title: newBroadcast.title,
-            type: newBroadcast.type,
-            message: newBroadcast.message,
-            targets,
-        });
-
-        if (response.success) {
-            setNewBroadcast({ title: '', type: 'text', message: '' }); // Reset form
-            setTargetMode('everyone');
-            setSelectedRole('');
-            setSelectedOperationId('');
-            setSelectedUserIds([]);
-            setActivePage('Recent Broadcasts'); // Switch to recent broadcasts
-        } else {
-            throw new Error((response as any).message || 'Failed to send broadcast.');
-        }
+      const res = await broadcastApi.createBroadcast({ title, type: broadcastType, message: payloadMessage, targets });
+      if (!res.success) throw new Error((res as any).message || 'An error occurred.');
+      alert(`Broadcast created and notifications recorded for: ${recipientSummary}.`);
+      setTitle(''); setMessage(''); setRecordedUrl(null);
+      setRecipientMode('everyone'); setSelectedRole(null); setSelectedOperationId(null); setSelectedUserIds([]);
+      loadBroadcasts();
     } catch (err: any) {
-        setError(err.message);
+      alert(err?.message || 'An error occurred.');
     } finally {
-        setIsSubmitting(false);
-    }
-  };
-  
-  const handleRecall = async (broadcast: ApiBroadcast) => {
-    if (!window.confirm(`Recall "${broadcast.title}"? This pulls it back for anyone who hasn't read it yet.`)) return;
-    setRecallingId(broadcast.id);
-    try {
-      const res = await broadcastApi.recallBroadcast(broadcast.id);
-      if (!res.success) throw new Error((res as any).message || 'Failed to recall broadcast.');
-      setBroadcasts(prev => prev.filter(b => b.id !== broadcast.id));
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setRecallingId(null);
+      setIsSending(false);
     }
   };
 
-  const handleViewReceipts = async (broadcast: ApiBroadcast) => {
-    setReceiptsFor(broadcast);
+  const openReceipts = async (b: { id: number; title: string }) => {
+    setReceiptsFor(b);
+    setReceipts([]);
     setLoadingReceipts(true);
     try {
-      const res = await broadcastApi.getBroadcastReceipts(broadcast.id);
+      const res = await broadcastApi.getBroadcastReceipts(b.id);
       if (res.success) setReceipts(res.data);
     } catch {
       setReceipts([]);
@@ -234,320 +185,219 @@ const CommunicationCenter: React.FC = () => {
     }
   };
 
-  // Helper to render broadcast content
-  const renderBroadcastContent = (broadcast: ApiBroadcast) => {
-    const { type, message } = broadcast;
-    
-    if (!message) return <p className="text-gray-500 italic">No content</p>;
+  const readCount = receipts.filter((r) => r.is_read).length;
 
-    switch (type) {
-      case 'text':
-        return <p className="text-gray-700 whitespace-pre-wrap">{message}</p>;
-      case 'emergency':
-        return <p className="text-red-700 font-semibold whitespace-pre-wrap">{message}</p>;
-      case 'audio':
-        return <audio controls src={message} className="w-full"><a href={message} download>Download audio</a></audio>;
-      default:
-        return <p className="text-gray-500 italic">Unsupported content type: {type}</p>;
+  const handleRecall = async () => {
+    if (!receiptsFor) return;
+    if (!window.confirm('Recall this broadcast?\n\nThis removes it for everyone who has not read it yet. It cannot be undone.')) return;
+    setIsRecalling(true);
+    try {
+      const res = await broadcastApi.recallBroadcast(receiptsFor.id);
+      if (!res.success) throw new Error((res as any).message || 'At least one person may have already read it.');
+      alert('The broadcast was removed.');
+      setReceiptsFor(null);
+      loadBroadcasts();
+    } catch (err: any) {
+      alert(err?.message || 'At least one person may have already read it.');
+    } finally {
+      setIsRecalling(false);
     }
   };
 
-  // --- Main Content Rendering Logic ---
-  const renderMainContent = () => {
-    switch (activePage) {
-      case 'Recent Broadcasts':
-        return (
-          <>
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center"><Rss className="w-5 h-5 text-gray-900" /></div>
-                <h1 className="text-2xl font-bold text-gray-900">Recent Broadcasts</h1>
-              </div>
-              <Button className="bg-gray-900 hover:bg-gray-800 text-white" onClick={() => setActivePage('Send Broadcast')}>
-                <Plus className="w-4 h-4 mr-2" /> New Broadcast
-              </Button>
-            </div>
-            
-            {loading ? (
-                <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-gray-500" /></div>
-            ) : error ? (
-                <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>
-            ) : (
-                <div className="space-y-6">
-                    {broadcasts.length === 0 ? (
-                        <p className="text-center text-gray-500 py-12">No broadcasts found.</p>
-                    ) : (
-                        broadcasts.map(broadcast => (
-                            <div key={broadcast.id} className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-                                <div className="flex justify-between items-start">
-                                    <h3 className="text-lg font-semibold text-gray-900">{broadcast.title}</h3>
-                                    <span className="text-xs text-gray-500 flex-shrink-0 ml-4">{formatDate(broadcast.created_at)}</span>
-                                </div>
-                                <div className="flex items-center space-x-2 text-sm text-gray-600 mt-1 mb-4">
-                                    <User className="w-4 h-4" />
-                                    <span>by {broadcast.creator?.user_name || 'System'}</span>
-                                    <span className="text-gray-300">|</span>
-                                    <span>Type: {broadcast.type}</span>
-                                </div>
-                                <div className="mt-4">
-                                    {renderBroadcastContent(broadcast)}
-                                </div>
-                                <div className="mt-4 pt-4 border-t border-gray-100 flex items-center gap-2">
-                                    <Button size="sm" variant="outline" className="text-gray-700 border-gray-300" onClick={() => handleViewReceipts(broadcast)}>
-                                        Who's Read It?
-                                    </Button>
-                                    <Button size="sm" variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" disabled={recallingId === broadcast.id} onClick={() => handleRecall(broadcast)}>
-                                        {recallingId === broadcast.id ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : null} Recall
-                                    </Button>
-                                </div>
-                            </div>
-                        ))
-                    )}
-                </div>
-            )}
-
-            {receiptsFor && (
-              <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setReceiptsFor(null)}>
-                <div className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-                  <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
-                    <h3 className="text-lg font-bold text-gray-900">Who's Read "{receiptsFor.title}"</h3>
-                    <button onClick={() => setReceiptsFor(null)} className="p-1 hover:bg-gray-100 rounded-full"><X className="w-5 h-5 text-gray-400" /></button>
-                  </div>
-                  <div className="p-4">
-                    {loadingReceipts ? (
-                      <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-gray-500" /></div>
-                    ) : receipts.length === 0 ? (
-                      <p className="text-sm text-gray-500 text-center py-8">No recipients found.</p>
-                    ) : (
-                      <div className="divide-y divide-gray-100">
-                        {receipts.map(r => (
-                          <div key={r.user_id} className="flex items-center justify-between py-2 text-sm">
-                            <span className="text-gray-900">{r.name}</span>
-                            <span className={r.is_read ? 'text-emerald-600 font-medium' : 'text-gray-400'}>{r.is_read ? 'Read' : 'Unread'}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-          </>
-        );
-
-      case 'Send Broadcast':
-        return (
-          <>
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center"><Send className="w-5 h-5 text-gray-900" /></div>
-                <h1 className="text-2xl font-bold text-gray-900">Send New Broadcast</h1>
-              </div>
-            </div>
-            
-            <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm max-w-2xl mx-auto">
-              <form onSubmit={handleSubmitBroadcast} className="space-y-4">
-                {error && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md">{error}</div>}
-
-                <Input
-              className="bg-white border-gray-300 text-gray-900"
-                  label="Title"
-                  name="title"
-                  value={newBroadcast.title}
-                  onChange={handleInputChange}
-                  required
-                />
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Send To</label>
-                  <div className="flex flex-wrap gap-2 mb-3">
-                    {([
-                      { key: 'everyone', label: 'Everyone' },
-                      { key: 'role', label: 'A Role' },
-                      { key: 'operation', label: 'An Operation' },
-                      { key: 'users', label: 'Specific Users' },
-                    ] as const).map(opt => (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => setTargetMode(opt.key)}
-                        className={`px-3 py-1.5 text-sm rounded-lg border transition-colors ${
-                          targetMode === opt.key
-                            ? 'bg-gray-900 text-white border-gray-900'
-                            : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {targetMode === 'role' && (
-                    <select
-                      value={selectedRole}
-                      onChange={(e) => setSelectedRole(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm bg-white"
-                    >
-                      <option value="" disabled>Select a role</option>
-                      {Object.entries(roleDetails).map(([role, details]) => (
-                        <option key={role} value={role}>{details.title}</option>
-                      ))}
-                    </select>
-                  )}
-
-                  {targetMode === 'operation' && (
-                    <select
-                      value={selectedOperationId}
-                      onChange={(e) => setSelectedOperationId(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm bg-white"
-                    >
-                      <option value="" disabled>Select an operation</option>
-                      {operations.map(op => (
-                        <option key={op.id} value={op.id}>{op.name}</option>
-                      ))}
-                    </select>
-                  )}
-
-                  {targetMode === 'users' && (
-                    <div className="border border-gray-200 rounded-md max-h-40 overflow-y-auto p-3 space-y-2">
-                      {allUsers.length > 0 ? allUsers.map(u => (
-                        <label key={u.id} className="flex items-center">
-                          <input
-                            type="checkbox"
-                            checked={selectedUserIds.includes(u.id)}
-                            onChange={() => toggleUserSelection(u.id)}
-                            className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                          />
-                          <span className="ml-2 text-sm text-gray-700">{u.firstname} {u.lastname} ({u.user_name})</span>
-                        </label>
-                      )) : <p className="text-sm text-gray-500">No users available.</p>}
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label htmlFor="type" className="block text-sm font-medium text-gray-700 mb-1">Broadcast Type</label>
-                  <select
-                    id="type"
-                    name="type"
-                    value={newBroadcast.type}
-                    onChange={handleInputChange}
-                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                  >
-                    <option value="text">Text</option>
-                    <option value="audio">Audio</option>
-                  </select>
-                </div>
-
-                {newBroadcast.type === 'text' ? (
-                  <div>
-                    <label htmlFor="message" className="block text-sm font-medium text-gray-700 mb-1">Message</label>
-                    <textarea
-                      id="message"
-                      name="message"
-                      rows={6}
-                      value={newBroadcast.message}
-                      onChange={handleInputChange}
-                      className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                      required
-                    />
-                  </div>
-                ) : (
-                  <div>
-                    <label htmlFor="file" className="block text-sm font-medium text-gray-700 mb-1">Upload File</label>
-                    <input
-                      id="file"
-                      name="file"
-                      type="file"
-                      onChange={handleFileChange}
-                      className="w-full text-sm text-gray-500
-                        file:mr-4 file:py-2 file:px-4
-                        file:rounded-md file:border-0
-                        file:text-sm file:font-semibold
-                        file:bg-gray-100 file:text-gray-700
-                        hover:file:bg-gray-200"
-                      required
-                    />
-                    {newBroadcast.message && (
-                        <div className="mt-2 text-xs text-green-600">File loaded!</div>
-                    )}
-                  </div>
-                )}
-                
-                <div className="pt-4 flex justify-end">
-                  <Button type="submit" className="bg-gray-900 hover:bg-gray-800 text-white" disabled={isSubmitting}>
-                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                    Send Broadcast
-                  </Button>
-                </div>
-              </form>
-            </div>
-          </>
-        );
-      
-      default:
-        return (
-          <div className="flex items-center justify-center h-full">
-            <h2 className="text-xl font-semibold text-gray-500">
-              Page not found
-            </h2>
-          </div>
-        );
+  const playAudio = (b: ApiBroadcast) => {
+    if (!b.message || !String(b.message).startsWith('http')) {
+      alert('The broadcast does not contain a valid audio URL.');
+      return;
     }
+    if (playingId === b.id) {
+      audioRef.current?.pause();
+      setPlayingId(null);
+      return;
+    }
+    audioRef.current?.pause();
+    const a = new Audio(b.message);
+    a.onended = () => setPlayingId(null);
+    audioRef.current = a;
+    a.play().then(() => setPlayingId(b.id)).catch(() => alert('Could not play the audio file.'));
   };
 
+  const segBtn = (active: boolean) =>
+    `flex-1 flex items-center justify-center gap-2 py-2 rounded-md text-sm font-semibold ${active ? 'text-indigo-600 shadow-sm' : 'text-gray-500'}`;
+  const segStyle = (active: boolean) => (active ? { backgroundColor: `${PRIMARY}1A` } : undefined);
+
+  const recipientOptions: { key: RecipientMode; label: string }[] = [
+    { key: 'everyone', label: 'Everyone' },
+    { key: 'role', label: 'A Role' },
+    { key: 'operation', label: 'An Operation' },
+    { key: 'people', label: 'People' },
+  ];
 
   return (
-    <div className="flex flex-col lg:flex-row h-full overflow-hidden">
-      {/* Mobile tab bar - the vertical sidebar below doesn't fit a phone width */}
-      <div className="lg:hidden flex-shrink-0 border-b border-gray-200 bg-white overflow-x-auto">
-        <div className="flex gap-1 p-2 min-w-max">
-          {sidebarItems.map((item, index) => (
-            <button
-              key={index}
-              onClick={() => setActivePage(item.title)}
-              className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-left transition-colors whitespace-nowrap ${
-                activePage === item.title
-                  ? 'bg-gray-100 text-gray-900 font-medium'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-              }`}
-            >
-              <item.icon className="w-4 h-4" />
-              <span className="text-sm">{item.title}</span>
-            </button>
-          ))}
+    <div className="p-6 bg-gray-50 h-full overflow-y-auto">
+      <div className="max-w-2xl space-y-6">
+        <div>
+          <h1 className="text-xl font-bold text-gray-900">Broadcast</h1>
+          <p className="text-sm text-gray-500 mt-0.5">Message center</p>
         </div>
-      </div>
 
-      {/* Sidebar */}
-      <div className="hidden lg:block w-64 bg-white border-r border-gray-200 p-4 flex-shrink-0">
-        <div className="mb-6">
-          <div className="text-xs font-medium text-gray-600 uppercase tracking-wider mb-3">
-            Broadcast
+        <section className="bg-white rounded-xl p-4 border border-gray-200">
+          <h2 className="text-lg font-bold text-gray-900 mb-4">New Broadcast</h2>
+
+          <div className="flex bg-white rounded-lg p-1 mb-4 border border-gray-100">
+            <button className={segBtn(broadcastType === 'text')} style={segStyle(broadcastType === 'text')} onClick={() => setBroadcastType('text')} aria-label="Text broadcast">
+              <FileText className="w-5 h-5" /> Text
+            </button>
+            <button className={segBtn(broadcastType === 'audio')} style={segStyle(broadcastType === 'audio')} onClick={() => setBroadcastType('audio')} aria-label="Audio broadcast">
+              <Mic className="w-5 h-5" /> Audio
+            </button>
           </div>
-          <div className="space-y-1">
-            {sidebarItems.map((item, index) => (
-              <button
-                key={index}
-                onClick={() => setActivePage(item.title)} // Update active page
-                className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors ${
-                  activePage === item.title // Style based on activePage
-                    ? 'bg-gray-100 text-gray-900 font-medium'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                }`}
-              >
-                <item.icon className="w-4 h-4" />
-                <span className="text-sm">{item.title}</span>
+
+          <input
+            type="text" placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)}
+            className="w-full bg-white border border-gray-200 rounded-xl p-4 text-base text-gray-900 mb-3 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+
+          <p className="text-xs text-gray-500 mb-1.5">Send to</p>
+          <div className="flex bg-white rounded-lg p-1 mb-4 border border-gray-100">
+            {recipientOptions.map((o) => (
+              <button key={o.key} className={segBtn(recipientMode === o.key)} style={segStyle(recipientMode === o.key)}
+                onClick={() => setRecipientMode(o.key)} aria-label={`Send to ${o.label}`}>
+                {o.label}
               </button>
             ))}
           </div>
-        </div>
+
+          {recipientMode === 'role' && (
+            <div className="flex overflow-x-auto gap-2 mb-3.5 pb-1">
+              {Object.entries(roleDetails).map(([role, details]) => (
+                <button key={role} onClick={() => setSelectedRole(role)}
+                  className={`flex-shrink-0 px-3 py-2 rounded-md text-sm font-semibold ${selectedRole === role ? 'text-indigo-600' : 'text-gray-500'}`}
+                  style={segStyle(selectedRole === role)}>
+                  {(details as any)?.title}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {recipientMode === 'operation' && (
+            <div className="flex overflow-x-auto gap-2 mb-3.5 pb-1">
+              {operations.map((op) => (
+                <button key={op.id} onClick={() => setSelectedOperationId(op.id)}
+                  className={`flex-shrink-0 px-3 py-2 rounded-md text-sm font-semibold max-w-[200px] truncate ${selectedOperationId === op.id ? 'text-indigo-600' : 'text-gray-500'}`}
+                  style={segStyle(selectedOperationId === op.id)}>
+                  {op.name}
+                </button>
+              ))}
+              {operations.length === 0 && <p className="text-sm text-gray-900">No operations found.</p>}
+            </div>
+          )}
+
+          {recipientMode === 'people' && (
+            <div className="max-h-[180px] overflow-y-auto mb-3.5">
+              {people.map((u) => {
+                const picked = selectedUserIds.includes(u.id);
+                return (
+                  <button key={u.id} onClick={() => toggleUser(u.id)} role="checkbox" aria-checked={picked}
+                    className="w-full flex items-center justify-between py-2.5 border-b border-gray-200 text-left">
+                    <span className="text-base font-bold text-gray-900">{u.firstname} {u.lastname}</span>
+                    {picked ? <CheckSquare className="w-5 h-5 text-indigo-600" /> : <SquareIcon className="w-5 h-5 text-gray-500" />}
+                  </button>
+                );
+              })}
+              {people.length === 0 && <p className="text-sm text-gray-900">Nobody available to pick.</p>}
+            </div>
+          )}
+
+          {broadcastType === 'text' ? (
+            <textarea
+              placeholder="Type your message here..." value={message} onChange={(e) => setMessage(e.target.value)}
+              className="w-full bg-white border border-gray-200 rounded-xl p-4 text-base text-gray-900 min-h-[120px] mb-4 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          ) : (
+            <div className="flex flex-col items-center py-5">
+              <button onClick={recording ? stopRecording : startRecording} aria-label={recording ? 'Stop recording' : 'Start recording'} className="mb-3">
+                {recording ? <Square className="w-16 h-16 text-red-500" /> : <Mic className="w-16 h-16 text-indigo-600" />}
+              </button>
+              <p className="text-base text-gray-500">{recording ? 'Recording...' : (recordedUrl ? 'Recording complete' : 'Tap to record')}</p>
+              <label className="mt-3 text-xs text-gray-500">
+                or upload an audio file{' '}
+                <input type="file" accept="audio/*" onChange={handleFile} className="text-xs" />
+              </label>
+            </div>
+          )}
+
+          <button onClick={handleSend} disabled={isSending} aria-label="Send Broadcast"
+            className="w-full py-4 rounded-xl text-white text-base font-semibold disabled:opacity-60" style={{ backgroundColor: PRIMARY }}>
+            {isSending ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : 'Send Broadcast'}
+          </button>
+        </section>
+
+        <section className="bg-white rounded-xl p-4 border border-gray-200">
+          <h2 className="text-lg font-bold text-gray-900 mb-4">Recent Broadcasts</h2>
+          {loadingBroadcasts ? (
+            <div className="flex justify-center py-4"><Loader2 className="w-6 h-6 animate-spin text-gray-500" /></div>
+          ) : broadcasts.slice(0, 4).map((b) => (
+            <div key={b.id} onClick={() => openReceipts({ id: b.id, title: b.title })} role="button" aria-label={`View who read "${b.title}"`}
+              className="border-b border-gray-200 py-4 cursor-pointer hover:bg-gray-50">
+              <p className="text-base font-bold text-gray-900 mb-1">{b.title}</p>
+              {b.type !== 'audio' ? (
+                <p className="text-sm text-gray-900 mb-2 whitespace-pre-wrap">{b.message}</p>
+              ) : (
+                <button onClick={(e) => { e.stopPropagation(); playAudio(b); }} aria-label={playingId === b.id ? 'Pause audio message' : 'Play audio message'}
+                  className="flex items-center gap-2 py-2.5 text-indigo-600 font-semibold">
+                  {playingId === b.id ? <Pause className="w-8 h-8" /> : <Play className="w-8 h-8" />} Play Audio Message
+                </button>
+              )}
+              <div className="flex justify-between items-center text-xs text-gray-500">
+                <span>Sent: {formatTime(b.created_at)}</span>
+                <span className="font-bold text-indigo-600">Who read it →</span>
+              </div>
+            </div>
+          ))}
+          {!loadingBroadcasts && broadcasts.length === 0 && <p className="text-sm text-gray-500">No broadcasts found.</p>}
+          <div className="pt-4 text-center">
+            <button onClick={() => navigate(`${window.location.pathname}?page=notifications`)} aria-label="See More Broadcasts"
+              className="text-sm font-semibold text-indigo-600">See More Broadcasts</button>
+          </div>
+        </section>
       </div>
 
-      {/* Main Content Area */}
-      <div className="flex-1 p-6 overflow-y-auto bg-gray-50">
-         {renderMainContent()} {/* Render dynamic content */}
-      </div>
+      {receiptsFor && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setReceiptsFor(null)}>
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="p-5 flex items-center gap-3">
+              <button onClick={() => setReceiptsFor(null)} aria-label="Close" className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center">
+                <X className="w-5 h-5 text-gray-900" />
+              </button>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-xl font-bold text-gray-900 truncate">{receiptsFor.title}</h3>
+                <p className="text-sm text-gray-500 mt-0.5">Who read it</p>
+              </div>
+            </div>
+            <div className="px-5 pb-5">
+              {loadingReceipts ? (
+                <div className="flex justify-center py-6"><Loader2 className="w-6 h-6 animate-spin text-indigo-600" /></div>
+              ) : (
+                <>
+                  <p className="text-lg font-bold text-gray-900 mb-3">{readCount} of {receipts.length} have read it</p>
+                  {receipts.map((r) => (
+                    <div key={r.user_id} className="flex items-center justify-between border-b border-gray-200 py-4">
+                      <span className="text-base font-bold text-gray-900">{r.name}</span>
+                      <span className={`font-bold ${r.is_read ? 'text-green-600' : 'text-gray-500'}`}>{r.is_read ? 'Read' : 'Not read yet'}</span>
+                    </div>
+                  ))}
+                  {receipts.length === 0 && <p className="text-sm text-gray-900">Nobody was reached by this broadcast.</p>}
+                  <button onClick={handleRecall} disabled={isRecalling || readCount > 0}
+                    aria-label={readCount > 0 ? 'Cannot recall, already read' : 'Recall Broadcast'}
+                    className={`w-full mt-5 py-4 rounded-xl bg-red-500 text-white text-base font-semibold ${(isRecalling || readCount > 0) ? 'opacity-50' : ''}`}>
+                    {isRecalling ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : readCount > 0 ? 'Cannot recall — already read' : 'Recall Broadcast'}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
