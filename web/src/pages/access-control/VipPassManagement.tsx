@@ -14,7 +14,7 @@ const VIP_LEVELS: Array<{ value: 'standard' | 'priority' | 'vvip'; label: string
   { value: 'vvip', label: 'VVIP' },
 ];
 const emptyVehicleForm: ApiCreateVipVehiclePayload = {
-  plate_number: '', vehicle_type: 'Sedan', vehicle_make: '', vehicle_model: '', vehicle_color: '',
+  owner_name: '', plate_number: '', vehicle_type: 'Sedan', vehicle_make: '', vehicle_model: '', vehicle_color: '',
   driver_name: '', driver_phone: '', vip_level: 'standard', parking_slot: '', notes: '',
 };
 
@@ -43,7 +43,9 @@ const PAGE_SIZE = 20;
 // vip-vehicles routes, for vehicles not linked to a directory person) and
 // from the legacy VIP *passes* entity (pass_number/expiry/suspend/revoke)
 // still used by Gideon's read-only view - neither of those is touched here.
-const VipPassManagement: React.FC = () => {
+// readOnly: Gideon can view the VIP directory, presence and visit history but not change anything
+// (same rule as the phone's BadgePassScreen: canManageVip).
+const VipPassManagement: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) => {
   const [members, setMembers] = useState<ApiVipMember[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -155,6 +157,7 @@ const VipPassManagement: React.FC = () => {
         setHasVehicle(true);
         setLinkedVehicleId(linked.id);
         setVehicleForm({
+          owner_name: (linked as any).owner_name || '',
           plate_number: linked.plate_number,
           vehicle_type: linked.vehicle_type || 'Sedan',
           vehicle_make: linked.vehicle_make || '',
@@ -315,12 +318,14 @@ const VipPassManagement: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">VIP Management</h1>
-          <p className="text-sm text-gray-600">The VIP directory — search, check in/out, and flag VIPs for attention</p>
+          <h1 className="text-2xl font-bold text-gray-900">{readOnly ? 'VIP Directory' : 'VIP Management'}</h1>
+          <p className="text-sm text-gray-600">{readOnly ? 'View VIPs, presence, and visit history (read-only)' : 'The VIP directory — search, check in/out, and flag VIPs for attention'}</p>
         </div>
-        <Button className="bg-gray-900 hover:bg-gray-700 text-white" onClick={openCreateModal}>
-          <Plus className="w-4 h-4 mr-2" /> Register VIP
-        </Button>
+        {!readOnly && (
+          <Button className="bg-gray-900 hover:bg-gray-700 text-white" onClick={openCreateModal}>
+            <Plus className="w-4 h-4 mr-2" /> Register VIP
+          </Button>
+        )}
       </div>
 
       <div className="flex items-center gap-2 bg-green-50 text-green-700 rounded-lg px-4 py-2 w-fit">
@@ -403,7 +408,7 @@ const VipPassManagement: React.FC = () => {
                       )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-1">
-                      {member.present ? (
+                      {!readOnly && (member.present ? (
                         <Button size="sm" variant="outline" className="border-gray-300 text-gray-700" onClick={() => handleCheckOut(member)}>
                           <LogOut className="w-4 h-4 mr-1" /> Check Out
                         </Button>
@@ -411,10 +416,11 @@ const VipPassManagement: React.FC = () => {
                         <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleCheckIn(member)}>
                           <LogIn className="w-4 h-4 mr-1" /> Check In
                         </Button>
-                      )}
+                      ))}
                       <Button variant="ghost" size="sm" className="text-gray-400 hover:text-gray-700" onClick={() => openHistoryModal(member)} title="Visit history">
                         <History className="w-4 h-4" />
                       </Button>
+                      {!readOnly && (<>
                       <Button variant="ghost" size="sm" className="text-gray-400 hover:text-gray-700" onClick={() => openEditModal(member)} title="Edit">
                         <Edit className="w-4 h-4" />
                       </Button>
@@ -430,6 +436,7 @@ const VipPassManagement: React.FC = () => {
                       <Button variant="ghost" size="sm" className="text-red-400 hover:text-red-700" onClick={() => handleDelete(member)} title="Remove">
                         <Trash2 className="w-4 h-4" />
                       </Button>
+                      </>)}
                     </td>
                   </tr>
                 ))

@@ -9,7 +9,7 @@ import GideonIncidents from './GideonIncidents';
 import GideonBroadcast from './GideonBroadcast';
 import Schedules from '../admin/Schedules';
 import GideonOperationReport from './GideonOperationReport';
-import GideonVipPasses from './GideonVipPasses';
+import VipPassManagement from '../access-control/VipPassManagement';
 import GideonBlacklist from './GideonBlacklist';
 import GideonEscalations from './GideonEscalations';
 import CentralMap from '../admin/CentralMap';
@@ -49,7 +49,7 @@ const GideonLayout: React.FC = () => {
       case 'operation-report':
         return <GideonOperationReport />;
       case 'badge-pass':
-        return <GideonVipPasses />;
+        return <VipPassManagement readOnly />;
       case 'blacklist':
         return <GideonBlacklist />;
       case 'escalations':

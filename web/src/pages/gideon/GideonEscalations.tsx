@@ -58,10 +58,11 @@ const GideonEscalations: React.FC = () => {
   }, [fetchData]);
 
   const handleEscalate = async (incident: ApiIncident) => {
-    if (!window.confirm(`Escalate "${incident.type}" to Admin for immediate review?`)) return;
+    if (!window.confirm(`Are you sure you want to escalate "${incident.type}" to Admin for immediate review?`)) return;
     setBusyId(incident.id);
     try {
       await incidentApi.escalateIncidentToAdmin(incident.id);
+      alert('Incident has been escalated to Admin.');
       await fetchData();
     } catch {
       alert('Failed to escalate incident. Please try again.');
@@ -75,6 +76,7 @@ const GideonEscalations: React.FC = () => {
     setBusyId(reassignTarget.id);
     try {
       await incidentApi.reassignIncident(reassignTarget.id, role as any);
+      alert(`Incident has been reassigned to ${label}.`);
       setReassignTarget(null);
       await fetchData();
     } catch (err: any) {
@@ -94,16 +96,17 @@ const GideonEscalations: React.FC = () => {
     // phone's EscalationScreen.tsx counts this exact status string, so this
     // matches its real runtime behavior rather than the incomplete type.
     resolved: escalations.filter(e => (e.status as string) === 'Resolved').length,
+    closed: escalations.filter(e => e.status === 'Closed').length,
   };
 
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Escalations</h1>
-        <p className="text-sm text-gray-600 mt-1">Escalate to Admin or reassign to a unit</p>
+        <h1 className="text-2xl font-bold text-gray-900">Escalation Inbox</h1>
+        <p className="text-sm text-gray-600 mt-1">Priority alerts &amp; requests</p>
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm text-center">
           <div className="text-2xl font-bold text-red-600">{stats.open}</div>
           <div className="text-xs text-gray-500">Open</div>
@@ -115,6 +118,10 @@ const GideonEscalations: React.FC = () => {
         <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm text-center">
           <div className="text-2xl font-bold text-green-600">{stats.resolved}</div>
           <div className="text-xs text-gray-500">Resolved</div>
+        </div>
+        <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm text-center">
+          <div className="text-2xl font-bold text-indigo-600">{stats.closed}</div>
+          <div className="text-xs text-gray-500">Closed</div>
         </div>
       </div>
 
@@ -134,7 +141,7 @@ const GideonEscalations: React.FC = () => {
         <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-gray-400" /></div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-16 text-gray-500 bg-white rounded-lg border border-gray-200">
-          No escalations to show.
+          No escalations available.
         </div>
       ) : (
         <div className="space-y-3">
@@ -195,6 +202,7 @@ const GideonEscalations: React.FC = () => {
               <h3 className="font-bold text-gray-900">Reassign Incident</h3>
               <button onClick={() => setReassignTarget(null)} className="p-1 text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
             </div>
+            <p className="px-5 pt-3 text-sm text-gray-500">Select the role that should work this incident:</p>
             <div className="p-2">
               {REASSIGN_ROLES.map(r => (
                 <button

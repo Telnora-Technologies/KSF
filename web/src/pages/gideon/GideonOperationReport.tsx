@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { FileText, Loader2, Save, Send, CheckCircle2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Loader2, Save, Send, CheckCircle2 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import {
   operationsApi,
@@ -31,15 +32,18 @@ const SUMMARY_FIELDS: { key: string; label: string; multiline?: boolean }[] = [
   { key: 'conclusion', label: 'Overall Conclusion', multiline: true },
 ];
 
-// End-of-operation report for the Gideon's own operation: fill in/update the
-// event summary (operationsApi.updateEventSummary, the same endpoint
-// OperationReports.tsx uses) and send the narrative report to Admin
-// (operationsApi.sendOperationReport -> POST /gideon/operations/:id/report,
-// matching SendOperationReportScreen.tsx on the phone).
+// Mirrors frontend/src/features/gideon/screens/SendOperationReportScreen.tsx
+// (phone): pick one of your operations, see the auto-pulled incident counts,
+// write "Your Summary" and "Send Report to Admin". Kept from the old web page:
+// the Event Summary form (the same endpoint Admin's Operation Reports uses).
+const PRIMARY = '#4F46E5';
+
 const GideonOperationReport: React.FC = () => {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [operation, setOperation] = useState<ApiOperation | null>(null);
+  const [loadingIncidents, setLoadingIncidents] = useState(false);
+  const [operations, setOperations] = useState<ApiOperation[]>([]);
+  const [selectedOpId, setSelectedOpId] = useState<number | null>(null);
   const [incidents, setIncidents] = useState<ApiIncident[]>([]);
 
   const [summaryForm, setSummaryForm] = useState<Record<string, string>>({});
@@ -48,36 +52,41 @@ const GideonOperationReport: React.FC = () => {
 
   const [narrative, setNarrative] = useState('');
   const [sendingReport, setSendingReport] = useState(false);
-  const [reportSent, setReportSent] = useState(false);
 
-  const load = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const opsRes = await operationsApi.getGideonOperations();
-      const ops = opsRes.success ? opsRes.data : [];
-      const activeOp = ops.find((o) => o.status === 'active') || ops[0] || null;
-      setOperation(activeOp);
+  const operation = operations.find((o) => o.id === selectedOpId) || null;
 
-      if (activeOp) {
-        const source = (activeOp.event_summary as any) || {};
-        const prefilled: Record<string, string> = {};
-        SUMMARY_FIELDS.forEach((f) => {
-          if (source[f.key] !== undefined) prefilled[f.key] = String(source[f.key]);
-        });
-        setSummaryForm(prefilled);
-
-        const incRes = await operationsApi.getOperationIncidents(activeOp.id);
-        if (incRes.success) setIncidents(incRes.data);
+  useEffect(() => {
+    (async () => {
+      try {
+        const opsRes = await operationsApi.getGideonOperations();
+        setOperations(opsRes.success ? opsRes.data : []);
+      } catch {
+        setOperations([]);
+      } finally {
+        setLoading(false);
       }
-    } catch (err: any) {
-      setError(err.message || 'Failed to load operation report.');
-    } finally {
-      setLoading(false);
-    }
-  };
+    })();
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    if (!operation) { setIncidents([]); return; }
+    const source = (operation.event_summary as any) || {};
+    const prefilled: Record<string, string> = {};
+    SUMMARY_FIELDS.forEach((f) => { if (source[f.key] !== undefined) prefilled[f.key] = String(source[f.key]); });
+    setSummaryForm(prefilled);
+    setSummarySaved(false);
+    setLoadingIncidents(true);
+    operationsApi.getOperationIncidents(operation.id)
+      .then((r) => setIncidents(r.success ? r.data : []))
+      .catch(() => setIncidents([]))
+      .finally(() => setLoadingIncidents(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedOpId]);
+
+  const severityCounts = incidents.reduce<Record<string, number>>((acc, i) => {
+    acc[i.severity] = (acc[i.severity] || 0) + 1;
+    return acc;
+  }, {});
 
   const handleSaveSummary = async () => {
     if (!operation) return;
@@ -100,7 +109,7 @@ const GideonOperationReport: React.FC = () => {
       });
       const res = await operationsApi.updateEventSummary(operation.id, payload);
       if (!res.success) throw new Error((res as any).message || 'Failed to save summary.');
-      setOperation({ ...operation, event_summary: payload });
+      setOperations((prev) => prev.map((o) => (o.id === operation.id ? { ...o, event_summary: payload } : o)));
       setSummarySaved(true);
     } catch (err: any) {
       alert(err.message || 'Failed to save summary.');
@@ -109,18 +118,17 @@ const GideonOperationReport: React.FC = () => {
     }
   };
 
-  const handleSendReport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!operation || !narrative.trim()) return;
+  const handleSendReport = async () => {
+    if (!operation) { alert('Choose which operation this report covers.'); return; }
+    if (!narrative.trim()) { alert('Add a short narrative summarizing what happened.'); return; }
     setSendingReport(true);
-    setReportSent(false);
     try {
       const res = await operationsApi.sendOperationReport(operation.id, { narrative: narrative.trim() });
-      if (!res.success) throw new Error((res as any).message || 'Failed to send report.');
-      setReportSent(true);
-      setNarrative('');
+      if (!res.success) throw new Error((res as any).message || 'Failed to send operation report.');
+      alert('Your operation report has been sent to Admin.');
+      navigate('/gideon');
     } catch (err: any) {
-      alert(err.message || 'Failed to send report.');
+      alert(err.message || 'Failed to send operation report.');
     } finally {
       setSendingReport(false);
     }
@@ -130,34 +138,68 @@ const GideonOperationReport: React.FC = () => {
     return <div className="p-6 flex items-center justify-center h-full"><Loader2 className="w-8 h-8 animate-spin text-gray-500" /></div>;
   }
 
-  const critical = incidents.filter((i) => i.severity === 'critical').length;
+  const label = 'text-sm font-bold text-gray-900 mb-2 mt-4';
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center space-x-3">
-        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center"><FileText className="w-5 h-5 text-gray-900" /></div>
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Send Operation Report</h1>
-          <p className="text-sm text-gray-600">{operation ? operation.name : 'No operation currently assigned'}</p>
-        </div>
-      </div>
+    <div className="p-6 max-w-2xl space-y-2">
+      <h1 className="text-xl font-bold text-gray-900">Send Operation Report</h1>
 
-      {error && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-4">{error}</div>}
-
-      {!operation ? (
-        <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 text-sm rounded-lg p-4">
-          You are not currently commanding an active operation.
-        </div>
+      <p className={label}>Operation</p>
+      {operations.length === 0 ? (
+        <p className="italic text-gray-500">No operations assigned to you yet.</p>
       ) : (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {operations.map((op) => (
+            <button key={op.id} onClick={() => setSelectedOpId(op.id)} aria-label={`Operation: ${op.name}${selectedOpId === op.id ? ', selected' : ''}`}
+              className={`flex-shrink-0 max-w-[180px] truncate px-4 py-2.5 rounded-full border text-[13px] font-semibold ${selectedOpId === op.id ? 'text-white border-indigo-600' : 'bg-white text-gray-500 border-gray-200'}`}
+              style={selectedOpId === op.id ? { backgroundColor: PRIMARY } : undefined}>
+              {op.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {operation && (
         <>
-          <div className="bg-white border border-gray-200 rounded-xl p-6 grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div><div className="text-xs text-gray-500 uppercase mb-1">Venue</div><div className="text-sm font-medium text-gray-900">{operation.venue}</div></div>
-            <div><div className="text-xs text-gray-500 uppercase mb-1">Date</div><div className="text-sm font-medium text-gray-900">{formatDate(operation.event_date)}</div></div>
-            <div><div className="text-xs text-gray-500 uppercase mb-1">Incidents</div><div className="text-sm font-medium text-gray-900">{incidents.length} ({critical} critical)</div></div>
-            <div><div className="text-xs text-gray-500 uppercase mb-1">Status</div><div className="text-sm font-medium text-gray-900 capitalize">{operation.status}</div></div>
+          <div className="bg-white rounded-xl border border-gray-200 p-4 mt-3">
+            <p className="text-base font-bold text-gray-900 mb-1">{operation.name}</p>
+            <p className="text-[13px] text-gray-500">{operation.venue} · {formatDate(operation.event_date)}</p>
+            <p className="text-[13px] text-gray-500 capitalize">Status: {operation.status}</p>
           </div>
 
-          <div className="bg-white border border-gray-200 rounded-xl p-6">
+          <p className={label}>Auto-Pulled Summary</p>
+          {loadingIncidents ? (
+            <Loader2 className="w-5 h-5 animate-spin text-indigo-600 my-3" />
+          ) : (
+            <div className="flex flex-wrap gap-2.5">
+              <div className="flex-grow min-w-[90px] text-center bg-white rounded-xl border border-gray-200 py-3.5">
+                <div className="text-[22px] font-bold text-gray-900">{incidents.length}</div>
+                <div className="text-xs text-gray-500 mt-0.5">Total Incidents</div>
+              </div>
+              {Object.entries(severityCounts).map(([severity, count]) => (
+                <div key={severity} className="flex-grow min-w-[90px] text-center bg-white rounded-xl border border-gray-200 py-3.5">
+                  <div className="text-[22px] font-bold text-gray-900">{count}</div>
+                  <div className="text-xs text-gray-500 mt-0.5 capitalize">{severity}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <p className={label}>Your Summary</p>
+          <textarea
+            value={narrative}
+            onChange={(e) => setNarrative(e.target.value)}
+            placeholder="Summarize what happened during this operation — key events, outcomes, concerns..."
+            className="w-full min-h-[140px] bg-white rounded-xl border border-gray-200 p-3.5 text-[15px] text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+
+          <button onClick={handleSendReport} disabled={sendingReport} aria-label="Send report to Admin"
+            className="w-full mt-3 flex items-center justify-center gap-2 py-4 rounded-xl text-white font-bold disabled:opacity-60" style={{ backgroundColor: PRIMARY }}>
+            {sendingReport ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Send className="w-5 h-5" /> Send Report to Admin</>}
+          </button>
+
+          {/* Web extra: the event summary form (same endpoint as Admin's Operation Reports). */}
+          <div className="bg-white border border-gray-200 rounded-xl p-6 mt-8">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">Event Summary</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {SUMMARY_FIELDS.map((f) => (
@@ -177,27 +219,6 @@ const GideonOperationReport: React.FC = () => {
                 {savingSummary ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />} Save Summary
               </Button>
             </div>
-          </div>
-
-          <div className="bg-white border border-gray-200 rounded-xl p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-2">Send Report to Admin</h2>
-            <p className="text-sm text-gray-500 mb-4">A written narrative for this operation, sent directly to Admin.</p>
-            <form onSubmit={handleSendReport} className="space-y-4">
-              <textarea
-                rows={6}
-                value={narrative}
-                onChange={(e) => setNarrative(e.target.value)}
-                placeholder="Summarize how the operation went, any notable events, and recommendations..."
-                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
-                required
-              />
-              <div className="flex items-center justify-end gap-3">
-                {reportSent && <span className="text-sm text-emerald-600 flex items-center"><CheckCircle2 className="w-4 h-4 mr-1" /> Report sent</span>}
-                <Button type="submit" disabled={sendingReport || !narrative.trim()} className="bg-red-600 hover:bg-red-700 text-white">
-                  {sendingReport ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Send className="w-4 h-4 mr-2" />} Send Report
-                </Button>
-              </div>
-            </form>
           </div>
         </>
       )}
