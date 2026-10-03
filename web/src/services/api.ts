@@ -2225,6 +2225,15 @@ class ApiClient {
       });
   }
 
+  // Link a report to the person a blacklist entry is about (0 removes the link) -
+  // same call as the phone's linkIncidentToBlacklist.
+  async linkIncidentToBlacklist(incidentId: number, blacklistEntryId: number): Promise<{ success: boolean }> {
+      return this.request(`/blacklist/incidents/${incidentId}/link`, {
+          method: 'PUT',
+          body: JSON.stringify({ blacklist_entry_id: blacklistEntryId }),
+      });
+  }
+
   async getBlacklistedUsers(): Promise<{ success: boolean; data: ApiBlacklistEntry[] }> {
       return this.request('/blacklist');
   }
@@ -2984,6 +2993,8 @@ export const blacklistApi = {
     addUserToBlacklist: (blacklistData: Parameters<ApiClient['addUserToBlacklist']>[0]) =>
         apiClient.addUserToBlacklist(blacklistData),
     getBlacklistedUsers: () => apiClient.getBlacklistedUsers(),
+    linkIncidentToBlacklist: (incidentId: number, blacklistEntryId: number) =>
+        apiClient.linkIncidentToBlacklist(incidentId, blacklistEntryId),
     checkIfUserBlacklisted: (params: Parameters<ApiClient['checkIfUserBlacklisted']>[0]) =>
         apiClient.checkIfUserBlacklisted(params),
     removeUserFromBlacklist: (id: number) => apiClient.removeUserFromBlacklist(id),

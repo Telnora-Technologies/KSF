@@ -4,7 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import MESidebar from '../../components/layout/MESidebar';
 import MEDashboard from './MEDashboard';
 import MEAnalytics from './MEAnalytics';
-import Reports from './Reports';
+import OperationReportsReview from '../shared/OperationReportsReview';
 import MEBlacklist from './MEBlacklist';
 import Triggers from './Triggers';
 import Compliance from './Compliance';
@@ -42,7 +42,7 @@ const MonitoringEvaluationLayout: React.FC = () => {
       case 'analytics':
         return <MEAnalytics />;
       case 'reports':
-        return <Reports />;
+        return <OperationReportsReview readOnly />;
       case 'operations':
         return <Operations />;
       case 'my-leadership':

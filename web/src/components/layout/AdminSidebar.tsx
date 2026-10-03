@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import {
   LayoutGrid,
@@ -44,7 +44,7 @@ const PARENT_TAB: Record<string, string> = {
   'audit-logs': 'user-management',
   'operation-control': 'operations',
   'operation-history': 'operations',
-  'operation-reports': 'operations',
+  'operation-reports': 'operations', 'operation-summaries': 'operations',
   'special-roles': 'operations',
   security: 'operations',
   'assign-gideon': 'operations',

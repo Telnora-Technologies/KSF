@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import Button from '../../components/ui/Button';
@@ -13,6 +13,7 @@ import RoleAssignment from './RoleAssignment';
 import LiveOperations from './LiveOperations';
 import SpecialRoles from './SpecialRoles';
 import OperationReports from './OperationReports';
+import OperationReportsReview from '../shared/OperationReportsReview';
 import Schedules from './Schedules';
 import GPSTracking from './GPSTracking';
 import WorkforceManagement from './WorkforceManagement';
@@ -87,6 +88,11 @@ const AdminLayout: React.FC = () => {
       case 'special-roles':
         return <SpecialRoles />;
       case 'operation-reports':
+        // Summary deep links (?opId=) still open the event-summary page; the Reports tile opens the phone's Operations overview.
+        return new URLSearchParams(window.location.search).get('opId')
+          ? <OperationReports />
+          : <OperationReportsReview onOpenSummaries={() => setCurrentPage('operation-summaries')} />;
+      case 'operation-summaries':
         return <OperationReports />;
       case 'schedules':
         return <Schedules />;
