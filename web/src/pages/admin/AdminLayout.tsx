@@ -24,6 +24,7 @@ import IdManagement from './IdManagement';
 import OnboardingWizard from './OnboardingWizard';
 import VipPassManagement from '../access-control/VipPassManagement';
 import AddVip from './AddVip';
+import AssignGideon from './AssignGideon';
 import VipReportPage from '../monitoring-evaluation/VipReport';
 import VehicleAccessManagement from '../access-control/VehicleAccessManagement';
 import LostAndFound from '../access-control/LostAndFound';
@@ -103,6 +104,8 @@ const AdminLayout: React.FC = () => {
         return <VipPassManagement />;
       case 'add-vip':
         return <AddVip />;
+      case 'assign-gideon':
+        return <AssignGideon />;
       case 'vip-report':
         return <VipReportPage />;
       case 'vehicles':

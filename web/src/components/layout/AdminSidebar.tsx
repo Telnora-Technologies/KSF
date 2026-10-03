@@ -31,7 +31,8 @@ import {
   Activity,
   Zap,
   Key,
-  UserPlus
+  UserPlus,
+  Gem
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Button from '../ui/Button'; // This path is correct for this file
@@ -52,6 +53,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const menuItems = [
     { id: 'dashboard', title: 'Dashboard', icon: Home },
     { id: 'operations', title: 'Operations', icon: Shield },
+    { id: 'assign-gideon', title: 'Assign Commander', icon: Gem },
     { id: 'special-roles', title: 'Special Roles', icon: Star },
     { id: 'security', title: 'Security', icon: Zap },
     { id: 'operation-reports', title: 'Operation Reports', icon: FileBarChart },
