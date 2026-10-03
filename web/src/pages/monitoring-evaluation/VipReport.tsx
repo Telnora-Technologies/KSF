@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Star, Search, Loader2 } from 'lucide-react';
+import { Star, Search, Loader2, RefreshCw } from 'lucide-react';
 import { accessControlApi, ApiVipVisitSummary } from '../../services/api';
 
 // Covers M&E's 'vipReport' allowed screen - mirrors
@@ -14,20 +14,22 @@ const VipReport: React.FC = () => {
   const [report, setReport] = useState<ApiVipVisitSummary[]>([]);
   const [search, setSearch] = useState('');
 
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await accessControlApi.getVipVisitReport();
+      setReport(res.success && Array.isArray(res.data) ? res.data : []);
+    } catch (err: any) {
+      setError(err.message || 'Failed to load the VIP report.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await accessControlApi.getVipVisitReport();
-        setReport(res.success && Array.isArray(res.data) ? res.data : []);
-      } catch (err: any) {
-        setError(err.message || 'Failed to load the VIP report.');
-      } finally {
-        setLoading(false);
-      }
-    };
     load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const rows = useMemo(() => {
@@ -69,15 +71,25 @@ const VipReport: React.FC = () => {
         </div>
       </div>
 
-      <div className="relative max-w-sm">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-        <input
-          type="text"
-          placeholder="Search VIP name..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 w-full"
-        />
+      <div className="flex items-center gap-2 max-w-md">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Search VIP name..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 w-full"
+          />
+        </div>
+        <button
+          onClick={load}
+          disabled={loading}
+          title="Refresh report"
+          className="p-2 border border-gray-300 rounded-lg text-gray-500 hover:bg-gray-50 disabled:opacity-50 flex-shrink-0"
+        >
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+        </button>
       </div>
 
       {loading ? (
