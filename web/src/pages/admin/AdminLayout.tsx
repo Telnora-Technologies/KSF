@@ -23,6 +23,7 @@ import BulkImport from './BulkImport';
 import IdManagement from './IdManagement';
 import OnboardingWizard from './OnboardingWizard';
 import VipPassManagement from '../access-control/VipPassManagement';
+import AddVip from './AddVip';
 import VipReportPage from '../monitoring-evaluation/VipReport';
 import VehicleAccessManagement from '../access-control/VehicleAccessManagement';
 import LostAndFound from '../access-control/LostAndFound';
@@ -100,6 +101,8 @@ const AdminLayout: React.FC = () => {
         return <OnboardingWizard />;
       case 'manage-vips':
         return <VipPassManagement />;
+      case 'add-vip':
+        return <AddVip />;
       case 'vip-report':
         return <VipReportPage />;
       case 'vehicles':
