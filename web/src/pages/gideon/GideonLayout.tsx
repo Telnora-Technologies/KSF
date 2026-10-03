@@ -7,7 +7,7 @@ import GideonDashboard from './GideonDashboard';
 import GideonMap from './GideonMap';
 import GideonIncidents from './GideonIncidents';
 import GideonBroadcast from './GideonBroadcast';
-import GideonShifts from './GideonShifts';
+import Schedules from '../admin/Schedules';
 import GideonOperationReport from './GideonOperationReport';
 import GideonVipPasses from './GideonVipPasses';
 import GideonBlacklist from './GideonBlacklist';
@@ -45,7 +45,7 @@ const GideonLayout: React.FC = () => {
       case 'broadcast':
         return <GideonBroadcast />;
       case 'shifts':
-        return <GideonShifts />;
+        return <Schedules readOnly />;
       case 'operation-report':
         return <GideonOperationReport />;
       case 'badge-pass':

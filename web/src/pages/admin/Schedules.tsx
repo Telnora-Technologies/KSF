@@ -23,7 +23,8 @@ const roleOf = (u: ApiUser) => (Array.isArray(u.roles) ? u.roles[0]?.role?.name 
 const roleLabel = (u: ApiUser) => { const r = roleOf(u); return r ? r.replace('_', ' ').toUpperCase() : 'NO ROLE'; };
 const isActiveUser = (u: ApiUser) => (u.status || 'active') === 'active';
 
-const Schedules: React.FC = () => {
+// readOnly: Gideon can view the schedule but not create or reassign shifts (same rule as the phone).
+const Schedules: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) => {
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState<ApiUser[]>([]);
   const [allShifts, setAllShifts] = useState<ApiShift[]>([]);
@@ -161,10 +162,12 @@ const Schedules: React.FC = () => {
         </div>
         <div className="flex flex-col items-end gap-2">
           <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full ${status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>{label}</span>
-          <button onClick={() => setReassignShift(s)} aria-label={`Reassign shift for ${person}`}
-            className="p-2 bg-gray-50 rounded-lg border border-gray-200 text-indigo-600 hover:bg-gray-100">
-            <UserPlus className="w-[18px] h-[18px]" />
-          </button>
+          {!readOnly && (
+            <button onClick={() => setReassignShift(s)} aria-label={`Reassign shift for ${person}`}
+              className="p-2 bg-gray-50 rounded-lg border border-gray-200 text-indigo-600 hover:bg-gray-100">
+              <UserPlus className="w-[18px] h-[18px]" />
+            </button>
+          )}
         </div>
       </div>
     );
@@ -205,10 +208,12 @@ const Schedules: React.FC = () => {
           currentShifts.length ? currentShifts.map(shiftCard) : empty('No active shifts right now')
         ) : activeTab === 'upcoming' ? (
           <>
-            <button onClick={() => setShowCreate(true)} aria-label="Schedule new shift"
-              className="w-full flex items-center justify-center gap-2 text-white font-bold text-sm p-3.5 rounded-xl mb-4" style={{ backgroundColor: PRIMARY }}>
-              <PlusCircle className="w-5 h-5" /> Schedule New Shift
-            </button>
+            {!readOnly && (
+              <button onClick={() => setShowCreate(true)} aria-label="Schedule new shift"
+                className="w-full flex items-center justify-center gap-2 text-white font-bold text-sm p-3.5 rounded-xl mb-4" style={{ backgroundColor: PRIMARY }}>
+                <PlusCircle className="w-5 h-5" /> Schedule New Shift
+              </button>
+            )}
             {upcomingShifts.length ? upcomingShifts.map(shiftCard) : empty('No upcoming shifts scheduled')}
           </>
         ) : (
