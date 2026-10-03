@@ -1252,6 +1252,16 @@ class ApiClient {
     return this.request('/admin/users');
   }
 
+  // The two numbers on the phone's Admin home (System Admin): Total Users and
+  // Recent Activity (audit entries in the last 7 days).
+  async getAdminAnalytics(): Promise<{ success: boolean; data: { total_users: number; audits_last_7_days: number } }> {
+    return this.request('/admin/analytics');
+  }
+
+  async getAdminUserCounts(): Promise<{ success: boolean; data: { total: number } }> {
+    return this.request('/admin/users/count');
+  }
+
   // Mirrors frontend's useSearchUsersQuery - server-side search+pagination
   // for the main user list. getAllUsers() above pulled every user in one
   // shot and filtered in the browser (U-search); this never existed on web.
@@ -2782,6 +2792,8 @@ export const adminApi = {
   createUserAndAssignRole: (userData: Parameters<ApiClient['createUserAndAssignRole']>[0]) =>
     apiClient.createUserAndAssignRole(userData),
   getAllUsers: () => apiClient.getAllUsers(),
+  getAdminAnalytics: () => apiClient.getAdminAnalytics(),
+  getAdminUserCounts: () => apiClient.getAdminUserCounts(),
   searchUsers: (params?: Parameters<ApiClient['searchUsers']>[0]) => apiClient.searchUsers(params),
   getUserById: (userId: number) => apiClient.getUserById(userId),
   updateUser: (userId: number, userData: Parameters<ApiClient['updateUser']>[1]) =>

@@ -1,208 +1,175 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Users, 
-  GraduationCap, 
-  Activity, 
-  AlertTriangle,
-  ArrowRight,
-  Settings,
-  TrendingUp,
-  TrendingDown,
-  FileBarChart,
-  Shield
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  UserPlus, CreditCard, BarChart3, Award, Flag, Gem, Navigation, Building2, BadgeCheck, Rocket, Calendar,
+  Map, Car, MessagesSquare, AlertTriangle, Bell, Server, GraduationCap, Clock, FileText, Search,
+  ShieldCheck, ChevronRight, type LucideIcon,
 } from 'lucide-react';
-import Button from '../../components/ui/Button';
-import { adminApi, operationsApi, unitsApi, incidentApi } from '../../services/api';
-import { exportToCsv } from '../../utils/exportCsv';
+import { adminApi } from '../../services/api';
+
+interface Tile {
+  Icon: LucideIcon;
+  color: string;
+  title: string;
+  subtitle: string;
+  page: string;
+}
+
+// Colours mirror the phone's theme (info / success / warning / error) and the
+// decorative accents it uses for a few tiles.
+const INFO = '#3B82F6';
+const SUCCESS = '#10B981';
+const WARNING = '#F59E0B';
+const ERROR = '#EF4444';
+
+// Mirrors frontend/src/features/admin/screens/DashboardScreen.tsx (phone):
+// the same header, the same two numbers, and the same five groups with the same
+// tiles, in the same order, with the same titles and subtitles. Grid groups are
+// two across; Monitoring & Access and Communication & Safety are full-width rows.
+const HIERARCHY: Tile[] = [
+  { Icon: UserPlus, color: INFO, title: 'Users', subtitle: 'Accounts', page: 'user-management' },
+  { Icon: CreditCard, color: '#EC4899', title: 'Manage VIPs', subtitle: 'Directory & Vehicles', page: 'manage-vips' },
+  { Icon: BarChart3, color: '#EC4899', title: 'VIP Report', subtitle: 'Visit Frequency', page: 'vip-report' },
+  { Icon: Award, color: '#8B5CF6', title: 'Roles', subtitle: 'Permissions', page: 'roles' },
+];
+
+const OVERSIGHT: Tile[] = [
+  { Icon: Flag, color: ERROR, title: 'Manage Ops', subtitle: 'View & Schedule', page: 'operations' },
+  { Icon: Gem, color: WARNING, title: 'Gideon', subtitle: 'Commanders', page: 'assign-gideon' },
+  { Icon: Navigation, color: INFO, title: 'GPS Live', subtitle: 'Tracking', page: 'gps-tracking' },
+  { Icon: Building2, color: WARNING, title: 'Regional', subtitle: 'Structure', page: 'workforce-management' },
+  { Icon: BadgeCheck, color: '#8A4A2F', title: 'ID Management', subtitle: 'Workforce IDs', page: 'id-management' },
+  { Icon: Rocket, color: '#6366F1', title: 'Setup Wizard', subtitle: 'First-time Onboarding', page: 'onboarding-wizard' },
+  { Icon: Calendar, color: SUCCESS, title: 'Shift Schedule', subtitle: 'Create & manage shifts', page: 'schedules' },
+];
+
+const MONITORING: Tile[] = [
+  { Icon: Map, color: '#8B5CF6', title: 'Central Map', subtitle: 'Live operations map', page: 'central-map' },
+  { Icon: Car, color: '#0EA5E9', title: 'Vehicles', subtitle: 'Access & entry logs', page: 'vehicles' },
+  { Icon: BarChart3, color: WARNING, title: 'Analytics', subtitle: 'Reports & metrics', page: 'analytics' },
+];
+
+const COMMUNICATION: Tile[] = [
+  { Icon: MessagesSquare, color: SUCCESS, title: 'Broadcast Hub', subtitle: 'Global announcements & alerts', page: 'communication' },
+  { Icon: AlertTriangle, color: ERROR, title: 'Emergency Push', subtitle: 'Instant system-wide emergency alert', page: 'emergency-push' },
+  { Icon: Bell, color: WARNING, title: 'Alerts', subtitle: 'System alerts & notices', page: 'alerts' },
+];
+
+const AUDIT: Tile[] = [
+  { Icon: Server, color: '#64748B', title: 'System Logs', subtitle: 'Audit Trail', page: 'audit-logs' },
+  { Icon: GraduationCap, color: '#A855F7', title: 'Training', subtitle: 'SOPs/Docs', page: 'training-center' },
+  { Icon: Clock, color: ERROR, title: 'Incident History', subtitle: 'Past Incidents', page: 'incidents' },
+  { Icon: FileText, color: '#A855F7', title: 'SOPs', subtitle: 'Procedures', page: 'sops' },
+  { Icon: Search, color: '#64748B', title: 'Lost & Found', subtitle: 'Item Registry', page: 'lost-and-found' },
+  { Icon: BarChart3, color: SUCCESS, title: 'Daily Summary', subtitle: 'Roster & Attendance', page: 'daily-summary' },
+];
 
 const AdminDashboard: React.FC = () => {
-  const [stats, setStats] = useState([
-    { title: 'Total Users', value: '0', change: 'Loading...', trend: 'up', icon: Users, color: 'text-blue-400' },
-    { title: 'Total Operations', value: '0', change: 'Loading...', trend: 'up', icon: Shield, color: 'text-green-400' },
-    { title: 'Total Units', value: '0', change: 'Loading...', trend: 'up', icon: Users, color: 'text-yellow-400' },
-    { title: 'Training Materials', value: '0', change: 'Loading...', trend: 'up', icon: GraduationCap, color: 'text-purple-400' },
-    { title: 'Total Incidents', value: '0', change: 'Loading...', trend: 'down', icon: AlertTriangle, color: 'text-red-400' }
-  ]);
-  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+  const [totalUsers, setTotalUsers] = useState(0);
+  const [recentActivity, setRecentActivity] = useState(0);
 
   useEffect(() => {
-    const fetchDashboardData = async () => {
+    let cancelled = false;
+    const load = async () => {
       try {
-        setLoading(true);
-        
-        // Fetch all necessary data in parallel
-        const [
-            usersResponse, 
-            operationsResponse, 
-            unitsResponse,
-            trainingResponse,
-            incidentsResponse
-        ] = await Promise.all([
-          adminApi.getAllUsers(),
-          operationsApi.getAllOperations(),
-          unitsApi.getAllUnits(),
-          adminApi.getAdminTrainingMaterials(),
-          incidentApi.getIncidents()
+        const [analytics, counts] = await Promise.allSettled([
+          adminApi.getAdminAnalytics(),
+          adminApi.getAdminUserCounts(),
         ]);
-
-        // Safely extract counts
-        const totalUsers = (usersResponse as any)?.success && Array.isArray((usersResponse as any).data) ? (usersResponse as any).data.length : 0;
-        const totalOperations = (operationsResponse as any)?.success && Array.isArray((operationsResponse as any).data) ? (operationsResponse as any).data.length : 0;
-        const totalUnits = (unitsResponse as any)?.success && Array.isArray((unitsResponse as any).data) ? (unitsResponse as any).data.length : 0;
-        const totalTraining = (trainingResponse as any)?.success && Array.isArray((trainingResponse as any).data) ? (trainingResponse as any).data.length : 0;
-        const totalIncidents = (incidentsResponse as any)?.success && Array.isArray((incidentsResponse as any).data) ? (incidentsResponse as any).data.length : 0;
-        
-        setStats([
-          {
-            title: 'Total Users',
-            value: totalUsers.toLocaleString(),
-            change: 'Active personnel',
-            trend: 'up',
-            icon: Users,
-            color: 'text-blue-400'
-          },
-          {
-            title: 'Total Operations',
-            value: totalOperations.toLocaleString(),
-            change: 'Missions logged',
-            trend: 'up',
-            icon: Shield,
-            color: 'text-green-400'
-          },
-          {
-            title: 'Total Units',
-            value: totalUnits.toLocaleString(),
-            change: 'Operational units',
-            trend: 'up',
-            icon: Users,
-            color: 'text-yellow-400'
-          },
-          {
-            title: 'Training Materials',
-            value: totalTraining.toLocaleString(),
-            change: 'Resources available',
-            trend: 'up',
-            icon: GraduationCap,
-            color: 'text-purple-400'
-          },
-          {
-            title: 'Total Incidents',
-            value: totalIncidents.toLocaleString(),
-            change: 'Reports logged',
-            trend: totalIncidents > 0 ? 'down' : 'neutral',
-            icon: AlertTriangle,
-            color: 'text-red-400'
-          }
-        ]);
-
-      } catch (error) {
-        console.error('Error fetching dashboard data:', error);
-      } finally {
-        setLoading(false);
+        if (cancelled) return;
+        const a = analytics.status === 'fulfilled' && analytics.value.success ? analytics.value.data : null;
+        const c = counts.status === 'fulfilled' && counts.value.success ? counts.value.data : null;
+        setTotalUsers(a?.total_users ?? c?.total ?? 0);
+        setRecentActivity(a?.audits_last_7_days ?? 0);
+      } catch {
+        // keep the last numbers shown
       }
     };
-
-    fetchDashboardData();
+    load();
+    // The phone re-reads these every 60 seconds while the screen is open.
+    const timer = setInterval(load, 60000);
+    return () => { cancelled = true; clearInterval(timer); };
   }, []);
 
+  const go = (page: string) => navigate(`/admin?page=${page}`);
+
+  const renderGrid = (items: Tile[]) => (
+    <div className="grid grid-cols-2 gap-4">
+      {items.map((t) => (
+        <button
+          key={t.title}
+          onClick={() => go(t.page)}
+          aria-label={`${t.title} - ${t.subtitle}`}
+          className="text-left bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition"
+        >
+          <span className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: t.color }}>
+            <t.Icon className="w-6 h-6 text-white" />
+          </span>
+          <span className="block text-base font-bold text-gray-900">{t.title}</span>
+          <span className="block text-sm text-gray-500 mt-0.5">{t.subtitle}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const renderRows = (items: Tile[]) => (
+    <div className="space-y-3">
+      {items.map((t) => (
+        <button
+          key={t.title}
+          onClick={() => go(t.page)}
+          aria-label={`${t.title} - ${t.subtitle}`}
+          className="w-full flex items-center gap-4 text-left bg-white rounded-2xl border border-gray-200 p-4 shadow-sm hover:shadow-md hover:border-gray-300 transition"
+        >
+          <span className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: t.color }}>
+            <t.Icon className="w-6 h-6 text-white" />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-base font-bold text-gray-900">{t.title}</span>
+            <span className="block text-sm text-gray-500">{t.subtitle}</span>
+          </span>
+          <ChevronRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
+        </button>
+      ))}
+    </div>
+  );
+
+  const section = (title: string, body: React.ReactNode) => (
+    <section className="space-y-3">
+      <h2 className="text-xl font-extrabold text-gray-900">{title}</h2>
+      {body}
+    </section>
+  );
+
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center flex-shrink-0">
-            <Settings className="w-5 h-5 text-white" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
-        </div>
-        <div className="flex items-center space-x-3 relative">
-          <Button
-            variant="outline"
-            className="text-gray-900 border-gray-600"
-            onClick={() => exportToCsv('dashboard-summary', stats.map(s => ({ metric: s.title, value: s.value, note: s.change })))}
-          >
-            Export Data
-          </Button>
+    <div className="p-6 space-y-6 max-w-3xl">
+      <div className="flex items-center gap-4">
+        <span className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center">
+          <ShieldCheck className="w-6 h-6 text-indigo-600" />
+        </span>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">System Admin</h1>
+          <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase">Architecture &amp; Governance</p>
         </div>
       </div>
 
-      {loading && (
-        <div className="flex items-center justify-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
-          <span className="ml-2 text-gray-400">Loading dashboard data...</span>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-xl text-white p-5 text-center shadow-sm" style={{ backgroundColor: '#0C7A52' }}>
+          <div className="text-4xl font-extrabold">{totalUsers}</div>
+          <div className="text-sm font-bold mt-1">Total Users</div>
         </div>
-      )}
-
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
-        {stats.map((stat, index) => (
-          <div key={index} className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <div className="text-sm text-gray-600">{stat.title}</div>
-              <stat.icon className={`w-5 h-5 ${stat.color}`} />
-            </div>
-            <div className="text-2xl font-bold text-gray-900 mb-2">{stat.value}</div>
-            <div className="flex items-center text-sm">
-              {stat.trend === 'up' ? (
-                <TrendingUp className="w-4 h-4 text-green-600 mr-1" />
-              ) : stat.trend === 'down' ? (
-                <TrendingDown className="w-4 h-4 text-red-600 mr-1" />
-              ) : null }
-              <span className={stat.trend === 'up' ? 'text-green-600' : stat.trend === 'down' ? 'text-red-600' : 'text-gray-500'}>
-                {stat.change}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Quick Actions Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div 
-          onClick={() => window.location.href = '/admin?page=training-center'}
-          className="bg-white rounded-lg border border-gray-200 p-6 hover:border-gray-300 transition-colors cursor-pointer shadow-sm"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
-              <GraduationCap className="w-5 h-5 text-gray-900" />
-            </div>
-            <ArrowRight className="w-5 h-5 text-gray-600" />
-          </div>
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">Training Center</h3>
-          <p className="text-sm text-gray-600 mb-4">Manage training programs, sessions, and certifications</p>
-          <div className="text-sm text-gray-700">Manage Resources</div>
-        </div>
-        
-        <div 
-          onClick={() => window.location.href = '/admin?page=reports'}
-          className="bg-white rounded-lg border border-gray-200 p-6 hover:border-gray-300 transition-colors cursor-pointer shadow-sm"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
-              <FileBarChart className="w-5 h-5 text-gray-900" />
-            </div>
-            <ArrowRight className="w-5 h-5 text-gray-600" />
-          </div>
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">Blacklist & Reports</h3>
-          <p className="text-sm text-gray-600 mb-4">Generate and view detailed analytics and reports</p>
-          <div className="text-sm text-gray-700">View Analytics</div>
-        </div>
-        
-        <div
-          onClick={() => window.location.href = '/admin?page=user-management'}
-          className="bg-white rounded-lg border border-gray-200 p-6 hover:border-gray-300 transition-colors cursor-pointer shadow-sm"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
-              <Users className="w-5 h-5 text-gray-900" />
-            </div>
-            <ArrowRight className="w-5 h-5 text-gray-600" />
-          </div>
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">User Management</h3>
-          <p className="text-sm text-gray-600 mb-4">Add, edit, and manage user accounts and permissions</p>
-          <div className="text-sm text-gray-700">Manage Access</div>
+        <div className="rounded-xl text-white p-5 text-center shadow-sm" style={{ backgroundColor: '#9B2C2C' }}>
+          <div className="text-4xl font-extrabold">{recentActivity}</div>
+          <div className="text-sm font-bold mt-1">Recent Activity</div>
         </div>
       </div>
+
+      {section('Hierarchy Management', renderGrid(HIERARCHY))}
+      {section('Operation Oversight', renderGrid(OVERSIGHT))}
+      {section('Monitoring & Access', renderRows(MONITORING))}
+      {section('Communication & Safety', renderRows(COMMUNICATION))}
+      {section('Audit & Compliance', renderGrid(AUDIT))}
     </div>
   );
 };
