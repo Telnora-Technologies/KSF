@@ -242,6 +242,7 @@ export interface ApiWorkforce {
   name: string;
   age: string;
   phone_number: string;
+  is_active?: boolean;
   organization_id: number;
   organization?: Partial<ApiOrganization>;
   location_id: number;
