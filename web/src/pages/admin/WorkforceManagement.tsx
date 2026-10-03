@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Users,
   Building,
@@ -42,7 +42,7 @@ type ModalType =
 // every new ID under a quiet internal default department - see
 // pkg/workforce/usecase.AssignWorkforceID).
 const WorkforceManagement: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<Tab>('Members');
+  const [activeTab, setActiveTab] = useState<Tab>('Organizations');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -164,11 +164,6 @@ const WorkforceManagement: React.FC = () => {
   // form/CSV-upload Location picker (filter client-side by organization_id).
   const locationsForOrg = (orgId: string) => allRegions.filter(r => String(r.organization_id) === orgId);
 
-  const getOrganizationName = (orgId: number) => allOrganizations.find(o => o.id === orgId)?.name
-    || (scopedOrg?.id === orgId ? scopedOrg.name : undefined)
-    || 'N/A';
-  const getLocationName = (locationId: number) => allRegions.find(r => r.id === locationId)?.name || 'N/A';
-
   const openModal = (type: ModalType, item?: any) => {
     setError(null);
     setModalType(type);
@@ -284,17 +279,6 @@ const WorkforceManagement: React.FC = () => {
     }
   };
 
-  const handleDeleteWorkforce = async (item: ApiWorkforce) => {
-    if (!window.confirm(`Delete ${item.name}? This cannot be undone.`)) return;
-    try {
-      const res = await workforceApi.deleteWorkforce(item.id);
-      if (!res.success) throw new Error('Failed to delete');
-      fetchData();
-    } catch (err: any) {
-      setError(err.message);
-    }
-  };
-
   const handleCreateOrEditRegion = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -379,8 +363,6 @@ const WorkforceManagement: React.FC = () => {
     setSearchText('');
   };
 
-  const tabIcons: Record<Tab, any> = { Organizations: Building, Locations: MapPin, Members: Users };
-  const addLabel: Record<Tab, string> = { Organizations: 'New Organization', Locations: 'New Location', Members: 'New Workforce' };
   const addAction: Record<Tab, ModalType> = { Organizations: 'createOrganization', Locations: 'createRegion', Members: 'createWorkforce' };
 
   const breadcrumb = () => {
@@ -409,194 +391,143 @@ const WorkforceManagement: React.FC = () => {
     return null;
   };
 
-  const renderTable = () => {
-    if (activeTab === 'Members') {
-      return (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
-          <div className="min-w-[640px]">
-          <div className="grid grid-cols-7 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
-            <div className="col-span-2">Name</div>
-            <div>Age</div>
-            <div>Phone</div>
-            <div>Location</div>
-            <div>ID / Status</div>
-            <div>Actions</div>
-          </div>
-          <div className="divide-y divide-gray-200">
-            {visibleWorkforce.map(item => (
-              <div key={item.id} className="grid grid-cols-7 gap-4 px-4 py-3 items-center">
-                <div className="col-span-2 text-sm font-medium text-gray-900">{item.name}</div>
-                <div className="text-sm text-gray-600">{item.age}</div>
-                <div className="text-sm text-gray-600">{item.phone_number}</div>
-                <div className="text-sm text-gray-600">{item.location?.name || getLocationName(item.location_id)}</div>
-                <div className="text-sm text-gray-600">{item.label || 'â€”'}</div>
-                <div className="flex items-center gap-3">
-                  <button onClick={() => openModal('editWorkforce', item)} aria-label={`Edit ${item.name}`} className="text-blue-600 hover:text-blue-800"><Pencil className="w-4 h-4" /></button>
-                  <button onClick={() => handleDeleteWorkforce(item)} aria-label={`Delete ${item.name}`} className="text-red-600 hover:text-red-800"><Trash2 className="w-4 h-4" /></button>
-                </div>
-              </div>
-            ))}
-            {!loading && visibleWorkforce.length === 0 && (
-              <div className="px-4 py-8 text-center text-sm text-gray-500 italic">{debouncedSearch ? `No members match "${debouncedSearch}"` : 'No workforce members found'}</div>
-            )}
-          </div>
-          </div>
-        </div>
-      );
-    }
-    if (activeTab === 'Organizations') {
-      return (
-        <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
-          <div className="min-w-[600px]">
-          <div className="grid grid-cols-4 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
-            <div>Name</div><div>Code</div><div>Issued IDs</div><div>Actions</div>
-          </div>
-          <div className="divide-y divide-gray-200">
-            {organizationsList.map(item => (
-              <div key={item.id} className="grid grid-cols-4 gap-4 px-4 py-3 items-center">
-                <button className="text-sm font-medium text-gray-900 text-left hover:text-blue-700 hover:underline" onClick={() => drillIntoOrganization(item)}>{item.name}</button>
-                <div className="text-sm text-gray-600">{item.code}</div>
-                <div className="text-sm text-gray-600">{item.issued_count ?? 0}</div>
-                <div className="flex items-center gap-3">
-                  <button onClick={() => openModal('editOrganization', item)} aria-label={`Edit ${item.name}`} className="text-blue-600 hover:text-blue-800"><Pencil className="w-4 h-4" /></button>
-                  <button onClick={() => handleDeleteOrganization(item)} aria-label={`Delete ${item.name}`} className="text-red-600 hover:text-red-800"><Trash2 className="w-4 h-4" /></button>
-                </div>
-              </div>
-            ))}
-            {!loading && organizationsList.length === 0 && (
-              <div className="px-4 py-8 text-center text-sm text-gray-500 italic">{debouncedSearch ? `No organizations match "${debouncedSearch}"` : 'No organizations found'}</div>
-            )}
-          </div>
-          </div>
-        </div>
-      );
-    }
-    // Locations - reference data, no pagination, matching the phone app.
-    return (
-      <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-x-auto">
-        <div className="min-w-[600px]">
-        <div className="grid grid-cols-4 gap-4 px-4 py-3 bg-gray-50 rounded-t-lg text-sm font-medium text-gray-700">
-          <div>Name</div><div>Identifier Code</div><div>Organization</div><div>Actions</div>
-        </div>
-        <div className="divide-y divide-gray-200">
-          {visibleLocations.map(item => (
-            <div key={item.id} className="grid grid-cols-4 gap-4 px-4 py-3 items-center">
-              <button className="text-sm font-medium text-gray-900 text-left hover:text-blue-700 hover:underline" onClick={() => drillIntoLocation(item)}>{item.name}</button>
-              <div className="text-sm text-gray-600">{item.expression}</div>
-              <div className="text-sm text-gray-600">{item.organization?.name || getOrganizationName(item.organization_id)}</div>
-              <div className="flex items-center gap-3">
-                <button onClick={() => openModal('editRegion', item)} aria-label={`Edit ${item.name}`} className="text-blue-600 hover:text-blue-800"><Pencil className="w-4 h-4" /></button>
-                <button onClick={() => handleDeleteRegion(item)} aria-label={`Delete ${item.name}`} className="text-red-600 hover:text-red-800"><Trash2 className="w-4 h-4" /></button>
-              </div>
-            </div>
-          ))}
-          {!loading && visibleLocations.length === 0 && (
-            <div className="px-4 py-8 text-center text-sm text-gray-500 italic">No locations found</div>
-          )}
-        </div>
-        </div>
-      </div>
-    );
-  };
+  const itemIcon = activeTab === 'Members' ? Users : activeTab === 'Locations' ? MapPin : Building;
+  const singular = activeTab.slice(0, -1);
+  const PRIMARY = '#4F46E5';
+
+  type Row = { key: number; title: string; sub: string; badge: string; onOpen?: () => void; onEdit: () => void; onDelete?: () => void };
+  const rows: Row[] =
+    activeTab === 'Members'
+      ? visibleWorkforce.map((item) => ({
+          key: item.id,
+          title: item.name || 'Unnamed',
+          sub: `${item.label || ''}${item.phone_number ? ' · ' + item.phone_number : ''}`,
+          // The phone reads is_active, which the server never sends (so it always
+          // shows IDLE there). A member holding an ID label is the real "active".
+          badge: (item as any).is_active ?? !!item.label ? 'ACTIVE' : 'IDLE',
+          onEdit: () => openModal('editWorkforce', item),
+        }))
+      : activeTab === 'Organizations'
+      ? organizationsList.map((item) => ({
+          key: item.id,
+          title: item.name || 'Unnamed',
+          sub: item.code || 'Standard force unit',
+          badge: 'OPERATIONAL',
+          onOpen: () => drillIntoOrganization(item),
+          onEdit: () => openModal('editOrganization', item),
+          onDelete: () => handleDeleteOrganization(item),
+        }))
+      : visibleLocations.map((item) => ({
+          key: item.id,
+          title: item.name || 'Unnamed',
+          sub: item.expression,
+          badge: 'OPERATIONAL',
+          onOpen: () => drillIntoLocation(item),
+          onEdit: () => openModal('editRegion', item),
+          onDelete: () => handleDeleteRegion(item),
+        }));
 
   return (
-    <div className="flex flex-col lg:flex-row h-full overflow-hidden">
-      {/* Mobile tab bar - the vertical sidebar below doesn't fit a phone width */}
-      <div className="lg:hidden flex-shrink-0 border-b border-gray-200 bg-white overflow-x-auto">
-        <div className="flex gap-1 p-2 min-w-max">
-          {(['Organizations', 'Locations', 'Members'] as Tab[]).map((tab) => {
-            const Icon = tabIcons[tab];
-            return (
-              <button
-                key={tab}
-                onClick={() => switchTab(tab)}
-                className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-left transition-colors whitespace-nowrap ${activeTab === tab ? 'bg-gray-100 text-gray-900 font-medium' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'}`}
-              >
-                <Icon className="w-4 h-4" />
-                <span className="text-sm">{tab}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="hidden lg:block w-64 bg-white border-r border-gray-200 p-4 flex-shrink-0 overflow-y-auto">
-        <div className="mb-6">
-          <div className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-3">WORKFORCE MGMT</div>
-          <div className="space-y-1">
-            {(['Organizations', 'Locations', 'Members'] as Tab[]).map((tab) => {
-              const Icon = tabIcons[tab];
-              return (
-                <button
-                  key={tab}
-                  onClick={() => switchTab(tab)}
-                  className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors ${activeTab === tab ? 'bg-gray-100 text-gray-900 font-medium' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'}`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span className="text-sm">{tab}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      <div className="flex-1 p-6 bg-gray-50 overflow-y-auto">
+    <div className="h-full overflow-y-auto bg-gray-50">
+      <div className="max-w-3xl p-6 space-y-4">
         {breadcrumb()}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-          <h1 className="text-2xl font-bold text-gray-900">{activeTab}</h1>
-          <div className="flex items-center gap-3 flex-wrap">
-            {activeTab === 'Members' && (
-              <Button variant="outline" className="text-gray-700 border-gray-300 hover:bg-gray-50" onClick={openCsvModal}>
-                <Upload className="w-4 h-4 mr-2" /> Upload CSV
-              </Button>
-            )}
-            <Button className="bg-gray-900 hover:bg-gray-800 text-white" onClick={() => openModal(addAction[activeTab])}>
-              <Plus className="w-4 h-4 mr-2" /> {addLabel[activeTab]}
-            </Button>
+
+        <div className="flex items-center gap-4">
+          <span className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center"><Building className="w-6 h-6 text-indigo-600" /></span>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Force Structure</h1>
+            <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase">Organization &amp; Location Control</p>
           </div>
         </div>
+
+        <div className="flex gap-2">
+          {(['Organizations', 'Locations', 'Members'] as Tab[]).map((tab) => (
+            <button key={tab} onClick={() => switchTab(tab)} aria-label={`${tab} tab`}
+              className={`flex-1 py-2.5 rounded-xl border text-sm font-bold ${activeTab === tab ? 'text-white border-indigo-600' : 'bg-white text-gray-500 border-gray-200'}`}
+              style={activeTab === tab ? { backgroundColor: PRIMARY } : undefined}>
+              {tab}
+            </button>
+          ))}
+        </div>
+
+        <button onClick={() => openModal(addAction[activeTab])} aria-label={`Register new ${singular}`}
+          className="w-full flex items-center justify-between bg-white border border-gray-200 rounded-2xl p-4 text-left hover:border-gray-300">
+          <span>
+            <span className="block text-base font-bold text-gray-900">Register New {singular}</span>
+            <span className="block text-sm text-gray-500">Expand the force structure</span>
+          </span>
+          <span className="w-10 h-10 rounded-full flex items-center justify-center" style={{ backgroundColor: PRIMARY }}><Plus className="w-6 h-6 text-white" /></span>
+        </button>
+
+        {activeTab === 'Members' && (
+          <button onClick={openCsvModal} className="flex items-center gap-2 text-sm font-semibold text-indigo-600 hover:underline">
+            <Upload className="w-4 h-4" /> Upload CSV
+          </button>
+        )}
 
         {isSearchableTab && (
-          <div className="relative mb-4 max-w-md">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+          <div className="relative">
+            <Search className="w-[18px] h-[18px] absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
             <input
               type="text"
               placeholder={`Search ${activeTab.toLowerCase()}...`}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 text-sm"
+              className="w-full pl-10 pr-9 py-3 bg-white border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
+            {searchText && (
+              <button onClick={() => setSearchText('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"><X className="w-[18px] h-[18px]" /></button>
+            )}
           </div>
         )}
 
-        {error && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md text-sm">{error}</div>}
+        {error && <div className="p-3 text-red-700 bg-red-100 border border-red-300 rounded-md text-sm">{error}</div>}
 
         {loading ? (
-          <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-gray-500" /></div>
-        ) : renderTable()}
+          <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin text-indigo-600" /></div>
+        ) : rows.length === 0 ? (
+          <p className="text-center text-sm text-gray-500 mt-6">
+            {error
+              ? `Failed to load ${activeTab.toLowerCase()}. Please try again shortly.`
+              : debouncedSearch ? `No ${activeTab.toLowerCase()} match "${debouncedSearch}"` : `No ${activeTab.toLowerCase()} found`}
+          </p>
+        ) : rows.map((r) => {
+          const Icon = itemIcon;
+          return (
+            <div key={r.key} onClick={r.onOpen} role={r.onOpen ? 'button' : undefined} aria-label={r.onOpen ? `Open ${r.title}` : undefined}
+              className={`flex items-center justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4 ${r.onOpen ? 'cursor-pointer hover:border-gray-300' : ''}`}>
+              <div className="flex items-center gap-3 min-w-0">
+                <Icon className="w-[22px] h-[22px] text-gray-500 flex-shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-base font-semibold text-gray-900 truncate">{r.title}</div>
+                  <div className="text-xs text-gray-500">{r.sub}</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2.5 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                <button onClick={r.onEdit} aria-label={`Edit ${r.title}`} className="text-indigo-600 hover:text-indigo-800"><Pencil className="w-5 h-5" /></button>
+                {r.onDelete && (
+                  <button onClick={r.onDelete} aria-label={`Delete ${r.title}`} className="text-red-500 hover:text-red-700"><Trash2 className="w-5 h-5" /></button>
+                )}
+                <span className="text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-blue-100 text-blue-800">{r.badge}</span>
+              </div>
+            </div>
+          );
+        })}
 
         {isSearchableTab && totalCount > 0 && (
-          <div className="flex items-center justify-between mt-4">
-            <button
-              onClick={() => setPage(p => Math.max(1, p - 1))}
-              disabled={page <= 1}
-              className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-md border border-gray-300 disabled:opacity-50"
-            >
+          <div className="flex items-center justify-between pt-2">
+            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} aria-label="Previous page"
+              className="flex items-center gap-1 p-2 text-[13px] font-bold text-indigo-600 disabled:opacity-50 disabled:text-gray-500">
               <ChevronLeft className="w-4 h-4" /> Prev
             </button>
-            <span className="text-sm text-gray-600">Page {page} of {totalPages}</span>
-            <button
-              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-              disabled={page >= totalPages}
-              className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-md border border-gray-300 disabled:opacity-50"
-            >
+            <span className="text-xs text-gray-500">Page {page} of {totalPages}</span>
+            <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages} aria-label="Next page"
+              className="flex items-center gap-1 p-2 text-[13px] font-bold text-indigo-600 disabled:opacity-50 disabled:text-gray-500">
               Next <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         )}
       </div>
-
       {/* --- Modals --- */}
       {isModalOpen && (modalType === 'createWorkforce' || modalType === 'editWorkforce') && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">

@@ -127,7 +127,6 @@ const IdManagement: React.FC = () => {
           <BadgeCheck className="w-6 h-6 mr-3 text-blue-600" />
           ID Management
         </h1>
-        <p className="text-sm text-gray-600 mt-1">Assign, review, and revoke workforce ID slots by organization.</p>
       </div>
 
       {/* Org tabs */}
@@ -139,7 +138,7 @@ const IdManagement: React.FC = () => {
             key={org.id}
             onClick={() => setActiveOrgId(org.id)}
             className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${
-              activeOrgId === org.id ? 'bg-blue-600 text-white' : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'
+              activeOrgId === org.id ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'
             }`}
           >
             {org.code}
@@ -229,7 +228,7 @@ const IdManagement: React.FC = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" onClick={() => setHistorySlot(null)}>
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[80vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
             <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
-              <h3 className="font-bold text-gray-900">ID History - {historySlot.label}</h3>
+              <h3 className="font-bold text-gray-900">ID History</h3>
               <button onClick={() => setHistorySlot(null)} className="p-1 text-gray-400 hover:text-gray-600">
                 <X className="w-5 h-5" />
               </button>
@@ -254,6 +253,9 @@ const IdManagement: React.FC = () => {
                   ))}
                 </div>
               )}
+            </div>
+            <div className="p-4 border-t border-gray-200">
+              <button onClick={() => setHistorySlot(null)} className="w-full py-2.5 rounded-lg border border-gray-300 text-gray-900 font-bold hover:bg-gray-50">Close</button>
             </div>
           </div>
         </div>
