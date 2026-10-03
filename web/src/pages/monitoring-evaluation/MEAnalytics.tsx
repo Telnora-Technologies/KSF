@@ -1,15 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import {
-  BarChart3,
-  TrendingUp,
-  Clock,
-  AlertTriangle,
-  Loader2,
-  Send,
-  Download,
-  FileText,
-} from 'lucide-react';
-import Button from '../../components/ui/Button';
+import { BarChart3, Loader2, Send, FileText } from 'lucide-react';
 import { incidentApi, broadcastApi, ApiIncident } from '../../services/api';
 import { exportToCsv } from '../../utils/exportCsv';
 
@@ -153,154 +143,161 @@ const MEAnalytics: React.FC = () => {
     }
   };
 
+  const sectionTitle = 'text-xl font-extrabold text-gray-900 mb-3';
+  const card = 'bg-white rounded-2xl border border-gray-200 p-5';
+  const cardTitle = 'text-[10px] font-black text-gray-500 tracking-[1px] mb-5';
+  const statBox = (value: string | number, label: string, color: string) => (
+    <div className="rounded-xl text-white p-5 text-center shadow-sm" style={{ backgroundColor: color }}>
+      <div className="text-3xl font-extrabold">{value}</div>
+      <div className="text-sm font-bold mt-1">{label}</div>
+    </div>
+  );
+
+  // Mirrors frontend/src/features/m_and_e/screens/AnalyticsScreen.tsx (phone).
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center space-x-3">
-        <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-          <BarChart3 className="w-5 h-5 text-gray-900" />
+    <div className="p-6 bg-gray-50 h-full overflow-y-auto">
+      <div className="max-w-3xl space-y-6">
+        <div className="flex items-center gap-4">
+          <span className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center">
+            <BarChart3 className="w-6 h-6 text-indigo-600" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Analytics</h1>
+            <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase">Force Efficiency Metrics</p>
+          </div>
         </div>
-        <h1 className="text-2xl font-bold text-gray-900">Analytics</h1>
-      </div>
 
-      {loading ? (
-        <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-gray-500" /></div>
-      ) : (
-        <>
-          {/* Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-              <TrendingUp className="w-6 h-6 text-green-600 mb-3" />
-              <div className="text-2xl font-bold text-gray-900">{stats.rate}</div>
-              <div className="text-sm text-gray-600">Resolution Rate</div>
+        {loading ? (
+          <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-gray-500" /></div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              {statBox(stats.rate, 'Resolution', '#0C7A52')}
+              {statBox(stats.avg, 'Avg Response', '#2563EB')}
+              {statBox(stats.total, 'Total Incidents', '#B45309')}
+              {statBox(stats.escalationRate, 'Escalation Rate', '#9B2C2C')}
             </div>
-            <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-              <Clock className="w-6 h-6 text-blue-600 mb-3" />
-              <div className="text-2xl font-bold text-gray-900">{stats.avg}</div>
-              <div className="text-sm text-gray-600">Avg Response</div>
-            </div>
-            <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-              <AlertTriangle className="w-6 h-6 text-orange-600 mb-3" />
-              <div className="text-2xl font-bold text-gray-900">{stats.total}</div>
-              <div className="text-sm text-gray-600">Total Incidents</div>
-            </div>
-            <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-              <AlertTriangle className="w-6 h-6 text-red-600 mb-3" />
-              <div className="text-2xl font-bold text-gray-900">{stats.escalationRate}</div>
-              <div className="text-sm text-gray-600">Escalation Rate</div>
-            </div>
-          </div>
 
-          {/* Zone Frequency */}
-          <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-            <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4">Incident Hotspots</h3>
-            {zoneFrequency.length > 0 ? (
-              <div className="space-y-3">
-                {zoneFrequency.map((z, i) => {
-                  const maxCount = zoneFrequency[0]?.count || 1;
-                  return (
-                    <div key={i} className="flex items-center gap-3">
-                      <div className="w-24 text-xs font-medium text-gray-600 truncate">{z.zone}</div>
-                      <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-red-500 rounded-full" style={{ width: `${(z.count / maxCount) * 100}%` }} />
-                      </div>
-                      <div className="w-8 text-xs font-semibold text-gray-900 text-right">{z.count}</div>
-                    </div>
-                  );
-                })}
+            <section>
+              <h2 className={sectionTitle}>Zone-Based Incident Frequency</h2>
+              <div className={card}>
+                <h3 className={cardTitle}>INCIDENT HOTSPOTS</h3>
+                {zoneFrequency.length > 0 ? (
+                  <div className="space-y-4">
+                    {zoneFrequency.map((z, i) => {
+                      const maxCount = zoneFrequency[0]?.count || 1;
+                      return (
+                        <div key={i} className="flex items-center gap-3">
+                          <div className="w-20 text-[11px] font-bold text-gray-500 truncate">{z.zone}</div>
+                          <div className="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                            <div className="h-full bg-red-500 rounded-full" style={{ width: `${(z.count / maxCount) * 100}%` }} />
+                          </div>
+                          <div className="w-9 text-[11px] font-extrabold text-gray-900 text-right">{z.count}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-[10px] font-black text-gray-500 tracking-[1px]">No zone data available</p>
+                )}
               </div>
-            ) : (
-              <p className="text-sm text-gray-500 italic">No zone data available.</p>
-            )}
-          </div>
+            </section>
 
-          {/* Recurring Risk Patterns */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-              <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4">Rising Zones (14 days)</h3>
-              {loadingRisk ? (
-                <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
-              ) : riskReport?.rising_zones?.length ? (
-                <div className="divide-y divide-gray-100">
-                  {riskReport.rising_zones.map((z, i) => (
-                    <div key={i} className="py-2 flex items-center justify-between">
-                      <div>
-                        <div className="text-sm font-medium text-gray-900">{z.region}</div>
-                        <div className="text-xs text-gray-500">This week: {z.current_week_count} · Last week: {z.previous_week_count}</div>
+            <section>
+              <h2 className={sectionTitle}>Recurring Risk Patterns</h2>
+              <div className={card}>
+                <h3 className={cardTitle}>RISING INCIDENT ZONES (LAST 14 DAYS)</h3>
+                {loadingRisk ? (
+                  <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+                ) : riskReport?.rising_zones?.length ? (
+                  riskReport.rising_zones.map((z, i) => (
+                    <div key={i} className="flex items-center gap-2.5 py-2.5 border-t border-gray-200">
+                      <div className="flex-1">
+                        <div className="text-[13px] font-bold text-gray-900">{z.region}</div>
+                        <div className="text-[11px] text-gray-500 mt-0.5">This week: {z.current_week_count} · Last week: {z.previous_week_count}</div>
                       </div>
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700">RISING</span>
+                      <span className="text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-red-100 text-red-800">RISING</span>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-gray-500 italic">No zone is trending upward right now.</p>
-              )}
-            </div>
+                  ))
+                ) : (
+                  <p className="text-[10px] font-black text-gray-500 tracking-[1px]">No zone is trending upward right now.</p>
+                )}
+              </div>
 
-            <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-              <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-2">Repeat Subjects (30 days)</h3>
-              <p className="text-xs text-gray-500 mb-4">Same person or vehicle across 3+ incidents. Review before acting — this is a suggestion, not an automatic blacklist.</p>
-              {loadingRisk ? (
-                <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
-              ) : riskReport?.repeat_subjects?.length ? (
-                <div className="divide-y divide-gray-100">
-                  {riskReport.repeat_subjects.map((s, i) => (
-                    <div key={i} className="py-2 flex items-center justify-between">
-                      <div>
-                        <div className="text-sm font-medium text-gray-900">{s.subject}</div>
-                        <div className="text-xs text-gray-500 capitalize">{s.subject_type} · {s.count} incidents</div>
+              <div className={`${card} mt-3`}>
+                <h3 className={`${cardTitle} !mb-3`}>REPEAT SUBJECTS (LAST 30 DAYS)</h3>
+                <p className="text-[11px] text-gray-500 mb-3.5 leading-4">
+                  Same person or vehicle appearing across 3+ separate incidents. Review before acting — this is a suggestion, not an automatic blacklist.
+                </p>
+                {loadingRisk ? (
+                  <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+                ) : riskReport?.repeat_subjects?.length ? (
+                  riskReport.repeat_subjects.map((s, i) => (
+                    <div key={i} className="flex items-center gap-2.5 py-2.5 border-t border-gray-200">
+                      <div className="flex-1">
+                        <div className="text-[13px] font-bold text-gray-900">{s.subject}</div>
+                        <div className="text-[11px] text-gray-500 mt-0.5">{s.subject_type === 'vehicle' ? 'Vehicle' : 'Person'} · {s.count} incidents</div>
                       </div>
                       <a
                         href="/monitoring-evaluation?page=blacklist"
-                        className="text-xs font-medium text-blue-600 hover:text-blue-800 border border-blue-200 rounded px-2 py-1"
+                        aria-label={`Suggest review for ${s.subject}`}
+                        className="text-[11px] font-bold text-indigo-600 border border-indigo-600 rounded-lg px-2.5 py-1.5 bg-white"
                       >
                         Suggest Review
                       </a>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-gray-500 italic">No repeat subjects found.</p>
-              )}
-            </div>
-          </div>
+                  ))
+                ) : (
+                  <p className="text-[10px] font-black text-gray-500 tracking-[1px]">No repeat subjects found.</p>
+                )}
+              </div>
+            </section>
 
-          {/* Escalate / Export */}
-          <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Send Intelligence Report to Admin</h3>
-            <p className="text-sm text-gray-500 mb-4">
-              Add a written assessment — Admin sees your note alongside the real figures above.
-            </p>
-            <textarea
-              value={assessmentNote}
-              onChange={(e) => setAssessmentNote(e.target.value)}
-              placeholder="e.g. Zone 3 incidents are trending up - recommend extra patrols this week..."
-              rows={3}
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 mb-4"
-            />
-            {sendMessage && (
-              <div className="mb-4 text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-md px-3 py-2">{sendMessage}</div>
-            )}
-            <div className="flex items-center space-x-3">
-              <Button
-                className="bg-gray-900 hover:bg-gray-800 text-white"
-                onClick={handleEscalateToAdmin}
-                disabled={isSending}
-              >
-                {isSending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
-                Send to Admin
-              </Button>
-              <Button variant="outline" className="text-gray-700 border-gray-300" onClick={handleExportSummary}>
-                <FileText className="w-4 h-4 mr-2" />
-                Export Summary
-              </Button>
-              <Button variant="outline" className="text-gray-700 border-gray-300" onClick={handleExportCsv}>
-                <Download className="w-4 h-4 mr-2" />
-                Export Raw CSV
-              </Button>
-            </div>
-          </div>
-        </>
-      )}
+            <section>
+              <h2 className={sectionTitle}>Send Intelligence Report to Admin</h2>
+              <div className={card}>
+                <p className="text-[11px] text-gray-500 mb-3.5 leading-4">
+                  Add your own read on the numbers above - Admin sees this note alongside the real figures, not just the raw data.
+                </p>
+                <textarea
+                  value={assessmentNote}
+                  onChange={(e) => setAssessmentNote(e.target.value)}
+                  placeholder="e.g. Zone 3 incidents are trending up - recommend extra patrols this week..."
+                  rows={3}
+                  className="w-full border border-gray-200 rounded-[10px] p-3 text-sm text-gray-900 min-h-[80px] mb-3 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+                {sendMessage && (
+                  <div className="mb-3 text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-md px-3 py-2">{sendMessage}</div>
+                )}
+                <button
+                  onClick={handleEscalateToAdmin}
+                  disabled={isSending}
+                  aria-label="Send intelligence report to Admin"
+                  className="w-full flex items-center justify-center gap-2 bg-white border border-gray-200 rounded-xl p-4 text-[10px] font-extrabold text-gray-500 disabled:opacity-60"
+                >
+                  {isSending ? <Loader2 className="w-[18px] h-[18px] animate-spin text-indigo-600" /> : <><Send className="w-[18px] h-[18px] text-indigo-600" /> SEND TO ADMIN</>}
+                </button>
+              </div>
+            </section>
+
+            <section>
+              <h2 className={sectionTitle}>Export Insights</h2>
+              <div className="grid grid-cols-2 gap-3">
+                <button onClick={handleExportSummary} aria-label="Export summary"
+                  className="flex flex-col items-center gap-2 bg-white border border-gray-200 rounded-xl p-4 hover:bg-gray-50">
+                  <FileText className="w-6 h-6 text-red-500" />
+                  <span className="text-[10px] font-extrabold text-gray-500">SUMMARY</span>
+                </button>
+                <button onClick={handleExportCsv} aria-label="Export raw CSV"
+                  className="flex flex-col items-center gap-2 bg-white border border-gray-200 rounded-xl p-4 hover:bg-gray-50">
+                  <BarChart3 className="w-6 h-6 text-green-500" />
+                  <span className="text-[10px] font-extrabold text-gray-500">RAW CSV</span>
+                </button>
+              </div>
+            </section>
+          </>
+        )}
+      </div>
     </div>
   );
 };

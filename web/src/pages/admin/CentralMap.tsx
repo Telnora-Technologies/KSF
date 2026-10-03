@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Map as MapIcon, Loader2, List } from 'lucide-react';
+import { Map as MapIcon, Loader2, List, CheckCircle2 } from 'lucide-react';
 import { incidentApi, trafficControlApi, ApiIncident, ApiParkingZone } from '../../services/api';
 
 declare global {
@@ -38,7 +38,7 @@ const CentralMap: React.FC = () => {
   const [mapFailed, setMapFailed] = useState(false);
   const mapRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  const loadData = () => {
     Promise.all([incidentApi.getIncidents(), trafficControlApi.getAllParkingZones()])
       .then(([incRes, zoneRes]) => {
         setIncidents(incRes.success && Array.isArray(incRes.data) ? incRes.data : []);
@@ -46,7 +46,19 @@ const CentralMap: React.FC = () => {
       })
       .catch((err) => setError(err.message || 'Failed to load map data.'))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadData();
   }, []);
+
+  // Same thresholds and wording as the phone's Parking Zone Status cards.
+  const zoneStatus = (zone: ApiParkingZone) => {
+    const fill = ((zone.occupied || 0) / (zone.capacity || 10)) * 100;
+    if (fill >= 90) return { label: 'Full', cls: 'bg-red-100 text-red-800' };
+    if (fill >= 70) return { label: 'Heavy', cls: 'bg-amber-100 text-amber-800' };
+    return { label: 'Clear', cls: 'bg-green-100 text-green-800' };
+  };
 
   useEffect(() => {
     const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
@@ -83,7 +95,7 @@ const CentralMap: React.FC = () => {
       ? { lat: Number(incidentsWithLocation[0].incident_location.latitude), lng: Number(incidentsWithLocation[0].incident_location.longitude) }
       : { lat: 9.0596301, lng: 7.4855197 };
 
-    const map = new window.google.maps.Map(mapRef.current, { center, zoom: 11, mapTypeId: 'roadmap' });
+    const map = new window.google.maps.Map(mapRef.current, { center, zoom: 11, mapTypeId: 'hybrid' });
     const bounds = new window.google.maps.LatLngBounds();
 
     incidentsWithLocation.forEach((inc) => {
@@ -130,12 +142,19 @@ const CentralMap: React.FC = () => {
   }, [mapReady, loading, incidents, zones]);
 
   return (
-    <div className="p-6 space-y-6 h-full flex flex-col">
-      <div className="flex items-center space-x-3">
-        <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center flex-shrink-0">
-          <MapIcon className="w-5 h-5 text-purple-600" />
+    <div className="p-6 space-y-6 h-full overflow-y-auto bg-gray-50">
+      <div className="flex items-center gap-4">
+        <span className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0">
+          <MapIcon className="w-6 h-6 text-indigo-600" />
+        </span>
+        <div className="flex-1">
+          <h1 className="text-2xl font-bold text-gray-900">Live Traffic Map</h1>
+          <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase">Live Flow Monitoring</p>
         </div>
-        <h1 className="text-2xl font-bold text-gray-900">Central Map</h1>
+        <span className="flex items-center gap-1.5 bg-gray-900/30 px-2.5 py-1 rounded-xl">
+          <span className="w-2 h-2 rounded-full bg-green-500" />
+          <span className="text-[10px] font-extrabold text-green-600">LIVE</span>
+        </span>
       </div>
 
       {error && <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>}
@@ -184,7 +203,49 @@ const CentralMap: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div ref={mapRef} className="flex-1 min-h-[400px] rounded-lg border border-gray-200 overflow-hidden" />
+        <div ref={mapRef} className="h-[350px] rounded-2xl border border-gray-200 overflow-hidden" />
+      )}
+
+      {!loading && (
+        <>
+          <section className="space-y-3">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-xl font-extrabold text-gray-900">Traffic Alerts</h2>
+              <button onClick={() => { setLoading(true); loadData(); }} className="text-sm font-bold text-indigo-600">Refresh</button>
+            </div>
+            {incidents.length > 0 ? incidents.slice(0, 3).map((incident) => (
+              <div key={incident.id} className="flex items-center bg-white border border-gray-200 rounded-xl p-4">
+                <span className="w-1 h-[30px] rounded-sm mr-3" style={{ backgroundColor: incident.severity?.toLowerCase() === 'critical' ? '#EF4444' : '#F59E0B' }} />
+                <div className="flex-1 min-w-0 mr-3">
+                  <div className="text-[15px] font-bold text-gray-900">{incident.type}</div>
+                  <div className="text-[13px] text-gray-500 truncate">{incident.description}</div>
+                </div>
+                <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full ${incident.severity?.toLowerCase() === 'critical' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{incident.severity}</span>
+              </div>
+            )) : (
+              <div className="flex flex-col items-center gap-2 bg-white border border-gray-200 rounded-xl p-6">
+                <CheckCircle2 className="w-8 h-8 text-green-500" />
+                <span className="font-semibold text-gray-500">All routes are currently clear</span>
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-xl font-extrabold text-gray-900">Parking Zone Status</h2>
+            {zones.map((zone) => {
+              const st = zoneStatus(zone);
+              return (
+                <div key={zone.id} className="bg-white border border-gray-200 rounded-xl p-4">
+                  <div className="text-base font-bold text-gray-900">{zone.name}</div>
+                  <div className="flex items-center justify-between mt-2">
+                    <span className="text-[13px] text-gray-500">{zone.occupied || 0}/{zone.capacity || 10} vehicles</span>
+                    <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full ${st.cls}`}>{st.label}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        </>
       )}
     </div>
   );

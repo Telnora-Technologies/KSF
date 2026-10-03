@@ -1,13 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  MapPin,
+  Navigation,
   Download,
   Megaphone,
   Clock,
-  X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import Button from '../../components/ui/Button';
 import { adminApi, ApiUser, ApiLocationHistoryEntry } from '../../services/api';
 import { exportToCsv } from '../../utils/exportCsv';
 
@@ -180,19 +178,18 @@ const GPSTracking: React.FC = () => {
 
   return (
     <div className="p-6 overflow-y-auto h-full">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-        <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
-            <MapPin className="w-5 h-5 text-gray-900" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">GPS Tracking</h1>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-              <span className="text-xs font-bold text-green-600 tracking-wide">LIVE TRACKING ACTIVE</span>
-            </div>
-          </div>
+      <div className="flex items-center gap-4 mb-3">
+        <span className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0">
+          <Navigation className="w-6 h-6 text-indigo-600" />
+        </span>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">GPS Tracking</h1>
+          <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase">Force Live Map</p>
         </div>
+      </div>
+      <div className="flex items-center gap-2 mb-3">
+        <span className="w-2 h-2 bg-green-500 rounded-full" />
+        <span className="text-[10px] font-black text-green-600 tracking-[1px]">LIVE TRACKING ACTIVE</span>
       </div>
 
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm h-[400px] mb-6 overflow-hidden relative">
@@ -206,7 +203,7 @@ const GPSTracking: React.FC = () => {
 
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm mb-6">
         <div className="px-6 py-4 border-b border-gray-200">
-          <h3 className="text-sm font-semibold text-gray-900">Active Personnel</h3>
+          <h3 className="text-xl font-extrabold text-gray-900">Active Personnel</h3>
         </div>
         <div className="divide-y divide-gray-100">
           {loading ? (
@@ -241,16 +238,18 @@ const GPSTracking: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4">
-        <h3 className="text-sm font-semibold text-gray-900 mb-3">Tracking Commands</h3>
-        <div className="flex flex-wrap gap-3">
-          <Button variant="outline" className="text-gray-700 border-gray-300" disabled={exporting} onClick={handleExport}>
-            <Download className="w-4 h-4 mr-2" /> {exporting ? 'Exporting...' : 'Export'}
-          </Button>
-          <Button variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" onClick={() => navigate('/admin?page=communication')}>
-            <Megaphone className="w-4 h-4 mr-2" /> Alert Unit
-          </Button>
-        </div>
+      <h2 className="text-xl font-extrabold text-gray-900 mb-3">Tracking Commands</h2>
+      <div className="grid grid-cols-2 gap-4 max-w-2xl">
+        <button onClick={handleExport} disabled={exporting} className="text-left bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition disabled:opacity-60">
+          <span className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: '#10B981' }}><Download className="w-6 h-6 text-white" /></span>
+          <span className="block text-base font-bold text-gray-900">{exporting ? 'Exporting…' : 'Export'}</span>
+          <span className="block text-sm text-gray-500 mt-0.5">CSV data</span>
+        </button>
+        <button onClick={() => navigate('/admin?page=communication')} className="text-left bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition">
+          <span className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: '#EF4444' }}><Megaphone className="w-6 h-6 text-white" /></span>
+          <span className="block text-base font-bold text-gray-900">Alert Unit</span>
+          <span className="block text-sm text-gray-500 mt-0.5">Broadcast</span>
+        </button>
       </div>
 
       {/* History modal */}
@@ -258,10 +257,8 @@ const GPSTracking: React.FC = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" onClick={() => setHistoryMember(null)}>
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
             <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
-              <h3 className="font-bold text-gray-900 truncate">{historyMember.name} - Location History</h3>
-              <button onClick={() => setHistoryMember(null)} className="p-1 text-gray-400 hover:text-gray-600 flex-shrink-0">
-                <X className="w-5 h-5" />
-              </button>
+              <h3 className="font-bold text-gray-900 truncate">{historyMember.name} — Location History</h3>
+              <button onClick={() => setHistoryMember(null)} aria-label="Close location history" className="font-bold text-indigo-600 flex-shrink-0">Close</button>
             </div>
             <div className="flex-1 overflow-y-auto p-5">
               {loadingHistory ? (
