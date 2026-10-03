@@ -6,6 +6,8 @@ import {
   AlertCircle,
   Loader2,
   Send,
+  FileText,
+  Download,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { performanceApi, broadcastApi, ApiOrgComplianceSummary } from '../../services/api';
@@ -54,6 +56,17 @@ const Compliance: React.FC = () => {
       `Attendance: ${Math.round(summary.attendance_rate)}% (${summary.present_count} of ${summary.roster_count} rostered checked in)`,
       `Incident Resolution: ${resolutionRate === null ? 'N/A' : `${Math.round(resolutionRate)}%`} (${summary.resolved_incident_count} of ${summary.incident_count} incidents resolved)`,
     ].join('\n');
+  };
+
+  // Phone shares the same text through the share sheet; a browser downloads it.
+  const handleExportReport = () => {
+    const blob = new Blob([buildReportText()], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'compliance-report.txt';
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleSendToAdmin = async () => {
@@ -124,9 +137,28 @@ const Compliance: React.FC = () => {
         <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
           <ShieldCheck className="w-5 h-5 text-gray-900" />
         </div>
-        <h1 className="text-2xl font-bold text-gray-900">Compliance</h1>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Compliance</h1>
+          <p className="text-sm text-gray-600">Operational Metrics</p>
+        </div>
       </div>
 
+      {hasData && !loading && (
+        <div className="grid grid-cols-3 gap-3 max-w-xl">
+          {[
+            { v: metrics[0]?.value, l: 'Compliance', c: 'text-green-600' },
+            { v: metrics[1]?.value, l: 'Missed', c: 'text-red-600' },
+            { v: metrics[2]?.value, l: 'Attendance', c: 'text-blue-600' },
+          ].map((s) => (
+            <div key={s.l} className="bg-white rounded-xl border border-gray-200 p-4 text-center shadow-sm">
+              <div className={`text-2xl font-extrabold ${s.c}`}>{s.v}</div>
+              <div className="text-xs text-gray-500 mt-1">{s.l}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <h2 className="text-lg font-bold text-gray-900 -mb-2">Compliance Metrics</h2>
       {loading ? (
         <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-gray-500" /></div>
       ) : hasData ? (
@@ -150,15 +182,27 @@ const Compliance: React.FC = () => {
         </div>
       )}
 
+      <h2 className="text-lg font-bold text-gray-900 -mb-2">SOP Documents</h2>
+      <div className="bg-white rounded-lg border border-gray-200 p-8 shadow-sm text-center">
+        <FileText className="w-12 h-12 mx-auto text-gray-300 mb-2" />
+        <p className="text-gray-900 font-semibold">No documents available</p>
+        <p className="text-sm text-gray-500 mt-1">SOP documents will appear here when added</p>
+      </div>
+
+      <h2 className="text-lg font-bold text-gray-900 -mb-2">Export Reports</h2>
       <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Notify Admin</h3>
         {sendMessage && (
           <div className="mb-4 text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-md px-3 py-2">{sendMessage}</div>
         )}
-        <Button className="bg-gray-900 hover:bg-gray-800 text-white" onClick={handleSendToAdmin} disabled={isSending}>
-          {isSending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
-          Send to Admin
-        </Button>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <Button className="flex-1 bg-gray-900 hover:bg-gray-800 text-white font-extrabold tracking-wide" onClick={handleExportReport}>
+            <Download className="w-4 h-4 mr-2" /> EXPORT REPORT
+          </Button>
+          <Button className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-extrabold tracking-wide" onClick={handleSendToAdmin} disabled={isSending}>
+            {isSending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
+            {isSending ? 'SENDING...' : 'SEND TO ADMIN'}
+          </Button>
+        </div>
       </div>
     </div>
   );
