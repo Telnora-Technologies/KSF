@@ -316,7 +316,7 @@ const TeamChat: React.FC = () => {
     <div className="h-full flex flex-col bg-white">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-6 py-4 border-b border-gray-200">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Team Chat</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Chats</h1>
           {totalUnread > 0 && (
             <p className="text-sm text-gray-500">{totalUnread} unread message{totalUnread === 1 ? '' : 's'}</p>
           )}
@@ -346,8 +346,9 @@ const TeamChat: React.FC = () => {
               </button>
             </div>
           ) : conversations.length === 0 ? (
-            <div className="p-6 text-center text-sm text-gray-400">
-              No chats yet. Start a direct chat or create a group.
+            <div className="p-6 text-center">
+              <p className="text-[17px] font-semibold text-gray-500">No chats yet</p>
+              <p className="text-sm text-gray-400 mt-1">Start a direct chat or create a group if your role allows it.</p>
             </div>
           ) : (
             conversations.map((conversation) => {
@@ -421,7 +422,10 @@ const TeamChat: React.FC = () => {
                 {messagesLoading ? (
                   <div className="text-center text-sm text-gray-400">Loading messages...</div>
                 ) : combinedMessages.length === 0 ? (
-                  <div className="text-center text-sm text-gray-400">No messages yet. Say hello.</div>
+                  <div className="text-center">
+                    <p className="text-[17px] font-semibold text-gray-500">No messages yet</p>
+                    <p className="text-sm text-gray-400 mt-1">Send the first message to start the conversation.</p>
+                  </div>
                 ) : (
                   combinedMessages.map((message) => {
                     const own = message.sender_id === currentUserId;
