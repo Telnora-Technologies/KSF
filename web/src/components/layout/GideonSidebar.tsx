@@ -1,25 +1,17 @@
 import React from 'react';
 import {
-  Home,
+  LayoutGrid,
   Map,
-  ClipboardList,
-  Radio,
-  CalendarClock,
-  FileText,
-  Star,
+  Megaphone,
+  MessageSquare,
   Settings,
+  XCircle,
   LogOut,
-  Crosshair,
-  Search,
-  User,
-  UserX,
-  MessageCircle,
-  Bell,
-  GitBranch,
-  AlertCircle,
+  Gem,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
-import Button from '../ui/Button';
+import { useAuth } from '../../hooks/useAuth';
 
 interface GideonSidebarProps {
   isOpen: boolean;
@@ -28,38 +20,40 @@ interface GideonSidebarProps {
   onPageChange: (page: string) => void;
 }
 
-const GideonSidebar: React.FC<GideonSidebarProps> = ({
-  isOpen,
-  onClose,
-  currentPage,
-  onPageChange,
-}) => {
-  const menuItems = [
-    { id: 'dashboard', title: 'Command Center', icon: Home },
-    { id: 'map', title: 'Tactical Map', icon: Map },
-    { id: 'incidents', title: 'Incidents', icon: ClipboardList },
-    { id: 'broadcast', title: 'Broadcasts', icon: Radio },
-    { id: 'shifts', title: 'Shift Scheduler', icon: CalendarClock },
-    { id: 'operation-report', title: 'Send Operation Report', icon: FileText },
-    { id: 'badge-pass', title: 'VIP Passes', icon: Star },
-    { id: 'escalations', title: 'Escalations', icon: GitBranch },
-    { id: 'central-map', title: 'Central Map', icon: Crosshair },
-    { id: 'alerts', title: 'Alerts', icon: Bell },
-    { id: 'emergency-push', title: 'Emergency Push', icon: AlertCircle },
-    { id: 'blacklist', title: 'Blacklist', icon: UserX },
-    { id: 'chat', title: 'Team Chat', icon: MessageCircle },
-    { id: 'notifications', title: 'Notifications', icon: Bell },
-    { id: 'settings', title: 'Settings', icon: Settings },
-  ];
+// Mirrors the phone's Gideon tab bar (frontend/app/(app)/_layout.tsx): Command,
+// Map, Broadcast, Chats, Settings, Blacklist. Every other page is reached the
+// way the phone reaches it - from the Command screen's rows - so those pages
+// keep the Command tab highlighted.
+const MENU_ITEMS = [
+  { id: 'dashboard', title: 'Command', icon: LayoutGrid },
+  { id: 'map', title: 'Map', icon: Map },
+  { id: 'broadcast', title: 'Broadcast', icon: Megaphone },
+  { id: 'chat', title: 'Chats', icon: MessageSquare },
+  { id: 'settings', title: 'Settings', icon: Settings },
+  { id: 'blacklist', title: 'Blacklist', icon: XCircle },
+];
+
+const PARENT_TAB: Record<string, string> = {
+  incidents: 'dashboard',
+  shifts: 'dashboard',
+  'operation-report': 'dashboard',
+  'badge-pass': 'dashboard',
+  escalations: 'dashboard',
+  'central-map': 'dashboard',
+  alerts: 'dashboard',
+  'emergency-push': 'dashboard',
+  notifications: 'dashboard',
+};
+
+const GideonSidebar: React.FC<GideonSidebarProps> = ({ isOpen, onClose, currentPage, onPageChange }) => {
+  const { user, logout } = useAuth();
+  const activeTab = PARENT_TAB[currentPage] || currentPage;
+  const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim() || user?.username || 'Gideon';
+  const canSwitchRole = (user?.roles?.length ?? 0) > 1;
 
   return (
     <>
-      {isOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-          onClick={onClose}
-        />
-      )}
+      {isOpen && <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={onClose} />}
 
       <aside className={cn(
         'fixed left-0 top-0 z-50 h-full w-64 bg-gray-900 border-r border-gray-700 transform transition-transform duration-300 ease-in-out lg:relative lg:translate-x-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
@@ -67,77 +61,54 @@ const GideonSidebar: React.FC<GideonSidebarProps> = ({
       )}>
         <div className="flex flex-col h-full">
           <div className="p-4 border-b border-gray-700">
-            <div className="flex items-center space-x-3">
-              <div className="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center">
-                <Crosshair className="w-5 h-5 text-white" />
+            <div className="flex items-center space-x-3 min-w-0">
+              <div className="w-10 h-10 bg-red-600 rounded-lg flex items-center justify-center flex-shrink-0">
+                <Gem className="w-5 h-5 text-white" />
               </div>
-              <span className="text-lg font-semibold text-gray-300">Gideon</span>
-            </div>
-          </div>
-
-          <div className="p-4 border-b border-gray-700">
-            <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" />
-              <input
-                type="text"
-                placeholder="⌘ K"
-                className="w-full pl-10 pr-4 py-2 bg-gray-800 border border-gray-600 rounded-lg text-gray-300 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-gray-500"
-              />
+              <div className="min-w-0">
+                <div className="text-base font-semibold text-white truncate">{fullName}</div>
+                <div className="text-xs text-gray-400 truncate">Gideon</div>
+              </div>
             </div>
           </div>
 
           <div className="flex-1 overflow-y-auto p-4">
             <div className="space-y-1">
-              {menuItems.map((item) => (
+              {MENU_ITEMS.map((item) => (
                 <button
                   key={item.id}
                   onClick={() => { onPageChange(item.id); onClose(); }}
                   className={cn(
-                    'w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors',
-                    currentPage === item.id
-                      ? 'bg-gray-700 text-gray-300'
-                      : 'text-gray-500 hover:text-gray-300 hover:bg-gray-800'
+                    'w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-left transition-colors',
+                    activeTab === item.id
+                      ? 'bg-gray-700 text-white'
+                      : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800'
                   )}
                 >
                   <item.icon className="w-5 h-5" />
                   <span className="text-sm font-medium">{item.title}</span>
                 </button>
               ))}
+              {canSwitchRole && (
+                <button
+                  onClick={() => { window.location.href = '/role-selector'; }}
+                  className="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-left text-gray-400 hover:text-gray-200 hover:bg-gray-800"
+                >
+                  <ArrowLeftRight className="w-5 h-5" />
+                  <span className="text-sm font-medium">Switch Role</span>
+                </button>
+              )}
             </div>
           </div>
 
           <div className="p-4 border-t border-gray-700">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gray-600 rounded-full flex items-center justify-center">
-                  <User className="w-4 h-4 text-gray-300" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-gray-300">Gideon</div>
-                  <div className="text-xs text-gray-500">Operation Commander</div>
-                </div>
-              </div>
-              <div className="flex items-center space-x-1">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-gray-400 hover:text-white"
-                  onClick={() => window.location.href = '/role-selector'}
-                  title="Switch Role"
-                >
-                  <UserX className="w-4 h-4" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-gray-400 hover:text-white"
-                  onClick={() => window.location.href = '/login'}
-                  title="Logout"
-                >
-                  <LogOut className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
+            <button
+              onClick={() => { if (window.confirm('Are you sure you want to logout?')) logout(); }}
+              className="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-left text-red-400 hover:bg-gray-800"
+            >
+              <LogOut className="w-5 h-5" />
+              <span className="text-sm font-medium">Logout</span>
+            </button>
           </div>
         </div>
       </aside>

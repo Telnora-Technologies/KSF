@@ -1,258 +1,162 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Crosshair,
-  Users,
-  AlertTriangle,
-  Radio,
-  ShieldAlert,
-  Clock,
-  FileText,
-  Star,
-  CalendarClock,
-  GitBranch,
-  Bell,
-} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
-  operationsApi,
-  specialRolesApi,
-  broadcastApi,
-  adminApi,
-  ApiOperation,
-  ApiSpecialRoleAssignment,
-  ApiIncident,
-  ApiBroadcast,
-  ApiUser,
-} from '../../services/api';
+  Gem, FileText, Star, Calendar, Map as MapIcon, GitBranch, Bell, ChevronRight, MessageCircle, Loader2,
+} from 'lucide-react';
+import { adminApi, incidentApi, ApiIncident, ApiUser } from '../../services/api';
+
+// Mirrors frontend/src/features/gideon/screens/CommandScreen.tsx (phone):
+// "Gideon Command / Operational Center", Personnel + Incidents boxes, Quick
+// Actions, Live Operations Map, Active Incidents, Team Coordination.
+const INFO = '#3B82F6';
+const SUCCESS = '#10B981';
+const WARNING = '#F59E0B';
+const ERROR = '#EF4444';
+const VIOLET = '#8B5CF6';
 
 const GideonDashboard: React.FC = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [operation, setOperation] = useState<ApiOperation | null>(null);
-  const [roster, setRoster] = useState<ApiSpecialRoleAssignment[]>([]);
   const [incidents, setIncidents] = useState<ApiIncident[]>([]);
-  const [broadcasts, setBroadcasts] = useState<ApiBroadcast[]>([]);
-  const [locations, setLocations] = useState<ApiUser[]>([]);
+  const [members, setMembers] = useState<ApiUser[]>([]);
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const opsRes = await operationsApi.getGideonOperations();
-        const ops = opsRes.success ? opsRes.data : [];
-        // Prefer the currently active operation; fall back to the most
-        // recently created one so a Gideon between operations still sees
-        // their last command, not a blank screen.
-        const activeOp = ops.find((o) => o.status === 'active') || ops[0] || null;
-        setOperation(activeOp);
-
-        if (activeOp) {
-          const [rosterRes, incidentsRes] = await Promise.allSettled([
-            specialRolesApi.getAssignments(activeOp.id),
-            operationsApi.getOperationIncidents(activeOp.id),
-          ]);
-          if (rosterRes.status === 'fulfilled' && rosterRes.value.success) {
-            setRoster(rosterRes.value.data);
-          }
-          if (incidentsRes.status === 'fulfilled' && incidentsRes.value.success) {
-            setIncidents(incidentsRes.value.data);
-          }
-        }
-
-        const [broadcastsRes, locationsRes] = await Promise.allSettled([
-          broadcastApi.getUsersBroadcasts(),
-          adminApi.getUsersLocations(),
-        ]);
-        if (broadcastsRes.status === 'fulfilled' && broadcastsRes.value.success) {
-          setBroadcasts(broadcastsRes.value.data);
-        }
-        if (locationsRes.status === 'fulfilled' && locationsRes.value.success) {
-          setLocations(locationsRes.value.data);
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load command dashboard');
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
+    let cancelled = false;
+    (async () => {
+      const [inc, loc] = await Promise.allSettled([incidentApi.getIncidents(), adminApi.getUsersLocations()]);
+      if (cancelled) return;
+      if (inc.status === 'fulfilled' && inc.value.success && Array.isArray(inc.value.data)) setIncidents(inc.value.data);
+      if (loc.status === 'fulfilled' && loc.value.success && Array.isArray(loc.value.data)) setMembers(loc.value.data);
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
   }, []);
 
-  const onlineUserIds = new Set(
-    locations
-      .filter((u) => u.current_location)
-      .map((u) => u.id)
-  );
+  const go = (page: string) => navigate(`/gideon?page=${page}`);
 
-  const openIncidents = incidents.filter((i) => i.status === 'Open' || i.status === 'In Progress');
-  const criticalIncidents = incidents.filter((i) => i.severity === 'critical' && i.status !== 'Closed');
+  const activeIncidents = incidents.filter((i) => i.status === 'Open');
+  const roleOf = (u: ApiUser) => (Array.isArray(u.roles) ? u.roles[0]?.role?.name : undefined) || 'Personnel';
+  const nameOf = (u: ApiUser) => `${u.firstname || ''} ${u.lastname || ''}`.trim() || u.user_name;
+  const shown = showAll ? members : members.slice(0, 5);
 
-  const stats = [
-    { title: 'Team on Roster', value: roster.length.toString(), icon: Users },
-    { title: 'Open Incidents', value: openIncidents.length.toString(), icon: AlertTriangle },
-    { title: 'Critical Incidents', value: criticalIncidents.length.toString(), icon: ShieldAlert },
-    { title: 'Recent Broadcasts', value: broadcasts.length.toString(), icon: Radio },
+  const actions = [
+    { Icon: FileText, color: INFO, title: 'Send Operation Report', subtitle: 'Compile incidents + summary, send to Admin', page: 'operation-report' },
+    { Icon: Star, color: VIOLET, title: 'VIP Directory', subtitle: 'View VIPs, presence, and visit history (read-only)', page: 'badge-pass' },
+    { Icon: Calendar, color: SUCCESS, title: 'Shift Schedule', subtitle: "View who's on duty (read-only)", page: 'shifts' },
+    { Icon: MapIcon, color: VIOLET, title: 'Central Map', subtitle: 'Live operations map', page: 'central-map' },
+    { Icon: FileText, color: ERROR, title: 'Reports', subtitle: 'Incident management', page: 'incidents' },
+    { Icon: GitBranch, color: WARNING, title: 'Escalations', subtitle: 'Escalate to Admin or reassign to a unit', page: 'escalations' },
+    { Icon: Bell, color: WARNING, title: 'Alerts', subtitle: 'System alerts & notices', page: 'alerts' },
   ];
 
-  if (loading) {
-    return (
-      <div className="p-6 flex items-center justify-center h-full">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-red-600"></div>
+  const section = (title: string, body: React.ReactNode, action?: React.ReactNode) => (
+    <section className="space-y-3">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-xl font-extrabold text-gray-900">{title}</h2>
+        {action}
       </div>
-    );
-  }
+      {body}
+    </section>
+  );
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center space-x-3">
-        <div className="w-10 h-10 bg-red-600 rounded-lg flex items-center justify-center">
-          <Crosshair className="w-5 h-5 text-white" />
-        </div>
+    <div className="p-6 space-y-6 max-w-3xl">
+      <div className="flex items-center gap-4">
+        <span className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center">
+          <Gem className="w-6 h-6 text-indigo-600" />
+        </span>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Command Center</h1>
-          <p className="text-sm text-gray-600">
-            {operation ? operation.name : 'No operation currently assigned'}
-          </p>
+          <h1 className="text-2xl font-bold text-gray-900">Gideon Command</h1>
+          <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase">Operational Center</p>
         </div>
       </div>
 
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-4">
-          {error}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-xl text-white p-5 text-center shadow-sm" style={{ backgroundColor: '#2563EB' }}>
+          <div className="text-4xl font-extrabold">{members.length}</div>
+          <div className="text-sm font-bold mt-1">Personnel</div>
         </div>
-      )}
-
-      {!operation && !error && (
-        <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 text-sm rounded-lg p-4">
-          You are not currently commanding an active operation. Once assigned by Admin, the roster,
-          incidents and broadcasts for that operation will appear here.
+        <div className="rounded-xl text-white p-5 text-center shadow-sm" style={{ backgroundColor: '#9B2C2C' }}>
+          <div className="text-4xl font-extrabold">{activeIncidents.length}</div>
+          <div className="text-sm font-bold mt-1">Incidents</div>
         </div>
-      )}
+      </div>
 
-      {operation && (
-        <div className="bg-white border border-gray-200 rounded-xl p-6 grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div>
-            <div className="text-xs text-gray-500 uppercase mb-1">Venue</div>
-            <div className="text-sm font-medium text-gray-900">{operation.venue}</div>
-          </div>
-          <div>
-            <div className="text-xs text-gray-500 uppercase mb-1">Date</div>
-            <div className="text-sm font-medium text-gray-900">{operation.event_date}</div>
-          </div>
-          <div>
-            <div className="text-xs text-gray-500 uppercase mb-1">Status</div>
-            <div className="text-sm font-medium text-gray-900 capitalize">{operation.status}</div>
-          </div>
-          <div>
-            <div className="text-xs text-gray-500 uppercase mb-1">Operation ID</div>
-            <div className="text-sm font-medium text-gray-900">OP-{operation.id}</div>
-          </div>
-        </div>
-      )}
-
-      {/* Quick Actions - mirrors CommandScreen.tsx's action rows exactly */}
-      <div className="bg-white border border-gray-200 rounded-xl p-6">
-        <h2 className="text-sm font-semibold text-gray-900 mb-4">Quick Actions</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {[
-            { title: 'Send Operation Report', icon: FileText, color: 'text-blue-600', bg: 'bg-blue-50', page: 'operation-report' },
-            { title: 'VIP Directory', icon: Star, color: 'text-violet-600', bg: 'bg-violet-50', page: 'badge-pass' },
-            { title: 'Shift Schedule', icon: CalendarClock, color: 'text-green-600', bg: 'bg-green-50', page: 'shifts' },
-            { title: 'Central Map', icon: Crosshair, color: 'text-violet-600', bg: 'bg-violet-50', page: 'central-map' },
-            { title: 'Reports', icon: AlertTriangle, color: 'text-red-600', bg: 'bg-red-50', page: 'incidents' },
-            { title: 'Escalations', icon: GitBranch, color: 'text-amber-600', bg: 'bg-amber-50', page: 'escalations' },
-            { title: 'Alerts', icon: Bell, color: 'text-amber-600', bg: 'bg-amber-50', page: 'alerts' },
-          ].map(tile => (
-            <button
-              key={tile.page}
-              onClick={() => navigate(`/gideon?page=${tile.page}`)}
-              className="flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:bg-gray-50 text-center"
-            >
-              <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${tile.bg}`}>
-                <tile.icon className={`w-5 h-5 ${tile.color}`} />
-              </div>
-              <div className="text-xs font-semibold text-gray-900">{tile.title}</div>
+      {section('Quick Actions', (
+        <div className="space-y-3">
+          {actions.map(({ Icon, color, title, subtitle, page }) => (
+            <button key={title} onClick={() => go(page)} aria-label={`${title} - ${subtitle}`}
+              className="w-full flex items-center gap-4 text-left bg-white rounded-2xl border border-gray-200 p-4 shadow-sm hover:shadow-md hover:border-gray-300 transition">
+              <span className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: color }}>
+                <Icon className="w-6 h-6 text-white" />
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-base font-bold text-gray-900">{title}</span>
+                <span className="block text-sm text-gray-500">{subtitle}</span>
+              </span>
+              <ChevronRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
             </button>
           ))}
         </div>
-      </div>
+      ))}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {stats.map((stat) => (
-          <div key={stat.title} className="bg-white border border-gray-200 rounded-xl p-6">
-            <div className="flex items-center justify-between mb-2">
-              <stat.icon className="w-5 h-5 text-red-600" />
-            </div>
-            <div className="text-2xl font-bold text-gray-900">{stat.value}</div>
-            <div className="text-sm text-gray-600">{stat.title}</div>
+      {section('Live Operations Map', (
+        <div className="bg-white rounded-2xl border border-gray-200 p-5 flex items-center justify-between">
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-green-500" />
+            <span className="text-[10px] font-extrabold text-gray-900">LIVE SYNC ACTIVE</span>
+          </span>
+          <button onClick={() => go('map')} aria-label="View full map" className="text-xs font-bold text-indigo-600">FULL MAP</button>
+        </div>
+      ))}
+
+      {section('Active Incidents', (
+        loading ? <div className="flex justify-center py-4"><Loader2 className="w-6 h-6 animate-spin text-indigo-600" /></div> :
+        activeIncidents.length > 0 ? (
+          <div className="space-y-3">
+            {activeIncidents.map((inc) => {
+              const tone = inc.severity === 'critical' ? 'bg-red-100 text-red-800' : inc.severity === 'moderate' ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800';
+              return (
+                <button key={inc.id} onClick={() => go('incidents')} aria-label={`View details for incident: ${inc.type}`}
+                  className="w-full flex items-center justify-between text-left bg-white rounded-xl border border-gray-200 p-4 hover:border-gray-300">
+                  <span className="flex-1 min-w-0 mr-3">
+                    <span className="block text-base font-bold text-gray-900">{inc.type}</span>
+                    <span className="block text-xs text-gray-500 mt-1">By: {(inc as any).creator?.firstname || 'System'} • {inc.description}</span>
+                  </span>
+                  <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full ${tone}`}>{String(inc.severity || '').toUpperCase()}</span>
+                </button>
+              );
+            })}
           </div>
-        ))}
-      </div>
+        ) : <p className="text-center text-sm italic text-gray-500 py-4">No active incidents.</p>
+      ), <button onClick={() => go('incidents')} className="text-sm font-bold text-indigo-600">Full History</button>)}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white border border-gray-200 rounded-xl p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Team Roster</h2>
-          {roster.length === 0 ? (
-            <p className="text-sm text-gray-500">No one is rostered to this operation yet.</p>
-          ) : (
-            <div className="space-y-2 max-h-80 overflow-y-auto">
-              {roster.map((r) => (
-                <div key={r.id} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">
-                  <div className="flex items-center space-x-3">
-                    <div
-                      className={`w-2 h-2 rounded-full ${onlineUserIds.has(r.user_id) ? 'bg-green-500' : 'bg-gray-300'}`}
-                      title={onlineUserIds.has(r.user_id) ? 'Reporting location' : 'No recent location'}
-                    />
-                    <div>
-                      <div className="text-sm font-medium text-gray-900">
-                        {r.user ? `${r.user.firstname ?? ''} ${r.user.lastname ?? ''}`.trim() || r.user.user_name : `User #${r.user_id}`}
-                        {r.is_lead && (
-                          <span className="ml-2 text-xs bg-red-100 text-red-700 px-1.5 py-0.5 rounded">Lead</span>
-                        )}
-                      </div>
-                      <div className="text-xs text-gray-500 capitalize">{r.role.replace(/_/g, ' ')}</div>
-                    </div>
-                  </div>
+      {section('Team Coordination', (
+        loading ? <div className="flex justify-center py-4"><Loader2 className="w-6 h-6 animate-spin text-indigo-600" /></div> : (
+          <div>
+            {shown.map((m) => (
+              <div key={m.id} className="flex items-center py-2.5 border-b border-gray-200">
+                {m.photo
+                  ? <img src={m.photo} alt="" className="w-11 h-11 rounded-full object-cover mr-3" />
+                  : <span className="w-11 h-11 rounded-full bg-gray-200 text-gray-600 font-bold flex items-center justify-center mr-3">{(nameOf(m)[0] || '?').toUpperCase()}</span>}
+                <div className="flex-1 min-w-0">
+                  <div className="text-[15px] font-semibold text-gray-900">{nameOf(m)}</div>
+                  <div className="text-xs text-gray-500">{roleOf(m)}</div>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="bg-white border border-gray-200 rounded-xl p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Recent Incidents</h2>
-          {incidents.length === 0 ? (
-            <p className="text-sm text-gray-500">No incidents reported for this operation yet.</p>
-          ) : (
-            <div className="space-y-2 max-h-80 overflow-y-auto">
-              {incidents.slice(0, 8).map((inc) => (
-                <div key={inc.id} className="py-2 border-b border-gray-100 last:border-0">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-gray-900">{inc.type}</span>
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full ${
-                        inc.severity === 'critical'
-                          ? 'bg-red-100 text-red-700'
-                          : inc.severity === 'moderate'
-                          ? 'bg-yellow-100 text-yellow-700'
-                          : 'bg-gray-100 text-gray-700'
-                      }`}
-                    >
-                      {inc.severity}
-                    </span>
-                  </div>
-                  <div className="flex items-center text-xs text-gray-500 mt-1">
-                    <Clock className="w-3 h-3 mr-1" />
-                    {new Date(inc.created_at).toLocaleString()} &middot; {inc.status}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+                <button onClick={() => go('chat')} aria-label={`Message ${nameOf(m)}`} className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-lg">
+                  <MessageCircle className="w-5 h-5" />
+                </button>
+              </div>
+            ))}
+            {members.length > 5 && (
+              <button onClick={() => setShowAll((v) => !v)} aria-label={`See all ${members.length} members`} className="w-full py-3 text-sm font-bold text-indigo-600">
+                {showAll ? 'Show Fewer' : `See All ${members.length} Members`}
+              </button>
+            )}
+          </div>
+        )
+      ))}
     </div>
   );
 };
