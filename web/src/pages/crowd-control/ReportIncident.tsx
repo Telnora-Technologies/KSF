@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { AlertTriangle, Paperclip, Send } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
-import { crowdControlApi } from '../../services/api';
+import { useAuth } from '../../hooks/useAuth';
+import { crowdControlApi, incidentApi, broadcastApi, ApiBroadcastTarget } from '../../services/api';
 
 const INCIDENT_TYPES = ['Stampede Risk', 'Aggression', 'Blocking Access', 'Congestion', 'Other'];
 const SEVERITIES = ['minor', 'moderate', 'critical'] as const;
@@ -15,13 +16,20 @@ const fileToDataUri = (file: File): Promise<string> =>
     reader.readAsDataURL(file);
   });
 
-const ReportIncident: React.FC = () => {
+// Mirrors frontend/src/features/crowd_control/screens/ReportIncidentScreen.tsx,
+// which Quick Response also reaches. The atomic report+notify endpoint is
+// Crowd Control's own (role-gated server-side), so QRF files the report first
+// and sends the alert as a broadcast afterwards, exactly as the phone does.
+const ReportIncident: React.FC<{ asQrf?: boolean }> = ({ asQrf = false }) => {
+  const { user } = useAuth();
   const [type, setType] = useState('Stampede Risk');
   const [severity, setSeverity] = useState<typeof SEVERITIES[number]>('moderate');
   const [location, setLocation] = useState('');
   const [region, setRegion] = useState('');
   const [description, setDescription] = useState('');
-  const [officerName, setOfficerName] = useState('');
+  const [officerName, setOfficerName] = useState(
+    (user && `${user.firstname || ''} ${user.lastname || ''}`.trim()) || ''
+  );
   const [officerContact, setOfficerContact] = useState('');
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [notifyQRF, setNotifyQRF] = useState(false);
@@ -32,8 +40,8 @@ const ReportIncident: React.FC = () => {
   const [success, setSuccess] = useState<string | null>(null);
 
   const validate = (): string | null => {
-    if (!description.trim()) return 'Provide a description';
-    if (!location.trim()) return 'Provide a location';
+    if (!description.trim()) return 'Provide description';
+    if (!location.trim()) return 'Provide location';
     if (!officerName.trim()) return 'Provide reporting officer name';
     return null;
   };
@@ -56,25 +64,58 @@ const ReportIncident: React.FC = () => {
       }
 
       const finalSeverity = asEmergency ? 'critical' : severity;
-      const res = await crowdControlApi.reportIncident({
-        type,
-        description: description.trim(),
-        severity: finalSeverity,
-        location: location.trim(),
-        region: region.trim() || 'Field',
-        media_urls: mediaUrls,
-        reporting_officer: officerName.trim(),
-        officer_contact: officerContact.trim() || undefined,
-        notify_qrf: notifyQRF,
-        notify_gideon: notifyGideon,
-        notify_admin: notifyAdmin,
-        emergency: asEmergency,
-      });
-
-      if (res.metadata?.alert_not_sent) {
-        setSuccess(`Report saved. Alert was not sent: ${res.metadata.alert_not_sent}`);
+      if (asQrf) {
+        await incidentApi.reportIncident({
+          title: type,
+          report_type: 'crowd_control',
+          type,
+          description: description.trim(),
+          severity: finalSeverity,
+          incident_location: { address: location.trim(), region: region.trim() || 'Field' },
+          media_urls: mediaUrls.join(','),
+          notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`,
+        });
+        const targets: ApiBroadcastTarget[] = [];
+        if (notifyQRF) targets.push({ role_name: 'quick_response' });
+        if (notifyGideon) targets.push({ role_name: 'gideon' });
+        if (notifyAdmin) targets.push({ role_name: 'admin' });
+        let alertFailed = false;
+        if (targets.length > 0) {
+          try {
+            await broadcastApi.createBroadcast({
+              title: `Crowd Control: ${type}`,
+              type: asEmergency ? 'emergency' : 'text',
+              message: `A crowd control report (${type}, ${finalSeverity} severity) was filed at ${location.trim()}: ${description.trim()}`,
+              targets,
+            });
+          } catch {
+            alertFailed = true;
+          }
+        }
+        setSuccess(alertFailed
+          ? 'Report saved. The alert could not be sent - check Incident History and resend it from there.'
+          : 'Report transmitted successfully.');
       } else {
-        setSuccess('Report transmitted successfully.');
+        const res = await crowdControlApi.reportIncident({
+          type,
+          description: description.trim(),
+          severity: finalSeverity,
+          location: location.trim(),
+          region: region.trim() || 'Field',
+          media_urls: mediaUrls,
+          reporting_officer: officerName.trim(),
+          officer_contact: officerContact.trim() || undefined,
+          notify_qrf: notifyQRF,
+          notify_gideon: notifyGideon,
+          notify_admin: notifyAdmin,
+          emergency: asEmergency,
+        });
+
+        if (res.metadata?.alert_not_sent) {
+          setSuccess(`Report saved. Alert was not sent: ${res.metadata.alert_not_sent}`);
+        } else {
+          setSuccess('Report transmitted successfully.');
+        }
       }
 
       setType('Stampede Risk');
@@ -98,8 +139,8 @@ const ReportIncident: React.FC = () => {
   return (
     <div className="p-6 space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Report Incident</h1>
-        <p className="text-sm text-gray-500 mt-1">Crowd intelligence &amp; field reporting</p>
+        <h1 className="text-2xl font-bold text-gray-900">Incident Report</h1>
+        <p className="text-sm text-gray-500 mt-1">Crowd Intelligence</p>
       </div>
 
       <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm space-y-6">

@@ -67,7 +67,7 @@ const QuickResponseLayout: React.FC = () => {
       case 'vehicle-entry':
         return <VehicleEntry />;
       case 'report':
-        return <ReportIncident />;
+        return <ReportIncident asQrf />;
       case 'central-map':
         return <CentralMap />;
       case 'my-leadership':

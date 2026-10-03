@@ -2003,6 +2003,7 @@ class ApiClient {
       severity: 'critical' | 'moderate' | 'minor';
       type: string;
       media_urls: string;
+      notes?: string;
   }, assignedTo?: number): Promise<{ success: boolean; data: ApiIncident }> {
       const endpoint = assignedTo ? `/incident?assigned_to=${assignedTo}` : '/incident';
       return this.request(endpoint, {
