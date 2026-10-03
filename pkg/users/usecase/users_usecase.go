@@ -1632,7 +1632,7 @@ func CheckUsernameEmailNotRecentlyDeleted(userName string, email *string) error 
 	return nil
 }
 
-func ChangePassword(userID uint, oldPassword, newPassword string) error {
+func ChangePassword(userID uint, oldPassword, newPassword, currentToken string) error {
 	user, err := userrepo.GetUserById(userID)
 	if err != nil {
 		return err
@@ -1672,8 +1672,13 @@ func ChangePassword(userID uint, oldPassword, newPassword string) error {
 	// couldn't actually lock the attacker's live session out by doing so.
 	// Best-effort: the new password already works and the old one no longer
 	// does; ending live sessions must not fail the change itself.
-	if err := token.InvalidateUserTokens(user.ID); err != nil {
-		log.Println("ChangePassword: could not end the user's sessions:", err)
+	//
+	// The session making this request is kept: ending it too left a brand-new
+	// account (forced to change its temporary password right after first
+	// sign-in) holding a dead token, so the PIN and role screens that follow
+	// hung forever. Every OTHER session still ends immediately.
+	if err := token.InvalidateOtherUserTokens(user.ID, currentToken); err != nil {
+		log.Println("ChangePassword: could not end the user's other sessions:", err)
 	}
 	DisconnectChatSockets(user.ID, "password_changed")
 

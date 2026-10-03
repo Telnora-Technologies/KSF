@@ -554,7 +554,8 @@ func ChangePasswordHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := usecase.ChangePassword(user.ID, request.OldPassword, request.NewPassword); err != nil {
+	currentToken, _ := token.ExtractTokenFromHeader(r.Header.Get("Authorization"))
+	if err := usecase.ChangePassword(user.ID, request.OldPassword, request.NewPassword, currentToken); err != nil {
 		req.SendErrorResponse(w, err.Error(), http.StatusBadRequest)
 		return
 	}

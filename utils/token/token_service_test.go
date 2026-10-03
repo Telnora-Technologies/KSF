@@ -98,6 +98,27 @@ func TestInvalidateUserTokens_RemovesOnlyThatUsersTokens(t *testing.T) {
 	require.True(t, okB, "userB's own token must be untouched")
 }
 
+func TestInvalidateOtherUserTokens_KeepsTheCallersOwnSession(t *testing.T) {
+	setupRealRedisForTokenTests(t)
+	user := uint(time.Now().UnixNano() % 1_000_000)
+
+	current := fmt.Sprintf("zz_tok_current_%d", time.Now().UnixNano())
+	other := fmt.Sprintf("zz_tok_other_%d", time.Now().UnixNano())
+	require.NoError(t, StoreToken(current, user))
+	require.NoError(t, StoreToken(other, user))
+	defer InvalidateToken(current)
+
+	require.NoError(t, InvalidateOtherUserTokens(user, current))
+
+	okCurrent, err := VerifyToken(current)
+	require.NoError(t, err)
+	require.True(t, okCurrent, "the session making the change must survive")
+
+	okOther, err := VerifyToken(other)
+	require.NoError(t, err)
+	require.False(t, okOther, "every other session of that user must end")
+}
+
 func TestShortenTokenLife_NeverLengthensIt(t *testing.T) {
 	setupRealRedisForTokenTests(t)
 	tok := fmt.Sprintf("zz_tok_shorten_%d", time.Now().UnixNano())

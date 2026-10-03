@@ -138,12 +138,29 @@ func InvalidateToken(token string) error {
 // so this scans the active-token keys; there are only ever a handful, each
 // living 30 minutes.
 func InvalidateUserTokens(userID uint) error {
+	return invalidateUserTokensExcept(userID, "")
+}
+
+// InvalidateOtherUserTokens ends every session of the user EXCEPT keepToken, the
+// one making the request. A person changing their own password must stay signed
+// in on the device they did it from (a brand-new account is forced to change its
+// temporary password right after first sign-in and has to carry on from there),
+// while any other, possibly stolen, session still stops working at once.
+func InvalidateOtherUserTokens(userID uint, keepToken string) error {
+	return invalidateUserTokensExcept(userID, keepToken)
+}
+
+func invalidateUserTokensExcept(userID uint, keepToken string) error {
 	client := database.GetRedisClient()
 	if client == nil {
 		return fmt.Errorf("redis client not initialized")
 	}
 	ctx := context.Background()
 	want := fmt.Sprint(userID)
+	keepKey := ""
+	if keepToken != "" {
+		keepKey = redisKeyFor(keepToken)
+	}
 
 	var cursor uint64
 	for {
@@ -152,6 +169,9 @@ func InvalidateUserTokens(userID uint) error {
 			return fmt.Errorf("error scanning tokens: %v", err)
 		}
 		for _, key := range keys {
+			if key == keepKey {
+				continue
+			}
 			val, err := client.Get(ctx, key).Result()
 			if err != nil || val != want {
 				continue
