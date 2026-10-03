@@ -675,6 +675,24 @@ func GetAllCurrentTeamLeadUserIds() ([]uint, error) {
 	return ids, nil
 }
 
+// GetLeadUserIdsOnOperations returns the team leads (is_lead) of every roster
+// group on the given operations, counting only operations that are active now.
+// Used so a team lead's chat directory can include the other team leads working
+// the same operation(s), not only their own team.
+func GetLeadUserIdsOnOperations(operationIds []uint) ([]uint, error) {
+	if len(operationIds) == 0 {
+		return nil, nil
+	}
+	var ids []uint
+	if err := database.GetDB().Model(&model.SpecialRoleAssignment{}).
+		Joins("JOIN operations ON operations.id = special_role_assignments.operation_id AND operations.status = ?", operationsModel.OperationStatusActive).
+		Where("special_role_assignments.operation_id IN ? AND special_role_assignments.is_lead = ?", operationIds, true).
+		Distinct().Pluck("special_role_assignments.user_id", &ids).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return ids, nil
+}
+
 // (removed, owner decision 2026-09-27) EnsureOperationRosterEntry used to
 // auto-record a reporter onto an operation's roster as a side effect of
 // filing a report. The only way onto a roster now is an Admin explicitly

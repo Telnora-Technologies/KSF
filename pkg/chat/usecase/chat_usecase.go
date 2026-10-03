@@ -83,7 +83,8 @@ func GetChatUsers(currentUser userModel.Users) ([]ChatUser, error) {
 //     lead a team, everyone in every team they lead (GetUserIdsLedBy).
 //   - Team leads additionally reach up: every Admin, plus the Gideon(s) of
 //     the active operation(s) they're rostered on - owner decision, chain of
-//     command should go both ways for a lead, not just down to their team.
+//     command should go both ways for a lead, not just down to their team -
+//     plus the other team leads of those same active operation(s).
 //
 // On no active operation and no team, the result is empty, not everyone —
 // matching "no operation, no report": chat needs an operation link too.
@@ -143,7 +144,15 @@ func chatDirectoryUserIds(currentUser userModel.Users) (ids []uint, scoped bool,
 			}
 		}
 
-		for _, id := range append(adminIds, gideonIds...) {
+		// Owner decision 2026-10-03: a team lead can also reach the OTHER team
+		// leads working the same active operation(s), not only their own team -
+		// previously another team's lead simply did not appear in the list.
+		peerLeadIds, err := specialRolesUsecase.GetLeadUserIdsOnOperations(opIds)
+		if err != nil {
+			return nil, true, err
+		}
+
+		for _, id := range append(append(adminIds, gideonIds...), peerLeadIds...) {
 			if !seen[id] {
 				seen[id] = true
 				out = append(out, id)

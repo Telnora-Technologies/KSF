@@ -83,6 +83,31 @@ func TestChatDirectoryUserIds_TeamLeadReachesAdminAndTheirOperationsGideon(t *te
 	require.Contains(t, ids, teammate.ID, "a team lead still reaches their own team as before")
 }
 
+func TestChatDirectoryUserIds_TeamLeadReachesOtherLeadsOfTheSameOperationOnly(t *testing.T) {
+	db := setupChatDirectoryTestDB(t)
+	admin := seedAdmin(t, db, "admin3")
+	gideon := seedDirectoryUser(t, db, "gideon3")
+	lead := seedDirectoryUser(t, db, "lead3")
+	peerLead := seedDirectoryUser(t, db, "peerlead3")
+	peerMember := seedDirectoryUser(t, db, "peermember3")
+	otherOpLead := seedDirectoryUser(t, db, "otheroplead3")
+
+	op := seedActiveOperation(t, db, "op3", admin.ID, gideon.ID)
+	otherOp := seedActiveOperation(t, db, "op3b", admin.ID, gideon.ID)
+	seedRoster(t, db, lead.ID, op.ID, admin.ID, specialRolesModel.SpecialRole("traffic_unit"), true)
+	seedRoster(t, db, peerLead.ID, op.ID, admin.ID, specialRolesModel.SpecialRole("crowd_control"), true)
+	seedRoster(t, db, peerMember.ID, op.ID, admin.ID, specialRolesModel.SpecialRole("crowd_control"), false)
+	seedRoster(t, db, otherOpLead.ID, otherOp.ID, admin.ID, specialRolesModel.SpecialRole("crowd_control"), true)
+
+	ids, scoped, err := chatDirectoryUserIds(lead)
+
+	require.NoError(t, err)
+	require.True(t, scoped)
+	require.Contains(t, ids, peerLead.ID, "a team lead can reach another team's lead on the same operation")
+	require.NotContains(t, ids, peerMember.ID, "...but not that other team's ordinary members")
+	require.NotContains(t, ids, otherOpLead.ID, "...and not a lead on a different operation")
+}
+
 func TestChatDirectoryUserIds_PlainTeamMemberDoesNotReachAdminOrGideon(t *testing.T) {
 	db := setupChatDirectoryTestDB(t)
 	admin := seedAdmin(t, db, "admin2")

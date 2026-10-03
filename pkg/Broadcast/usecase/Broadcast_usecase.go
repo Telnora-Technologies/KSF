@@ -137,6 +137,43 @@ func gideonOperationIds(user userModel.Users) ([]uint, error) {
 	return ids, nil
 }
 
+// userTargetsForIds builds one user target per id, leaving out `exclude` (the
+// sender) and any repeat.
+func userTargetsForIds(ids []uint, exclude uint) []model.BroadcastTarget {
+	seen := map[uint]bool{exclude: true}
+	targets := make([]model.BroadcastTarget, 0, len(ids))
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		uid := id
+		targets = append(targets, model.BroadcastTarget{UserId: &uid})
+	}
+	return targets
+}
+
+// gideonEveryoneTargets is what "Everyone" means for a Gideon: every person
+// rostered on the active operation(s) they command - never the whole
+// organization. The Broadcast screen sends "Everyone" as no targets at all,
+// which the scope check below used to refuse, so the Gideon only ever saw
+// "Failed to send".
+func gideonEveryoneTargets(user userModel.Users) ([]model.BroadcastTarget, error) {
+	opIds, err := gideonOperationIds(user)
+	if err != nil {
+		return nil, err
+	}
+	rosterIds, err := specialRolesUsecase.GetUserIdsOnOperations(opIds)
+	if err != nil {
+		return nil, err
+	}
+	targets := userTargetsForIds(rosterIds, user.ID)
+	if len(targets) == 0 {
+		return nil, fmt.Errorf("nobody is rostered on the operation you command yet, so there is no one to broadcast to")
+	}
+	return targets, nil
+}
+
 // validateGideonBroadcastScope restricts a Gideon-composed broadcast to the
 // personnel actually rostered to an operation they command. A Gideon
 // previously bypassed all target scoping like Admin, so selecting "Everyone"
@@ -404,6 +441,13 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 	}
 
 	if userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) && !userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) {
+		if len(item.Targets) == 0 {
+			expanded, err := gideonEveryoneTargets(user)
+			if err != nil {
+				return model.Broadcast{}, err
+			}
+			item.Targets = expanded
+		}
 		if err := validateGideonBroadcastScope(item, user); err != nil {
 			return model.Broadcast{}, err
 		}
