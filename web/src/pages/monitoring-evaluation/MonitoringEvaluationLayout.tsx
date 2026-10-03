@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import MESidebar from '../../components/layout/MESidebar';
@@ -46,7 +46,7 @@ const MonitoringEvaluationLayout: React.FC = () => {
       case 'operations':
         return <Operations />;
       case 'my-leadership':
-        return <MyLeadership />;
+        return <MyLeadership readOnly />;
       case 'vip-report':
         return <VipReport />;
       case 'transport-reports':

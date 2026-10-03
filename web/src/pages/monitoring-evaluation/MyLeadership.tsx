@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { Star, Loader2, Flag } from 'lucide-react';
-import { leadershipApi, ApiLeadershipGroup } from '../../services/api';
+import { leadershipApi, incidentApi, ApiLeadershipGroup } from '../../services/api';
 
 // Covers M&E's 'myLeadership' allowed screen - mirrors
 // frontend/src/features/shared/screens/MyLeadershipScreen.tsx, but
@@ -36,10 +36,24 @@ const statusClasses = (status: string) => {
   }
 };
 
-const MyLeadership: React.FC = () => {
+const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) => {
+  const [actingId, setActingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [groups, setGroups] = useState<ApiLeadershipGroup[]>([]);
+
+  const act = async (incidentId: number, fn: () => Promise<unknown>, failure: string) => {
+    setActingId(incidentId);
+    try {
+      await fn();
+      const res = await leadershipApi.getMyLeadershipDashboard();
+      setGroups(res.success && Array.isArray(res.data) ? res.data : []);
+    } catch (e: any) {
+      alert(e?.message || failure);
+    } finally {
+      setActingId(null);
+    }
+  };
 
   useEffect(() => {
     const load = async () => {
@@ -61,12 +75,14 @@ const MyLeadership: React.FC = () => {
     <div className="p-6 space-y-6">
       <div className="flex items-center space-x-3">
         <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-          <Star className="w-5 h-5 text-gray-900" />
+          <Star className="w-5 h-5 text-amber-600" />
         </div>
-        <h1 className="text-2xl font-bold text-gray-900">My Leadership</h1>
-        <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium">Read-only</span>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">My Team</h1>
+          <p className="text-sm text-gray-600">Lead duties for this operation</p>
+        </div>
+        {readOnly && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium">Read-only</span>}
       </div>
-      <p className="text-sm text-gray-500 -mt-4">Operations and teams where you are marked as team lead.</p>
 
       {loading ? (
         <div className="flex items-center justify-center py-16">
@@ -116,7 +132,21 @@ const MyLeadership: React.FC = () => {
                           {inc.creator?.firstname} {inc.creator?.lastname} &middot; {new Date(inc.created_at).toLocaleString()}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0 ml-3">
+                      <div className="flex items-start gap-3 shrink-0 ml-3">
+                        {inc.status !== 'Closed' && !readOnly && (
+                          <div className="flex flex-col items-end gap-1.5 order-last text-xs font-extrabold">
+                            {!inc.escalated_to_qrf && (
+                              <button disabled={actingId === inc.id} className="text-blue-600 hover:underline disabled:opacity-50"
+                                onClick={() => act(inc.id, () => incidentApi.escalateIncidentToQRF(inc.id), 'Failed to escalate this incident.')}>
+                                {actingId === inc.id ? '…' : 'Escalate'}
+                              </button>
+                            )}
+                            <button disabled={actingId === inc.id} className="text-red-600 hover:underline disabled:opacity-50"
+                              onClick={() => act(inc.id, () => incidentApi.updateIncidentStatus(inc.id, { status: 'Closed' }), 'Failed to close this incident.')}>
+                              {actingId === inc.id ? '…' : 'Close'}
+                            </button>
+                          </div>
+                        )}
                         <span className={`px-2 py-0.5 rounded text-xs font-medium capitalize ${severityClasses(inc.severity)}`}>{inc.severity}</span>
                         <span className={`px-2 py-0.5 rounded text-xs font-medium ${statusClasses(inc.status)}`}>{inc.status}</span>
                         {inc.escalated_to_qrf && (
