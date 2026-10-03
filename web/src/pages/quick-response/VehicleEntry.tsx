@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { Car, Loader2, PlusCircle, LogOut as ExitIcon } from 'lucide-react';
-import Button from '../../components/ui/Button';
-import { parkingApi, ApiParkingRecord } from '../../services/api';
+﻿import React, { useEffect, useState } from 'react';
+import { Car, Loader2, PlusCircle, LogOut as ExitIcon, Search } from 'lucide-react';
+import { parkingApi, trafficControlApi, ApiParkingRecord, ApiVehicleRegistration } from '../../services/api';
 
 const SUB_ZONES = ['A', 'B', 'C', 'OVERFLOW', 'DROP_OFF'] as const;
 
@@ -21,6 +20,8 @@ const VehicleEntry: React.FC = () => {
   const [showLogForm, setShowLogForm] = useState(false);
   const [logPlate, setLogPlate] = useState('');
   const [logSubZone, setLogSubZone] = useState<(typeof SUB_ZONES)[number]>('A');
+  const [vehicles, setVehicles] = useState<ApiVehicleRegistration[]>([]);
+  const [searchPlate, setSearchPlate] = useState('');
   const [isRecording, setIsRecording] = useState(false);
   const [exitingId, setExitingId] = useState<number | null>(null);
 
@@ -37,12 +38,24 @@ const VehicleEntry: React.FC = () => {
     }
   };
 
+  const loadVehicles = () => {
+    trafficControlApi.getAllVehicles()
+      .then((res) => setVehicles(res.success ? res.data || [] : []))
+      .catch(() => setVehicles([]));
+  };
+
   useEffect(() => {
     loadParked();
+    loadVehicles();
   }, []);
 
-  const pending = parkedVehicles.filter((v) => v.status === 'ARRIVED').length;
-  const parked = parkedVehicles.filter((v) => v.status === 'PARKED').length;
+  // The phone reads status/owner_name off each vehicle record; the server's
+  // vehicle record carries neither today, so Awaiting is every vehicle and
+  // Cleared is 0 - same numbers the phone shows.
+  const statusOf = (v: any): string => v.status || 'pending';
+  const pending = vehicles.filter((v) => statusOf(v) === 'pending').length;
+  const approved = vehicles.filter((v) => statusOf(v) === 'cleared').length;
+  const filteredVehicles = vehicles.filter((v) => !searchPlate.trim() || v.plate_number?.toLowerCase().includes(searchPlate.trim().toLowerCase()));
 
   const handleLogVehicle = async () => {
     setIsRecording(true);
@@ -76,68 +89,61 @@ const VehicleEntry: React.FC = () => {
     }
   };
 
+  const statBox = (count: number, label: string, color: string) => (
+    <div className="flex-1 bg-white rounded-xl border border-gray-200 p-4 text-center shadow-sm">
+      <div className="text-2xl font-extrabold" style={{ color }}>{count}</div>
+      <div className="text-xs text-gray-500 mt-1">{label}</div>
+    </div>
+  );
+
   return (
     <div className="flex-1 overflow-y-auto bg-gray-50 p-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-        <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-            <Car className="w-5 h-5 text-gray-900" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900">Vehicle Entry</h1>
+      <div className="flex items-center space-x-3 mb-6">
+        <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+          <Car className="w-5 h-5 text-blue-700" />
         </div>
-        <Button
-          className="bg-gray-900 hover:bg-gray-800 text-white"
-          onClick={() => setShowLogForm((s) => !s)}
-        >
-          <PlusCircle className="w-4 h-4 mr-2" />
-          {showLogForm ? 'Cancel' : 'Log Vehicle'}
-        </Button>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Vehicle Entry</h1>
+          <p className="text-sm text-gray-600">Force Access Log</p>
+        </div>
       </div>
 
       {error && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>
       )}
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-        <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-          <div className="text-2xl font-bold text-gray-900 mb-1">{pending}</div>
-          <div className="text-sm text-gray-600">Awaiting (Arrived)</div>
-        </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-          <div className="text-2xl font-bold text-gray-900 mb-1">{parked}</div>
-          <div className="text-sm text-gray-600">Parked</div>
-        </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-          <div className="text-2xl font-bold text-gray-900 mb-1">{parkedVehicles.length}</div>
-          <div className="text-sm text-gray-600">Total Currently Parked</div>
-        </div>
+      <div className="flex gap-3 mb-6">
+        {statBox(pending, 'Awaiting', '#F59E0B')}
+        {statBox(approved, 'Cleared', '#10B981')}
+        {statBox(vehicles.length, 'Total Logs', '#3B82F6')}
       </div>
 
-      {/* Log form */}
-      {showLogForm && (
-        <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm mb-6">
-          <h3 className="text-sm font-semibold text-gray-900 mb-3">Log a Vehicle</h3>
-          <div className="mb-4">
-            <label className="block text-xs font-medium text-gray-600 mb-1">Plate number (optional)</label>
+      <h2 className="text-lg font-bold text-gray-900 mb-3">Parking Check-In / Out</h2>
+      <div className="mb-8">
+        {!showLogForm ? (
+          <button
+            onClick={() => setShowLogForm(true)}
+            className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl py-3 mb-4"
+          >
+            <PlusCircle className="w-4 h-4" /> Log Vehicle
+          </button>
+        ) : (
+          <div className="bg-white rounded-xl border border-gray-200 p-4 mb-4">
             <input
               type="text"
               value={logPlate}
               onChange={(e) => setLogPlate(e.target.value.toUpperCase())}
-              placeholder="e.g. ABC-123XY"
-              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="Plate number (optional)"
+              className="w-full px-3 py-2.5 mb-3 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
-          </div>
-          <div className="mb-4">
-            <label className="block text-xs font-medium text-gray-600 mb-2">Sub-zone</label>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 mb-4">
               {SUB_ZONES.map((zone) => (
                 <button
                   key={zone}
                   onClick={() => setLogSubZone(zone)}
-                  className={`px-4 py-2 rounded-full text-sm font-medium border transition-colors ${
+                  className={`px-3 py-2 rounded-full text-xs font-semibold border ${
                     logSubZone === zone
-                      ? 'bg-gray-900 text-white border-gray-900'
+                      ? 'bg-blue-600 text-white border-blue-600'
                       : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
                   }`}
                 >
@@ -145,71 +151,85 @@ const VehicleEntry: React.FC = () => {
                 </button>
               ))}
             </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => { setShowLogForm(false); setLogPlate(''); }}
+                disabled={isRecording}
+                className="flex-1 border border-gray-300 bg-white text-gray-800 font-semibold text-sm rounded-lg py-3"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleLogVehicle}
+                disabled={isRecording}
+                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-lg py-3 disabled:opacity-70 flex items-center justify-center"
+              >
+                {isRecording ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Log Arrival'}
+              </button>
+            </div>
           </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="outline"
-              className="text-gray-700 border-gray-300"
-              onClick={() => { setShowLogForm(false); setLogPlate(''); }}
-              disabled={isRecording}
-            >
-              Cancel
-            </Button>
-            <Button
-              className="bg-gray-900 hover:bg-gray-800 text-white"
-              onClick={handleLogVehicle}
-              disabled={isRecording}
-            >
-              {isRecording ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-              Log Arrival
-            </Button>
-          </div>
-        </div>
-      )}
+        )}
 
-      {/* Currently parked */}
-      <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-200">
-          <h3 className="text-sm font-semibold text-gray-900">Currently Parked</h3>
-        </div>
         {loading ? (
-          <div className="flex items-center justify-center p-8 text-gray-500">
-            <Loader2 className="w-6 h-6 animate-spin mr-2" /> Loading...
-          </div>
+          <div className="flex justify-center p-4"><Loader2 className="w-5 h-5 animate-spin text-gray-500" /></div>
         ) : parkedVehicles.length === 0 ? (
-          <p className="p-6 text-sm text-gray-500 text-center">No vehicles currently parked.</p>
+          <p className="text-center text-gray-500 p-5">No vehicles currently parked</p>
         ) : (
-          <div className="divide-y divide-gray-100">
+          <div className="space-y-2.5">
             {parkedVehicles.map((p) => (
-              <div key={p.id} className="flex items-center justify-between px-6 py-4">
-                <div className="flex items-center space-x-4">
-                  <div className="bg-gray-100 rounded-lg px-3 py-2 font-mono font-bold text-sm text-gray-900">
-                    {p.plate_number || '—'}
-                  </div>
-                  <div>
-                    <div className="text-sm font-medium text-gray-900">Zone {formatSubZone(p.sub_zone)}</div>
-                    <div className="text-xs text-gray-500">
-                      {p.handled_by ? `${p.handled_by} · ` : ''}{new Date(p.time_in).toLocaleTimeString()}
-                    </div>
-                  </div>
-                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${p.status === 'PARKED' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}>
-                    {p.status}
-                  </span>
+              <div key={p.id} className="flex items-center bg-white rounded-2xl border border-gray-200 p-3">
+                <div className="bg-gray-200 rounded-lg px-3 py-2 mr-3 font-extrabold text-sm text-gray-900">
+                  {p.plate_number || 'â€”'}
                 </div>
-                <Button
-                  size="sm"
-                  className="bg-red-600 hover:bg-red-700 text-white"
-                  disabled={exitingId === p.id}
+                <div className="flex-1 min-w-0">
+                  <div className="text-[15px] font-bold text-gray-900">Zone {formatSubZone(p.sub_zone)}</div>
+                  <div className="text-[11px] text-gray-500 mt-0.5">{p.handled_by} â€¢ {new Date(p.time_in).toLocaleTimeString()}</div>
+                </div>
+                <button
                   onClick={() => handleMarkExited(p.id)}
+                  disabled={exitingId === p.id}
+                  className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-lg px-3.5 py-2 flex items-center gap-1 disabled:opacity-70"
                 >
-                  {exitingId === p.id ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <ExitIcon className="w-3.5 h-3.5 mr-1" />}
+                  {exitingId === p.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ExitIcon className="w-3.5 h-3.5" />}
                   Exit
-                </Button>
+                </button>
               </div>
             ))}
           </div>
         )}
       </div>
+
+      <h2 className="text-lg font-bold text-gray-900 mb-3">Real-time Entry Feed</h2>
+      <div className="relative mb-4">
+        <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+        <input
+          type="text"
+          placeholder="Filter by plate..."
+          value={searchPlate}
+          onChange={(e) => setSearchPlate(e.target.value)}
+          className="w-full pl-12 pr-4 h-12 bg-white border border-gray-300 rounded-xl text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+      </div>
+      {filteredVehicles.length === 0 ? (
+        <p className="text-center text-gray-500 p-5">No vehicles match "{searchPlate}"</p>
+      ) : (
+        <div className="space-y-2.5">
+          {filteredVehicles.slice(0, 10).map((v) => {
+            const status = statusOf(v);
+            const badge = status === 'cleared' ? 'bg-green-100 text-green-700' : status === 'blocked' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700';
+            return (
+              <div key={v.id} className="flex items-center bg-white rounded-2xl border border-gray-200 p-3">
+                <div className="bg-gray-200 rounded-lg px-3 py-2 mr-3 font-extrabold text-sm text-gray-900">{v.plate_number}</div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[15px] font-bold text-gray-900">{(v as any).owner_name || v.owner?.name}</div>
+                  <div className="text-[11px] text-gray-500 mt-0.5">{v.make} â€¢ {new Date(v.created_at).toLocaleTimeString()}</div>
+                </div>
+                <span className={`px-2 py-0.5 rounded text-xs font-medium uppercase ${badge}`}>{status}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
