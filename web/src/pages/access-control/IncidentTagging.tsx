@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   AlertCircle, Eye, Briefcase, PersonStanding, Lock, Users, HeartPulse,
-  Loader2, CheckCircle2, Shield, BarChart3, Star,
+  Loader2, CheckCircle2, Shield, BarChart3, Star, Camera, Paperclip, Trash2, Send,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -35,6 +35,16 @@ const escalationTargets: Array<{ key: 'qrf' | 'admin' | 'me' | 'gideon'; label: 
   { key: 'gideon', label: 'Gideon', subtitle: 'Direct supervisor', icon: <Star className="w-5 h-5 text-purple-600" />, roleName: 'gideon' },
 ];
 
+const DRAFT_KEY = 'incident_tagging_draft';
+
+const fileToDataUri = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
 const IncidentTagging: React.FC = () => {
   const [selectedType, setSelectedType] = useState('Suspicious Behavior');
   const [selectedPriority, setSelectedPriority] = useState<'L1' | 'L2' | 'L3'>('L2');
@@ -42,9 +52,37 @@ const IncidentTagging: React.FC = () => {
   const [region, setRegion] = useState('');
   const [notes, setNotes] = useState('');
   const [targets, setTargets] = useState({ qrf: true, admin: false, me: true, gideon: false });
+  const [photo, setPhoto] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Same as the phone: offer back an unsaved draft on open, and let the
+  // officer save one (kept in this browser).
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw);
+      if (window.confirm('You have an unsaved incident draft. Restore it?')) {
+        if (draft.selectedType) setSelectedType(draft.selectedType);
+        if (draft.selectedPriority) setSelectedPriority(draft.selectedPriority);
+        if (draft.notes) setNotes(draft.notes);
+        if (draft.targets) setTargets(draft.targets);
+      } else {
+        localStorage.removeItem(DRAFT_KEY);
+      }
+    } catch { /* ignore a corrupt draft */ }
+  }, []);
+
+  const handleSaveDraft = () => {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ selectedType, selectedPriority, notes, targets, savedAt: new Date().toISOString() }));
+      alert('Your incident report has been saved in this browser. It will be offered back to you next time you open this screen.');
+    } catch {
+      alert('Could not save the draft. Please try again.');
+    }
+  };
 
   const toggleTarget = (key: keyof typeof targets) => {
     setTargets((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -55,13 +93,18 @@ const IncidentTagging: React.FC = () => {
     setError(null);
     setSuccess(null);
     if (!notes.trim() || !location.trim()) {
-      setError('Location and incident details are required.');
+      setError(!notes.trim() ? 'Please provide incident details.' : 'Location is required.');
       return;
     }
 
     const level = priorityLevels.find((l) => l.level === selectedPriority) || priorityLevels[1];
     setSubmitting(true);
     try {
+      let mediaUrl = '';
+      if (photo) {
+        const up: any = await incidentApi.uploadIncidentMedia({ media: await fileToDataUri(photo) });
+        mediaUrl = up?.data?.url ?? up?.url ?? '';
+      }
       await incidentApi.reportIncident({
         title: selectedType,
         report_type: 'access_control',
@@ -69,19 +112,37 @@ const IncidentTagging: React.FC = () => {
         description: notes.trim(),
         incident_location: { address: location.trim(), region: region.trim() || 'Access Control Zone' },
         severity: level.severity,
-        media_urls: '',
+        media_urls: mediaUrl,
       });
 
       const locationInfo = `Location: ${location.trim()} (${region.trim() || 'Access Control Zone'})`;
+      const zone = region.trim() || 'Access Control Zone';
+      // Per-target wording matches the phone's alert for each team.
+      const messageFor = (key: string) => {
+        switch (key) {
+          case 'admin': return `Admin notification - ${selectedType} at ${zone}: ${notes.trim()}`;
+          case 'me': return `M&E Team - Monitor: ${selectedType} at ${zone}: ${notes.trim()}`;
+          case 'gideon': return `Supervisor notification - ${selectedType} at ${zone}: ${notes.trim()}`;
+          default: return `PRIORITY ${level.level}: ${selectedType} incident reported. ${locationInfo}. ${notes.trim()}`;
+        }
+      };
+      const titleFor = (key: string) => {
+        switch (key) {
+          case 'admin': return `Admin Alert: ${selectedType}`;
+          case 'me': return `M&E Alert: ${selectedType}`;
+          case 'gideon': return `Gideon Alert: ${selectedType}`;
+          default: return `${level.level} Alert: ${selectedType}`;
+        }
+      };
       const sent: string[] = [];
       const failed: string[] = [];
       for (const t of escalationTargets) {
         if (!targets[t.key]) continue;
         try {
           await broadcastApi.createBroadcast({
-            title: `${level.level} Alert: ${selectedType}`,
+            title: titleFor(t.key),
             type: 'text',
-            message: `PRIORITY ${level.level}: ${selectedType} incident reported. ${locationInfo}. ${notes.trim()}`,
+            message: messageFor(t.key),
             targets: [{ role_name: t.roleName }],
           });
           sent.push(t.label);
@@ -95,6 +156,8 @@ const IncidentTagging: React.FC = () => {
           ? `Incident reported. Alerts sent: ${sent.join(', ')}.${failed.length ? ` Failed to alert: ${failed.join(', ')}.` : ''}`
           : 'Incident reported successfully.'
       );
+      try { localStorage.removeItem(DRAFT_KEY); } catch { /* stale draft is harmless */ }
+      setPhoto(null);
       setNotes('');
       setLocation('');
       setRegion('');
@@ -136,6 +199,23 @@ const IncidentTagging: React.FC = () => {
                 <span className={`text-sm font-medium ${selectedType === title ? 'text-blue-700' : 'text-gray-600'}`}>{title}</span>
               </button>
             ))}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Attach Media</label>
+          <div className="flex items-center gap-3 flex-wrap">
+            <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg cursor-pointer text-sm font-semibold">
+              <Camera className="w-5 h-5" />
+              {photo ? 'Retake Photo' : 'Capture Snapshot'}
+              <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
+            </label>
+            {photo && (
+              <span className="inline-flex items-center gap-2 text-sm text-gray-700">
+                <Paperclip className="w-5 h-5 text-blue-600" /> {photo.name}
+                <button type="button" onClick={() => setPhoto(null)} aria-label="Remove photo"><Trash2 className="w-5 h-5 text-red-600" /></button>
+              </span>
+            )}
           </div>
         </div>
 
@@ -219,8 +299,11 @@ const IncidentTagging: React.FC = () => {
         )}
 
         <Button type="submit" disabled={submitting} className="w-full bg-gray-900 hover:bg-gray-800 text-white">
-          {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <AlertCircle className="w-4 h-4 mr-2" />}
+          {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Send className="w-4 h-4 mr-2" />}
           Submit Incident Report
+        </Button>
+        <Button type="button" variant="outline" disabled={submitting} onClick={handleSaveDraft} className="w-full border-gray-300 text-gray-700">
+          Save as Draft
         </Button>
       </form>
     </div>
