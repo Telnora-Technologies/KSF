@@ -2,10 +2,8 @@ import React, { useState, useEffect } from 'react';
 import {
   Eye,
   Plus,
-  Users,
   Activity,
   AlertTriangle,
-  BarChart3,
   User,
   X,
   Loader2,
@@ -24,6 +22,7 @@ import {
   adminApi,
   operationsApi,
   specialRolesApi,
+  incidentApi,
   ApiZone,
   ApiIncident,
   ApiUser,
@@ -101,11 +100,17 @@ const LiveOperations: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Data State
+  // Mirrors the phone app's own three stat cards on this screen exactly
+  // (Live Ops / Total Ops / Active Alerts) - this used to show a different
+  // fourth metric (Active Personnel) and two placeholder cards that never
+  // had real data ("Critical Alerts: N/A - No endpoint", "System Health:
+  // N/A - No endpoint") even though both the operations and incidents
+  // endpoints needed to compute them for real already existed and were
+  // already used elsewhere in this app.
   const [stats, setStats] = useState([
-    { title: 'Active Personnel', value: '0', change: 'Loading...', trend: 'up', icon: Users },
-    { title: 'Total Operations', value: '0', change: 'Loading...', trend: 'up', icon: Activity },
-    { title: 'Critical Alerts', value: 'N/A', change: 'No endpoint', trend: 'neutral', icon: AlertTriangle },
-    { title: 'System Health', value: 'N/A', change: 'No endpoint', trend: 'neutral', icon: BarChart3 },
+    { title: 'Live Ops', value: '0', change: 'Loading...', trend: 'up', icon: Activity },
+    { title: 'Total Ops', value: '0', change: 'Loading...', trend: 'up', icon: ClipboardList },
+    { title: 'Active Alerts', value: '0', change: 'Loading...', trend: 'neutral', icon: AlertTriangle },
   ]);
   const [operations, setOperations] = useState<any[]>([]);
   const [operationSearchTerm, setOperationSearchTerm] = useState('');
@@ -183,17 +188,18 @@ const LiveOperations: React.FC = () => {
     setError(null);
     try {
       const [
-        usersResponse,
         operationsResponse,
         zonesResponse,
+        incidentsResponse,
       ] = await Promise.all([
-        adminApi.getAllUsers(),
         operationsApi.getAllOperations(),
         operationsApi.getAllZones(),
+        incidentApi.getIncidents(),
       ]);
 
-      const activePersonnelCount = usersResponse.success ? usersResponse.data.length : 0;
       const allOperationsData = (operationsResponse.success && Array.isArray(operationsResponse.data)) ? operationsResponse.data : [];
+      const liveOpsCount = allOperationsData.filter((op: any) => (op.status || '').toLowerCase() === 'active').length;
+      const activeAlertsCount = incidentsResponse.success && Array.isArray(incidentsResponse.data) ? incidentsResponse.data.length : 0;
 
       setOperations(allOperationsData.map((op: any) => ({
         id: op.id,
@@ -210,10 +216,9 @@ const LiveOperations: React.FC = () => {
       setZones(zonesResponse.success ? zonesResponse.data : []);
 
       setStats([
-        { title: 'Active Personnel', value: activePersonnelCount.toLocaleString(), change: 'Fetched from API', trend: 'up', icon: Users },
-        { title: 'Total Operations', value: allOperationsData.length.toLocaleString(), change: 'Fetched from API', trend: 'up', icon: Activity },
-        { title: 'Critical Alerts', value: 'N/A', change: 'No endpoint', trend: 'neutral', icon: AlertTriangle },
-        { title: 'System Health', value: 'N/A', change: 'No endpoint', trend: 'neutral', icon: BarChart3 },
+        { title: 'Live Ops', value: liveOpsCount.toLocaleString(), change: 'Fetched from API', trend: 'up', icon: Activity },
+        { title: 'Total Ops', value: allOperationsData.length.toLocaleString(), change: 'Fetched from API', trend: 'up', icon: ClipboardList },
+        { title: 'Active Alerts', value: activeAlertsCount.toLocaleString(), change: 'Fetched from API', trend: 'neutral', icon: AlertTriangle },
       ]);
     } catch (error: any) {
       console.error('Error fetching live operations data:', error);
