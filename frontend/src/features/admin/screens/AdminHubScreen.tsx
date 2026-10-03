@@ -49,14 +49,23 @@ const PastBroadcastCard = ({ broadcast, onPress }: { broadcast: any; onPress: ()
         }
 
         if (sound) {
-            const status = await sound.getStatusAsync();
-            if (status.isLoaded) {
-                if (isPlaying) {
-                    await sound.pauseAsync();
-                } else {
-                    await sound.replayAsync();
+            // Android refuses to start sound while the app is still coming back
+            // to the front (AudioFocusNotAcquiredException) - without this try/catch
+            // that refusal surfaced as an uncaught error.
+            try {
+                const status = await sound.getStatusAsync();
+                if (status.isLoaded) {
+                    if (isPlaying) {
+                        await sound.pauseAsync();
+                    } else {
+                        await sound.replayAsync();
+                    }
+                    setIsPlaying(!isPlaying);
+                    return;
                 }
-                setIsPlaying(!isPlaying);
+            } catch (error) {
+                console.warn('Audio playback refused:', error);
+                Alert.alert('Playback Error', 'Could not play the audio right now. Please try again.');
                 return;
             }
         }
@@ -180,7 +189,14 @@ const AdminHubScreen = () => {
     async function startRecording() {
         try {
             if (permissionResponse?.status !== 'granted') {
-                await requestPermission();
+                // Wait for the answer: carrying on while Android's permission pop-up
+                // is still up (or was refused) is what made recording fail with
+                // "audio focus could not be acquired".
+                const permission = await requestPermission();
+                if (!permission.granted) {
+                    Alert.alert('Permission Required', 'Microphone access is needed to record audio.');
+                    return;
+                }
             }
             await Audio.setAudioModeAsync({
                 allowsRecordingIOS: true,
@@ -192,7 +208,8 @@ const AdminHubScreen = () => {
             setRecording(recording);
             console.log('Recording started');
         } catch (err) {
-            console.error('Failed to start recording', err);
+            console.warn('Failed to start recording', err);
+            Alert.alert('Recording Error', 'Could not start recording right now. Please try again.');
         }
     }
 
@@ -200,11 +217,16 @@ const AdminHubScreen = () => {
         console.log('Stopping recording..');
         if (!recording) return;
         setRecording(null);
-        await recording.stopAndUnloadAsync();
-        await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
-        const uri = recording.getURI();
-        setRecordedUri(uri);
-        console.log('Recording stopped and stored at', uri);
+        try {
+            await recording.stopAndUnloadAsync();
+            await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
+            const uri = recording.getURI();
+            setRecordedUri(uri);
+            console.log('Recording stopped and stored at', uri);
+        } catch (err) {
+            console.warn('Failed to stop recording', err);
+            Alert.alert('Recording Error', 'Could not finish the recording. Please record it again.');
+        }
     }
 
     const handleSendBroadcast = async () => {

@@ -41,14 +41,22 @@ const BroadcastHistoryItem = ({ broadcast }: { broadcast: any }) => {
     }
 
     if (sound) {
-      const status = await sound.getStatusAsync();
-      if (status.isLoaded) {
-        if (isPlaying) {
-          await sound.pauseAsync();
-        } else {
-          await sound.replayAsync();
+      // Android refuses to start sound while the app is still coming back to the
+      // front (AudioFocusNotAcquiredException) - caught here instead of surfacing
+      // as an uncaught error.
+      try {
+        const status = await sound.getStatusAsync();
+        if (status.isLoaded) {
+          if (isPlaying) {
+            await sound.pauseAsync();
+          } else {
+            await sound.replayAsync();
+          }
+          setIsPlaying(!isPlaying);
+          return;
         }
-        setIsPlaying(!isPlaying);
+      } catch {
+        Alert.alert('Playback Error', 'Could not play the audio right now. Please try again.');
         return;
       }
     }
@@ -143,19 +151,34 @@ const GideonBroadcastScreen = () => {
 
   const startRecording = async () => {
     try {
-        if (permissionResponse?.status !== 'granted') await requestPermission();
+        if (permissionResponse?.status !== 'granted') {
+          // Wait for the answer: carrying on while Android's permission pop-up is
+          // still up (or was refused) is what made recording fail with
+          // "audio focus could not be acquired".
+          const permission = await requestPermission();
+          if (!permission.granted) {
+            Alert.alert('Permission Required', 'Microphone access is needed to record audio.');
+            return;
+          }
+        }
         await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
         const { recording } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
         setRecording(recording);
-    } catch {}
+    } catch {
+        Alert.alert('Recording Error', 'Could not start recording right now. Please try again.');
+    }
   };
 
   const stopRecording = async () => {
     setRecording(null);
     if (recording) {
+      try {
         await recording.stopAndUnloadAsync();
         await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
         setRecordingUri(recording.getURI());
+      } catch {
+        Alert.alert('Recording Error', 'Could not finish the recording. Please record it again.');
+      }
     }
   };
 

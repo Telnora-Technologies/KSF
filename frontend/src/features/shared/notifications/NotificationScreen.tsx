@@ -61,14 +61,22 @@ const NotificationItem = ({ item, onPress }: { item: Notification; onPress?: () 
         }
 
         if (sound) {
-            const status = await sound.getStatusAsync();
-            if (status.isLoaded) {
-                if (isPlaying) {
-                    await sound.pauseAsync();
-                } else {
-                    await sound.replayAsync();
+            // Android refuses to start sound while the app is still coming back to
+            // the front (AudioFocusNotAcquiredException) - caught here instead of
+            // surfacing as an uncaught error.
+            try {
+                const status = await sound.getStatusAsync();
+                if (status.isLoaded) {
+                    if (isPlaying) {
+                        await sound.pauseAsync();
+                    } else {
+                        await sound.replayAsync();
+                    }
+                    setIsPlaying(!isPlaying);
+                    return;
                 }
-                setIsPlaying(!isPlaying);
+            } catch {
+                Alert.alert('Playback Error', 'Could not play the audio right now. Please try again.');
                 return;
             }
         }

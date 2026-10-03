@@ -104,6 +104,8 @@ const TrafficIncidentScreen = () => {
             await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
             const uri = recording.getURI();
             if (uri) setMediaFiles(prev => [...prev, uri]);
+        } catch {
+            Alert.alert('Recording Error', 'Could not finish the recording. Please record it again.');
         } finally {
             setRecording(null);
         }
