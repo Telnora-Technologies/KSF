@@ -11,11 +11,12 @@ import {
   Ban,
   CheckCircle,
   Trash2,
-  Edit
+  Edit,
+  AlertTriangle,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
-import { vipVehicleApi, ApiVipVehicle, ApiCreateVipVehiclePayload } from '../../services/api';
+import { vipVehicleApi, broadcastApi, ApiVipVehicle, ApiCreateVipVehiclePayload } from '../../services/api';
 
 const VEHICLE_TYPES = ['Sedan', 'SUV', 'Van', 'Bus', 'Motorcycle', 'Truck', 'Other'];
 const VIP_LEVELS: Array<{ value: 'standard' | 'priority' | 'vvip'; label: string }> = [
@@ -61,6 +62,7 @@ const VehicleAccessManagement: React.FC = () => {
   const [selectedVehicle, setSelectedVehicle] = useState<ApiVipVehicle | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState<ApiCreateVipVehiclePayload>({ ...initialFormData });
+  const [alertingSecurity, setAlertingSecurity] = useState(false);
 
   const fetchVehicles = async () => {
     setLoading(true);
@@ -197,6 +199,26 @@ const VehicleAccessManagement: React.FC = () => {
     }
   };
 
+  // Matches the phone app's "URGENT QRF REQUEST" button on this same screen -
+  // an instant broadcast to Quick Response for assistance at the vehicle
+  // entry point, not tied to any specific vehicle.
+  const handleAlertSecurity = async () => {
+    setAlertingSecurity(true);
+    try {
+      await broadcastApi.createBroadcast({
+        title: 'Security Alert: Entry Point',
+        type: 'text',
+        message: 'Assistance needed at VIP entry point.',
+        targets: [{ role_name: 'quick_response' }],
+      });
+      alert('Security alerted.');
+    } catch (err: any) {
+      alert(err.message || 'Failed to alert.');
+    } finally {
+      setAlertingSecurity(false);
+    }
+  };
+
   const getStatusBadge = (vehicle: ApiVipVehicle) => {
     if (vehicle.status === 'blacklisted') return <span className="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">BLOCKED</span>;
     if (vehicle.is_on_premises) return <span className="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">ON SITE</span>;
@@ -314,6 +336,15 @@ const VehicleAccessManagement: React.FC = () => {
           )}
         </div>
       )}
+
+      <button
+        onClick={handleAlertSecurity}
+        disabled={alertingSecurity}
+        className="w-full flex items-center justify-center gap-3 bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white font-extrabold tracking-wide py-4 rounded-xl shadow-lg"
+      >
+        {alertingSecurity ? <Loader2 className="w-5 h-5 animate-spin" /> : <AlertTriangle className="w-5 h-5" />}
+        URGENT QRF REQUEST
+      </button>
 
       {/* --- MODAL --- */}
       {isModalOpen && (
