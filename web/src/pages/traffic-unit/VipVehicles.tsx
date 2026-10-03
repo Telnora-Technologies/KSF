@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   Plus,
   Search,
@@ -159,6 +159,7 @@ const VipVehicles: React.FC = () => {
     if (vehicle.is_on_premises) return alert('This vehicle is already on premises.');
     try {
       await vipVehicleApi.markVipVehicleEntry(vehicle.id);
+      alert(`${vehicle.plate_number} marked as entered.`);
       fetchVehicles();
     } catch (err: any) {
       alert(err.message || 'Failed to mark entry.');
@@ -169,6 +170,7 @@ const VipVehicles: React.FC = () => {
     if (!vehicle.is_on_premises) return alert('This vehicle is not currently on premises.');
     try {
       await vipVehicleApi.markVipVehicleExit(vehicle.id);
+      alert(`${vehicle.plate_number} marked as exited.`);
       fetchVehicles();
     } catch (err: any) {
       alert(err.message || 'Failed to mark exit.');
@@ -213,7 +215,7 @@ const VipVehicles: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">VIP Vehicles</h1>
-          <p className="text-sm text-gray-600">Entry & exit tracking for VIP/VVIP vehicles</p>
+          <p className="text-sm text-gray-600">Entry & Exit Tracking</p>
         </div>
         <Button className="bg-gray-900 hover:bg-gray-700 text-white" onClick={openCreateModal}>
           <Plus className="w-4 h-4 mr-2" /> Add VIP Vehicle

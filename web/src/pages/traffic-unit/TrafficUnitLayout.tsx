@@ -67,7 +67,7 @@ const TrafficUnitLayout: React.FC = () => {
       case 'vip-vehicles':
         return <VipVehicles />;
       case 'parking-zones':
-        return <ParkingZones />;
+        return <ParkingZones onNavigate={setCurrentPage} />;
       case 'assign-zone-officers':
         return <AssignZoneOfficers />;
       case 'my-leadership':
