@@ -208,7 +208,7 @@ const ConductorDashboard: React.FC = () => {
 
       {/* Assigned Vehicles / End-of-Trip Report */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-        <h2 className="text-lg font-bold text-gray-800 mb-4">My Vehicle Assignments</h2>
+        <h2 className="text-lg font-bold text-gray-800 mb-4">Assigned Vehicles</h2>
         {activeAssignments.length === 0 ? (
           <p className="text-center text-gray-500 py-6">No active vehicle assignment.</p>
         ) : (

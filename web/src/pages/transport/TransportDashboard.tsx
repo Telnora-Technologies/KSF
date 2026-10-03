@@ -13,7 +13,12 @@ import {
   GitBranch,
   Bus,
   MessageCircle,
+  PlusCircle,
+  Star,
+  Map as MapIcon,
+  List as ListIcon,
 } from 'lucide-react';
+import { TileGrid, COLORS } from '../../components/dashboard/DashboardParts';
 import { useAuth } from '../../hooks/useAuth';
 import { transportApi, chatApi } from '../../services/api';
 import {
@@ -408,8 +413,8 @@ const TransportDashboard: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">Transport Dashboard</h1>
-          <p className="text-gray-600">Real-time overview of transport operations</p>
+          <h1 className="text-2xl font-bold text-gray-800">{isLead ? 'Transport Lead Dashboard' : 'Dispatcher Dashboard'}</h1>
+          <p className="text-gray-600">{activeProgram?.name || (isLead ? 'Transport Command' : 'Transport Operations')}</p>
         </div>
         <div className="flex items-center space-x-4">
           <span className="text-sm text-gray-500">
@@ -426,6 +431,22 @@ const TransportDashboard: React.FC = () => {
       </div>
 
       <EmergencyAlertButton basePath="/transport" />
+
+      {/* Quick Actions (Lead) / Quick Links (Dispatcher) - same tiles as the phone. */}
+      <div className="space-y-3">
+        <h2 className="text-xl font-extrabold text-gray-900">{isLead ? 'Quick Actions' : 'Quick Links'}</h2>
+        <div className="max-w-3xl">
+          <TileGrid items={isLead ? [
+            { Icon: PlusCircle, color: COLORS.info, title: 'Add Program', subtitle: 'Create a new transport program', onClick: () => navigate('/transport?page=programs') },
+            { Icon: GitBranch, color: COLORS.info, title: 'Add Route', subtitle: 'Create a new route for a program', onClick: () => navigate('/transport?page=routes') },
+            { Icon: Star, color: COLORS.info, title: 'My Team', subtitle: 'Lead duties for this operation', onClick: () => navigate('/transport?page=myteam') },
+            { Icon: MapIcon, color: COLORS.info, title: 'Central Map', subtitle: 'Live operations map', onClick: () => navigate('/transport?page=central-map') },
+            { Icon: ListIcon, color: COLORS.info, title: 'Operations Log', subtitle: 'Activity log', onClick: () => navigate('/transport?page=operations') },
+          ] : [
+            { Icon: ListIcon, color: COLORS.info, title: 'Operations Log', subtitle: 'Activity log', onClick: () => navigate('/transport?page=operations') },
+          ]} />
+        </div>
+      </div>
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -789,6 +810,41 @@ const TransportDashboard: React.FC = () => {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Lead: Active Shifts list + summary footer, as on the phone. */}
+      {isLead && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+          <h3 className="text-lg font-semibold text-gray-800 mb-4">Active Shifts - {routes.length} Routes</h3>
+          {routes.length === 0 ? (
+            <p className="text-gray-500 text-center py-6">No routes for the current program.</p>
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {routes.slice(0, 5).map((route) => (
+                <div key={route.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-gray-800">{route.name}</p>
+                    <p className="text-xs text-gray-500">{formatRouteCode(route.id)} {route.meeting_point_address}</p>
+                    <p className="text-xs text-gray-500">
+                      {route.expected_attendance} Expected · {(route.capacity_gap ?? 0) < 0 ? `${Math.abs(route.capacity_gap ?? 0)} short on seats` : `${route.capacity_gap ?? 0} spare seats`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button onClick={() => setSelectedRouteId(route.id)} aria-label={`View ${route.name}`}
+                      className="px-3 py-1.5 rounded-lg bg-blue-100 text-blue-700 text-xs font-semibold hover:bg-blue-200">View</button>
+                    {(route.capacity_gap ?? 0) < 0 && (
+                      <span className="px-2 py-0.5 rounded bg-red-100 text-red-700 text-xs font-bold">Shortage</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100 text-sm font-semibold text-gray-600">
+            <span>{activeRouteCount} active</span>
+            <span>{flaggedRoutes.length} flagged</span>
+          </div>
         </div>
       )}
 

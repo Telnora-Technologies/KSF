@@ -61,7 +61,7 @@ export interface ActivityLogEntry {
 
 // Transport Types
 export type TransportProgramStatus = 'planned' | 'pickup_active' | 'return_active' | 'closed';
-export type TransportRouteStatus = 'planned' | 'active' | 'pickup_done' | 'return' | 'completed' | 'paused';
+export type TransportRouteStatus = 'planned' | 'loading' | 'active' | 'pickup_done' | 'return' | 'completed' | 'paused';
 export type VehicleAssignmentStatus = 'assigned' | 'dispatched' | 'arrived_pickup' | 'loading' | 'departed_pickup' | 'arrived_venue' | 'return_loading' | 'return_departed' | 'return_completed';
 export type TransportAlertType = 'capacity_shortage' | 'coordinator_inactive' | 'vehicle_delay' | 'route_issue' | 'breakdown';
 export type TransportAlertSeverity = 'low' | 'medium' | 'high' | 'critical';

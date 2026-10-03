@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, Users, Clock, AlertTriangle, CheckCircle, LogOut, RefreshCw, MessageCircle, Bell as BellIcon, Settings as SettingsIcon, AlertCircle } from 'lucide-react';
+import { Users, AlertTriangle, CheckCircle, LogOut, RefreshCw, MessageCircle, Bell as BellIcon, Settings as SettingsIcon, AlertCircle } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { transportApi } from '../../services/api';
@@ -32,6 +32,22 @@ const CoordinatorDashboard: React.FC = () => {
   const [returnExpectedCount, setReturnExpectedCount] = useState<number>(0);
   const [extraRidersCount, setExtraRidersCount] = useState<number>(0);
   const [lastUpdate, setLastUpdate] = useState<string>('');
+
+  // Same labels and button wording as the phone's Coordinator dashboard.
+  const ROUTE_STATUS_LABELS: Record<string, string> = {
+    planned: 'Planned', active: 'In Transit', loading: 'Loading', pickup_done: 'At Venue',
+    return: 'Return Trip', completed: 'Completed', paused: 'Paused',
+  };
+  const MISSION: Record<string, { label: string; color: string }> = {
+    planned: { label: 'Start Mission', color: '#3B82F6' },
+    loading: { label: 'Confirm Departure', color: '#F59E0B' },
+    active: { label: 'Arrive at Venue', color: '#10B981' },
+    pickup_done: { label: 'Start Return Trip', color: '#8B5CF6' },
+    return: { label: 'Complete Mission', color: '#111827' },
+  };
+  const mission = MISSION[assignedRoute?.route_status || ''] || { label: 'Update Status', color: '#3B82F6' };
+  const missionLabel = mission.label;
+  const missionColor = mission.color;
 
   useEffect(() => {
     fetchAssignedRoute();
@@ -115,7 +131,7 @@ const CoordinatorDashboard: React.FC = () => {
                 <Users className="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 className="text-xl font-semibold text-gray-800">Coordinator Dashboard</h1>
+                <h1 className="text-xl font-semibold text-gray-800">Field Mission</h1>
                 <p className="text-sm text-gray-500">Real-time route data entry</p>
               </div>
             </div>
@@ -167,7 +183,7 @@ const CoordinatorDashboard: React.FC = () => {
               <Users className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold text-gray-800">Coordinator Dashboard</h1>
+              <h1 className="text-xl font-semibold text-gray-800">Field Mission</h1>
               <p className="text-sm text-gray-500">Real-time route data entry</p>
             </div>
           </div>
@@ -213,42 +229,56 @@ const CoordinatorDashboard: React.FC = () => {
         </main>
       ) : (
       <main className="p-6 max-w-6xl mx-auto">
-        {/* Route Summary Card */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
-          <h2 className="text-lg font-bold text-gray-800 mb-4">My Assigned Route</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="flex items-start space-x-3">
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <MapPin className="w-5 h-5 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">Route Name</p>
-                <p className="font-semibold text-gray-800">{assignedRoute?.route_name}</p>
-              </div>
-            </div>
-            <div className="flex items-start space-x-3">
-              <div className="p-2 bg-purple-100 rounded-lg">
-                <MapPin className="w-5 h-5 text-purple-600" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">Meeting Point</p>
-                <p className="font-semibold text-gray-800">{assignedRoute?.meeting_point_address}</p>
-              </div>
-            </div>
-            <div className="flex items-start space-x-3">
-              <div className="p-2 bg-orange-100 rounded-lg">
-                <Clock className="w-5 h-5 text-orange-600" />
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">Pickup Window</p>
-                <p className="font-semibold text-gray-800">{assignedRoute?.pickup_time_window}</p>
-              </div>
-            </div>
+        {/* Current Task + Route Overview - the phone's Field Mission layout */}
+        {assignedRoute && (
+          <div className="mb-6 space-y-2">
+            <p className="text-sm font-semibold text-gray-500">Current Task</p>
+            <button
+              onClick={() => document.getElementById('live-count-update')?.scrollIntoView({ behavior: 'smooth' })}
+              aria-label={missionLabel}
+              className="w-full flex items-center justify-center gap-3 py-4 rounded-2xl text-white font-extrabold text-base hover:opacity-90"
+              style={{ backgroundColor: missionColor }}
+            >
+              {missionLabel}
+            </button>
           </div>
-        </div>
+        )}
 
+        <div className="mb-6 space-y-3">
+          <h2 className="text-xl font-extrabold text-gray-900">Route Overview</h2>
+          {assignedRoute ? (
+            <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-lg font-bold text-gray-900">{assignedRoute.route_name}</p>
+                  <p className="text-xs text-gray-500">KSF-{String(assignedRoute.route_id).padStart(4, '0')} {assignedRoute.venue_name}</p>
+                </div>
+                <span className="text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-blue-100 text-blue-800">
+                  {ROUTE_STATUS_LABELS[assignedRoute.route_status] || assignedRoute.route_status}
+                </span>
+              </div>
+              <p className="text-sm text-gray-600">Pickup {assignedRoute.meeting_point_address} · Window {assignedRoute.pickup_time_window}</p>
+              <div className="flex items-center gap-3 bg-gray-50 rounded-xl p-3">
+                <span className="w-10 h-10 rounded-lg bg-indigo-100 text-indigo-700 font-extrabold flex items-center justify-center">{confirmedCount}</span>
+                <div>
+                  <p className="text-sm font-bold text-gray-900">{assignedRoute.program_name}</p>
+                  <p className="text-xs text-gray-500">{confirmedCount} passengers · {assignedRoute.expected_attendance} expected</p>
+                </div>
+              </div>
+              <button
+                onClick={() => document.getElementById('live-count-update')?.scrollIntoView({ behavior: 'smooth' })}
+                aria-label="Capacity Status"
+                className="px-4 py-2 rounded-lg bg-indigo-50 border border-indigo-200 text-sm font-semibold text-indigo-600"
+              >
+                Capacity Status
+              </button>
+            </div>
+          ) : (
+            <p className="text-center text-sm italic text-gray-500">No route assigned</p>
+          )}
+        </div>
         {/* Live Count Update */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
+        <div id="live-count-update" className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
           <h2 className="text-lg font-bold text-gray-800 mb-4">Live Count Update</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
