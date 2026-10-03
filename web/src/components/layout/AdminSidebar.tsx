@@ -31,7 +31,6 @@ import {
   Activity,
   Zap,
   Key,
-  UserPlus,
   Gem
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
@@ -79,7 +78,6 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'personnel-status', title: 'Live Status', icon: Activity },
     { id: 'workforce-management', title: 'Workforce Management', icon: Briefcase },
     { id: 'manage-vips', title: 'Manage VIPs', icon: CreditCard },
-    { id: 'add-vip', title: 'Add VIP', icon: UserPlus },
     { id: 'vip-report', title: 'VIP Report', icon: Star },
     { id: 'vehicles', title: 'Vehicles', icon: Car },
     { id: 'lost-and-found', title: 'Lost & Found', icon: FileSearch },

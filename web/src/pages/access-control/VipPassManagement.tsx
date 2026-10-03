@@ -5,7 +5,18 @@ import {
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
-import { vipMemberApi, ApiVipMember, ApiCreateVipMemberPayload, ApiVipVisit } from '../../services/api';
+import { vipMemberApi, vipVehicleApi, ApiVipMember, ApiCreateVipMemberPayload, ApiVipVisit, ApiVipVehicle, ApiCreateVipVehiclePayload } from '../../services/api';
+
+const VEHICLE_TYPES = ['Sedan', 'SUV', 'Van', 'Bus', 'Motorcycle', 'Truck', 'Other'];
+const VIP_LEVELS: Array<{ value: 'standard' | 'priority' | 'vvip'; label: string }> = [
+  { value: 'standard', label: 'Standard' },
+  { value: 'priority', label: 'Priority' },
+  { value: 'vvip', label: 'VVIP' },
+];
+const emptyVehicleForm: ApiCreateVipVehiclePayload = {
+  plate_number: '', vehicle_type: 'Sedan', vehicle_make: '', vehicle_model: '', vehicle_color: '',
+  driver_name: '', driver_phone: '', vip_level: 'standard', parking_slot: '', notes: '',
+};
 
 const formatDate = (dateString?: string) => {
   if (!dateString) return 'N/A';
@@ -25,10 +36,13 @@ const PAGE_SIZE = 20;
 // This matches the phone's BadgePassScreen: a permanent VIP directory with
 // server-side search/pagination, flag/unflag (a visible warning marker that
 // never blocks check-in) and check-in/check-out, plus a visit history view.
-// This is a different data model from VIP *vehicles* (VehicleAccessManagement,
-// its own access_control/vip-vehicles routes) and from the legacy VIP
-// *passes* entity (pass_number/expiry/suspend/revoke) still used by Gideon's
-// read-only view - neither of those is touched here.
+// Register/Edit also matches the phone's merged AddVipScreen.tsx - one form,
+// an optional linked vehicle ("This VIP has a vehicle"), not two separate
+// person/vehicle flows. This is a different data model from the standalone
+// VIP vehicle registry (VehicleAccessManagement, its own access_control/
+// vip-vehicles routes, for vehicles not linked to a directory person) and
+// from the legacy VIP *passes* entity (pass_number/expiry/suspend/revoke)
+// still used by Gideon's read-only view - neither of those is touched here.
 const VipPassManagement: React.FC = () => {
   const [members, setMembers] = useState<ApiVipMember[]>([]);
   const [total, setTotal] = useState(0);
@@ -44,6 +58,12 @@ const VipPassManagement: React.FC = () => {
   const [selectedMember, setSelectedMember] = useState<ApiVipMember | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState<ApiCreateVipMemberPayload>({ ...initialFormData });
+  // Matches the phone's AddVipScreen.tsx: registering/editing a VIP is one
+  // merged form (person + an optional linked vehicle), not two separate
+  // flows - "Owner decision: one form, real link."
+  const [hasVehicle, setHasVehicle] = useState(false);
+  const [vehicleForm, setVehicleForm] = useState<ApiCreateVipVehiclePayload>({ ...emptyVehicleForm });
+  const [linkedVehicleId, setLinkedVehicleId] = useState<number | null>(null);
   const [flagReason, setFlagReason] = useState('');
   const [visits, setVisits] = useState<ApiVipVisit[]>([]);
   const [visitsLoading, setVisitsLoading] = useState(false);
@@ -103,11 +123,14 @@ const VipPassManagement: React.FC = () => {
   // --- Modal management ---
   const openCreateModal = () => {
     setFormData({ ...initialFormData });
+    setHasVehicle(false);
+    setVehicleForm({ ...emptyVehicleForm });
+    setLinkedVehicleId(null);
     setModalType('create');
     setIsModalOpen(true);
   };
 
-  const openEditModal = (member: ApiVipMember) => {
+  const openEditModal = async (member: ApiVipMember) => {
     setSelectedMember(member);
     setFormData({
       first_name: member.first_name,
@@ -116,8 +139,38 @@ const VipPassManagement: React.FC = () => {
       contact: member.contact || '',
       photo: member.photo || '',
     });
+    setHasVehicle(false);
+    setVehicleForm({ ...emptyVehicleForm });
+    setLinkedVehicleId(null);
     setModalType('edit');
     setIsModalOpen(true);
+    // No dedicated "vehicle by member" lookup on web yet - find it the same
+    // way the full list already works, by matching vip_member_id.
+    try {
+      const res = await vipVehicleApi.getVipVehicles();
+      const linked = res.success && Array.isArray(res.data)
+        ? res.data.find((v: ApiVipVehicle) => v.vip_member_id === member.id)
+        : null;
+      if (linked) {
+        setHasVehicle(true);
+        setLinkedVehicleId(linked.id);
+        setVehicleForm({
+          plate_number: linked.plate_number,
+          vehicle_type: linked.vehicle_type || 'Sedan',
+          vehicle_make: linked.vehicle_make || '',
+          vehicle_model: linked.vehicle_model || '',
+          vehicle_color: linked.vehicle_color || '',
+          driver_name: linked.driver_name || '',
+          driver_phone: linked.driver_phone || '',
+          vip_level: linked.vip_level || 'standard',
+          parking_slot: linked.parking_slot || '',
+          notes: linked.notes || '',
+        });
+      }
+    } catch {
+      // No linked vehicle, or the lookup failed - the form just starts
+      // without one, same as if this VIP never had one.
+    }
   };
 
   const openFlagModal = (member: ApiVipMember) => {
@@ -161,15 +214,43 @@ const VipPassManagement: React.FC = () => {
   // --- Actions ---
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (hasVehicle && !vehicleForm.plate_number.trim()) {
+      alert('Plate number is required.');
+      return;
+    }
     setIsSubmitting(true);
     try {
       const res = modalType === 'edit' && selectedMember
         ? await vipMemberApi.updateVipMember(selectedMember.id, formData)
         : await vipMemberApi.createVipMember(formData);
-      if (res.success) {
-        closeModal();
-        fetchMembers();
+      if (!res.success) return;
+      const member = res.data;
+
+      if (hasVehicle) {
+        // Owner fields stay denormalized onto the vehicle too (not just the
+        // vip_member_id link) - every existing screen that reads
+        // vehicle.owner_name/phone/title directly (the vehicle list,
+        // activity log, blacklist checks) keeps working unchanged.
+        const vehiclePayload: ApiCreateVipVehiclePayload = {
+          ...vehicleForm,
+          vip_member_id: member.id,
+          owner_name: `${formData.first_name} ${formData.last_name}`.trim(),
+          owner_phone: formData.contact || undefined,
+          owner_title: formData.title || undefined,
+        };
+        try {
+          if (linkedVehicleId) await vipVehicleApi.updateVipVehicle(linkedVehicleId, vehiclePayload);
+          else await vipVehicleApi.createVipVehicle(vehiclePayload);
+        } catch (vehicleErr: any) {
+          alert(`${formData.first_name} was saved, but the vehicle could not be: ${vehicleErr.message || 'unknown error'}`);
+          closeModal();
+          fetchMembers();
+          return;
+        }
       }
+
+      closeModal();
+      fetchMembers();
     } catch (err: any) {
       alert(`Error: ${err.message}`);
     } finally {
@@ -421,6 +502,76 @@ const VipPassManagement: React.FC = () => {
                       />
                     </div>
                   </div>
+
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={hasVehicle}
+                      onChange={(e) => setHasVehicle(e.target.checked)}
+                      className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                    />
+                    <span className="text-sm font-bold text-gray-900">This VIP has a vehicle</span>
+                  </label>
+
+                  {hasVehicle && (
+                    <>
+                      <div>
+                        <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Vehicle Information</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                          <Input
+                            className="bg-white border-gray-300 text-gray-900" label="Plate Number"
+                            value={vehicleForm.plate_number}
+                            onChange={(e) => setVehicleForm({ ...vehicleForm, plate_number: e.target.value.toUpperCase() })}
+                            required
+                          />
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Vehicle Type</label>
+                            <select
+                              value={vehicleForm.vehicle_type}
+                              onChange={(e) => setVehicleForm({ ...vehicleForm, vehicle_type: e.target.value })}
+                              className="w-full border border-gray-300 rounded-md p-2 text-sm"
+                            >
+                              {VEHICLE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                            </select>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                          <Input className="bg-white border-gray-300 text-gray-900" label="Make" value={vehicleForm.vehicle_make} onChange={(e) => setVehicleForm({ ...vehicleForm, vehicle_make: e.target.value })} />
+                          <Input className="bg-white border-gray-300 text-gray-900" label="Model" value={vehicleForm.vehicle_model} onChange={(e) => setVehicleForm({ ...vehicleForm, vehicle_model: e.target.value })} />
+                          <Input className="bg-white border-gray-300 text-gray-900" label="Color" value={vehicleForm.vehicle_color} onChange={(e) => setVehicleForm({ ...vehicleForm, vehicle_color: e.target.value })} />
+                        </div>
+                      </div>
+
+                      <div>
+                        <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Driver Information (Optional)</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <Input className="bg-white border-gray-300 text-gray-900" label="Driver Name" value={vehicleForm.driver_name} onChange={(e) => setVehicleForm({ ...vehicleForm, driver_name: e.target.value })} />
+                          <Input className="bg-white border-gray-300 text-gray-900" type="tel" inputMode="tel" label="Driver Phone" value={vehicleForm.driver_phone} onChange={(e) => setVehicleForm({ ...vehicleForm, driver_phone: e.target.value })} />
+                        </div>
+                      </div>
+
+                      <div>
+                        <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">Access Level</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                          {VIP_LEVELS.map((level) => (
+                            <button
+                              key={level.value}
+                              type="button"
+                              onClick={() => setVehicleForm({ ...vehicleForm, vip_level: level.value })}
+                              className={`py-2 px-3 text-sm font-semibold rounded-md border transition-colors ${
+                                vehicleForm.vip_level === level.value ? 'bg-gray-900 border-gray-900 text-white' : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                              }`}
+                            >
+                              {level.label}
+                            </button>
+                          ))}
+                        </div>
+                        <Input className="bg-white border-gray-300 text-gray-900" label="Reserved Parking Slot" value={vehicleForm.parking_slot} onChange={(e) => setVehicleForm({ ...vehicleForm, parking_slot: e.target.value.toUpperCase() })} placeholder="e.g. VIP-A1" />
+                      </div>
+
+                      <Input className="bg-white border-gray-300 text-gray-900" label="Notes" value={vehicleForm.notes} onChange={(e) => setVehicleForm({ ...vehicleForm, notes: e.target.value })} />
+                    </>
+                  )}
 
                   <div className="flex justify-end pt-4 space-x-3">
                     <Button type="button" variant="outline" onClick={closeModal} className="border-gray-300 text-gray-700">Cancel</Button>
