@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Users, AlertTriangle, CheckCircle, LogOut, RefreshCw, MessageCircle, Bell as BellIcon, Settings as SettingsIcon, AlertCircle } from 'lucide-react';
+import { Users, AlertTriangle, CheckCircle, LogOut, RefreshCw, MessageCircle, Bell as BellIcon, Settings as SettingsIcon, AlertCircle, Paperclip, Send, Image as ImageIcon, XCircle } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { transportApi } from '../../services/api';
@@ -27,7 +27,14 @@ const CoordinatorDashboard: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [confirmedCount, setConfirmedCount] = useState<number>(0);
   const [routeStatus, setRouteStatus] = useState<string>('planned');
-  const [issueFlag, setIssueFlag] = useState<boolean>(false);
+  // Update Report form - same fields as the phone's Update Report screen.
+  const [countInput, setCountInput] = useState<string>('');
+  const [updateDetails, setUpdateDetails] = useState<string>('');
+  const [sendToDispatcher, setSendToDispatcher] = useState<boolean>(true);
+  const [attachPhoto, setAttachPhoto] = useState<boolean>(false);
+  const [selectedTag, setSelectedTag] = useState<'info' | 'urgent'>('info');
+  const [attachedFile, setAttachedFile] = useState<{ dataUrl: string; fileName: string; size: number } | null>(null);
+  const issueFlag = selectedTag === 'urgent';
   const [notes, setNotes] = useState<string>('');
   const [returnExpectedCount, setReturnExpectedCount] = useState<number>(0);
   const [extraRidersCount, setExtraRidersCount] = useState<number>(0);
@@ -45,6 +52,14 @@ const CoordinatorDashboard: React.FC = () => {
     pickup_done: { label: 'Start Return Trip', color: '#8B5CF6' },
     return: { label: 'Complete Mission', color: '#111827' },
   };
+  const STATUS_OPTIONS: { label: string; value: string }[] = [
+    { label: 'Standby', value: 'planned' },
+    { label: 'Loading', value: 'loading' },
+    { label: 'In Transit', value: 'active' },
+    { label: 'At Venue', value: 'pickup_done' },
+    { label: 'Return Trip', value: 'return' },
+    { label: 'Completed', value: 'completed' },
+  ];
   const mission = MISSION[assignedRoute?.route_status || ''] || { label: 'Update Status', color: '#3B82F6' };
   const missionLabel = mission.label;
   const missionColor = mission.color;
@@ -61,7 +76,7 @@ const CoordinatorDashboard: React.FC = () => {
         setAssignedRoute(route);
         setConfirmedCount(route.last_submitted_count || route.expected_attendance || 0);
         setReturnExpectedCount(route.expected_attendance || 0);
-        setRouteStatus(route.route_status || 'planned');
+        setRouteStatus(route.route_status && route.route_status !== 'paused' ? route.route_status : 'active');
         setLastUpdate(new Date().toLocaleString());
       }
     } catch (error) {
@@ -73,24 +88,70 @@ const CoordinatorDashboard: React.FC = () => {
 
   const handleSubmitUpdate = async () => {
     if (!assignedRoute) return;
-    
+
+    if (!updateDetails.trim() && !countInput.trim()) {
+      alert('Please enter update details or confirmed count');
+      return;
+    }
+
+    const confirmedLiveCount = parseInt(countInput, 10) || 0;
     setSubmitting(true);
     try {
-      await transportApi.submitCoordinatorRouteData(assignedRoute.route_id, {
-        confirmed_live_count: confirmedCount,
-        route_status: routeStatus,
-        issue_flags: issueFlag ? 'issue_reported' : 'none',
-        notes: notes,
-      });
-      
+      if (countInput.trim() || routeStatus !== assignedRoute.route_status) {
+        await transportApi.submitCoordinatorRouteData(assignedRoute.route_id, {
+          confirmed_live_count: confirmedLiveCount,
+          route_status: routeStatus,
+          issue_flags: issueFlag ? 'Urgent issue reported' : 'None',
+          notes: updateDetails.trim() || undefined,
+          photo_base64: attachPhoto && attachedFile ? attachedFile.dataUrl : undefined,
+        });
+      }
+
+      if (sendToDispatcher && updateDetails.trim()) {
+        await transportApi.submitTransportMessage({
+          route_id: assignedRoute.route_id,
+          type: selectedTag,
+          content: updateDetails.trim(),
+        });
+      }
+
       setLastUpdate(new Date().toLocaleString());
-      alert('Update submitted successfully!');
+      if (countInput.trim()) setConfirmedCount(confirmedLiveCount);
+      setCountInput('');
+      setUpdateDetails('');
+      setAttachedFile(null);
+      alert('Report sent successfully');
     } catch (error) {
-      console.error('Failed to submit update:', error);
-      alert('Failed to submit update. Please try again.');
+      console.error('Failed to send report:', error);
+      alert('Failed to send report. Please try again.');
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleAttachFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size / (1024 * 1024) > 1) {
+      alert('Please select an image smaller than 1MB');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setAttachedFile({ dataUrl: String(reader.result), fileName: file.name, size: file.size });
+      setAttachPhoto(true);
+    };
+    reader.onerror = () => alert('Failed to pick image');
+    reader.readAsDataURL(file);
+  };
+
+  const handleCancelReport = () => {
+    setCountInput('');
+    setUpdateDetails('');
+    setAttachedFile(null);
+    setAttachPhoto(false);
+    setSelectedTag('info');
   };
 
   const handleReturnSubmit = async () => {
@@ -279,80 +340,141 @@ const CoordinatorDashboard: React.FC = () => {
         </div>
         {/* Live Count Update */}
         <div id="live-count-update" className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
-          <h2 className="text-lg font-bold text-gray-800 mb-4">Live Count Update</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Expected Attendance (from publicity)
-              </label>
-              <div className="px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg text-gray-600">
-                {assignedRoute?.expected_attendance}
-              </div>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Confirmed Live Count
-              </label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min="0"
-                value={confirmedCount}
-                onChange={(e) => setConfirmedCount(parseInt(e.target.value) || 0)}
-                className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-              />
-            </div>
+          <h2 className="text-lg font-bold text-gray-800 mb-1">Update Report</h2>
+          <p className="text-xs font-semibold text-gray-500 mb-5">
+            KSF-{String(assignedRoute?.route_id || 0).padStart(4, '0')} · {assignedRoute?.route_name || 'Unknown Route'}
+          </p>
+
+          <h3 className="text-base font-semibold text-gray-800 mb-3">Current Mission Stage</h3>
+          <div className="flex gap-2 overflow-x-auto pb-2">
+            {STATUS_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setRouteStatus(opt.value)}
+                aria-label={`Set mission stage to ${opt.label}`}
+                className={`min-w-[120px] px-4 py-3 rounded-xl border text-sm whitespace-nowrap ${
+                  routeStatus === opt.value
+                    ? 'border-primary-500 bg-primary-50 text-primary-600 font-bold'
+                    : 'border-gray-200 bg-white text-gray-500'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
 
-          <div className="mt-4">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Route Status</label>
-            <select
-              value={routeStatus}
-              onChange={(e) => setRouteStatus(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-            >
-              <option value="planned">Planned</option>
-              <option value="active">Active</option>
-              <option value="pickup_done">Pickup Completed</option>
-            </select>
-          </div>
-
-          <div className="mt-4 flex items-center space-x-3">
+          <h3 className="text-base font-semibold text-gray-800 mt-5 mb-3">Confirmed Count</h3>
+          <div className="flex items-center border border-gray-200 rounded-xl px-4 py-3">
             <input
-              type="checkbox"
-              id="issueFlag"
-              checked={issueFlag}
-              onChange={(e) => setIssueFlag(e.target.checked)}
-              className="w-5 h-5 text-primary-500 rounded"
+              type="number"
+              inputMode="numeric"
+              min="0"
+              value={countInput}
+              onChange={(e) => setCountInput(e.target.value)}
+              placeholder="Enter confirmed passenger count..."
+              className="flex-1 focus:outline-none"
             />
-            <label htmlFor="issueFlag" className="text-sm font-medium text-gray-700">
-              Report an Issue / Risk
+            <span className="text-sm text-gray-500 ml-2">passengers</span>
+          </div>
+          <p className="text-xs text-gray-500 mt-1">Expected attendance (from publicity): {assignedRoute?.expected_attendance}</p>
+
+          <h3 className="text-base font-semibold text-gray-800 mt-5 mb-3">Update Details</h3>
+          <div className="relative border border-gray-200 rounded-xl">
+            <textarea
+              value={updateDetails}
+              onChange={(e) => setUpdateDetails(e.target.value)}
+              rows={6}
+              placeholder="E.g. Extra riders, delay, issue at pickup point..."
+              className="w-full p-4 pr-12 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
+            />
+            <label className="absolute top-3 right-3 p-1 cursor-pointer text-gray-500 hover:text-gray-700" title="Attach photo">
+              <Paperclip className="w-5 h-5" />
+              <input type="file" accept="image/*" className="hidden" onChange={handleAttachFile} />
             </label>
           </div>
 
-          <div className="mt-4">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Notes</label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={3}
-              placeholder="Add any observations or notes..."
-              className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-            />
+          <div className="mt-5 border border-gray-200 rounded-xl divide-y divide-gray-200">
+            <label className="flex items-center justify-between px-4 py-3.5 cursor-pointer">
+              <span className={`flex items-center gap-3 text-sm font-medium ${sendToDispatcher ? 'text-gray-800' : 'text-gray-800'}`}>
+                <CheckCircle className={`w-5 h-5 ${sendToDispatcher ? 'text-green-600' : 'text-gray-400'}`} />
+                Send to Dispatcher
+              </span>
+              <input type="checkbox" checked={sendToDispatcher} onChange={(e) => setSendToDispatcher(e.target.checked)} className="w-5 h-5 rounded" />
+            </label>
+            <label className="flex items-center justify-between px-4 py-3.5 cursor-pointer">
+              <span className="flex items-center gap-3 text-sm font-medium text-gray-800">
+                <CheckCircle className={`w-5 h-5 ${attachPhoto ? 'text-green-600' : 'text-gray-400'}`} />
+                Attach Photo
+              </span>
+              <input type="checkbox" checked={attachPhoto} onChange={(e) => setAttachPhoto(e.target.checked)} className="w-5 h-5 rounded" />
+            </label>
           </div>
 
-          <button
-            onClick={handleSubmitUpdate}
-            disabled={submitting}
-            className="mt-4 flex items-center space-x-2 px-6 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 disabled:opacity-50"
-          >
-            {submitting ? (
-              <RefreshCw className="w-5 h-5 animate-spin" />
-            ) : (
-              <CheckCircle className="w-5 h-5" />
-            )}
-            <span>Submit Update</span>
-          </button>
+          <div className="mt-5 flex items-center gap-4 border border-gray-200 rounded-xl p-4">
+            <span className="text-sm font-medium text-gray-800">Tag as:</span>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setSelectedTag('info')}
+                aria-label="INFO"
+                className={`px-5 py-2.5 rounded-full text-sm font-semibold ${selectedTag === 'info' ? 'bg-blue-500 text-white' : 'bg-blue-100 text-blue-600'}`}
+              >
+                INFO
+              </button>
+              <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+              <button
+                type="button"
+                onClick={() => setSelectedTag('urgent')}
+                aria-label="URGENT"
+                className={`px-5 py-2.5 rounded-full text-sm font-semibold ${selectedTag === 'urgent' ? 'bg-red-500 text-white' : 'bg-red-100 text-red-600'}`}
+              >
+                URGENT
+              </button>
+            </div>
+          </div>
+
+          {attachedFile && (
+            <div className="mt-4 flex items-center justify-between border border-gray-200 rounded-xl p-3">
+              <div className="flex items-center gap-3">
+                <ImageIcon className="w-5 h-5 text-green-600" />
+                <div>
+                  <p className="text-sm font-semibold text-gray-800">{attachedFile.fileName}</p>
+                  <p className="text-xs text-gray-500">{(attachedFile.size / 1024).toFixed(0)} KB</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setAttachedFile(null)} aria-label={`Remove attached file ${attachedFile.fileName}`} className="p-2 text-red-500">
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+          )}
+
+          <div className="mt-6 flex gap-3">
+            <button
+              type="button"
+              onClick={handleCancelReport}
+              disabled={submitting}
+              aria-label="Cancel"
+              className="flex-1 py-3.5 rounded-xl border border-gray-200 bg-white font-semibold text-gray-800 hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSubmitUpdate}
+              disabled={submitting}
+              aria-label="Send Report"
+              className="flex-[2] flex items-center justify-center gap-2 py-3.5 rounded-xl bg-violet-500 text-white font-semibold hover:bg-violet-600 disabled:opacity-70"
+            >
+              {submitting ? (
+                <RefreshCw className="w-5 h-5 animate-spin" />
+              ) : (
+                <>
+                  <Send className="w-[18px] h-[18px]" />
+                  <span>Send Report</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Return Data Section - Show when pickup is done */}

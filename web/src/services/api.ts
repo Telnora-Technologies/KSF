@@ -3371,6 +3371,26 @@ export const transportApi = {
   getAllTransportPrograms: () =>
     apiClient.request<{ success: boolean; data: TransportProgram[] }>('/transport/programs'),
   
+  // Operations the signed-in Transport Lead may create a program for
+  // (the phone's Create Transport Program screen reads the same endpoint).
+  getProgramCreatableOperations: () =>
+    apiClient.request<{ success: boolean; data: Array<{ id: number; title?: string; name?: string }> }>('/transport/programs/creatable-operations'),
+
+  // Dispatch-help request (phone: Vehicle Assignment screen "Request Dispatch Help").
+  createTransportAlert: (data: {
+    type: string;
+    severity: string;
+    title: string;
+    description: string;
+    route_id?: number;
+    vehicle_id?: number;
+    program_id?: number;
+  }) =>
+    apiClient.request<{ success: boolean; data: TransportAlert }>('/transport/alerts', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
   getTransportProgramById: (id: number) =>
     apiClient.request<{ success: boolean; data: TransportProgram }>(`/transport/programs/${id}`),
   
@@ -3555,8 +3575,10 @@ export const transportApi = {
   // /transport/programs/{id}/alerts - every call 404'd, so the Transport
   // dashboard's "Recent Alerts"/"Command Resolutions" sections and the
   // Dispatcher's Action Queue never actually saw a real alert.
-  getProgramAlerts: (programId: number) =>
-    apiClient.request<{ success: boolean; data: TransportAlert[] }>(`/transport/alerts/program/${programId}`),
+  getProgramAlerts: (programId: number, isResolved?: boolean) =>
+    apiClient.request<{ success: boolean; data: TransportAlert[] }>(
+      `/transport/alerts/program/${programId}${isResolved === undefined ? '' : `?is_resolved=${isResolved}`}`
+    ),
 
   // G: no backend route exists for this at all (there's no per-route alerts
   // endpoint in transport_router.go) - left as-is rather than pointed at a
@@ -3564,6 +3586,16 @@ export const transportApi = {
   // separate, still-open gap this doesn't fix.
   getRouteAlerts: (routeId: number) =>
     apiClient.request<{ success: boolean; data: TransportAlert[] }>(`/transport/routes/${routeId}/alerts`),
+
+  // Single alert by id (phone's getTransportAlert) - used to land an
+  // escalation notification on the exact alert regardless of program.
+  getTransportAlertById: (id: number) =>
+    apiClient.request<{ success: boolean; data: TransportAlert }>(`/transport/alerts/${id}`),
+
+  // Every vehicle assignment on a program's routes (phone's
+  // getVehicleAssignmentsByProgram) - links vehicles to the routes they're on.
+  getProgramVehicleAssignments: (programId: number) =>
+    apiClient.request<{ success: boolean; data: TransportVehicleAssignment[] }>(`/transport/programs/${programId}/vehicle-assignments`),
 
   // G: backend only ever registered this as PUT.
   resolveTransportAlert: (id: number, resolutionNotes: string) =>
@@ -3616,7 +3648,13 @@ export const transportApi = {
 
   // Operations Log
   getTransportOperationsLog: () =>
-    apiClient.request<{ success: boolean; data: TransportOperationsLog[] }>('/transport/operations/log'),
+    // Backend registers this as /transport/operations-log (the old
+    // /transport/operations/log path 404'd, so the page was always empty).
+    apiClient.request<{ success: boolean; data: TransportOperationsLog[] }>('/transport/operations-log'),
+
+  // Vehicle assignments across a whole program (phone: getVehicleAssignmentsByProgram)
+  getVehicleAssignmentsByProgram: (programId: number) =>
+    apiClient.request<{ success: boolean; data: TransportVehicleAssignment[] }>(`/transport/programs/${programId}/vehicle-assignments`),
 
   // Coordinator - Get assigned route
   getCoordinatorMyRoute: () =>
@@ -3628,6 +3666,7 @@ export const transportApi = {
     route_status?: string;
     issue_flags?: string;
     notes?: string;
+    photo_base64?: string;
   }) =>
     apiClient.request<{ success: boolean; message: string }>(`/transport/coordinator/routes/${routeId}/data`, {
       method: 'POST',

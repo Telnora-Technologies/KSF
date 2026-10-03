@@ -225,6 +225,7 @@ export interface TransportFleetVehicle {
   driver_id?: number;
   driver_name?: string;
   driver_phone?: string;
+  vehicle_image_url?: string;
   notes?: string;
   is_active: boolean;
   created_at: string;
@@ -291,7 +292,10 @@ export interface TransportAlert {
   program_id?: number;
   program_name?: string;
   is_resolved: boolean;
+  // Lifecycle stage the server sends (open / in_progress / escalated / resolved)
+  status?: 'open' | 'in_progress' | 'escalated' | 'resolved';
   resolution_notes?: string;
+  resolved_at?: string;
   created_at: string;
   updated_at: string;
 }
@@ -324,12 +328,12 @@ export interface TransportReturnData {
 export interface TransportOperationsLog {
   id: number;
   action: string;
-  description: string;
+  details?: string;
   user_id: number;
-  user_name?: string;
-  entity_type: 'program' | 'route' | 'vehicle' | 'assignment' | 'alert' | 'shift';
+  user?: { id?: number; firstname?: string; lastname?: string };
+  entity_type: string;
   entity_id: number;
-  metadata?: Record<string, unknown>;
+  entity_name?: string;
   created_at: string;
 }
 

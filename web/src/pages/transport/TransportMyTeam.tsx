@@ -1,25 +1,27 @@
 import React, { useState, useEffect } from 'react';
-import { Users, UserCircle } from 'lucide-react';
+import { Star, UserCircle } from 'lucide-react';
 import { transportApi } from '../../services/api';
 import { TransportTeamGroup, TransportStaffMember } from '../../types';
 
+const PersonRow: React.FC<{ person: TransportStaffMember }> = ({ person }) => (
+  <div className="flex items-center gap-2.5">
+    <UserCircle className="w-[22px] h-[22px] text-gray-400 flex-shrink-0" />
+    <div className="flex-1 min-w-0">
+      <p className="text-sm font-semibold text-gray-800">
+        {`${person.firstname || ''} ${person.lastname || ''}`.trim() || `User #${person.id}`}
+      </p>
+      {person.contact ? <p className="text-xs text-gray-500">{person.contact}</p> : null}
+    </div>
+  </div>
+);
+
 const RoleGroup: React.FC<{ title: string; people: TransportStaffMember[] }> = ({ title, people }) => (
-  <div className="bg-gray-50 rounded-lg p-4">
-    <h4 className="text-sm font-semibold text-primary-600 mb-3">{title} ({people.length})</h4>
+  <div className="bg-white rounded-[14px] border border-gray-200 p-3.5 space-y-2.5">
+    <h4 className="text-[13px] font-bold text-primary-600">{title} ({people.length})</h4>
     {people.length === 0 ? (
-      <p className="text-sm text-gray-500">No one rostered in this role yet.</p>
+      <p className="text-xs text-gray-500">No one rostered in this role yet.</p>
     ) : (
-      <div className="space-y-2">
-        {people.map((p) => (
-          <div key={p.id} className="flex items-center space-x-2 bg-white rounded-lg px-3 py-2 border border-gray-100">
-            <UserCircle className="w-5 h-5 text-gray-400" />
-            <div>
-              <p className="text-sm font-medium text-gray-700">{p.firstname} {p.lastname}</p>
-              {p.contact && <p className="text-xs text-gray-500">{p.contact}</p>}
-            </div>
-          </div>
-        ))}
-      </div>
+      people.map((p, i) => <PersonRow key={p.id ?? i} person={p} />)
     )}
   </div>
 );
@@ -29,19 +31,18 @@ const TransportMyTeam: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const fetchTeam = async () => {
+      try {
+        const res = await transportApi.getMyTransportTeam();
+        if (res.success) setTeam(res.data || []);
+      } catch (error) {
+        console.error('Failed to fetch transport team:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
     fetchTeam();
   }, []);
-
-  const fetchTeam = async () => {
-    try {
-      const res = await transportApi.getMyTransportTeam();
-      if (res.success) setTeam(res.data || []);
-    } catch (error) {
-      console.error('Failed to fetch transport team:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   if (loading) {
     return (
@@ -55,21 +56,22 @@ const TransportMyTeam: React.FC = () => {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-800">My Team</h1>
-        <p className="text-gray-600">Dispatchers, coordinators and conductors on your operation(s)</p>
+        <p className="text-gray-600">Transport Command</p>
       </div>
 
       {team.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-xl shadow-sm border border-gray-100">
-          <Users className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-700">No team found</h3>
-          <p className="text-gray-500">You aren&apos;t the transport lead of any active operation right now.</p>
+        <div className="flex flex-col items-center justify-center gap-2 py-16 px-8">
+          <Star className="w-7 h-7 text-gray-400" />
+          <p className="text-[13px] text-gray-500 text-center">
+            You aren&apos;t the transport lead of any active operation right now.
+          </p>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {team.map((group) => (
-            <div key={group.operation_id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-              <h3 className="text-lg font-semibold text-gray-800 mb-4">{group.operation_name}</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div key={group.operation_id} className="space-y-3">
+              <h3 className="text-base font-extrabold text-gray-800">{group.operation_name}</h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <RoleGroup title="Dispatchers" people={group.dispatchers} />
                 <RoleGroup title="Coordinators" people={group.coordinators} />
                 <RoleGroup title="Conductors" people={group.conductors} />

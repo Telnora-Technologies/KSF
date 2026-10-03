@@ -18,12 +18,31 @@ const ProgramsManagement: React.FC = () => {
     pickup_window: '',
     return_window: '',
     notes: '',
-    program_date: '',
+    program_date: new Date().toISOString().slice(0, 10),
   });
+
+  const [saving, setSaving] = useState(false);
+  const [creatableOperations, setCreatableOperations] = useState<Array<{ id: number; title?: string; name?: string }>>([]);
+  const [loadingOperations, setLoadingOperations] = useState(true);
+  const [selectedOperationId, setSelectedOperationId] = useState('');
 
   useEffect(() => {
     fetchPrograms();
+    fetchCreatableOperations();
   }, []);
+
+  const fetchCreatableOperations = async () => {
+    try {
+      const response = await transportApi.getProgramCreatableOperations();
+      if (response.success) {
+        setCreatableOperations(response.data || []);
+      }
+    } catch (error) {
+      console.error('Failed to fetch creatable operations:', error);
+    } finally {
+      setLoadingOperations(false);
+    }
+  };
 
   const fetchPrograms = async () => {
     try {
@@ -40,17 +59,49 @@ const ProgramsManagement: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!editingProgram && !selectedOperationId) {
+      alert('Please select an operation.');
+      return;
+    }
+
+    if (!formData.name.trim() || !formData.venue_name.trim() || !formData.venue_address.trim() || !formData.pickup_window.trim() || !formData.return_window.trim() || !formData.program_date.trim()) {
+      alert('Please fill in all required fields.');
+      return;
+    }
+
+    const parsedDate = new Date(`${formData.program_date.trim()}T00:00:00`);
+    if (Number.isNaN(parsedDate.getTime())) {
+      alert('Program date must be in YYYY-MM-DD format.');
+      return;
+    }
+
+    const payload = {
+      name: formData.name.trim(),
+      venue_name: formData.venue_name.trim(),
+      venue_address: formData.venue_address.trim(),
+      pickup_window: formData.pickup_window.trim(),
+      return_window: formData.return_window.trim(),
+      program_date: parsedDate.toISOString(),
+      notes: formData.notes.trim() || undefined,
+    };
+
+    setSaving(true);
     try {
       if (editingProgram) {
-        await transportApi.updateTransportProgram(editingProgram.id, formData);
+        await transportApi.updateTransportProgram(editingProgram.id, { ...payload, program_date: formData.program_date });
       } else {
-        await transportApi.createTransportProgram(formData);
+        await transportApi.createTransportProgram({ ...payload, operation_id: parseInt(selectedOperationId, 10) });
       }
+      alert(editingProgram ? 'Transport program updated successfully.' : 'Transport program created successfully.');
       fetchPrograms();
       setShowModal(false);
       resetForm();
     } catch (error) {
       console.error('Failed to save program:', error);
+      alert(editingProgram ? 'Failed to update transport program.' : 'Failed to create transport program.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -82,8 +133,9 @@ const ProgramsManagement: React.FC = () => {
       pickup_window: '',
       return_window: '',
       notes: '',
-      program_date: '',
+      program_date: new Date().toISOString().slice(0, 10),
     });
+    setSelectedOperationId('');
     setEditingProgram(null);
   };
 
@@ -139,7 +191,7 @@ const ProgramsManagement: React.FC = () => {
           className="flex items-center space-x-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors"
         >
           <Plus className="w-4 h-4" />
-          <span>New Program</span>
+          <span>Create Program</span>
         </button>
       </div>
 
@@ -242,41 +294,57 @@ const ProgramsManagement: React.FC = () => {
       {showModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-white rounded-xl p-6 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-xl font-bold text-gray-800 mb-6">{editingProgram ? 'Edit Program' : 'New Transport Program'}</h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Program Name</label>
-                <input type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Venue Name</label>
-                <input type="text" required value={formData.venue_name} onChange={(e) => setFormData({ ...formData, venue_name: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Venue Address</label>
-                <input type="text" required value={formData.venue_address} onChange={(e) => setFormData({ ...formData, venue_address: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
+            <h2 className="text-xl font-bold text-gray-800 mb-4">{editingProgram ? 'Edit Transport Program' : 'Create Transport Program'}</h2>
+            <form onSubmit={handleSubmit} noValidate className="border border-gray-200 rounded-xl p-4 space-y-4">
+              <h3 className="text-base font-bold text-gray-800">Program Details</h3>
+              {!editingProgram && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Pickup Window</label>
-                  <input type="text" required placeholder="e.g., 08:00-09:00" value={formData.pickup_window} onChange={(e) => setFormData({ ...formData, pickup_window: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500" />
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Operation *</label>
+                  {loadingOperations ? (
+                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-500"></div>
+                  ) : creatableOperations.length === 0 ? (
+                    <p className="text-sm text-gray-500">You are not the transport lead of any operation yet, so you cannot create a program.</p>
+                  ) : (
+                    <select value={selectedOperationId} onChange={(e) => setSelectedOperationId(e.target.value)} className="w-full px-3 py-3 border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+                      <option value="">-- Choose Operation --</option>
+                      {creatableOperations.map((op) => (
+                        <option key={op.id} value={String(op.id)}>{op.title || op.name}</option>
+                      ))}
+                    </select>
+                  )}
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Return Window</label>
-                  <input type="text" required placeholder="e.g., 18:00-19:00" value={formData.return_window} onChange={(e) => setFormData({ ...formData, return_window: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500" />
-                </div>
+              )}
+              <div>
+                <label className="block text-sm font-semibold text-gray-800 mb-2">Program Name *</label>
+                <input type="text" placeholder="e.g., Sunday Service Pickup" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full px-3 py-3 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Program Date</label>
-                <input type="date" required value={formData.program_date} onChange={(e) => setFormData({ ...formData, program_date: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500" />
+                <label className="block text-sm font-semibold text-gray-800 mb-2">Venue Name *</label>
+                <input type="text" placeholder="e.g., Main Auditorium" value={formData.venue_name} onChange={(e) => setFormData({ ...formData, venue_name: e.target.value })} className="w-full px-3 py-3 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-                <textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} rows={3} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500" />
+                <label className="block text-sm font-semibold text-gray-800 mb-2">Venue Address *</label>
+                <textarea rows={3} placeholder="Enter venue address" value={formData.venue_address} onChange={(e) => setFormData({ ...formData, venue_address: e.target.value })} className="w-full px-3 py-3 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500" />
               </div>
-              <div className="flex items-center justify-end space-x-3 pt-4">
-                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
-                <button type="submit" className="px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600">{editingProgram ? 'Update' : 'Create'} Program</button>
+              <div>
+                <label className="block text-sm font-semibold text-gray-800 mb-2">Pickup Window *</label>
+                <input type="text" placeholder="e.g., 06:30 - 08:30" value={formData.pickup_window} onChange={(e) => setFormData({ ...formData, pickup_window: e.target.value })} className="w-full px-3 py-3 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-800 mb-2">Return Window *</label>
+                <input type="text" placeholder="e.g., 13:30 - 15:00" value={formData.return_window} onChange={(e) => setFormData({ ...formData, return_window: e.target.value })} className="w-full px-3 py-3 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-800 mb-2">Program Date (YYYY-MM-DD) *</label>
+                <input type="date" value={formData.program_date} onChange={(e) => setFormData({ ...formData, program_date: e.target.value })} className="w-full px-3 py-3 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-800 mb-2">Notes (Optional)</label>
+                <textarea rows={4} placeholder="Add any special coordination notes" value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} className="w-full px-3 py-3 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button type="button" disabled={saving} onClick={() => setShowModal(false)} className="flex-1 py-3 border border-gray-200 bg-white text-gray-800 font-semibold rounded-lg hover:bg-gray-50">Cancel</button>
+                <button type="submit" disabled={saving || (!editingProgram && creatableOperations.length === 0)} className="flex-1 py-3 bg-primary-500 text-white font-bold rounded-lg hover:bg-primary-600 disabled:opacity-70">{saving ? 'Saving...' : editingProgram ? 'Update Program' : 'Create Program'}</button>
               </div>
             </form>
           </div>

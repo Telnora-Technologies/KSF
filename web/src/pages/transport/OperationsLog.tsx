@@ -1,61 +1,98 @@
-import React, { useState, useEffect } from 'react';
-import { History, Search, User } from 'lucide-react';
-import { transportApi } from '../../services/api';
-import { TransportOperationsLog } from '../../types';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Search } from 'lucide-react';
+import { transportApi, chatApi } from '../../services/api';
+import { TransportOperationsLog, TransportTeamGroup, TransportProgram } from '../../types';
+import { getDispatcherId } from '../../utils/transportDispatcher';
+import BroadcastModal from '../../components/modals/BroadcastModal';
 
-const OperationsLog: React.FC = () => {
+type LogTab = 'all' | 'route' | 'vehicle' | 'program' | 'alert' | 'shift_handover' | 'assignment' | 'shift';
+
+// Phone tabs first (same order), then the web-only extra filters.
+const TABS: LogTab[] = ['all', 'route', 'vehicle', 'program', 'alert', 'shift_handover', 'assignment', 'shift'];
+
+const formatTimeAgo = (iso?: string) => {
+  if (!iso) return 'Now';
+  const diff = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (diff < 60) return `${diff} min ago`;
+  if (diff < 1440) return `${Math.floor(diff / 60)} hr ago`;
+  return `${Math.floor(diff / 1440)} day ago`;
+};
+
+interface OperationsLogProps {
+  // Where "Message Dispatcher" opens Team Chat. Defaults to the Transport
+  // dashboard's chat page; M&E passes its own.
+  chatPath?: string;
+  // The phone's "Alerts" button opens the Transport alerts page. M&E has no
+  // equivalent page on web, so it can hide the button.
+  alertsPath?: string | null;
+}
+
+const OperationsLog: React.FC<OperationsLogProps> = ({
+  chatPath = '/transport?page=chat',
+  alertsPath = '/transport?page=alerts',
+}) => {
+  const navigate = useNavigate();
   const [logs, setLogs] = useState<TransportOperationsLog[]>([]);
+  const [team, setTeam] = useState<TransportTeamGroup[]>([]);
+  const [activeProgram, setActiveProgram] = useState<TransportProgram | undefined>(undefined);
   const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterType, setFilterType] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<LogTab>('all');
+  const [showBroadcast, setShowBroadcast] = useState(false);
+  const [messaging, setMessaging] = useState(false);
 
   useEffect(() => {
-    fetchLogs();
+    const load = async () => {
+      try {
+        const [logRes, programsRes, teamRes] = await Promise.all([
+          transportApi.getTransportOperationsLog(),
+          transportApi.getAllTransportPrograms().catch(() => null),
+          transportApi.getMyTransportTeam().catch(() => null),
+        ]);
+        if (logRes.success) setLogs(logRes.data || []);
+        if (programsRes?.success) {
+          setActiveProgram((programsRes.data || []).find((p) => p.status === 'pickup_active'));
+        }
+        if (teamRes?.success) setTeam(teamRes.data || []);
+      } catch (error) {
+        console.error('Failed to fetch operations log:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
   }, []);
 
-  const fetchLogs = async () => {
+  const visibleLogs = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return logs
+      .filter((log) => activeTab === 'all' || log.entity_type === activeTab)
+      .filter((log) => {
+        if (!query) return true;
+        return `${log.action} ${log.details || ''}`.toLowerCase().includes(query);
+      })
+      .slice(0, 20);
+  }, [activeTab, logs, searchQuery]);
+
+  const handleMessageDispatcher = async () => {
+    const dispatcherId = getDispatcherId(team, activeProgram?.operation_id);
+    if (!dispatcherId) {
+      navigate(chatPath);
+      return;
+    }
+    setMessaging(true);
     try {
-      const response = await transportApi.getTransportOperationsLog();
-      if (response.success) {
-        setLogs(response.data || []);
-      }
+      await chatApi.createDirectChat(dispatcherId);
     } catch (error) {
-      console.error('Failed to fetch operations log:', error);
+      console.error('Failed to open chat with dispatcher:', error);
     } finally {
-      setLoading(false);
+      setMessaging(false);
+      navigate(chatPath);
     }
   };
 
-  const getEntityIcon = (type: string) => {
-    switch (type) {
-      case 'program': return '📅';
-      case 'route': return '🛣️';
-      case 'vehicle': return '🚌';
-      case 'assignment': return '✅';
-      case 'alert': return '⚠️';
-      case 'shift': return '⏰';
-      default: return '📋';
-    }
-  };
-
-  const getActionColor = (action: string) => {
-    if (action.includes('Created') || action.includes('Assigned')) return 'text-green-600';
-    if (action.includes('Updated') || action.includes('Changed')) return 'text-blue-600';
-    if (action.includes('Deleted') || action.includes('Removed')) return 'text-red-600';
-    if (action.includes('Resolved')) return 'text-purple-600';
-    return 'text-gray-600';
-  };
-
-  const filteredLogs = logs.filter(log => {
-    const matchesSearch = 
-      log.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (log.user_name?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
-    const matchesFilter = filterType === 'all' || log.entity_type === filterType;
-    return matchesSearch && matchesFilter;
-  });
-
-  if (loading) {
+  if (loading && !logs.length) {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500"></div>
@@ -64,84 +101,100 @@ const OperationsLog: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-bold text-gray-800">Operations Log</h1>
-        <p className="text-gray-600">Track all transport operations and activities</p>
+        <p className="text-gray-600">Transport activity feed</p>
       </div>
 
-      <div className="flex items-center space-x-4 bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-        <div className="flex-1 relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Search logs..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-          />
-        </div>
-        <select
-          value={filterType}
-          onChange={(e) => setFilterType(e.target.value)}
-          className="px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-        >
-          <option value="all">All Types</option>
-          <option value="program">Programs</option>
-          <option value="route">Routes</option>
-          <option value="vehicle">Vehicles</option>
-          <option value="assignment">Assignments</option>
-          <option value="alert">Alerts</option>
-          <option value="shift">Shifts</option>
-        </select>
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {TABS.map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            aria-label={`${tab.replace('_', ' ')} tab`}
+            className={`px-3.5 py-2 rounded-lg border text-xs font-bold whitespace-nowrap ${
+              activeTab === tab
+                ? 'bg-primary-500 border-primary-500 text-white'
+                : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+            }`}
+          >
+            {tab.toUpperCase()}
+          </button>
+        ))}
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-        <div className="space-y-6">
-          {filteredLogs.length === 0 ? (
-            <p className="text-center text-gray-500 py-8">No operations log found</p>
-          ) : (
-            filteredLogs.map((log, index) => (
-              <div key={log.id} className="relative flex items-start space-x-4">
-                {index < filteredLogs.length - 1 && (
-                  <div className="absolute left-5 top-10 bottom-0 w-0.5 bg-gray-200"></div>
-                )}
-                <div className="relative z-10 flex-shrink-0 w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-lg">
-                  {getEntityIcon(log.entity_type)}
-                </div>
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400" />
+        <input
+          type="text"
+          placeholder="Search logs..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="w-full pl-10 pr-4 py-3 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500"
+        />
+      </div>
+
+      <p className="text-[11px] text-gray-500">{visibleLogs.length} of {logs.length} entries shown</p>
+
+      <div className="space-y-2.5">
+        {visibleLogs.map((log) => {
+          const authorName = log.user
+            ? `${log.user.firstname || ''} ${log.user.lastname || ''}`.trim() || 'System'
+            : 'System';
+          return (
+            <div key={log.id} className="bg-white rounded-[14px] border border-gray-200 p-3">
+              <div className="flex gap-2.5">
+                <span className="w-[42px] flex-shrink-0 text-[11px] text-gray-500">
+                  {new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </span>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className={`font-medium ${getActionColor(log.action)}`}>{log.action}</span>
-                      <p className="text-sm text-gray-500 mt-1">{log.description}</p>
-                    </div>
-                    <span className="text-xs text-gray-400">
-                      {new Date(log.created_at).toLocaleString()}
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="flex-1 text-[13px] font-bold text-gray-800 truncate">{authorName}</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">
+                      {(log.entity_type || '').toUpperCase()}
                     </span>
                   </div>
-                  <div className="flex items-center space-x-4 mt-2 text-xs text-gray-500">
-                    <span className="flex items-center space-x-1">
-                      <User className="w-3 h-3" />
-                      <span>{log.user_name || `User #${log.user_id}`}</span>
-                    </span>
-                    <span className="px-2 py-0.5 bg-gray-100 rounded text-gray-600">
-                      {log.entity_type}
-                    </span>
-                  </div>
+                  <p className="text-xs font-bold text-gray-800 mb-1">
+                    {log.action}{log.entity_name ? ` · ${log.entity_name}` : ''}
+                  </p>
+                  <p className="text-xs text-gray-500 leading-[17px] mb-1">{log.details || 'No additional details'}</p>
+                  <p className="text-[11px] text-gray-500">Log ID {log.id} · {formatTimeAgo(log.created_at)}</p>
                 </div>
               </div>
-            ))
-          )}
-        </div>
+            </div>
+          );
+        })}
       </div>
 
-      {filteredLogs.length === 0 && (
-        <div className="text-center py-12 bg-white rounded-xl shadow-sm border border-gray-100">
-          <History className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-700">No logs found</h3>
-          <p className="text-gray-500">Try adjusting your search or filters</p>
-        </div>
-      )}
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={handleMessageDispatcher}
+          disabled={messaging}
+          aria-label="Message dispatcher"
+          className="flex-1 min-w-[96px] py-3 rounded-[10px] bg-primary-500 text-white text-[11px] font-bold hover:bg-primary-600 disabled:opacity-60"
+        >
+          Message Dispatcher
+        </button>
+        <button
+          onClick={() => setShowBroadcast(true)}
+          aria-label="Broadcast instruction"
+          className="flex-1 min-w-[96px] py-3 rounded-[10px] bg-primary-700 text-white text-[11px] font-bold hover:bg-primary-800"
+        >
+          Broadcast Instruction
+        </button>
+        {alertsPath && (
+          <button
+            onClick={() => navigate(alertsPath)}
+            aria-label="Alerts"
+            className="flex-1 min-w-[96px] py-3 rounded-[10px] bg-red-500 text-white text-[11px] font-bold hover:bg-red-600"
+          >
+            Alerts
+          </button>
+        )}
+      </div>
+
+      {showBroadcast && <BroadcastModal onClose={() => setShowBroadcast(false)} />}
     </div>
   );
 };
