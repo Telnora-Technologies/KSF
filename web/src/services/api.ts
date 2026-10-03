@@ -2371,7 +2371,8 @@ class ApiClient {
       start_time: string;
       end_time: string;
       special_duty_tag?: string;
-  }): Promise<{ success: boolean; data: ApiShift[] }> {
+      operation_id?: number;
+  }): Promise<{ success: boolean; data: ApiShift[]; message?: string }> {
       return this.request('/shifts/batch', {
           method: 'POST',
           body: JSON.stringify(batchData),
