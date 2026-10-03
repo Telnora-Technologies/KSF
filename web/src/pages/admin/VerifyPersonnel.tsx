@@ -26,6 +26,15 @@ interface SessionCheck {
   timestamp: Date;
 }
 
+// Same label the phone shows under a person's name.
+const roleLabel = (u: ApiUser): string => {
+  const names = (Array.isArray(u.roles) ? u.roles.map((r) => r?.role?.name) : []).filter(Boolean) as string[];
+  if (!names.length) return 'Personnel';
+  if (names.includes('gideon')) return 'Gideon';
+  if (names.includes('admin')) return 'Admin';
+  return names[0];
+};
+
 const VerifyPersonnel: React.FC = () => {
   const [users, setUsers] = useState<ApiUser[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
@@ -66,7 +75,7 @@ const VerifyPersonnel: React.FC = () => {
     const q = search.toLowerCase();
     return users.filter(u =>
       `${u.firstname} ${u.lastname}`.toLowerCase().includes(q) ||
-      u.user_name.toLowerCase().includes(q)
+      roleLabel(u).toLowerCase().includes(q)
     );
   }, [users, search]);
 
@@ -107,7 +116,7 @@ const VerifyPersonnel: React.FC = () => {
           <ShieldCheck className="w-6 h-6 mr-3 text-blue-600" />
           Verify Personnel
         </h1>
-        <p className="text-sm text-gray-600 mt-1">Check current blacklist status - a one-time, right-now check, not a saved log.</p>
+        <p className="text-sm text-gray-600 mt-1">Check current blacklist status</p>
       </div>
 
       {error && (
@@ -136,7 +145,7 @@ const VerifyPersonnel: React.FC = () => {
               </div>
               <div className="flex-1">
                 <div className="font-semibold text-gray-900">{selectedUser.firstname} {selectedUser.lastname}</div>
-                <div className="text-xs text-gray-500">@{selectedUser.user_name}</div>
+                <div className="text-xs text-gray-500">{roleLabel(selectedUser)}</div>
               </div>
               <button onClick={handleClear} className="p-1 text-gray-400 hover:text-gray-600">
                 <X className="w-5 h-5" />
@@ -162,14 +171,29 @@ const VerifyPersonnel: React.FC = () => {
         </div>
       </div>
 
+      {sessionChecks.length > 0 && (
+        <div className="max-w-xl grid grid-cols-3 gap-2.5">
+          {[
+            { n: sessionChecks.length, label: 'Scanned', color: '#111827', border: '#E5E7EB' },
+            { n: sessionChecks.filter((c) => c.result === 'clear').length, label: 'Clear', color: '#10B981', border: '#10B98166' },
+            { n: sessionChecks.filter((c) => c.result === 'blacklisted').length, label: 'Flagged', color: '#EF4444', border: '#EF444466' },
+          ].map((s) => (
+            <div key={s.label} className="bg-white rounded-xl border text-center py-3" style={{ borderColor: s.border }}>
+              <div className="text-[22px] font-extrabold" style={{ color: s.color }}>{s.n}</div>
+              <div className="text-[11px] font-semibold uppercase mt-0.5" style={{ color: s.color === '#111827' ? '#6B7280' : s.color }}>{s.label}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* This session's checks - not a log, purely in-memory */}
       <div className="max-w-xl space-y-3">
         <h2 className="text-lg font-bold text-gray-900">This Session Only</h2>
-        <p className="text-xs text-gray-500 -mt-2">Not saved anywhere - these checks disappear once you leave this page.</p>
+        <p className="text-xs text-gray-500 -mt-2">Not saved anywhere - these checks disappear once you leave this screen.</p>
         {sessionChecks.length === 0 ? (
           <div className="bg-white border border-dashed border-gray-200 rounded-xl py-10 text-center">
             <Search className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-            <p className="text-gray-500 text-sm">No checks yet this session</p>
+            <p className="text-gray-500 text-[15px] font-bold">No checks yet this session</p><p className="text-gray-500 text-[13px] mt-1">Select a person and run a check above</p>
           </div>
         ) : (
           sessionChecks.map(c => (
@@ -205,7 +229,7 @@ const VerifyPersonnel: React.FC = () => {
                 <input
                   autoFocus
                   type="text"
-                  placeholder="Search by name or username..."
+                  placeholder="Search by name or role..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -231,7 +255,7 @@ const VerifyPersonnel: React.FC = () => {
                     </div>
                     <div>
                       <div className="text-sm font-medium text-gray-900">{u.firstname} {u.lastname}</div>
-                      <div className="text-xs text-gray-500">@{u.user_name}</div>
+                      <div className="text-xs text-gray-500">{roleLabel(u)}</div>
                     </div>
                   </button>
                 ))
