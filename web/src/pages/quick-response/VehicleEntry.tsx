@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Car, Loader2, PlusCircle, LogOut as ExitIcon, Search } from 'lucide-react';
 import { parkingApi, trafficControlApi, ApiParkingRecord, ApiVehicleRegistration } from '../../services/api';
 
@@ -179,11 +179,11 @@ const VehicleEntry: React.FC = () => {
             {parkedVehicles.map((p) => (
               <div key={p.id} className="flex items-center bg-white rounded-2xl border border-gray-200 p-3">
                 <div className="bg-gray-200 rounded-lg px-3 py-2 mr-3 font-extrabold text-sm text-gray-900">
-                  {p.plate_number || 'â€”'}
+                  {p.plate_number || '—'}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-[15px] font-bold text-gray-900">Zone {formatSubZone(p.sub_zone)}</div>
-                  <div className="text-[11px] text-gray-500 mt-0.5">{p.handled_by} â€¢ {new Date(p.time_in).toLocaleTimeString()}</div>
+                  <div className="text-[11px] text-gray-500 mt-0.5">{p.handled_by} • {new Date(p.time_in).toLocaleTimeString()}</div>
                 </div>
                 <button
                   onClick={() => handleMarkExited(p.id)}
@@ -222,7 +222,7 @@ const VehicleEntry: React.FC = () => {
                 <div className="bg-gray-200 rounded-lg px-3 py-2 mr-3 font-extrabold text-sm text-gray-900">{v.plate_number}</div>
                 <div className="flex-1 min-w-0">
                   <div className="text-[15px] font-bold text-gray-900">{(v as any).owner_name || v.owner?.name}</div>
-                  <div className="text-[11px] text-gray-500 mt-0.5">{v.make} â€¢ {new Date(v.created_at).toLocaleTimeString()}</div>
+                  <div className="text-[11px] text-gray-500 mt-0.5">{v.make} • {new Date(v.created_at).toLocaleTimeString()}</div>
                 </div>
                 <span className={`px-2 py-0.5 rounded text-xs font-medium uppercase ${badge}`}>{status}</span>
               </div>

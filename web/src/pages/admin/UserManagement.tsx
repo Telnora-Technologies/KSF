@@ -275,12 +275,12 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
         email: email || undefined,
         rank: rank || undefined,
         status: status,
-        // A new account starts with no role at all â€” access_control,
+        // A new account starts with no role at all — access_control,
         // surveillance, etc. only ever get granted by putting the person on
         // an operation's roster; Admin/M&E get granted afterward from the
         // Edit User screen.
         roles: [],
-        // No photo: admin-created users no longer require one â€” the new
+        // No photo: admin-created users no longer require one — the new
         // user uploads their own after their first login.
       });
 
@@ -663,7 +663,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
                          </div>
 
                          <p className="text-xs text-gray-500">
-                             No role is assigned here â€” this account starts bare. Personnel
+                             No role is assigned here — this account starts bare. Personnel
                              roles (access control, surveillance, etc.) are granted by putting
                              this person on an operation's roster; Admin or M&amp;E standing can
                              be granted afterward from the Roles page.
@@ -746,7 +746,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
                          </p>
                          {tempPassword ? (
                              <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-md">
-                                 <p className="text-sm text-emerald-800 mb-1">New temporary password (share this with them now â€” it won't be shown again):</p>
+                                 <p className="text-sm text-emerald-800 mb-1">New temporary password (share this with them now — it won't be shown again):</p>
                                  <p className="text-lg font-mono font-semibold text-emerald-900">{tempPassword}</p>
                              </div>
                          ) : (

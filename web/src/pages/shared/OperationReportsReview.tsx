@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { BarChart3, Search, Loader2, Calendar, X, ChevronLeft, ChevronRight, Users, Download } from 'lucide-react';
 import {
   operationsApi, incidentApi, blacklistApi, specialRolesApi,
@@ -272,7 +272,7 @@ const OperationReportsReview: React.FC<{ readOnly?: boolean; onOpenSummaries?: (
         )}
       </div>
 
-      <div className={sectionTitle}>{fetching ? 'Loadingâ€¦' : `${totalCount} Operation${totalCount !== 1 ? 's' : ''}`}</div>
+      <div className={sectionTitle}>{fetching ? 'Loading…' : `${totalCount} Operation${totalCount !== 1 ? 's' : ''}`}</div>
       {fetching && pageOps.length === 0 ? (
         <Loader2 className="w-6 h-6 animate-spin text-gray-500" />
       ) : pageOps.length === 0 ? (
@@ -285,7 +285,7 @@ const OperationReportsReview: React.FC<{ readOnly?: boolean; onOpenSummaries?: (
             <button key={op.id} onClick={() => openOperation(op)} className="w-full flex items-center bg-white rounded-xl border border-gray-200 p-3.5 text-left hover:bg-gray-50">
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-gray-900 truncate">{op.name}</div>
-                <div className="text-xs text-gray-500 truncate">{op.venue} Â· {op.event_date ? new Date(op.event_date).toLocaleDateString() : ''}</div>
+                <div className="text-xs text-gray-500 truncate">{op.venue} · {op.event_date ? new Date(op.event_date).toLocaleDateString() : ''}</div>
                 <div className="text-xs text-gray-500 truncate">{gideonName(op)}</div>
               </div>
               <span className={`px-2 py-0.5 rounded text-xs font-medium uppercase ${opStatusClass(op.status)}`}>{op.status}</span>
@@ -343,7 +343,7 @@ const OperationReportsReview: React.FC<{ readOnly?: boolean; onOpenSummaries?: (
                   {incidents.map((r) => (
                     <button key={r.id} onClick={() => openIncident(r)} className="w-full text-left bg-white rounded-xl border border-gray-200 p-3 hover:bg-gray-50">
                       <div className="flex justify-between"><span className="font-bold text-gray-900">{r.type}</span><span className={`px-2 py-0.5 rounded text-xs font-medium uppercase ${sevClass(String(r.severity))}`}>{String(r.severity)}</span></div>
-                      <div className="text-xs text-gray-500">{r.creator?.firstname} {r.creator?.lastname} Â· {new Date(r.created_at).toLocaleString()}</div>
+                      <div className="text-xs text-gray-500">{r.creator?.firstname} {r.creator?.lastname} · {new Date(r.created_at).toLocaleString()}</div>
                       <div className="text-sm text-gray-900 mt-1.5 line-clamp-2">{r.description}</div>
                       <div className="flex justify-between items-center mt-1.5 text-xs text-gray-500"><span>Status: {r.status}</span><ChevronRight className="w-4 h-4" /></div>
                     </button>
@@ -406,7 +406,7 @@ const OperationReportsReview: React.FC<{ readOnly?: boolean; onOpenSummaries?: (
                   {filteredBlacklist.slice(0, 8).map((e) => (
                     <button key={e.id} disabled={busy} onClick={() => link(e.id)} className="w-full text-left bg-white rounded-xl border border-gray-200 p-3 hover:bg-gray-50">
                       <div className="font-bold text-gray-900">{e.name}</div>
-                      <div className="text-xs text-gray-500">{e.blacklist_type} Â· {e.threat_level}</div>
+                      <div className="text-xs text-gray-500">{e.blacklist_type} · {e.threat_level}</div>
                     </button>
                   ))}
                   {blacklistSearch.trim() !== '' && filteredBlacklist.length === 0 && <p className="text-xs text-gray-500">No matching blacklist entries.</p>}

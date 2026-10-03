@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Star, Car, FileText, AlertCircle, List, Search, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ShiftCheckInCard from '../shared/ShiftCheckInCard';
@@ -77,9 +77,9 @@ const AccessControlDashboard: React.FC = () => {
 
       <Section title="Entry Guidelines">
         <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-2">
-          <p className="text-sm font-semibold text-gray-500">â€¢ Verify VIP identity using registry photo</p>
-          <p className="text-sm font-semibold text-gray-500">â€¢ Capture vehicle plate for all VIP arrivals</p>
-          <p className="text-sm font-semibold text-gray-500">â€¢ Escalate any unauthorized entry attempts</p>
+          <p className="text-sm font-semibold text-gray-500">• Verify VIP identity using registry photo</p>
+          <p className="text-sm font-semibold text-gray-500">• Capture vehicle plate for all VIP arrivals</p>
+          <p className="text-sm font-semibold text-gray-500">• Escalate any unauthorized entry attempts</p>
         </div>
       </Section>
 

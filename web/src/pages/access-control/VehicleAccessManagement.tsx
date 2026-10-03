@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Plus,
   Search,
@@ -46,9 +46,9 @@ const initialFormData: ApiCreateVipVehiclePayload = {
 
 // Matches the phone's VehicleAccessScreen: a vehicle entry log for VIP
 // vehicles with Mark Entry/Exit, Block/Unblock, and registration. This is
-// the access_control/vip-vehicles subsystem â€” not the generic
+// the access_control/vip-vehicles subsystem — not the generic
 // traffic_control vehicle registry (that one has its own page under
-// Traffic Unit) â€” and shares the same backend routes and vipVehicleApi
+// Traffic Unit) — and shares the same backend routes and vipVehicleApi
 // wrapper functions as the Traffic Unit's VIP Vehicles page, so the UI
 // pattern here intentionally mirrors that one.
 const VehicleAccessManagement: React.FC = () => {

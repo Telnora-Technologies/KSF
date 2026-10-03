@@ -661,7 +661,7 @@ const WorkforceManagement: React.FC = () => {
                   Status: <span className="font-medium">{csvJob.status}</span>
                 </div>
                 {csvJob.status === 'processing' ? (
-                  <div className="flex items-center gap-2 text-sm text-gray-600"><Loader2 className="h-4 w-4 animate-spin" /> Processing {csvJob.processed} of {csvJob.total}â€¦</div>
+                  <div className="flex items-center gap-2 text-sm text-gray-600"><Loader2 className="h-4 w-4 animate-spin" /> Processing {csvJob.processed} of {csvJob.total}…</div>
                 ) : (
                   <div className="text-sm text-gray-700 space-y-1">
                     <div>Total rows: {csvJob.total}</div>
