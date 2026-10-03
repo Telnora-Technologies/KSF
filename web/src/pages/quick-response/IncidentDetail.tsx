@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Loader2,
@@ -27,7 +27,7 @@ type ResolutionType = 'Resolved' | 'Transferred' | 'False Alarm' | '';
 const formatDateTime = (dateString?: string) => {
   if (!dateString) return 'N/A';
   try {
-    return new Date(dateString).toLocaleString();
+    return new Date(dateString).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   } catch {
     return dateString;
   }
@@ -114,7 +114,7 @@ const IncidentDetail: React.FC<IncidentDetailProps> = ({ incidentId, onBack }) =
     }
   };
 
-  const handleAccept = () => runAction('accept', () => incidentApi.acceptIncident(incidentId), 'Incident accepted.');
+  const handleAccept = () => runAction('accept', () => incidentApi.acceptIncident(incidentId), 'Incident accepted');
 
   const handleRelease = () => {
     if (!window.confirm('Send this incident back to the queue so someone else can pick it up?')) return;
@@ -124,23 +124,23 @@ const IncidentDetail: React.FC<IncidentDetailProps> = ({ incidentId, onBack }) =
     });
   };
 
-  const handleEnRoute = () => runAction('enroute', () => incidentApi.markEnRoute(incidentId), 'Marked as En Route.');
-  const handleOnScene = () => runAction('onscene', () => incidentApi.markOnScene(incidentId), 'Marked as On Scene.');
+  const handleEnRoute = () => runAction('enroute', () => incidentApi.markEnRoute(incidentId), 'Marked as En Route');
+  const handleOnScene = () => runAction('onscene', () => incidentApi.markOnScene(incidentId), 'Marked as On Scene');
 
   const handleAddNote = () => {
     if (!noteText.trim()) {
-      alert('Please enter a note.');
+      alert('Please enter a note');
       return;
     }
     runAction('note', async () => {
       await incidentApi.addIncidentNote(incidentId, noteText);
       setNoteText('');
-    }, 'Note added.');
+    }, 'Note added');
   };
 
   const handleClose = () => {
     if (!resolutionType) {
-      alert('Please select a resolution type.');
+      alert('Please select a resolution type');
       return;
     }
     runAction('close', async () => {
@@ -161,7 +161,7 @@ const IncidentDetail: React.FC<IncidentDetailProps> = ({ incidentId, onBack }) =
     if (!file) return;
     try {
       const base64 = await fileToBase64(file);
-      await runAction('media', () => incidentApi.attachIncidentMedia(incidentId, base64, mediaType), 'Evidence attached.');
+      await runAction('media', () => incidentApi.attachIncidentMedia(incidentId, base64, mediaType), 'Evidence attached');
     } catch {
       alert('Failed to read file.');
     }
@@ -199,6 +199,7 @@ const IncidentDetail: React.FC<IncidentDetailProps> = ({ incidentId, onBack }) =
       <button onClick={onBack} className="flex items-center gap-2 text-gray-600 hover:text-gray-900">
         <ArrowLeft className="w-4 h-4" /> Back
       </button>
+      <h1 className="text-lg font-bold text-gray-900">Incident Details</h1>
 
       <div className={`rounded-lg p-4 text-center text-white font-bold uppercase tracking-wide ${getSeverityClasses(incident.severity)}`}>
         {incident.severity} Severity
@@ -236,6 +237,13 @@ const IncidentDetail: React.FC<IncidentDetailProps> = ({ incidentId, onBack }) =
       {incident.incident_location && (
         <div>
           <h3 className="text-sm font-semibold text-gray-900 mb-2">Location</h3>
+          {incident.incident_location.latitude && incident.incident_location.longitude ? (
+            <iframe
+              title="Incident location"
+              className="w-full h-40 rounded-xl border border-gray-200 mb-2"
+              src={`https://www.openstreetmap.org/export/embed.html?bbox=${incident.incident_location.longitude - 0.005}%2C${incident.incident_location.latitude - 0.005}%2C${incident.incident_location.longitude + 0.005}%2C${incident.incident_location.latitude + 0.005}&layer=mapnik&marker=${incident.incident_location.latitude}%2C${incident.incident_location.longitude}`}
+            />
+          ) : null}
           <p className="text-sm text-gray-600">{incident.incident_location.address}</p>
           {incident.incident_location.region && (
             <p className="text-xs text-gray-400">{incident.incident_location.region}</p>
@@ -306,7 +314,7 @@ const IncidentDetail: React.FC<IncidentDetailProps> = ({ incidentId, onBack }) =
               )}
               {canClose && (
                 <Button className="bg-green-600 hover:bg-green-700 text-white" onClick={() => setShowCloseModal(true)}>
-                  Close Incident
+                  Close
                 </Button>
               )}
               {canRelease && (
@@ -338,7 +346,7 @@ const IncidentDetail: React.FC<IncidentDetailProps> = ({ incidentId, onBack }) =
       {isClosed && (
         <div className="bg-green-50 border border-green-200 rounded-lg p-4 flex items-center gap-3">
           <CheckCircle className="w-6 h-6 text-green-600" />
-          <span className="text-green-800 font-medium">This incident has been closed.</span>
+          <span className="text-green-800 font-medium">This incident has been closed</span>
         </div>
       )}
 
