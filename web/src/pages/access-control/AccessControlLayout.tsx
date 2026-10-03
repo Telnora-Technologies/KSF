@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import AccessControlSidebar from '../../components/layout/AccessControlSidebar';
@@ -10,6 +10,7 @@ import VipPassManagement from './VipPassManagement';
 import VipLookup from './VipLookup';
 import IncidentTagging from './IncidentTagging';
 import AccessControlIncidentHistory from './AccessControlIncidentHistory';
+import IncidentHistory from '../shared/IncidentHistory';
 import EmergencyPush from '../shared/EmergencyPush';
 import MyLeadership from '../monitoring-evaluation/MyLeadership';
 import TeamChat from '../shared/TeamChat';
@@ -53,6 +54,8 @@ const AccessControlLayout: React.FC = () => {
       case 'incident-tagging':
         return <IncidentTagging />;
       case 'incident-history':
+        return <IncidentHistory subtitle="Full Force Audit" />;
+      case 'incident-logs':
         return <AccessControlIncidentHistory />;
       case 'emergency-push':
         return <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin, QRF and M&E" />;

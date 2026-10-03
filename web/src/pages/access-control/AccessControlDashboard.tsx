@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { Star, Car, FileText, AlertCircle, List, Search, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ShiftCheckInCard from '../shared/ShiftCheckInCard';
@@ -67,7 +67,7 @@ const AccessControlDashboard: React.FC = () => {
           { Icon: Car, color: COLORS.success, title: 'Vehicle Log', subtitle: 'Entry/Exit', onClick: go('vehicle-access-management') },
           { Icon: FileText, color: COLORS.info, title: 'Report Incident', subtitle: 'Create New', onClick: go('incident-tagging') },
           { Icon: AlertCircle, color: COLORS.error, title: 'Escalate', subtitle: 'Alert QRF', onClick: go('emergency-push') },
-          { Icon: List, color: COLORS.violet, title: 'Incident History', subtitle: 'View Logs', onClick: go('incident-history') },
+          { Icon: List, color: COLORS.violet, title: 'Incident History', subtitle: 'View Logs', onClick: go('incident-logs') },
           { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', onClick: go('my-leadership') },
           { Icon: Search, color: COLORS.slate, title: 'Lost & Found', subtitle: 'Item Registry', onClick: go('lost-found') },
         ]} />
@@ -77,9 +77,9 @@ const AccessControlDashboard: React.FC = () => {
 
       <Section title="Entry Guidelines">
         <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-2">
-          <p className="text-sm font-semibold text-gray-500">• Verify VIP identity using registry photo</p>
-          <p className="text-sm font-semibold text-gray-500">• Capture vehicle plate for all VIP arrivals</p>
-          <p className="text-sm font-semibold text-gray-500">• Escalate any unauthorized entry attempts</p>
+          <p className="text-sm font-semibold text-gray-500">â€¢ Verify VIP identity using registry photo</p>
+          <p className="text-sm font-semibold text-gray-500">â€¢ Capture vehicle plate for all VIP arrivals</p>
+          <p className="text-sm font-semibold text-gray-500">â€¢ Escalate any unauthorized entry attempts</p>
         </div>
       </Section>
 

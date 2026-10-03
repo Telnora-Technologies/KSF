@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { LayoutGrid, Car, Star, Eye, Clock, MessageSquare, Settings, XCircle, ShieldCheck } from 'lucide-react';
 import RoleSidebar, { RoleNavItem } from './RoleSidebar';
 
@@ -24,7 +24,7 @@ const ITEMS: RoleNavItem[] = [
 ];
 const PARENTS: Record<string, string> = {
   'badge-management': 'vip-management', 'vip-lookup': 'vip-management',
-  'lost-found': 'dashboard', 'emergency-push': 'dashboard', notifications: 'dashboard',
+  'lost-found': 'dashboard', 'incident-logs': 'dashboard', 'emergency-push': 'dashboard', notifications: 'dashboard',
 };
 
 const AccessControlSidebar: React.FC<AccessControlSidebarProps> = (props) => (
