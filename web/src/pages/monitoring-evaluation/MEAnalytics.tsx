@@ -7,6 +7,7 @@ import {
   Loader2,
   Send,
   Download,
+  FileText,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { incidentApi, broadcastApi, ApiIncident } from '../../services/api';
@@ -53,9 +54,20 @@ const MEAnalytics: React.FC = () => {
     if (incidents.length === 0) return { rate: '0%', avg: 'N/A', total: 0, escalationRate: '0%' };
     const resolved = incidents.filter((i) => i.status === 'Closed').length;
     const escalated = incidents.filter((i) => i.severity === 'critical').length;
+    // Matches AnalyticsScreen.tsx (phone): real average response time from
+    // time_accepted - created_at, not a placeholder - this used to always
+    // show "N/A" even though the same data used elsewhere on this page
+    // already carries time_accepted.
+    const responseTimes = incidents
+      .filter((i) => i.time_accepted)
+      .map((i) => (new Date(i.time_accepted!).getTime() - new Date(i.created_at).getTime()) / 60000)
+      .filter((m) => m >= 0);
+    const avgMinutes = responseTimes.length > 0
+      ? responseTimes.reduce((sum, m) => sum + m, 0) / responseTimes.length
+      : null;
     return {
       rate: `${Math.round((resolved / incidents.length) * 100)}%`,
-      avg: 'N/A',
+      avg: avgMinutes !== null ? `${avgMinutes.toFixed(1)}m` : 'N/A',
       total: incidents.length,
       escalationRate: `${Math.round((escalated / incidents.length) * 100)}%`,
     };
@@ -74,7 +86,7 @@ const MEAnalytics: React.FC = () => {
   }, [incidents]);
 
   const buildStatsSummary = () =>
-    `Resolution Rate: ${stats.rate}\nTotal Incidents: ${stats.total}\nEscalation Rate: ${stats.escalationRate}\n\n` +
+    `Resolution Rate: ${stats.rate}\nAvg Response Time: ${stats.avg}\nTotal Incidents: ${stats.total}\nEscalation Rate: ${stats.escalationRate}\n\n` +
     `Top Zones:\n${zoneFrequency.map((z) => `- ${z.zone}: ${z.count}`).join('\n') || 'No zone data available'}\n\n` +
     `Rising Zones (14 days):\n${(riskReport?.rising_zones || [])
       .map((z) => `- ${z.region}: ${z.current_week_count} this week vs ${z.previous_week_count} last week`)
@@ -82,6 +94,21 @@ const MEAnalytics: React.FC = () => {
     `Repeat Subjects (30 days):\n${(riskReport?.repeat_subjects || [])
       .map((s) => `- ${s.subject} (${s.subject_type}): ${s.count} incidents`)
       .join('\n') || 'None'}`;
+
+  // Matches phone's "SUMMARY" export button - a plain-text report, separate
+  // from the raw CSV export below, built from the same buildStatsSummary()
+  // used in the Send-to-Admin report. Phone shares it via the OS share
+  // sheet; web downloads it as a .txt file instead.
+  const handleExportSummary = () => {
+    const summary = `M&E Analytics Summary\n\n${buildStatsSummary()}`;
+    const blob = new Blob([summary], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'analytics-summary.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleExportCsv = () => {
     if (incidents.length === 0) return;
@@ -260,7 +287,11 @@ const MEAnalytics: React.FC = () => {
                 disabled={isSending}
               >
                 {isSending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
-                Escalate Pattern to Admin
+                Send to Admin
+              </Button>
+              <Button variant="outline" className="text-gray-700 border-gray-300" onClick={handleExportSummary}>
+                <FileText className="w-4 h-4 mr-2" />
+                Export Summary
               </Button>
               <Button variant="outline" className="text-gray-700 border-gray-300" onClick={handleExportCsv}>
                 <Download className="w-4 h-4 mr-2" />

@@ -80,7 +80,7 @@ const EmergencyPush: React.FC = () => {
             disabled={sending}
             className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-red-600 text-white font-extrabold tracking-wide hover:bg-red-700 disabled:opacity-50"
           >
-            <Send className="w-5 h-5" /> SEND EMERGENCY PUSH
+            <Send className="w-5 h-5" /> SEND EMERGENCY ALERT
           </button>
         ) : (
           <div className="border border-red-300 bg-red-50 rounded-lg p-4 space-y-3">
