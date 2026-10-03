@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Rocket, CheckCircle2, Loader2 } from 'lucide-react';
 import {
   workforceApi,
@@ -19,6 +20,7 @@ const STEPS = ['Organization', 'Location', 'Workforce'] as const;
 type Step = typeof STEPS[number];
 
 const OnboardingWizard: React.FC = () => {
+  const navigate = useNavigate();
   const [stepIndex, setStepIndex] = useState(0);
   const step: Step = STEPS[stepIndex];
 
@@ -253,8 +255,8 @@ const OnboardingWizard: React.FC = () => {
         )}
         {step === 'Workforce' ? (
           assignedLabel ? (
-            <button onClick={() => goToStep(0)} className="flex-[2] py-3 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700">
-              Start Another
+            <button onClick={() => navigate('/admin?page=workforce-management')} className="flex-[2] py-3 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700">
+              Go to Force Structure
             </button>
           ) : (
             <button onClick={handleAssignWorkforce} disabled={busy} className="flex-[2] flex items-center justify-center gap-2 py-3 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700 disabled:opacity-50">
