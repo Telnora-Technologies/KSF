@@ -15,6 +15,7 @@ import EmergencyPush from '../shared/EmergencyPush';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
+import BlacklistReadOnly from '../shared/BlacklistReadOnly';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
@@ -59,6 +60,8 @@ const TransportLayout: React.FC = () => {
         return <CentralMap />;
       case 'emergency-push':
         return <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin, QRF and M&E" />;
+      case 'blacklist':
+        return <BlacklistReadOnly />;
       case 'chat':
         return <TeamChat />;
       case 'notifications':
