@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { Gauge, Car, Star, ClipboardList, MessageSquare, Settings, XCircle, Users } from 'lucide-react';
 import RoleSidebar, { RoleNavItem } from './RoleSidebar';
 
@@ -13,7 +13,7 @@ interface TrafficUnitSidebarProps {
 // Phone tabs for Traffic Unit: Dashboard, Entry, VIP, Reports, Chats, Settings, Blacklist.
 const ITEMS: RoleNavItem[] = [
   { id: 'dashboard', title: 'Dashboard', icon: Gauge },
-  { id: 'vehicles', title: 'Entry', icon: Car },
+  { id: 'entry', title: 'Entry', icon: Car },
   { id: 'vip-vehicles', title: 'VIP', icon: Star },
   { id: 'incident-report', title: 'Reports', icon: ClipboardList },
   { id: 'chat', title: 'Chats', icon: MessageSquare },
@@ -23,7 +23,7 @@ const ITEMS: RoleNavItem[] = [
   { id: 'my-leadership', title: 'My Team', icon: Star },
 ];
 const PARENTS: Record<string, string> = {
-  'incident-history': 'incident-report', 'parking-zones': 'dashboard', 'assign-zone-officers': 'dashboard',
+  'incident-history': 'incident-report', vehicles: 'dashboard', 'parking-zones': 'dashboard', 'assign-zone-officers': 'dashboard',
   'emergency-push': 'dashboard', notifications: 'dashboard',
 };
 

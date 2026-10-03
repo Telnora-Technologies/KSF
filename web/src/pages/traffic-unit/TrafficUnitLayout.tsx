@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { LogOut } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
@@ -8,6 +8,7 @@ import TrafficIncidentReport from './TrafficIncidentReport';
 import IncidentHistory from '../shared/IncidentHistory';
 import VehicleAccessManagement from '../access-control/VehicleAccessManagement';
 import VipVehicles from './VipVehicles';
+import VehicleEntry from '../quick-response/VehicleEntry';
 import ParkingZones from './ParkingZones';
 import AssignZoneOfficers from './AssignZoneOfficers';
 import Blacklist from './Blacklist';
@@ -59,6 +60,8 @@ const TrafficUnitLayout: React.FC = () => {
         return <TrafficIncidentReport />;
       case 'incident-history':
         return <IncidentHistory reportType="traffic" subtitle="Traffic Reports" />;
+      case 'entry':
+        return <VehicleEntry />;
       case 'vehicles':
         return <VehicleAccessManagement />;
       case 'vip-vehicles':
