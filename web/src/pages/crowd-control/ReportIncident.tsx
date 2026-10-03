@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { AlertTriangle, Paperclip, Send } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -28,7 +28,7 @@ const ReportIncident: React.FC<{ asQrf?: boolean }> = ({ asQrf = false }) => {
   const [region, setRegion] = useState('');
   const [description, setDescription] = useState('');
   const [officerName, setOfficerName] = useState(
-    (user && `${user.firstname || ''} ${user.lastname || ''}`.trim()) || ''
+    (user && `${user.firstName || ''} ${user.lastName || ''}`.trim()) || ''
   );
   const [officerContact, setOfficerContact] = useState('');
   const [mediaFile, setMediaFile] = useState<File | null>(null);
