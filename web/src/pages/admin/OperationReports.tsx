@@ -196,6 +196,18 @@ const OperationReports: React.FC = () => {
     }
   };
 
+  // Deep link from Operation Control / History ("Add Summary" / "View Summary"):
+  // ?opId=<id> opens that operation's details once the list has loaded.
+  const [deepLinked, setDeepLinked] = useState(false);
+  useEffect(() => {
+    if (deepLinked || loading || rows.length === 0) return;
+    setDeepLinked(true);
+    const id = new URLSearchParams(window.location.search).get('opId');
+    const op = id ? rows.find((r) => String(r.id) === id) : undefined;
+    if (op) handleViewOperation(op);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, loading]);
+
   const kpis = useMemo(() => {
     const total = rows.length;
     const active = rows.filter((r) => (r.status || '').toLowerCase() === 'active').length;

@@ -1,20 +1,29 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Eye,
   Plus,
   Activity,
   AlertTriangle,
-  User,
   X,
   Loader2,
   Save,
-  Search,
   Shield,
-  CheckCircle,
   Clock,
   ClipboardList,
   Star,
   Trash2,
+  Layers,
+  Gem,
+  Navigation,
+  Users,
+  List,
+  FileText,
+  ScanLine,
+  Megaphone,
+  Download,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -94,7 +103,13 @@ const formatDate = (dateString: string) => {
   }
 };
 
+const OPS_PAGE_SIZE = 20;
+
 const LiveOperations: React.FC = () => {
+  const navigate = useNavigate();
+  const [opsPage, setOpsPage] = useState(1);
+  const [viewOp, setViewOp] = useState<any | null>(null);
+  const [isRosterPickerOpen, setIsRosterPickerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -173,15 +188,6 @@ const LiveOperations: React.FC = () => {
   const [togglingLeadId, setTogglingLeadId] = useState<number | null>(null);
   const [removingRosterId, setRemovingRosterId] = useState<number | null>(null);
 
-  // Mock Data (Static)
-  const systemStatus = [
-    { name: 'Facial Recognition', status: 'Online', color: 'bg-green-500' },
-    { name: 'GPS Tracking', status: 'Online', color: 'bg-green-500' },
-    { name: 'Communication', status: 'Warning', color: 'bg-yellow-500' },
-    { name: 'Training Center', status: 'Online', color: 'bg-green-500' },
-    { name: 'Incident System', status: 'Error', color: 'bg-red-500' },
-  ];
-
   // Fetch all data on load
   const fetchLiveData = async () => {
     setLoading(true);
@@ -210,6 +216,7 @@ const LiveOperations: React.FC = () => {
         // "Objects are not valid as a React child".
         assignee: op.gideon ? `${op.gideon.firstname} ${op.gideon.lastname}` : 'Unassigned',
         status: op.status || 'Active',
+        personnel: op.personnelCount || 0,
         icon: getOperationIcon(op.status || 'Active'),
       })));
 
@@ -231,6 +238,20 @@ const LiveOperations: React.FC = () => {
   useEffect(() => {
     fetchLiveData();
   }, []);
+
+  // Deep links from Operation Control / History: ?new=1 opens the create form,
+  // ?roster=<id> opens that operation's roster.
+  const [deepLinkDone, setDeepLinkDone] = useState(false);
+  useEffect(() => {
+    if (deepLinkDone || loading) return;
+    setDeepLinkDone(true);
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('new')) setIsOpModalOpen(true);
+    const rosterId = params.get('roster');
+    const op = rosterId ? operations.find((o) => String(o.id) === rosterId) : undefined;
+    if (op) handleOpenRoster(op.id, op.title);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, operations]);
 
   // --- Handlers: Operations ---
   const handleOpenEditOperation = (operation: any) => {
@@ -541,26 +562,6 @@ const LiveOperations: React.FC = () => {
     }
   };
 
-  const getStatusColor = (status: string) => {
-    if (!status) return 'text-gray-400';
-    switch (status.toLowerCase()) {
-      case 'active': return 'text-green-400';
-      case 'critical': return 'text-red-400';
-      case 'warning': return 'text-yellow-400';
-      default: return 'text-gray-400';
-    }
-  };
-
-  const getStatusIcon = (status: string) => {
-    if (!status) return <Clock className="w-4 h-4 text-gray-400" />;
-    switch (status.toLowerCase()) {
-      case 'active': return <CheckCircle className="w-4 h-4 text-green-400" />;
-      case 'critical': return <AlertTriangle className="w-4 h-4 text-red-400" />;
-      case 'warning': return <Clock className="w-4 h-4 text-yellow-400" />;
-      default: return <Clock className="w-4 h-4 text-gray-400" />;
-    }
-  };
-
   function getOperationIcon(status: string) {
     if (!status) return Eye;
     switch (status.toLowerCase()) {
@@ -588,264 +589,233 @@ const LiveOperations: React.FC = () => {
     );
   }
 
+  const go = (page: string) => navigate(`/admin?page=${page}`);
+  const q = operationSearchTerm.trim().toLowerCase();
+  const filteredOps = operations.filter((op) => !q || (op.title || '').toLowerCase().includes(q));
+  const opsTotalPages = Math.max(1, Math.ceil(filteredOps.length / OPS_PAGE_SIZE));
+  const currentPage = Math.min(opsPage, opsTotalPages);
+  const displayedOps = filteredOps.slice((currentPage - 1) * OPS_PAGE_SIZE, currentPage * OPS_PAGE_SIZE);
+
+  const exportPersonnel = async () => {
+    try {
+      const res = await adminApi.getAllUsers();
+      const users: any[] = res.success && Array.isArray(res.data) ? res.data : [];
+      exportToCsv('personnel', users.map((u: any) => ({
+        id: u.id, firstname: u.firstname, lastname: u.lastname, username: u.user_name,
+        phone: u.phone, status: u.status,
+        role: Array.isArray(u.roles) ? u.roles.map((r: any) => r?.role?.name).filter(Boolean).join(' | ') : '',
+      })));
+    } catch { setError('Failed to export personnel.'); }
+  };
+  const exportIncidents = async () => {
+    try {
+      const res = await incidentApi.getIncidents();
+      const rows: any[] = res.success && Array.isArray(res.data) ? res.data : [];
+      exportToCsv('incidents', rows.map((i: any) => ({
+        id: i.id, title: i.title, type: i.type, status: i.status, created_at: i.created_at,
+      })));
+    } catch { setError('Failed to export incidents.'); }
+  };
+
+  const statBox = (value: string, label: string, color: string) => (
+    <div className="rounded-xl text-white p-5 text-center shadow-sm" style={{ backgroundColor: color }}>
+      <div className="text-4xl font-extrabold">{value}</div>
+      <div className="text-sm font-bold mt-1">{label}</div>
+    </div>
+  );
+  const tile = (Icon: React.ElementType, color: string, title: string, subtitle: string, onClick: () => void) => (
+    <button key={title} onClick={onClick} aria-label={`${title} - ${subtitle}`}
+      className="text-left bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition">
+      <span className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: color }}>
+        <Icon className="w-6 h-6 text-white" />
+      </span>
+      <span className="block text-base font-bold text-gray-900">{title}</span>
+      <span className="block text-sm text-gray-500 mt-0.5">{subtitle}</span>
+    </button>
+  );
+  const row = (Icon: React.ElementType, color: string, title: string, subtitle: string, onClick: () => void) => (
+    <button key={title} onClick={onClick} aria-label={`${title} - ${subtitle}`}
+      className="w-full flex items-center gap-4 text-left bg-white rounded-2xl border border-gray-200 p-4 shadow-sm hover:shadow-md hover:border-gray-300 transition">
+      <span className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: color }}>
+        <Icon className="w-6 h-6 text-white" />
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-base font-bold text-gray-900">{title}</span>
+        <span className="block text-sm text-gray-500">{subtitle}</span>
+      </span>
+      <ChevronRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
+    </button>
+  );
+  const section = (title: string, body: React.ReactNode) => (
+    <section className="space-y-3">
+      <h2 className="text-xl font-extrabold text-gray-900">{title}</h2>
+      {body}
+    </section>
+  );
+  const actBtn = 'px-3 py-1.5 rounded-lg text-sm font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 disabled:opacity-50';
+
   return (
     <div className="flex-1 overflow-y-auto bg-gray-50 p-6">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-6">
-        <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-            <Eye className="w-5 h-5 text-gray-900" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900">
-            Live Operations Dashboard
-          </h1>
-        </div>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search operations..."
-              value={operationSearchTerm}
-              onChange={(e) => setOperationSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:w-56"
-            />
-          </div>
-          <Button
-            className="bg-gray-900 hover:bg-gray-800 text-white"
-            onClick={() => setIsOpModalOpen(true)}
-          >
-            <Plus className="w-4 h-4 mr-2" />
-            New Operation
-          </Button>
-          <Button
-            variant="outline"
-            className="text-gray-600 border-gray-300 hover:bg-gray-900"
-            onClick={() => exportToCsv('operations', operations.map((op: any) => ({
-              id: op.id, title: op.title, status: op.status, startTime: op.startTime, assignee: op.assignee,
-            })))}
-          >
-            Export
-          </Button>
-          <Button
-            variant="outline"
-            className="text-gray-600 border-gray-300 hover:bg-gray-100"
-            onClick={() => setIsZonesModalOpen(true)}
-          >
-            Manage Zones
-          </Button>
-          <Button
-            variant="outline"
-            className="text-gray-600 border-gray-300 hover:bg-gray-100"
-            onClick={handleOpenPersonnelStatus}
-          >
-            <Activity className="w-4 h-4 mr-2" /> Personnel Status
-          </Button>
+     <div className="max-w-3xl space-y-6">
+      <div className="flex items-center gap-4">
+        <span className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center">
+          <Layers className="w-6 h-6 text-indigo-600" />
+        </span>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Operations Control</h1>
+          <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase">Force-wide Oversight</p>
         </div>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        {stats.map((stat, index) => (
-          <div
-            key={index}
-            className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm"
-          >
-            <div className="flex items-center justify-between mb-4">
-              <div className="text-sm text-gray-600">{stat.title}</div>
-              <stat.icon className="w-5 h-5 text-gray-600" />
-            </div>
-            <div className="text-2xl font-bold text-gray-900 mb-2">
-              {stat.value}
-            </div>
-            <div className="flex items-center text-sm text-green-600">
-              <span>{stat.change}</span>
-            </div>
-          </div>
-        ))}
+      <div className="grid grid-cols-3 gap-3">
+        {statBox(stats[0].value, 'Live Ops', '#0C7A52')}
+        {statBox(stats[1].value, 'Total Ops', '#2563EB')}
+        {statBox(stats[2].value, 'Active Alerts', '#9B2C2C')}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Active Operations */}
-        <div className="lg:col-span-2 bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-lg font-semibold text-gray-900">
-              Operations
-            </h3>
-          </div>
-          <div className="space-y-4">
-            {(() => {
-              const filteredOps = operations.filter((op) =>
-                op.title?.toLowerCase().includes(operationSearchTerm.toLowerCase())
-              );
-              if (filteredOps.length === 0) {
-                return <p className="text-gray-500 text-sm text-center">No operations found.</p>;
-              }
-              return filteredOps.map((operation) => {
-                const OperationIcon = operation.icon;
-                const isArchived = operation.status === 'archived';
-                return (
-                  <div
-                    key={operation.id}
-                    className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-4 bg-gray-50 rounded-lg"
-                  >
-                    <div className="flex items-center space-x-4">
-                      <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                        <OperationIcon className="w-5 h-5 text-gray-700" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center space-x-3 mb-1">
-                          <h4 className="text-sm font-medium text-gray-900">
-                            {operation.title}
-                          </h4>
-                          {getStatusIcon(operation.status)}
-                        </div>
-                        <div className="text-xs text-gray-600">
-                          {operation.startTime}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                      <div className="flex items-center space-x-2">
-                        <div className="w-6 h-6 bg-gray-200 rounded-full flex items-center justify-center">
-                          <User className="w-3 h-3 text-gray-700" />
-                        </div>
-                        <span className="text-sm text-gray-700">
-                          {operation.assignee}
-                        </span>
-                      </div>
-                      <span
-                        className={`text-sm font-medium ${getStatusColor(
-                          operation.status
-                        )}`}
-                      >
-                        {operation.status}
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-blue-600 hover:bg-blue-50"
-                        onClick={() => handleViewOperationReports(operation.id, operation.title)}
-                      >
-                        Reports
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-purple-600 hover:bg-purple-50"
-                        onClick={() => handleOpenRoster(operation.id, operation.title)}
-                      >
-                        <ClipboardList className="w-3.5 h-3.5 mr-1" /> Roster
-                      </Button>
-                      {!isArchived && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-indigo-600 hover:bg-indigo-50"
-                          onClick={() => handleOpenGideonModal(operation.id, operation.title)}
-                        >
-                          <Star className="w-3.5 h-3.5 mr-1" /> Assign Gideon
-                        </Button>
-                      )}
-                      {operation.status === 'active' && (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="text-amber-600 hover:bg-amber-50"
-                            disabled={lifecycleActionId === operation.id}
-                            onClick={() => handleEndOperationNow(operation.id)}
-                          >
-                            {lifecycleActionId === operation.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'End Now'}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="text-red-600 hover:bg-red-50"
-                            disabled={lifecycleActionId === operation.id}
-                            onClick={() => handleCancelOperation(operation.id)}
-                          >
-                            Cancel
-                          </Button>
-                        </>
-                      )}
-                      {operation.status === 'cancelled' && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-emerald-600 hover:bg-emerald-50"
-                          disabled={lifecycleActionId === operation.id}
-                          onClick={() => handleReactivateOperation(operation.id)}
-                        >
-                          {lifecycleActionId === operation.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Reactivate'}
-                        </Button>
-                      )}
-                      {!isArchived && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-gray-600 hover:bg-gray-100"
-                          onClick={() => handleOpenEditOperation(operation)}
-                        >
-                          Edit
-                        </Button>
-                      )}
-                      {!isArchived && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-gray-600 hover:bg-gray-100"
-                          disabled={archivingOperationId === operation.id}
-                          onClick={() => handleArchiveOperation(operation.id)}
-                        >
-                          {archivingOperationId === operation.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Archive'}
-                        </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-red-700 hover:bg-red-50"
-                        disabled={deletingOperationId === operation.id}
-                        onClick={() => handleDeleteOperation(operation.id)}
-                      >
-                        {deletingOperationId === operation.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
-                      </Button>
-                    </div>
+      {section('Core Command', (
+        <div className="grid grid-cols-2 gap-4">
+          {tile(Plus, '#EF4444', 'New Operation', 'Create & Setup', () => setIsOpModalOpen(true))}
+          {tile(Gem, '#F59E0B', 'Assign Gideon', 'Appoint Leader', () => go('assign-gideon'))}
+          {tile(Navigation, '#3B82F6', 'Tracking', 'Live Positions', () => go('gps-tracking'))}
+          {tile(Shield, '#10B981', 'Security', 'Force Rules', () => go('security'))}
+        </div>
+      ))}
+
+      {section('Active Operations', (
+        <div className="space-y-3">
+          <input
+            type="text"
+            placeholder="Search operations by name..."
+            value={operationSearchTerm}
+            onChange={(e) => { setOperationSearchTerm(e.target.value); setOpsPage(1); }}
+            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          {displayedOps.length === 0 ? (
+            <p className="text-sm text-gray-500 p-3">
+              {q ? `No operations match "${operationSearchTerm.trim()}"` : 'No operations found'}
+            </p>
+          ) : displayedOps.map((op) => {
+            const st = (op.status || '').toLowerCase();
+            const isArchived = st === 'archived';
+            const busy = lifecycleActionId === op.id;
+            return (
+              <div key={op.id} className="bg-white border border-gray-200 rounded-2xl shadow-sm p-4 flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-gray-500">OP-{op.id}</div>
+                  <div className="text-base font-bold text-gray-900">{op.title}</div>
+                  <div className="text-sm text-gray-500">{op.personnel} Personnel Assigned</div>
+                  <div className="flex flex-wrap gap-2 mt-3">
+                    <button className={actBtn} onClick={() => setViewOp(op)}>View</button>
+                    <button className={actBtn} onClick={() => handleViewOperationReports(op.id, op.title)}>Reports</button>
+                    <button className={actBtn} onClick={() => handleOpenEditOperation(op)}>Edit</button>
+                    {!isArchived && (
+                      <button className={actBtn} disabled={archivingOperationId === op.id} onClick={() => handleArchiveOperation(op.id)}>Archive</button>
+                    )}
+                    {st === 'active' && (
+                      <button className={actBtn} disabled={busy} onClick={() => handleCancelOperation(op.id)}>Cancel</button>
+                    )}
+                    {st === 'active' && (
+                      <button className={actBtn} disabled={busy} onClick={() => handleEndOperationNow(op.id)}>End Now</button>
+                    )}
+                    {(isArchived || st === 'cancelled') && (
+                      <button className={actBtn} disabled={busy} onClick={() => handleReactivateOperation(op.id)}>Reactivate</button>
+                    )}
+                    <button className="px-3 py-1.5 rounded-lg text-sm font-semibold text-red-600 bg-red-50 hover:bg-red-100 disabled:opacity-50"
+                      disabled={deletingOperationId === op.id} onClick={() => handleDeleteOperation(op.id)}>Delete</button>
                   </div>
-                );
-              });
-            })()}
-          </div>
-        </div>
-
-        {/* System Status */}
-        <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
-          <h3 className="text-lg font-semibold text-gray-900 mb-6">
-            System Status
-          </h3>
-          <div className="space-y-4">
-            {systemStatus.map((system, index) => (
-              <div
-                key={index}
-                className="flex items-center justify-between"
-              >
-                <div className="flex items-center space-x-3">
-                  <div
-                    className={`w-2 h-2 ${system.color} rounded-full`}
-                  ></div>
-                  <span className="text-sm text-gray-700">
-                    {system.name}
-                  </span>
                 </div>
-                <span className="text-xs text-gray-600">
-                  {system.status}
+                <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full ${st === 'active' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>
+                  {String(op.status || '').toUpperCase()}
                 </span>
               </div>
+            );
+          })}
+          {filteredOps.length > 0 && (
+            <div className="flex items-center justify-between pt-2">
+              <button onClick={() => setOpsPage(Math.max(1, currentPage - 1))} disabled={currentPage <= 1}
+                className="flex items-center gap-1 p-2 text-[13px] font-bold text-indigo-600 disabled:opacity-50 disabled:text-gray-500">
+                <ChevronLeft className="w-4 h-4" /> Prev
+              </button>
+              <span className="text-xs text-gray-500">Page {currentPage} of {opsTotalPages}</span>
+              <button onClick={() => setOpsPage(Math.min(opsTotalPages, currentPage + 1))} disabled={currentPage >= opsTotalPages}
+                className="flex items-center gap-1 p-2 text-[13px] font-bold text-indigo-600 disabled:opacity-50 disabled:text-gray-500">
+                Next <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+
+      {section('Resource Management', (
+        <div className="space-y-3">
+          {row(Star, '#8B5CF6', 'Special Roles', 'Roles for an operation', () => go('special-roles'))}
+          {row(Users, '#3B82F6', 'Roster', 'Pick an operation, view its roster', () => setIsRosterPickerOpen(true))}
+        </div>
+      ))}
+
+      {section('Operations Center', (
+        <div className="space-y-3">
+          {row(List, '#3B82F6', 'Operation Control', 'Unified command list', () => go('operation-control'))}
+          {row(Clock, '#F59E0B', 'Operation History', 'Past operations & summaries', () => go('operation-history'))}
+          {row(FileText, '#06B6D4', 'Reports', 'Search & review operation reports', () => go('operation-reports'))}
+          {row(ScanLine, '#8B5CF6', 'Verification Logs', 'Blacklist scan history', () => go('verify-personnel'))}
+        </div>
+      ))}
+
+      {section('Safety & Systems', (
+        <div className="space-y-3">
+          {row(Megaphone, '#EF4444', 'Emergency Push', 'Instant force-wide alert', () => go('emergency-push'))}
+        </div>
+      ))}
+
+      {section('Data Export', (
+        <div className="space-y-3">
+          {row(Download, '#3B82F6', 'Export Operations', 'CSV of operation data', () => exportToCsv('operations', operations.map((op: any) => ({
+            id: op.id, title: op.title, status: op.status, startTime: op.startTime, assignee: op.assignee,
+          }))))}
+          {row(Download, '#10B981', 'Export Personnel', 'CSV of user roster', exportPersonnel)}
+          {row(Download, '#EF4444', 'Export Incidents', 'CSV of incident reports', exportIncidents)}
+        </div>
+      ))}
+     </div>
+
+      {viewOp && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">Operation Details</h3>
+              <button onClick={() => setViewOp(null)} className="text-sm font-bold text-indigo-600">Close</button>
+            </div>
+            <div className="text-xs font-bold text-gray-500">Title</div>
+            <div className="text-base text-gray-900 mb-3">{viewOp.title}</div>
+            <div className="text-xs font-bold text-gray-500">Date</div>
+            <div className="text-base text-gray-900 mb-3">{viewOp.startTime}</div>
+            <div className="text-xs font-bold text-gray-500">Gideon</div>
+            <div className="text-base text-gray-900 mb-3">{viewOp.assignee}</div>
+            <div className="text-xs font-bold text-gray-500">Status</div>
+            <div className="text-base text-gray-900">{viewOp.status}</div>
+          </div>
+        </div>
+      )}
+
+      {isRosterPickerOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-auto max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">Pick an operation</h3>
+              <button onClick={() => setIsRosterPickerOpen(false)} className="text-sm font-bold text-indigo-600">Close</button>
+            </div>
+            {operations.length === 0 ? <p className="text-sm text-gray-500">No operations found</p> : operations.map((op) => (
+              <button key={op.id} className="w-full text-left p-3 mb-2 border border-gray-200 rounded-xl hover:bg-gray-50"
+                onClick={() => { setIsRosterPickerOpen(false); handleOpenRoster(op.id, op.title); }}>
+                <span className="block text-xs font-bold text-gray-500">OP-{op.id}</span>
+                <span className="block text-base font-bold text-gray-900">{op.title}</span>
+              </button>
             ))}
           </div>
         </div>
-      </div>
-
+      )}
       {/* --- Modals --- */}
       {isOpModalOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">

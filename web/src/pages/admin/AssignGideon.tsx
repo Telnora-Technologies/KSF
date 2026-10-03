@@ -15,7 +15,8 @@ const AssignGideon: React.FC = () => {
   const [operations, setOperations] = useState<ApiOperation[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedUserId, setSelectedUserId] = useState('');
-  const [selectedOperationId, setSelectedOperationId] = useState('');
+  // ?operationId=<id> (from Operation Control / History) preselects the operation.
+  const [selectedOperationId, setSelectedOperationId] = useState(new URLSearchParams(window.location.search).get('operationId') || '');
   const [isAssigning, setIsAssigning] = useState(false);
 
   useEffect(() => {

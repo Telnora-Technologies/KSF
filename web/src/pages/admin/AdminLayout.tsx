@@ -24,6 +24,8 @@ import IdManagement from './IdManagement';
 import OnboardingWizard from './OnboardingWizard';
 import VipPassManagement from '../access-control/VipPassManagement';
 import AssignGideon from './AssignGideon';
+import OperationControl from './OperationControl';
+import OperationHistory from './OperationHistory';
 import VipReportPage from '../monitoring-evaluation/VipReport';
 import VehicleAccessManagement from '../access-control/VehicleAccessManagement';
 import LostAndFound from '../access-control/LostAndFound';
@@ -78,6 +80,10 @@ const AdminLayout: React.FC = () => {
         return <RoleAssignment />;
       case 'operations':
         return <LiveOperations />;
+      case 'operation-control':
+        return <OperationControl />;
+      case 'operation-history':
+        return <OperationHistory />;
       case 'special-roles':
         return <SpecialRoles />;
       case 'operation-reports':
