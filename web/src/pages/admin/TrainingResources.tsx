@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   GraduationCap,
   Upload,
@@ -11,6 +11,7 @@ import {
   Loader2,
   Headphones,
   Save,
+  Eye,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { adminApi, ApiTrainingMaterial } from '../../services/api';
@@ -30,6 +31,9 @@ const MediaPlayerModal = ({ material, onClose }: { material: ApiTrainingMaterial
           <h3 className="text-lg font-semibold text-gray-900">{material.title}</h3>
           <Button variant="ghost" size="sm" onClick={onClose}><X className="w-4 h-4" /></Button>
         </div>
+        {material.type === 'text' && (
+          <p className="text-sm text-gray-700 whitespace-pre-wrap">{material.message}</p>
+        )}
         {material.type === 'video' && (
           <video controls autoPlay src={material.message} className="w-full rounded bg-black">
             Your browser does not support the video tag.
@@ -56,6 +60,8 @@ const TrainingResources: React.FC = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [newResourceTitle, setNewResourceTitle] = useState('');
   const [newResourceType, setNewResourceType] = useState<'text' | 'document' | 'audio' | 'video'>('text');
   const [newResourceFile, setNewResourceFile] = useState<File | null>(null);
@@ -100,25 +106,24 @@ const TrainingResources: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setUploadError(null);
+    setUploadSuccess(null);
 
+    // Same wording and rules as the phone: no content check for text material,
+    // a successful upload says "Material uploaded" and stays on this tab.
     if (!newResourceTitle.trim()) {
-      setUploadError('Title is required.');
+      setUploadError('Title required');
       return;
     }
 
     if (newResourceType === 'text') {
-      if (!newResourceMessage.trim()) {
-        setUploadError('Content is required for text material.');
-        return;
-      }
       setIsSubmitting(true);
       try {
         await adminApi.createTrainingMaterial({ title: newResourceTitle, type: newResourceType, message: newResourceMessage });
         resetUploadForm();
+        setUploadSuccess('Material uploaded');
         fetchTrainingData();
-        setActiveTab('view');
-      } catch (err: any) {
-        setUploadError(err.message || 'Upload failed.');
+      } catch {
+        setUploadError('Upload failed');
       } finally {
         setIsSubmitting(false);
       }
@@ -126,7 +131,7 @@ const TrainingResources: React.FC = () => {
     }
 
     if (!newResourceFile) {
-      setUploadError('File is required for this material type.');
+      setUploadError('File required');
       return;
     }
 
@@ -138,22 +143,26 @@ const TrainingResources: React.FC = () => {
       try {
         await adminApi.createTrainingMaterial({ title: newResourceTitle, type: newResourceType, message });
         resetUploadForm();
+        setUploadSuccess('Material uploaded');
         fetchTrainingData();
-        setActiveTab('view');
-      } catch (err: any) {
-        setUploadError(err.message || 'Upload failed.');
+      } catch {
+        setUploadError('Upload failed');
       } finally {
         setIsSubmitting(false);
       }
     };
     reader.onerror = () => {
-      setUploadError('Failed to read file.');
+      setUploadError('Upload failed');
       setIsSubmitting(false);
     };
   };
 
   const handleDownload = (material: ApiTrainingMaterial) => {
-    if (!material.message || material.type === 'text') return;
+    if (material.type === 'text') return;
+    if (!material.message) {
+      setNotice('Still Uploading - This file is still being processed. Please try again shortly.');
+      return;
+    }
     const link = document.createElement('a');
     link.href = material.message;
     let extension = 'txt';
@@ -188,7 +197,10 @@ const TrainingResources: React.FC = () => {
         <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
           <GraduationCap className="w-5 h-5 text-gray-900" />
         </div>
-        <h1 className="text-2xl font-bold text-gray-900">Training Center</h1>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Training Center</h1>
+          <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase">Force Intelligence</p>
+        </div>
       </div>
 
       <div className="flex gap-2 mb-6">
@@ -209,6 +221,7 @@ const TrainingResources: React.FC = () => {
       {activeTab === 'upload' ? (
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
           {uploadError && <div className="p-3 mb-4 text-red-700 bg-red-100 border border-red-300 rounded-md text-sm">{uploadError}</div>}
+          {uploadSuccess && <div className="p-3 mb-4 text-green-800 bg-green-100 border border-green-300 rounded-md text-sm">{uploadSuccess}</div>}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-1">Content Title</label>
@@ -218,7 +231,6 @@ const TrainingResources: React.FC = () => {
                 value={newResourceTitle}
                 onChange={e => setNewResourceTitle(e.target.value)}
                 placeholder="e.g. Standard Operating Procedures"
-                required
                 className="w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -235,14 +247,13 @@ const TrainingResources: React.FC = () => {
             </div>
             {newResourceType === 'text' ? (
               <div>
-                <label htmlFor="message" className="block text-sm font-medium text-gray-700 mb-1">Content</label>
                 <textarea
                   id="message"
+                  aria-label="Content"
                   value={newResourceMessage}
                   onChange={e => setNewResourceMessage(e.target.value)}
                   rows={6}
                   placeholder="Enter content..."
-                  required
                   className="w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -261,12 +272,18 @@ const TrainingResources: React.FC = () => {
             )}
             <Button type="submit" className="w-full bg-gray-900 hover:bg-gray-800 text-white" disabled={isSubmitting}>
               {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-              Publish Material
+              PUBLISH MATERIAL
             </Button>
           </form>
         </div>
       ) : (
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+          {notice && (
+            <div className="flex items-start justify-between gap-3 p-3 text-amber-900 bg-amber-50 border-b border-amber-200 text-sm">
+              <span>{notice}</span>
+              <button onClick={() => setNotice(null)} aria-label="Dismiss" className="text-amber-700"><X className="w-4 h-4" /></button>
+            </div>
+          )}
           {loading ? (
             <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-gray-500" /></div>
           ) : trainingMaterials.length === 0 ? (
@@ -289,10 +306,26 @@ const TrainingResources: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-1 flex-shrink-0">
                     {(material.type === 'video' || material.type === 'audio') ? (
-                      <Button size="sm" variant="ghost" title="Play" className="text-blue-600 hover:bg-blue-50" onClick={() => setMediaToPlay(material)}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        title="Play"
+                        className="text-blue-600 hover:bg-blue-50"
+                        onClick={() => {
+                          if (!material.message) {
+                            setNotice('Still Uploading - This file is still being processed. Please try again shortly.');
+                            return;
+                          }
+                          setMediaToPlay(material);
+                        }}
+                      >
                         <Play className="w-4 h-4" />
                       </Button>
-                    ) : material.type === 'text' ? null : (
+                    ) : material.type === 'text' ? (
+                      <Button size="sm" variant="ghost" title={`View ${material.title}`} className="text-blue-600 hover:bg-blue-50" onClick={() => setMediaToPlay(material)}>
+                        <Eye className="w-4 h-4" />
+                      </Button>
+                    ) : (
                       <Button size="sm" variant="ghost" title="Download" className="text-blue-600 hover:bg-blue-50" onClick={() => handleDownload(material)}>
                         <Download className="w-4 h-4" />
                       </Button>
