@@ -2,11 +2,8 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Plus,
-  Search,
   Clock,
   CheckCircle,
-  AlertCircle,
-  Eye,
   Loader2,
   Save,
   X,
@@ -18,9 +15,7 @@ import {
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import {
-  operationsApi,
   incidentApi,
-  ApiOperation,
   ApiIncident,
 } from '../../services/api';
 
@@ -38,15 +33,6 @@ const getSeverityClasses = (severity: string): string => {
     case 'moderate': return 'text-orange-700 bg-orange-100 border-orange-200';
     case 'minor': return 'text-green-700 bg-green-100 border-green-200';
     default: return 'text-gray-700 bg-gray-100 border-gray-200';
-  }
-};
-
-const getStatusIcon = (status: string) => {
-  switch (status.toLowerCase()) {
-    case 'open': return <AlertCircle className="w-4 h-4 text-red-600" />;
-    case 'in progress': return <Clock className="w-4 h-4 text-yellow-600" />;
-    case 'closed': return <CheckCircle className="w-4 h-4 text-green-600" />;
-    default: return <AlertCircle className="w-4 h-4 text-gray-500" />;
   }
 };
 
@@ -231,14 +217,10 @@ const GideonIncidentDetail: React.FC<{ incident: ApiIncident; onClose: () => voi
 };
 
 const GideonIncidents: React.FC = () => {
-  const [tab, setTab] = useState<'operation' | 'escalations'>('operation');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [operation, setOperation] = useState<ApiOperation | null>(null);
   const [incidents, setIncidents] = useState<ApiIncident[]>([]);
-  const [escalations, setEscalations] = useState<ApiIncident[]>([]);
-  const [loadingEscalations, setLoadingEscalations] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [priority, setPriority] = useState<'All' | 'Critical' | 'Medium' | 'Low'>('All');
   const [selected, setSelected] = useState<ApiIncident | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -246,20 +228,10 @@ const GideonIncidents: React.FC = () => {
   const [newIncident, setNewIncident] = useState({ description: '', severity: 'moderate', type: '', address: '', region: '', media_urls: '' });
 
   const load = async () => {
-    setLoading(true);
     setError(null);
     try {
-      const opsRes = await operationsApi.getGideonOperations();
-      const ops = opsRes.success ? opsRes.data : [];
-      const activeOp = ops.find((o) => o.status === 'active') || ops[0] || null;
-      setOperation(activeOp);
-
-      if (activeOp) {
-        const incRes = await operationsApi.getOperationIncidents(activeOp.id);
-        if (incRes.success) setIncidents(incRes.data);
-      } else {
-        setIncidents([]);
-      }
+      const res = await incidentApi.getIncidents();
+      setIncidents(res.success && Array.isArray(res.data) ? res.data : []);
     } catch (err: any) {
       setError(err.message || 'Failed to load incidents.');
     } finally {
@@ -268,21 +240,6 @@ const GideonIncidents: React.FC = () => {
   };
 
   useEffect(() => { load(); }, []);
-
-  useEffect(() => {
-    if (tab !== 'escalations' || !operation) return;
-    setLoadingEscalations(true);
-    incidentApi.getIncidentEscalations()
-      .then((res) => {
-        if (res.success) {
-          // getIncidentEscalations is org-wide; narrow it down to this
-          // Gideon's own operation using the ids we already loaded.
-          const opIncidentIds = new Set(incidents.map((i) => i.id));
-          setEscalations(res.data.filter((i) => opIncidentIds.has(i.id)));
-        }
-      })
-      .finally(() => setLoadingEscalations(false));
-  }, [tab, operation, incidents]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -308,103 +265,86 @@ const GideonIncidents: React.FC = () => {
     }
   };
 
-  const filtered = incidents.filter((i) =>
-    !searchTerm.trim() ||
-    i.type.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    i.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    i.incident_code?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // Mirrors frontend/src/features/gideon/screens/IncidentScreen.tsx (phone):
+  // "Incident Oversight / Force Crisis Review".
+  const filtered = incidents.filter((i) => priority === 'All' || i.severity.toLowerCase() === priority.toLowerCase());
+  const open = filtered.filter((i) => i.status === 'Open');
+  const closed = filtered.filter((i) => i.status === 'Closed');
 
   if (loading) {
     return <div className="p-6 flex items-center justify-center h-full"><Loader2 className="w-8 h-8 animate-spin text-gray-500" /></div>;
   }
 
+  const statBox = (value: number, label: string, color: string) => (
+    <div className="rounded-xl text-white p-5 text-center shadow-sm" style={{ backgroundColor: color }}>
+      <div className="text-4xl font-extrabold">{value}</div>
+      <div className="text-sm font-bold mt-1">{label}</div>
+    </div>
+  );
+
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center"><AlertTriangle className="w-5 h-5 text-gray-900" /></div>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Incidents</h1>
-            <p className="text-sm text-gray-600">{operation ? operation.name : 'No operation currently assigned'}</p>
-          </div>
+    <div className="p-6 space-y-6 max-w-3xl">
+      <div className="flex items-center gap-4">
+        <span className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center"><AlertTriangle className="w-6 h-6 text-indigo-600" /></span>
+        <div className="flex-1">
+          <h1 className="text-2xl font-bold text-gray-900">Incident Oversight</h1>
+          <p className="text-xs font-semibold tracking-widest text-gray-500 uppercase">Force Crisis Review</p>
         </div>
-        <Button className="bg-gray-900 hover:bg-gray-800 text-white" disabled={!operation} onClick={() => setIsModalOpen(true)}>
+        <Button className="bg-gray-900 hover:bg-gray-800 text-white" onClick={() => setIsModalOpen(true)}>
           <Plus className="w-4 h-4 mr-2" /> Report Incident
         </Button>
       </div>
 
       {error && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-4">{error}</div>}
 
-      {!operation ? (
-        <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 text-sm rounded-lg p-4">
-          You are not currently commanding an active operation.
-        </div>
-      ) : (
-        <>
-          <div className="flex items-center justify-between">
-            <div className="flex space-x-2 bg-gray-100 p-1 rounded-lg">
-              <button onClick={() => setTab('operation')} className={`px-4 py-2 rounded-md text-sm font-medium ${tab === 'operation' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'}`}>
-                Operation Incidents ({incidents.length})
-              </button>
-              <button onClick={() => setTab('escalations')} className={`px-4 py-2 rounded-md text-sm font-medium ${tab === 'escalations' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'}`}>
-                Escalation Queue
-              </button>
-            </div>
-            {tab === 'operation' && (
-              <div className="relative w-64">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                <input type="text" placeholder="Search incidents..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      <div className="flex gap-2.5 overflow-x-auto pb-1">
+        {(['All', 'Critical', 'Medium', 'Low'] as const).map((p) => (
+          <button key={p} onClick={() => setPriority(p)} aria-label={`Filter by ${p}`}
+            className={`flex-shrink-0 px-4 py-2 rounded-full border text-[11px] font-extrabold ${priority === p ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-500 border-gray-200'}`}>
+            {p.toUpperCase()}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-3 gap-3">
+        {statBox(open.length, 'Active', '#9B2C2C')}
+        {statBox(closed.length, 'Resolved', '#0C7A52')}
+        {statBox(filtered.length, 'Total', '#2563EB')}
+      </div>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-extrabold text-gray-900">Real-time Feed</h2>
+        {open.map((inc) => (
+          <div key={inc.id} onClick={() => setSelected(inc)} role="button" className="bg-white rounded-2xl border border-gray-200 p-4 cursor-pointer hover:border-gray-300">
+            <div className="flex items-start justify-between mb-3">
+              <div className="flex-1 mr-3 min-w-0">
+                <div className="text-base font-extrabold text-gray-900">{inc.type}</div>
+                <div className="text-xs text-gray-500 mt-0.5">{inc.incident_location?.address || 'Unknown location'}</div>
               </div>
-            )}
+              <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full ${inc.severity === 'critical' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{inc.severity}</span>
+            </div>
+            <p className="text-sm text-gray-500 leading-5 line-clamp-2">{inc.description}</p>
+            <div className="mt-4 pt-3 border-t border-gray-200 text-[11px] font-semibold text-gray-500">
+              By {inc.creator?.firstname || 'System'} • {new Date(inc.created_at).toLocaleTimeString()}
+            </div>
           </div>
+        ))}
+        {open.length === 0 && <p className="text-center text-gray-500 p-5">No active incidents matching filters</p>}
+      </section>
 
-          {tab === 'operation' ? (
-            <div className="bg-white rounded-lg border border-gray-200 shadow-sm divide-y divide-gray-200">
-              {filtered.length === 0 ? (
-                <p className="p-8 text-center text-gray-500">No incidents reported for this operation.</p>
-              ) : (
-                filtered.map((inc) => (
-                  <div key={inc.id} className="p-4 flex items-center justify-between hover:bg-gray-50 cursor-pointer" onClick={() => setSelected(inc)}>
-                    <div className="flex items-center space-x-3">
-                      {getStatusIcon(inc.status)}
-                      <div>
-                        <div className="text-sm font-semibold text-gray-900">{inc.type} <span className="text-xs font-mono text-gray-400 ml-1">{inc.incident_code}</span></div>
-                        <div className="text-xs text-gray-500 line-clamp-1">{inc.description}</div>
-                      </div>
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      <span className={`px-2 py-1 rounded text-xs font-medium border uppercase ${getSeverityClasses(inc.severity)}`}>{inc.severity}</span>
-                      <span className="text-xs text-gray-500">{formatDate(inc.created_at)}</span>
-                      <Eye className="w-4 h-4 text-gray-400" />
-                    </div>
-                  </div>
-                ))
-              )}
+      <section className="space-y-2">
+        <h2 className="text-xl font-extrabold text-gray-900">Recently Resolved</h2>
+        {closed.slice(0, 3).map((inc) => (
+          <div key={inc.id} onClick={() => setSelected(inc)} role="button" className="flex items-center gap-3 bg-white rounded-xl border border-gray-200 p-3 cursor-pointer hover:border-gray-300">
+            <CheckCircle className="w-5 h-5 text-green-500" />
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-bold text-gray-900">{inc.type}</div>
+              <div className="text-[11px] text-gray-500 mt-0.5">Resolved by {inc.name_of_responder || 'Field Unit'}</div>
             </div>
-          ) : loadingEscalations ? (
-            <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-gray-500" /></div>
-          ) : (
-            <div className="bg-white rounded-lg border border-gray-200 shadow-sm divide-y divide-gray-200">
-              {escalations.length === 0 ? (
-                <p className="p-8 text-center text-gray-500 italic">No escalated incidents for this operation.</p>
-              ) : (
-                escalations.map((inc) => (
-                  <div key={inc.id} className="p-4 flex items-center justify-between hover:bg-gray-50 cursor-pointer" onClick={() => setSelected(inc)}>
-                    <div>
-                      <div className="font-medium text-gray-900">{inc.type} <span className="text-xs font-mono text-gray-500 ml-2">{inc.incident_code}</span></div>
-                      <div className="text-sm text-gray-600">{inc.incident_location?.address}</div>
-                    </div>
-                    <div className="text-xs text-gray-500">{formatDate(inc.created_at)}</div>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-        </>
-      )}
-
+            <span className="text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-blue-100 text-blue-800">CLOSED</span>
+          </div>
+        ))}
+      </section>
       {isModalOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg p-6 w-full max-w-lg mx-auto max-h-[90vh] overflow-y-auto">
