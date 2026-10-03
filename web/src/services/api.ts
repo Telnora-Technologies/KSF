@@ -1808,6 +1808,11 @@ class ApiClient {
   }
 
   // --- User Profile ---
+  // Same endpoint the phone's Settings screen uses to change the profile photo.
+  async updateUserPhoto(photo: string): Promise<{ success: boolean; message?: string }> {
+    return this.request('/user/photo', { method: 'PATCH', body: JSON.stringify({ photo }) });
+  }
+
   async getUserProfile(): Promise<{ success: boolean; data: ApiUser }> {
     return this.request('/user');
   }
@@ -2891,6 +2896,7 @@ export const specialRolesApi = {
 
 export const userApi = {
   getUserProfile: () => apiClient.getUserProfile(),
+  updateUserPhoto: (photo: string) => apiClient.updateUserPhoto(photo),
   addOrUpdateUserLiveLocation: (locationData: Parameters<ApiClient['addOrUpdateUserLiveLocation']>[0]) =>
     apiClient.addOrUpdateUserLiveLocation(locationData),
   getTrainingMaterials: () => apiClient.getUserTrainingMaterials(),

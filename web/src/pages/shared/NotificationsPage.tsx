@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, Check, CheckCheck, Filter } from 'lucide-react';
+import { Bell, BellOff, AlertCircle, MessageCircle, UserPlus, Settings, CheckCheck, Filter } from 'lucide-react';
 import { notificationsApi, ApiNotification } from '../../services/api';
 import { cn } from '../../utils/cn';
 
@@ -9,28 +9,39 @@ import { cn } from '../../utils/cn';
 // pkg/notifications REST endpoints (GET /notifications, PATCH .../read,
 // PATCH /read-all) - this page reuses the same notificationsApi calls for
 // a full, filterable, paginated-by-scroll list.
-const TYPE_LABELS: Record<string, string> = {
-  new_report: 'Report',
-  new_assignment: 'Assignment',
-  shift_reminder: 'Shift',
-  broadcast: 'Broadcast',
-  operational_update: 'Operation',
-  message: 'Message',
+// Same grouping and icons as the phone: Today / Yesterday / weekday, and a
+// coloured circle per kind (update = info blue, alert = red, message = green).
+const iconFor = (type: string) => {
+  switch (type) {
+    case 'shift_reminder': return { Icon: AlertCircle, color: '#EF4444' };
+    case 'message':
+    case 'broadcast': return { Icon: MessageCircle, color: '#10B981' };
+    case 'new_report':
+    case 'new_assignment':
+    case 'operational_update': return { Icon: UserPlus, color: '#3B82F6' };
+    default: return { Icon: Settings, color: '#6B7280' };
+  }
 };
 
+const groupByDay = (items: ApiNotification[]) => {
+  const groups: { title: string; data: ApiNotification[] }[] = [];
+  const today = new Date();
+  const yesterday = new Date(Date.now() - 86400000);
+  const sorted = [...items].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  sorted.forEach((n) => {
+    const d = new Date(n.created_at);
+    let key = 'Unknown date';
+    if (!Number.isNaN(d.getTime())) {
+      key = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+      if (d.toDateString() === today.toDateString()) key = 'Today';
+      if (d.toDateString() === yesterday.toDateString()) key = 'Yesterday';
+    }
+    const g = groups.find((x) => x.title === key);
+    if (g) g.data.push(n); else groups.push({ title: key, data: [n] });
+  });
+  return groups;
+};
 const POLL_MS = 30000;
-
-function timeAgo(dateStr: string): string {
-  const diffMs = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
-  return new Date(dateStr).toLocaleDateString();
-}
 
 const NotificationsPage: React.FC = () => {
   const [notifications, setNotifications] = useState<ApiNotification[]>([]);
@@ -125,53 +136,55 @@ const NotificationsPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-        {loading ? (
-          <div className="px-6 py-14 text-center text-sm text-gray-400">Loading notifications...</div>
-        ) : error ? (
-          <div className="px-6 py-14 text-center text-sm text-red-500">
-            Unable to load notifications.
-            <button onClick={() => fetchNotifications()} className="block mx-auto mt-2 text-primary-600 hover:underline">
-              Retry
-            </button>
-          </div>
-        ) : visible.length === 0 ? (
-          <div className="px-6 py-14 text-center text-sm text-gray-400">
-            {filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}
-          </div>
-        ) : (
-          visible.map((n) => (
-            <div
-              key={n.id}
-              className={cn(
-                'px-5 py-4 border-b border-gray-100 last:border-b-0 flex items-start gap-3 hover:bg-gray-50 transition-colors',
-                !n.is_read && 'bg-blue-50/50'
-              )}
-            >
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] uppercase tracking-wide font-semibold text-gray-400">
-                    {TYPE_LABELS[n.type] || n.type}
-                  </span>
-                  <span className="text-[10px] text-gray-400">{timeAgo(n.created_at)}</span>
-                </div>
-                <div className="text-sm font-semibold text-gray-900 mt-0.5">{n.title}</div>
-                {n.body && <div className="text-sm text-gray-600 mt-1">{n.body}</div>}
-              </div>
-              {!n.is_read && (
+      {loading ? (
+        <div className="py-14 text-center text-sm text-gray-500">Loading notifications...</div>
+      ) : error ? (
+        <div className="py-14 text-center text-sm text-gray-500">
+          Failed to load notifications.
+          <button onClick={() => fetchNotifications()} className="block mx-auto mt-2 text-indigo-600 hover:underline">
+            Retry
+          </button>
+        </div>
+      ) : visible.length === 0 ? (
+        <div className="py-14 text-center">
+          <BellOff className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+          <p className="text-base font-semibold text-gray-500">
+            {filter === 'unread' ? 'No unread notifications.' : 'No new notifications.'}
+          </p>
+        </div>
+      ) : (
+        groupByDay(visible).map((group) => (
+          <div key={group.title} className="mb-6">
+            <h2 className="text-xs font-bold uppercase tracking-[0.8px] text-gray-500 mb-3">{group.title}</h2>
+            {group.data.map((n) => {
+              const icon = iconFor(n.type);
+              const Icon = icon.Icon;
+              return (
                 <button
-                  onClick={() => handleMarkRead(n.id)}
-                  className="shrink-0 p-2 rounded-full hover:bg-gray-200 text-gray-500"
-                  title="Mark as read"
+                  key={n.id}
+                  onClick={() => { if (!n.is_read) handleMarkRead(n.id); }}
+                  aria-label={`Notification: ${n.title}${!n.is_read ? ', unread' : ''}`}
+                  className={cn(
+                    'w-full text-left flex items-center bg-white rounded-xl p-4 mb-2.5 border',
+                    !n.is_read ? 'border-2 border-indigo-600' : 'border-gray-200'
+                  )}
                 >
-                  <Check className="w-4 h-4" />
+                  <span className="w-12 h-12 rounded-full flex items-center justify-center mr-4 flex-shrink-0" style={{ backgroundColor: icon.color }}>
+                    <Icon className="w-6 h-6 text-white" />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[15px] font-bold text-gray-900">{n.title}</span>
+                    {n.body && <span className="block text-sm text-gray-500 mt-1 leading-5">{n.body}</span>}
+                  </span>
+                  <span className="text-xs text-gray-500 self-start ml-2">
+                    {new Date(n.created_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                  </span>
                 </button>
-              )}
-            </div>
-          ))
-        )}
-      </div>
-    </div>
+              );
+            })}
+          </div>
+        ))
+      )}    </div>
   );
 };
 
