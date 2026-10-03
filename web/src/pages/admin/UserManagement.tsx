@@ -75,15 +75,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
   const [pagedTotal, setPagedTotal] = useState(0);
   const [userPage, setUserPage] = useState(1);
   const [debouncedUserSearch, setDebouncedUserSearch] = useState('');
-  const [roles, setRoles] = useState<ApiRole[]>([]); // Store available roles
-  // Admin and Monitoring/M&E are the only two roles that are genuinely
-  // permanent and organization-wide, not tied to a specific operation, so
-  // they're the only ones grantable from this generic role editor. Every
-  // other operational role (access_control, surveillance, crowd_control,
-  // quick_response, traffic_unit, transport, gideon, unit_head) is now
-  // granted only through an operation's roster / its own dedicated
-  // assignment screen, not by checking a box here.
-  const assignableRoles = roles.filter(r => r.name === 'admin' || r.name === 'monitoring_evaluation');
+  const [roles, setRoles] = useState<ApiRole[]>([]); // Store available roles (used for the "User Roles" stat card)
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,7 +89,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
   const [email, setEmail] = useState('');
   const [rank, setRank] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive' | 'suspended'>('active');
-  const [selectedRoles, setSelectedRoles] = useState<number[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // State for Edit User
@@ -246,11 +237,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
                     setRank(response.data.rank || '');
                     setStatus((response.data.status as 'active' | 'inactive' | 'suspended') || 'active');
                     setPassword(''); // Don't pre-fill password
-                    // Pre-fill roles
-                    const userRoleIds = Array.isArray(response.data.roles)
-                        ? response.data.roles.map(r => r.role.id)
-                        : response.data.roles ? [response.data.roles.role.id] : [];
-                    setSelectedRoles(userRoleIds);
                 } else {
                     throw new Error("Could not fetch user details.");
                 }
@@ -390,19 +376,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
             throw new Error((response as any).message || "Failed to update user.");
         }
 
-        // Roles are a separate endpoint — only call it if the selection actually changed.
-        const currentRoleIds = Array.isArray(editingUser.roles)
-            ? editingUser.roles.map(r => r.role.id)
-            : editingUser.roles ? [editingUser.roles.role.id] : [];
-        const rolesChanged = currentRoleIds.length !== selectedRoles.length ||
-            !currentRoleIds.every(id => selectedRoles.includes(id));
-        if (rolesChanged) {
-            const roleResponse = await adminApi.updateUserRoles(editingUser.id, selectedRoles);
-            if (!roleResponse.success) {
-                throw new Error(roleResponse.message || "User details saved, but role update failed.");
-            }
-        }
-
         alert("User updated successfully!");
         setActivePage('All Users');
         setEditingUser(null);
@@ -456,13 +429,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
         console.error("Error deleting user:", err);
         setError(`Failed to delete user: ${err.message || 'Unknown error'}`);
     }
-  };
-
-  // Handle Unblock User
-  const handleRoleCheckboxChange = (roleId: number) => {
-    setSelectedRoles(prev =>
-        prev.includes(roleId) ? prev.filter(id => id !== roleId) : [...prev, roleId]
-    );
   };
 
   // Prepare users based on activePage and searchTerm
@@ -735,7 +701,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
                              No role is assigned here — this account starts bare. Personnel
                              roles (access control, surveillance, etc.) are granted by putting
                              this person on an operation's roster; Admin or M&amp;E standing can
-                             be granted afterward from Edit User.
+                             be granted afterward from the Roles page.
                          </p>
 
                          <div className="flex justify-end pt-4">
@@ -798,28 +764,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
                                     <option value="suspended">Suspended</option>
                                 </select>
                             </div>
-                         </div>
-
-                         <div>
-                             <label className="block text-sm font-medium text-gray-700 mb-1">System Role</label>
-                             <p className="text-xs text-gray-500 mb-2">
-                                 Only Admin and Monitoring/M&amp;E are granted here — every other
-                                 role comes from an operation's roster instead.
-                             </p>
-                             <div className="space-y-2 p-3 border border-gray-200 rounded-md">
-                                 {assignableRoles.length > 0 ? assignableRoles.map(role => (
-                                     <label key={role.id} className="flex items-center">
-                                         <input
-                                             type="checkbox"
-                                             value={role.id}
-                                             checked={selectedRoles.includes(role.id)}
-                                             onChange={() => handleRoleCheckboxChange(role.id)}
-                                             className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                                         />
-                                         <span className="ml-2 text-sm text-gray-700">{role.name}</span>
-                                     </label>
-                                 )) : <p className="text-sm text-gray-500">No roles available.</p>}
-                             </div>
                          </div>
 
                          <div className="flex justify-end pt-4">
