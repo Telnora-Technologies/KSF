@@ -17,15 +17,15 @@ import {
 // and not offered here; they only ever show up on existing roster rows
 // elsewhere so Admin can remove them.)
 const SPECIAL_ROLES = [
-  { id: 'surveillance', label: 'Surveillance', icon: Eye, color: '#06B6D4', description: 'Camera monitoring and surveillance logging' },
-  { id: 'access_control', label: 'Access Control', icon: Shield, color: '#8B5CF6', description: 'Gates, badges, VIP passes and visitor entry' },
-  { id: 'traffic_unit', label: 'Traffic Unit', icon: Car, color: '#F59E0B', description: 'Vehicle entry, parking and traffic control' },
-  { id: 'crowd_control', label: 'Crowd Control', icon: UsersIcon, color: '#F97316', description: 'Crowd management and barrier control' },
-  { id: 'quick_response', label: 'Quick Response (QRF)', icon: Zap, color: '#EF4444', description: 'Rapid response to critical incidents' },
-  { id: 'transport_lead', label: 'Transport Lead', icon: Bus, color: '#3B82F6', description: 'Runs the transport programme' },
-  { id: 'transport_dispatcher', label: 'Transport Dispatcher', icon: Radio, color: '#0EA5E9', description: 'Dispatches vehicles and routes' },
-  { id: 'transport_coordinator', label: 'Transport Coordinator', icon: Map, color: '#22C55E', description: 'Coordinates routes and schedules' },
-  { id: 'transport_conductor', label: 'Transport Conductor', icon: UserIcon, color: '#84CC16', description: 'On the vehicle, reports its status' },
+  { id: 'surveillance', label: 'Surveillance', fullName: 'Surveillance', icon: Eye, color: '#06B6D4', description: 'Camera monitoring and surveillance logging' },
+  { id: 'access_control', label: 'Access Control', fullName: 'Access Control', icon: Shield, color: '#8B5CF6', description: 'Gates, badges, VIP passes and visitor entry' },
+  { id: 'traffic_unit', label: 'Traffic Unit', fullName: 'Traffic Unit', icon: Car, color: '#F59E0B', description: 'Vehicle entry, parking and traffic control' },
+  { id: 'crowd_control', label: 'Crowd Control', fullName: 'Crowd Control', icon: UsersIcon, color: '#F97316', description: 'Crowd management and barrier control' },
+  { id: 'quick_response', label: 'Quick Response', fullName: 'Quick Response (QRF)', icon: Zap, color: '#EF4444', description: 'Rapid response to critical incidents' },
+  { id: 'transport_lead', label: 'Transport Lead', fullName: 'Transport Lead', icon: Bus, color: '#3B82F6', description: 'Runs the transport programme' },
+  { id: 'transport_dispatcher', label: 'Transport Dispatcher', fullName: 'Transport Dispatcher', icon: Radio, color: '#0EA5E9', description: 'Dispatches vehicles and routes' },
+  { id: 'transport_coordinator', label: 'Transport Coordinator', fullName: 'Transport Coordinator', icon: Map, color: '#22C55E', description: 'Coordinates routes and schedules' },
+  { id: 'transport_conductor', label: 'Transport Conductor', fullName: 'Transport Conductor', icon: UserIcon, color: '#84CC16', description: 'On the vehicle, reports its status' },
 ] as const;
 
 type SpecialRoleId = typeof SPECIAL_ROLES[number]['id'];
@@ -34,6 +34,7 @@ const roleMeta = (roleId: string) =>
   SPECIAL_ROLES.find((r) => r.id === roleId) || {
     id: roleId,
     label: roleId.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
+    fullName: roleId.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
     icon: Layers,
     color: '#6B7280',
     description: '',
@@ -88,9 +89,11 @@ const SpecialRoles: React.FC = () => {
   }, []);
 
   const filteredUsers = useMemo(() => {
-    if (!search.trim()) return users;
+    // The phone lists active accounts only.
+    const active = users.filter((u) => (u.status || 'active') === 'active');
+    if (!search.trim()) return active;
     const q = search.toLowerCase();
-    return users.filter((u) => userLabel(u).toLowerCase().includes(q) || u.user_name.toLowerCase().includes(q));
+    return active.filter((u) => userLabel(u).toLowerCase().includes(q) || u.user_name.toLowerCase().includes(q));
   }, [users, search]);
 
   // An operation that has already ended is left off this picker entirely -
@@ -135,7 +138,7 @@ const SpecialRoles: React.FC = () => {
 
   const handleRemove = async (a: ApiSpecialRoleAssignment) => {
     const role = roleMeta(a.role);
-    if (!window.confirm(`Remove this ${role.label} assignment?`)) return;
+    if (!window.confirm(`Remove this ${role.fullName} assignment?`)) return;
     setRemovingId(a.id);
     try {
       await specialRolesApi.deleteAssignment(a.id);
@@ -152,7 +155,7 @@ const SpecialRoles: React.FC = () => {
       <div className="flex items-start justify-between gap-3 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Special Roles</h1>
-          <p className="text-sm text-gray-500 mt-1">Put people in a role for an operation, across every operation at once.</p>
+          <p className="text-sm text-gray-500 mt-1">Put people in a role for an operation</p>
         </div>
         <Button
           onClick={() => { resetModal(); setShowAssignModal(true); }}
@@ -212,7 +215,7 @@ const SpecialRoles: React.FC = () => {
                       <Icon className="w-4 h-4" style={{ color: role.color }} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-gray-500">{role.label}</p>
+                      <p className="text-xs font-semibold text-gray-500">{role.fullName}</p>
                       <p className="text-sm font-bold text-gray-900 truncate">{a.user ? userLabel(a.user) : `User #${a.user_id}`}</p>
                       <p className="text-xs text-gray-500 truncate">↳ {operations.find((o) => o.id === a.operation_id)?.name || `Operation #${a.operation_id}`}</p>
                     </div>
@@ -263,7 +266,7 @@ const SpecialRoles: React.FC = () => {
                         <Icon className="w-4 h-4" style={{ color: role.color }} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-gray-900">{role.label}</p>
+                        <p className="text-sm font-bold text-gray-900">{role.fullName}</p>
                         <p className="text-xs text-gray-500">{role.description}</p>
                       </div>
                     </button>
@@ -293,7 +296,7 @@ const SpecialRoles: React.FC = () => {
                       <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center flex-shrink-0">
                         <UserIcon className="w-4 h-4 text-blue-600" />
                       </div>
-                      <span className="text-sm font-semibold text-gray-900 truncate">{userLabel(u)}</span>
+                      <div className="min-w-0"><p className="text-sm font-semibold text-gray-900 truncate">{userLabel(u)}</p><p className="text-xs text-gray-500">{(Array.isArray(u.roles) ? u.roles[0]?.role?.name?.replace(/_/g, ' ') : '') || 'Personnel'}</p></div>
                     </button>
                   ))}
                 </div>
@@ -303,7 +306,7 @@ const SpecialRoles: React.FC = () => {
             {step === 3 && (
               <div className="mt-4">
                 <div className="flex gap-4 p-3 mb-3 bg-blue-50 border border-blue-100 rounded-lg">
-                  <span className="text-sm font-semibold text-gray-800">{roleMeta(selRole || '').label}</span>
+                  <span className="text-sm font-semibold text-gray-800">{roleMeta(selRole || '').fullName}</span>
                   <span className="text-sm font-semibold text-gray-800">{selUser ? userLabel(selUser) : ''}</span>
                 </div>
                 <div className="space-y-1 max-h-72 overflow-y-auto mb-4">
