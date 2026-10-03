@@ -19,7 +19,8 @@ import {
   useGetIncidentsQuery,
   useGetUsersLocationsQuery, 
   useGetUserInfoQuery,
-  useGetUsersQuery
+  useGetUsersQuery,
+  useGetOperationsQuery
 } from '../../../state/features/apiSlice';
 
 // Shared Components
@@ -41,6 +42,22 @@ const GideonCommandScreen = () => {
   const { data: users, isLoading: isLoadingUsers } = useGetUsersLocationsQuery();
   const { data: userInfo } = useGetUserInfoQuery();
   const { data: allUsers, isLoading: isLoadingAllUsers } = useGetUsersQuery();
+  const { data: operations } = useGetOperationsQuery();
+
+  // "See All Members" used to open /team, an empty placeholder for a Gideon.
+  // It now opens the read-only roster of the active operation they command,
+  // or the full tracking list when no such operation can be found.
+  const myOperation = useMemo(
+    () => (operations ?? []).find(op => op.gideon_id === Number(user?.id) && op.status === 'Active'),
+    [operations, user?.id]
+  );
+  const openAllMembers = () => {
+    if (myOperation) {
+      router.push({ pathname: '/(app)/operationRoster' as any, params: { opId: myOperation.id, opTitle: myOperation.title } });
+    } else {
+      router.push('/(app)/tracking');
+    }
+  };
 
   const broadcastCount = broadcasts?.length || 0;
 
@@ -239,7 +256,7 @@ const GideonCommandScreen = () => {
         {teamMembers.length > 5 && (
             <TouchableOpacity
               style={styles.seeAllButton}
-              onPress={() => router.push('/(app)/team')}
+              onPress={openAllMembers}
               accessibilityLabel={`See all ${teamMembers.length} members`}
               accessibilityRole="button"
             >
