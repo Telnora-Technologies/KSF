@@ -87,6 +87,13 @@ const ROSTER_ADD_ROLES = [
 const NO_LEAD_STAR_ROLES = ['transport_lead', 'transport_dispatcher', 'transport_coordinator', 'transport_conductor'];
 
 // Helper to format date
+// "2026-10-03" -> "Oct 3, 2026" as the literal calendar day (no timezone shift).
+const dayText = (s?: string) => {
+  const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return '';
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+};
+
 const formatDate = (dateString: string) => {
   try {
     const date = new Date(dateString);
@@ -211,6 +218,14 @@ const LiveOperations: React.FC = () => {
         id: op.id,
         title: op.name,
         startTime: formatDate(op.event_date),
+        // The phone's Operation Details also shows venue, the end date of a
+        // multi-day operation and the start - end time. Dates are bare
+        // calendar days, so they are read literally (parsing "2026-10-03" as
+        // a UTC instant is what used to show a bogus 01:00 AM).
+        venue: op.venue || op.location || '',
+        dateText: dayText(op.event_date),
+        endDateText: op.end_date ? dayText(op.end_date) : '',
+        timeText: op.start_time && op.end_time ? `${String(op.start_time).slice(0, 5)} - ${String(op.end_time).slice(0, 5)}` : op.start_time ? String(op.start_time).slice(0, 5) : 'Not set',
         // op.gideon is a GideonSummary object ({id, firstname, lastname}),
         // never a string - rendering it directly as a React child throws
         // "Objects are not valid as a React child".
@@ -789,8 +804,12 @@ const LiveOperations: React.FC = () => {
             </div>
             <div className="text-xs font-bold text-gray-500">Title</div>
             <div className="text-base text-gray-900 mb-3">{viewOp.title}</div>
+            <div className="text-xs font-bold text-gray-500">Venue</div>
+            <div className="text-base text-gray-900 mb-3">{viewOp.venue || 'Not set'}</div>
             <div className="text-xs font-bold text-gray-500">Date</div>
-            <div className="text-base text-gray-900 mb-3">{viewOp.startTime}</div>
+            <div className="text-base text-gray-900 mb-3">{viewOp.dateText}{viewOp.endDateText ? ` – ${viewOp.endDateText}` : ''}</div>
+            <div className="text-xs font-bold text-gray-500">Time</div>
+            <div className="text-base text-gray-900 mb-3">{viewOp.timeText}</div>
             <div className="text-xs font-bold text-gray-500">Gideon</div>
             <div className="text-base text-gray-900 mb-3">{viewOp.assignee}</div>
             <div className="text-xs font-bold text-gray-500">Status</div>
