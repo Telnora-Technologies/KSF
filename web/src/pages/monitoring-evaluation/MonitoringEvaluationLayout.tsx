@@ -44,7 +44,7 @@ const MonitoringEvaluationLayout: React.FC = () => {
       case 'analytics':
         return <MEAnalytics />;
       case 'reports':
-        return <OperationReportsReview readOnly />;
+        return <OperationReportsReview readOnly onOpenSummaries={() => setCurrentPage('operation-summaries')} />;
       case 'operations':
       case 'operation-history':
         return <OperationHistory me />;

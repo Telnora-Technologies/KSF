@@ -139,7 +139,11 @@ const OperationReports: React.FC = () => {
         operationsApi.getAllZones(),
       ]);
 
-      const operations = opsRes.success && Array.isArray(opsRes.data) ? opsRes.data : [];
+      // searchOperations answers {data: {operations, total}}; getAllOperations a bare list.
+      const opsData: any = opsRes.data;
+      const operations: ApiOperation[] = opsRes.success
+        ? (Array.isArray(opsData) ? opsData : opsData?.operations || [])
+        : [];
       setZones(zonesRes.success ? zonesRes.data : []);
 
       // Fetch incident counts per operation (bounded by how many operations exist for this org).

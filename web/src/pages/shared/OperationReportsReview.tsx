@@ -83,7 +83,11 @@ const OperationReportsReview: React.FC<{ readOnly?: boolean; onOpenSummaries?: (
       from: fromDate ? new Date(toBackendDate(fromDate)).toISOString() : undefined,
       to: toDate ? new Date(toBackendDate(toDate)).toISOString() : undefined,
     })
-      .then((res) => setFiltered(res.success && Array.isArray(res.data) ? res.data : []))
+      .then((res) => {
+        // The server answers {data: {operations, total}}, not a bare list.
+        const d: any = res.data;
+        setFiltered(res.success ? (Array.isArray(d) ? d : d?.operations || []) : []);
+      })
       .catch(() => setFiltered([]))
       .finally(() => setFetching(false));
   }, [debounced, statusFilter, fromDate, toDate]);
@@ -285,7 +289,7 @@ const OperationReportsReview: React.FC<{ readOnly?: boolean; onOpenSummaries?: (
             <button key={op.id} onClick={() => openOperation(op)} className="w-full flex items-center bg-white rounded-xl border border-gray-200 p-3.5 text-left hover:bg-gray-50">
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-gray-900 truncate">{op.name}</div>
-                <div className="text-xs text-gray-500 truncate">{op.venue} · {op.event_date ? new Date(op.event_date).toLocaleDateString() : ''}</div>
+                <div className="text-xs text-gray-500 truncate">{op.venue} · {op.event_date ? new Date(op.event_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''}</div>
                 <div className="text-xs text-gray-500 truncate">{gideonName(op)}</div>
               </div>
               <span className={`px-2 py-0.5 rounded text-xs font-medium uppercase ${opStatusClass(op.status)}`}>{op.status}</span>
@@ -311,13 +315,15 @@ const OperationReportsReview: React.FC<{ readOnly?: boolean; onOpenSummaries?: (
             </div>
             <div className={sectionTitle}>Operation Details</div>
             <div className={detailLabel}>Venue</div><div className={detailValue}>{selectedOp.venue}</div>
-            <div className={detailLabel}>Event Date</div><div className={detailValue}>{selectedOp.event_date ? new Date(selectedOp.event_date).toLocaleDateString() : ''}</div>
+            <div className={detailLabel}>Event Date</div><div className={detailValue}>{selectedOp.event_date ? new Date(selectedOp.event_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''}</div>
             <div className={detailLabel}>Status</div><div className={detailValue}>{selectedOp.status}</div>
             <div className={detailLabel}>Assigned Gideon</div><div className={detailValue}>{gideonName(selectedOp)}</div>
             <div className={detailLabel}>Created</div><div className={detailValue}>{selectedOp.created_at ? new Date(selectedOp.created_at).toLocaleString() : 'Not available'}</div>
-            <a href={`/admin?page=operations&roster=${selectedOp.id}`} className="inline-flex items-center gap-1.5 mt-3 text-sm font-semibold text-blue-600 hover:underline">
-              <Users className="w-4 h-4" /> View Roster
-            </a>
+            {!readOnly && (
+              <a href={`/admin?page=operations&roster=${selectedOp.id}`} className="inline-flex items-center gap-1.5 mt-3 text-sm font-semibold text-blue-600 hover:underline">
+                <Users className="w-4 h-4" /> View Roster
+              </a>
+            )}
 
             <div className={sectionTitle}>Incident Summary</div>
             {incidents === null ? <Loader2 className="w-5 h-5 animate-spin text-gray-500" /> : incidentsError ? (
