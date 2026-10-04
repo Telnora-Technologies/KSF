@@ -41,6 +41,7 @@ const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) =>
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [groups, setGroups] = useState<ApiLeadershipGroup[]>([]);
+  const [teammateGroups, setTeammateGroups] = useState<ApiLeadershipGroup[]>([]);
 
   const act = async (incidentId: number, fn: () => Promise<unknown>, failure: string) => {
     setActingId(incidentId);
@@ -62,6 +63,14 @@ const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) =>
       try {
         const res = await leadershipApi.getMyLeadershipDashboard();
         setGroups(res.success && Array.isArray(res.data) ? res.data : []);
+        // Teams the person is on but doesn't lead - a failure here must not
+        // hide the lead view above.
+        try {
+          const mates = await leadershipApi.getMyTeammates();
+          setTeammateGroups(mates.success && Array.isArray(mates.data) ? mates.data : []);
+        } catch {
+          setTeammateGroups([]);
+        }
       } catch (err: any) {
         setError(err.message || 'Failed to load your leadership groups.');
       } finally {
@@ -70,6 +79,11 @@ const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) =>
     };
     load();
   }, []);
+
+  // Teams the person is on but does not lead (read-only teammate cards).
+  const memberOnlyGroups = teammateGroups.filter(
+    (tg) => !groups.some((g) => g.operation_id === tg.operation_id && g.role === tg.role),
+  );
 
   return (
     <div className="p-6 space-y-6">
@@ -90,10 +104,28 @@ const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) =>
         </div>
       ) : error ? (
         <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>
+      ) : groups.length === 0 && memberOnlyGroups.length > 0 ? (
+        <div className="space-y-4">
+          {memberOnlyGroups.map((g, idx) => (
+            <div key={`m-${g.operation_id}-${g.role}-${idx}`} className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
+              <h3 className="text-lg font-semibold text-gray-900">{g.operation_name || `Operation #${g.operation_id}`}</h3>
+              <p className="text-sm text-gray-500 mb-4">{roleLabel(g.role)} &middot; {(g.members || []).length} on the team</p>
+              <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Team</h4>
+              <div className="flex flex-wrap gap-2">
+                {(g.members || []).map((m: any) => (
+                  <span key={m.user_id} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-gray-200 text-xs text-gray-700">
+                    {m.is_lead && <Star className="w-3 h-3 text-amber-500" />}
+                    {m.name || `User #${m.user_id}`}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
       ) : groups.length === 0 ? (
         <div className="text-center text-sm text-gray-500 py-16 bg-white rounded-lg border border-gray-200">
           <Star className="w-8 h-8 mx-auto text-gray-300 mb-2" />
-          You aren&apos;t the team lead for any role on any operation right now.
+          You aren&apos;t on a team for any operation right now.
         </div>
       ) : (
         <div className="space-y-4">
@@ -159,6 +191,21 @@ const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) =>
                   ))}
                 </div>
               )}
+            </div>
+          ))}
+          {memberOnlyGroups.map((g, idx) => (
+            <div key={`m-${g.operation_id}-${g.role}-${idx}`} className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
+              <h3 className="text-lg font-semibold text-gray-900">{g.operation_name || `Operation #${g.operation_id}`}</h3>
+              <p className="text-sm text-gray-500 mb-4">{roleLabel(g.role)} &middot; {(g.members || []).length} on the team</p>
+              <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Team</h4>
+              <div className="flex flex-wrap gap-2">
+                {(g.members || []).map((m: any) => (
+                  <span key={m.user_id} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-gray-200 text-xs text-gray-700">
+                    {m.is_lead && <Star className="w-3 h-3 text-amber-500" />}
+                    {m.name || `User #${m.user_id}`}
+                  </span>
+                ))}
+              </div>
             </div>
           ))}
         </div>

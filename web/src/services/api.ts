@@ -2710,6 +2710,11 @@ class ApiClient {
   async getMyLeadershipDashboard(): Promise<{ success: boolean; data: ApiLeadershipGroup[] }> {
       return this.request('/incident/my-leadership');
   }
+  // Every operation+role group the caller is rostered on (lead or plain
+  // member) with its members - no incidents.
+  async getMyTeammates(): Promise<{ success: boolean; data: ApiLeadershipGroup[] }> {
+      return this.request('/incident/my-teammates');
+  }
 
   // --- Lost and Found ---
   async createLostAndFoundItem(itemData: {
@@ -3104,6 +3109,7 @@ export const vipMemberApi = {
 
 export const leadershipApi = {
     getMyLeadershipDashboard: () => apiClient.getMyLeadershipDashboard(),
+    getMyTeammates: () => apiClient.getMyTeammates(),
 };
 
 export const lostAndFoundApi = {
