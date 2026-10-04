@@ -620,6 +620,56 @@ func GetMyLeadershipDashboard(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, groups, "leadership groups retrieved", http.StatusOK)
 }
 
+// GetMyTeammates returns every operation+role group the logged-in user is on
+// the roster of (lead or not) with that group's members, so a plain team
+// member can see who they are working with. Unlike GetMyLeadershipDashboard
+// it carries no incidents — those stay lead-only. Only ever returns the
+// caller's own groups, so any authenticated user may call it.
+func GetMyTeammates(w http.ResponseWriter, r *http.Request) {
+	actor := req.GetLoggedInUser(r)
+
+	rosterGroups, err := specialRolesUsecase.GetMyRosterGroups(actor.ID)
+	if err != nil {
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
+		return
+	}
+
+	groups := make([]LeadershipGroup, 0, len(rosterGroups))
+	for _, g := range rosterGroups {
+		operationName := ""
+		if g.Operation != nil {
+			operationName = g.Operation.Name
+		}
+
+		memberRows, err := specialRolesUsecase.GetGroupMembers(g.OperationID, g.Role)
+		if err != nil {
+			log.Println("internal server error:", err)
+			req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
+			return
+		}
+
+		members := make([]LeadershipGroupMember, 0, len(memberRows))
+		for _, m := range memberRows {
+			name := ""
+			if m.User != nil {
+				name = m.User.Firstname + " " + m.User.Lastname
+			}
+			members = append(members, LeadershipGroupMember{UserID: m.UserID, Name: name, IsLead: m.IsLead})
+		}
+
+		groups = append(groups, LeadershipGroup{
+			OperationID:   g.OperationID,
+			OperationName: operationName,
+			Role:          string(g.Role),
+			Members:       members,
+			Incidents:     []model.Incident{},
+		})
+	}
+
+	req.SendSuccessResponse(w, true, groups, "teammate groups retrieved", http.StatusOK)
+}
+
 func GetRecurringRiskPatterns(w http.ResponseWriter, r *http.Request) {
 	report, err := usecase.GetRecurringRiskPatterns()
 	if err != nil {

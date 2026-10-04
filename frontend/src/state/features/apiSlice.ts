@@ -2104,6 +2104,15 @@ export const apiSlice = createApi({
       providesTags: ['SpecialRole', { type: 'Incident', id: 'LIST' }],
     }),
 
+    // Every operation+role group the caller is rostered on (lead or plain
+    // member) with its members, so a member can see their teammates. No
+    // incidents - those stay on the lead-only dashboard above.
+    getMyTeammates: builder.query<LeadershipGroup[], void>({
+      query: () => 'incident/my-teammates',
+      transformResponse: (response: { data: LeadershipGroup[] }) => response.data || [],
+      providesTags: ['SpecialRole'],
+    }),
+
     // Admin-wide incident export — deliberately NOT the same as getIncidents
     // above, which is scoped to "assigned to me or unassigned" (correct for
     // a personal incident feed, wrong for an org-wide export). Backend route
@@ -3421,6 +3430,7 @@ export const {
   useReportIncidentMutation,
   useGetIncidentsQuery,
   useGetMyLeadershipDashboardQuery,
+  useGetMyTeammatesQuery,
   useGetAllIncidentsForExportQuery,
   useGetRecurringRiskPatternsQuery,
   useGetIncidentsByUserQuery,

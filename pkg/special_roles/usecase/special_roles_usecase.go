@@ -422,6 +422,24 @@ func GetMyLeadershipGroups(userId uint) ([]model.SpecialRoleAssignment, error) {
 	return leaderships, nil
 }
 
+// GetMyRosterGroups returns every roster entry the user holds on an ACTIVE
+// operation, lead or not — the groups whose members they are allowed to see
+// as teammates. GetMyLeadershipGroups above is the lead-only subset.
+func GetMyRosterGroups(userId uint) ([]model.SpecialRoleAssignment, error) {
+	if userId == 0 {
+		return nil, nil
+	}
+	var groups []model.SpecialRoleAssignment
+	if err := database.GetDB().Preload("Operation").
+		Joins("JOIN operations ON operations.id = special_role_assignments.operation_id AND operations.status = ?", operationsModel.OperationStatusActive).
+		Where("special_role_assignments.user_id = ?", userId).
+		Order("special_role_assignments.created_at DESC").
+		Find(&groups).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return groups, nil
+}
+
 // GetGroupMembers returns everyone assigned role on operationId — the full
 // roster group a team lead is responsible for, including themselves.
 func GetGroupMembers(operationId uint, role model.SpecialRole) ([]model.SpecialRoleAssignment, error) {

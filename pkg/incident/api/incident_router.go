@@ -20,6 +20,7 @@ func Router(router *mux.Router) {
 	// incidents. Open to any authenticated user; only ever returns their
 	// own leaderships.
 	baseRoute.HandleFunc("/my-leadership", GetMyLeadershipDashboard).Methods("GET")
+	baseRoute.HandleFunc("/my-teammates", GetMyTeammates).Methods("GET")
 	// active operations the caller can file a report against (rostered on, or
 	// commanded) — the app asks which one when there is more than one
 	baseRoute.HandleFunc("/my-operations", GetMyActiveOperations).Methods("GET")

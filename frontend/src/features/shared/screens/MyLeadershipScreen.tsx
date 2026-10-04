@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import {
   useGetMyLeadershipDashboardQuery,
+  useGetMyTeammatesQuery,
   useEscalateIncidentToQRFMutation,
   useUpdateIncidentStatusMutation,
 } from '../../../state/features/apiSlice';
@@ -149,10 +150,48 @@ const GroupCard: React.FC<{ group: LeadershipGroup; styles: ReturnType<typeof cr
   );
 };
 
+// A plain team member's view: who they are working with on each operation
+// they are rostered on. Read-only - no scheduling, incidents or map links,
+// those stay on the lead view.
+const TeammateCard: React.FC<{ group: LeadershipGroup; styles: ReturnType<typeof createStyles>; theme: AppTheme }> = ({
+  group,
+  styles,
+  theme,
+}) => (
+  <View style={[styles.card, { borderColor: theme.colors.border, backgroundColor: theme.colors.card }]}>
+    <View style={styles.cardHeader}>
+      <Ionicons name="people" size={18} color={theme.colors.primary} />
+      <View style={{ marginLeft: 10, flex: 1 }}>
+        <Text style={[styles.opName, { color: theme.colors.text }]} numberOfLines={1}>
+          {group.operation_name || `Operation #${group.operation_id}`}
+        </Text>
+        <Text style={[styles.roleLine, { color: theme.colors.textSecondary }]}>
+          {roleLabel(group.role)} · {group.members.length} on the team
+        </Text>
+      </View>
+    </View>
+    <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>Team</Text>
+    <View style={styles.membersRow}>
+      {group.members.map((m) => (
+        <View key={m.user_id} style={[styles.memberChip, { borderColor: theme.colors.border }]}>
+          {m.is_lead && <Ionicons name="star" size={11} color={theme.colors.warning} style={{ marginRight: 4 }} />}
+          <Text style={[styles.memberChipText, { color: theme.colors.text }]}>{m.name || `User #${m.user_id}`}</Text>
+        </View>
+      ))}
+    </View>
+  </View>
+);
+
 const MyLeadershipScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const { data: groups = [], isLoading, isError } = useGetMyLeadershipDashboardQuery();
+  const { data: groups = [], isLoading: isLoadingLead, isError } = useGetMyLeadershipDashboardQuery();
+  const { data: teammateGroups = [], isLoading: isLoadingMates } = useGetMyTeammatesQuery();
+  const isLoading = isLoadingLead || isLoadingMates;
+  // Teams the person is on but does not lead.
+  const memberOnlyGroups = teammateGroups.filter(
+    (tg) => !groups.some((g) => g.operation_id === tg.operation_id && g.role === tg.role),
+  );
 
   return (
     <ScreenContainer edges={['top']}>
@@ -164,11 +203,17 @@ const MyLeadershipScreen = () => {
         <Text style={[styles.emptyText, { color: theme.colors.error, textAlign: 'center', marginTop: 40 }]}>
           Could not load your leadership groups. Pull to refresh or try again later.
         </Text>
+      ) : groups.length === 0 && memberOnlyGroups.length > 0 ? (
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          {memberOnlyGroups.map((g) => (
+            <TeammateCard key={`${g.operation_id}-${g.role}`} group={g} styles={styles} theme={theme} />
+          ))}
+        </ScrollView>
       ) : groups.length === 0 ? (
         <View style={styles.emptyState}>
           <Ionicons name="star-outline" size={32} color={theme.colors.textSecondary} />
           <Text style={[styles.emptyText, { color: theme.colors.textSecondary, marginTop: 8 }]}>
-            You aren&apos;t the team lead for any role on any operation right now.
+            You aren&apos;t on a team for any operation right now.
           </Text>
         </View>
       ) : (
@@ -213,6 +258,9 @@ const MyLeadershipScreen = () => {
           </TouchableOpacity>
           {groups.map((g) => (
             <GroupCard key={`${g.operation_id}-${g.role}`} group={g} styles={styles} theme={theme} />
+          ))}
+          {memberOnlyGroups.map((g) => (
+            <TeammateCard key={`m-${g.operation_id}-${g.role}`} group={g} styles={styles} theme={theme} />
           ))}
         </ScrollView>
       )}
