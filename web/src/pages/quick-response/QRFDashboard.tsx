@@ -206,7 +206,7 @@ const QRFDashboard: React.FC<QRFDashboardProps> = ({ onOpenIncident }) => {
         </div>
       ) : (
         <p className="text-center text-sm italic text-gray-500 py-4">No assigned incidents</p>
-      ), <button onClick={() => navigate('/quick-response?page=assigned-incidents')} className="text-sm font-bold text-indigo-600">View All</button>)}
+      ), <button onClick={() => navigate('/quick-response?page=incident-history')} className="text-sm font-bold text-indigo-600">View All</button>)}
 
       {section('Tactical Map', (
         <button onClick={() => navigate('/quick-response?page=map')} aria-label="Open the tactical map"

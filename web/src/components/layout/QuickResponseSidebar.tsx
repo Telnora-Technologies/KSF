@@ -13,7 +13,7 @@ interface QuickResponseSidebarProps {
 const ITEMS: RoleNavItem[] = [
   { id: 'dashboard', title: 'Dashboard', icon: LayoutGrid },
   { id: 'map', title: 'Map', icon: Map },
-  { id: 'assigned-incidents', title: 'Incidents', icon: List },
+  { id: 'incident-history', title: 'Incidents', icon: List },
   { id: 'chat', title: 'Chats', icon: MessageSquare },
   { id: 'settings', title: 'Settings', icon: Settings },
   { id: 'blacklist', title: 'Blacklist', icon: XCircle },
@@ -21,7 +21,9 @@ const ITEMS: RoleNavItem[] = [
   { id: 'my-leadership', title: 'My Team', icon: Star },
 ];
 const PARENTS: Record<string, string> = {
-  'incident-detail': 'assigned-incidents',
+  // The phone's Incidents tab is the Full Force Audit; the QRF Assignments list is
+  // reached from the dashboard's Incident History tile.
+  'assigned-incidents': 'dashboard', 'incident-detail': 'dashboard',
   'vehicle-entry': 'dashboard', report: 'dashboard', 'central-map': 'dashboard',
   'emergency-push': 'dashboard', notifications: 'dashboard',
 };

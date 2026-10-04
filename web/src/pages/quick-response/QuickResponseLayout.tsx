@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import QuickResponseSidebar from '../../components/layout/QuickResponseSidebar';
 import QRFDashboard from './QRFDashboard';
 import AssignedIncidents from './AssignedIncidents';
+import IncidentHistory from '../shared/IncidentHistory';
 import IncidentDetail from './IncidentDetail';
 import IncidentsMap from './IncidentsMap';
 import VehicleEntry from './VehicleEntry';
@@ -54,6 +55,8 @@ const QuickResponseLayout: React.FC = () => {
     switch (currentPage) {
       case 'dashboard':
         return <QRFDashboard onOpenIncident={openIncident} />;
+      case 'incident-history':
+        return <IncidentHistory subtitle="Full Force Audit" />;
       case 'assigned-incidents':
         return <AssignedIncidents onOpenIncident={openIncident} />;
       case 'incident-detail':
@@ -92,7 +95,7 @@ const QuickResponseLayout: React.FC = () => {
       <QuickResponseSidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        currentPage={currentPage === 'incident-detail' ? 'assigned-incidents' : currentPage}
+        currentPage={currentPage}
         onPageChange={(page) => {
           setSelectedIncidentId(null);
           setCurrentPage(page);
