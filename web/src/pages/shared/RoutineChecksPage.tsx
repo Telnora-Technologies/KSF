@@ -46,10 +46,17 @@ const RoutineChecksPage: React.FC = () => {
   const [askResult, setAskResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [openRequest, setOpenRequest] = useState<number | null>(null);
 
+  // Looking back: which day (blank = today), which kind, and which operation
+  // (0 = all operations, -1 = checks from people on no operation).
+  const todayWat = new Date(Date.now() + 3600 * 1000).toISOString().slice(0, 10); // Nigerian day, like the server
+  const [day, setDay] = useState('');
+  const [kind, setKind] = useState<'' | 'issue' | 'ok'>('');
+  const [opFilter, setOpFilter] = useState(0);
+
   const load = useCallback(async () => {
     try {
       const [list, mine, opts, reqs] = await Promise.allSettled([
-        routineCheckApi.list(), attendanceApi.getMine(), routineCheckApi.askOptions(), routineCheckApi.requests(),
+        routineCheckApi.list({ day: day || undefined, status: kind || undefined }), attendanceApi.getMine(), routineCheckApi.askOptions(), routineCheckApi.requests(),
       ]);
       if (list.status === 'fulfilled' && list.value.success) setChecks(Array.isArray(list.value.data) ? list.value.data : []);
       else setError('Could not load routine checks.');
@@ -59,7 +66,7 @@ const RoutineChecksPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [day, kind]);
   useEffect(() => {
     load();
     const t = window.setInterval(load, 30000);
@@ -72,6 +79,10 @@ const RoutineChecksPage: React.FC = () => {
   const askOption = askOptions.find((o) => o.operation_id === (askOpId ?? askOptions[0]?.operation_id));
   const wholeScope = askOption?.scopes.find((s) => s !== 'person');
   const openForMe = requests.filter((r) => r.for_me && !r.my_answered_at);
+  // The operation buttons come from what was found that day, so they always match.
+  const operationChoices = Array.from(new Map(checks.filter((c) => c.operation_id).map((c) => [c.operation_id, c.operation_name])).entries());
+  const hasNoOperation = checks.some((c) => !c.operation_id);
+  const shownChecks = checks.filter((c) => (opFilter === 0 ? true : opFilter === -1 ? !c.operation_id : c.operation_id === opFilter));
 
   const send = async () => {
     setMessage(null);
@@ -264,23 +275,46 @@ const RoutineChecksPage: React.FC = () => {
         </>
       )}
 
-      <h2 className="text-xs font-extrabold uppercase tracking-wide text-gray-500 pt-2">Today</h2>
+      <h2 className="text-xs font-extrabold uppercase tracking-wide text-gray-500 pt-2">Routine checks · {!day || day === todayWat ? 'Today' : day}</h2>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <input type="date" value={day || todayWat} max={todayWat}
+          onChange={(e) => { setDay(e.target.value === todayWat ? '' : e.target.value); setOpFilter(0); }}
+          className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm font-bold text-gray-900" />
+        {(day && day !== todayWat) && (
+          <button onClick={() => { setDay(''); setOpFilter(0); }} className="text-xs font-bold text-indigo-600 hover:underline">Back to today</button>
+        )}
+        {([['', 'All'], ['issue', 'Issues only'], ['ok', 'All OK only']] as const).map(([k, label]) => (
+          <button key={k || 'all'} onClick={() => setKind(k)}
+            className={`px-3 py-1.5 rounded-full border text-xs font-bold ${kind === k ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 text-gray-800'}`}>{label}</button>
+        ))}
+      </div>
+
+      {(operationChoices.length > 1 || (operationChoices.length > 0 && hasNoOperation)) && (
+        <div className="flex flex-wrap gap-2">
+          {([[0, 'All operations'], ...operationChoices.map(([id, name]) => [id, name || `Operation ${id}`]), ...(hasNoOperation ? [[-1, 'No operation']] : [])] as [number, string][]).map(([id, label]) => (
+            <button key={id} onClick={() => setOpFilter(id)}
+              className={`px-3 py-1.5 rounded-full border text-xs font-bold ${opFilter === id ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 text-gray-800'}`}>{label}</button>
+          ))}
+        </div>
+      )}
+
       {loading ? (
         <div className="flex justify-center py-6"><Loader2 className="w-6 h-6 animate-spin text-indigo-600" /></div>
       ) : error ? (
         <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>
-      ) : checks.length === 0 ? (
-        <div className="text-center text-sm text-gray-500 py-10 bg-white rounded-lg border border-gray-200">No routine checks yet today.</div>
+      ) : shownChecks.length === 0 ? (
+        <div className="text-center text-sm text-gray-500 py-10 bg-white rounded-lg border border-gray-200">{!day || day === todayWat ? 'No routine checks yet today.' : 'No routine checks on this day.'}</div>
       ) : (
         <div className="space-y-2">
-          {checks.map((c) => (
+          {shownChecks.map((c) => (
             <div key={c.id} className="bg-white rounded-xl border border-gray-200 p-4 space-y-1.5">
               <div className="flex items-center gap-2">
                 {c.status === 'issue' ? <AlertCircle className="w-4 h-4 text-red-600 shrink-0" /> : <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" />}
                 <span className="flex-1 font-extrabold text-gray-900">{`${c.firstname} ${c.lastname}`.trim() || `User #${c.user_id}`}</span>
                 <span className="text-xs text-gray-500">{timeOf(c.created_at)}</span>
               </div>
-              {c.operation_name && <div className="text-xs font-bold text-gray-500">{c.operation_name}</div>}
+              <div className="text-xs font-bold text-gray-500">{c.operation_name || 'No operation'}</div>
               <p className="text-sm text-gray-800 whitespace-pre-wrap">{c.notes}</p>
             </div>
           ))}

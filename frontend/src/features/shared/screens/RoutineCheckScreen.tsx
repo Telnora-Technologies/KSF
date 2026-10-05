@@ -39,7 +39,25 @@ const roleLabel = (r: string) => ROLE_LABELS[r] || r.replace(/_/g, ' ');
 const RoutineCheckScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
-  const { data: checks = [], isLoading, isError, refetch } = useGetRoutineChecksQuery();
+  // Looking back: which day (0 = today, -1 = yesterday ...), which kind, and which
+  // operation (0 = all operations, -1 = checks from people on no operation).
+  const [dayOffset, setDayOffset] = useState(0);
+  const [kind, setKind] = useState<'' | 'issue' | 'ok'>('');
+  const [opFilter, setOpFilter] = useState(0);
+  const dayString = (offset: number) => {
+    // The organisation's day is Nigerian time (UTC+1), same as the server's.
+    const d = new Date(Date.now() + 3600 * 1000 + offset * 86400 * 1000);
+    return d.toISOString().slice(0, 10);
+  };
+  const dayLabel = dayOffset === 0 ? 'Today' : dayOffset === -1 ? 'Yesterday' : new Date(`${dayString(dayOffset)}T12:00:00Z`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const { data: dayChecks = [], isLoading, isError, refetch } = useGetRoutineChecksQuery({
+    day: dayOffset === 0 ? undefined : dayString(dayOffset),
+    status: kind || undefined,
+  });
+  // The operation buttons come from what was found that day, so they always match.
+  const operationChoices = Array.from(new Map(dayChecks.filter((c) => c.operation_id).map((c) => [c.operation_id, c.operation_name])).entries());
+  const hasNoOperation = dayChecks.some((c) => !c.operation_id);
+  const checks = dayChecks.filter((c) => (opFilter === 0 ? true : opFilter === -1 ? !c.operation_id : c.operation_id === opFilter));
   const { data: attendance } = useGetMyAttendanceQuery();
   const [createCheck, { isLoading: sending }] = useCreateRoutineCheckMutation();
   const { selectedRole } = useSelector((state: RootState) => state.auth);
@@ -286,7 +304,39 @@ const RoutineCheckScreen = () => {
             </>
           )}
 
-          <Text style={styles.sectionTitle}>Today</Text>
+          <Text style={styles.sectionTitle}>Routine checks · {dayLabel}</Text>
+
+          <View style={styles.dayRow}>
+            <TouchableOpacity onPress={() => { setDayOffset((d) => d - 1); setOpFilter(0); }} style={styles.dayBtn} accessibilityRole="button" accessibilityLabel="Previous day">
+              <Ionicons name="chevron-back" size={20} color={theme.colors.primary} />
+            </TouchableOpacity>
+            <Text style={styles.dayText}>{dayLabel}</Text>
+            <TouchableOpacity onPress={() => { setDayOffset((d) => Math.min(0, d + 1)); setOpFilter(0); }} disabled={dayOffset === 0} style={[styles.dayBtn, dayOffset === 0 && { opacity: 0.3 }]} accessibilityRole="button" accessibilityLabel="Next day">
+              <Ionicons name="chevron-forward" size={20} color={theme.colors.primary} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.chips}>
+            {([['', 'All'], ['issue', 'Issues only'], ['ok', 'All OK only']] as const).map(([k, label]) => (
+              <TouchableOpacity key={k || 'all'} onPress={() => setKind(k)}
+                style={[styles.chip, kind === k && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }]}
+                accessibilityRole="button" accessibilityState={{ selected: kind === k }}>
+                <Text style={[styles.chipText, kind === k && { color: theme.colors.white }]}>{label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {(operationChoices.length > 1 || (operationChoices.length > 0 && hasNoOperation)) && (
+            <View style={[styles.chips, { marginTop: 8 }]}>
+              {([[0, 'All operations'], ...operationChoices.map(([id, name]) => [id, name || `Operation ${id}`]), ...(hasNoOperation ? [[-1, 'No operation']] : [])] as [number, string][]).map(([id, label]) => (
+                <TouchableOpacity key={id} onPress={() => setOpFilter(id)}
+                  style={[styles.chip, opFilter === id && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }]}
+                  accessibilityRole="button" accessibilityState={{ selected: opFilter === id }}>
+                  <Text style={[styles.chipText, opFilter === id && { color: theme.colors.white }]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
           {isLoading ? (
             <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 20 }} />
           ) : isError ? (
@@ -294,7 +344,7 @@ const RoutineCheckScreen = () => {
               <Text style={styles.empty}>Could not load routine checks. Tap to retry.</Text>
             </TouchableOpacity>
           ) : checks.length === 0 ? (
-            <Text style={styles.empty}>No routine checks yet today.</Text>
+            <Text style={styles.empty}>{dayOffset === 0 ? 'No routine checks yet today.' : 'No routine checks on this day.'}</Text>
           ) : (
             checks.map((c) => (
               <View key={c.id} style={styles.checkCard}>
@@ -307,7 +357,7 @@ const RoutineCheckScreen = () => {
                   <Text style={styles.name}>{`${c.firstname} ${c.lastname}`.trim() || `User #${c.user_id}`}</Text>
                   <Text style={styles.time}>{timeOf(c.created_at)}</Text>
                 </View>
-                {!!c.operation_name && <Text style={styles.op}>{c.operation_name}</Text>}
+                <Text style={styles.op}>{c.operation_name || 'No operation'}</Text>
                 <Text style={styles.notes}>{c.notes}</Text>
               </View>
             ))
@@ -341,6 +391,9 @@ const createStyles = (theme: AppTheme) =>
     time: { fontSize: 12, color: theme.colors.textSecondary },
     op: { fontSize: 12, fontWeight: '700', color: theme.colors.textSecondary },
     notes: { fontSize: 14, color: theme.colors.text },
+    dayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 6, marginBottom: 10 },
+    dayBtn: { padding: 10 },
+    dayText: { fontSize: 15, fontWeight: '800', color: theme.colors.text },
     banner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.warning, padding: 12, marginTop: 12 },
     bannerText: { flex: 1, fontSize: 13, color: theme.colors.text },
     personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
