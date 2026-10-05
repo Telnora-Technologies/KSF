@@ -1,0 +1,51 @@
+package api
+
+import (
+	"net/http"
+	"strconv"
+
+	"github.com/gorilla/mux"
+	"github.com/ksf-service/pkg/routine_check/model"
+	"github.com/ksf-service/pkg/routine_check/usecase"
+	req "github.com/ksf-service/utils/http"
+)
+
+// Create files a routine check from the signed-in person.
+func Create(w http.ResponseWriter, r *http.Request) {
+	body := model.CreateRequest{}
+	req.GetRequestBody(r, &body)
+	view, err := usecase.Create(req.GetLoggedInUser(r), body)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, view, "Routine check sent", http.StatusCreated)
+}
+
+// List returns the routine checks the caller may see (?operation_id=&day=&status=).
+func List(w http.ResponseWriter, r *http.Request) {
+	opID := uint(0)
+	if v := r.URL.Query().Get("operation_id"); v != "" {
+		n, err := strconv.ParseUint(v, 10, 64)
+		if err != nil {
+			req.SendSuccessResponse(w, false, nil, "Invalid operation_id", http.StatusBadRequest)
+			return
+		}
+		opID = uint(n)
+	}
+	views, err := usecase.List(req.GetLoggedInUser(r), opID, r.URL.Query().Get("day"), r.URL.Query().Get("status"))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, views, "Routine checks retrieved", http.StatusOK)
+}
+
+// Router registers the routine check endpoints. Every route needs sign-in; what
+// a person may see is decided inside the usecase.
+func Router(router *mux.Router) {
+	base := router.PathPrefix("/api/v1/routine-checks").Subrouter()
+	base.Use(req.AuthMiddleware)
+	base.HandleFunc("", Create).Methods("POST")
+	base.HandleFunc("", List).Methods("GET")
+}

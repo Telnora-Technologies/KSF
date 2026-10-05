@@ -196,6 +196,42 @@ func GetMyStatus(actor userModel.Users) (model.MyStatus, error) {
 	return model.MyStatus{Day: day, Operations: ops, Records: records}, nil
 }
 
+// CandidateOperations and PickOperation are shared with the other "report from
+// the field" features (routine checks) so they all decide "which operation is
+// this for" the same way.
+func CandidateOperations(actor userModel.Users) ([]model.OperationRef, error) {
+	return candidateOperations(database.GetDB(), actor)
+}
+
+func PickOperation(actor userModel.Users, asked uint) (uint, error) {
+	return pickOperation(database.GetDB(), actor, asked)
+}
+
+// VisibleTo narrows a query to the rows the person may see, by the columns that
+// hold the author and the operation:
+//   - Admin and M&E: everything;
+//   - Gideon: rows on the operations they command, plus their own and their team's;
+//   - anyone else: their own and their teammates' (same operation and role).
+func VisibleTo(actor userModel.Users, q *gorm.DB, userCol, opCol string) (*gorm.DB, error) {
+	if seesEveryone(actor) {
+		return q, nil
+	}
+	var teammateIDs []uint
+	if err := database.GetDB().Raw(`SELECT DISTINCT mb.user_id
+		FROM special_role_assignments mine
+		JOIN operations o ON o.id = mine.operation_id AND o.status = ?
+		JOIN special_role_assignments mb ON mb.operation_id = mine.operation_id AND mb.role = mine.role
+		WHERE mine.user_id = ?`, operationActive, actor.ID).Scan(&teammateIDs).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	teammateIDs = append(teammateIDs, actor.ID)
+
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+		return q.Where(userCol+" IN ? OR "+opCol+" IN (SELECT id FROM operations WHERE gideon_id = ?)", teammateIDs, actor.ID), nil
+	}
+	return q.Where(userCol+" IN ?", teammateIDs), nil
+}
+
 // List returns the check-ins the person is allowed to see for one day:
 //   - Admin and M&E: everyone;
 //   - Gideon: everyone on the operations they command, plus their own;
@@ -214,23 +250,9 @@ func List(actor userModel.Users, operationID uint, day string) ([]model.View, er
 	if operationID != 0 {
 		q = q.Where("attendances.operation_id = ?", operationID)
 	}
-
-	if !seesEveryone(actor) {
-		var teammateIDs []uint
-		if err := db.Raw(`SELECT DISTINCT mb.user_id
-			FROM special_role_assignments mine
-			JOIN operations o ON o.id = mine.operation_id AND o.status = ?
-			JOIN special_role_assignments mb ON mb.operation_id = mine.operation_id AND mb.role = mine.role
-			WHERE mine.user_id = ?`, operationActive, actor.ID).Scan(&teammateIDs).Error; err != nil {
-			return nil, exception.HandleDBError(err)
-		}
-		teammateIDs = append(teammateIDs, actor.ID)
-
-		if userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
-			q = q.Where("attendances.user_id IN ? OR attendances.operation_id IN (SELECT id FROM operations WHERE gideon_id = ?)", teammateIDs, actor.ID)
-		} else {
-			q = q.Where("attendances.user_id IN ?", teammateIDs)
-		}
+	q, err := VisibleTo(actor, q, "attendances.user_id", "attendances.operation_id")
+	if err != nil {
+		return nil, err
 	}
 
 	var views []model.View
