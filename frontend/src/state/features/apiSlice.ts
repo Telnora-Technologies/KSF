@@ -3496,6 +3496,7 @@ export const {
   useGetIncidentsQuery,
   useGetMyLeadershipDashboardQuery,
   useGetMyTeammatesQuery,
+  useLazyGetSpecialRoleAssignmentsQuery,
   useGetRoutineChecksQuery,
   useCreateRoutineCheckMutation,
   useSendHeartbeatMutation,

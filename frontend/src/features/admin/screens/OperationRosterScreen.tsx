@@ -10,13 +10,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSelector } from 'react-redux';
 import {
   useGetSpecialRoleAssignmentsQuery,
+  useLazyGetSpecialRoleAssignmentsQuery,
+  useGetOperationsQuery,
   useCreateSpecialRoleAssignmentMutation,
   useDeleteSpecialRoleAssignmentMutation,
   useSetRosterLeadMutation,
   useUnsetRosterLeadMutation,
 } from '../../../state/features/apiSlice';
 import { RootState } from '../../../state/store';
-import { User } from '../../../types';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
@@ -96,16 +97,26 @@ export default function OperationRosterScreen() {
     refetch,
   } = useGetSpecialRoleAssignmentsQuery(parsedOpId, { skip: !parsedOpId });
   const { data: users = [] } = useGetActiveUsersQuery(undefined, { skip: !canManage });
-  const [createAssignment, { isLoading: isCreating }] = useCreateSpecialRoleAssignmentMutation();
+  const [createAssignment] = useCreateSpecialRoleAssignmentMutation();
   const [deleteAssignment] = useDeleteSpecialRoleAssignmentMutation();
   const [setLead] = useSetRosterLeadMutation();
   const [unsetLead] = useUnsetRosterLeadMutation();
 
+  const { data: allOperations = [] } = useGetOperationsQuery(undefined, { skip: !canManage });
+  const [fetchSourceRoster, { isFetching: isLoadingSource }] = useLazyGetSpecialRoleAssignmentsQuery();
+
   const [showAddModal, setShowAddModal] = useState(false);
-  const [step, setStep] = useState<1 | 2>(1);
+  // 'role' = pick a role (or copy from another operation), 'people' = tick many
+  // people for that role, 'copyPick' = pick the operation to copy from,
+  // 'copyPreview' = tick which of its people to copy.
+  const [step, setStep] = useState<'role' | 'people' | 'copyPick' | 'copyPreview'>('role');
   const [selRole, setSelRole] = useState<string | null>(null);
-  const [selUser, setSelUser] = useState<User | null>(null);
+  const [selUsers, setSelUsers] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
+  const [adding, setAdding] = useState<{ done: number; total: number } | null>(null);
+  const [copySource, setCopySource] = useState<{ id: number; title: string } | null>(null);
+  const [copyItems, setCopyItems] = useState<{ key: string; role: string; userId: number; name: string; already: boolean }[]>([]);
+  const [selCopy, setSelCopy] = useState<Set<string>>(new Set());
   // Safety net, not a fix for a confirmed bug: true only once Android has
   // actually finished presenting the popup (Modal's own onShow, not a
   // guessed delay), so a tap that lands before it's fully up - e.g. a very
@@ -129,21 +140,100 @@ export default function OperationRosterScreen() {
 
   const resetModal = () => {
     setSelRole(null);
-    setSelUser(null);
-    setStep(1);
+    setSelUsers(new Set());
+    setStep('role');
     setSearch('');
+    setAdding(null);
+    setCopySource(null);
+    setCopyItems([]);
+    setSelCopy(new Set());
     setModalReady(false);
   };
 
-  const handleConfirmAdd = async () => {
-    if (!selRole || !selUser) return;
-    try {
-      await createAssignment({ role: selRole, user_id: Number(selUser.id), operation_id: parsedOpId }).unwrap();
+  const userNameById = (id: number) => users.find((u) => Number(u.id) === id)?.name || `User #${id}`;
+
+  // People already on this roster for the role being filled (they cannot be added twice).
+  const alreadyForRole = useMemo(
+    () => new Set(roster.filter((a) => a.role === selRole).map((a) => a.user_id)),
+    [roster, selRole],
+  );
+  const selectableUsers = filteredUsers.filter((u) => !alreadyForRole.has(Number(u.id)));
+  const allFilteredSelected = selectableUsers.length > 0 && selectableUsers.every((u) => selUsers.has(u.id));
+
+  const toggleUser = (id: string) =>
+    setSelUsers((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleSelectAll = () =>
+    setSelUsers((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) selectableUsers.forEach((u) => next.delete(u.id));
+      else selectableUsers.forEach((u) => next.add(u.id));
+      return next;
+    });
+
+  // Adds each person one after another with the normal single-add request, so
+  // one failure never stops the rest, and reports exactly what happened.
+  const addMany = async (items: { role: string; userId: number }[], alreadyCount = 0) => {
+    let added = 0;
+    const failed: string[] = [];
+    setAdding({ done: 0, total: items.length });
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      try {
+        await createAssignment({ role: it.role, user_id: it.userId, operation_id: parsedOpId }).unwrap();
+        added++;
+      } catch (e: any) {
+        failed.push(`${userNameById(it.userId)} (${roleLabel(it.role)}): ${e?.data?.message || 'could not be added'}`);
+      }
+      setAdding({ done: i + 1, total: items.length });
+    }
+    setAdding(null);
+    const lines = [`${added} added to the roster.`];
+    if (alreadyCount > 0) lines.push(`${alreadyCount} already on the roster, skipped.`);
+    if (failed.length > 0) lines.push(`${failed.length} could not be added:\n${failed.join('\n')}`);
+    Alert.alert(failed.length > 0 ? 'Roster updated, with problems' : 'Roster updated ✓', lines.join('\n'));
+    if (added > 0 || failed.length === 0) {
       setShowAddModal(false);
       resetModal();
-    } catch (e: any) {
-      Alert.alert('Error', e?.data?.message || 'Failed to add this person to the roster.');
     }
+  };
+
+  const handleConfirmAdd = async () => {
+    if (!selRole || selUsers.size === 0) return;
+    await addMany(Array.from(selUsers).map((id) => ({ role: selRole, userId: Number(id) })));
+  };
+
+  const openCopyPreview = async (source: { id: number; title: string }) => {
+    try {
+      const rows = (await fetchSourceRoster(source.id).unwrap()) as RosterEntry[];
+      const onRosterNow = new Set(roster.map((a) => `${a.role}:${a.user_id}`));
+      const activeIds = new Set(users.map((u) => Number(u.id)));
+      const items = rows
+        .filter((r) => ROSTER_ROLES.includes(r.role) && activeIds.has(r.user_id))
+        .map((r) => ({
+          key: `${r.role}:${r.user_id}`,
+          role: r.role,
+          userId: r.user_id,
+          name: userNameById(r.user_id),
+          already: onRosterNow.has(`${r.role}:${r.user_id}`),
+        }));
+      setCopySource(source);
+      setCopyItems(items);
+      setSelCopy(new Set(items.filter((i) => !i.already).map((i) => i.key)));
+      setStep('copyPreview');
+    } catch (e: any) {
+      Alert.alert('Error', e?.data?.message || 'Could not load that operation\'s roster.');
+    }
+  };
+
+  const handleConfirmCopy = async () => {
+    const chosen = copyItems.filter((i) => selCopy.has(i.key) && !i.already);
+    if (chosen.length === 0) return;
+    await addMany(chosen.map((i) => ({ role: i.role, userId: i.userId })), copyItems.filter((i) => i.already).length);
   };
 
   const handleRemove = (entry: RosterEntry) => {
@@ -322,17 +412,44 @@ export default function OperationRosterScreen() {
             >
               <Ionicons name="close" size={22} color={theme.colors.text} />
             </TouchableOpacity>
-            <Text style={styles.modalTitle}>{step === 1 ? 'Select Role' : 'Select Personnel'}</Text>
-            <Text style={styles.modalStep}>Step {step}/2</Text>
+            <Text style={styles.modalTitle}>
+              {step === 'role' ? 'Select Role' : step === 'people' ? `Select ${roleLabel(selRole || '')}` : step === 'copyPick' ? 'Copy From Operation' : 'Choose People To Copy'}
+            </Text>
+            {step !== 'role' ? (
+              <TouchableOpacity
+                onPress={() => { setSelUsers(new Set()); setSearch(''); setStep(step === 'copyPreview' ? 'copyPick' : 'role'); }}
+                accessibilityLabel="Back"
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              >
+                <Text style={styles.modalStep}>Back</Text>
+              </TouchableOpacity>
+            ) : (
+              <Text style={styles.modalStep}> </Text>
+            )}
           </View>
 
-          {step === 1 && (
+          {step === 'role' && (
             <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
+              <TouchableOpacity
+                style={[styles.roleRow, { borderBottomWidth: 0, backgroundColor: `${theme.colors.primary}12`, borderRadius: 12, marginBottom: 12 }]}
+                onPress={() => setStep('copyPick')}
+                disabled={!modalReady}
+                accessibilityLabel="Copy roster from another operation"
+                accessibilityRole="button"
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.roleRowName}>Copy roster from another operation</Text>
+                  <Text style={styles.sectionHint}>Add the same people, in the same roles, in one tap.</Text>
+                </View>
+                <Ionicons name="copy-outline" size={20} color={theme.colors.primary} />
+              </TouchableOpacity>
+              <Text style={[styles.sectionHint, { marginBottom: 4 }]}>Or pick a role, then tick everyone to add:</Text>
               {ROSTER_ROLES.map((tag) => (
                 <TouchableOpacity
                   key={tag}
                   style={[styles.roleRow, selRole === tag && styles.roleRowSelected]}
-                  onPress={() => { setSelRole(tag); setStep(2); }}
+                  onPress={() => { setSelRole(tag); setStep('people'); }}
                   disabled={!modalReady}
                   accessibilityLabel={roleLabel(tag)}
                   accessibilityRole="button"
@@ -345,7 +462,7 @@ export default function OperationRosterScreen() {
             </ScrollView>
           )}
 
-          {step === 2 && (
+          {step === 'people' && (
             <>
               <View style={styles.searchBar}>
                 <Ionicons name="search" size={15} color={theme.colors.textSecondary} />
@@ -357,34 +474,143 @@ export default function OperationRosterScreen() {
                   onChangeText={setSearch}
                 />
               </View>
+              <View style={styles.selectBar}>
+                <Text style={styles.sectionHint}>{selUsers.size} selected</Text>
+                <TouchableOpacity onPress={toggleSelectAll} accessibilityRole="button" accessibilityLabel={allFilteredSelected ? 'Clear all' : 'Select all'} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                  <Text style={styles.selectAllText}>{allFilteredSelected ? 'Clear all' : 'Select all'}</Text>
+                </TouchableOpacity>
+              </View>
               <FlatList
                 data={filteredUsers}
                 keyExtractor={(item) => item.id}
-                renderItem={({ item }) => (
-                  <TouchableOpacity
-                    style={[styles.roleRow, selUser?.id === item.id && styles.roleRowSelected]}
-                    onPress={() => setSelUser(item)}
-                    accessibilityLabel={`Select ${item.name}`}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: selUser?.id === item.id }}
-                  >
-                    <Text style={styles.roleRowName}>{item.name}</Text>
-                    {selUser?.id === item.id && <Ionicons name="checkmark-circle" size={18} color={theme.colors.success} />}
-                  </TouchableOpacity>
-                )}
+                renderItem={({ item }) => {
+                  const already = alreadyForRole.has(Number(item.id));
+                  const checked = selUsers.has(item.id);
+                  return (
+                    <TouchableOpacity
+                      style={[styles.roleRow, checked && styles.roleRowSelected, already && { opacity: 0.45 }]}
+                      onPress={() => !already && toggleUser(item.id)}
+                      disabled={already}
+                      accessibilityLabel={already ? `${item.name}, already on the roster` : `Select ${item.name}`}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked, disabled: already }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.roleRowName}>{item.name}</Text>
+                        {already && <Text style={styles.sectionHint}>Already added</Text>}
+                      </View>
+                      <Ionicons
+                        name={already ? 'checkmark-done' : checked ? 'checkbox' : 'square-outline'}
+                        size={22}
+                        color={checked || already ? theme.colors.success : theme.colors.textSecondary}
+                      />
+                    </TouchableOpacity>
+                  );
+                }}
                 contentContainerStyle={{ paddingBottom: 100 }}
               />
-              {selUser && (
+              {selUsers.size > 0 && (
                 <View style={styles.confirmFooter}>
                   <TouchableOpacity
-                    style={[styles.confirmBtn, isCreating && { opacity: 0.6 }]}
+                    style={[styles.confirmBtn, !!adding && { opacity: 0.6 }]}
                     onPress={handleConfirmAdd}
-                    disabled={isCreating}
-                    accessibilityLabel="Add to roster"
+                    disabled={!!adding}
+                    accessibilityLabel={`Add ${selUsers.size} people to the roster`}
                     accessibilityRole="button"
                   >
-                    {isCreating ? <ActivityIndicator size="small" color={theme.colors.white} /> : (
-                      <Text style={styles.confirmBtnText}>Add to Roster</Text>
+                    {adding ? (
+                      <Text style={styles.confirmBtnText}>Adding {adding.done}/{adding.total}…</Text>
+                    ) : (
+                      <Text style={styles.confirmBtnText}>{selUsers.size === 1 ? 'Add 1 person' : `Add ${selUsers.size} people`}</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
+            </>
+          )}
+
+          {step === 'copyPick' && (
+            <FlatList
+              data={allOperations.filter((op) => Number(op.id) !== parsedOpId)}
+              keyExtractor={(item) => String(item.id)}
+              ListHeaderComponent={<Text style={[styles.sectionHint, { padding: 16, paddingBottom: 4 }]}>Pick the operation whose people you want to copy here.</Text>}
+              ListEmptyComponent={<Text style={[styles.emptyText, { padding: 24 }]}>There are no other operations to copy from.</Text>}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={styles.roleRow}
+                  onPress={() => openCopyPreview({ id: Number(item.id), title: item.title })}
+                  disabled={isLoadingSource}
+                  accessibilityLabel={`Copy roster from ${item.title}`}
+                  accessibilityRole="button"
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.roleRowName}>{item.title}</Text>
+                    <Text style={styles.sectionHint}>{item.date} · {item.status}</Text>
+                  </View>
+                  {isLoadingSource ? <ActivityIndicator size="small" color={theme.colors.primary} /> : <Ionicons name="chevron-forward" size={18} color={theme.colors.textSecondary} />}
+                </TouchableOpacity>
+              )}
+              contentContainerStyle={{ paddingBottom: 40 }}
+            />
+          )}
+
+          {step === 'copyPreview' && (
+            <>
+              <Text style={[styles.sectionHint, { padding: 16, paddingBottom: 4 }]}>
+                From “{copySource?.title}”. Team leads are not copied - set the star again after.
+              </Text>
+              <FlatList
+                data={copyItems}
+                keyExtractor={(item) => item.key}
+                ListEmptyComponent={<Text style={[styles.emptyText, { padding: 24 }]}>That operation has nobody on its roster to copy.</Text>}
+                renderItem={({ item }) => {
+                  const checked = selCopy.has(item.key);
+                  return (
+                    <TouchableOpacity
+                      style={[styles.roleRow, checked && styles.roleRowSelected, item.already && { opacity: 0.45 }]}
+                      onPress={() => {
+                        if (item.already) return;
+                        setSelCopy((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(item.key)) next.delete(item.key);
+                          else next.add(item.key);
+                          return next;
+                        });
+                      }}
+                      disabled={item.already}
+                      accessibilityLabel={item.already ? `${item.name}, ${roleLabel(item.role)}, already on the roster` : `${item.name}, ${roleLabel(item.role)}`}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked, disabled: item.already }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.roleRowName}>{item.name}</Text>
+                        <Text style={styles.sectionHint}>{roleLabel(item.role)}{item.already ? ' · Already added' : ''}</Text>
+                      </View>
+                      <Ionicons
+                        name={item.already ? 'checkmark-done' : checked ? 'checkbox' : 'square-outline'}
+                        size={22}
+                        color={checked || item.already ? theme.colors.success : theme.colors.textSecondary}
+                      />
+                    </TouchableOpacity>
+                  );
+                }}
+                contentContainerStyle={{ paddingBottom: 100 }}
+              />
+              {copyItems.some((i) => selCopy.has(i.key) && !i.already) && (
+                <View style={styles.confirmFooter}>
+                  <TouchableOpacity
+                    style={[styles.confirmBtn, !!adding && { opacity: 0.6 }]}
+                    onPress={handleConfirmCopy}
+                    disabled={!!adding}
+                    accessibilityLabel="Copy the selected people to this roster"
+                    accessibilityRole="button"
+                  >
+                    {adding ? (
+                      <Text style={styles.confirmBtnText}>Adding {adding.done}/{adding.total}…</Text>
+                    ) : (
+                      <Text style={styles.confirmBtnText}>
+                        {(() => { const n = copyItems.filter((i) => selCopy.has(i.key) && !i.already).length; return n === 1 ? 'Copy 1 person' : `Copy ${n} people`; })()}
+                      </Text>
                     )}
                   </TouchableOpacity>
                 </View>
@@ -447,6 +673,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     borderWidth: 1, borderColor: theme.colors.border,
   },
   searchInput: { flex: 1, fontSize: 14, color: theme.colors.text },
+  selectBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 6 },
+  selectAllText: { fontSize: 13, fontWeight: '800', color: theme.colors.primary },
 
   roleRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
