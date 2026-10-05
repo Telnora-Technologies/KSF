@@ -72,6 +72,7 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
       }
       return '/(app)/dashboard';
     case 'routine_check':
+    case 'routine_check_request':
       // A routine check that reported an issue, sent to the operation's Gideon.
       // The Routine Check screen is reachable by every role and lists today's
       // checks the person may see.

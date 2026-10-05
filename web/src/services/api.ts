@@ -718,6 +718,40 @@ export interface ApiOperationMap {
   people: ApiOperationMapPerson[];
   incidents: ApiOperationMapIncident[];
 }
+export interface ApiRoutineCheckRequestTarget {
+  user_id: number;
+  name: string;
+  role: string;
+  answered_at?: string | null;
+  check_id?: number | null;
+  status?: 'ok' | 'issue' | '';
+  notes?: string;
+}
+
+export interface ApiRoutineCheckRequest {
+  id: number;
+  created_at: string;
+  requester_id: number;
+  requester_name: string;
+  requester_role: 'admin' | 'gideon' | 'team_lead';
+  operation_id: number;
+  operation_name: string;
+  scope: 'person' | 'team' | 'everyone';
+  message: string;
+  targets: ApiRoutineCheckRequestTarget[];
+  answered: number;
+  for_me: boolean;
+  my_answered_at?: string | null;
+}
+
+export interface ApiRoutineCheckAskOption {
+  operation_id: number;
+  operation_name: string;
+  capacity: 'admin' | 'gideon' | 'team_lead';
+  scopes: ('person' | 'team' | 'everyone')[];
+  people: { user_id: number; name: string; role: string }[];
+}
+
 export interface ApiRoutineCheck {
   id: number;
   user_id: number;
@@ -2904,6 +2938,18 @@ class ApiClient {
       const q = qs.toString();
       return this.request(q ? `/routine-checks?${q}` : '/routine-checks');
   }
+  async getRoutineCheckAskOptions(): Promise<{ success: boolean; data: ApiRoutineCheckAskOption[] }> {
+      return this.request('/routine-checks/requests/options');
+  }
+
+  async getRoutineCheckRequests(): Promise<{ success: boolean; data: ApiRoutineCheckRequest[] }> {
+      return this.request('/routine-checks/requests');
+  }
+
+  async createRoutineCheckRequest(payload: { operation_id: number; scope: 'person' | 'team' | 'everyone'; user_id?: number; message?: string }): Promise<{ success: boolean; data: ApiRoutineCheckRequest; message?: string }> {
+      return this.request('/routine-checks/requests', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
   async createRoutineCheck(payload: { operation_id?: number; status: 'ok' | 'issue'; notes: string }): Promise<{ success: boolean; data: ApiRoutineCheck; message?: string }> {
       return this.request('/routine-checks', { method: 'POST', body: JSON.stringify(payload) });
   }
@@ -3345,6 +3391,9 @@ export const operationMapApi = {
 export const routineCheckApi = {
     list: (params?: { operationId?: number; day?: string; status?: string }) => apiClient.getRoutineChecks(params),
     create: (payload: { operation_id?: number; status: 'ok' | 'issue'; notes: string }) => apiClient.createRoutineCheck(payload),
+    askOptions: () => apiClient.getRoutineCheckAskOptions(),
+    requests: () => apiClient.getRoutineCheckRequests(),
+    ask: (payload: { operation_id: number; scope: 'person' | 'team' | 'everyone'; user_id?: number; message?: string }) => apiClient.createRoutineCheckRequest(payload),
 };
 
 export const presenceApi = {

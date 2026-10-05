@@ -1479,6 +1479,49 @@ export interface RoutineCheck {
   alerted?: boolean;
 }
 
+// Requests for routine checks: a team lead asks their team, a Gideon asks anyone
+// on their operation (one person or everybody), an Admin asks anyone.
+export interface RoutineCheckRequestTarget {
+  user_id: number;
+  name: string;
+  role: string;
+  answered_at?: string | null;
+  check_id?: number | null;
+  status?: 'ok' | 'issue' | '';
+  notes?: string;
+}
+
+export interface RoutineCheckRequest {
+  id: number;
+  created_at: string;
+  requester_id: number;
+  requester_name: string;
+  requester_role: 'admin' | 'gideon' | 'team_lead';
+  operation_id: number;
+  operation_name: string;
+  scope: 'person' | 'team' | 'everyone';
+  message: string;
+  targets: RoutineCheckRequestTarget[];
+  answered: number;
+  for_me: boolean;
+  my_answered_at?: string | null;
+}
+
+export interface RoutineCheckAskOption {
+  operation_id: number;
+  operation_name: string;
+  capacity: 'admin' | 'gideon' | 'team_lead';
+  scopes: ('person' | 'team' | 'everyone')[];
+  people: { user_id: number; name: string; role: string }[];
+}
+
+export interface CreateRoutineCheckRequestPayload {
+  operation_id: number;
+  scope: 'person' | 'team' | 'everyone';
+  user_id?: number;
+  message?: string;
+}
+
 export interface CreateRoutineCheckPayload {
   operation_id?: number;
   status: 'ok' | 'issue';

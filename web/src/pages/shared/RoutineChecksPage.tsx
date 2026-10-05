@@ -1,14 +1,30 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, ClipboardList, Loader2 } from 'lucide-react';
-import { attendanceApi, routineCheckApi, ApiRoutineCheck } from '../../services/api';
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, ClipboardList, Clock, Loader2, Megaphone } from 'lucide-react';
+import { attendanceApi, routineCheckApi, ApiRoutineCheck, ApiRoutineCheckAskOption, ApiRoutineCheckRequest } from '../../services/api';
+import { useAuth } from '../../hooks/useAuth';
 
 // Twin of the phone's RoutineCheckScreen: any person on an operation can send a
 // short "here is what is going on" report at any time - a status (All OK or
 // Issue) and a note; the time is added automatically. An issue alerts the
-// operation's Gideon. Below the form: today's checks the person may see.
+// operation's Gideon, the sender's team lead and Admin (a Gideon's own report
+// goes to Admin and M&E). Team leads, Gideon and Admin can also ask for routine
+// checks and see who has answered. Below: today's checks the person may see.
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const dayTimeOf = (iso: string) => {
+  const d = new Date(iso);
+  return d.toDateString() === new Date().toDateString() ? timeOf(iso) : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${timeOf(iso)}`;
+};
+const ROLE_LABELS: Record<string, string> = {
+  gideon: 'Gideon', surveillance: 'Surveillance', access_control: 'Access Control', traffic_unit: 'Traffic Unit',
+  crowd_control: 'Crowd Control', quick_response: 'Quick Response', transport_lead: 'Transport Lead',
+  transport_dispatcher: 'Transport Dispatcher', transport_coordinator: 'Transport Coordinator', transport_conductor: 'Transport Conductor',
+  admin: 'Admin', team_lead: 'Team lead',
+};
+const roleLabel = (r: string) => ROLE_LABELS[r] || r.replace(/_/g, ' ');
 
 const RoutineChecksPage: React.FC = () => {
+  const { user } = useAuth();
+  const isGideon = user?.selectedRole === 'gideon';
   const [checks, setChecks] = useState<ApiRoutineCheck[]>([]);
   const [operations, setOperations] = useState<{ id: number; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -19,20 +35,43 @@ const RoutineChecksPage: React.FC = () => {
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // Asking for routine checks (only offered to team leads, Gideon and Admin).
+  const [askOptions, setAskOptions] = useState<ApiRoutineCheckAskOption[]>([]);
+  const [requests, setRequests] = useState<ApiRoutineCheckRequest[]>([]);
+  const [askOpId, setAskOpId] = useState<number | null>(null);
+  const [askScope, setAskScope] = useState<'person' | 'team' | 'everyone'>('person');
+  const [askPerson, setAskPerson] = useState<number | null>(null);
+  const [askMessage, setAskMessage] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [askResult, setAskResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [openRequest, setOpenRequest] = useState<number | null>(null);
+
   const load = useCallback(async () => {
     try {
-      const [list, mine] = await Promise.allSettled([routineCheckApi.list(), attendanceApi.getMine()]);
+      const [list, mine, opts, reqs] = await Promise.allSettled([
+        routineCheckApi.list(), attendanceApi.getMine(), routineCheckApi.askOptions(), routineCheckApi.requests(),
+      ]);
       if (list.status === 'fulfilled' && list.value.success) setChecks(Array.isArray(list.value.data) ? list.value.data : []);
       else setError('Could not load routine checks.');
       if (mine.status === 'fulfilled' && mine.value.success) setOperations(mine.value.data.operations ?? []);
+      if (opts.status === 'fulfilled' && opts.value.success) setAskOptions(Array.isArray(opts.value.data) ? opts.value.data : []);
+      if (reqs.status === 'fulfilled' && reqs.value.success) setRequests(Array.isArray(reqs.value.data) ? reqs.value.data : []);
     } finally {
       setLoading(false);
     }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    const t = window.setInterval(load, 30000);
+    return () => window.clearInterval(t);
+  }, [load]);
 
   const needsChoice = operations.length > 1;
   const opId = needsChoice ? chosenOp ?? undefined : operations[0]?.id;
+
+  const askOption = askOptions.find((o) => o.operation_id === (askOpId ?? askOptions[0]?.operation_id));
+  const wholeScope = askOption?.scopes.find((s) => s !== 'person');
+  const openForMe = requests.filter((r) => r.for_me && !r.my_answered_at);
 
   const send = async () => {
     setMessage(null);
@@ -46,8 +85,8 @@ const RoutineChecksPage: React.FC = () => {
         ok: true,
         text: status === 'issue'
           ? res.data.alerted
-            ? 'Routine check sent ✓ - your report is saved and the Gideon on your operation has been alerted.'
-            : 'Routine check sent ✓ - your report is saved. No Gideon could be alerted for this operation, so tell your team lead directly.'
+            ? 'Routine check sent ✓ - your report is saved and the people responsible have been alerted.'
+            : 'Routine check sent ✓ - your report is saved. Nobody could be alerted for this operation, so tell your team lead directly.'
           : 'Routine check sent ✓ - your report is saved.',
       });
       setNotes('');
@@ -57,6 +96,30 @@ const RoutineChecksPage: React.FC = () => {
       setMessage({ ok: false, text: e?.message || 'Please try again.' });
     } finally {
       setSending(false);
+    }
+  };
+
+  const sendRequest = async () => {
+    setAskResult(null);
+    if (!askOption) return;
+    if (askScope === 'person' && !askPerson) { setAskResult({ ok: false, text: 'Choose the person you want a routine check from.' }); return; }
+    setAsking(true);
+    try {
+      const res = await routineCheckApi.ask({
+        operation_id: askOption.operation_id,
+        scope: askScope,
+        user_id: askScope === 'person' ? askPerson ?? undefined : undefined,
+        message: askMessage.trim() || undefined,
+      });
+      if (!res.success) throw new Error(res.message || 'Please try again.');
+      setAskResult({ ok: true, text: `Request sent - ${res.data.targets.length} ${res.data.targets.length === 1 ? 'person has' : 'people have'} been asked. You can see who answers below.` });
+      setAskMessage('');
+      setAskPerson(null);
+      await load();
+    } catch (e: any) {
+      setAskResult({ ok: false, text: e?.message || 'Please try again.' });
+    } finally {
+      setAsking(false);
     }
   };
 
@@ -70,6 +133,13 @@ const RoutineChecksPage: React.FC = () => {
         </div>
       </div>
 
+      {openForMe.map((r) => (
+        <div key={`ask-${r.id}`} className="flex items-center gap-3 bg-amber-50 border border-amber-300 rounded-xl p-3 text-sm text-amber-900">
+          <Megaphone className="w-5 h-5 shrink-0" />
+          <span>{r.requester_name || roleLabel(r.requester_role)} asked for a routine check at {timeOf(r.created_at)}.{r.message ? ` "${r.message}"` : ''} Send one below.</span>
+        </div>
+      ))}
+
       <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4 shadow-sm">
         <div>
           <div className="text-[11px] font-extrabold uppercase tracking-wide text-gray-500 mb-2">Status</div>
@@ -81,7 +151,8 @@ const RoutineChecksPage: React.FC = () => {
               <AlertCircle className="w-5 h-5" /> Issue
             </button>
           </div>
-          {status === 'issue' && <p className="text-xs text-gray-500 mt-2">An issue alerts the Gideon on your operation.</p>}
+          {status === 'issue' && <p className="text-xs text-gray-500 mt-2">{isGideon ? 'An issue alerts Admin and M&E.' : 'An issue alerts your Gideon, your team lead and Admin.'}</p>}
+          {status === 'ok' && isGideon && <p className="text-xs text-gray-500 mt-2">Your routine check goes to Admin and M&E.</p>}
         </div>
 
         {needsChoice ? (
@@ -105,6 +176,93 @@ const RoutineChecksPage: React.FC = () => {
           {sending ? 'Sending...' : 'Send Routine Check'}
         </button>
       </div>
+
+      {askOptions.length > 0 && askOption && (
+        <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3 shadow-sm">
+          <div className="text-[11px] font-extrabold uppercase tracking-wide text-gray-500">Ask for a routine check</div>
+          {askOptions.length > 1 ? (
+            <div className="flex flex-wrap gap-2">
+              {askOptions.map((o) => (
+                <button key={o.operation_id} onClick={() => { setAskOpId(o.operation_id); setAskPerson(null); }}
+                  className={`px-3 py-1.5 rounded-full border text-xs font-bold ${askOption.operation_id === o.operation_id ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 text-gray-800'}`}>{o.operation_name}</button>
+              ))}
+            </div>
+          ) : <p className="text-xs text-gray-500">{askOption.operation_name}</p>}
+
+          <div className="flex gap-3">
+            <button onClick={() => setAskScope('person')} className={`flex-1 py-2.5 rounded-xl border font-bold text-sm ${askScope === 'person' ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 text-gray-900'}`}>One person</button>
+            {wholeScope && (
+              <button onClick={() => setAskScope(wholeScope)} className={`flex-1 py-2.5 rounded-xl border font-bold text-sm ${askScope === wholeScope ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 text-gray-900'}`}>
+                {wholeScope === 'team' ? 'Whole team' : 'Everybody'}
+              </button>
+            )}
+          </div>
+
+          {askScope === 'person' ? (
+            <div className="max-h-56 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100">
+              {askOption.people.map((p) => (
+                <label key={p.user_id} className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-gray-50">
+                  <input type="radio" name="askPerson" checked={askPerson === p.user_id} onChange={() => setAskPerson(p.user_id)} />
+                  <span className="flex-1 text-sm font-bold text-gray-900">{p.name}</span>
+                  <span className="text-xs text-gray-500">{roleLabel(p.role)}</span>
+                </label>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-gray-500">
+              {askScope === 'team' ? `All ${askOption.people.length} members of your team will be asked.` : `All ${askOption.people.length} people on this operation will be asked.`}
+            </p>
+          )}
+
+          <textarea value={askMessage} onChange={(e) => setAskMessage(e.target.value)} maxLength={300} rows={2}
+            placeholder="Optional note, for example: please confirm the gate is clear"
+            className="w-full border border-gray-300 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          {askResult && <div className={`text-sm rounded-md border p-2 ${askResult.ok ? 'text-green-700 bg-green-50 border-green-200' : 'text-red-700 bg-red-50 border-red-200'}`}>{askResult.text}</div>}
+          <button onClick={sendRequest} disabled={asking} className="w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold disabled:opacity-60">
+            {asking ? 'Sending...' : 'Send Request'}
+          </button>
+        </div>
+      )}
+
+      {requests.length > 0 && (
+        <>
+          <h2 className="text-xs font-extrabold uppercase tracking-wide text-gray-500 pt-2">Requests</h2>
+          <div className="space-y-2">
+            {requests.map((r) => {
+              const open = openRequest === r.id;
+              return (
+                <div key={`req-${r.id}`} className="bg-white rounded-xl border border-gray-200 p-4 space-y-1.5">
+                  <button onClick={() => setOpenRequest(open ? null : r.id)} className="w-full text-left space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Megaphone className="w-4 h-4 text-indigo-600 shrink-0" />
+                      <span className="flex-1 font-extrabold text-gray-900">{r.requester_name || roleLabel(r.requester_role)} <span className="text-xs font-normal text-gray-500">({roleLabel(r.requester_role)})</span></span>
+                      <span className="text-xs text-gray-500">{dayTimeOf(r.created_at)}</span>
+                    </div>
+                    <div className="text-xs font-bold text-gray-500">{r.operation_name} · {r.scope === 'person' ? 'one person' : r.scope === 'team' ? 'whole team' : 'everybody'}</div>
+                    {r.message && <p className="text-sm text-gray-800">{r.message}</p>}
+                    <div className="flex items-center gap-1 text-sm font-bold text-gray-800">{r.answered} of {r.targets.length} answered {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}</div>
+                  </button>
+                  {open && (
+                    <div className="divide-y divide-gray-100 border-t border-gray-100">
+                      {r.targets.map((t) => (
+                        <div key={t.user_id} className="flex items-start gap-3 py-2">
+                          {t.answered_at
+                            ? (t.status === 'issue' ? <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 shrink-0" /> : <CheckCircle2 className="w-4 h-4 text-green-600 mt-0.5 shrink-0" />)
+                            : <Clock className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" />}
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-bold text-gray-900">{t.name} <span className="text-xs font-normal text-gray-500">{roleLabel(t.role)}</span></div>
+                            <div className="text-xs text-gray-500">{t.answered_at ? `Sent at ${timeOf(t.answered_at)}${t.notes ? ` · ${t.notes}` : ''}` : 'Waiting'}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
 
       <h2 className="text-xs font-extrabold uppercase tracking-wide text-gray-500 pt-2">Today</h2>
       {loading ? (

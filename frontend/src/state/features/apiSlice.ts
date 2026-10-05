@@ -100,6 +100,9 @@ import {
   OperationTrail,
   RoutineCheck,
   CreateRoutineCheckPayload,
+  RoutineCheckRequest,
+  RoutineCheckAskOption,
+  CreateRoutineCheckRequestPayload,
 } from '../../types';
 
 import { Alert } from 'react-native';
@@ -2617,7 +2620,24 @@ export const apiSlice = createApi({
     createRoutineCheck: builder.mutation<RoutineCheck, CreateRoutineCheckPayload>({
         query: (body) => ({ url: 'routine-checks', method: 'POST', body }),
         transformResponse: (response: { data: RoutineCheck }) => response.data,
-        invalidatesTags: [{ type: 'RoutineCheck', id: 'LIST' }],
+        invalidatesTags: [{ type: 'RoutineCheck', id: 'LIST' }, { type: 'RoutineCheck', id: 'REQUESTS' }],
+    }),
+
+    // Asking for routine checks (team lead -> their team, Gideon / Admin -> anyone).
+    // "options" says whether the caller may ask at all, and whom.
+    getRoutineCheckAskOptions: builder.query<RoutineCheckAskOption[], void>({
+        query: () => 'routine-checks/requests/options',
+        transformResponse: (response: { data: RoutineCheckAskOption[] }) => response.data || [],
+    }),
+    getRoutineCheckRequests: builder.query<RoutineCheckRequest[], void>({
+        query: () => 'routine-checks/requests',
+        transformResponse: (response: { data: RoutineCheckRequest[] }) => response.data || [],
+        providesTags: [{ type: 'RoutineCheck', id: 'REQUESTS' }],
+    }),
+    createRoutineCheckRequest: builder.mutation<RoutineCheckRequest, CreateRoutineCheckRequestPayload>({
+        query: (body) => ({ url: 'routine-checks/requests', method: 'POST', body }),
+        transformResponse: (response: { data: RoutineCheckRequest }) => response.data,
+        invalidatesTags: [{ type: 'RoutineCheck', id: 'REQUESTS' }],
     }),
 
     // Presence: the app says "I'm open" about once a minute; the server counts a
@@ -3559,6 +3579,9 @@ export const {
   useGetOperationTrailQuery,
   useGetRoutineChecksQuery,
   useCreateRoutineCheckMutation,
+  useGetRoutineCheckAskOptionsQuery,
+  useGetRoutineCheckRequestsQuery,
+  useCreateRoutineCheckRequestMutation,
   useSendHeartbeatMutation,
   useGetOnlineUserIdsQuery,
   useGetMyAttendanceQuery,

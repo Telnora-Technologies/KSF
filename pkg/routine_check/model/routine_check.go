@@ -83,6 +83,8 @@ type Request struct {
 	RequesterId uint      `gorm:"not null;index" json:"requester_id"`
 	OperationId uint      `gorm:"not null;index" json:"operation_id"`
 	Scope       string    `gorm:"type:varchar(10);not null" json:"scope"`
+	// In what capacity they asked: admin, gideon or team_lead.
+	RequesterRole string `gorm:"type:varchar(12);not null;default:''" json:"requester_role"`
 	Message     string    `gorm:"type:varchar(300);not null;default:''" json:"message"`
 }
 

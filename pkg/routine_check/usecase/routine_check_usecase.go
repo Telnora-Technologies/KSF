@@ -292,7 +292,7 @@ func CreateRequest(actor userModel.Users, req model.CreateRequestRequest) (model
 		return model.RequestView{}, errors.New("there is nobody to ask")
 	}
 
-	rq := model.Request{RequesterId: actor.ID, OperationId: op.ID, Scope: req.Scope, Message: req.Message}
+	rq := model.Request{RequesterId: actor.ID, OperationId: op.ID, Scope: req.Scope, Message: req.Message, RequesterRole: requesterRole}
 	err := db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&rq).Error; err != nil {
 			return err
@@ -439,6 +439,8 @@ func requestViews(db *gorm.DB, actor userModel.Users, reqs []model.Request) ([]m
 			Targets: []model.RequestTargetView{},
 		}
 		switch {
+		case r.RequesterRole != "":
+			v.RequesterRole = r.RequesterRole
 		case gideon[r.OperationId] == r.RequesterId:
 			v.RequesterRole = "gideon"
 		case roleOf[[2]uint{r.OperationId, r.RequesterId}] != "":
