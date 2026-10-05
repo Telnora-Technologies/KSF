@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2, LogIn, LogOut, MapPin, Users } from 'lucide-react';
 import { attendanceApi, ApiAttendanceRecord } from '../../services/api';
+import { OnlineDot } from '../../components/shared/OnlineDot';
 
 // Twin of the phone's AttendanceScreen: who has checked in, for one day, with
 // the time and place of each check-in and check-out. What a person sees is
@@ -75,7 +76,7 @@ const AttendancePage: React.FC = () => {
             {rows.map((r) => (
               <div key={r.id} className="bg-white rounded-xl border border-gray-200 p-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-extrabold text-gray-900">{`${r.firstname} ${r.lastname}`.trim() || `User #${r.user_id}`}</span>
+                  <span className="font-extrabold text-gray-900 flex-1"><OnlineDot online={Boolean(r.online)} />{`${r.firstname} ${r.lastname}`.trim() || `User #${r.user_id}`}</span>
                   <span className={`text-[11px] font-extrabold uppercase ${r.checked_out_at ? 'text-gray-500' : 'text-green-600'}`}>{r.checked_out_at ? 'Checked out' : 'On site'}</span>
                 </div>
                 <a href={mapUrl(r.in_latitude, r.in_longitude)} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-gray-800 hover:text-indigo-700">

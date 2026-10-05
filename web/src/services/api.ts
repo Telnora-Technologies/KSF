@@ -630,6 +630,7 @@ export interface ApiAttendanceRecord {
   out_address?: string;
   hours_worked: number;
   mock_location: boolean;
+  online?: boolean;
 }
 export interface ApiAttendanceStatus {
   day: string;
@@ -2748,6 +2749,15 @@ class ApiClient {
       return this.request('/incident/my-teammates');
   }
 
+  // --- Presence: the app says "I'm open" about once a minute; the server counts
+  // a person online for 3 minutes after their last beat ---
+  async sendHeartbeat(): Promise<{ success: boolean }> {
+      return this.request('/presence/heartbeat', { method: 'POST' });
+  }
+  async getOnlineUserIds(): Promise<{ success: boolean; data: number[] }> {
+      return this.request('/presence/online');
+  }
+
   // --- Attendance: check-in / check-out with time and location (one per
   // person per operation per day; the server enforces it) ---
   async getMyAttendance(): Promise<{ success: boolean; data: ApiAttendanceStatus }> {
@@ -3161,6 +3171,10 @@ export const vipMemberApi = {
 export const leadershipApi = {
     getMyLeadershipDashboard: () => apiClient.getMyLeadershipDashboard(),
     getMyTeammates: () => apiClient.getMyTeammates(),
+};
+
+export const presenceApi = {
+    online: () => apiClient.getOnlineUserIds(),
 };
 
 export const attendanceApi = {

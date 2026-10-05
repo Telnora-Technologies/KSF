@@ -6,6 +6,7 @@ import {
 import { adminApi, incidentApi, ApiIncident, ApiUser } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import AttendanceCard from '../../components/shared/AttendanceCard';
+import { OnlineDot, useOnlineIds } from '../../components/shared/OnlineDot';
 
 // Mirrors frontend/src/features/gideon/screens/CommandScreen.tsx (phone):
 // "Gideon Command / Operational Center", Personnel + Incidents boxes, Quick
@@ -19,6 +20,7 @@ const VIOLET = '#8B5CF6';
 const GideonDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const onlineIds = useOnlineIds();
   const [loading, setLoading] = useState(true);
   const [incidents, setIncidents] = useState<ApiIncident[]>([]);
   const [members, setMembers] = useState<ApiUser[]>([]);
@@ -188,7 +190,7 @@ const GideonDashboard: React.FC = () => {
                   ? <img src={m.photo} alt="" className="w-11 h-11 rounded-full object-cover mr-3" />
                   : <span className="w-11 h-11 rounded-full bg-gray-200 text-gray-600 font-bold flex items-center justify-center mr-3">{(nameOf(m)[0] || '?').toUpperCase()}</span>}
                 <div className="flex-1 min-w-0">
-                  <div className="text-[15px] font-semibold text-gray-900">{nameOf(m)}</div>
+                  <div className="text-[15px] font-semibold text-gray-900"><OnlineDot online={onlineIds.has(Number(m.id))} />{nameOf(m)}</div>
                   <div className="text-xs text-gray-500">{roleOf(m)}</div>
                 </div>
                 <button onClick={() => go('chat')} aria-label={`Message ${nameOf(m)}`} className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-lg">

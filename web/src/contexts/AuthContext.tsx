@@ -261,6 +261,24 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setIsLoading(false);
   }, [getStoredToken, getStoredUser]);
 
+  // "I'm here": about once a minute while a dashboard tab is open and visible, so
+  // the server can show this person as Online (it counts someone online for 3
+  // minutes after the last beat). Nothing is stored. A hidden tab sends nothing.
+  useEffect(() => {
+    if (!user) return;
+    const beat = () => {
+      if (document.visibilityState !== 'visible') return;
+      apiClient.sendHeartbeat().catch(() => undefined);
+    };
+    beat();
+    const timer = window.setInterval(beat, 60000);
+    document.addEventListener('visibilitychange', beat);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', beat);
+    };
+  }, [user?.id]);
+
   const value: AuthContextType = {
     user,
     login,
