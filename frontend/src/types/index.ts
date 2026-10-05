@@ -1423,6 +1423,7 @@ export interface AttendanceRecord {
   out_address?: string;
   hours_worked: number;
   mock_location: boolean;
+  online?: boolean;
 }
 
 export interface AttendanceStatus {

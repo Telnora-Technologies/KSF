@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ActivityIndicator, TouchableOpacity, Modal, ScrollView, StyleSheet, Animated, Dimensions, Pressable, Text } from 'react-native';
+import { View, ActivityIndicator, TouchableOpacity, Modal, ScrollView, StyleSheet, Animated, Dimensions, Pressable, Text, AppState } from 'react-native';
 import { Tabs, router, Redirect, usePathname } from 'expo-router';
 import { useSelector, useDispatch } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,7 +8,7 @@ import { useAppTheme } from '../../src/theme/useAppTheme';
 import { setSelectedRole } from '../../src/state/features/authSlice';
 import { roleDetails } from '../../src/features/auth/screens/RoleSelectorScreen';
 import * as Location from 'expo-location';
-import { useUpdateUserLocationMutation, useGetChatConversationsQuery, useGetMyLeadershipDashboardQuery } from '../../src/state/features/apiSlice';
+import { useUpdateUserLocationMutation, useSendHeartbeatMutation, useGetChatConversationsQuery, useGetMyLeadershipDashboardQuery } from '../../src/state/features/apiSlice';
 import { canAccessScreen } from '../../src/utils/rolePermissions';
 import { UserRole } from '../../src/types';
 import OperationChoiceHost from '../../src/features/shared/components/OperationChoiceHost';
@@ -84,6 +84,7 @@ export default function AppLayout() {
   const { user, isAuthenticated, selectedRole } = useSelector((state: RootState) => state.auth);
   const dispatch = useDispatch();
   const [updateUserLocation] = useUpdateUserLocationMutation();
+  const [sendHeartbeat] = useSendHeartbeatMutation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isRolePickerVisible, setIsRolePickerVisible] = useState(false);
   const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
@@ -190,6 +191,27 @@ export default function AppLayout() {
       }
     };
   }, [isAuthenticated, updateUserLocation]);
+
+  // "I'm here": about once a minute while the app is on screen, so the server
+  // can show this person as Online (it counts someone online for 3 minutes
+  // after the last beat). Independent of location permission. A phone puts a
+  // background app to sleep, so Online honestly means "the app is open".
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const beat = () => {
+      if (AppState.currentState !== 'active') return;
+      sendHeartbeat().unwrap().catch(() => undefined);
+    };
+    beat();
+    const timer = setInterval(beat, 60000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') beat();
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [isAuthenticated, sendHeartbeat]);
 
   // Send the person to the step they still owe (sign-in, a forced new password, a role) —
   // except the two routes a role-less person is allowed to sit on (see NO_ROLE_ALLOWED_ROUTES).

@@ -2540,6 +2540,16 @@ export const apiSlice = createApi({
             : [{ type: 'Shift', id: 'LIST' }],
     }),
 
+    // Presence: the app says "I'm open" about once a minute; the server counts a
+    // person online for 3 minutes after their last beat. Nothing is stored.
+    sendHeartbeat: builder.mutation<void, void>({
+        query: () => ({ url: 'presence/heartbeat', method: 'POST' }),
+    }),
+    getOnlineUserIds: builder.query<number[], void>({
+        query: () => 'presence/online',
+        transformResponse: (response: { data: number[] }) => response.data || [],
+    }),
+
     // Check-in / check-out with location (one per person per operation per day).
     getMyAttendance: builder.query<AttendanceStatus, void>({
         query: () => 'attendance/me',
@@ -3463,6 +3473,8 @@ export const {
   useGetIncidentsQuery,
   useGetMyLeadershipDashboardQuery,
   useGetMyTeammatesQuery,
+  useSendHeartbeatMutation,
+  useGetOnlineUserIdsQuery,
   useGetMyAttendanceQuery,
   useGetAttendanceQuery,
   useCheckInMutation,

@@ -7,6 +7,7 @@ import type { AppTheme } from '../../../theme/theme';
 import type { AttendanceRecord } from '../../../types';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { AppHeader } from '../components/AppHeader';
+import { OnlineDot } from '../components/OnlineDot';
 
 // Who has checked in, for one day: the time and place each person checked in and
 // out. What a person sees is decided by the server: Admin and M&E see everyone,
@@ -85,6 +86,7 @@ const AttendanceScreen = () => {
               {rows.map((r) => (
                 <View key={r.id} style={styles.card}>
                   <View style={styles.cardTop}>
+                    <OnlineDot online={Boolean(r.online)} />
                     <Text style={styles.name}>{`${r.firstname} ${r.lastname}`.trim() || `User #${r.user_id}`}</Text>
                     <Text style={[styles.status, { color: r.checked_out_at ? theme.colors.textSecondary : theme.colors.success }]}>
                       {r.checked_out_at ? 'Checked out' : 'On site'}

@@ -31,11 +31,13 @@ import { ActionRow } from '../../shared/components/ActionRow';
 import { StatCard } from '../../shared/components/StatCard';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { AttendanceCard } from '../../shared/components/AttendanceCard';
+import { OnlineDot, useOnlineIds } from '../../shared/components/OnlineDot';
 
 const GideonCommandScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const { user } = useSelector((state: RootState) => state.auth);
+  const onlineIds = useOnlineIds();
 
   // API Hooks
   const { data: broadcasts } = useGetBroadcastsQuery();
@@ -282,7 +284,10 @@ const GideonCommandScreen = () => {
            <View key={index} style={styles.memberRow}>
              <Image source={{ uri: member.avatar }} style={styles.memberAvatar} />
              <View style={styles.memberInfo}>
-               <Text style={styles.memberName}>{member.name}</Text>
+               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                 <Text style={styles.memberName}>{member.name}</Text>
+                 <OnlineDot online={onlineIds.has(Number(member.id))} size={8} />
+               </View>
                <Text style={styles.memberRole}>{member.role}</Text>
              </View>
              <TouchableOpacity

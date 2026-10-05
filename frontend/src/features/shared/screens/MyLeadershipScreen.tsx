@@ -16,6 +16,7 @@ import type { AppTheme } from '../../../theme/theme';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { AppHeader } from '../components/AppHeader';
 import { StatusBadge } from '../components/StatusBadge';
+import { OnlineDot, useOnlineIds } from '../components/OnlineDot';
 
 // Mirrors OperationRosterScreen's ROLE_LABELS so the same names read
 // consistently wherever a roster role appears.
@@ -43,6 +44,22 @@ const statusType = (status: string): 'success' | 'warning' | 'error' | 'neutral'
   return 'neutral';
 };
 
+// One person on a team: a green/grey dot for whether their app is open right now,
+// a star for the lead, and their name.
+const MemberChip: React.FC<{ member: { user_id: number; name: string; is_lead: boolean }; styles: ReturnType<typeof createStyles>; theme: AppTheme }> = ({
+  member,
+  styles,
+  theme,
+}) => {
+  const online = useOnlineIds();
+  return (
+    <View style={[styles.memberChip, { borderColor: theme.colors.border }]}>
+      <OnlineDot online={online.has(member.user_id)} size={8} />
+      {member.is_lead && <Ionicons name="star" size={11} color={theme.colors.warning} style={{ marginRight: 4 }} />}
+      <Text style={[styles.memberChipText, { color: theme.colors.text }]}>{member.name || `User #${member.user_id}`}</Text>
+    </View>
+  );
+};
 const GroupCard: React.FC<{ group: LeadershipGroup; styles: ReturnType<typeof createStyles>; theme: AppTheme }> = ({
   group,
   styles,
@@ -91,10 +108,7 @@ const GroupCard: React.FC<{ group: LeadershipGroup; styles: ReturnType<typeof cr
       <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>Team</Text>
       <View style={styles.membersRow}>
         {group.members.map((m) => (
-          <View key={m.user_id} style={[styles.memberChip, { borderColor: theme.colors.border }]}>
-            {m.is_lead && <Ionicons name="star" size={11} color={theme.colors.warning} style={{ marginRight: 4 }} />}
-            <Text style={[styles.memberChipText, { color: theme.colors.text }]}>{m.name || `User #${m.user_id}`}</Text>
-          </View>
+          <MemberChip key={m.user_id} member={m} styles={styles} theme={theme} />
         ))}
       </View>
 
@@ -173,10 +187,7 @@ const TeammateCard: React.FC<{ group: LeadershipGroup; styles: ReturnType<typeof
     <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>Team</Text>
     <View style={styles.membersRow}>
       {group.members.map((m) => (
-        <View key={m.user_id} style={[styles.memberChip, { borderColor: theme.colors.border }]}>
-          {m.is_lead && <Ionicons name="star" size={11} color={theme.colors.warning} style={{ marginRight: 4 }} />}
-          <Text style={[styles.memberChipText, { color: theme.colors.text }]}>{m.name || `User #${m.user_id}`}</Text>
-        </View>
+        <MemberChip key={m.user_id} member={m} styles={styles} theme={theme} />
       ))}
     </View>
   </View>

@@ -26,6 +26,7 @@ import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+import { OnlineDot, useOnlineIds } from '../../shared/components/OnlineDot';
 
 const PERSONNEL_CSV_HEADERS = ['Name', 'Role', 'Status', 'Last Seen', 'Latitude', 'Longitude', 'Address'];
 
@@ -33,6 +34,7 @@ const TrackingScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const { user: authUser } = useSelector((state: RootState) => state.auth);
+  const onlineIds = useOnlineIds();
 
   const { data: usersData, isLoading: loading } = useGetUsersLocationsQuery(undefined, { pollingInterval: 10000 });
   const { data: userInfo } = useGetUserInfoQuery();
@@ -137,7 +139,10 @@ const TrackingScreen = () => {
             <View key={m.id} style={[styles.memberRow, { borderBottomColor: theme.colors.border }]}>
                 <Image source={{ uri: m.avatar }} style={styles.avatar} />
                 <View style={styles.memberInfo}>
-                    <Text style={[styles.memberName, { color: theme.colors.text }]}>{m.name}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <Text style={[styles.memberName, { color: theme.colors.text }]}>{m.name}</Text>
+                        <OnlineDot online={onlineIds.has(Number(m.id))} size={8} />
+                    </View>
                     <Text style={[styles.memberRole, { color: theme.colors.textSecondary }]}>{(m.role ? m.role.replace(/_/g, ' ') : 'No role')} • {m.lastSeen}</Text>
                 </View>
                 <StatusBadge label={m.status} type={m.status === 'Alert' ? 'error' : m.status === 'Active' ? 'success' : 'warning'} />
