@@ -14,4 +14,5 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("", GetUserBroadCasts).Methods("GET")
 	baseRoute.HandleFunc("/{id:[0-9]+}/receipts", GetBroadcastReceiptsHandler).Methods("GET")
 	baseRoute.HandleFunc("/{id:[0-9]+}", RecallBroadcastHandler).Methods("DELETE")
+	baseRoute.HandleFunc("/{id:[0-9]+}/everyone", RemoveBroadcastForEveryoneHandler).Methods("DELETE")
 }

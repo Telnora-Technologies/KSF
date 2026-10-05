@@ -100,6 +100,22 @@ func RecallBroadcastHandler(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, nil, "Broadcast recalled", http.StatusOK)
 }
 
+// RemoveBroadcastForEveryoneHandler handles DELETE /broadcast/{id}/everyone -
+// Admin only: takes a test or mistaken message away from every recipient, even
+// after it has been read.
+func RemoveBroadcastForEveryoneHandler(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(mux.Vars(r)["id"])
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid broadcast id", http.StatusBadRequest)
+		return
+	}
+	if err := usecase.RemoveBroadcastForEveryone(uint(id), req.GetLoggedInUser(r)); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
+		return
+	}
+	req.SendSuccessResponse(w, true, nil, "Message removed for everyone", http.StatusOK)
+}
+
 func GetUserBroadCasts(w http.ResponseWriter, r *http.Request) {
 	user := req.GetLoggedInUser(r)
 	user.GetRoles()

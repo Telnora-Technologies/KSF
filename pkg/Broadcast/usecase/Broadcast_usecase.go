@@ -665,6 +665,36 @@ func RecallBroadcast(broadcastId uint, actor userModel.Users) error {
 	})
 }
 
+// RemoveBroadcastForEveryone is Admin's way to take a test or mistaken message
+// away from every recipient's list, even after people have read it (RecallBroadcast
+// above refuses once anyone has). The broadcast, who it was aimed at, and every
+// recipient's notification about it are deleted, and the audit log keeps who
+// removed which message. Admin only - a sender who made a mistake asks Admin, or
+// recalls it while nobody has read it yet.
+func RemoveBroadcastForEveryone(broadcastId uint, actor userModel.Users) error {
+	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		return fmt.Errorf("only an Admin can remove a message for everyone")
+	}
+	db := database.GetDB()
+	var b model.Broadcast
+	if err := db.First(&b, broadcastId).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("DELETE FROM notifications WHERE reference_type = ? AND reference_id = ?", "broadcast", broadcastId).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		if err := tx.Where("broadcast_id = ?", broadcastId).Delete(&model.BroadcastTarget{}).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		if err := tx.Delete(&b).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		userrepo.UpdateAuditLog(actor, "broadcast_removed", fmt.Sprintf("removed broadcast %q for everyone", b.Title))
+		return nil
+	})
+}
+
 // nameOnlySenders cuts each broadcast's sender down to id and name. The list is
 // read by every recipient, and the sender's username, phone, email and rank are
 // none of their business (the screens only ever show the name).

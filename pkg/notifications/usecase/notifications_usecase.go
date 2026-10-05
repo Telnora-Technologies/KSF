@@ -93,7 +93,19 @@ func CreateNotificationsBulkTx(tx *gorm.DB, userIds []uint, nType model.Notifica
 const notificationListCap = 200
 
 func GetNotificationsForUser(userId uint, unreadOnly bool) ([]model.Notification, error) {
+	return GetNotificationsForUserView(userId, unreadOnly, false)
+}
+
+// GetNotificationsForUserView is GetNotificationsForUser with the choice of
+// list: the normal one (cleared == false: everything the person has NOT cleared)
+// or their Cleared view (cleared == true: only what they cleared, restorable).
+func GetNotificationsForUserView(userId uint, unreadOnly, cleared bool) ([]model.Notification, error) {
 	db := database.GetDB().Where("user_id = ?", userId)
+	if cleared {
+		db = db.Where("dismissed_at IS NOT NULL")
+	} else {
+		db = db.Where("dismissed_at IS NULL")
+	}
 	if unreadOnly {
 		db = db.Where("is_read = ?", false)
 	}
@@ -146,6 +158,54 @@ func MarkAllRead(userId uint) error {
 		return exception.HandleDBError(err)
 	}
 	return nil
+}
+
+// DismissNotification clears one notification from the caller's own list (it
+// is hidden, not deleted, and can be restored). Only a notification the person
+// has already read can be cleared, so an unread alert - above all an emergency -
+// is never swept away unseen.
+func DismissNotification(notificationId, userId uint) error {
+	var n model.Notification
+	if err := database.GetDB().Where("id = ? AND user_id = ?", notificationId, userId).First(&n).Error; err != nil {
+		return fmt.Errorf("notification not found")
+	}
+	if !n.IsRead {
+		return fmt.Errorf("read this notification before clearing it")
+	}
+	now := time.Now()
+	if err := database.GetDB().Model(&model.Notification{}).
+		Where("id = ? AND user_id = ?", notificationId, userId).
+		Update("dismissed_at", &now).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
+}
+
+// RestoreNotification puts a cleared notification back on the caller's list.
+func RestoreNotification(notificationId, userId uint) error {
+	result := database.GetDB().Model(&model.Notification{}).
+		Where("id = ? AND user_id = ?", notificationId, userId).
+		Update("dismissed_at", nil)
+	if result.Error != nil {
+		return exception.HandleDBError(result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return fmt.Errorf("notification not found")
+	}
+	return nil
+}
+
+// ClearReadNotifications clears every READ notification on the caller's own
+// list in one go. Unread ones are left alone. Returns how many were cleared.
+func ClearReadNotifications(userId uint) (int64, error) {
+	now := time.Now()
+	result := database.GetDB().Model(&model.Notification{}).
+		Where("user_id = ? AND is_read = ? AND dismissed_at IS NULL", userId, true).
+		Update("dismissed_at", &now)
+	if result.Error != nil {
+		return 0, exception.HandleDBError(result.Error)
+	}
+	return result.RowsAffected, nil
 }
 
 // HasNotification checks whether a notification already exists for a user/type/reference

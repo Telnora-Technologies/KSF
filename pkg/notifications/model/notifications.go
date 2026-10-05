@@ -33,6 +33,11 @@ type Notification struct {
 	ReferenceType string           `json:"reference_type,omitempty"`
 	ReferenceId   *uint            `json:"reference_id,omitempty"`
 	IsRead        bool             `gorm:"default:false;index" json:"is_read"`
+	// DismissedAt: the person cleared this notification from THEIR OWN list.
+	// Each person has their own row per notification, so clearing hides only
+	// their copy - nothing is deleted (they can restore it from the Cleared view),
+	// and nobody else's list changes. Only a read notification can be cleared.
+	DismissedAt *time.Time `gorm:"index" json:"dismissed_at,omitempty"`
 }
 
 type PushToken struct {

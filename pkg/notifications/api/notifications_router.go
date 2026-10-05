@@ -13,5 +13,9 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("", GetNotifications).Methods("GET")
 	baseRoute.HandleFunc("/{id:[0-9]+}/read", MarkNotificationRead).Methods("PATCH")
 	baseRoute.HandleFunc("/read-all", MarkAllRead).Methods("PATCH")
+	// Clearing is per person: it only hides the caller's own copy.
+	baseRoute.HandleFunc("/{id:[0-9]+}/dismiss", DismissNotification).Methods("PATCH")
+	baseRoute.HandleFunc("/{id:[0-9]+}/restore", RestoreNotification).Methods("PATCH")
+	baseRoute.HandleFunc("/clear-read", ClearReadNotifications).Methods("PATCH")
 	baseRoute.HandleFunc("/push-token", RegisterPushToken).Methods("POST")
 }

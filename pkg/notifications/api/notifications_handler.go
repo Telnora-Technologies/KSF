@@ -13,7 +13,9 @@ func GetNotifications(w http.ResponseWriter, r *http.Request) {
 	user := req.GetLoggedInUser(r)
 	unreadOnly := r.URL.Query().Get("unread") == "true"
 
-	notifications, err := usecase.GetNotificationsForUser(user.ID, unreadOnly)
+	cleared := r.URL.Query().Get("cleared") == "true"
+
+	notifications, err := usecase.GetNotificationsForUserView(user.ID, unreadOnly, cleared)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -40,6 +42,57 @@ func MarkNotificationRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.SendSuccessResponse(w, true, nil, "Notification marked as read", http.StatusOK)
+}
+
+// notificationIdFromRequest reads the {id} of a notification route.
+func notificationIdFromRequest(w http.ResponseWriter, r *http.Request) (uint, bool) {
+	item, err := req.GetRequestParams(r, "id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return 0, false
+	}
+	intID, err := strconv.Atoi(item)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid notification ID", http.StatusBadRequest)
+		return 0, false
+	}
+	return uint(intID), true
+}
+
+// DismissNotification clears one READ notification from the caller's own list.
+func DismissNotification(w http.ResponseWriter, r *http.Request) {
+	id, ok := notificationIdFromRequest(w, r)
+	if !ok {
+		return
+	}
+	if err := usecase.DismissNotification(id, req.GetLoggedInUser(r).ID); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, nil, "Notification cleared", http.StatusOK)
+}
+
+// RestoreNotification puts a cleared notification back on the caller's list.
+func RestoreNotification(w http.ResponseWriter, r *http.Request) {
+	id, ok := notificationIdFromRequest(w, r)
+	if !ok {
+		return
+	}
+	if err := usecase.RestoreNotification(id, req.GetLoggedInUser(r).ID); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, nil, "Notification restored", http.StatusOK)
+}
+
+// ClearReadNotifications clears every read notification on the caller's own list.
+func ClearReadNotifications(w http.ResponseWriter, r *http.Request) {
+	n, err := usecase.ClearReadNotifications(req.GetLoggedInUser(r).ID)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, map[string]int64{"cleared": n}, "Read notifications cleared", http.StatusOK)
 }
 
 // MarkAllRead marks every unread notification for the logged-in user as read
