@@ -296,6 +296,8 @@ const OperationMapScreen = () => {
           </View>
         )}
 
+        <Text style={styles.privacy}>Everyone on this operation can see where everyone else on it is while it is running.</Text>
+
         <Text style={styles.listTitle}>{shown.length} {shown.length === 1 ? 'person' : 'people'}{data.incidents.length ? ` · ${data.incidents.length} incident${data.incidents.length === 1 ? '' : 's'} on the map` : ''}</Text>
         {shown.map((p) => (
           <TouchableOpacity key={p.user_id} style={styles.row} onPress={() => focusOn(p)} accessibilityRole="button" accessibilityLabel={`Show ${p.name} on the map`}>
@@ -339,6 +341,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   noPin: { position: 'absolute', left: 8, right: 8, bottom: 8, backgroundColor: 'rgba(15,23,42,0.85)', borderRadius: 10, padding: 8 },
   noPinText: { color: '#FFFFFF', fontSize: 11, textAlign: 'center' },
   list: { flex: 1, paddingHorizontal: 16, marginTop: 12 },
+  privacy: { fontSize: 11, color: theme.colors.textSecondary, marginBottom: 10 },
   listTitle: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5, color: theme.colors.textSecondary, marginBottom: 8 },
   card: { backgroundColor: theme.colors.card, borderRadius: 14, borderWidth: 2, padding: 14, marginBottom: 12, gap: 3 },
   cardName: { fontSize: 16, fontWeight: '800', color: theme.colors.text },

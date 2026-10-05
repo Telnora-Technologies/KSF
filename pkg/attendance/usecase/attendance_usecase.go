@@ -250,13 +250,30 @@ func PickOperation(actor userModel.Users, asked uint) (uint, error) {
 // hold the author and the operation:
 //   - Admin and M&E: everything;
 //   - Gideon: rows on the operations they command, plus their own and their team's;
-//   - anyone else: their own and their teammates' (same operation and role).
-func VisibleTo(actor userModel.Users, q *gorm.DB, userCol, opCol string) (*gorm.DB, error) {
+//   - anyone else: their own and their teammates' (same operation and role), or,
+//     with wholeOperation, everybody on the same running operation (owner decision
+//     2026-10-05, used where a position is shown: everybody on an operation can see
+//     where everybody else on it is). Routine checks stay team-only.
+func VisibleTo(actor userModel.Users, q *gorm.DB, userCol, opCol string, wholeOperation bool) (*gorm.DB, error) {
 	if seesEveryone(actor) {
 		return q, nil
 	}
 	var teammateIDs []uint
-	if err := database.GetDB().Raw(`SELECT DISTINCT mb.user_id
+	if wholeOperation {
+		// The rest of the roster, whatever their role, and the operation's Gideon.
+		if err := database.GetDB().Raw(`SELECT mb.user_id AS user_id
+			FROM special_role_assignments mine
+			JOIN operations o ON o.id = mine.operation_id AND o.status = ?
+			JOIN special_role_assignments mb ON mb.operation_id = mine.operation_id
+			WHERE mine.user_id = ?
+			UNION
+			SELECT o.gideon_id AS user_id
+			FROM special_role_assignments mine
+			JOIN operations o ON o.id = mine.operation_id AND o.status = ? AND o.gideon_id <> 0
+			WHERE mine.user_id = ?`, operationActive, actor.ID, operationActive, actor.ID).Scan(&teammateIDs).Error; err != nil {
+			return nil, exception.HandleDBError(err)
+		}
+	} else if err := database.GetDB().Raw(`SELECT DISTINCT mb.user_id
 		FROM special_role_assignments mine
 		JOIN operations o ON o.id = mine.operation_id AND o.status = ?
 		JOIN special_role_assignments mb ON mb.operation_id = mine.operation_id AND mb.role = mine.role
@@ -274,7 +291,7 @@ func VisibleTo(actor userModel.Users, q *gorm.DB, userCol, opCol string) (*gorm.
 // List returns the check-ins the person is allowed to see for one day:
 //   - Admin and M&E: everyone;
 //   - Gideon: everyone on the operations they command, plus their own;
-//   - anyone else: their own and their teammates' (same operation and role).
+//   - anyone else: their own and everybody else's on the same running operation.
 //
 // operationID 0 means all of the visible operations; day "" means today.
 func List(actor userModel.Users, operationID uint, day string) ([]model.View, error) {
@@ -289,7 +306,7 @@ func List(actor userModel.Users, operationID uint, day string) ([]model.View, er
 	if operationID != 0 {
 		q = q.Where("attendances.operation_id = ?", operationID)
 	}
-	q, err := VisibleTo(actor, q, "attendances.user_id", "attendances.operation_id")
+	q, err := VisibleTo(actor, q, "attendances.user_id", "attendances.operation_id", true)
 	if err != nil {
 		return nil, err
 	}

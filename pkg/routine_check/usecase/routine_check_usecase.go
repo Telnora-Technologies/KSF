@@ -101,7 +101,7 @@ func List(actor userModel.Users, operationID uint, day, status string) ([]model.
 	if status != "" {
 		q = q.Where("routine_checks.status = ?", status)
 	}
-	q, err := attendanceUsecase.VisibleTo(actor, q, "routine_checks.user_id", "routine_checks.operation_id")
+	q, err := attendanceUsecase.VisibleTo(actor, q, "routine_checks.user_id", "routine_checks.operation_id", false)
 	if err != nil {
 		return nil, err
 	}

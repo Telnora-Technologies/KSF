@@ -17,11 +17,14 @@ import (
 	"github.com/ksf-service/utils/geo"
 )
 
+const operationActive = "active" // operations.status of a running operation
+
 // GetOperationMap builds the map of one operation for the person asking:
 //   - Admin and M&E: everyone on the operation, plus its incidents;
 //   - the operation's own Gideon: the same;
-//   - anyone else on the roster: only their own team (same role on this
-//     operation) and themselves - no incidents;
+//   - anyone else on the operation (any role, team lead or not): everyone on it
+//     - names, roles and positions only, never contact details - while the
+//     operation is running, but no incidents;
 //   - anyone not on the operation: refused.
 func GetOperationMap(actor userModel.Users, operationID uint) (model.OperationMap, error) {
 	db := database.GetDB()
@@ -66,27 +69,22 @@ func GetOperationMap(actor userModel.Users, operationID uint) (model.OperationMa
 	}
 
 	if !seesAll {
-		// A roster member sees only their own team on this operation.
-		var myRoles []string
+		// Owner decision (2026-10-05): everybody on an operation can see where
+		// everybody else on it is, team leads included - but only people who are
+		// on it, and only while it is running.
+		onIt := false
 		for _, m := range members {
 			if m.UserID == actor.ID {
-				myRoles = append(myRoles, m.Role)
+				onIt = true
+				break
 			}
 		}
-		if len(myRoles) == 0 {
+		if !onIt {
 			return model.OperationMap{}, errors.New("you are not on this operation")
 		}
-		mine := map[string]bool{}
-		for _, r := range myRoles {
-			mine[r] = true
+		if op.Status != operationActive {
+			return model.OperationMap{}, errors.New("this operation is not running, so its map is closed")
 		}
-		var kept []member
-		for _, m := range members {
-			if m.UserID == actor.ID || mine[m.Role] {
-				kept = append(kept, m)
-			}
-		}
-		members = kept
 	}
 
 	// One row per person: a person on two roles shows once (lead wins).

@@ -230,6 +230,8 @@ const OperationMapPage: React.FC = () => {
             </div>
           )}
 
+          <p className="text-xs text-gray-500">Everyone on this operation can see where everyone else on it is while it is running.</p>
+
           <h2 className="text-xs font-extrabold uppercase tracking-wide text-gray-500">
             {shown.length} {shown.length === 1 ? 'person' : 'people'}{data.incidents.length ? ` · ${data.incidents.length} incident${data.incidents.length === 1 ? '' : 's'} on the map` : ''}
           </h2>
