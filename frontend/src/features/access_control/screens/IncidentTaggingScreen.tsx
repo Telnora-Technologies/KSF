@@ -597,10 +597,23 @@ const IncidentTaggingScreen = () => {
         showAlertFailure(outcome)
         return
       }
-      Alert.alert('Success', reportSuccessText(outcome.sent), [{ text: 'OK', onPress: () => router.back() }])
+      Alert.alert('Success', reportSuccessText(outcome.sent), [{
+        text: 'OK',
+        onPress: () => {
+          // Going back can throw when there is no screen to return to.
+          try {
+            if (router.canGoBack()) router.back()
+            else router.replace('/(app)/dashboard')
+          } catch (e) {
+            console.warn('Incident tagging: could not leave the screen after submitting:', e)
+          }
+        },
+      }])
     } catch (error: any) {
       if (reportAlreadyExplained(error)) return
       if (flow.isSaved()) {
+        // Log the real cause - the dialog below cannot say what threw.
+        console.warn('Access control report was saved but a later step failed:', error)
         // The report itself was already saved; whatever threw happened
         // sending the alerts, past what runPending's own Promise.allSettled
         // could catch. Never call a saved report "failed".

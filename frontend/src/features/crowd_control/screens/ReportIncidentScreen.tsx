@@ -95,16 +95,26 @@ const ReportIncidentScreen = () => {
     // One flow for the life of this screen: the report is filed once, and trying
     // again after a failed alert sends only the alert (see utils/reportFlow.ts).
     const flow = useRef(createReportFlow()).current;
+    // Going back can throw when there is no screen to return to (e.g. the app was
+    // restarted on this screen). That must never turn a saved report into an error.
+    const safeBack = () => {
+        try {
+            if (router.canGoBack()) router.back();
+            else router.replace('/(app)/dashboard');
+        } catch (e) {
+            console.warn('Report screen: could not leave the screen after submitting:', e);
+        }
+    };
     const showOutcome = (o: FlowOutcome) => {
         if (o.failed.length === 0) {
             Alert.alert('Success', reportSuccessText(o.sent));
-            router.back();
+            safeBack();
             return;
         }
         const { title, message } = alertFailureText(o);
         Alert.alert(title, message, [
             { text: 'Try again', onPress: async () => showOutcome(await flow.retryAlerts()) },
-            { text: 'Close', style: 'cancel', onPress: () => router.back() },
+            { text: 'Close', style: 'cancel', onPress: () => safeBack() },
         ]);
     };
 
@@ -185,6 +195,8 @@ const ReportIncidentScreen = () => {
         } catch (err: any) {
             if (reportAlreadyExplained(err)) return;
             if (flow.isSaved()) {
+                // Log the real cause - the dialog below cannot say what threw.
+                console.warn('Crowd control report was saved but a later step failed:', err);
                 // The report itself was already saved; whatever threw happened
                 // sending the alert, past what runPending's own
                 // Promise.allSettled could catch. Never call a saved report

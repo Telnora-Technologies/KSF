@@ -252,12 +252,20 @@ const TagIncidentScreen = () => {
           }
           Alert.alert('Success', `Incident reported successfully${levelInfo ? ` — ${levelInfo.subtitle}` : ''}`, [
               { text: 'OK', onPress: () => {
-                  router.back();
+                  // Going back can throw when there is no screen to return to.
+                  try {
+                      if (router.canGoBack()) router.back();
+                      else router.replace('/(app)/dashboard');
+                  } catch (e) {
+                      console.warn('Tag incident: could not leave the screen after submitting:', e);
+                  }
               }}
           ]);
       } catch (error) {
           if (reportAlreadyExplained(error)) return;
           if (flow.isSaved()) {
+              // Log the real cause - the dialog below cannot say what threw.
+              console.warn('Surveillance report was saved but a later step failed:', error);
               // The report itself was already saved (flow.submit only reaches
               // runPending after `save()` returns); whatever threw happened
               // while sending the alert, past what runPending's own
