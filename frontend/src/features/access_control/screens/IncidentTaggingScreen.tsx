@@ -28,7 +28,7 @@ import {
   useUploadIncidentMediaMutation,
 } from '../../../state/features/apiSlice'
 import { reportAlreadyExplained } from '../../../utils/operationChoice'
-import { alertFailureText, createReportFlow, reportSuccessText, saveFailureText, type FlowOutcome, type PendingAlert } from '../../../utils/reportFlow'
+import { alertFailureText, createReportFlow, REPORT_SAVED_ALERT_UNKNOWN_TEXT, REPORT_SAVED_TITLE, reportSuccessText, saveFailureText, type FlowOutcome, type PendingAlert } from '../../../utils/reportFlow'
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
@@ -597,7 +597,7 @@ const IncidentTaggingScreen = () => {
         showAlertFailure(outcome)
         return
       }
-      Alert.alert('Success', reportSuccessText(outcome.sent), [{
+      Alert.alert(REPORT_SAVED_TITLE, reportSuccessText(outcome.sent), [{
         text: 'OK',
         onPress: () => {
           // Going back can throw when there is no screen to return to.
@@ -617,10 +617,7 @@ const IncidentTaggingScreen = () => {
         // The report itself was already saved; whatever threw happened
         // sending the alerts, past what runPending's own Promise.allSettled
         // could catch. Never call a saved report "failed".
-        Alert.alert(
-          'Report saved, alert status unknown',
-          'Your report was saved, but something went wrong sending the alert. Check Incident History to confirm, or resend the alert from there.'
-        )
+        Alert.alert(REPORT_SAVED_TITLE, REPORT_SAVED_ALERT_UNKNOWN_TEXT)
         return
       }
       const { title, message } = saveFailureText(error)

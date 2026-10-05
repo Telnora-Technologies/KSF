@@ -78,8 +78,17 @@ export function alertFailureText(o: FlowOutcome): { title: string; message: stri
   };
 }
 
+// The title every "your report is safely filed" dialog starts with, so a saved
+// report is always unmistakable at a glance.
+export const REPORT_SAVED_TITLE = 'Report saved ✓';
+
 export const reportSuccessText = (sent: string[]): string =>
-  'Report filed' + (sent.length > 0 ? `. Alert sent to: ${sent.join(', ')}` : '');
+  'Your report is saved' + (sent.length > 0 ? `. Alert sent to: ${sent.join(', ')}` : '.');
+
+// Shown when the report is saved but something went wrong afterwards and the app
+// cannot say whether the alert went out. Leads with the one fact that is certain.
+export const REPORT_SAVED_ALERT_UNKNOWN_TEXT =
+  'Your report is saved - you do not need to file it again. The app could not confirm whether the alert went out, so check Incident History to confirm, or resend the alert from there.';
 
 // How many people an emergency alert reached, from the server's answer. Alerts
 // from the field are addressed to named people, so the count is real; an Admin's

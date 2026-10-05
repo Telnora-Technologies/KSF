@@ -15,7 +15,7 @@ import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { useReportIncidentMutation, useCreateBroadcastMutation, useUploadIncidentMediaMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
 import { reportAlreadyExplained } from '../../../utils/operationChoice';
-import { alertFailureText, createReportFlow, saveFailureText, type FlowOutcome } from '../../../utils/reportFlow';
+import { alertFailureText, createReportFlow, REPORT_SAVED_ALERT_UNKNOWN_TEXT, REPORT_SAVED_TITLE, saveFailureText, type FlowOutcome } from '../../../utils/reportFlow';
 import { router } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
@@ -250,7 +250,7 @@ const TagIncidentScreen = () => {
               showAlertFailure(outcome);
               return;
           }
-          Alert.alert('Success', `Incident reported successfully${levelInfo ? ` — ${levelInfo.subtitle}` : ''}`, [
+          Alert.alert(REPORT_SAVED_TITLE, `Your report is saved${levelInfo ? ` — ${levelInfo.subtitle}` : ''}`, [
               { text: 'OK', onPress: () => {
                   // Going back can throw when there is no screen to return to.
                   try {
@@ -271,10 +271,7 @@ const TagIncidentScreen = () => {
               // while sending the alert, past what runPending's own
               // Promise.allSettled could catch. Never call a saved report
               // "failed" - that is what pushes someone into refiling it.
-              Alert.alert(
-                  'Report saved, alert status unknown',
-                  'Your report was saved, but something went wrong sending the alert. Check Incident History to confirm, or resend the alert from there.'
-              );
+              Alert.alert(REPORT_SAVED_TITLE, REPORT_SAVED_ALERT_UNKNOWN_TEXT);
               return;
           }
           const { title, message } = saveFailureText(error);
