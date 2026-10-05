@@ -1,17 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, BellOff, AlertCircle, MessageCircle, UserPlus, Settings, CheckCheck, Filter } from 'lucide-react';
+import { Bell, BellOff, AlertCircle, MessageCircle, UserPlus, Settings, CheckCheck, X, AlertTriangle } from 'lucide-react';
 import { notificationsApi, ApiNotification } from '../../services/api';
+import { useAuth } from '../../hooks/useAuth';
 import { cn } from '../../utils/cn';
 
-// Full Notifications page - the web equivalent of the phone app's
-// NotificationScreen (frontend/src/features/shared/notifications/NotificationScreen.tsx).
-// NotificationBell.tsx already covers the dropdown preview using the same
-// pkg/notifications REST endpoints (GET /notifications, PATCH .../read,
-// PATCH /read-all) - this page reuses the same notificationsApi calls for
-// a full, filterable, paginated-by-scroll list.
-// Same grouping and icons as the phone: Today / Yesterday / weekday, and a
-// coloured circle per kind (update = info blue, alert = red, message = green).
-const iconFor = (type: string) => {
+// Full Notifications page - twin of the phone's NotificationScreen. Each person
+// has their OWN copy of every notification, so reading, clearing or restoring one
+// only changes their own list. Layout: New (everything unread; emergencies and
+// critical reports first, pinned until read), then what has been read grouped by
+// day, and a Cleared tab (hidden, never deleted; Restore brings it back). Only a
+// READ notification can be cleared. Admin can remove a test or mistaken broadcast
+// for everyone.
+const iconFor = (type: string, urgent: boolean) => {
+  if (urgent) return { Icon: AlertTriangle, color: '#EF4444' };
   switch (type) {
     case 'shift_reminder': return { Icon: AlertCircle, color: '#EF4444' };
     case 'message':
@@ -23,40 +24,69 @@ const iconFor = (type: string) => {
   }
 };
 
+const KIND_LABEL: Record<string, string> = {
+  new_report: 'Report',
+  new_assignment: 'Assignment',
+  shift_reminder: 'Shift',
+  operational_update: 'Update',
+  message: 'Message',
+  broadcast: 'Broadcast',
+};
+
+const isUrgent = (n: ApiNotification) => /emergency|critical|\bsos\b/i.test(n.title);
+
+const relativeTime = (iso: string) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const mins = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24 && d.toDateString() === new Date().toDateString()) return `${hours} h ago`;
+  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+};
+
+const newestFirst = (a: ApiNotification, b: ApiNotification) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+
+const dayTitle = (iso: string) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Unknown date';
+  if (d.toDateString() === new Date().toDateString()) return 'Today';
+  if (d.toDateString() === new Date(Date.now() - 86400000).toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+};
+
 const groupByDay = (items: ApiNotification[]) => {
   const groups: { title: string; data: ApiNotification[] }[] = [];
-  const today = new Date();
-  const yesterday = new Date(Date.now() - 86400000);
-  const sorted = [...items].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  sorted.forEach((n) => {
-    const d = new Date(n.created_at);
-    let key = 'Unknown date';
-    if (!Number.isNaN(d.getTime())) {
-      key = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-      if (d.toDateString() === today.toDateString()) key = 'Today';
-      if (d.toDateString() === yesterday.toDateString()) key = 'Yesterday';
-    }
+  items.forEach((n) => {
+    const key = dayTitle(n.created_at);
     const g = groups.find((x) => x.title === key);
     if (g) g.data.push(n); else groups.push({ title: key, data: [n] });
   });
   return groups;
 };
+
+type Tab = 'all' | 'unread' | 'alerts' | 'cleared';
 const POLL_MS = 30000;
 
 const NotificationsPage: React.FC = () => {
+  const { user } = useAuth();
+  const isAdmin = user?.selectedRole === 'admin';
   const [notifications, setNotifications] = useState<ApiNotification[]>([]);
+  const [cleared, setCleared] = useState<ApiNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [filter, setFilter] = useState<'all' | 'unread'>('all');
-  const [markingAll, setMarkingAll] = useState(false);
+  const [tab, setTab] = useState<Tab>('all');
+  const [busy, setBusy] = useState(false);
 
   const fetchNotifications = useCallback(async () => {
     try {
-      const res = await notificationsApi.getNotifications();
+      const [res, clearedRes] = await Promise.all([notificationsApi.getNotifications(), notificationsApi.getNotifications(false, true)]);
       if (res.success) {
         setNotifications(res.data || []);
         setError(false);
       }
+      if (clearedRes.success) setCleared(clearedRes.data || []);
     } catch {
       setError(true);
     } finally {
@@ -80,60 +110,162 @@ const NotificationsPage: React.FC = () => {
   };
 
   const handleMarkAllRead = async () => {
-    setMarkingAll(true);
+    setBusy(true);
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
     try {
       await notificationsApi.markAllNotificationsRead();
     } catch {
       fetchNotifications();
     } finally {
-      setMarkingAll(false);
+      setBusy(false);
     }
   };
 
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
-  const visible = filter === 'unread' ? notifications.filter((n) => !n.is_read) : notifications;
+  const handleClear = async (id: number) => {
+    try {
+      await notificationsApi.dismissNotification(id);
+    } catch (e: any) {
+      alert(e?.message || 'Could not clear this notification.');
+    }
+    fetchNotifications();
+  };
+
+  const handleRestore = async (id: number) => {
+    try {
+      await notificationsApi.restoreNotification(id);
+    } catch (e: any) {
+      alert(e?.message || 'Could not restore this notification.');
+    }
+    fetchNotifications();
+  };
+
+  const handleClearRead = async () => {
+    if (!window.confirm('Clear read notifications? They move to your Cleared list, where you can restore them. Unread ones stay.')) return;
+    setBusy(true);
+    try {
+      await notificationsApi.clearReadNotifications();
+    } catch (e: any) {
+      alert(e?.message || 'Could not clear read notifications.');
+    }
+    setBusy(false);
+    fetchNotifications();
+  };
+
+  const handleRemoveForEveryone = async (n: ApiNotification) => {
+    if (!isAdmin || n.type !== 'broadcast' || !n.reference_id) return;
+    if (!window.confirm(`Remove "${n.title}" for EVERYONE? It disappears from every person's notifications and the broadcast history. Use this for test or mistaken messages.`)) return;
+    try {
+      await notificationsApi.removeBroadcastForEveryone(n.reference_id);
+    } catch (e: any) {
+      alert(e?.message || 'Could not remove this message.');
+    }
+    fetchNotifications();
+  };
+
+  const all = [...notifications].sort(newestFirst);
+  const unread = all.filter((n) => !n.is_read);
+  // Emergencies and critical reports first, then the rest, each newest first.
+  const newItems = [...unread.filter(isUrgent), ...unread.filter((n) => !isUrgent(n))];
+  const earlier = all.filter((n) => n.is_read);
+  const urgentAll = all.filter(isUrgent);
+  const clearedItems = [...cleared].sort(newestFirst);
+
+  const card = (n: ApiNotification, opts: { clearable?: boolean; cleared?: boolean } = {}) => {
+    const urgent = isUrgent(n);
+    const icon = iconFor(n.type, urgent);
+    const Icon = icon.Icon;
+    return (
+      <div
+        key={n.id}
+        role="button"
+        tabIndex={0}
+        onClick={() => { if (!n.is_read) handleMarkRead(n.id); }}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !n.is_read) handleMarkRead(n.id); }}
+        aria-label={`Notification: ${n.title}${!n.is_read ? ', unread' : ''}`}
+        className={cn(
+          'w-full text-left flex items-start rounded-xl p-3 mb-2 border cursor-pointer',
+          !n.is_read ? 'bg-indigo-50/60 border-indigo-200' : 'bg-white border-gray-200',
+          urgent && !n.is_read && 'border-l-4 border-l-red-500',
+        )}
+      >
+        <span className="w-9 h-9 rounded-full flex items-center justify-center mr-3 flex-shrink-0" style={{ backgroundColor: `${icon.color}22` }}>
+          <Icon className="w-5 h-5" style={{ color: icon.color }} />
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="flex items-center gap-1.5">
+            {!n.is_read && <span className={cn('w-2 h-2 rounded-full flex-shrink-0', urgent ? 'bg-red-500' : 'bg-indigo-600')} />}
+            <span className="text-[15px] font-bold text-gray-900 line-clamp-2">{n.title}</span>
+          </span>
+          {n.body && <span className="block text-sm text-gray-500 mt-0.5 leading-5 line-clamp-2">{n.body}</span>}
+          <span className="block text-[10px] font-extrabold uppercase tracking-wide text-gray-500 mt-1.5">
+            {urgent ? 'Emergency · ' : ''}{KIND_LABEL[n.type] || ''}
+            {isAdmin && n.type === 'broadcast' && n.reference_id ? (
+              <button
+                onClick={(e) => { e.stopPropagation(); handleRemoveForEveryone(n); }}
+                className="ml-3 normal-case tracking-normal font-bold text-red-600 hover:underline"
+              >
+                Remove for everyone
+              </button>
+            ) : null}
+          </span>
+        </span>
+        <span className="flex flex-col items-end gap-1.5 ml-2 min-w-[56px]">
+          <span className="text-[11px] text-gray-500">{relativeTime(n.created_at)}</span>
+          {opts.clearable && n.is_read && (
+            <button onClick={(e) => { e.stopPropagation(); handleClear(n.id); }} aria-label="Clear this notification" className="p-0.5 text-gray-400 hover:text-gray-700">
+              <X className="w-4 h-4" />
+            </button>
+          )}
+          {opts.cleared && (
+            <button onClick={(e) => { e.stopPropagation(); handleRestore(n.id); }} className="text-xs font-bold text-indigo-600 hover:underline">Restore</button>
+          )}
+        </span>
+      </div>
+    );
+  };
+
+  const tabs: { id: Tab; label: string; count?: number }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'unread', label: 'Unread', count: unread.length },
+    { id: 'alerts', label: 'Alerts', count: urgentAll.filter((n) => !n.is_read).length },
+    { id: 'cleared', label: 'Cleared' },
+  ];
+
+  const empty = (text: string) => (
+    <div className="py-14 text-center">
+      <BellOff className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+      <p className="text-base font-semibold text-gray-500">{text}</p>
+    </div>
+  );
 
   return (
     <div className="p-6 max-w-3xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
             <Bell className="w-6 h-6" />
             Notifications
           </h1>
-          {unreadCount > 0 && (
-            <p className="text-sm text-gray-500 mt-1">{unreadCount} unread</p>
-          )}
+          {unread.length > 0 && <p className="text-sm text-gray-500 mt-1">{unread.length} unread</p>}
         </div>
-        {unreadCount > 0 && (
-          <button
-            onClick={handleMarkAllRead}
-            disabled={markingAll}
-            className="flex items-center gap-2 text-sm font-medium text-primary-600 hover:text-primary-700 disabled:opacity-50"
-          >
-            <CheckCheck className="w-4 h-4" />
-            Mark all read
+        <div className="flex items-center gap-4 text-sm font-bold text-indigo-600">
+          <button onClick={handleMarkAllRead} disabled={busy || unread.length === 0} className="flex items-center gap-1.5 disabled:opacity-40">
+            <CheckCheck className="w-4 h-4" /> Mark all read
           </button>
-        )}
+          <button onClick={handleClearRead} disabled={busy || earlier.length === 0} className="disabled:opacity-40">Clear read</button>
+        </div>
       </div>
 
-      <div className="flex items-center gap-2 mb-4">
-        <Filter className="w-4 h-4 text-gray-400" />
-        <div className="flex bg-gray-100 rounded-lg p-1">
+      <div className="flex flex-wrap gap-2 mb-5">
+        {tabs.map((t) => (
           <button
-            onClick={() => setFilter('all')}
-            className={cn('px-3 py-1 rounded-md text-xs font-medium transition-colors', filter === 'all' ? 'bg-white shadow text-gray-900' : 'text-gray-500')}
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={cn('px-3 py-1.5 rounded-full border text-xs font-bold', tab === t.id ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 text-gray-800')}
           >
-            All
+            {t.label}{t.count ? ` · ${t.count}` : ''}
           </button>
-          <button
-            onClick={() => setFilter('unread')}
-            className={cn('px-3 py-1 rounded-md text-xs font-medium transition-colors', filter === 'unread' ? 'bg-white shadow text-gray-900' : 'text-gray-500')}
-          >
-            Unread
-          </button>
-        </div>
+        ))}
       </div>
 
       {loading ? (
@@ -141,50 +273,40 @@ const NotificationsPage: React.FC = () => {
       ) : error ? (
         <div className="py-14 text-center text-sm text-gray-500">
           Failed to load notifications.
-          <button onClick={() => fetchNotifications()} className="block mx-auto mt-2 text-indigo-600 hover:underline">
-            Retry
-          </button>
-        </div>
-      ) : visible.length === 0 ? (
-        <div className="py-14 text-center">
-          <BellOff className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-          <p className="text-base font-semibold text-gray-500">
-            {filter === 'unread' ? 'No unread notifications.' : 'No new notifications.'}
-          </p>
+          <button onClick={() => fetchNotifications()} className="block mx-auto mt-2 text-indigo-600 hover:underline">Retry</button>
         </div>
       ) : (
-        groupByDay(visible).map((group) => (
-          <div key={group.title} className="mb-6">
-            <h2 className="text-xs font-bold uppercase tracking-[0.8px] text-gray-500 mb-3">{group.title}</h2>
-            {group.data.map((n) => {
-              const icon = iconFor(n.type);
-              const Icon = icon.Icon;
-              return (
-                <button
-                  key={n.id}
-                  onClick={() => { if (!n.is_read) handleMarkRead(n.id); }}
-                  aria-label={`Notification: ${n.title}${!n.is_read ? ', unread' : ''}`}
-                  className={cn(
-                    'w-full text-left flex items-center bg-white rounded-xl p-4 mb-2.5 border',
-                    !n.is_read ? 'border-2 border-indigo-600' : 'border-gray-200'
-                  )}
-                >
-                  <span className="w-12 h-12 rounded-full flex items-center justify-center mr-4 flex-shrink-0" style={{ backgroundColor: icon.color }}>
-                    <Icon className="w-6 h-6 text-white" />
-                  </span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-[15px] font-bold text-gray-900">{n.title}</span>
-                    {n.body && <span className="block text-sm text-gray-500 mt-1 leading-5">{n.body}</span>}
-                  </span>
-                  <span className="text-xs text-gray-500 self-start ml-2">
-                    {new Date(n.created_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        ))
-      )}    </div>
+        <>
+          {tab === 'all' && (
+            <>
+              {newItems.length > 0 && (
+                <div className="mb-6">
+                  <h2 className="text-xs font-extrabold uppercase tracking-[0.8px] text-gray-500 mb-3">New · {newItems.length}</h2>
+                  {newItems.map((n) => card(n))}
+                </div>
+              )}
+              {groupByDay(earlier).map((g) => (
+                <div key={g.title} className="mb-6">
+                  <h2 className="text-xs font-extrabold uppercase tracking-[0.8px] text-gray-500 mb-3">{g.title}</h2>
+                  {g.data.map((n) => card(n, { clearable: true }))}
+                </div>
+              ))}
+              {all.length === 0 && empty('No notifications.')}
+            </>
+          )}
+          {tab === 'unread' && (newItems.length === 0 ? empty("You're all caught up.") : newItems.map((n) => card(n)))}
+          {tab === 'alerts' && (urgentAll.length === 0 ? empty('No emergency alerts.') : urgentAll.map((n) => card(n, { clearable: true })))}
+          {tab === 'cleared' && (
+            clearedItems.length === 0 ? empty('Nothing cleared.') : (
+              <>
+                <p className="text-xs text-gray-500 mb-3">Cleared notifications are hidden, not deleted. Click Restore to bring one back.</p>
+                {clearedItems.map((n) => card(n, { cleared: true }))}
+              </>
+            )
+          )}
+        </>
+      )}
+    </div>
   );
 };
 

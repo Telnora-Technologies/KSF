@@ -409,6 +409,8 @@ export interface ApiNotification {
   reference_type?: string;
   reference_id?: number;
   is_read: boolean;
+  // Set when the person cleared it from their own list (hidden, never deleted).
+  dismissed_at?: string | null;
 }
 
 // --- Team Chat (matches pkg/chat - see frontend's ChatScreen for the phone
@@ -2437,9 +2439,27 @@ class ApiClient {
   }
 
   // --- Notifications ---
-  async getNotifications(unreadOnly?: boolean): Promise<{ success: boolean; data: ApiNotification[] }> {
-      const endpoint = unreadOnly ? '/notifications?unread=true' : '/notifications';
-      return this.request(endpoint);
+  async getNotifications(unreadOnly?: boolean, cleared?: boolean): Promise<{ success: boolean; data: ApiNotification[] }> {
+      const qs: string[] = [];
+      if (unreadOnly) qs.push('unread=true');
+      if (cleared) qs.push('cleared=true');
+      return this.request(qs.length ? `/notifications?${qs.join('&')}` : '/notifications');
+  }
+
+  // Each person has their own copy of every notification: clearing only hides
+  // the caller's own (never deletes), a READ one only, and it can be restored.
+  async dismissNotification(notificationId: number): Promise<{ success: boolean; message: string }> {
+      return this.request(`/notifications/${notificationId}/dismiss`, { method: 'PATCH' });
+  }
+  async restoreNotification(notificationId: number): Promise<{ success: boolean; message: string }> {
+      return this.request(`/notifications/${notificationId}/restore`, { method: 'PATCH' });
+  }
+  async clearReadNotifications(): Promise<{ success: boolean; message: string }> {
+      return this.request('/notifications/clear-read', { method: 'PATCH' });
+  }
+  // Admin only: takes a test or mistaken broadcast away from EVERYONE's list.
+  async removeBroadcastForEveryone(broadcastId: number): Promise<{ success: boolean; message: string }> {
+      return this.request(`/broadcast/${broadcastId}/everyone`, { method: 'DELETE' });
   }
 
   async markNotificationRead(notificationId: number): Promise<{ success: boolean; data: ApiNotification }> {
@@ -3123,7 +3143,11 @@ export const shiftsApi = {
 };
 
 export const notificationsApi = {
-    getNotifications: (unreadOnly?: boolean) => apiClient.getNotifications(unreadOnly),
+    getNotifications: (unreadOnly?: boolean, cleared?: boolean) => apiClient.getNotifications(unreadOnly, cleared),
+    dismissNotification: (id: number) => apiClient.dismissNotification(id),
+    restoreNotification: (id: number) => apiClient.restoreNotification(id),
+    clearReadNotifications: () => apiClient.clearReadNotifications(),
+    removeBroadcastForEveryone: (broadcastId: number) => apiClient.removeBroadcastForEveryone(broadcastId),
     markNotificationRead: (notificationId: number) => apiClient.markNotificationRead(notificationId),
     markAllNotificationsRead: () => apiClient.markAllNotificationsRead(),
     registerPushToken: (data: Parameters<ApiClient['registerPushToken']>[0]) => apiClient.registerPushToken(data),
