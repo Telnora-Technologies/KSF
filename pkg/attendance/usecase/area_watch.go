@@ -9,6 +9,7 @@ import (
 	"github.com/ksf-service/pkg/attendance/model"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
+	userModel "github.com/ksf-service/pkg/users/model"
 )
 
 // leftAreaAfter is how long a person must stay beyond the venue circle before
@@ -60,8 +61,9 @@ func CheckVenueExit(userID uint, lat, lng float64) {
 	}
 }
 
-// areaRecipients: the operation's Gideon and the person's team lead(s) - the
-// leads of the same role on the same operation - never the person themselves.
+// areaRecipients: the operation's Gideon, the person's team lead(s) (leads of the
+// same role on the same operation), and every Admin and M&E - never the person
+// themselves.
 func areaRecipients(rec model.Attendance) []uint {
 	db := database.GetDB()
 	var ids []uint
@@ -69,7 +71,12 @@ func areaRecipients(rec model.Attendance) []uint {
 		UNION
 		SELECT tl.user_id FROM special_role_assignments mine
 		JOIN special_role_assignments tl ON tl.operation_id = mine.operation_id AND tl.role = mine.role AND tl.is_lead = true
-		WHERE mine.operation_id = ? AND mine.user_id = ?`, rec.OperationId, rec.OperationId, rec.UserId).Scan(&ids).Error; err != nil {
+		WHERE mine.operation_id = ? AND mine.user_id = ?
+		UNION
+		SELECT u.id FROM users u
+		JOIN user_roles ur ON ur.user_id = u.id
+		JOIN roles r ON r.id = ur.role_id AND r.name IN (?, ?)
+		WHERE u.deleted_at IS NULL`, rec.OperationId, rec.OperationId, rec.UserId, string(userModel.ROLE_ADMIN), string(userModel.ROLE_MONITORING)).Scan(&ids).Error; err != nil {
 		log.Println("CheckVenueExit: could not find who to tell:", err)
 		return nil
 	}
