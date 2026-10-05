@@ -477,7 +477,7 @@ const OperationMapScreen = () => {
           <Text style={styles.legendText}>★ team lead · a number is a group, tap to open it</Text>
         </View>
 
-        <Text style={styles.privacy}>Everyone on this operation can see where everyone else on it is while it is running.</Text>
+        <Text style={styles.privacy}>Admin, M&E and the operation's Gideon see everybody here. Team leads see their own team. Everyone else sees only themselves.</Text>
 
         {data.incidents.length > 0 && (
           <>

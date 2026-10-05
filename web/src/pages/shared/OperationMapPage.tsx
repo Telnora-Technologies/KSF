@@ -442,7 +442,7 @@ const OperationMapPage: React.FC = () => {
             <span>★ team lead · a number is a group, click it to open</span>
           </div>
 
-          <p className="text-xs text-gray-500">Everyone on this operation can see where everyone else on it is while it is running.</p>
+          <p className="text-xs text-gray-500">Admin, M&amp;E and the operation's Gideon see everybody here. Team leads see their own team. Everyone else sees only themselves.</p>
 
           {data.incidents.length > 0 && (
             <>

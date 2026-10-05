@@ -23,9 +23,10 @@ const operationActive = "active" // operations.status of a running operation
 // GetOperationMap builds the map of one operation for the person asking:
 //   - Admin and M&E: everyone on the operation, plus its incidents;
 //   - the operation's own Gideon: the same;
-//   - anyone else on the operation (any role, team lead or not): everyone on it
-//     - names, roles and positions only, never contact details - while the
-//     operation is running, but no incidents;
+//   - a team lead on the operation: themselves and their own team, plus the
+//     operation's incidents (names, roles and positions only, never contact
+//     details), while the operation is running;
+//   - any other person on the operation: only themselves, and no incidents;
 //   - anyone not on the operation: refused.
 func GetOperationMap(actor userModel.Users, operationID uint) (model.OperationMap, error) {
 	db := database.GetDB()
@@ -70,9 +71,8 @@ func GetOperationMap(actor userModel.Users, operationID uint) (model.OperationMa
 	}
 
 	if !seesAll {
-		// Owner decision (2026-10-05): everybody on an operation can see where
-		// everybody else on it is, team leads included - but only people who are
-		// on it, and only while it is running.
+		// Only people who are on the operation may open its map, and only while it
+		// is running; what they see of others is narrowed further below.
 		onIt := false
 		for _, m := range members {
 			if m.UserID == actor.ID {
@@ -109,6 +109,19 @@ func GetOperationMap(actor userModel.Users, operationID uint) (model.OperationMa
 		}
 		seen[m.UserID] = len(unique)
 		unique = append(unique, m)
+	}
+
+	// Owner decision 2026-10-05 (replacing the earlier "everybody sees everybody"):
+	// positions are shown to Admin, M&E and the operation's Gideon for everybody; a
+	// team lead sees their own team; an ordinary member sees only themselves.
+	if !seesAll {
+		visible := unique[:0:0]
+		for _, m := range unique {
+			if m.UserID == actor.ID || ledRoles[m.Role] {
+				visible = append(visible, m)
+			}
+		}
+		unique = visible
 	}
 
 	ids := make([]uint, 0, len(unique))
