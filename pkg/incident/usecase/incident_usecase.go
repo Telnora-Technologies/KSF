@@ -655,10 +655,12 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 			return nil, err
 		}
 		q := db.Preload(clause.Associations)
+		// A Gideon's own reports are always theirs to see, whether or not the
+		// report was linked to an operation or assigned to them.
 		if len(opIds) > 0 {
-			q = q.Where("assigned_to = ? OR operation_id IN ?", user.ID, opIds)
+			q = q.Where("creator_id = ? OR assigned_to = ? OR operation_id IN ?", user.ID, user.ID, opIds)
 		} else {
-			q = q.Where("assigned_to = ?", user.ID)
+			q = q.Where("creator_id = ? OR assigned_to = ?", user.ID, user.ID)
 		}
 		if err := q.Find(&incidents).Error; err != nil {
 			return nil, exception.HandleDBError(err)

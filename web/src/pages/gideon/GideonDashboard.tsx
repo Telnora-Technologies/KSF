@@ -4,6 +4,7 @@ import {
   Gem, FileText, Star, Calendar, Map as MapIcon, GitBranch, Bell, ChevronRight, MessageCircle, Loader2,
 } from 'lucide-react';
 import { adminApi, incidentApi, ApiIncident, ApiUser } from '../../services/api';
+import { useAuth } from '../../hooks/useAuth';
 
 // Mirrors frontend/src/features/gideon/screens/CommandScreen.tsx (phone):
 // "Gideon Command / Operational Center", Personnel + Incidents boxes, Quick
@@ -16,6 +17,7 @@ const VIOLET = '#8B5CF6';
 
 const GideonDashboard: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [incidents, setIncidents] = useState<ApiIncident[]>([]);
   const [members, setMembers] = useState<ApiUser[]>([]);
@@ -36,6 +38,20 @@ const GideonDashboard: React.FC = () => {
   const go = (page: string) => navigate(`/gideon?page=${page}`);
 
   const activeIncidents = incidents.filter((i) => i.status === 'Open');
+  // Reports this Gideon wrote themselves, any status, grouped by operation.
+  const myReportGroups = (() => {
+    const groups = new Map<string, any[]>();
+    incidents
+      .filter((i) => Number((i as any).creator_id) === Number(user?.id))
+      .forEach((i) => {
+        const key = (i as any).operation?.name || 'No operation';
+        groups.set(key, [...(groups.get(key) ?? []), i]);
+      });
+    return Array.from(groups.entries()).map(([operation, reports]) => ({
+      operation,
+      reports: [...reports].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
+    }));
+  })();
   const roleOf = (u: ApiUser) => (Array.isArray(u.roles) ? u.roles[0]?.role?.name : undefined) || 'Personnel';
   const nameOf = (u: ApiUser) => `${u.firstname || ''} ${u.lastname || ''}`.trim() || u.user_name;
   const shown = showAll ? members : members.slice(0, 5);
@@ -130,6 +146,34 @@ const GideonDashboard: React.FC = () => {
             })}
           </div>
         ) : <p className="text-center text-sm italic text-gray-500 py-4">No active incidents.</p>
+      ), <button onClick={() => go('incidents')} className="text-sm font-bold text-indigo-600">Full History</button>)}
+
+      {section('My Reports', (
+        loading ? <div className="flex justify-center py-4"><Loader2 className="w-6 h-6 animate-spin text-indigo-600" /></div> :
+        myReportGroups.length > 0 ? (
+          <div className="space-y-4">
+            {myReportGroups.map((group) => (
+              <div key={group.operation} className="space-y-2">
+                <div className="text-xs font-semibold text-gray-500">
+                  {group.operation} &middot; {group.reports.length} {group.reports.length === 1 ? 'report' : 'reports'}
+                </div>
+                {group.reports.slice(0, 5).map((inc: any) => {
+                  const tone = inc.status === 'Closed' || inc.status === 'Resolved' ? 'bg-green-100 text-green-800' : inc.status === 'Open' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800';
+                  return (
+                    <button key={inc.id} onClick={() => go('incidents')} aria-label={`View your report: ${inc.type}`}
+                      className="w-full flex items-center justify-between text-left bg-white rounded-xl border border-gray-200 p-4 hover:border-gray-300">
+                      <span className="flex-1 min-w-0 mr-3">
+                        <span className="block text-base font-bold text-gray-900">{inc.type}</span>
+                        <span className="block text-xs text-gray-500 mt-1">{new Date(inc.created_at).toLocaleString()} &bull; {inc.description}</span>
+                      </span>
+                      <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full ${tone}`}>{String(inc.status || '').toUpperCase()}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        ) : <p className="text-center text-sm italic text-gray-500 py-4">You haven&apos;t sent any reports yet.</p>
       ), <button onClick={() => go('incidents')} className="text-sm font-bold text-indigo-600">Full History</button>)}
 
       {section('Team Coordination', (

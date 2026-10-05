@@ -23,7 +23,6 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatusBadge } from '../../shared/components/StatusBadge';
-import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
 import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
 import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton';
 
@@ -55,8 +54,6 @@ const TrafficControlScreen = () => {
                 <StatCard count={Math.max(0, totalCapacity - totalOccupied)} label="Slots Left" color={theme.colors.success} />
                 <StatCard count={activeAlerts} label="Alerts" color={theme.colors.error} />
             </View>
-
-            <ShiftCheckInCard />
 
             <EmergencyAlertButton />
 

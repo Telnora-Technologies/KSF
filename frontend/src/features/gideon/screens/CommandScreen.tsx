@@ -70,6 +70,20 @@ const GideonCommandScreen = () => {
           tag: incident.severity.toUpperCase(),
       })) || [];
 
+  // Reports this Gideon wrote themselves, any status, grouped by operation.
+  const myReportGroups = useMemo(() => {
+    const mine = (incidents ?? []).filter((inc: Incident) => inc.creator_id === Number(user?.id));
+    const groups = new Map<string, Incident[]>();
+    mine.forEach((inc) => {
+      const key = inc.operation?.name || 'No operation';
+      groups.set(key, [...(groups.get(key) ?? []), inc]);
+    });
+    return Array.from(groups.entries()).map(([operation, reports]) => ({
+      operation,
+      reports: [...reports].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
+    }));
+  }, [incidents, user?.id]);
+
   const teamMembers = useMemo(() => {
     if (!users || users.length === 0) return [];
     return users.map((user: User) => {
@@ -229,6 +243,33 @@ const GideonCommandScreen = () => {
            </TouchableOpacity>
          )) :
          <Text style={styles.emptyText}>No active incidents.</Text>
+        }
+      </DashboardSection>
+
+      <DashboardSection title="My Reports" actionText="Full History" onActionPress={() => router.push('/(app)/incidentHistory')}>
+        {isLoadingIncidents ? <ActivityIndicator color={theme.colors.primary} /> :
+         myReportGroups.length > 0 ?
+         myReportGroups.map((group) => (
+           <View key={group.operation}>
+             <Text style={styles.memberRole}>{group.operation} · {group.reports.length} {group.reports.length === 1 ? 'report' : 'reports'}</Text>
+             {group.reports.slice(0, 5).map((inc) => (
+               <TouchableOpacity
+                 key={inc.id}
+                 style={styles.incidentCard}
+                 onPress={() => router.push('/(app)/incidentHistory')}
+                 accessibilityLabel={`View your report: ${inc.type}`}
+                 accessibilityRole="button"
+               >
+                 <View style={styles.incidentContent}>
+                   <Text style={styles.incidentTitle}>{inc.type}</Text>
+                   <Text style={styles.incidentDetails} numberOfLines={2}>{new Date(inc.created_at).toLocaleString()} • {inc.description}</Text>
+                 </View>
+                 <StatusBadge label={inc.status} type={inc.status === 'Closed' || inc.status === 'Resolved' ? 'success' : inc.status === 'Open' ? 'error' : 'warning'} />
+               </TouchableOpacity>
+             ))}
+           </View>
+         )) :
+         <Text style={styles.emptyText}>You haven&apos;t sent any reports yet.</Text>
         }
       </DashboardSection>
 
