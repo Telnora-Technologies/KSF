@@ -158,10 +158,15 @@ const LiveOperations: React.FC = () => {
   const [newOperationName, setNewOperationName] = useState('');
   const [newOperationVenue, setNewOperationVenue] = useState('');
   const [newOperationDate, setNewOperationDate] = useState('');
+  // Same fields as the phone: a plain calendar day, a start and end time, and an optional end date for a multi-day event.
+  const [newOperationStart, setNewOperationStart] = useState('');
+  const [newOperationEnd, setNewOperationEnd] = useState('');
+  const [newOperationMultiDay, setNewOperationMultiDay] = useState(false);
+  const [newOperationEndDate, setNewOperationEndDate] = useState('');
   // Optional venue pin; hadVenuePin remembers whether the saved operation had one so removing it sends an explicit clear.
   const [venuePin, setVenuePin] = useState<VenuePin | null>(null);
   const [hadVenuePin, setHadVenuePin] = useState(false);
-  const [selectedZoneId, setSelectedZoneId] = useState<number | null>(null);
+  const [, setSelectedZoneId] = useState<number | null>(null);
   // Reuses the create-operation modal in edit mode - web previously had no
   // way at all to correct an operation's own details once created, or
   // delete one (O-edit); both backend routes already existed, unused.
@@ -275,7 +280,11 @@ const LiveOperations: React.FC = () => {
     setEditingOperationId(operation.id);
     setNewOperationName(operation.name || operation.title || '');
     setNewOperationVenue(operation.venue || '');
-    setNewOperationDate(operation.event_date ? new Date(operation.event_date).toISOString().slice(0, 16) : '');
+    setNewOperationDate(operation.event_date ? String(operation.event_date).slice(0, 10) : '');
+    setNewOperationStart(operation.start_time || '');
+    setNewOperationEnd(operation.end_time || '');
+    setNewOperationMultiDay(!!operation.end_date);
+    setNewOperationEndDate(operation.end_date ? String(operation.end_date).slice(0, 10) : '');
     setSelectedZoneId(operation.operational_zone_id || null);
     const hasPin = typeof operation.venue_latitude === 'number' && typeof operation.venue_longitude === 'number';
     setHadVenuePin(hasPin);
@@ -298,8 +307,12 @@ const LiveOperations: React.FC = () => {
 
   const handleCreateOperation = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newOperationName || !newOperationVenue || !newOperationDate || !selectedZoneId) {
-      alert('Please fill all fields, including selecting a zone.');
+    if (!newOperationName || !newOperationVenue || !newOperationDate || !newOperationStart || !newOperationEnd) {
+      alert('Please fill all fields, including start and end time.');
+      return;
+    }
+    if (newOperationMultiDay && !newOperationEndDate) {
+      alert('Please pick an end date, or turn off Multi-day event.');
       return;
     }
     setIsSubmitting(true);
@@ -308,8 +321,10 @@ const LiveOperations: React.FC = () => {
         await operationsApi.updateOperation(editingOperationId, {
           name: newOperationName,
           venue: newOperationVenue,
-          event_date: new Date(newOperationDate).toISOString(),
-          operational_zone_id: selectedZoneId,
+          event_date: newOperationDate,
+          start_time: newOperationStart,
+          end_time: newOperationEnd,
+          end_date: newOperationMultiDay && newOperationEndDate ? newOperationEndDate : null,
           ...(venuePin ? { venue_latitude: venuePin.latitude, venue_longitude: venuePin.longitude, venue_radius_m: venuePin.radius } : {}),
           ...(!venuePin && hadVenuePin ? { clear_venue_location: true } : {}),
         });
@@ -317,8 +332,10 @@ const LiveOperations: React.FC = () => {
         await operationsApi.createOperation({
           name: newOperationName,
           venue: newOperationVenue,
-          event_date: new Date(newOperationDate).toISOString(),
-          operational_zone_id: selectedZoneId,
+          event_date: newOperationDate,
+          start_time: newOperationStart,
+          end_time: newOperationEnd,
+          end_date: newOperationMultiDay && newOperationEndDate ? newOperationEndDate : undefined,
           ...(venuePin ? { venue_latitude: venuePin.latitude, venue_longitude: venuePin.longitude, venue_radius_m: venuePin.radius } : {}),
         });
       }
@@ -327,6 +344,10 @@ const LiveOperations: React.FC = () => {
       setNewOperationName('');
       setNewOperationVenue('');
       setNewOperationDate('');
+      setNewOperationStart('');
+      setNewOperationEnd('');
+      setNewOperationMultiDay(false);
+      setNewOperationEndDate('');
       setSelectedZoneId(null);
       setVenuePin(null);
       setHadVenuePin(false);
@@ -678,7 +699,7 @@ const LiveOperations: React.FC = () => {
 
       {section('Core Command', (
         <div className="grid grid-cols-2 gap-4">
-          {tile(Plus, '#EF4444', 'New Operation', 'Create & Setup', () => { setEditingOperationId(null); setVenuePin(null); setHadVenuePin(false); setIsOpModalOpen(true); })}
+          {tile(Plus, '#EF4444', 'New Operation', 'Create & Setup', () => { setEditingOperationId(null); setNewOperationName(''); setNewOperationVenue(''); setNewOperationDate(''); setNewOperationStart(''); setNewOperationEnd(''); setNewOperationMultiDay(false); setNewOperationEndDate(''); setVenuePin(null); setHadVenuePin(false); setIsOpModalOpen(true); })}
           {tile(Gem, '#F59E0B', 'Assign Gideon', 'Appoint Leader', () => go('assign-gideon'))}
           {tile(Navigation, '#3B82F6', 'Tracking', 'Live Positions', () => go('gps-tracking'))}
           {tile(Shield, '#10B981', 'Security', 'Force Rules', () => go('security'))}
@@ -836,19 +857,22 @@ const LiveOperations: React.FC = () => {
               className="bg-white border-gray-300 text-gray-900" label="Operation Name" value={newOperationName} onChange={(e) => setNewOperationName(e.target.value)} required />
                 <Input
               className="bg-white border-gray-300 text-gray-900" label="Venue" value={newOperationVenue} onChange={(e) => setNewOperationVenue(e.target.value)} required />
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Operational Zone</label>
-                  <select value={selectedZoneId || ''} onChange={(e) => setSelectedZoneId(Number(e.target.value))} required className="w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
-                    <option value="" disabled>Select a zone</option>
-                    {zones.map((zone) => (<option key={zone.id} value={zone.id}>{zone.name}</option>))}
-                  </select>
+                <Input
+              className="bg-white border-gray-300 text-gray-900" label="Event Date" type="date" value={newOperationDate} onChange={(e) => setNewOperationDate(e.target.value)} required />
+                <div className="grid grid-cols-2 gap-3">
+                  <Input className="bg-white border-gray-300 text-gray-900" label="Start Time" type="time" value={newOperationStart} onChange={(e) => setNewOperationStart(e.target.value)} required />
+                  <Input className="bg-white border-gray-300 text-gray-900" label="End Time" type="time" value={newOperationEnd} onChange={(e) => setNewOperationEnd(e.target.value)} required />
                 </div>
+                <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                  <input type="checkbox" checked={newOperationMultiDay} onChange={(e) => { setNewOperationMultiDay(e.target.checked); if (!e.target.checked) setNewOperationEndDate(''); }} /> Multi-day event
+                </label>
+                {newOperationMultiDay && (
+                  <Input className="bg-white border-gray-300 text-gray-900" label="End Date" type="date" value={newOperationEndDate} min={newOperationDate} onChange={(e) => setNewOperationEndDate(e.target.value)} required />
+                )}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Venue Location (optional)</label>
                   <VenuePinFields key={editingOperationId ?? 'new'} value={venuePin} onChange={setVenuePin} />
                 </div>
-                <Input
-              className="bg-white border-gray-300 text-gray-900" label="Event Date" type="datetime-local" value={newOperationDate} onChange={(e) => setNewOperationDate(e.target.value)} required />
               <div className="mt-6 flex justify-end space-x-3">
                 <Button type="button" variant="outline" onClick={() => { setIsOpModalOpen(false); setEditingOperationId(null); }} className="text-gray-700 border-gray-300 hover:bg-gray-50">Cancel</Button>
                 <Button type="submit" className="bg-gray-900 hover:bg-gray-800 text-white" disabled={isSubmitting}>

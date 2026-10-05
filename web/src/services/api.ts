@@ -1711,7 +1711,11 @@ class ApiClient {
     name: string;
     event_date: string;
     venue: string;
-    operational_zone_id: number;
+    // Zones are not part of the phone's operation form; the server accepts none.
+    operational_zone_id?: number;
+    start_time?: string;
+    end_time?: string;
+    end_date?: string;
     venue_latitude?: number;
     venue_longitude?: number;
     venue_radius_m?: number;
@@ -1766,6 +1770,9 @@ class ApiClient {
     venue: string;
     event_date: string;
     operational_zone_id: number;
+    start_time: string;
+    end_time: string;
+    end_date: string | null;
     status: string;
     // Venue pin: omitting these leaves the pin alone; clear_venue_location removes it.
     venue_latitude: number;
