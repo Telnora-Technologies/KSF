@@ -123,6 +123,11 @@ func CreateOperations(operation model.Operations) (model.Operations, error) {
 	if err := model.ValidateEventDateNotPast(operation.EventDate); err != nil {
 		return model.Operations{}, err
 	}
+	// A pin without a radius gets the default; "clear" has nothing to clear here.
+	if operation.VenueLatitude != nil && operation.VenueRadiusM == nil {
+		r := model.DefaultVenueRadiusM
+		operation.VenueRadiusM = &r
+	}
 	err := db.Save(&operation).Error
 	if err != nil {
 		return model.Operations{}, exception.HandleDBError(err)
@@ -513,6 +518,23 @@ func UpdateOperation(operationId uint, updates model.Operations, actor userModel
 	operation.StartTime = updates.StartTime
 	operation.EndTime = updates.EndTime
 	operation.EndDate = updates.EndDate
+	// Venue pin: unlike the fields above, an edit that omits it leaves it alone
+	// (an older app that does not know about the pin must never wipe it), so
+	// removing one takes the explicit clear flag.
+	if updates.ClearVenueLocation {
+		operation.VenueLatitude, operation.VenueLongitude, operation.VenueRadiusM = nil, nil, nil
+	} else {
+		if updates.VenueLatitude != nil && updates.VenueLongitude != nil {
+			operation.VenueLatitude, operation.VenueLongitude = updates.VenueLatitude, updates.VenueLongitude
+		}
+		if updates.VenueRadiusM != nil {
+			operation.VenueRadiusM = updates.VenueRadiusM
+		}
+		if operation.VenueLatitude != nil && operation.VenueRadiusM == nil {
+			r := model.DefaultVenueRadiusM
+			operation.VenueRadiusM = &r
+		}
+	}
 	if err := model.ValidateEndNotBeforeStart(operation.EventDate, operation.StartTime, operation.EndDate, operation.EndTime); err != nil {
 		return model.Operations{}, err
 	}

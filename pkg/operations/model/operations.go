@@ -65,6 +65,16 @@ type Operations struct {
 	StartTime         string            `gorm:"type:varchar(5)" json:"start_time,omitempty"`
 	EndDate           *string           `gorm:"type:varchar(10)" json:"end_date,omitempty"`
 	EndTime           string            `gorm:"type:varchar(5)" json:"end_time,omitempty"`
+	// Venue pin: the exact spot of the venue and how far around it still counts
+	// as "at the venue" (metres). All optional - an operation without a pin keeps
+	// working exactly as before. Everything map-based (check-in distance, the
+	// operation map, left-the-area alerts) builds on these.
+	VenueLatitude  *float64 `json:"venue_latitude,omitempty"`
+	VenueLongitude *float64 `json:"venue_longitude,omitempty"`
+	VenueRadiusM   *uint    `json:"venue_radius_m,omitempty"`
+	// ClearVenueLocation is a request flag, never stored: an edit that omits the
+	// pin leaves it alone, so removing one needs this explicit "clear it".
+	ClearVenueLocation bool `gorm:"-" json:"clear_venue_location,omitempty"`
 	// C6b: was a MySQL-only enum(...) column (with an unquoted default,
 	// itself a latent bug) - switched to a plain varchar so SQLite-backed
 	// tests can build this table too. Go-level validation already restricts
@@ -116,6 +126,35 @@ type GideonSummary struct {
 }
 
 const (
+	// DefaultVenueRadiusM is used when a pin is set without a radius.
+	DefaultVenueRadiusM uint = 150
+	MinVenueRadiusM     uint = 20
+	MaxVenueRadiusM     uint = 5000
+)
+
+// ValidateVenueLocation checks the optional venue pin: latitude and longitude
+// come together (or not at all), they must be a real position, and the radius
+// must be sensible.
+func (u *Operations) ValidateVenueLocation() error {
+	if (u.VenueLatitude == nil) != (u.VenueLongitude == nil) {
+		return fmt.Errorf("the venue location needs both a latitude and a longitude")
+	}
+	if u.VenueLatitude != nil {
+		lat, lng := *u.VenueLatitude, *u.VenueLongitude
+		if lat < -90 || lat > 90 || lng < -180 || lng > 180 {
+			return fmt.Errorf("the venue location is not a real position")
+		}
+		if lat == 0 && lng == 0 {
+			return fmt.Errorf("the venue location is not set - choose a point on the map")
+		}
+	}
+	if u.VenueRadiusM != nil && (*u.VenueRadiusM < MinVenueRadiusM || *u.VenueRadiusM > MaxVenueRadiusM) {
+		return fmt.Errorf("the venue radius must be between %d and %d metres", MinVenueRadiusM, MaxVenueRadiusM)
+	}
+	return nil
+}
+
+const (
 	OperationStatusActive    = "active"
 	OperationStatusCompleted = "completed"
 	OperationStatusArchived  = "archived"
@@ -159,6 +198,9 @@ func (u *Operations) Validate() error {
 			return ValidateEventDateFormat(*v)
 		})),
 	); err != nil {
+		return err
+	}
+	if err := u.ValidateVenueLocation(); err != nil {
 		return err
 	}
 	// Unlike ValidateEventDateNotPast (deliberately create-only, see its own
