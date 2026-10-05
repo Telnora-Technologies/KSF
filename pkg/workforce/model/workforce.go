@@ -165,12 +165,12 @@ func Init() {
 	// and adding a workforce person died with "Table workforce_id_slots doesn't
 	// exist". Each table is now built - and reported - on its own.
 	db := database.GetDB()
-	dbmigrate.Check(db.AutoMigrate(&Organization{}))
-	dbmigrate.Check(db.AutoMigrate(&Location{}))
-	dbmigrate.Check(db.AutoMigrate(&Workforce{}))
-	dbmigrate.Check(db.AutoMigrate(&Departments{}))
-	dbmigrate.Check(db.AutoMigrate(&WorkforceIDSlot{}))
-	dbmigrate.Check(db.AutoMigrate(&WorkforceIDAssignment{}))
+	dbmigrate.Check(dbmigrate.Tolerant(db, &Organization{}))
+	dbmigrate.Check(dbmigrate.Tolerant(db, &Location{}))
+	dbmigrate.Check(dbmigrate.Tolerant(db, &Workforce{}))
+	dbmigrate.Check(dbmigrate.Tolerant(db, &Departments{}))
+	dbmigrate.Check(dbmigrate.Tolerant(db, &WorkforceIDSlot{}))
+	dbmigrate.Check(dbmigrate.Tolerant(db, &WorkforceIDAssignment{}))
 }
 
 func (d Departments) ValidateCreateDepartment() error {

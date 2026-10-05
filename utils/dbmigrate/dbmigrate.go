@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+
+	"gorm.io/gorm"
 )
 
 var (
@@ -36,6 +38,26 @@ func Check(err error) {
 	msg := fmt.Sprintf("%s: %v", where, err)
 	failures = append(failures, msg)
 	log.Printf("MIGRATION FAILED (%s)", msg)
+}
+
+// Tolerant builds one table, and if that fails because a foreign-key constraint
+// cannot be added (leftover rows pointing at records that no longer exist - the
+// live system has a few), builds it again WITHOUT constraints so the columns and
+// indexes still arrive. A failed constraint used to abort the whole table, which
+// left it without its newest columns ("Unknown column 'name'"). The missing
+// constraint is the same state the table was already in, so nothing gets worse;
+// the first failure is still logged. Only call this during start-up, before the
+// server takes requests: it flips a setting shared by the whole connection.
+func Tolerant(db *gorm.DB, model interface{}) error {
+	err := db.AutoMigrate(model)
+	if err == nil {
+		return nil
+	}
+	log.Printf("migration of %T hit a problem, retrying without foreign-key constraints: %v", model, err)
+	previous := db.Config.DisableForeignKeyConstraintWhenMigrating
+	db.Config.DisableForeignKeyConstraintWhenMigrating = true
+	defer func() { db.Config.DisableForeignKeyConstraintWhenMigrating = previous }()
+	return db.AutoMigrate(model)
 }
 
 // Summary logs how many table-building steps ran and how many failed, and
