@@ -86,6 +86,9 @@ type MyStatus struct {
 	Day        string         `json:"day"`
 	Operations []OperationRef `json:"operations"`
 	Records    []View         `json:"records"`
+	// CanSeeList: this person may open the list of who has checked in (Admin, M&E,
+	// a Gideon, a team lead). Everyone else sees only their own check-in.
+	CanSeeList bool `json:"can_see_list"`
 }
 
 type CheckRequest struct {

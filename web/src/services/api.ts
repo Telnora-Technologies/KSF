@@ -769,6 +769,8 @@ export interface ApiAttendanceStatus {
   day: string;
   operations: { id: number; name: string }[];
   records: ApiAttendanceRecord[];
+  // May open the list of who has checked in (Admin, M&E, Gideon, team lead).
+  can_see_list?: boolean;
 }
 export interface ApiAttendanceCheckPayload {
   operation_id?: number;

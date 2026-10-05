@@ -154,9 +154,11 @@ const AttendanceCard: React.FC = () => {
         </button>
       )}
 
-      <button onClick={() => navigate(`${location.pathname}?page=attendance`)} className="w-full text-center text-sm font-bold text-indigo-600 pt-1">
-        See who has checked in
-      </button>
+      {status.can_see_list && (
+        <button onClick={() => navigate(`${location.pathname}?page=attendance`)} className="w-full text-center text-sm font-bold text-indigo-600 pt-1">
+          See who has checked in
+        </button>
+      )}
 
       <button onClick={() => navigate(`${location.pathname}?page=operation-map`)} className="w-full text-center text-sm font-bold text-indigo-600">
         See the team on the map

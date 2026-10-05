@@ -9,6 +9,7 @@ import (
 
 	"github.com/ksf-service/config/database"
 	attendanceModel "github.com/ksf-service/pkg/attendance/model"
+	attendanceUsecase "github.com/ksf-service/pkg/attendance/usecase"
 	"github.com/ksf-service/pkg/operation_map/model"
 	presenceUsecase "github.com/ksf-service/pkg/presence/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
@@ -84,6 +85,15 @@ func GetOperationMap(actor userModel.Users, operationID uint) (model.OperationMa
 		}
 		if op.Status != operationActive {
 			return model.OperationMap{}, errors.New("this operation is not running, so its map is closed")
+		}
+	}
+
+	// The roles the viewer leads on this operation: a team lead sees check-in details
+	// of their own team only (owner decision 2026-10-05).
+	ledRoles := map[string]bool{}
+	for _, m := range members {
+		if m.UserID == actor.ID && m.IsLead {
+			ledRoles[m.Role] = true
 		}
 	}
 
@@ -163,7 +173,7 @@ func GetOperationMap(actor userModel.Users, operationID uint) (model.OperationMa
 			LastSeenAt: u.UpdatedAt,
 			Online:     online[m.UserID],
 		}
-		if c, ok := checkByUser[m.UserID]; ok {
+		if c, ok := checkByUser[m.UserID]; ok && attendanceUsecase.CheckInDetailsVisible(actor, m.UserID, m.Role, op.GideonID, ledRoles) {
 			t := c.CheckedInAt
 			p.CheckedIn = true
 			p.CheckedInAt = &t

@@ -232,7 +232,7 @@ func GetMyStatus(actor userModel.Users) (model.MyStatus, error) {
 	if records == nil {
 		records = []model.View{}
 	}
-	return model.MyStatus{Day: day, Operations: ops, Records: records}, nil
+	return model.MyStatus{Day: day, Operations: ops, Records: records, CanSeeList: CanSeeCheckInList(actor)}, nil
 }
 
 // CandidateOperations and PickOperation are shared with the other "report from
@@ -288,10 +288,12 @@ func VisibleTo(actor userModel.Users, q *gorm.DB, userCol, opCol string, wholeOp
 	return q.Where(userCol+" IN ?", teammateIDs), nil
 }
 
-// List returns the check-ins the person is allowed to see for one day:
+// List returns the check-ins the person is allowed to see for one day (owner
+// decision 2026-10-05: only Gideon, Admin, M&E and team leads see who checked in):
 //   - Admin and M&E: everyone;
 //   - Gideon: everyone on the operations they command, plus their own;
-//   - anyone else: their own and everybody else's on the same running operation.
+//   - team lead: their own team (same operation and role), plus their own;
+//   - anyone else: only their own.
 //
 // operationID 0 means all of the visible operations; day "" means today.
 func List(actor userModel.Users, operationID uint, day string) ([]model.View, error) {
@@ -306,10 +308,7 @@ func List(actor userModel.Users, operationID uint, day string) ([]model.View, er
 	if operationID != 0 {
 		q = q.Where("attendances.operation_id = ?", operationID)
 	}
-	q, err := VisibleTo(actor, q, "attendances.user_id", "attendances.operation_id", true)
-	if err != nil {
-		return nil, err
-	}
+	q = visibleCheckIns(actor, q)
 
 	var views []model.View
 	if err := q.Order("attendances.checked_in_at").Scan(&views).Error; err != nil {
@@ -335,4 +334,43 @@ func trim(s string, max int) string {
 
 func roundHours(h float64) float64 {
 	return float64(int(h*100+0.5)) / 100
+}
+
+// visibleCheckIns narrows a check-in query to what the person may see.
+func visibleCheckIns(actor userModel.Users, q *gorm.DB) *gorm.DB {
+	if seesEveryone(actor) {
+		return q
+	}
+	return q.Where(`(
+			attendances.user_id = ?
+			OR attendances.operation_id IN (SELECT id FROM operations WHERE gideon_id = ?)
+			OR EXISTS (SELECT 1 FROM special_role_assignments mine
+				JOIN special_role_assignments mb ON mb.operation_id = mine.operation_id AND mb.role = mine.role
+				WHERE mine.user_id = ? AND mine.is_lead = true
+				AND mine.operation_id = attendances.operation_id AND mb.user_id = attendances.user_id)
+		)`, actor.ID, actor.ID, actor.ID)
+}
+
+// CanSeeCheckInList: Admin, M&E, a Gideon of a running operation, or a team lead
+// on a running operation may open the "who has checked in" list.
+func CanSeeCheckInList(actor userModel.Users) bool {
+	if seesEveryone(actor) {
+		return true
+	}
+	var n int64
+	database.GetDB().Raw(`SELECT
+		(SELECT COUNT(*) FROM operations WHERE status = ? AND gideon_id = ?)
+		+ (SELECT COUNT(*) FROM special_role_assignments a JOIN operations o ON o.id = a.operation_id AND o.status = ?
+			WHERE a.user_id = ? AND a.is_lead = true)`, operationActive, actor.ID, operationActive, actor.ID).Scan(&n)
+	return n > 0
+}
+
+// CheckInDetailsVisible says whether the person may see that someone checked in
+// on an operation (and when, and how far from the venue): Admin and M&E, that
+// operation's Gideon, the person's own team lead, and the person themselves.
+func CheckInDetailsVisible(actor userModel.Users, subjectUserID uint, subjectRole string, opGideonID uint, led map[string]bool) bool {
+	if seesEveryone(actor) || actor.ID == subjectUserID || (opGideonID != 0 && opGideonID == actor.ID) {
+		return true
+	}
+	return led[subjectRole]
 }

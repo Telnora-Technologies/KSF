@@ -1453,6 +1453,8 @@ export interface AttendanceStatus {
   day: string;
   operations: { id: number; name: string }[];
   records: AttendanceRecord[];
+  // May open the list of who has checked in (Admin, M&E, Gideon, team lead).
+  can_see_list?: boolean;
 }
 
 export interface AttendanceCheckPayload {
