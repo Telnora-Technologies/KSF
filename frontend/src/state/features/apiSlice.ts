@@ -592,6 +592,9 @@ const mapApiUserToUser = (apiUser: any): User => {
 const mapApiOperationToOperation = (op: any): Operation => ({
   id: op.id.toString(),
   title: op.title || op.name,
+  venue_latitude: op.venue_latitude ?? null,
+  venue_longitude: op.venue_longitude ?? null,
+  venue_radius_m: op.venue_radius_m ?? null,
   event_date_raw: op.event_date,
   // event_date is a bare "YYYY-MM-DD" with no time of day - read it as the
   // literal calendar day it is, never as a UTC instant (that parsing would

@@ -9,7 +9,9 @@ import {
   Modal,
   TextInput,
   Switch,
+  ScrollView,
 } from 'react-native';
+import { VenuePinPicker, VenuePin, DEFAULT_VENUE_RADIUS } from '../components/VenuePinPicker';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { dateToEventDateString, dateToTimeOfDayString, timeOfDayStringToDate, eventDateStringToLocalDate } from '../../../utils/eventDate';
 import { useSelector } from 'react-redux';
@@ -99,6 +101,10 @@ const OperationsScreen = () => {
   const [editIsMultiDay, setEditIsMultiDay] = useState(false);
   const [editEndDate, setEditEndDate] = useState<Date | null>(null);
   const [showEditEndDatePicker, setShowEditEndDatePicker] = useState(false);
+  // Venue pin being edited; hadPin remembers whether the saved operation had one,
+  // so removing it sends an explicit "clear" (an edit that omits the pin keeps it).
+  const [editPin, setEditPin] = useState<VenuePin | null>(null);
+  const [hadPin, setHadPin] = useState(false);
   const { user } = useSelector((state: RootState) => state.auth);
   
   const { data: incidents } = useGetIncidentsQuery();
@@ -201,6 +207,9 @@ const OperationsScreen = () => {
     const endDateVal = op.end_date ? eventDateStringToLocalDate(op.end_date) : null;
     setEditIsMultiDay(!!endDateVal);
     setEditEndDate(endDateVal);
+    const hasPin = typeof op.venue_latitude === 'number' && typeof op.venue_longitude === 'number';
+    setHadPin(hasPin);
+    setEditPin(hasPin ? { latitude: op.venue_latitude as number, longitude: op.venue_longitude as number, radius: op.venue_radius_m || DEFAULT_VENUE_RADIUS } : null);
     setShowEditModal(true);
   };
 
@@ -250,6 +259,9 @@ const OperationsScreen = () => {
           end_time: dateToTimeOfDayString(editEndTime),
           end_date: editIsMultiDay && editEndDate ? dateToEventDateString(editEndDate) : null,
           status: selectedOp.status_raw,
+          ...(editPin
+            ? { venue_latitude: editPin.latitude, venue_longitude: editPin.longitude, venue_radius_m: editPin.radius }
+            : hadPin ? { clear_venue_location: true } : {}),
         }
       }).unwrap();
       setShowEditModal(false);
@@ -502,7 +514,7 @@ const OperationsScreen = () => {
               <Text style={styles.modalClose}>Close</Text>
             </TouchableOpacity>
           </View>
-          <View style={styles.modalBody}>
+          <ScrollView style={styles.modalBody} keyboardShouldPersistTaps="handled">
             <Text style={styles.detailLabel}>Title</Text>
             <TextInput style={styles.input} value={editName} onChangeText={setEditName} placeholder="Operation title" placeholderTextColor={theme.colors.textSecondary} />
 
@@ -570,8 +582,11 @@ const OperationsScreen = () => {
               </>
             )}
 
+            <Text style={styles.detailLabel}>Venue Location (optional)</Text>
+            <VenuePinPicker value={editPin} onChange={setEditPin} />
+
             <TouchableOpacity
-              style={[styles.saveBtn, saving && { opacity: 0.6 }]}
+              style={[styles.saveBtn, saving && { opacity: 0.6 }, { marginBottom: 40 }]}
               onPress={handleUpdate}
               disabled={saving}
               accessibilityLabel="Save changes"
@@ -579,7 +594,7 @@ const OperationsScreen = () => {
             >
               {saving ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.saveBtnText}>SAVE CHANGES</Text>}
             </TouchableOpacity>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 

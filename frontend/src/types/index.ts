@@ -1291,6 +1291,10 @@ export interface NewVipUserPayload {
 
 export interface Operation {
   id: string;
+  // Venue pin (optional): the exact spot and the radius (metres) that counts as at the venue.
+  venue_latitude?: number | null;
+  venue_longitude?: number | null;
+  venue_radius_m?: number | null;
   title: string;
   date: string;
   time: string;
@@ -1373,6 +1377,12 @@ export interface NewOperationPayload {
   // Optional: APK 1's UI doesn't expose Zones. The field (and full Zone
   // backend support) still exists for when it's reintroduced.
   operational_zone_id?: number;
+  // Optional venue pin (metres for the radius). An update that omits these
+  // leaves the pin alone; clear_venue_location removes it.
+  venue_latitude?: number;
+  venue_longitude?: number;
+  venue_radius_m?: number;
+  clear_venue_location?: boolean;
 }
 
 export interface UpdateOperationPayload extends Partial<NewOperationPayload> {

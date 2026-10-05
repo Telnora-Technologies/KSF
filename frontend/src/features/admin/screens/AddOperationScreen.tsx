@@ -20,6 +20,7 @@ import {
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import { dateToEventDateString, dateToTimeOfDayString } from '../../../utils/eventDate';
+import { VenuePinPicker, VenuePin } from '../components/VenuePinPicker';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -45,6 +46,8 @@ const AddOperationScreen = () => {
   const [isMultiDay, setIsMultiDay] = useState(false);
   const [endDate, setEndDate] = useState<Date | null>(null);
   const [showEndDatePicker, setShowEndDatePicker] = useState(false);
+  // Optional venue pin (exact spot + radius). Left empty, the operation works as before.
+  const [venuePin, setVenuePin] = useState<VenuePin | null>(null);
 
   const { user } = useSelector((state: RootState) => state.auth);
   const { data: broadcasts } = useGetBroadcastsQuery();
@@ -72,6 +75,7 @@ const AddOperationScreen = () => {
         start_time: dateToTimeOfDayString(startTime),
         end_time: dateToTimeOfDayString(endTime),
         end_date: isMultiDay && endDate ? dateToEventDateString(endDate) : undefined,
+        ...(venuePin ? { venue_latitude: venuePin.latitude, venue_longitude: venuePin.longitude, venue_radius_m: venuePin.radius } : {}),
       }).unwrap();
       Alert.alert('Success', 'Operation activated.');
       router.back();
@@ -147,6 +151,10 @@ const AddOperationScreen = () => {
             </TouchableOpacity>
           </>
         )}
+      </DashboardSection>
+
+      <DashboardSection title="Venue Location (optional)" containerStyle={{ marginTop: 8 }}>
+        <VenuePinPicker value={venuePin} onChange={setVenuePin} />
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
