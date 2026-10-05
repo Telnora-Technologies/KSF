@@ -25,6 +25,7 @@ import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
 import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton';
+import { AttendanceCard } from '../../shared/components/AttendanceCard';
 
 const TrafficControlScreen = () => {
     const theme = useAppTheme();
@@ -54,6 +55,8 @@ const TrafficControlScreen = () => {
                 <StatCard count={Math.max(0, totalCapacity - totalOccupied)} label="Slots Left" color={theme.colors.success} />
                 <StatCard count={activeAlerts} label="Alerts" color={theme.colors.error} />
             </View>
+
+            <AttendanceCard />
 
             <EmergencyAlertButton />
 

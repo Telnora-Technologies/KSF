@@ -61,6 +61,7 @@ const MEDashboardScreen = () => {
                     { icon: "bar-chart", iconColor: theme.colors.info, title: "Analytics", subtitle: "Efficiency", href: "/(app)/analytics" },
                     { icon: "layers", iconColor: theme.colors.warning, title: "Operations", subtitle: "For Assessment", href: "/(app)/operationHistory" },
                     { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+                    { icon: "log-in", iconColor: theme.colors.success, title: "Check-ins", subtitle: "Who checked in, and where", href: "/(app)/attendance" },
                 ]} />
             </DashboardSection>
 

@@ -20,6 +20,7 @@ import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ActionRow } from '../../shared/components/ActionRow';
 import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
+import { AttendanceCard } from '../../shared/components/AttendanceCard';
 import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
 
 const SurveillanceLogScreen = () => {
@@ -50,6 +51,8 @@ const SurveillanceLogScreen = () => {
             {/* ShiftCheckInCard is the real source of duty status now — a
                 hardcoded "ACTIVE / On Duty" stat here would contradict it
                 whenever the guard hasn't actually checked in. */}
+            <AttendanceCard />
+
             <ShiftCheckInCard />
 
             <DashboardSection title="Report & Escalate">

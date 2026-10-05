@@ -1402,3 +1402,39 @@ export interface LoginResponse {
 // Re-export a few API-specific payloads/types that live in the api module
 // export type { Role, NewUserPayload, NewOperationPayload, UpdateOperationPayload, NewVipUserPayload, NewZonePayload, Zone } from '../api';
 // export type { Operation } from '../api/data';
+
+// Check-in / check-out with location (server: pkg/attendance). One record per
+// person per operation per day; the out_* fields appear once they check out.
+export interface AttendanceRecord {
+  id: number;
+  user_id: number;
+  operation_id: number;
+  operation_name: string;
+  firstname: string;
+  lastname: string;
+  day: string;
+  checked_in_at: string;
+  in_latitude: number;
+  in_longitude: number;
+  in_address: string;
+  checked_out_at?: string;
+  out_latitude?: number;
+  out_longitude?: number;
+  out_address?: string;
+  hours_worked: number;
+  mock_location: boolean;
+}
+
+export interface AttendanceStatus {
+  day: string;
+  operations: { id: number; name: string }[];
+  records: AttendanceRecord[];
+}
+
+export interface AttendanceCheckPayload {
+  operation_id?: number;
+  latitude: number;
+  longitude: number;
+  address: string;
+  mock_location?: boolean;
+}

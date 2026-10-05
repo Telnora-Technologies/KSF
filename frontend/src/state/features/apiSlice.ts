@@ -92,6 +92,9 @@ import {
   OperationReport,
   LocationHistoryEntry,
   LeadershipGroup,
+  AttendanceRecord,
+  AttendanceStatus,
+  AttendanceCheckPayload,
 } from '../../types';
 
 import { Alert } from 'react-native';
@@ -712,6 +715,7 @@ export const apiSlice = createApi({
   refetchOnFocus: true,
   refetchOnReconnect: true,
   tagTypes: [
+    'Attendance',
     'User',
     'Users',
     'Operation',
@@ -2536,6 +2540,34 @@ export const apiSlice = createApi({
             : [{ type: 'Shift', id: 'LIST' }],
     }),
 
+    // Check-in / check-out with location (one per person per operation per day).
+    getMyAttendance: builder.query<AttendanceStatus, void>({
+        query: () => 'attendance/me',
+        transformResponse: (response: { data: AttendanceStatus }) => response.data,
+        providesTags: [{ type: 'Attendance', id: 'ME' }],
+    }),
+    getAttendance: builder.query<AttendanceRecord[], { operationId?: number; day?: string } | void>({
+        query: (args) => {
+            const params = new URLSearchParams();
+            if (args && args.operationId) params.set('operation_id', String(args.operationId));
+            if (args && args.day) params.set('day', args.day);
+            const qs = params.toString();
+            return qs ? `attendance?${qs}` : 'attendance';
+        },
+        transformResponse: (response: { data: AttendanceRecord[] }) => response.data || [],
+        providesTags: [{ type: 'Attendance', id: 'LIST' }],
+    }),
+    checkIn: builder.mutation<AttendanceRecord, AttendanceCheckPayload>({
+        query: (body) => ({ url: 'attendance/check-in', method: 'POST', body }),
+        transformResponse: (response: { data: AttendanceRecord }) => response.data,
+        invalidatesTags: [{ type: 'Attendance', id: 'ME' }, { type: 'Attendance', id: 'LIST' }],
+    }),
+    checkOut: builder.mutation<AttendanceRecord, AttendanceCheckPayload>({
+        query: (body) => ({ url: 'attendance/check-out', method: 'POST', body }),
+        transformResponse: (response: { data: AttendanceRecord }) => response.data,
+        invalidatesTags: [{ type: 'Attendance', id: 'ME' }, { type: 'Attendance', id: 'LIST' }],
+    }),
+
     getShiftsByUser: builder.query<Shift[], number>({
         query: (userId) => `shifts/user/${userId}`,
         transformResponse: (response: { data: Shift[] }) => response.data || [],
@@ -3431,6 +3463,10 @@ export const {
   useGetIncidentsQuery,
   useGetMyLeadershipDashboardQuery,
   useGetMyTeammatesQuery,
+  useGetMyAttendanceQuery,
+  useGetAttendanceQuery,
+  useCheckInMutation,
+  useCheckOutMutation,
   useGetAllIncidentsForExportQuery,
   useGetRecurringRiskPatternsQuery,
   useGetIncidentsByUserQuery,

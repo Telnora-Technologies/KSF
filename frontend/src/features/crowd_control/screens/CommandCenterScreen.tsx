@@ -19,6 +19,7 @@ import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatCard } from '../../shared/components/StatCard';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
+import { AttendanceCard } from '../../shared/components/AttendanceCard';
 import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
 import { FALLBACK_AVATAR_URL } from '../../../utils/userAvatar';
 
@@ -89,6 +90,8 @@ const CommandCenterScreen = () => {
         <StatCard count={teamStats.onScene} label="In Field" color={theme.colors.error} />
         <StatCard count={crowdControlIncidents.length} label="Reports" color={theme.colors.info} />
       </View>
+
+      <AttendanceCard />
 
       <ShiftCheckInCard />
 

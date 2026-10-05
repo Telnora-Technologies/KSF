@@ -25,6 +25,7 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
+import { AttendanceCard } from '../../shared/components/AttendanceCard';
 import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
 
 const DashboardScreen = () => {
@@ -67,6 +68,8 @@ const DashboardScreen = () => {
         <StatCard count={totalVehicles} label="Vehicles" color={theme.colors.success} />
         <StatCard count={totalIncidents} label="Incidents" color={theme.colors.error} />
       </View>
+
+      <AttendanceCard />
 
       <ShiftCheckInCard />
 

@@ -30,6 +30,7 @@ import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
+import { AttendanceCard } from '../../shared/components/AttendanceCard';
 
 const QRFDashboardScreen = () => {
   const theme = useAppTheme();
@@ -142,6 +143,8 @@ const QRFDashboardScreen = () => {
           <Text style={styles.buttonText}>BACKUP</Text>
         </TouchableOpacity>
       </View>
+
+      <AttendanceCard />
 
       <ShiftCheckInCard />
 

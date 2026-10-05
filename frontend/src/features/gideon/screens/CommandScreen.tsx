@@ -30,6 +30,7 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 import { ActionRow } from '../../shared/components/ActionRow';
 import { StatCard } from '../../shared/components/StatCard';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+import { AttendanceCard } from '../../shared/components/AttendanceCard';
 
 const GideonCommandScreen = () => {
   const theme = useAppTheme();
@@ -133,6 +134,8 @@ const GideonCommandScreen = () => {
         <StatCard count={teamMembers.length} label="Personnel" color={theme.colors.info} />
         <StatCard count={activeIncidents.length} label="Incidents" color={theme.colors.error} />
       </View>
+
+      <AttendanceCard />
 
       <DashboardSection title="Quick Actions">
         <ActionRow
