@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LogIn, LogOut, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { LogIn, LogOut, Loader2, AlertTriangle, CheckCircle2, Bell, ClipboardList, Map as MapIcon, MapPin, Megaphone, Send } from 'lucide-react';
 import { venueDistanceText } from '../../utils/distance';
-import { attendanceApi, ApiAttendanceRecord, ApiAttendanceStatus } from '../../services/api';
+import { attendanceApi, routineCheckApi, ApiAttendanceRecord, ApiAttendanceStatus } from '../../services/api';
+import { useAuth } from '../../hooks/useAuth';
 
 // Twin of the phone's AttendanceCard: the morning Check In / evening Check Out
 // card. Each tap reads the browser's location and the server records the time
@@ -29,7 +30,7 @@ const readPosition = (): Promise<{ latitude: number; longitude: number; address:
     );
   });
 
-const AttendanceCard: React.FC = () => {
+const AttendanceMain: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [status, setStatus] = useState<ApiAttendanceStatus | null>(null);
@@ -159,16 +160,96 @@ const AttendanceCard: React.FC = () => {
           See who has checked in
         </button>
       )}
+    </div>
+  );
+};
 
-      <button onClick={() => navigate(`${location.pathname}?page=operation-map`)} className="w-full text-center text-sm font-bold text-indigo-600">
-        Open the operation map
+// Routine Check: its own big card (it used to be a small link under Attendance).
+// A bright banner shows while someone has asked this person for a routine check and
+// they have not answered yet; team leads, Gideon and Admin also get an Ask button.
+const RoutineCheckCard: React.FC = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user } = useAuth();
+  const [waiting, setWaiting] = useState(0);
+  const [canAsk, setCanAsk] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      const [reqs, opts] = await Promise.allSettled([routineCheckApi.requests(), routineCheckApi.askOptions()]);
+      if (cancelled) return;
+      if (reqs.status === 'fulfilled' && reqs.value.success) {
+        setWaiting((reqs.value.data ?? []).filter((r) => r.for_me && !r.my_answered_at).length);
+      }
+      if (opts.status === 'fulfilled' && opts.value.success) setCanAsk((opts.value.data ?? []).length > 0);
+    };
+    run();
+    const t = window.setInterval(run, 30000);
+    return () => { cancelled = true; window.clearInterval(t); };
+  }, []);
+
+  const goes = user?.selectedRole === 'gideon' ? 'Your report goes to Admin and M&E.' : 'Tell your team lead, Gideon and Admin what is going on.';
+  const open = () => navigate(`${location.pathname}?page=routine-checks`);
+
+  return (
+    <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3 shadow-sm">
+      <div className="flex items-center gap-4">
+        <span className="w-14 h-14 rounded-2xl bg-amber-500 flex items-center justify-center shrink-0"><ClipboardList className="w-7 h-7 text-white" /></span>
+        <div className="min-w-0">
+          <h3 className="text-2xl font-black text-gray-900">Routine Check</h3>
+          <p className="text-sm text-gray-500">{goes}</p>
+        </div>
+      </div>
+      {waiting > 0 && (
+        <div className="flex items-center gap-2 bg-red-600 text-white rounded-xl px-3 py-2.5 font-extrabold text-sm">
+          <Bell className="w-4 h-4 shrink-0" /> {waiting === 1 ? '1 request is waiting for you' : `${waiting} requests are waiting for you`}
+        </div>
+      )}
+      <button onClick={open} className={`w-full h-14 rounded-2xl text-white text-lg font-extrabold flex items-center justify-center gap-2 ${waiting > 0 ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-600 hover:bg-indigo-700'}`}>
+        <Send className="w-5 h-5" /> Send Routine Check
       </button>
+      {canAsk && (
+        <button onClick={open} className="w-full h-14 rounded-2xl border-2 border-indigo-600 text-indigo-600 text-lg font-extrabold flex items-center justify-center gap-2 hover:bg-indigo-50">
+          <Megaphone className="w-5 h-5" /> Ask for a Routine Check
+        </button>
+      )}
+    </div>
+  );
+};
 
-      <button onClick={() => navigate(`${location.pathname}?page=routine-checks`)} className="w-full text-center text-sm font-bold text-indigo-600">
-        Send a routine check
+// Operation Map: its own big card too.
+const OperationMapCard: React.FC = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [canSeeTeam, setCanSeeTeam] = useState(false);
+  useEffect(() => {
+    attendanceApi.getMine().then((res) => { if (res.success) setCanSeeTeam(Boolean(res.data.can_see_list)); }).catch(() => undefined);
+  }, []);
+  return (
+    <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3 shadow-sm">
+      <div className="flex items-center gap-4">
+        <span className="w-14 h-14 rounded-2xl bg-blue-600 flex items-center justify-center shrink-0"><MapIcon className="w-7 h-7 text-white" /></span>
+        <div className="min-w-0">
+          <h3 className="text-2xl font-black text-gray-900">Operation Map</h3>
+          <p className="text-sm text-gray-500">{canSeeTeam ? 'See where your team is, on the map.' : 'See the venue and how far you are from it.'}</p>
+        </div>
+      </div>
+      <button onClick={() => navigate(`${location.pathname}?page=operation-map`)} className="w-full h-14 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-lg font-extrabold flex items-center justify-center gap-2">
+        <MapPin className="w-5 h-5" /> Open the Operation Map
       </button>
     </div>
   );
 };
+
+// Shown on every working role's dashboard: Attendance, then the Routine Check and
+// Operation Map cards.
+const AttendanceCard: React.FC = () => (
+  <div className="space-y-4">
+    <AttendanceMain />
+    <RoutineCheckCard />
+    <OperationMapCard />
+  </div>
+);
 
 export default AttendanceCard;

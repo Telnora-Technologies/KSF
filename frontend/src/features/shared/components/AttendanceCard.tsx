@@ -3,12 +3,16 @@ import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Alert } fr
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
+import { useSelector } from 'react-redux';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import {
   useGetMyAttendanceQuery,
   useCheckInMutation,
   useCheckOutMutation,
+  useGetRoutineCheckRequestsQuery,
+  useGetRoutineCheckAskOptionsQuery,
 } from '../../../state/features/apiSlice';
+import { RootState } from '../../../state/store';
 import type { AttendanceCheckPayload, AttendanceRecord } from '../../../types';
 import { venueDistanceText } from '../../../utils/distance';
 
@@ -41,7 +45,7 @@ async function readPosition(): Promise<Omit<AttendanceCheckPayload, 'operation_i
   return { latitude, longitude, address, mock_location: Boolean((position as any).mocked) };
 }
 
-export const AttendanceCard: React.FC = () => {
+const AttendanceMain: React.FC = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const { data: status, isLoading, isError, refetch } = useGetMyAttendanceQuery();
@@ -181,25 +185,106 @@ export const AttendanceCard: React.FC = () => {
           <Text style={styles.linkText}>See who has checked in</Text>
         </TouchableOpacity>
       )}
+    </View>
+  );
+};
+
+// Routine Check: its own big card (it used to be a tiny link under Attendance).
+// Shows a bright badge while someone has asked this person for a routine check and
+// they have not answered yet; team leads, Gideon and Admin also get an Ask button.
+const RoutineCheckCard: React.FC = () => {
+  const theme = useAppTheme();
+  const styles = createStyles(theme);
+  const { selectedRole } = useSelector((state: RootState) => state.auth);
+  const { data: requests = [] } = useGetRoutineCheckRequestsQuery(undefined, { pollingInterval: 30000 });
+  const { data: askOptions = [] } = useGetRoutineCheckAskOptionsQuery();
+  const waiting = requests.filter((r) => r.for_me && !r.my_answered_at).length;
+  const canAsk = askOptions.length > 0;
+  const goes = selectedRole === 'gideon' ? 'Your report goes to Admin and M&E.' : 'Tell your team lead, Gideon and Admin what is going on.';
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.bigHeader}>
+        <View style={[styles.iconBox, { backgroundColor: '#F59E0B' }]}>
+          <Ionicons name="clipboard" size={26} color="#FFFFFF" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.bigTitle}>Routine Check</Text>
+          <Text style={styles.bigSub}>{goes}</Text>
+        </View>
+      </View>
+
+      {waiting > 0 && (
+        <View style={styles.waiting}>
+          <Ionicons name="notifications" size={18} color="#FFFFFF" />
+          <Text style={styles.waitingText}>{waiting === 1 ? '1 request is waiting for you' : `${waiting} requests are waiting for you`}</Text>
+        </View>
+      )}
+
       <TouchableOpacity
-        onPress={() => router.push('/(app)/operationMap' as any)}
-        accessibilityRole="button"
-        accessibilityLabel="Open the operation map"
-        style={styles.link}
-      >
-        <Text style={styles.linkText}>Open the operation map</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
+        style={[styles.bigButton, { backgroundColor: waiting > 0 ? '#DC2626' : theme.colors.primary }]}
         onPress={() => router.push('/(app)/routineCheck' as any)}
         accessibilityRole="button"
         accessibilityLabel="Send a routine check"
-        style={styles.link}
       >
-        <Text style={styles.linkText}>Send a routine check</Text>
+        <Ionicons name="send" size={20} color="#FFFFFF" />
+        <Text style={styles.bigButtonText}>Send Routine Check</Text>
+      </TouchableOpacity>
+
+      {canAsk && (
+        <TouchableOpacity
+          style={[styles.bigButton, styles.bigButtonOutline, { borderColor: theme.colors.primary }]}
+          onPress={() => router.push('/(app)/routineCheck' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Ask for a routine check"
+        >
+          <Ionicons name="megaphone-outline" size={20} color={theme.colors.primary} />
+          <Text style={[styles.bigButtonText, { color: theme.colors.primary }]}>Ask for a Routine Check</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+};
+
+// Operation Map: its own big card too.
+const OperationMapCard: React.FC = () => {
+  const theme = useAppTheme();
+  const styles = createStyles(theme);
+  const { data: status } = useGetMyAttendanceQuery();
+  const sub = status?.can_see_list ? 'See where your team is, on the map.' : 'See the venue and how far you are from it.';
+  return (
+    <View style={styles.card}>
+      <View style={styles.bigHeader}>
+        <View style={[styles.iconBox, { backgroundColor: '#2563EB' }]}>
+          <Ionicons name="map" size={26} color="#FFFFFF" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.bigTitle}>Operation Map</Text>
+          <Text style={styles.bigSub}>{sub}</Text>
+        </View>
+      </View>
+      <TouchableOpacity
+        style={[styles.bigButton, { backgroundColor: '#2563EB' }]}
+        onPress={() => router.push('/(app)/operationMap' as any)}
+        accessibilityRole="button"
+        accessibilityLabel="Open the operation map"
+      >
+        <Ionicons name="location" size={20} color="#FFFFFF" />
+        <Text style={styles.bigButtonText}>Open the Operation Map</Text>
       </TouchableOpacity>
     </View>
   );
 };
+
+// Shown on every working role's dashboard: Attendance, then the Routine Check and
+// Operation Map cards (each card brings its own spacing).
+export const AttendanceCard: React.FC = () => (
+  <>
+    <AttendanceMain />
+    <RoutineCheckCard />
+    <OperationMapCard />
+  </>
+);
 
 const createStyles = (theme: any) => StyleSheet.create({
   card: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 20, marginHorizontal: 20, marginBottom: 24, borderWidth: 1, borderColor: theme.colors.border },
@@ -219,4 +304,13 @@ const createStyles = (theme: any) => StyleSheet.create({
   buttonText: { color: theme.colors.white, fontWeight: 'bold', fontSize: 16 },
   link: { alignItems: 'center', paddingTop: 14 },
   linkText: { color: theme.colors.primary, fontWeight: '700', fontSize: 13 },
+  bigHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16 },
+  iconBox: { width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  bigTitle: { fontSize: 22, fontWeight: '900', color: theme.colors.text },
+  bigSub: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 2 },
+  bigButton: { height: 56, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 4 },
+  bigButtonOutline: { backgroundColor: 'transparent', borderWidth: 2, marginTop: 10 },
+  bigButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 17 },
+  waiting: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#DC2626', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 12 },
+  waitingText: { flex: 1, color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
 });
