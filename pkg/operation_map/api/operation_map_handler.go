@@ -49,4 +49,31 @@ func Router(router *mux.Router) {
 	base.Use(req.AuthMiddleware)
 	base.HandleFunc("/{id:[0-9]+}", GetOperationMap).Methods("GET")
 	base.HandleFunc("/incident/{id:[0-9]+}/nearest", GetNearestResponders).Methods("GET")
+	base.HandleFunc("/{id:[0-9]+}/trail/{user_id:[0-9]+}", GetTrail).Methods("GET")
+}
+
+// GetTrail returns one person's movement trail on one operation.
+func GetTrail(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	opID, err1 := strconv.ParseUint(vars["id"], 10, 64)
+	userID, err2 := strconv.ParseUint(vars["user_id"], 10, 64)
+	if err1 != nil || err2 != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid id", http.StatusBadRequest)
+		return
+	}
+	minutes := 0 // 0 = since check-in
+	if v := r.URL.Query().Get("minutes"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > 24*60 {
+			req.SendSuccessResponse(w, false, nil, "minutes must be between 0 and 1440", http.StatusBadRequest)
+			return
+		}
+		minutes = n
+	}
+	data, err := usecase.GetTrail(req.GetLoggedInUser(r), uint(opID), uint(userID), minutes)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
+		return
+	}
+	req.SendSuccessResponse(w, true, data, "Trail retrieved", http.StatusOK)
 }

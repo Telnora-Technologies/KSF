@@ -4,12 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSelector } from 'react-redux';
-import MapView, { Marker, Circle, PROVIDER_GOOGLE } from 'react-native-maps';
+import MapView, { Marker, Circle, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import {
   useGetOperationMapQuery,
   useGetOperationsQuery,
   useGetMyAttendanceQuery,
   useGetNearestRespondersQuery,
+  useGetOperationTrailQuery,
 } from '../../../state/features/apiSlice';
 import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
@@ -86,7 +87,7 @@ const OperationMapScreen = () => {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const params = useLocalSearchParams<{ opId?: string }>();
-  const { selectedRole } = useSelector((state: RootState) => state.auth);
+  const { selectedRole, user: me } = useSelector((state: RootState) => state.auth);
   const seesAllOperations = selectedRole === 'admin' || selectedRole === 'monitoring_evaluation';
 
   // Which operation: the one passed in, else the only one on offer, else pick.
@@ -118,6 +119,14 @@ const OperationMapScreen = () => {
     skip: !selectedIncident,
     pollingInterval: 30000,
   });
+  // Movement trail of the chosen person (Admin, M&E, the operation's Gideon and its
+  // team leads only - the server enforces it; the button is only offered to them).
+  const [trailFor, setTrailFor] = useState<OperationMapPerson | null>(null);
+  const [trailMinutes, setTrailMinutes] = useState(0); // 0 = since check-in
+  const { data: trail, isFetching: trailLoading, isError: trailError, error: trailErr } = useGetOperationTrailQuery(
+    { operationId: opId ?? 0, userId: trailFor?.user_id ?? 0, minutes: trailMinutes },
+    { skip: !trailFor || !opId, pollingInterval: 30000 },
+  );
   const [trackChanges, setTrackChanges] = useState(true);
   const mapRef = useRef<MapView>(null);
 
@@ -134,6 +143,18 @@ const OperationMapScreen = () => {
     () => people.filter((p) => (roleFilter === 'all' ? true : roleFilter === 'online' ? p.online : p.role === roleFilter)),
     [people, roleFilter],
   );
+  const myEntry = people.find((p) => String(p.user_id) === String(me?.id));
+  const canSeeTrails = seesAllOperations || Boolean(myEntry && (myEntry.is_lead || myEntry.role === 'gideon'));
+  const trailLine = (trail?.points ?? []).map((p) => ({ latitude: p.latitude, longitude: p.longitude }));
+  const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  // Frame the whole path when a trail arrives.
+  useEffect(() => {
+    if (trailLine.length < 2 || !mapRef.current) return;
+    mapRef.current.fitToCoordinates(trailLine, { edgePadding: { top: 90, right: 60, bottom: 60, left: 60 }, animated: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trail?.points.length, trail?.user_id]);
+
   const onMap = shown.filter((p) => typeof p.latitude === 'number' && typeof p.longitude === 'number');
 
   // Frame the venue, the people and the incidents once the data arrives.
@@ -272,6 +293,16 @@ const OperationMapScreen = () => {
             </>
           )}
           {onMap.map((p) => <PersonPin key={p.user_id} person={p} trackChanges={trackChanges} />)}
+          {trailFor && trailLine.length > 1 && (
+            <>
+              <Polyline coordinates={trailLine} strokeColor={roleColor(trailFor.role)} strokeWidth={4} />
+              {(trail?.points ?? []).filter((_, idx, arr) => arr.length <= 40 || idx % Math.ceil(arr.length / 40) === 0 || idx === arr.length - 1).map((pt) => (
+                <Marker key={`tp-${pt.at}`} coordinate={{ latitude: pt.latitude, longitude: pt.longitude }} title={fmtTime(pt.at)} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: roleColor(trailFor.role) }} />
+                </Marker>
+              ))}
+            </>
+          )}
           {data.incidents.map((i) => (
             <Marker
               key={`inc-${i.id}`}
@@ -333,10 +364,46 @@ const OperationMapScreen = () => {
           </View>
         )}
 
+        {trailFor && (
+          <View style={[styles.card, { borderColor: roleColor(trailFor.role) }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={[styles.cardName, { flex: 1 }]}>Trail · {trailFor.name}</Text>
+              <TouchableOpacity onPress={() => setTrailFor(null)} accessibilityRole="button" accessibilityLabel="Hide trail">
+                <Ionicons name="close" size={20} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+              {[{ m: 0, label: 'Since check-in' }, { m: 120, label: 'Last 2 h' }, { m: 30, label: 'Last 30 min' }].map((w) => (
+                <TouchableOpacity key={w.m} onPress={() => setTrailMinutes(w.m)}
+                  style={[styles.chip, trailMinutes === w.m && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }]}
+                  accessibilityRole="button" accessibilityState={{ selected: trailMinutes === w.m }}>
+                  <Text style={[styles.chipText, trailMinutes === w.m && { color: theme.colors.white }]}>{w.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {trailLoading && !trail ? <ActivityIndicator color={theme.colors.primary} /> : null}
+            {trailError ? <Text style={styles.cardLine}>{(trailErr as any)?.data?.message || 'Could not load the trail.'}</Text> : null}
+            {trail && trail.points.length < 2 && (
+              <Text style={styles.cardLine}>Not enough movement saved yet to draw a path{trail.points.length === 1 ? ` (only the spot at ${fmtTime(trail.points[0].at)})` : ''}.</Text>
+            )}
+            {trail && trail.points.length >= 2 && (
+              <Text style={styles.cardLine}>
+                {fmtTime(trail.points[0].at)} to {fmtTime(trail.points[trail.points.length - 1].at)} · {formatDistance(trail.length_m)} walked{trail.checked_out ? ' · checked out' : ''} · tap a dot for its time
+              </Text>
+            )}
+          </View>
+        )}
+
         {selected && (
           <View style={[styles.card, { borderColor: roleColor(selected.role) }]}>
             <Text style={styles.cardName}>{selected.name}{selected.is_lead ? ' ★ team lead' : ''}</Text>
             <Text style={styles.cardLine}>{roleLabel(selected.role)} · {selected.online ? 'Online now' : `Last seen ${timeAgo(selected.last_seen_at)}`}</Text>
+            {canSeeTrails && selected.checked_in && (
+              <TouchableOpacity style={[styles.messageBtn, { alignSelf: 'flex-start', marginTop: 6 }]} onPress={() => { setTrailFor(selected); setTrailMinutes(0); }} accessibilityRole="button" accessibilityLabel={`Show trail of ${selected.name}`}>
+                <Ionicons name="footsteps-outline" size={16} color={theme.colors.primary} />
+                <Text style={styles.messageBtnText}>Show trail</Text>
+              </TouchableOpacity>
+            )}
             {selected.address ? <Text style={styles.cardLine}>{selected.address}</Text> : null}
             {selected.distance_now_m != null && <Text style={styles.cardLine}>{formatDistance(selected.distance_now_m)} from venue now</Text>}
             <Text style={styles.cardLine}>

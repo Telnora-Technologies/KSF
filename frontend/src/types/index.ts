@@ -1536,6 +1536,23 @@ export interface NearestResponders {
   no_recent_position: number;
 }
 
+export interface OperationTrailPoint {
+  latitude: number;
+  longitude: number;
+  at: string;
+}
+
+export interface OperationTrail {
+  user_id: number;
+  name: string;
+  role: string;
+  from: string;
+  to: string;
+  checked_out: boolean;
+  points: OperationTrailPoint[];
+  length_m: number;
+}
+
 export interface OperationMapData {
   operation: {
     id: number;

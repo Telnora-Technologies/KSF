@@ -78,3 +78,23 @@ type NearestResponders struct {
 	// Left out: people checked in whose position is missing or older than the limit.
 	NoRecentPosition int `json:"no_recent_position"`
 }
+
+// TrailPoint is one saved position on a person's path.
+type TrailPoint struct {
+	Latitude  float64   `json:"latitude"`
+	Longitude float64   `json:"longitude"`
+	At        time.Time `json:"at"`
+}
+
+// Trail is where one person has been on one operation since a chosen moment,
+// oldest first, ending with their current position.
+type Trail struct {
+	UserID      uint         `json:"user_id"`
+	Name        string       `json:"name"`
+	Role        string       `json:"role"`
+	From        time.Time    `json:"from"`
+	To          time.Time    `json:"to"`
+	CheckedOut  bool         `json:"checked_out"`
+	Points      []TrailPoint `json:"points"`
+	LengthM     float64      `json:"length_m"` // total distance walked along the path
+}

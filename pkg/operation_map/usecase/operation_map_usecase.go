@@ -245,22 +245,15 @@ func GetNearestResponders(actor userModel.Users, incidentID uint) (model.Nearest
 		return model.NearestResponders{}, errors.New("incident not found")
 	}
 
-	isAdminOrME := userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_MONITORING)
 	var opID uint
 	if inc.OperationID != nil {
 		opID = *inc.OperationID
 	}
-	if !isAdminOrME {
+	if !canSeeOperationDetail(actor, opID) {
 		if opID == 0 {
 			return model.NearestResponders{}, errors.New("you may not see this")
 		}
-		var allowed int64
-		db.Raw(`SELECT (SELECT COUNT(*) FROM operations WHERE id = ? AND gideon_id = ?)
-			+ (SELECT COUNT(*) FROM special_role_assignments WHERE operation_id = ? AND user_id = ? AND is_lead = true)`,
-			opID, actor.ID, opID, actor.ID).Scan(&allowed)
-		if allowed == 0 {
-			return model.NearestResponders{}, errors.New("only Admin, M&E, the operation's Gideon and its team leads can see who is closest")
-		}
+		return model.NearestResponders{}, errors.New("only Admin, M&E, the operation's Gideon and its team leads can see who is closest")
 	}
 	if inc.Latitude == nil || inc.Longitude == nil || (*inc.Latitude == 0 && *inc.Longitude == 0) {
 		return model.NearestResponders{}, errors.New("this incident has no location, so nobody can be measured against it")
@@ -322,4 +315,95 @@ func GetNearestResponders(actor userModel.Users, incidentID uint) (model.Nearest
 	}
 	sort.SliceStable(out.Responders, func(i, j int) bool { return out.Responders[i].DistanceM < out.Responders[j].DistanceM })
 	return out, nil
+}
+
+// canSeeOperationDetail: Admin, M&E, the operation's Gideon and its team leads
+// may see the more sensitive views (who is closest, movement trails).
+func canSeeOperationDetail(actor userModel.Users, opID uint) bool {
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_MONITORING) {
+		return true
+	}
+	if opID == 0 {
+		return false
+	}
+	var n int64
+	database.GetDB().Raw(`SELECT (SELECT COUNT(*) FROM operations WHERE id = ? AND gideon_id = ?)
+		+ (SELECT COUNT(*) FROM special_role_assignments WHERE operation_id = ? AND user_id = ? AND is_lead = true)`,
+		opID, actor.ID, opID, actor.ID).Scan(&n)
+	return n > 0
+}
+
+// GetTrail returns where a person has been on a running operation: the saved
+// positions from their check-in today (or the last windowMinutes, whichever is
+// later - 0 means since check-in) up to now, or up to their check-out. Only for
+// people checked in on the operation today, and only to those who may see it.
+func GetTrail(actor userModel.Users, operationID, userID uint, windowMinutes int) (model.Trail, error) {
+	db := database.GetDB()
+	if !canSeeOperationDetail(actor, operationID) {
+		return model.Trail{}, errors.New("only Admin, M&E, the operation's Gideon and its team leads can see movement trails")
+	}
+	var op struct {
+		Status   string
+		GideonID uint
+	}
+	if err := db.Table("operations").Select("status, gideon_id").Where("id = ?", operationID).Scan(&op).Error; err != nil {
+		return model.Trail{}, exception.HandleDBError(err)
+	}
+	if op.Status == "" {
+		return model.Trail{}, errors.New("operation not found")
+	}
+	if op.Status != operationActive {
+		return model.Trail{}, errors.New("this operation is not running, so its trails are closed")
+	}
+	var onIt int64
+	db.Raw(`SELECT (SELECT COUNT(*) FROM special_role_assignments WHERE operation_id = ? AND user_id = ?)
+		+ (SELECT COUNT(*) FROM operations WHERE id = ? AND gideon_id = ?)`, operationID, userID, operationID, userID).Scan(&onIt)
+	if onIt == 0 {
+		return model.Trail{}, errors.New("that person is not on this operation")
+	}
+
+	var att attendanceModel.Attendance
+	if err := db.Where("operation_id = ? AND user_id = ? AND day = ?", operationID, userID, attendanceModel.DayKey(time.Now())).First(&att).Error; err != nil {
+		return model.Trail{}, errors.New("that person has not checked in today, so there is no trail")
+	}
+	from := att.CheckedInAt
+	if windowMinutes > 0 {
+		if w := time.Now().Add(-time.Duration(windowMinutes) * time.Minute); w.After(from) {
+			from = w
+		}
+	}
+	to := time.Now()
+	if att.CheckedOutAt != nil {
+		to = *att.CheckedOutAt
+	}
+
+	var who struct{ Firstname, Lastname string }
+	db.Table("users").Select("firstname, lastname").Where("id = ?", userID).Scan(&who)
+	role := string(userModel.ROLE_GIDEON)
+	var rr string
+	if err := db.Table("special_role_assignments").Select("role").Where("operation_id = ? AND user_id = ?", operationID, userID).Limit(1).Scan(&rr).Error; err == nil && rr != "" {
+		role = rr
+	}
+
+	var hist []userModel.LocationHistory
+	if err := db.Where("user_id = ? AND created_at >= ? AND created_at <= ? AND latitude <> 0", userID, from, to).
+		Order("created_at").Limit(2000).Find(&hist).Error; err != nil {
+		return model.Trail{}, exception.HandleDBError(err)
+	}
+	trail := model.Trail{
+		UserID: userID, Name: strings.TrimSpace(who.Firstname + " " + who.Lastname), Role: role,
+		From: from, To: to, CheckedOut: att.CheckedOutAt != nil, Points: []model.TrailPoint{},
+	}
+	// A path since check-in starts where they checked in.
+	if from.Equal(att.CheckedInAt) && (att.InLatitude != 0 || att.InLongitude != 0) {
+		trail.Points = append(trail.Points, model.TrailPoint{Latitude: att.InLatitude, Longitude: att.InLongitude, At: att.CheckedInAt})
+	}
+	for _, h := range hist {
+		trail.Points = append(trail.Points, model.TrailPoint{Latitude: h.Latitude, Longitude: h.Longitude, At: h.CreatedAt})
+	}
+	for i := 1; i < len(trail.Points); i++ {
+		trail.LengthM += geo.HaversineMeters(trail.Points[i-1].Latitude, trail.Points[i-1].Longitude, trail.Points[i].Latitude, trail.Points[i].Longitude)
+	}
+	trail.LengthM = math.Round(trail.LengthM)
+	return trail, nil
 }

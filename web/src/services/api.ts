@@ -694,6 +694,17 @@ export interface ApiNearestResponders {
   no_recent_position: number;
 }
 
+export interface ApiOperationTrail {
+  user_id: number;
+  name: string;
+  role: string;
+  from: string;
+  to: string;
+  checked_out: boolean;
+  points: { latitude: number; longitude: number; at: string }[];
+  length_m: number;
+}
+
 export interface ApiOperationMap {
   operation: {
     id: number;
@@ -2879,6 +2890,10 @@ class ApiClient {
       return this.request(`/operation-map/incident/${incidentId}/nearest`);
   }
 
+  async getOperationTrail(operationId: number, userId: number, minutes: number): Promise<{ success: boolean; data: ApiOperationTrail; message?: string }> {
+      return this.request(`/operation-map/${operationId}/trail/${userId}${minutes > 0 ? `?minutes=${minutes}` : ''}`);
+  }
+
   // --- Routine checks: a status (ok / issue) + notes sent any time; an issue
   // alerts the operation's Gideon ---
   async getRoutineChecks(params: { operationId?: number; day?: string; status?: string } = {}): Promise<{ success: boolean; data: ApiRoutineCheck[] }> {
@@ -3324,6 +3339,7 @@ export const leadershipApi = {
 export const operationMapApi = {
     get: (operationId: number) => apiClient.getOperationMap(operationId),
     nearest: (incidentId: number) => apiClient.getNearestResponders(incidentId),
+    trail: (operationId: number, userId: number, minutes: number) => apiClient.getOperationTrail(operationId, userId, minutes),
 };
 
 export const routineCheckApi = {

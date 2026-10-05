@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Layers, Loader2, MapPin, RefreshCw, X } from 'lucide-react';
-import { attendanceApi, operationMapApi, operationsApi, ApiOperationMap, ApiOperationMapPerson, ApiNearestResponders } from '../../services/api';
+import { attendanceApi, operationMapApi, operationsApi, ApiOperationMap, ApiOperationMapPerson, ApiNearestResponders, ApiOperationTrail } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { formatDistance } from '../../utils/distance';
 
@@ -60,6 +60,12 @@ const OperationMapPage: React.FC = () => {
   const [selectedIncident, setSelectedIncident] = useState<ApiOperationMap['incidents'][number] | null>(null);
   const [nearest, setNearest] = useState<ApiNearestResponders | null>(null);
   const [nearestError, setNearestError] = useState<string | null>(null);
+  // Movement trail of the chosen person (Admin, M&E, the operation's Gideon and its
+  // team leads only - the server enforces it; the button is only offered to them).
+  const [trailFor, setTrailFor] = useState<ApiOperationMapPerson | null>(null);
+  const [trailMinutes, setTrailMinutes] = useState(0); // 0 = since check-in
+  const [trail, setTrail] = useState<ApiOperationTrail | null>(null);
+  const [trailError, setTrailError] = useState<string | null>(null);
   const mapDiv = useRef<HTMLDivElement>(null);
   const mapObj = useRef<any>(null);
   const overlays = useRef<any[]>([]);
@@ -129,7 +135,30 @@ const OperationMapPage: React.FC = () => {
     return () => { cancelled = true; window.clearInterval(t); };
   }, [selectedIncident?.id]);
 
+  useEffect(() => {
+    if (!trailFor || !opId) { setTrail(null); setTrailError(null); return; }
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const res = await operationMapApi.trail(opId, trailFor.user_id, trailMinutes);
+        if (cancelled) return;
+        if (!res.success) throw new Error(res.message || 'Could not load the trail.');
+        setTrail(res.data);
+        setTrailError(null);
+      } catch (e: any) {
+        if (!cancelled) setTrailError(e?.message || 'Could not load the trail.');
+      }
+    };
+    setTrail(null);
+    run();
+    const t = window.setInterval(run, 30000);
+    return () => { cancelled = true; window.clearInterval(t); };
+  }, [trailFor?.user_id, trailMinutes, opId]);
+
   const people = data?.people ?? [];
+  const myEntry = people.find((p) => String(p.user_id) === String(user?.id));
+  const canSeeTrails = seesAll || Boolean(myEntry && (myEntry.is_lead || myEntry.role === 'gideon'));
+  const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const roles = useMemo(() => Array.from(new Set(people.map((p) => p.role))), [people]);
   const shown = people.filter((p) => (filter === 'all' ? true : filter === 'online' ? p.online : p.role === filter));
 
@@ -194,8 +223,24 @@ const OperationMapPage: React.FC = () => {
       overlays.current.push(m);
       bounds.extend({ lat: i.latitude, lng: i.longitude });
     });
+    if (trailFor && trail && trail.points.length > 1) {
+      const path = trail.points.map((pt) => ({ lat: pt.latitude, lng: pt.longitude }));
+      overlays.current.push(new g.Polyline({ map: mapObj.current, path, strokeColor: roleColor(trailFor.role), strokeWeight: 4 }));
+      const step = Math.ceil(trail.points.length / 40);
+      trail.points.forEach((pt, idx) => {
+        if (trail.points.length > 40 && idx % step !== 0 && idx !== trail.points.length - 1) return;
+        overlays.current.push(new g.Marker({
+          map: mapObj.current, position: { lat: pt.latitude, lng: pt.longitude }, title: fmtTime(pt.at),
+          icon: { path: g.SymbolPath.CIRCLE, scale: 5, fillColor: '#FFFFFF', fillOpacity: 1, strokeColor: roleColor(trailFor.role), strokeWeight: 2 },
+        }));
+      });
+      const tb = new g.LatLngBounds();
+      path.forEach((pt) => tb.extend(pt));
+      mapObj.current.fitBounds(tb, 60);
+      return;
+    }
     if (!bounds.isEmpty()) mapObj.current.fitBounds(bounds, 60);
-  }, [mapsReady, data, filter]);
+  }, [mapsReady, data, filter, trail, trailFor]);
 
   if (loading) return <div className="flex justify-center p-16"><Loader2 className="w-7 h-7 animate-spin text-indigo-600" /></div>;
 
@@ -247,6 +292,43 @@ const OperationMapPage: React.FC = () => {
             <p className="text-xs text-gray-500">No venue location is set for this operation. Admin can add one when editing it.</p>
           )}
 
+          {trailFor && (
+            <div className="bg-white rounded-xl border-2 p-4 space-y-2" style={{ borderColor: roleColor(trailFor.role) }}>
+              <div className="flex items-center">
+                <div className="flex-1 font-extrabold text-gray-900">Trail · {trailFor.name}</div>
+                <button onClick={() => setTrailFor(null)} aria-label="Hide trail" className="p-1 rounded hover:bg-gray-100"><X className="w-4 h-4 text-gray-500" /></button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[{ m: 0, label: 'Since check-in' }, { m: 120, label: 'Last 2 h' }, { m: 30, label: 'Last 30 min' }].map((w) => (
+                  <button key={w.m} onClick={() => setTrailMinutes(w.m)}
+                    className={`px-3 py-1.5 rounded-full border text-xs font-bold ${trailMinutes === w.m ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 text-gray-800'}`}>{w.label}</button>
+                ))}
+              </div>
+              {!trail && !trailError && <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />}
+              {trailError && <div className="text-sm text-gray-600">{trailError}</div>}
+              {trail && trail.points.length < 2 && (
+                <div className="text-sm text-gray-600">Not enough movement saved yet to draw a path{trail.points.length === 1 ? ` (only the spot at ${fmtTime(trail.points[0].at)})` : ''}.</div>
+              )}
+              {trail && trail.points.length >= 2 && (
+                <>
+                  <div className="text-sm text-gray-600">
+                    {fmtTime(trail.points[0].at)} to {fmtTime(trail.points[trail.points.length - 1].at)} · {formatDistance(trail.length_m)} walked{trail.checked_out ? ' · checked out' : ''}{apiKey ? ' · click a dot on the map for its time' : ''}
+                  </div>
+                  {!apiKey && (
+                    <div className="max-h-40 overflow-y-auto text-xs text-gray-600 divide-y divide-gray-100">
+                      {trail.points.map((pt) => (
+                        <div key={pt.at} className="py-1 flex justify-between">
+                          <span>{fmtTime(pt.at)}</span>
+                          <a href={`https://www.google.com/maps?q=${pt.latitude},${pt.longitude}`} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline">Open in Maps</a>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
           {selectedIncident && (
             <div className="bg-white rounded-xl border-2 border-red-600 p-4 space-y-1">
               <div className="flex items-center">
@@ -282,6 +364,9 @@ const OperationMapPage: React.FC = () => {
             <div className="bg-white rounded-xl border-2 p-4 space-y-1" style={{ borderColor: roleColor(selected.role) }}>
               <div className="font-extrabold text-gray-900">{selected.name}{selected.is_lead ? ' ★ team lead' : ''}</div>
               <div className="text-sm text-gray-600">{roleLabel(selected.role)} · {selected.online ? 'Online now' : `Last seen ${timeAgo(selected.last_seen_at)}`}</div>
+              {canSeeTrails && selected.checked_in && (
+                <button onClick={() => { setTrailFor(selected); setTrailMinutes(0); }} className="mt-1 px-3 py-1.5 rounded-full border border-indigo-600 text-indigo-600 text-xs font-bold">Show trail</button>
+              )}
               {selected.address && <div className="text-sm text-gray-600">{selected.address}</div>}
               {selected.distance_now_m != null && <div className="text-sm text-gray-600">{formatDistance(selected.distance_now_m)} from venue now</div>}
             </div>

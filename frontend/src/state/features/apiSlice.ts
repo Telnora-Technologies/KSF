@@ -97,6 +97,7 @@ import {
   AttendanceCheckPayload,
   OperationMapData,
   NearestResponders,
+  OperationTrail,
   RoutineCheck,
   CreateRoutineCheckPayload,
 } from '../../types';
@@ -2592,6 +2593,13 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: NearestResponders }) => response.data,
     }),
 
+    // Where one person has been on an operation since check-in (minutes 0) or the
+    // last N minutes. Admin, M&E, the operation's Gideon and its team leads only.
+    getOperationTrail: builder.query<OperationTrail, { operationId: number; userId: number; minutes: number }>({
+        query: ({ operationId, userId, minutes }) => `operation-map/${operationId}/trail/${userId}${minutes > 0 ? `?minutes=${minutes}` : ''}`,
+        transformResponse: (response: { data: OperationTrail }) => response.data,
+    }),
+
     // Routine checks: a status (ok / issue) + notes sent any time. An issue
     // alerts the operation's Gideon (the answer says whether anyone was told).
     getRoutineChecks: builder.query<RoutineCheck[], { operationId?: number; day?: string; status?: string } | void>({
@@ -3548,6 +3556,7 @@ export const {
   useLazyGetSpecialRoleAssignmentsQuery,
   useGetOperationMapQuery,
   useGetNearestRespondersQuery,
+  useGetOperationTrailQuery,
   useGetRoutineChecksQuery,
   useCreateRoutineCheckMutation,
   useSendHeartbeatMutation,
