@@ -42,6 +42,7 @@ const OVERSIGHT: Tile[] = [
   { Icon: Rocket, color: '#6366F1', title: 'Setup Wizard', subtitle: 'First-time Onboarding', page: 'onboarding-wizard' },
   { Icon: Calendar, color: SUCCESS, title: 'Shift Schedule', subtitle: 'Create & manage shifts', page: 'schedules' },
   { Icon: Clock, color: SUCCESS, title: 'Check-ins', subtitle: 'Who checked in, and where', page: 'attendance' },
+  { Icon: FileText, color: INFO, title: 'Routine Checks', subtitle: 'Status reports from the field', page: 'routine-checks' },
 ];
 
 const MONITORING: Tile[] = [

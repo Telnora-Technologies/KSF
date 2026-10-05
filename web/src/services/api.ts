@@ -632,6 +632,19 @@ export interface ApiAttendanceRecord {
   mock_location: boolean;
   online?: boolean;
 }
+export interface ApiRoutineCheck {
+  id: number;
+  user_id: number;
+  operation_id: number;
+  operation_name: string;
+  firstname: string;
+  lastname: string;
+  day: string;
+  status: 'ok' | 'issue';
+  notes: string;
+  created_at: string;
+  alerted?: boolean;
+}
 export interface ApiAttendanceStatus {
   day: string;
   operations: { id: number; name: string }[];
@@ -2749,6 +2762,20 @@ class ApiClient {
       return this.request('/incident/my-teammates');
   }
 
+  // --- Routine checks: a status (ok / issue) + notes sent any time; an issue
+  // alerts the operation's Gideon ---
+  async getRoutineChecks(params: { operationId?: number; day?: string; status?: string } = {}): Promise<{ success: boolean; data: ApiRoutineCheck[] }> {
+      const qs = new URLSearchParams();
+      if (params.operationId) qs.set('operation_id', String(params.operationId));
+      if (params.day) qs.set('day', params.day);
+      if (params.status) qs.set('status', params.status);
+      const q = qs.toString();
+      return this.request(q ? `/routine-checks?${q}` : '/routine-checks');
+  }
+  async createRoutineCheck(payload: { operation_id?: number; status: 'ok' | 'issue'; notes: string }): Promise<{ success: boolean; data: ApiRoutineCheck; message?: string }> {
+      return this.request('/routine-checks', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
   // --- Presence: the app says "I'm open" about once a minute; the server counts
   // a person online for 3 minutes after their last beat ---
   async sendHeartbeat(): Promise<{ success: boolean }> {
@@ -3171,6 +3198,11 @@ export const vipMemberApi = {
 export const leadershipApi = {
     getMyLeadershipDashboard: () => apiClient.getMyLeadershipDashboard(),
     getMyTeammates: () => apiClient.getMyTeammates(),
+};
+
+export const routineCheckApi = {
+    list: (params?: { operationId?: number; day?: string; status?: string }) => apiClient.getRoutineChecks(params),
+    create: (payload: { operation_id?: number; status: 'ok' | 'issue'; notes: string }) => apiClient.createRoutineCheck(payload),
 };
 
 export const presenceApi = {

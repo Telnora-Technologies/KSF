@@ -141,6 +141,10 @@ const AttendanceCard: React.FC = () => {
       <button onClick={() => navigate(`${location.pathname}?page=attendance`)} className="w-full text-center text-sm font-bold text-indigo-600 pt-1">
         See who has checked in
       </button>
+
+      <button onClick={() => navigate(`${location.pathname}?page=routine-checks`)} className="w-full text-center text-sm font-bold text-indigo-600">
+        Send a routine check
+      </button>
     </div>
   );
 };

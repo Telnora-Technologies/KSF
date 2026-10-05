@@ -17,6 +17,7 @@ import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
 import AttendancePage from '../shared/AttendancePage';
+import RoutineChecksPage from '../shared/RoutineChecksPage';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
 
@@ -84,6 +85,8 @@ const QuickResponseLayout: React.FC = () => {
         return <TeamChat />;
       case 'notifications':
         return <NotificationsPage />;
+      case 'routine-checks':
+        return <RoutineChecksPage />;
       case 'attendance':
         return <AttendancePage />;
       case 'settings':
