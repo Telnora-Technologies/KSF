@@ -157,5 +157,7 @@ func (v *VIPVehicle) GenerateVehicleCode() {
 
 // InitVIPVehicle migrates VIPVehicle and VIPVehicleActivity tables
 func InitVIPVehicle() {
-	dbmigrate.Check(database.GetDB().AutoMigrate(&VIPVehicle{}, &VIPVehicleActivity{}))
+	// One table at a time: a list stops at the first failure and leaves the rest unbuilt.
+	dbmigrate.Check(database.GetDB().AutoMigrate(&VIPVehicle{}))
+	dbmigrate.Check(database.GetDB().AutoMigrate(&VIPVehicleActivity{}))
 }

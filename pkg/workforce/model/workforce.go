@@ -158,14 +158,19 @@ func (a WorkforceIDAssignment) IsCurrent() bool {
 }
 
 func Init() {
-	dbmigrate.Check(database.GetDB().AutoMigrate(
-		&Organization{},
-		&Location{},
-		&Workforce{},
-		&Departments{},
-		&WorkforceIDSlot{},
-		&WorkforceIDAssignment{},
-	))
+	// One table at a time. GORM stops at the FIRST failure when it is given a
+	// list, so a single bad table used to silently leave every table after it
+	// unbuilt. On the live system a leftover orphaned row made the Departments
+	// step fail, so workforce_id_slots (next in the old list) was never created
+	// and adding a workforce person died with "Table workforce_id_slots doesn't
+	// exist". Each table is now built - and reported - on its own.
+	db := database.GetDB()
+	dbmigrate.Check(db.AutoMigrate(&Organization{}))
+	dbmigrate.Check(db.AutoMigrate(&Location{}))
+	dbmigrate.Check(db.AutoMigrate(&Workforce{}))
+	dbmigrate.Check(db.AutoMigrate(&Departments{}))
+	dbmigrate.Check(db.AutoMigrate(&WorkforceIDSlot{}))
+	dbmigrate.Check(db.AutoMigrate(&WorkforceIDAssignment{}))
 }
 
 func (d Departments) ValidateCreateDepartment() error {
