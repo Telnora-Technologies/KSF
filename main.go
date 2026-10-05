@@ -53,6 +53,7 @@ func main() {
 	cmd.StartOperationCompletionScheduler()
 	//start the in-process GPS location-history retention scheduler (E2b)
 	cmd.StartLocationHistoryScheduler()
+	cmd.StartGoneQuietScheduler()
 	//start the in-process notification retention scheduler (E5)
 	cmd.StartNotificationRetentionScheduler()
 	//start the in-process incident archiving scheduler (E5) - archives, never deletes

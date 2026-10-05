@@ -4,6 +4,7 @@ import (
 	"log"
 	"time"
 
+	attendanceUsecase "github.com/ksf-service/pkg/attendance/usecase"
 	bulkjobUsecase "github.com/ksf-service/pkg/bulkjob/usecase"
 	incidentUsecase "github.com/ksf-service/pkg/incident/usecase"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
@@ -270,4 +271,18 @@ func runFieldRoleReconcile() {
 	if revoked > 0 {
 		log.Printf("field role reconcile: took back %d standing field-role grant(s) that weren't backed by a live roster assignment\n", revoked)
 	}
+}
+
+// StartGoneQuietScheduler runs an in-process ticker, once a minute, that tells
+// the people above a checked-in person when their phone has sent nothing for
+// 15 minutes (see attendanceUsecase.CheckGoneQuiet).
+func StartGoneQuietScheduler() {
+	go func() {
+		defer safego.Recover("cmd.StartGoneQuietScheduler")
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for range ticker.C {
+			safego.Run("gone quiet check", attendanceUsecase.CheckGoneQuiet)
+		}
+	}()
 }

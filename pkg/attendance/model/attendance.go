@@ -51,6 +51,9 @@ type Attendance struct {
 	// gives one alert and, on return, one "back" alert.
 	OutsideSince *time.Time `json:"-"`
 	LeftAlerted  bool       `gorm:"default:false" json:"-"`
+	// QuietAlerted: the "gone quiet" alert (no signal from the phone for a while)
+	// went out for the current stretch; cleared when the signal returns.
+	QuietAlerted bool `gorm:"default:false" json:"-"`
 
 	HoursWorked float64 `json:"hours_worked"`
 	// The phone says the position came from a mock-location app.

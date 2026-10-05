@@ -77,6 +77,7 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
       // checks the person may see.
       return '/(app)/routineCheck';
     case 'left_area':
+    case 'gone_quiet':
       // Someone checked in left (or is back in) the venue circle; the reference id
       // is the operation, and the Operation Map shows where everybody is now.
       return referenceId ? `/(app)/operationMap?opId=${referenceId}` : '/(app)/operationMap';

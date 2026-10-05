@@ -3,12 +3,14 @@ package usecase
 import (
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/attendance/model"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
+	presenceUsecase "github.com/ksf-service/pkg/presence/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 )
 
@@ -90,22 +92,82 @@ func areaRecipients(rec model.Attendance) []uint {
 }
 
 func notifyAreaChange(rec model.Attendance, left bool, since time.Time) {
-	db := database.GetDB()
-	var who struct{ Firstname, Lastname string }
-	db.Table("users").Select("firstname, lastname").Where("id = ?", rec.UserId).Scan(&who)
-	var opName string
-	db.Table("operations").Select("name").Where("id = ?", rec.OperationId).Scan(&opName)
-
+	who, opName := personAndOperation(rec)
 	title := "Left the venue area"
-	body := fmt.Sprintf("%s %s has been outside the venue area of %s since %s.", who.Firstname, who.Lastname, opName, since.In(model.WAT).Format("15:04"))
+	body := fmt.Sprintf("%s has been outside the venue area of %s since %s.", who, opName, since.In(model.WAT).Format("15:04"))
 	if !left {
 		title = "Back in the venue area"
-		body = fmt.Sprintf("%s %s is back inside the venue area of %s.", who.Firstname, who.Lastname, opName)
+		body = fmt.Sprintf("%s is back inside the venue area of %s.", who, opName)
 	}
+	notifyRecipients(rec, title, body, "left_area")
+}
+
+func personAndOperation(rec model.Attendance) (who, opName string) {
+	db := database.GetDB()
+	var p struct{ Firstname, Lastname string }
+	db.Table("users").Select("firstname, lastname").Where("id = ?", rec.UserId).Scan(&p)
+	db.Table("operations").Select("name").Where("id = ?", rec.OperationId).Scan(&opName)
+	return strings.TrimSpace(p.Firstname + " " + p.Lastname), opName
+}
+
+func notifyRecipients(rec model.Attendance, title, body, refType string) {
 	refID := rec.OperationId
 	for _, id := range areaRecipients(rec) {
-		if _, err := notificationsUsecase.CreateNotification(id, notificationsModel.NotifOperationalUpdate, title, body, "left_area", &refID); err != nil {
-			log.Println("CheckVenueExit: could not notify user", id, err)
+		if _, err := notificationsUsecase.CreateNotification(id, notificationsModel.NotifOperationalUpdate, title, body, refType, &refID); err != nil {
+			log.Println("area alert: could not notify user", id, err)
+		}
+	}
+}
+
+// goneQuietAfter is how long a checked-in person's phone may send nothing (no
+// location, app not open) before the people above them are told.
+const goneQuietAfter = 15 * time.Minute
+
+// CheckGoneQuiet runs every minute. A person who is checked in (today, not
+// checked out, on a running operation), whose app is not open and whose last
+// location is older than goneQuietAfter, is "gone quiet": Gideon, team lead,
+// Admin and M&E are told once, and once more when the signal returns. It only
+// informs - a flat battery or no network looks the same as walking away.
+func CheckGoneQuiet() {
+	db := database.GetDB()
+	type row struct {
+		model.Attendance
+		LastSeen *time.Time
+	}
+	var rows []row
+	if err := db.Table("attendances").
+		Select("attendances.*, current_locations.updated_at AS last_seen").
+		Joins("JOIN operations ON operations.id = attendances.operation_id AND operations.status = ?", operationActive).
+		Joins("JOIN users ON users.id = attendances.user_id").
+		Joins("LEFT JOIN current_locations ON current_locations.id = users.current_location_id").
+		Where("attendances.day = ? AND attendances.checked_out_at IS NULL", model.DayKey(time.Now())).
+		Scan(&rows).Error; err != nil {
+		log.Println("CheckGoneQuiet: could not load check-ins:", err)
+		return
+	}
+	online := presenceUsecase.OnlineSet()
+	now := time.Now()
+	for _, r := range rows {
+		lastSignal := r.CheckedInAt
+		if r.LastSeen != nil && r.LastSeen.After(lastSignal) {
+			lastSignal = *r.LastSeen
+		}
+		quiet := !online[r.UserId] && now.Sub(lastSignal) >= goneQuietAfter
+		switch {
+		case quiet && !r.QuietAlerted:
+			res := db.Model(&model.Attendance{}).Where("id = ? AND quiet_alerted = ?", r.ID, false).Update("quiet_alerted", true)
+			if res.Error == nil && res.RowsAffected > 0 {
+				who, opName := personAndOperation(r.Attendance)
+				notifyRecipients(r.Attendance, "Gone quiet",
+					fmt.Sprintf("No signal from %s on %s since %s (%d minutes). Their phone may be off or out of network.", who, opName, lastSignal.In(model.WAT).Format("15:04"), int(now.Sub(lastSignal).Minutes())),
+					"gone_quiet")
+			}
+		case !quiet && r.QuietAlerted:
+			res := db.Model(&model.Attendance{}).Where("id = ? AND quiet_alerted = ?", r.ID, true).Update("quiet_alerted", false)
+			if res.Error == nil && res.RowsAffected > 0 {
+				who, opName := personAndOperation(r.Attendance)
+				notifyRecipients(r.Attendance, "Back online", fmt.Sprintf("%s is reporting again on %s.", who, opName), "gone_quiet")
+			}
 		}
 	}
 }
