@@ -164,6 +164,14 @@ export const AttendanceCard: React.FC = () => {
       >
         <Text style={styles.linkText}>See who has checked in</Text>
       </TouchableOpacity>
+      <TouchableOpacity
+        onPress={() => router.push('/(app)/routineCheck' as any)}
+        accessibilityRole="button"
+        accessibilityLabel="Send a routine check"
+        style={styles.link}
+      >
+        <Text style={styles.linkText}>Send a routine check</Text>
+      </TouchableOpacity>
     </View>
   );
 };

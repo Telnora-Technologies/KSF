@@ -1439,3 +1439,25 @@ export interface AttendanceCheckPayload {
   address: string;
   mock_location?: boolean;
 }
+
+// Routine checks (server: pkg/routine_check): a short status + notes report any
+// person on an operation can send at any time. "issue" alerts the operation's Gideon.
+export interface RoutineCheck {
+  id: number;
+  user_id: number;
+  operation_id: number;
+  operation_name: string;
+  firstname: string;
+  lastname: string;
+  day: string;
+  status: 'ok' | 'issue';
+  notes: string;
+  created_at: string;
+  alerted?: boolean;
+}
+
+export interface CreateRoutineCheckPayload {
+  operation_id?: number;
+  status: 'ok' | 'issue';
+  notes: string;
+}

@@ -548,6 +548,10 @@ export const canAccessScreen = (role: UserRole, screenName: string, extraScreens
   // decides whose check-ins each person sees (everyone / their operations / their team).
   if (screenName === 'attendance') return true;
 
+  // Routine checks: any signed-in role may send one and read the ones the server
+  // lets them see (own/team, Gideon's operations, Admin and M&E everything).
+  if (screenName === 'routineCheck') return true;
+
   const allowed = extraScreens.length ? [...perms.allowedScreens, ...extraScreens] : perms.allowedScreens;
 
   // A screen built as an Expo Router dynamic segment (e.g. app/(app)/lost_and_found/[id].tsx)

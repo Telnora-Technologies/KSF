@@ -71,6 +71,11 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
         return `/(app)/shiftDetail?id=${referenceId}`;
       }
       return '/(app)/dashboard';
+    case 'routine_check':
+      // A routine check that reported an issue, sent to the operation's Gideon.
+      // The Routine Check screen is reachable by every role and lists today's
+      // checks the person may see.
+      return '/(app)/routineCheck';
     case 'bulk_import_job':
       if (referenceId && canAccessScreen(role, 'bulkOperations')) {
         return `/(app)/bulkOperations?id=${referenceId}`;

@@ -95,6 +95,8 @@ import {
   AttendanceRecord,
   AttendanceStatus,
   AttendanceCheckPayload,
+  RoutineCheck,
+  CreateRoutineCheckPayload,
 } from '../../types';
 
 import { Alert } from 'react-native';
@@ -716,6 +718,7 @@ export const apiSlice = createApi({
   refetchOnReconnect: true,
   tagTypes: [
     'Attendance',
+    'RoutineCheck',
     'User',
     'Users',
     'Operation',
@@ -2540,6 +2543,26 @@ export const apiSlice = createApi({
             : [{ type: 'Shift', id: 'LIST' }],
     }),
 
+    // Routine checks: a status (ok / issue) + notes sent any time. An issue
+    // alerts the operation's Gideon (the answer says whether anyone was told).
+    getRoutineChecks: builder.query<RoutineCheck[], { operationId?: number; day?: string; status?: string } | void>({
+        query: (args) => {
+            const params = new URLSearchParams();
+            if (args && args.operationId) params.set('operation_id', String(args.operationId));
+            if (args && args.day) params.set('day', args.day);
+            if (args && args.status) params.set('status', args.status);
+            const qs = params.toString();
+            return qs ? `routine-checks?${qs}` : 'routine-checks';
+        },
+        transformResponse: (response: { data: RoutineCheck[] }) => response.data || [],
+        providesTags: [{ type: 'RoutineCheck', id: 'LIST' }],
+    }),
+    createRoutineCheck: builder.mutation<RoutineCheck, CreateRoutineCheckPayload>({
+        query: (body) => ({ url: 'routine-checks', method: 'POST', body }),
+        transformResponse: (response: { data: RoutineCheck }) => response.data,
+        invalidatesTags: [{ type: 'RoutineCheck', id: 'LIST' }],
+    }),
+
     // Presence: the app says "I'm open" about once a minute; the server counts a
     // person online for 3 minutes after their last beat. Nothing is stored.
     sendHeartbeat: builder.mutation<void, void>({
@@ -3473,6 +3496,8 @@ export const {
   useGetIncidentsQuery,
   useGetMyLeadershipDashboardQuery,
   useGetMyTeammatesQuery,
+  useGetRoutineChecksQuery,
+  useCreateRoutineCheckMutation,
   useSendHeartbeatMutation,
   useGetOnlineUserIdsQuery,
   useGetMyAttendanceQuery,
