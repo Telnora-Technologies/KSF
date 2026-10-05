@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Crosshair, ExternalLink, Loader2, MapPin, X } from 'lucide-react';
+import VenueMapPicker from './VenueMapPicker';
 
 // Venue location for an operation (twin of the phone's VenuePinPicker): the exact
 // spot plus how far around it still counts as "at the venue". Optional - an
 // operation without a pin works as before. Set it by standing at the venue and
 // using "Use my current location", or by typing the coordinates (copy them from
 // Google Maps: right-click the spot). "Check on map" opens the spot in Google Maps.
-// A click-on-the-map picker needs a web Google Maps key and comes with it.
+// With the web Google Maps key set, a map picker is shown too: search an address,
+// click the spot or drag the pin, and see the radius circle.
 export interface VenuePin {
   latitude: number;
   longitude: number;
@@ -67,6 +69,15 @@ const VenuePinFields: React.FC<Props> = ({ value, onChange }) => {
 
   const remove = () => { setLatText(''); setLngText(''); onChange(null); };
 
+  // A spot chosen on the map fills the coordinate boxes too.
+  const pickOnMap = (lat: number, lng: number) => {
+    const la = lat.toFixed(6);
+    const ln = lng.toFixed(6);
+    setLatText(la);
+    setLngText(ln);
+    apply(la, ln, radiusText);
+  };
+
   return (
     <div className="space-y-3">
       {value ? (
@@ -81,6 +92,13 @@ const VenuePinFields: React.FC<Props> = ({ value, onChange }) => {
         className="w-full flex items-center justify-center gap-2 py-2 rounded-md border border-indigo-600 text-indigo-600 text-sm font-bold disabled:opacity-60">
         {locating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crosshair className="w-4 h-4" />} Use my current location
       </button>
+
+      <VenueMapPicker
+        latitude={value ? value.latitude : null}
+        longitude={value ? value.longitude : null}
+        radius={value ? value.radius : radiusOf(radiusText)}
+        onPick={pickOnMap}
+      />
 
       <div className="grid grid-cols-2 gap-2">
         <div>
