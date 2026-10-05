@@ -740,7 +740,7 @@ const LiveOperations: React.FC = () => {
 
       {section('Resource Management', (
         <div className="space-y-3">
-          {row(Star, '#8B5CF6', 'Special Roles', 'Roles for an operation', () => go('special-roles'))}
+          {row(Star, '#8B5CF6', 'Roles Overview', 'Who holds which role', () => go('special-roles'))}
           {row(Users, '#3B82F6', 'Roster', 'Pick an operation, view its roster', () => setIsRosterPickerOpen(true))}
         </div>
       ))}

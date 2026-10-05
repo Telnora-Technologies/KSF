@@ -430,7 +430,7 @@ const OperationsScreen = () => {
 
       <DashboardSection title="Resource Management">
           {/* #8B5CF6 (purple) has no matching theme token — decorative icon color, left as a literal */}
-          <ActionRow icon="star" iconColor="#8B5CF6" title="Special Roles" subtitle="Roles for an operation" href="/(app)/specialRoles" />
+          <ActionRow icon="star" iconColor="#8B5CF6" title="Roles Overview" subtitle="Who holds which role" href="/(app)/specialRoles" />
           <ActionRow icon="people" iconColor={theme.colors.info} title="Roster" subtitle="Pick an operation, view its roster" href="/(app)/rosterPicker" />
       </DashboardSection>
 
