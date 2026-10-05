@@ -109,8 +109,8 @@ const TagIncident: React.FC = () => {
         }
       }
       setSuccess(alertFailed
-        ? `Report saved, but the alert to ${targets.map(t => ROLE_LABELS[t.role_name || ''] || t.role_name).join(', ')} could not be sent. Check Incident History to confirm.`
-        : `Incident reported successfully - ${level.subtitle}`);
+        ? `Report saved ✓ - your report is saved, but the alert to ${targets.map(t => ROLE_LABELS[t.role_name || ''] || t.role_name).join(', ')} could not be sent. Check Incident History to confirm.`
+        : `Report saved ✓ - ${level.subtitle}`);
       setLocation('');
       setDescription('');
       setOfficerContact('');

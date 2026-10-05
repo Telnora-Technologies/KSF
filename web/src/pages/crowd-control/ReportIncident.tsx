@@ -93,8 +93,8 @@ const ReportIncident: React.FC<{ asQrf?: boolean }> = ({ asQrf = false }) => {
           }
         }
         setSuccess(alertFailed
-          ? 'Report saved. The alert could not be sent - check Incident History and resend it from there.'
-          : 'Report transmitted successfully.');
+          ? 'Report saved ✓ - your report is saved, but the alert could not be sent. Check Incident History and resend it from there.'
+          : 'Report saved ✓ - your report is saved and the alert was sent.');
       } else {
         const res = await crowdControlApi.reportIncident({
           type,
@@ -112,9 +112,9 @@ const ReportIncident: React.FC<{ asQrf?: boolean }> = ({ asQrf = false }) => {
         });
 
         if (res.metadata?.alert_not_sent) {
-          setSuccess(`Report saved. Alert was not sent: ${res.metadata.alert_not_sent}`);
+          setSuccess(`Report saved ✓ - your report is saved, but the alert was not sent: ${res.metadata.alert_not_sent}`);
         } else {
-          setSuccess('Report transmitted successfully.');
+          setSuccess('Report saved ✓ - your report is saved and the alert was sent.');
         }
       }
 

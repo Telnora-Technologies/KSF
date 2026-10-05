@@ -153,8 +153,8 @@ const IncidentTagging: React.FC = () => {
 
       setSuccess(
         sent.length > 0
-          ? `Incident reported. Alerts sent: ${sent.join(', ')}.${failed.length ? ` Failed to alert: ${failed.join(', ')}.` : ''}`
-          : 'Incident reported successfully.'
+          ? `Report saved ✓ - your report is saved. Alerts sent: ${sent.join(', ')}.${failed.length ? ` Failed to alert: ${failed.join(', ')}.` : ''}`
+          : 'Report saved ✓ - your report is saved.'
       );
       try { localStorage.removeItem(DRAFT_KEY); } catch { /* stale draft is harmless */ }
       setPhoto(null);

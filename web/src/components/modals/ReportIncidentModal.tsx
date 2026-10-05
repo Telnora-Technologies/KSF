@@ -49,7 +49,7 @@ const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({ onClose, pref
         },
         media_urls: formData.media_urls
       });
-      alert('Incident reported successfully');
+      alert('Report saved ✓\nYour report is saved.');
       onClose();
     } catch (error: any) {
       alert(`Failed to report: ${error.message}`);

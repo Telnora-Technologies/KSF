@@ -113,7 +113,7 @@ const TrafficIncidentReport: React.FC = () => {
       </div>
 
       {error && <div className="p-3 text-red-700 bg-red-100 border border-red-300 rounded-md text-sm">{error}</div>}
-      {success && <div className="p-3 text-green-700 bg-green-100 border border-green-300 rounded-md text-sm">Report filed</div>}
+      {success && <div className="p-3 text-green-700 bg-green-100 border border-green-300 rounded-md text-sm">Report saved ✓ - your report is saved.</div>}
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>

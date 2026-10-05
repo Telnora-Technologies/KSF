@@ -15,7 +15,7 @@ import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
 import { useGetBroadcastsQuery, useReportIncidentMutation, useUploadIncidentMediaMutation } from '../../../state/features/apiSlice';
 import { reportAlreadyExplained } from '../../../utils/operationChoice';
-import { saveFailureText } from '../../../utils/reportFlow';
+import { REPORT_SAVED_TITLE, saveFailureText } from '../../../utils/reportFlow';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
@@ -144,9 +144,15 @@ const TrafficIncidentScreen = () => {
                 incident_location: currentLocation || { address: 'Location unavailable', region: 'Unknown Zone' },
                 media_urls: uploadedMediaUrls.join(',')
             }}).unwrap();
-            Alert.alert('Success', 'Report filed');
+            Alert.alert(REPORT_SAVED_TITLE, 'Your report is saved.');
             setMediaFiles([]);
-            router.back();
+            // Going back can throw when there is no screen to return to; the report is already saved.
+            try {
+                if (router.canGoBack()) router.back();
+                else router.replace('/(app)/dashboard');
+            } catch (e) {
+                console.warn('Traffic report: could not leave the screen after submitting:', e);
+            }
         } catch (error: any) {
             if (reportAlreadyExplained(error)) return;
             const { title, message } = saveFailureText(error);
