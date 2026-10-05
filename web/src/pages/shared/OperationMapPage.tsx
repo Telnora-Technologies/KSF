@@ -3,6 +3,7 @@ import { Layers, Loader2, MapPin, RefreshCw, X } from 'lucide-react';
 import { attendanceApi, operationMapApi, operationsApi, ApiOperationMap, ApiOperationMapPerson, ApiNearestResponders, ApiOperationTrail } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { formatDistance } from '../../utils/distance';
+import { groupNearby } from '../../utils/mapGroups';
 
 // Twin of the phone's OperationMapScreen: one operation on one map - the venue
 // circle, every person you may see WITH THEIR NAME on the pin (coloured by role,
@@ -66,6 +67,10 @@ const OperationMapPage: React.FC = () => {
   const [trailMinutes, setTrailMinutes] = useState(0); // 0 = since check-in
   const [trail, setTrail] = useState<ApiOperationTrail | null>(null);
   const [trailError, setTrailError] = useState<string | null>(null);
+  // Zoom level of the map (so close-together people can be grouped) and the group opened by a click.
+  const [zoomLevel, setZoomLevel] = useState(15);
+  const [selectedGroup, setSelectedGroup] = useState<ApiOperationMapPerson[] | null>(null);
+  const lastFit = useRef('');
   const mapDiv = useRef<HTMLDivElement>(null);
   const mapObj = useRef<any>(null);
   const overlays = useRef<any[]>([]);
@@ -194,6 +199,7 @@ const OperationMapPage: React.FC = () => {
         zoom: 15,
         mapTypeId: 'hybrid',
       });
+      mapObj.current.addListener('idle', () => setZoomLevel(mapObj.current.getZoom()));
     }
     overlays.current.forEach((o) => o.setMap(null));
     overlays.current = [];
@@ -204,8 +210,34 @@ const OperationMapPage: React.FC = () => {
       overlays.current.push(new g.Marker({ map: mapObj.current, position: center, title: venue.venue || venue.name }));
       bounds.extend(center);
     }
-    shown.forEach((p) => {
-      if (typeof p.latitude !== 'number' || typeof p.longitude !== 'number') return;
+    // People who would overlap at this zoom become one numbered bubble; zoomed right
+    // in, everyone gets their own named pin.
+    const located = shown.filter((p) => typeof p.latitude === 'number' && typeof p.longitude === 'number') as (ApiOperationMapPerson & { latitude: number; longitude: number })[];
+    const degPerPx = 360 / (256 * Math.pow(2, zoomLevel));
+    const groups = zoomLevel >= 19
+      ? located.map((p) => ({ items: [p], latitude: p.latitude, longitude: p.longitude }))
+      : groupNearby(located, 70 * degPerPx * 0.75, 90 * degPerPx);
+    groups.forEach((grp) => {
+      grp.items.forEach((p) => bounds.extend({ lat: p.latitude, lng: p.longitude }));
+      if (grp.items.length > 1) {
+        const gm = new g.Marker({
+          map: mapObj.current,
+          position: { lat: grp.latitude, lng: grp.longitude },
+          title: `${grp.items.length} people close together`,
+          label: { text: String(grp.items.length), color: '#FFFFFF', fontWeight: '800', fontSize: '13px' },
+          icon: { path: g.SymbolPath.CIRCLE, scale: 17, fillColor: '#4F46E5', fillOpacity: 0.92, strokeColor: '#FFFFFF', strokeWeight: 3 },
+        });
+        gm.addListener('click', () => {
+          setSelectedGroup(grp.items);
+          setSelected(null);
+          const gb = new g.LatLngBounds();
+          grp.items.forEach((p) => gb.extend({ lat: p.latitude, lng: p.longitude }));
+          mapObj.current.fitBounds(gb, 80);
+        });
+        overlays.current.push(gm);
+        return;
+      }
+      const p = grp.items[0];
       const icon = personIcon(p);
       const m = new g.Marker({
         map: mapObj.current,
@@ -215,7 +247,6 @@ const OperationMapPage: React.FC = () => {
       });
       m.addListener('click', () => setSelected(p));
       overlays.current.push(m);
-      bounds.extend({ lat: p.latitude, lng: p.longitude });
     });
     data.incidents.forEach((i) => {
       const m = new g.Marker({ map: mapObj.current, position: { lat: i.latitude, lng: i.longitude }, title: `${i.type} - ${i.severity}`, label: '!' });
@@ -234,13 +265,24 @@ const OperationMapPage: React.FC = () => {
           icon: { path: g.SymbolPath.CIRCLE, scale: 5, fillColor: '#FFFFFF', fillOpacity: 1, strokeColor: roleColor(trailFor.role), strokeWeight: 2 },
         }));
       });
-      const tb = new g.LatLngBounds();
-      path.forEach((pt) => tb.extend(pt));
-      mapObj.current.fitBounds(tb, 60);
+      // Frame the path once per trail choice (not on every refresh or zoom).
+      const trailKey = `trail|${trailFor.user_id}|${trailMinutes}`;
+      if (lastFit.current !== trailKey) {
+        lastFit.current = trailKey;
+        const tb = new g.LatLngBounds();
+        path.forEach((pt) => tb.extend(pt));
+        mapObj.current.fitBounds(tb, 60);
+      }
       return;
     }
-    if (!bounds.isEmpty()) mapObj.current.fitBounds(bounds, 60);
-  }, [mapsReady, data, filter, trail, trailFor]);
+    // Frame everything once per operation / filter - never on a refresh or a zoom,
+    // so the viewer's own zoom and position are left alone.
+    const fitKey = `all|${opId}|${filter}`;
+    if (!bounds.isEmpty() && lastFit.current !== fitKey) {
+      lastFit.current = fitKey;
+      mapObj.current.fitBounds(bounds, 60);
+    }
+  }, [mapsReady, data, filter, trail, trailFor, zoomLevel]);
 
   if (loading) return <div className="flex justify-center p-16"><Loader2 className="w-7 h-7 animate-spin text-indigo-600" /></div>;
 
@@ -290,6 +332,24 @@ const OperationMapPage: React.FC = () => {
           )}
           {data.operation.venue_latitude == null && (
             <p className="text-xs text-gray-500">No venue location is set for this operation. Admin can add one when editing it.</p>
+          )}
+
+          {selectedGroup && (
+            <div className="bg-white rounded-xl border-2 border-indigo-600 p-4 space-y-1">
+              <div className="flex items-center">
+                <div className="flex-1 font-extrabold text-gray-900">{selectedGroup.length} people close together</div>
+                <button onClick={() => setSelectedGroup(null)} aria-label="Close group" className="p-1 rounded hover:bg-gray-100"><X className="w-4 h-4 text-gray-500" /></button>
+              </div>
+              {selectedGroup.map((p) => (
+                <div key={p.user_id} className="flex items-center gap-3 py-2 border-t border-gray-100 cursor-pointer hover:bg-gray-50" onClick={() => { setSelectedGroup(null); setSelected(p); }}>
+                  <span className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: roleColor(p.role), border: `3px solid ${p.online ? '#10B981' : '#94A3B8'}` }} />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-bold text-gray-900">{p.name}{p.is_lead ? ' ★' : ''}</div>
+                    <div className="text-xs text-gray-500">{roleLabel(p.role)} · {p.online ? 'Online' : 'Offline'}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
 
           {trailFor && (
@@ -371,6 +431,16 @@ const OperationMapPage: React.FC = () => {
               {selected.distance_now_m != null && <div className="text-sm text-gray-600">{formatDistance(selected.distance_now_m)} from venue now</div>}
             </div>
           )}
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600">
+            {roles.map((r) => (
+              <span key={r} className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full" style={{ backgroundColor: roleColor(r) }} />{roleLabel(r)}</span>
+            ))}
+            <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-slate-500" style={{ border: '2px solid #10B981' }} />Online</span>
+            <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-slate-500" style={{ border: '2px solid #94A3B8' }} />Offline</span>
+            <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-red-600" />Incident</span>
+            <span>★ team lead · a number is a group, click it to open</span>
+          </div>
 
           <p className="text-xs text-gray-500">Everyone on this operation can see where everyone else on it is while it is running.</p>
 

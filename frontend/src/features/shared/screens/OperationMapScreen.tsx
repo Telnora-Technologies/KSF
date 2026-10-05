@@ -17,6 +17,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 import type { OperationMapPerson, OperationMapIncident } from '../../../types';
 import { formatDistance } from '../../../utils/distance';
+import { groupNearby, MapGroup } from '../../../utils/mapGroups';
 
 // One operation on one map: the venue circle, every person the viewer may see
 // WITH THEIR NAME on the pin (coloured by role, ringed green when their app is
@@ -59,6 +60,16 @@ const timeAgo = (iso?: string | null) => {
   const h = Math.floor(mins / 60);
   return h < 24 ? `${h} h ago` : `${Math.floor(h / 24)} d ago`;
 };
+
+// Several people close together at this zoom: one bubble with how many. Tap it to
+// zoom in and list them.
+const GroupPin: React.FC<{ count: number; latitude: number; longitude: number; trackChanges: boolean; onPress: () => void }> = ({ count, latitude, longitude, trackChanges, onPress }) => (
+  <Marker coordinate={{ latitude, longitude }} tracksViewChanges={trackChanges} anchor={{ x: 0.5, y: 0.5 }} onPress={onPress}>
+    <View style={pin.group}>
+      <Text style={pin.groupText}>{count}</Text>
+    </View>
+  </Marker>
+);
 
 // A pin that always shows the person's name. The view is drawn once (the map
 // keeps re-reading it for a moment, then stops, so panning stays smooth).
@@ -127,6 +138,9 @@ const OperationMapScreen = () => {
     { operationId: opId ?? 0, userId: trailFor?.user_id ?? 0, minutes: trailMinutes },
     { skip: !trailFor || !opId, pollingInterval: 30000 },
   );
+  // How far the map is zoomed, so close-together people can be grouped.
+  const [zoom, setZoom] = useState<{ latitudeDelta: number; longitudeDelta: number } | null>(null);
+  const [selectedGroup, setSelectedGroup] = useState<OperationMapPerson[] | null>(null);
   const [trackChanges, setTrackChanges] = useState(true);
   const mapRef = useRef<MapView>(null);
 
@@ -135,7 +149,7 @@ const OperationMapScreen = () => {
     setTrackChanges(true);
     const t = setTimeout(() => setTrackChanges(false), 1500);
     return () => clearTimeout(t);
-  }, [data, roleFilter]);
+  }, [data, roleFilter, zoom?.latitudeDelta]);
 
   const people = useMemo(() => data?.people ?? [], [data]);
   const roles = useMemo(() => Array.from(new Set(people.map((p) => p.role))), [people]);
@@ -156,6 +170,19 @@ const OperationMapScreen = () => {
   }, [trail?.points.length, trail?.user_id]);
 
   const onMap = shown.filter((p) => typeof p.latitude === 'number' && typeof p.longitude === 'number');
+  // Group people who would overlap at this zoom; zoomed right in, show everyone.
+  const groups: MapGroup<OperationMapPerson & { latitude: number; longitude: number }>[] = useMemo(() => {
+    const pts = onMap as (OperationMapPerson & { latitude: number; longitude: number })[];
+    if (!zoom || zoom.latitudeDelta < 0.0015) return pts.map((p) => ({ items: [p], latitude: p.latitude, longitude: p.longitude }));
+    return groupNearby(pts, zoom.latitudeDelta / 5, zoom.longitudeDelta / 4);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onMap.map((p) => `${p.user_id}:${p.latitude}:${p.longitude}`).join('|'), zoom?.latitudeDelta, zoom?.longitudeDelta]);
+
+  const openGroup = (g: MapGroup<OperationMapPerson & { latitude: number; longitude: number }>) => {
+    setSelectedGroup(g.items);
+    setSelected(null);
+    mapRef.current?.fitToCoordinates(g.items.map((p) => ({ latitude: p.latitude, longitude: p.longitude })), { edgePadding: { top: 120, right: 80, bottom: 80, left: 80 }, animated: true });
+  };
 
   // Frame the venue, the people and the incidents once the data arrives.
   useEffect(() => {
@@ -270,6 +297,7 @@ const OperationMapScreen = () => {
       <View style={styles.mapWrap}>
         <MapView
           ref={mapRef}
+          onRegionChangeComplete={(r) => setZoom({ latitudeDelta: r.latitudeDelta, longitudeDelta: r.longitudeDelta })}
           provider={PROVIDER_GOOGLE}
           style={StyleSheet.absoluteFill}
           mapType="hybrid"
@@ -292,7 +320,9 @@ const OperationMapScreen = () => {
               <Marker coordinate={{ latitude: venue.venue_latitude as number, longitude: venue.venue_longitude as number }} title={venue.venue || venue.name} pinColor={theme.colors.primary} />
             </>
           )}
-          {onMap.map((p) => <PersonPin key={p.user_id} person={p} trackChanges={trackChanges} />)}
+          {groups.map((g) => g.items.length === 1
+            ? <PersonPin key={g.items[0].user_id} person={g.items[0]} trackChanges={trackChanges} />
+            : <GroupPin key={`g-${g.items.map((p) => p.user_id).join('-')}`} count={g.items.length} latitude={g.latitude} longitude={g.longitude} trackChanges={trackChanges} onPress={() => openGroup(g)} />)}
           {trailFor && trailLine.length > 1 && (
             <>
               <Polyline coordinates={trailLine} strokeColor={roleColor(trailFor.role)} strokeWidth={4} />
@@ -364,6 +394,26 @@ const OperationMapScreen = () => {
           </View>
         )}
 
+        {selectedGroup && (
+          <View style={[styles.card, { borderColor: theme.colors.primary }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={[styles.cardName, { flex: 1 }]}>{selectedGroup.length} people close together</Text>
+              <TouchableOpacity onPress={() => setSelectedGroup(null)} accessibilityRole="button" accessibilityLabel="Close group">
+                <Ionicons name="close" size={20} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            {selectedGroup.map((p) => (
+              <TouchableOpacity key={p.user_id} style={styles.responderRow} onPress={() => { setSelectedGroup(null); focusOn(p); }} accessibilityRole="button" accessibilityLabel={`Show ${p.name}`}>
+                <View style={[styles.rowDot, { backgroundColor: roleColor(p.role), borderColor: p.online ? '#10B981' : '#94A3B8' }]} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowName}>{p.name}{p.is_lead ? ' ★' : ''}</Text>
+                  <Text style={styles.rowSub}>{roleLabel(p.role)} · {p.online ? 'Online' : 'Offline'}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
         {trailFor && (
           <View style={[styles.card, { borderColor: roleColor(trailFor.role) }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -414,6 +464,19 @@ const OperationMapScreen = () => {
           </View>
         )}
 
+        <View style={styles.legend}>
+          {roles.map((r) => (
+            <View key={r} style={styles.legendItem}>
+              <View style={[styles.legendDot, { backgroundColor: roleColor(r) }]} />
+              <Text style={styles.legendText}>{roleLabel(r)}</Text>
+            </View>
+          ))}
+          <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#64748B', borderWidth: 2, borderColor: '#10B981' }]} /><Text style={styles.legendText}>Online</Text></View>
+          <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#64748B', borderWidth: 2, borderColor: '#94A3B8' }]} /><Text style={styles.legendText}>Offline</Text></View>
+          <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#DC2626' }]} /><Text style={styles.legendText}>Incident</Text></View>
+          <Text style={styles.legendText}>★ team lead · a number is a group, tap to open it</Text>
+        </View>
+
         <Text style={styles.privacy}>Everyone on this operation can see where everyone else on it is while it is running.</Text>
 
         {data.incidents.length > 0 && (
@@ -456,6 +519,8 @@ const pin = StyleSheet.create({
   statusDot: { width: 8, height: 8, borderRadius: 4 },
   labelText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
   dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 3, marginTop: 3 },
+  group: { minWidth: 34, height: 34, borderRadius: 17, paddingHorizontal: 6, backgroundColor: 'rgba(79,70,229,0.92)', borderWidth: 3, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  groupText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
 });
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
@@ -484,6 +549,10 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   rowName: { fontSize: 14, fontWeight: '700', color: theme.colors.text },
   rowSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
   noPos: { fontSize: 11, color: theme.colors.textSecondary },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 10 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendDot: { width: 12, height: 12, borderRadius: 6 },
+  legendText: { fontSize: 11, color: theme.colors.textSecondary },
   responderRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.colors.border },
   messageBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: theme.colors.primary, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5 },
   messageBtnText: { fontSize: 12, fontWeight: '700', color: theme.colors.primary },
