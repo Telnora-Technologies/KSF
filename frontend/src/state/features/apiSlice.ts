@@ -1788,8 +1788,13 @@ export const apiSlice = createApi({
     // Real server-side notifications feed (pkg/notifications) — separate from
     // the legacy broadcast-derived `getNotifications` above, which predates
     // the notifications module and only ever showed broadcasts.
-    getAppNotifications: builder.query<AppNotification[], { unread?: boolean } | void>({
-      query: (params) => `notifications${params?.unread ? '?unread=true' : ''}`,
+    getAppNotifications: builder.query<AppNotification[], { unread?: boolean; cleared?: boolean } | void>({
+      query: (params) => {
+        const qs: string[] = [];
+        if (params?.unread) qs.push('unread=true');
+        if (params?.cleared) qs.push('cleared=true');
+        return `notifications${qs.length ? `?${qs.join('&')}` : ''}`;
+      },
       transformResponse: (response: { data: AppNotification[] }) => response.data || [],
       providesTags: (result) =>
         result
@@ -1802,6 +1807,31 @@ export const apiSlice = createApi({
         method: 'PATCH',
       }),
       invalidatesTags: (result, error, id) => [{ type: 'Notification', id }, { type: 'Notification', id: 'LIST' }],
+    }),
+    // Each person has their own copy of every notification: these only change
+    // the caller's own list. Clearing hides (never deletes) a READ notification
+    // and it can be restored from the Cleared view.
+    markAllAppNotificationsRead: builder.mutation<any, void>({
+      query: () => ({ url: 'notifications/read-all', method: 'PATCH' }),
+      invalidatesTags: [{ type: 'Notification', id: 'LIST' }],
+    }),
+    dismissAppNotification: builder.mutation<any, number>({
+      query: (id) => ({ url: `notifications/${id}/dismiss`, method: 'PATCH' }),
+      invalidatesTags: [{ type: 'Notification', id: 'LIST' }],
+    }),
+    restoreAppNotification: builder.mutation<any, number>({
+      query: (id) => ({ url: `notifications/${id}/restore`, method: 'PATCH' }),
+      invalidatesTags: [{ type: 'Notification', id: 'LIST' }],
+    }),
+    clearReadAppNotifications: builder.mutation<any, void>({
+      query: () => ({ url: 'notifications/clear-read', method: 'PATCH' }),
+      invalidatesTags: [{ type: 'Notification', id: 'LIST' }],
+    }),
+    // Admin only: takes a test or mistaken broadcast away from EVERYONE's list,
+    // even after it was read.
+    removeBroadcastForEveryone: builder.mutation<any, number>({
+      query: (id) => ({ url: `broadcast/${id}/everyone`, method: 'DELETE' }),
+      invalidatesTags: [{ type: 'Notification', id: 'LIST' }, { type: 'Broadcast' as const, id: 'LIST' }],
     }),
     // Tells the server which phone (Expo push token) belongs to the signed-in
     // account, so a real push can reach it — the route already existed
@@ -3664,6 +3694,11 @@ export const {
   // Real server-side notifications
   useGetAppNotificationsQuery,
   useMarkAppNotificationReadMutation,
+  useMarkAllAppNotificationsReadMutation,
+  useDismissAppNotificationMutation,
+  useRestoreAppNotificationMutation,
+  useClearReadAppNotificationsMutation,
+  useRemoveBroadcastForEveryoneMutation,
   // Shift check-in/check-out
   useStartShiftMutation,
   useEndShiftMutation,

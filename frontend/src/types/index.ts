@@ -97,6 +97,12 @@ export interface Notification {
   // so a tap could only ever open the general topic screen, never the exact
   // item. Only wired through where a real per-item screen exists to send it to.
   referenceId?: number;
+  // Emergency / critical: pinned to the top of the New section until read.
+  urgent?: boolean;
+  // Short label for the kind of notification (Report, Shift, Broadcast...).
+  kind?: string;
+  // Set on a broadcast entry: Admin can remove it for everyone.
+  broadcastId?: number;
 }
 
 // Real server-side notification (pkg/notifications) — distinct from the
