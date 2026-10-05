@@ -1484,3 +1484,48 @@ export interface CreateRoutineCheckPayload {
   status: 'ok' | 'issue';
   notes: string;
 }
+
+// Operation map (server: pkg/operation_map): one operation's venue circle, the
+// people the viewer may see, and its incidents, in a single answer.
+export interface OperationMapPerson {
+  user_id: number;
+  name: string;
+  role: string;
+  is_lead: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  address?: string;
+  last_seen_at?: string | null;
+  online: boolean;
+  checked_in: boolean;
+  checked_in_at?: string | null;
+  checked_out: boolean;
+  in_distance_m?: number | null;
+  in_outside_venue: boolean;
+  distance_now_m?: number | null;
+}
+
+export interface OperationMapIncident {
+  id: number;
+  type: string;
+  severity: string;
+  status: string;
+  latitude: number;
+  longitude: number;
+  address?: string;
+  created_at: string;
+}
+
+export interface OperationMapData {
+  operation: {
+    id: number;
+    name: string;
+    venue: string;
+    status: string;
+    venue_latitude?: number | null;
+    venue_longitude?: number | null;
+    venue_radius_m?: number | null;
+  };
+  people: OperationMapPerson[];
+  incidents: OperationMapIncident[];
+}

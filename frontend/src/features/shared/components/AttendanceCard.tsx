@@ -180,6 +180,14 @@ export const AttendanceCard: React.FC = () => {
         <Text style={styles.linkText}>See who has checked in</Text>
       </TouchableOpacity>
       <TouchableOpacity
+        onPress={() => router.push('/(app)/operationMap' as any)}
+        accessibilityRole="button"
+        accessibilityLabel="See the team on the map"
+        style={styles.link}
+      >
+        <Text style={styles.linkText}>See the team on the map</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
         onPress={() => router.push('/(app)/routineCheck' as any)}
         accessibilityRole="button"
         accessibilityLabel="Send a routine check"

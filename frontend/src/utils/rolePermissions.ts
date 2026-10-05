@@ -552,6 +552,11 @@ export const canAccessScreen = (role: UserRole, screenName: string, extraScreens
   // lets them see (own/team, Gideon's operations, Admin and M&E everything).
   if (screenName === 'routineCheck') return true;
 
+  // Operation map: any signed-in role may open it; the server decides what each
+  // person sees (everything for Admin/M&E/the operation's Gideon, their own team
+  // for a roster member) and refuses anyone not on the operation.
+  if (screenName === 'operationMap') return true;
+
   const allowed = extraScreens.length ? [...perms.allowedScreens, ...extraScreens] : perms.allowedScreens;
 
   // A screen built as an Expo Router dynamic segment (e.g. app/(app)/lost_and_found/[id].tsx)

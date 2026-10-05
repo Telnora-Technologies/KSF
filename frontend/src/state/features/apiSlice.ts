@@ -95,6 +95,7 @@ import {
   AttendanceRecord,
   AttendanceStatus,
   AttendanceCheckPayload,
+  OperationMapData,
   RoutineCheck,
   CreateRoutineCheckPayload,
 } from '../../types';
@@ -2576,6 +2577,13 @@ export const apiSlice = createApi({
             : [{ type: 'Shift', id: 'LIST' }],
     }),
 
+    // One operation's map: venue circle, the people the viewer may see (names,
+    // roles, positions, online, check-ins) and its incidents.
+    getOperationMap: builder.query<OperationMapData, number>({
+        query: (operationId) => `operation-map/${operationId}`,
+        transformResponse: (response: { data: OperationMapData }) => response.data,
+    }),
+
     // Routine checks: a status (ok / issue) + notes sent any time. An issue
     // alerts the operation's Gideon (the answer says whether anyone was told).
     getRoutineChecks: builder.query<RoutineCheck[], { operationId?: number; day?: string; status?: string } | void>({
@@ -3530,6 +3538,7 @@ export const {
   useGetMyLeadershipDashboardQuery,
   useGetMyTeammatesQuery,
   useLazyGetSpecialRoleAssignmentsQuery,
+  useGetOperationMapQuery,
   useGetRoutineChecksQuery,
   useCreateRoutineCheckMutation,
   useSendHeartbeatMutation,

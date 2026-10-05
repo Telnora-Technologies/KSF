@@ -140,6 +140,7 @@ const AdminDashboardScreen = () => {
           { icon: "search", iconColor: "#64748B", title: "Lost & Found", subtitle: "Item Registry", href: "/(app)/lost_and_found" }, // decorative accent (slate), no semantic theme mapping
           { icon: "bar-chart", iconColor: theme.colors.success, title: "Daily Summary", subtitle: "Roster & Attendance", href: "/(app)/dailySummary" },
           { icon: "log-in", iconColor: theme.colors.success, title: "Check-ins", subtitle: "Who checked in, and where", href: "/(app)/attendance" },
+          { icon: "map", iconColor: theme.colors.info, title: "Operation Map", subtitle: "Venue, people and incidents", href: "/(app)/operationMap" },
           { icon: "clipboard", iconColor: theme.colors.info, title: "Routine Checks", subtitle: "Status reports from the field", href: "/(app)/routineCheck" },
         ]} />
       </DashboardSection>
