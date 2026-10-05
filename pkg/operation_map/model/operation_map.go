@@ -54,3 +54,27 @@ type Incident struct {
 	Address   string    `json:"address,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }
+
+// Responder is one person in a "who is closest to this incident" answer.
+type Responder struct {
+	UserID     uint      `json:"user_id"`
+	Name       string    `json:"name"`
+	Role       string    `json:"role"`
+	IsLead     bool      `json:"is_lead"`
+	DistanceM  float64   `json:"distance_m"`
+	Online     bool      `json:"online"`
+	LastSeenAt time.Time `json:"last_seen_at"`
+	MinutesAgo int       `json:"minutes_ago"` // how old their position is
+}
+
+// NearestResponders: the people checked in on the incident's operation, nearest
+// first, with only positions from the last few minutes.
+type NearestResponders struct {
+	IncidentID uint        `json:"incident_id"`
+	Latitude   float64     `json:"latitude"`
+	Longitude  float64     `json:"longitude"`
+	Address    string      `json:"address,omitempty"`
+	Responders []Responder `json:"responders"`
+	// Left out: people checked in whose position is missing or older than the limit.
+	NoRecentPosition int `json:"no_recent_position"`
+}

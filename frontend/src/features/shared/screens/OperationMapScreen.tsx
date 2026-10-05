@@ -9,11 +9,12 @@ import {
   useGetOperationMapQuery,
   useGetOperationsQuery,
   useGetMyAttendanceQuery,
+  useGetNearestRespondersQuery,
 } from '../../../state/features/apiSlice';
 import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
-import type { OperationMapPerson } from '../../../types';
+import type { OperationMapPerson, OperationMapIncident } from '../../../types';
 import { formatDistance } from '../../../utils/distance';
 
 // One operation on one map: the venue circle, every person the viewer may see
@@ -110,6 +111,13 @@ const OperationMapScreen = () => {
 
   const [roleFilter, setRoleFilter] = useState<string>('all'); // 'all' | 'online' | a role id
   const [selected, setSelected] = useState<OperationMapPerson | null>(null);
+  const [selectedIncident, setSelectedIncident] = useState<OperationMapIncident | null>(null);
+  // Who is closest to the chosen incident (the server only answers Admin, M&E, the
+  // operation's Gideon and its team leads; anyone else just sees no panel).
+  const { data: nearest, isFetching: nearestLoading, isError: nearestError } = useGetNearestRespondersQuery(selectedIncident?.id ?? 0, {
+    skip: !selectedIncident,
+    pollingInterval: 30000,
+  });
   const [trackChanges, setTrackChanges] = useState(true);
   const mapRef = useRef<MapView>(null);
 
@@ -271,6 +279,7 @@ const OperationMapScreen = () => {
               title={`${i.type} · ${i.severity}`}
               description={`${i.status}${i.address ? ` · ${i.address}` : ''}`}
               pinColor={i.severity === 'critical' ? '#DC2626' : '#F59E0B'}
+              onPress={() => { setSelectedIncident(i); setSelected(null); }}
             />
           ))}
         </MapView>
@@ -282,6 +291,48 @@ const OperationMapScreen = () => {
       </View>
 
       <ScrollView style={styles.list} contentContainerStyle={{ paddingBottom: 30 }}>
+        {selectedIncident && (
+          <View style={[styles.card, { borderColor: '#DC2626' }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={[styles.cardName, { flex: 1 }]}>{selectedIncident.type} · {selectedIncident.severity}</Text>
+              <TouchableOpacity onPress={() => setSelectedIncident(null)} accessibilityRole="button" accessibilityLabel="Close incident">
+                <Ionicons name="close" size={20} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.cardLine}>{selectedIncident.status}{selectedIncident.address ? ` · ${selectedIncident.address}` : ''}</Text>
+            <Text style={[styles.cardName, { fontSize: 14, marginTop: 8 }]}>Who is closest?</Text>
+            {nearestLoading && !nearest ? <ActivityIndicator color={theme.colors.primary} /> : null}
+            {nearestError ? <Text style={styles.cardLine}>Only Admin, M&E, the Gideon and team leads of this operation can see this.</Text> : null}
+            {nearest && nearest.responders.length === 0 && (
+              <Text style={styles.cardLine}>Nobody checked in has reported a position in the last 15 minutes.</Text>
+            )}
+            {nearest?.responders.map((r) => (
+              <View key={r.user_id} style={styles.responderRow}>
+                <View style={[styles.rowDot, { backgroundColor: roleColor(r.role), borderColor: r.online ? '#10B981' : '#94A3B8' }]} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowName}>{r.name}{r.is_lead ? ' ★' : ''}</Text>
+                  <Text style={styles.rowSub}>
+                    {roleLabel(r.role)} · {formatDistance(r.distance_m)} away · {r.online ? 'Online' : `seen ${r.minutes_ago < 1 ? 'just now' : `${r.minutes_ago} min ago`}`}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.messageBtn}
+                  onPress={() => router.push({ pathname: '/(app)/chat', params: { startUserId: String(r.user_id) } })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Message ${r.name}`}
+                >
+                  <Ionicons name="chatbubble-ellipses-outline" size={16} color={theme.colors.primary} />
+                  <Text style={styles.messageBtnText}>Message</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+            {nearest && nearest.no_recent_position > 0 && (
+              <Text style={styles.rowSub}>{nearest.no_recent_position} checked-in {nearest.no_recent_position === 1 ? 'person has' : 'people have'} no recent position and {nearest.no_recent_position === 1 ? 'is' : 'are'} not listed.</Text>
+            )}
+            <Text style={styles.rowSub}>Straight-line distance, not by road.</Text>
+          </View>
+        )}
+
         {selected && (
           <View style={[styles.card, { borderColor: roleColor(selected.role) }]}>
             <Text style={styles.cardName}>{selected.name}{selected.is_lead ? ' ★ team lead' : ''}</Text>
@@ -297,6 +348,21 @@ const OperationMapScreen = () => {
         )}
 
         <Text style={styles.privacy}>Everyone on this operation can see where everyone else on it is while it is running.</Text>
+
+        {data.incidents.length > 0 && (
+          <>
+            <Text style={styles.listTitle}>{data.incidents.length} incident{data.incidents.length === 1 ? '' : 's'}</Text>
+            {data.incidents.map((i) => (
+              <TouchableOpacity key={`irow-${i.id}`} style={styles.row} onPress={() => { setSelectedIncident(i); setSelected(null); }} accessibilityRole="button" accessibilityLabel={`Who is closest to the ${i.type} incident`}>
+                <View style={[styles.rowDot, { backgroundColor: i.severity === 'critical' ? '#DC2626' : '#F59E0B', borderColor: '#FFFFFF' }]} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowName}>{i.type} · {i.severity}</Text>
+                  <Text style={styles.rowSub}>{i.status}{i.address ? ` · ${i.address}` : ''} · tap to see who is closest</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </>
+        )}
 
         <Text style={styles.listTitle}>{shown.length} {shown.length === 1 ? 'person' : 'people'}{data.incidents.length ? ` · ${data.incidents.length} incident${data.incidents.length === 1 ? '' : 's'} on the map` : ''}</Text>
         {shown.map((p) => (
@@ -351,6 +417,9 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   rowName: { fontSize: 14, fontWeight: '700', color: theme.colors.text },
   rowSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
   noPos: { fontSize: 11, color: theme.colors.textSecondary },
+  responderRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.colors.border },
+  messageBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: theme.colors.primary, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5 },
+  messageBtnText: { fontSize: 12, fontWeight: '700', color: theme.colors.primary },
 });
 
 export default OperationMapScreen;

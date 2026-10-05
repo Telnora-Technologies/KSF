@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Layers, Loader2, MapPin, RefreshCw } from 'lucide-react';
-import { attendanceApi, operationMapApi, operationsApi, ApiOperationMap, ApiOperationMapPerson } from '../../services/api';
+import { Layers, Loader2, MapPin, RefreshCw, X } from 'lucide-react';
+import { attendanceApi, operationMapApi, operationsApi, ApiOperationMap, ApiOperationMapPerson, ApiNearestResponders } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { formatDistance } from '../../utils/distance';
 
@@ -57,6 +57,9 @@ const OperationMapPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState('all');
   const [selected, setSelected] = useState<ApiOperationMapPerson | null>(null);
+  const [selectedIncident, setSelectedIncident] = useState<ApiOperationMap['incidents'][number] | null>(null);
+  const [nearest, setNearest] = useState<ApiNearestResponders | null>(null);
+  const [nearestError, setNearestError] = useState<string | null>(null);
   const mapDiv = useRef<HTMLDivElement>(null);
   const mapObj = useRef<any>(null);
   const overlays = useRef<any[]>([]);
@@ -103,6 +106,28 @@ const OperationMapPage: React.FC = () => {
     const t = window.setInterval(() => load(opId), 30000);
     return () => window.clearInterval(t);
   }, [opId]);
+
+  // Who is closest to the chosen incident; refreshed every 30 s while it is open.
+  // The server only answers Admin, M&E, the operation's Gideon and its team leads.
+  useEffect(() => {
+    if (!selectedIncident) { setNearest(null); setNearestError(null); return; }
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const res = await operationMapApi.nearest(selectedIncident.id);
+        if (cancelled) return;
+        if (!res.success) throw new Error(res.message || 'Could not load.');
+        setNearest(res.data);
+        setNearestError(null);
+      } catch (e: any) {
+        if (!cancelled) setNearestError(e?.message || 'Could not work out who is closest.');
+      }
+    };
+    setNearest(null);
+    run();
+    const t = window.setInterval(run, 30000);
+    return () => { cancelled = true; window.clearInterval(t); };
+  }, [selectedIncident?.id]);
 
   const people = data?.people ?? [];
   const roles = useMemo(() => Array.from(new Set(people.map((p) => p.role))), [people]);
@@ -165,6 +190,7 @@ const OperationMapPage: React.FC = () => {
     });
     data.incidents.forEach((i) => {
       const m = new g.Marker({ map: mapObj.current, position: { lat: i.latitude, lng: i.longitude }, title: `${i.type} - ${i.severity}`, label: '!' });
+      m.addListener('click', () => { setSelectedIncident(i); setSelected(null); });
       overlays.current.push(m);
       bounds.extend({ lat: i.latitude, lng: i.longitude });
     });
@@ -221,6 +247,37 @@ const OperationMapPage: React.FC = () => {
             <p className="text-xs text-gray-500">No venue location is set for this operation. Admin can add one when editing it.</p>
           )}
 
+          {selectedIncident && (
+            <div className="bg-white rounded-xl border-2 border-red-600 p-4 space-y-1">
+              <div className="flex items-center">
+                <div className="flex-1 font-extrabold text-gray-900">{selectedIncident.type} · {selectedIncident.severity}</div>
+                <button onClick={() => setSelectedIncident(null)} aria-label="Close incident" className="p-1 rounded hover:bg-gray-100"><X className="w-4 h-4 text-gray-500" /></button>
+              </div>
+              <div className="text-sm text-gray-600">{selectedIncident.status}{selectedIncident.address ? ` · ${selectedIncident.address}` : ''}</div>
+              <div className="text-sm font-extrabold text-gray-900 pt-2">Who is closest?</div>
+              {!nearest && !nearestError && <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />}
+              {nearestError && <div className="text-sm text-gray-600">Only Admin, M&amp;E, the Gideon and team leads of this operation can see this.</div>}
+              {nearest && nearest.responders.length === 0 && (
+                <div className="text-sm text-gray-600">Nobody checked in has reported a position in the last 15 minutes.</div>
+              )}
+              {nearest?.responders.map((r) => (
+                <div key={r.user_id} className="flex items-center gap-3 py-2 border-t border-gray-100">
+                  <span className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: roleColor(r.role), border: `3px solid ${r.online ? '#10B981' : '#94A3B8'}` }} />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-bold text-gray-900">{r.name}{r.is_lead ? ' ★' : ''}</div>
+                    <div className="text-xs text-gray-500">
+                      {roleLabel(r.role)} · {formatDistance(r.distance_m)} away · {r.online ? 'Online' : `seen ${r.minutes_ago < 1 ? 'just now' : `${r.minutes_ago} min ago`}`}
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {nearest && nearest.no_recent_position > 0 && (
+                <div className="text-xs text-gray-500">{nearest.no_recent_position} checked-in {nearest.no_recent_position === 1 ? 'person has' : 'people have'} no recent position and {nearest.no_recent_position === 1 ? 'is' : 'are'} not listed.</div>
+              )}
+              <div className="text-xs text-gray-500">Straight-line distance, not by road.</div>
+            </div>
+          )}
+
           {selected && (
             <div className="bg-white rounded-xl border-2 p-4 space-y-1" style={{ borderColor: roleColor(selected.role) }}>
               <div className="font-extrabold text-gray-900">{selected.name}{selected.is_lead ? ' ★ team lead' : ''}</div>
@@ -231,6 +288,23 @@ const OperationMapPage: React.FC = () => {
           )}
 
           <p className="text-xs text-gray-500">Everyone on this operation can see where everyone else on it is while it is running.</p>
+
+          {data.incidents.length > 0 && (
+            <>
+              <h2 className="text-xs font-extrabold uppercase tracking-wide text-gray-500">{data.incidents.length} incident{data.incidents.length === 1 ? '' : 's'}</h2>
+              <div className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
+                {data.incidents.map((i) => (
+                  <div key={`irow-${i.id}`} className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50" onClick={() => { setSelectedIncident(i); setSelected(null); }}>
+                    <span className="w-4 h-4 rounded-full flex-shrink-0 border-2 border-white shadow" style={{ backgroundColor: i.severity === 'critical' ? '#DC2626' : '#F59E0B' }} />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-bold text-gray-900">{i.type} · {i.severity}</div>
+                      <div className="text-xs text-gray-500">{i.status}{i.address ? ` · ${i.address}` : ''} · click to see who is closest</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
 
           <h2 className="text-xs font-extrabold uppercase tracking-wide text-gray-500">
             {shown.length} {shown.length === 1 ? 'person' : 'people'}{data.incidents.length ? ` · ${data.incidents.length} incident${data.incidents.length === 1 ? '' : 's'} on the map` : ''}

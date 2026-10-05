@@ -194,7 +194,15 @@ func GetOperationMap(actor userModel.Users, operationID uint) (model.OperationMa
 		Incidents: []model.Incident{},
 	}
 
-	if seesAll {
+	// A team lead on this operation sees its incidents too (owner decision 2026-10-05,
+	// so they can use "who is closest").
+	actorIsLead := false
+	for _, m := range unique {
+		if m.UserID == actor.ID && m.IsLead {
+			actorIsLead = true
+		}
+	}
+	if seesAll || actorIsLead {
 		var incidents []model.Incident
 		if err := db.Table("incidents").
 			Select("incidents.id AS id, incidents.type AS type, incidents.severity AS severity, incidents.status AS status, incident_locations.latitude AS latitude, incident_locations.longitude AS longitude, incident_locations.address AS address, incidents.created_at AS created_at").
@@ -208,4 +216,110 @@ func GetOperationMap(actor userModel.Users, operationID uint) (model.OperationMa
 		}
 	}
 	return result, nil
+}
+
+// nearestMaxAge: a position older than this is too stale to send someone on.
+const nearestMaxAge = 15 * time.Minute
+
+// GetNearestResponders lists the people checked in on an incident's operation
+// (roster and Gideon, today, not checked out) nearest to the incident first.
+// Who may ask: Admin, M&E, the operation's Gideon and its team leads. An
+// incident on no operation can only be asked about by Admin and M&E, since
+// there is no team to pick from.
+func GetNearestResponders(actor userModel.Users, incidentID uint) (model.NearestResponders, error) {
+	db := database.GetDB()
+	var inc struct {
+		ID          uint
+		OperationID *uint
+		Latitude    *float64
+		Longitude   *float64
+		Address     string
+	}
+	if err := db.Table("incidents").
+		Select("incidents.id AS id, incidents.operation_id AS operation_id, incident_locations.latitude AS latitude, incident_locations.longitude AS longitude, incident_locations.address AS address").
+		Joins("LEFT JOIN incident_locations ON incident_locations.id = incidents.incident_location_id").
+		Where("incidents.id = ?", incidentID).Scan(&inc).Error; err != nil {
+		return model.NearestResponders{}, exception.HandleDBError(err)
+	}
+	if inc.ID == 0 {
+		return model.NearestResponders{}, errors.New("incident not found")
+	}
+
+	isAdminOrME := userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_MONITORING)
+	var opID uint
+	if inc.OperationID != nil {
+		opID = *inc.OperationID
+	}
+	if !isAdminOrME {
+		if opID == 0 {
+			return model.NearestResponders{}, errors.New("you may not see this")
+		}
+		var allowed int64
+		db.Raw(`SELECT (SELECT COUNT(*) FROM operations WHERE id = ? AND gideon_id = ?)
+			+ (SELECT COUNT(*) FROM special_role_assignments WHERE operation_id = ? AND user_id = ? AND is_lead = true)`,
+			opID, actor.ID, opID, actor.ID).Scan(&allowed)
+		if allowed == 0 {
+			return model.NearestResponders{}, errors.New("only Admin, M&E, the operation's Gideon and its team leads can see who is closest")
+		}
+	}
+	if inc.Latitude == nil || inc.Longitude == nil || (*inc.Latitude == 0 && *inc.Longitude == 0) {
+		return model.NearestResponders{}, errors.New("this incident has no location, so nobody can be measured against it")
+	}
+	out := model.NearestResponders{IncidentID: inc.ID, Latitude: *inc.Latitude, Longitude: *inc.Longitude, Address: inc.Address, Responders: []model.Responder{}}
+	if opID == 0 {
+		return out, nil
+	}
+
+	type row struct {
+		UserID    uint
+		Role      string
+		IsLead    bool
+		Firstname string
+		Lastname  string
+		Latitude  *float64
+		Longitude *float64
+		UpdatedAt *time.Time
+	}
+	var rows []row
+	// The roster and the Gideon, checked in today and not out.
+	if err := db.Raw(`SELECT p.user_id AS user_id, p.role AS role, p.is_lead AS is_lead,
+			users.firstname AS firstname, users.lastname AS lastname,
+			cl.latitude AS latitude, cl.longitude AS longitude, cl.updated_at AS updated_at
+		FROM (
+			SELECT user_id, role, is_lead FROM special_role_assignments WHERE operation_id = ?
+			UNION ALL
+			SELECT gideon_id, 'gideon', false FROM operations WHERE id = ? AND gideon_id <> 0
+		) p
+		JOIN attendances a ON a.user_id = p.user_id AND a.operation_id = ? AND a.day = ? AND a.checked_out_at IS NULL
+		JOIN users ON users.id = p.user_id
+		LEFT JOIN current_locations cl ON cl.id = users.current_location_id`,
+		opID, opID, opID, attendanceModel.DayKey(time.Now())).Scan(&rows).Error; err != nil {
+		return model.NearestResponders{}, exception.HandleDBError(err)
+	}
+
+	online := presenceUsecase.OnlineSet()
+	now := time.Now()
+	seen := map[uint]bool{}
+	for _, r := range rows {
+		if seen[r.UserID] {
+			continue
+		}
+		seen[r.UserID] = true
+		if r.Latitude == nil || r.Longitude == nil || r.UpdatedAt == nil || now.Sub(*r.UpdatedAt) > nearestMaxAge {
+			out.NoRecentPosition++
+			continue
+		}
+		out.Responders = append(out.Responders, model.Responder{
+			UserID:     r.UserID,
+			Name:       strings.TrimSpace(r.Firstname + " " + r.Lastname),
+			Role:       r.Role,
+			IsLead:     r.IsLead,
+			DistanceM:  math.Round(geo.HaversineMeters(*inc.Latitude, *inc.Longitude, *r.Latitude, *r.Longitude)),
+			Online:     online[r.UserID],
+			LastSeenAt: *r.UpdatedAt,
+			MinutesAgo: int(now.Sub(*r.UpdatedAt).Minutes()),
+		})
+	}
+	sort.SliceStable(out.Responders, func(i, j int) bool { return out.Responders[i].DistanceM < out.Responders[j].DistanceM })
+	return out, nil
 }

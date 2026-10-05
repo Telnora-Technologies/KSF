@@ -96,6 +96,7 @@ import {
   AttendanceStatus,
   AttendanceCheckPayload,
   OperationMapData,
+  NearestResponders,
   RoutineCheck,
   CreateRoutineCheckPayload,
 } from '../../types';
@@ -2584,6 +2585,13 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: OperationMapData }) => response.data,
     }),
 
+    // Who is closest to one incident: people checked in on its operation, nearest
+    // first (Admin, M&E, the operation's Gideon and its team leads only).
+    getNearestResponders: builder.query<NearestResponders, number>({
+        query: (incidentId) => `operation-map/incident/${incidentId}/nearest`,
+        transformResponse: (response: { data: NearestResponders }) => response.data,
+    }),
+
     // Routine checks: a status (ok / issue) + notes sent any time. An issue
     // alerts the operation's Gideon (the answer says whether anyone was told).
     getRoutineChecks: builder.query<RoutineCheck[], { operationId?: number; day?: string; status?: string } | void>({
@@ -3539,6 +3547,7 @@ export const {
   useGetMyTeammatesQuery,
   useLazyGetSpecialRoleAssignmentsQuery,
   useGetOperationMapQuery,
+  useGetNearestRespondersQuery,
   useGetRoutineChecksQuery,
   useCreateRoutineCheckMutation,
   useSendHeartbeatMutation,

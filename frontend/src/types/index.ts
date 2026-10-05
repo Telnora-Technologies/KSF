@@ -1516,6 +1516,26 @@ export interface OperationMapIncident {
   created_at: string;
 }
 
+export interface NearestResponder {
+  user_id: number;
+  name: string;
+  role: string;
+  is_lead: boolean;
+  distance_m: number;
+  online: boolean;
+  last_seen_at: string;
+  minutes_ago: number;
+}
+
+export interface NearestResponders {
+  incident_id: number;
+  latitude: number;
+  longitude: number;
+  address?: string;
+  responders: NearestResponder[];
+  no_recent_position: number;
+}
+
 export interface OperationMapData {
   operation: {
     id: number;
