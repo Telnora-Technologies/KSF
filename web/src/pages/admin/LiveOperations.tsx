@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
+import RosterAddPanel from '../../components/admin/RosterAddPanel';
 import {
   adminApi,
   operationsApi,
@@ -189,9 +190,6 @@ const LiveOperations: React.FC = () => {
   const [rosterEntries, setRosterEntries] = useState<ApiSpecialRoleAssignment[]>([]);
   const [loadingRoster, setLoadingRoster] = useState(false);
   const [allUsers, setAllUsers] = useState<ApiUser[]>([]);
-  const [newRosterRole, setNewRosterRole] = useState('');
-  const [newRosterUserId, setNewRosterUserId] = useState<number | null>(null);
-  const [isAddingRoster, setIsAddingRoster] = useState(false);
   const [togglingLeadId, setTogglingLeadId] = useState<number | null>(null);
   const [removingRosterId, setRemovingRosterId] = useState<number | null>(null);
 
@@ -501,8 +499,6 @@ const LiveOperations: React.FC = () => {
     setRosterOperationId(operationId);
     setRosterOperationTitle(title);
     setIsRosterModalOpen(true);
-    setNewRosterRole('');
-    setNewRosterUserId(null);
     setLoadingRoster(true);
     try {
       const [rosterRes, usersRes] = await Promise.all([
@@ -523,26 +519,6 @@ const LiveOperations: React.FC = () => {
     if (!rosterOperationId) return;
     const res = await specialRolesApi.getAssignments(rosterOperationId);
     setRosterEntries(res.success && Array.isArray(res.data) ? res.data : []);
-  };
-
-  const handleAddRosterEntry = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!rosterOperationId || !newRosterRole || !newRosterUserId) return;
-    setIsAddingRoster(true);
-    try {
-      await specialRolesApi.createAssignment({
-        role: newRosterRole,
-        user_id: newRosterUserId,
-        operation_id: rosterOperationId,
-      });
-      setNewRosterRole('');
-      setNewRosterUserId(null);
-      await refreshRoster();
-    } catch (error: any) {
-      alert(`Failed to add to roster: ${error.message}`);
-    } finally {
-      setIsAddingRoster(false);
-    }
   };
 
   const handleRemoveRosterEntry = async (id: number) => {
@@ -1059,39 +1035,14 @@ const LiveOperations: React.FC = () => {
               Unrelated to the standing Unit Head.
             </p>
 
-            <form onSubmit={handleAddRosterEntry} className="flex flex-wrap gap-2 items-end mb-4 bg-gray-50 p-3 rounded-lg border border-gray-200">
-              <div className="flex-1 min-w-[160px]">
-                <label className="block text-xs font-medium text-gray-700 mb-1">Role</label>
-                <select
-                  value={newRosterRole}
-                  onChange={(e) => setNewRosterRole(e.target.value)}
-                  required
-                  className="w-full px-2 py-2 bg-white border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                >
-                  <option value="" disabled>Select a role</option>
-                  {ROSTER_ADD_ROLES.map((value) => (
-                    <option key={value} value={value}>{ROSTER_ROLE_LABELS[value]}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex-1 min-w-[180px]">
-                <label className="block text-xs font-medium text-gray-700 mb-1">Person</label>
-                <select
-                  value={newRosterUserId || ''}
-                  onChange={(e) => setNewRosterUserId(Number(e.target.value))}
-                  required
-                  className="w-full px-2 py-2 bg-white border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                >
-                  <option value="" disabled>Select a person</option>
-                  {allUsers.map((u) => (
-                    <option key={u.id} value={u.id}>{u.firstname} {u.lastname} ({u.user_name})</option>
-                  ))}
-                </select>
-              </div>
-              <Button type="submit" size="sm" className="bg-gray-900 hover:bg-gray-800 text-white" disabled={isAddingRoster}>
-                {isAddingRoster ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-              </Button>
-            </form>
+            <RosterAddPanel
+              operationId={rosterOperationId as number}
+              entries={rosterEntries}
+              users={allUsers}
+              operations={operations}
+              roleOptions={ROSTER_ADD_ROLES.map((value) => ({ value, label: ROSTER_ROLE_LABELS[value] }))}
+              onChanged={refreshRoster}
+            />
 
             {loadingRoster ? (
               <div className="flex justify-center p-8"><Loader2 className="animate-spin h-8 w-8 text-blue-600" /></div>
