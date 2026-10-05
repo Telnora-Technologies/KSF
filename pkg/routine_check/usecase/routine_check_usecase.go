@@ -260,47 +260,11 @@ func CreateRequest(actor userModel.Users, req model.CreateRequestRequest) (model
 		return model.RequestView{}, errors.New("that operation is not running")
 	}
 
-	roster := rosterOf(db, op.ID)
-	actorIsAdmin := isAdmin(actor)
-	actorIsGideon := op.GideonID != 0 && op.GideonID == actor.ID
-	ledRoles := map[string]bool{}
-	for _, m := range roster {
-		if m.UserID == actor.ID && m.IsLead {
-			ledRoles[m.Role] = true
-		}
-	}
-	if !actorIsAdmin && !actorIsGideon && len(ledRoles) == 0 {
+	requesterRole, allowed, ok := askScope(db, actor, op.ID, op.GideonID)
+	if !ok {
 		return model.RequestView{}, errors.New("only team leads, the operation's Gideon and Admin can ask for routine checks")
 	}
-
-	// Who this person may ask at all.
-	allowed := []uint{}
-	switch {
-	case actorIsAdmin:
-		for _, m := range roster {
-			allowed = append(allowed, m.UserID)
-		}
-		allowed = append(allowed, op.GideonID)
-	case actorIsGideon:
-		for _, m := range roster {
-			allowed = append(allowed, m.UserID)
-		}
-	default:
-		for _, m := range roster {
-			if ledRoles[m.Role] {
-				allowed = append(allowed, m.UserID)
-			}
-		}
-	}
-	allowed = unique(allowed, actor.ID)
-
 	var targets []uint
-	requesterRole := "team_lead"
-	if actorIsAdmin {
-		requesterRole = "admin"
-	} else if actorIsGideon {
-		requesterRole = "gideon"
-	}
 	switch req.Scope {
 	case model.ScopeEveryone:
 		if requesterRole == "team_lead" {
@@ -520,6 +484,109 @@ func requestViews(db *gorm.DB, actor userModel.Users, reqs []model.Request) ([]m
 			}
 		}
 		out = append(out, v)
+	}
+	return out, nil
+}
+
+// askScope works out how the person may ask on one operation: their capacity
+// ("admin", "gideon" or "team_lead"), and the people they may ask. ok is false
+// when they may not ask at all (M&E, ordinary members).
+func askScope(db *gorm.DB, actor userModel.Users, opID, gideonID uint) (role string, allowed []uint, ok bool) {
+	roster := rosterOf(db, opID)
+	ledRoles := map[string]bool{}
+	for _, m := range roster {
+		if m.UserID == actor.ID && m.IsLead {
+			ledRoles[m.Role] = true
+		}
+	}
+	switch {
+	case isAdmin(actor):
+		role = "admin"
+		for _, m := range roster {
+			allowed = append(allowed, m.UserID)
+		}
+		allowed = append(allowed, gideonID)
+	case gideonID != 0 && gideonID == actor.ID:
+		role = "gideon"
+		for _, m := range roster {
+			allowed = append(allowed, m.UserID)
+		}
+	case len(ledRoles) > 0:
+		role = "team_lead"
+		for _, m := range roster {
+			if ledRoles[m.Role] {
+				allowed = append(allowed, m.UserID)
+			}
+		}
+	default:
+		return "", nil, false
+	}
+	return role, unique(allowed, actor.ID), true
+}
+
+// AskOption is one operation the person may ask on, who they may ask, and how.
+type AskOption struct {
+	OperationId   uint        `json:"operation_id"`
+	OperationName string      `json:"operation_name"`
+	Capacity      string      `json:"capacity"` // admin, gideon or team_lead
+	Scopes        []string    `json:"scopes"`   // person + team (team lead) or everyone (Gideon, Admin)
+	People        []AskPerson `json:"people"`
+}
+
+type AskPerson struct {
+	UserId uint   `json:"user_id"`
+	Name   string `json:"name"`
+	Role   string `json:"role"`
+}
+
+// GetAskOptions tells the app whether to show "Ask for a routine check" and what
+// to offer in it. An empty list means this person cannot ask.
+func GetAskOptions(actor userModel.Users) ([]AskOption, error) {
+	db := database.GetDB()
+	var ops []struct {
+		ID       uint
+		Name     string
+		GideonID uint
+	}
+	if err := db.Table("operations").Select("id, name, gideon_id").Where("status = ?", operationActive).Order("id").Scan(&ops).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	out := []AskOption{}
+	for _, o := range ops {
+		capacity, allowed, ok := askScope(db, actor, o.ID, o.GideonID)
+		if !ok || len(allowed) == 0 {
+			continue
+		}
+		var users []struct {
+			ID        uint
+			Firstname string
+			Lastname  string
+		}
+		db.Table("users").Select("id, firstname, lastname").Where("id IN ?", allowed).Scan(&users)
+		nameOf := map[uint]string{}
+		for _, u := range users {
+			nameOf[u.ID] = strings.TrimSpace(u.Firstname + " " + u.Lastname)
+		}
+		roleOf := map[uint]string{}
+		for _, m := range rosterOf(db, o.ID) {
+			if _, seen := roleOf[m.UserID]; !seen {
+				roleOf[m.UserID] = m.Role
+			}
+		}
+		people := make([]AskPerson, 0, len(allowed))
+		for _, id := range allowed {
+			role := roleOf[id]
+			if role == "" && id == o.GideonID {
+				role = string(userModel.ROLE_GIDEON)
+			}
+			people = append(people, AskPerson{UserId: id, Name: nameOf[id], Role: role})
+		}
+		sort.SliceStable(people, func(i, j int) bool { return strings.ToLower(people[i].Name) < strings.ToLower(people[j].Name) })
+		scopes := []string{model.ScopePerson, model.ScopeEveryone}
+		if capacity == "team_lead" {
+			scopes = []string{model.ScopePerson, model.ScopeTeam}
+		}
+		out = append(out, AskOption{OperationId: o.ID, OperationName: o.Name, Capacity: capacity, Scopes: scopes, People: people})
 	}
 	return out, nil
 }

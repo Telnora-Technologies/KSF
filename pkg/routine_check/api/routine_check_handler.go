@@ -72,6 +72,16 @@ func ListRequests(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, views, "Routine check requests retrieved", http.StatusOK)
 }
 
+// GetAskOptions says whether the caller may ask for routine checks, and whom.
+func GetAskOptions(w http.ResponseWriter, r *http.Request) {
+	options, err := usecase.GetAskOptions(req.GetLoggedInUser(r))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, options, "Ask options retrieved", http.StatusOK)
+}
+
 // Router registers the routine check endpoints. Every route needs sign-in; what
 // a person may see is decided inside the usecase.
 func Router(router *mux.Router) {
@@ -81,4 +91,5 @@ func Router(router *mux.Router) {
 	base.HandleFunc("", List).Methods("GET")
 	base.HandleFunc("/requests", CreateRequest).Methods("POST")
 	base.HandleFunc("/requests", ListRequests).Methods("GET")
+	base.HandleFunc("/requests/options", GetAskOptions).Methods("GET")
 }
