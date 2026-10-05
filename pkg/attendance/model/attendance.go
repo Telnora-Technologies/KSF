@@ -1,0 +1,88 @@
+package model
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/ksf-service/config/database"
+	"github.com/ksf-service/utils/dbmigrate"
+)
+
+// WAT is the clock the organisation works to. "One check-in per day" means one
+// per calendar day on this clock, not on the server's.
+var WAT = time.FixedZone("WAT", 60*60)
+
+// DayKey is the calendar day (YYYY-MM-DD, Nigerian time) a moment falls on.
+func DayKey(t time.Time) string { return t.In(WAT).Format("2006-01-02") }
+
+// Attendance is one person's check-in (and later check-out) for one operation
+// on one day. The unique index is what enforces "once a day per operation".
+// OperationId is 0 when the person is not on any active operation (Admin, M&E).
+type Attendance struct {
+	ID          uint      `json:"id,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	UserId      uint      `gorm:"not null;uniqueIndex:idx_attendance_user_op_day" json:"user_id"`
+	OperationId uint      `gorm:"not null;default:0;uniqueIndex:idx_attendance_user_op_day;index" json:"operation_id"`
+	Day         string    `gorm:"type:varchar(10);not null;uniqueIndex:idx_attendance_user_op_day;index" json:"day"`
+
+	CheckedInAt time.Time `gorm:"not null" json:"checked_in_at"`
+	InLatitude  float64   `json:"in_latitude"`
+	InLongitude float64   `json:"in_longitude"`
+	InAddress   string    `gorm:"type:varchar(255)" json:"in_address"`
+
+	CheckedOutAt *time.Time `json:"checked_out_at,omitempty"`
+	OutLatitude  *float64   `json:"out_latitude,omitempty"`
+	OutLongitude *float64   `json:"out_longitude,omitempty"`
+	OutAddress   string     `gorm:"type:varchar(255)" json:"out_address,omitempty"`
+
+	HoursWorked float64 `json:"hours_worked"`
+	// The phone says the position came from a mock-location app.
+	MockLocation bool `gorm:"default:false" json:"mock_location"`
+}
+
+// View is an Attendance with the names the screens show.
+type View struct {
+	Attendance
+	Firstname     string `json:"firstname"`
+	Lastname      string `json:"lastname"`
+	OperationName string `json:"operation_name"`
+}
+
+// OperationRef is an operation the person can check in to.
+type OperationRef struct {
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
+}
+
+// MyStatus is what the Check In card needs: where the person may check in,
+// and today's records (one per operation).
+type MyStatus struct {
+	Day        string         `json:"day"`
+	Operations []OperationRef `json:"operations"`
+	Records    []View         `json:"records"`
+}
+
+type CheckRequest struct {
+	OperationId  uint    `json:"operation_id"`
+	Latitude     float64 `json:"latitude"`
+	Longitude    float64 `json:"longitude"`
+	Address      string  `json:"address"`
+	MockLocation bool    `json:"mock_location"`
+}
+
+// Validate refuses a request with no usable position - a check-in is only worth
+// recording if it says where the person is.
+func (c CheckRequest) Validate() error {
+	if c.Latitude < -90 || c.Latitude > 90 || c.Longitude < -180 || c.Longitude > 180 {
+		return fmt.Errorf("the location is not a real position")
+	}
+	if c.Latitude == 0 && c.Longitude == 0 {
+		return fmt.Errorf("location is required - turn on your phone's location and try again")
+	}
+	return nil
+}
+
+func Init() {
+	dbmigrate.Check(database.GetDB().AutoMigrate(&Attendance{}))
+}

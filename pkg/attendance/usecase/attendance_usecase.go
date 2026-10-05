@@ -1,0 +1,255 @@
+package usecase
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/ksf-service/config/database"
+	"github.com/ksf-service/pkg/attendance/model"
+	userModel "github.com/ksf-service/pkg/users/model"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
+	"github.com/ksf-service/utils/exception"
+	"gorm.io/gorm"
+)
+
+const operationActive = "active" // operations.status of a running operation
+
+// seesEveryone: Admin and M&E look across the whole organisation.
+func seesEveryone(actor userModel.Users) bool {
+	return userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) ||
+		userUsecase.CallerHasRole(actor, userModel.ROLE_MONITORING)
+}
+
+// candidateOperations are the running operations the person belongs to: ones
+// they command (Gideon) or are rostered on.
+func candidateOperations(db *gorm.DB, actor userModel.Users) ([]model.OperationRef, error) {
+	var ops []model.OperationRef
+	err := db.Table("operations").
+		Select("DISTINCT operations.id AS id, operations.name AS name").
+		Joins("LEFT JOIN special_role_assignments sra ON sra.operation_id = operations.id AND sra.user_id = ?", actor.ID).
+		Where("operations.status = ? AND (sra.user_id = ? OR operations.gideon_id = ?)", operationActive, actor.ID, actor.ID).
+		Order("operations.id").
+		Scan(&ops).Error
+	if err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return ops, nil
+}
+
+// pickOperation decides which operation a check-in/out is for: the one asked
+// for (it must be one the person belongs to), or the only one they have, or
+// none at all for someone on no operation (Admin, M&E).
+func pickOperation(db *gorm.DB, actor userModel.Users, asked uint) (uint, error) {
+	ops, err := candidateOperations(db, actor)
+	if err != nil {
+		return 0, err
+	}
+	if asked != 0 {
+		for _, o := range ops {
+			if o.ID == asked {
+				return asked, nil
+			}
+		}
+		if seesEveryone(actor) {
+			var n int64
+			if err := db.Table("operations").Where("id = ? AND status = ?", asked, operationActive).Count(&n).Error; err == nil && n > 0 {
+				return asked, nil
+			}
+		}
+		return 0, errors.New("you are not on that operation, or it is not running")
+	}
+	switch len(ops) {
+	case 0:
+		return 0, nil
+	case 1:
+		return ops[0].ID, nil
+	default:
+		return 0, errors.New("you are on more than one running operation - choose which one you are checking in for")
+	}
+}
+
+func viewsQuery(db *gorm.DB) *gorm.DB {
+	return db.Table("attendances").
+		Select("attendances.*, users.firstname AS firstname, users.lastname AS lastname, COALESCE(operations.name, '') AS operation_name").
+		Joins("JOIN users ON users.id = attendances.user_id").
+		Joins("LEFT JOIN operations ON operations.id = attendances.operation_id")
+}
+
+func viewOne(db *gorm.DB, id uint) (model.View, error) {
+	var v model.View
+	if err := viewsQuery(db).Where("attendances.id = ?", id).Scan(&v).Error; err != nil {
+		return v, exception.HandleDBError(err)
+	}
+	return v, nil
+}
+
+// CheckIn records the person arriving: time, position and address. One per
+// person per operation per day.
+func CheckIn(actor userModel.Users, req model.CheckRequest) (model.View, error) {
+	if err := req.Validate(); err != nil {
+		return model.View{}, err
+	}
+	db := database.GetDB()
+	opID, err := pickOperation(db, actor, req.OperationId)
+	if err != nil {
+		return model.View{}, err
+	}
+	now := time.Now()
+	day := model.DayKey(now)
+
+	var existing int64
+	if err := db.Model(&model.Attendance{}).
+		Where("user_id = ? AND operation_id = ? AND day = ?", actor.ID, opID, day).
+		Count(&existing).Error; err != nil {
+		return model.View{}, exception.HandleDBError(err)
+	}
+	if existing > 0 {
+		return model.View{}, errors.New("you have already checked in today for this operation")
+	}
+
+	rec := model.Attendance{
+		UserId:       actor.ID,
+		OperationId:  opID,
+		Day:          day,
+		CheckedInAt:  now,
+		InLatitude:   req.Latitude,
+		InLongitude:  req.Longitude,
+		InAddress:    trim(req.Address, 255),
+		MockLocation: req.MockLocation,
+	}
+	if err := db.Create(&rec).Error; err != nil {
+		// A double tap can race past the count above; the unique index is the
+		// real guard.
+		if strings.Contains(strings.ToLower(err.Error()), "duplicate") || strings.Contains(strings.ToLower(err.Error()), "unique") {
+			return model.View{}, errors.New("you have already checked in today for this operation")
+		}
+		return model.View{}, exception.HandleDBError(err)
+	}
+	return viewOne(db, rec.ID)
+}
+
+// CheckOut records the person leaving: time, position and address, and the
+// hours between the two.
+func CheckOut(actor userModel.Users, req model.CheckRequest) (model.View, error) {
+	if err := req.Validate(); err != nil {
+		return model.View{}, err
+	}
+	db := database.GetDB()
+	opID, err := pickOperation(db, actor, req.OperationId)
+	if err != nil {
+		return model.View{}, err
+	}
+	day := model.DayKey(time.Now())
+
+	var rec model.Attendance
+	if err := db.Where("user_id = ? AND operation_id = ? AND day = ?", actor.ID, opID, day).First(&rec).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return model.View{}, errors.New("you have not checked in today for this operation")
+		}
+		return model.View{}, exception.HandleDBError(err)
+	}
+	if rec.CheckedOutAt != nil {
+		return model.View{}, errors.New("you have already checked out today for this operation")
+	}
+
+	now := time.Now()
+	lat, lng := req.Latitude, req.Longitude
+	rec.CheckedOutAt = &now
+	rec.OutLatitude = &lat
+	rec.OutLongitude = &lng
+	rec.OutAddress = trim(req.Address, 255)
+	rec.HoursWorked = roundHours(now.Sub(rec.CheckedInAt).Hours())
+	if req.MockLocation {
+		rec.MockLocation = true
+	}
+	if err := db.Save(&rec).Error; err != nil {
+		return model.View{}, exception.HandleDBError(err)
+	}
+	return viewOne(db, rec.ID)
+}
+
+// GetMyStatus is what the Check In card shows: which operations the person can
+// check in to, and what they have already done today.
+func GetMyStatus(actor userModel.Users) (model.MyStatus, error) {
+	db := database.GetDB()
+	ops, err := candidateOperations(db, actor)
+	if err != nil {
+		return model.MyStatus{}, err
+	}
+	day := model.DayKey(time.Now())
+	var records []model.View
+	if err := viewsQuery(db).
+		Where("attendances.user_id = ? AND attendances.day = ?", actor.ID, day).
+		Order("attendances.checked_in_at").
+		Scan(&records).Error; err != nil {
+		return model.MyStatus{}, exception.HandleDBError(err)
+	}
+	if ops == nil {
+		ops = []model.OperationRef{}
+	}
+	if records == nil {
+		records = []model.View{}
+	}
+	return model.MyStatus{Day: day, Operations: ops, Records: records}, nil
+}
+
+// List returns the check-ins the person is allowed to see for one day:
+//   - Admin and M&E: everyone;
+//   - Gideon: everyone on the operations they command, plus their own;
+//   - anyone else: their own and their teammates' (same operation and role).
+//
+// operationID 0 means all of the visible operations; day "" means today.
+func List(actor userModel.Users, operationID uint, day string) ([]model.View, error) {
+	db := database.GetDB()
+	if day == "" {
+		day = model.DayKey(time.Now())
+	} else if _, err := time.Parse("2006-01-02", day); err != nil {
+		return nil, fmt.Errorf("day must look like 2026-10-05")
+	}
+
+	q := viewsQuery(db).Where("attendances.day = ?", day)
+	if operationID != 0 {
+		q = q.Where("attendances.operation_id = ?", operationID)
+	}
+
+	if !seesEveryone(actor) {
+		var teammateIDs []uint
+		if err := db.Raw(`SELECT DISTINCT mb.user_id
+			FROM special_role_assignments mine
+			JOIN operations o ON o.id = mine.operation_id AND o.status = ?
+			JOIN special_role_assignments mb ON mb.operation_id = mine.operation_id AND mb.role = mine.role
+			WHERE mine.user_id = ?`, operationActive, actor.ID).Scan(&teammateIDs).Error; err != nil {
+			return nil, exception.HandleDBError(err)
+		}
+		teammateIDs = append(teammateIDs, actor.ID)
+
+		if userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) {
+			q = q.Where("attendances.user_id IN ? OR attendances.operation_id IN (SELECT id FROM operations WHERE gideon_id = ?)", teammateIDs, actor.ID)
+		} else {
+			q = q.Where("attendances.user_id IN ?", teammateIDs)
+		}
+	}
+
+	var views []model.View
+	if err := q.Order("attendances.checked_in_at").Scan(&views).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	if views == nil {
+		views = []model.View{}
+	}
+	return views, nil
+}
+
+func trim(s string, max int) string {
+	s = strings.TrimSpace(s)
+	if len(s) > max {
+		return s[:max]
+	}
+	return s
+}
+
+func roundHours(h float64) float64 {
+	return float64(int(h*100+0.5)) / 100
+}
