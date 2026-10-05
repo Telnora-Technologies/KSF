@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, LogIn, LogOut, MapPin, Users } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Loader2, LogIn, LogOut, MapPin, Users } from 'lucide-react';
+import { venueDistanceText } from '../../utils/distance';
 import { attendanceApi, ApiAttendanceRecord } from '../../services/api';
 import { OnlineDot } from '../../components/shared/OnlineDot';
 
@@ -84,6 +85,12 @@ const AttendancePage: React.FC = () => {
                   <span className="flex-1">In {timeOf(r.checked_in_at)} &middot; {r.in_address || 'location saved'}</span>
                   <MapPin className="w-4 h-4 text-indigo-600 shrink-0" />
                 </a>
+                {r.in_distance_m !== undefined && r.in_distance_m !== null && (
+                  <div className={`flex items-center gap-2 text-sm ${r.in_outside_venue ? 'text-amber-600 font-semibold' : 'text-green-700'}`}>
+                    {r.in_outside_venue ? <AlertTriangle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
+                    {venueDistanceText(r.in_distance_m, r.in_outside_venue)}
+                  </div>
+                )}
                 {r.checked_out_at && (
                   <a href={mapUrl(r.out_latitude, r.out_longitude)} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-gray-800 hover:text-indigo-700">
                     <LogOut className="w-4 h-4 text-red-600 shrink-0" />

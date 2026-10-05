@@ -1440,6 +1440,13 @@ export interface AttendanceRecord {
   hours_worked: number;
   mock_location: boolean;
   online?: boolean;
+  // How far from the operation's venue pin (metres) and whether that is outside
+  // the venue circle; absent when the operation has no venue pin.
+  in_distance_m?: number | null;
+  in_outside_venue?: boolean;
+  out_distance_m?: number | null;
+  out_outside_venue?: boolean;
+  venue_radius_m?: number | null;
 }
 
 export interface AttendanceStatus {

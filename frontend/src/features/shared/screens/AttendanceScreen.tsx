@@ -8,6 +8,7 @@ import type { AttendanceRecord } from '../../../types';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { AppHeader } from '../components/AppHeader';
 import { OnlineDot } from '../components/OnlineDot';
+import { venueDistanceText } from '../../../utils/distance';
 
 // Who has checked in, for one day: the time and place each person checked in and
 // out. What a person sees is decided by the server: Admin and M&E see everyone,
@@ -97,12 +98,28 @@ const AttendanceScreen = () => {
                     <Text style={styles.lineText}>In {timeOf(r.checked_in_at)} · {r.in_address || 'location saved'}</Text>
                     <Ionicons name="map-outline" size={16} color={theme.colors.primary} />
                   </TouchableOpacity>
+                  {r.in_distance_m !== undefined && r.in_distance_m !== null && (
+                    <View style={styles.line}>
+                      <Ionicons name={r.in_outside_venue ? 'warning-outline' : 'checkmark-circle-outline'} size={16} color={r.in_outside_venue ? theme.colors.warning : theme.colors.success} />
+                      <Text style={[styles.lineText, r.in_outside_venue && { color: theme.colors.warning, fontWeight: '700' }]}>
+                        {venueDistanceText(r.in_distance_m, r.in_outside_venue)}
+                      </Text>
+                    </View>
+                  )}
                   {r.checked_out_at && (
                     <TouchableOpacity style={styles.line} onPress={() => openOnMap(r.out_latitude, r.out_longitude)} accessibilityRole="button" accessibilityLabel={`Show where ${r.firstname} checked out on the map`}>
                       <Ionicons name="log-out-outline" size={16} color={theme.colors.error} />
                       <Text style={styles.lineText}>Out {timeOf(r.checked_out_at)} · {r.out_address || 'location saved'} · {r.hours_worked}h</Text>
                       <Ionicons name="map-outline" size={16} color={theme.colors.primary} />
                     </TouchableOpacity>
+                  )}
+                  {r.checked_out_at && r.out_distance_m !== undefined && r.out_distance_m !== null && (
+                    <View style={styles.line}>
+                      <Ionicons name={r.out_outside_venue ? 'warning-outline' : 'checkmark-circle-outline'} size={16} color={r.out_outside_venue ? theme.colors.warning : theme.colors.success} />
+                      <Text style={[styles.lineText, r.out_outside_venue && { color: theme.colors.warning, fontWeight: '700' }]}>
+                        {venueDistanceText(r.out_distance_m, r.out_outside_venue)}
+                      </Text>
+                    </View>
                   )}
                   {r.mock_location && <Text style={[styles.lineText, { color: theme.colors.warning }]}>Phone reported a mock location</Text>}
                 </View>

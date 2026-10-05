@@ -10,6 +10,7 @@ import {
   useCheckOutMutation,
 } from '../../../state/features/apiSlice';
 import type { AttendanceCheckPayload, AttendanceRecord } from '../../../types';
+import { venueDistanceText } from '../../../utils/distance';
 
 // The morning Check In / evening Check Out card, shown on every working role's
 // dashboard. Tapping either button reads the phone's GPS, and the server records
@@ -67,11 +68,13 @@ export const AttendanceCard: React.FC = () => {
       const where = await readPosition();
       const payload: AttendanceCheckPayload = { ...where, operation_id: opId };
       if (kind === 'in') {
-        await checkIn(payload).unwrap();
-        Alert.alert('Checked in ✓', `Recorded at ${timeOf(new Date().toISOString())} · ${where.address}`);
+        const done = await checkIn(payload).unwrap();
+        const dist = venueDistanceText(done.in_distance_m, done.in_outside_venue);
+        Alert.alert('Checked in ✓', `Recorded at ${timeOf(done.checked_in_at)} · ${where.address}${dist ? `\n${dist}` : ''}`);
       } else {
         const done = await checkOut(payload).unwrap();
-        Alert.alert('Checked out ✓', `Recorded at ${timeOf(done.checked_out_at)} · ${where.address}\nHours worked: ${done.hours_worked}`);
+        const dist = venueDistanceText(done.out_distance_m, done.out_outside_venue);
+        Alert.alert('Checked out ✓', `Recorded at ${timeOf(done.checked_out_at)} · ${where.address}${dist ? `\n${dist}` : ''}\nHours worked: ${done.hours_worked}`);
       }
     } catch (e: any) {
       Alert.alert('Could not ' + (kind === 'in' ? 'check in' : 'check out'), e?.data?.message || e?.message || 'Please try again.');
@@ -135,6 +138,18 @@ export const AttendanceCard: React.FC = () => {
             <Ionicons name="log-in-outline" size={18} color={theme.colors.success} />
             <Text style={styles.detailText}>In {timeOf(record.checked_in_at)} · {record.in_address || 'location saved'}</Text>
           </View>
+          {record.in_distance_m !== undefined && record.in_distance_m !== null && (
+            <View style={styles.row}>
+              <Ionicons
+                name={record.in_outside_venue ? 'warning-outline' : 'checkmark-circle-outline'}
+                size={18}
+                color={record.in_outside_venue ? theme.colors.warning : theme.colors.success}
+              />
+              <Text style={[styles.detailText, record.in_outside_venue && { color: theme.colors.warning }]}>
+                {venueDistanceText(record.in_distance_m, record.in_outside_venue)}
+              </Text>
+            </View>
+          )}
           {record.checked_out_at && (
             <View style={styles.row}>
               <Ionicons name="log-out-outline" size={18} color={theme.colors.error} />

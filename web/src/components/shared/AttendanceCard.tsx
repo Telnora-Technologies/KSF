@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LogIn, LogOut, Loader2 } from 'lucide-react';
+import { LogIn, LogOut, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { venueDistanceText } from '../../utils/distance';
 import { attendanceApi, ApiAttendanceRecord, ApiAttendanceStatus } from '../../services/api';
 
 // Twin of the phone's AttendanceCard: the morning Check In / evening Check Out
@@ -73,11 +74,14 @@ const AttendanceCard: React.FC = () => {
       const payload = { ...where, operation_id: opId };
       const res = kind === 'in' ? await attendanceApi.checkIn(payload) : await attendanceApi.checkOut(payload);
       if (!res.success) throw new Error(res.message || 'Please try again.');
+      const dist = kind === 'in'
+        ? venueDistanceText(res.data.in_distance_m, res.data.in_outside_venue)
+        : venueDistanceText(res.data.out_distance_m, res.data.out_outside_venue);
       setMessage({
         ok: true,
-        text: kind === 'in'
+        text: (kind === 'in'
           ? `Checked in at ${timeOf(res.data.checked_in_at)}.`
-          : `Checked out at ${timeOf(res.data.checked_out_at)}. Hours worked: ${res.data.hours_worked}.`,
+          : `Checked out at ${timeOf(res.data.checked_out_at)}. Hours worked: ${res.data.hours_worked}.`) + (dist ? ` ${dist}.` : ''),
       });
       await load();
     } catch (e: any) {
@@ -121,8 +125,20 @@ const AttendanceCard: React.FC = () => {
       {record && (
         <div className="space-y-1.5 text-sm font-semibold text-gray-800">
           <div className="flex items-center gap-2"><LogIn className="w-4 h-4 text-green-600 shrink-0" /> In {timeOf(record.checked_in_at)} &middot; {record.in_address || 'location saved'}</div>
+          {record.in_distance_m !== undefined && record.in_distance_m !== null && (
+            <div className={`flex items-center gap-2 ${record.in_outside_venue ? 'text-amber-600' : 'text-green-700'}`}>
+              {record.in_outside_venue ? <AlertTriangle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
+              {venueDistanceText(record.in_distance_m, record.in_outside_venue)}
+            </div>
+          )}
           {record.checked_out_at && (
             <div className="flex items-center gap-2"><LogOut className="w-4 h-4 text-red-600 shrink-0" /> Out {timeOf(record.checked_out_at)} &middot; {record.out_address || 'location saved'} &middot; {record.hours_worked}h</div>
+          )}
+          {record.checked_out_at && record.out_distance_m !== undefined && record.out_distance_m !== null && (
+            <div className={`flex items-center gap-2 ${record.out_outside_venue ? 'text-amber-600' : 'text-green-700'}`}>
+              {record.out_outside_venue ? <AlertTriangle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
+              {venueDistanceText(record.out_distance_m, record.out_outside_venue)}
+            </div>
           )}
         </div>
       )}
