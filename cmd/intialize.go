@@ -30,6 +30,7 @@ import (
 	performanceInit "github.com/ksf-service/pkg/performance/init"
 	ruleEngineInit "github.com/ksf-service/pkg/rule_engine/init"
 	attendanceInit "github.com/ksf-service/pkg/attendance/init"
+	presenceInit "github.com/ksf-service/pkg/presence/init"
 	shiftsInit "github.com/ksf-service/pkg/shifts/init"
 	specialRolesInit "github.com/ksf-service/pkg/special_roles/init"
 	systemSettingsInit "github.com/ksf-service/pkg/system_settings/init"
@@ -168,6 +169,7 @@ func RegisterServices(router *mux.Router) {
 	TrainingInit.InitTraining(router)
 	shiftsInit.InitShifts(router)
 	attendanceInit.InitAttendance(router)
+	presenceInit.InitPresence(router)
 	blacklistInit.InitBlacklist(router)
 	ruleEngineInit.InitRuleEngine(router)
 	specialRolesInit.InitSpecialRoles(router)

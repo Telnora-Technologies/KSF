@@ -47,6 +47,9 @@ type View struct {
 	Firstname     string `json:"firstname"`
 	Lastname      string `json:"lastname"`
 	OperationName string `json:"operation_name"`
+	// Online: the person's app is open right now (filled in by the usecase from
+	// presence; never stored).
+	Online bool `gorm:"-" json:"online"`
 }
 
 // OperationRef is an operation the person can check in to.

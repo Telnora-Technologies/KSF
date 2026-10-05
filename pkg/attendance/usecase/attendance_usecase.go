@@ -8,6 +8,7 @@ import (
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/attendance/model"
+	presenceUsecase "github.com/ksf-service/pkg/presence/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
@@ -238,6 +239,10 @@ func List(actor userModel.Users, operationID uint, day string) ([]model.View, er
 	}
 	if views == nil {
 		views = []model.View{}
+	}
+	online := presenceUsecase.OnlineSet()
+	for i := range views {
+		views[i].Online = online[views[i].UserId]
 	}
 	return views, nil
 }
