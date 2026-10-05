@@ -92,6 +92,10 @@ func chatDirectoryUserIds(currentUser userModel.Users) (ids []uint, scoped bool,
 	if userUsecase.CallerHasRole(currentUser, userModel.ROLE_ADMIN) {
 		return nil, false, nil
 	}
+	// Owner decision 2026-10-05: M&E may chat with everybody, as Admin can.
+	if userUsecase.CallerHasRole(currentUser, userModel.ROLE_MONITORING) {
+		return nil, false, nil
+	}
 	if userUsecase.CallerHasRole(currentUser, userModel.ROLE_GIDEON) {
 		var opIds []uint
 		if err := database.GetDB().Model(&operationsModel.Operations{}).
@@ -100,7 +104,15 @@ func chatDirectoryUserIds(currentUser userModel.Users) (ids []uint, scoped bool,
 			return nil, true, exception.HandleDBError(err)
 		}
 		ids, err = specialRolesUsecase.GetUserIdsOnOperations(opIds)
-		return ids, true, err
+		if err != nil {
+			return nil, true, err
+		}
+		// ...and Admin and M&E, who they report to (owner decision 2026-10-05).
+		above, err := chatUserIdsWithRoles(userModel.ROLE_ADMIN, userModel.ROLE_MONITORING)
+		if err != nil {
+			return nil, true, err
+		}
+		return append(ids, above...), true, nil
 	}
 
 	teammates, err := specialRolesUsecase.GetTeammateUserIds(currentUser.ID)
@@ -117,6 +129,35 @@ func chatDirectoryUserIds(currentUser userModel.Users) (ids []uint, scoped bool,
 		if !seen[id] {
 			seen[id] = true
 			out = append(out, id)
+		}
+	}
+
+	// Owner decision 2026-10-05: everybody in Access Control, Quick Response,
+	// Surveillance, Traffic Unit and Crowd Control can chat with one another across
+	// teams, on the same running operation - and, for them, the operation's Gideon,
+	// every Admin and every M&E.
+	if fieldOps, err := specialRolesUsecase.GetActiveFieldRosterOperationIds(currentUser.ID); err != nil {
+		return nil, true, err
+	} else if len(fieldOps) > 0 {
+		fieldIds, err := specialRolesUsecase.GetFieldUserIdsOnOperations(fieldOps)
+		if err != nil {
+			return nil, true, err
+		}
+		var opGideons []uint
+		if err := database.GetDB().Model(&operationsModel.Operations{}).
+			Where("id IN ? AND status = ? AND gideon_id <> 0", fieldOps, operationsModel.OperationStatusActive).
+			Distinct().Pluck("gideon_id", &opGideons).Error; err != nil {
+			return nil, true, exception.HandleDBError(err)
+		}
+		above, err := chatUserIdsWithRoles(userModel.ROLE_ADMIN, userModel.ROLE_MONITORING)
+		if err != nil {
+			return nil, true, err
+		}
+		for _, id := range append(append(fieldIds, opGideons...), above...) {
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
 		}
 	}
 
@@ -742,4 +783,17 @@ func canonicalPair(a, b uint) (uint, uint) {
 		return a, b
 	}
 	return b, a
+}
+
+// chatUserIdsWithRoles: every account holding any of the named roles.
+func chatUserIdsWithRoles(roles ...userModel.Role) ([]uint, error) {
+	var ids []uint
+	if err := database.GetDB().Table("user_roles").
+		Joins("JOIN roles ON roles.id = user_roles.role_id").
+		Where("roles.name IN ?", roles).
+		Distinct().
+		Pluck("user_roles.user_id", &ids).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return ids, nil
 }

@@ -716,3 +716,50 @@ func GetLeadUserIdsOnOperations(operationIds []uint) ([]uint, error) {
 // filing a report. The only way onto a roster now is an Admin explicitly
 // adding someone (CreateSpecialRoleAssignment) - its one real call site, in
 // ReportIncident, was removed at the same time.
+
+// GetActiveFieldRosterOperationIds: the running operations on which this person
+// holds one of the five field roles (Surveillance, Access Control, Traffic Unit,
+// Crowd Control, Quick Response). Transport roles do not count here.
+func GetActiveFieldRosterOperationIds(userId uint) ([]uint, error) {
+	if userId == 0 {
+		return nil, nil
+	}
+	var ids []uint
+	err := database.GetDB().
+		Table("special_role_assignments AS a").
+		Joins("JOIN operations AS op ON op.id = a.operation_id AND op.status = ?", operationsModel.OperationStatusActive).
+		Where("a.user_id = ? AND a.role IN ?", userId, fieldRoleNames()).
+		Distinct("a.operation_id").
+		Pluck("a.operation_id", &ids).Error
+	if err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return ids, nil
+}
+
+// GetFieldUserIdsOnOperations: everyone holding one of the five field roles on
+// the given operations - the people who may all chat with one another.
+func GetFieldUserIdsOnOperations(operationIds []uint) ([]uint, error) {
+	if len(operationIds) == 0 {
+		return nil, nil
+	}
+	var ids []uint
+	if err := database.GetDB().Model(&model.SpecialRoleAssignment{}).
+		Where("operation_id IN ? AND role IN ?", operationIds, fieldRoleNames()).
+		Distinct("user_id").
+		Pluck("user_id", &ids).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	return ids, nil
+}
+
+// The five field roles (not the four Transport roles).
+func fieldRoleNames() []string {
+	return []string{
+		string(userModel.ROLE_SURVEILLANCE),
+		string(userModel.ROLE_ACCESS_CONTROL),
+		string(userModel.ROLE_TRAFFIC_UNIT),
+		string(userModel.ROLE_CROWD_CONTROL),
+		string(userModel.ROLE_QUICK_RESPONSE),
+	}
+}
