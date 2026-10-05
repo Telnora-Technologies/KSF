@@ -98,7 +98,7 @@ const AttendanceCard: React.FC = () => {
     );
   }
 
-  const badge = checkedOut ? ['Checked out', 'bg-gray-100 text-gray-600'] : checkedIn ? ['Checked in', 'bg-green-100 text-green-700'] : ['Not checked in', 'bg-amber-100 text-amber-700'];
+  const badge = checkedOut ? ['Checked out', 'bg-gray-100 text-gray-600'] : checkedIn ? ['On duty', 'bg-green-100 text-green-700'] : ['Not checked in', 'bg-amber-100 text-amber-700'];
 
   return (
     <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3 shadow-sm">

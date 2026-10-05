@@ -109,14 +109,18 @@ export const ShiftCheckInCard: React.FC<ShiftCheckInCardProps> = ({ noShiftFallb
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Text style={styles.title}>{currentShift ? 'Current Deployment' : 'Off Duty'}</Text>
+        {/* "Off Duty" used to show here for anyone with no shift row - i.e. for
+            everyone on an operation that works without shifts. Whether someone
+            is actually at work is the Attendance (check-in) card; this card is
+            only about scheduled shifts. */}
+        <Text style={styles.title}>{currentShift ? 'Current Deployment' : 'My Shifts'}</Text>
         {/* The pale bg tints (green for Active, gray for Standby) are fixed light-tint chips with
             no matching theme token - background-only accents, left as deliberate literals. The text
             colors do map to real tokens: dark green is a darker shade of the same family as
             theme.colors.success, and the gray text is exactly theme.colors.textSecondary. */}
         <View style={[styles.badge, { backgroundColor: currentShift?.status === 'Active' ? '#DCFCE7' : '#F3F4F6' }]}>
           <Text style={[styles.badgeText, { color: currentShift?.status === 'Active' ? theme.colors.success : theme.colors.textSecondary }]}>
-            {currentShift?.status === 'Active' ? 'On Duty' : currentShift ? 'Awaiting Check-In' : 'Standby'}
+            {currentShift?.status === 'Active' ? 'On Duty' : currentShift ? 'Awaiting Check-In' : 'No shift'}
           </Text>
         </View>
       </View>
@@ -157,7 +161,7 @@ export const ShiftCheckInCard: React.FC<ShiftCheckInCardProps> = ({ noShiftFallb
       )}
 
       {!currentShift && !nextShift && (
-        noShiftFallback || <Text style={styles.noShiftText}>No shift assigned right now.</Text>
+        noShiftFallback || <Text style={styles.noShiftText}>No shift scheduled right now. Use Check In above to record your arrival.</Text>
       )}
 
       {currentShift?.status === 'Active' ? (

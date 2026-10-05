@@ -105,9 +105,9 @@ const ShiftCheckInCard: React.FC<ShiftCheckInCardProps> = ({ noShiftFallback }) 
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-5">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-base font-bold text-gray-900">{currentShift ? 'Current Deployment' : 'Off Duty'}</h3>
+        <h3 className="text-base font-bold text-gray-900">{currentShift ? 'Current Deployment' : 'My Shifts'}</h3>
         <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase ${currentShift?.status === 'Active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-          {currentShift?.status === 'Active' ? 'On Duty' : currentShift ? 'Awaiting Check-In' : 'Standby'}
+          {currentShift?.status === 'Active' ? 'On Duty' : currentShift ? 'Awaiting Check-In' : 'No shift'}
         </span>
       </div>
 
@@ -143,7 +143,7 @@ const ShiftCheckInCard: React.FC<ShiftCheckInCardProps> = ({ noShiftFallback }) 
       )}
 
       {!currentShift && !nextShift && (
-        noShiftFallback || <p className="text-sm text-gray-500 mb-4">No shift assigned right now.</p>
+        noShiftFallback || <p className="text-sm text-gray-500 mb-4">No shift scheduled right now. Use Check In above to record your arrival.</p>
       )}
 
       {currentShift?.status === 'Active' ? (

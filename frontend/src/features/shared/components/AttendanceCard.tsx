@@ -107,7 +107,7 @@ export const AttendanceCard: React.FC = () => {
         <Text style={styles.title}>Attendance</Text>
         <View style={[styles.badge, { backgroundColor: checkedOut ? '#F3F4F6' : checkedIn ? '#DCFCE7' : '#FEF3C7' }]}>
           <Text style={[styles.badgeText, { color: checkedOut ? theme.colors.textSecondary : checkedIn ? theme.colors.success : theme.colors.warning }]}>
-            {checkedOut ? 'Checked out' : checkedIn ? 'Checked in' : 'Not checked in'}
+            {checkedOut ? 'Checked out' : checkedIn ? 'On duty' : 'Not checked in'}
           </Text>
         </View>
       </View>
