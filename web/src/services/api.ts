@@ -153,6 +153,10 @@ export interface ApiOperation {
   operational_zone?: ApiZone;
   gideon?: { id: number; firstname: string; lastname: string } | null;
   gideon_id?: number;
+  // Venue pin (optional): the exact spot and the radius (metres) that counts as at the venue.
+  venue_latitude?: number | null;
+  venue_longitude?: number | null;
+  venue_radius_m?: number | null;
   status?: 'active' | 'completed' | 'archived' | 'cancelled' | string;
   event_summary?: Record<string, unknown>;
 }
@@ -1708,6 +1712,9 @@ class ApiClient {
     event_date: string;
     venue: string;
     operational_zone_id: number;
+    venue_latitude?: number;
+    venue_longitude?: number;
+    venue_radius_m?: number;
   }): Promise<{ success: boolean; data: ApiOperation }> {
     return this.request('/operations', {
       method: 'POST',
@@ -1760,6 +1767,11 @@ class ApiClient {
     event_date: string;
     operational_zone_id: number;
     status: string;
+    // Venue pin: omitting these leaves the pin alone; clear_venue_location removes it.
+    venue_latitude: number;
+    venue_longitude: number;
+    venue_radius_m: number;
+    clear_venue_location: boolean;
   }>): Promise<{ success: boolean; data: ApiOperation }> {
     return this.request(`/operations/${operationId}`, {
       method: 'PUT',

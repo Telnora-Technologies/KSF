@@ -28,6 +28,7 @@ import {
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import RosterAddPanel from '../../components/admin/RosterAddPanel';
+import VenuePinFields, { VenuePin } from '../../components/admin/VenuePinFields';
 import {
   adminApi,
   operationsApi,
@@ -157,6 +158,9 @@ const LiveOperations: React.FC = () => {
   const [newOperationName, setNewOperationName] = useState('');
   const [newOperationVenue, setNewOperationVenue] = useState('');
   const [newOperationDate, setNewOperationDate] = useState('');
+  // Optional venue pin; hadVenuePin remembers whether the saved operation had one so removing it sends an explicit clear.
+  const [venuePin, setVenuePin] = useState<VenuePin | null>(null);
+  const [hadVenuePin, setHadVenuePin] = useState(false);
   const [selectedZoneId, setSelectedZoneId] = useState<number | null>(null);
   // Reuses the create-operation modal in edit mode - web previously had no
   // way at all to correct an operation's own details once created, or
@@ -273,6 +277,9 @@ const LiveOperations: React.FC = () => {
     setNewOperationVenue(operation.venue || '');
     setNewOperationDate(operation.event_date ? new Date(operation.event_date).toISOString().slice(0, 16) : '');
     setSelectedZoneId(operation.operational_zone_id || null);
+    const hasPin = typeof operation.venue_latitude === 'number' && typeof operation.venue_longitude === 'number';
+    setHadVenuePin(hasPin);
+    setVenuePin(hasPin ? { latitude: operation.venue_latitude, longitude: operation.venue_longitude, radius: operation.venue_radius_m || 150 } : null);
     setIsOpModalOpen(true);
   };
 
@@ -303,6 +310,8 @@ const LiveOperations: React.FC = () => {
           venue: newOperationVenue,
           event_date: new Date(newOperationDate).toISOString(),
           operational_zone_id: selectedZoneId,
+          ...(venuePin ? { venue_latitude: venuePin.latitude, venue_longitude: venuePin.longitude, venue_radius_m: venuePin.radius } : {}),
+          ...(!venuePin && hadVenuePin ? { clear_venue_location: true } : {}),
         });
       } else {
         await operationsApi.createOperation({
@@ -310,6 +319,7 @@ const LiveOperations: React.FC = () => {
           venue: newOperationVenue,
           event_date: new Date(newOperationDate).toISOString(),
           operational_zone_id: selectedZoneId,
+          ...(venuePin ? { venue_latitude: venuePin.latitude, venue_longitude: venuePin.longitude, venue_radius_m: venuePin.radius } : {}),
         });
       }
       setIsOpModalOpen(false);
@@ -318,6 +328,8 @@ const LiveOperations: React.FC = () => {
       setNewOperationVenue('');
       setNewOperationDate('');
       setSelectedZoneId(null);
+      setVenuePin(null);
+      setHadVenuePin(false);
       fetchLiveData();
     } catch (error: any) {
       alert(`Failed to ${editingOperationId ? 'update' : 'create'} operation: ${error.message}`);
@@ -666,7 +678,7 @@ const LiveOperations: React.FC = () => {
 
       {section('Core Command', (
         <div className="grid grid-cols-2 gap-4">
-          {tile(Plus, '#EF4444', 'New Operation', 'Create & Setup', () => setIsOpModalOpen(true))}
+          {tile(Plus, '#EF4444', 'New Operation', 'Create & Setup', () => { setEditingOperationId(null); setVenuePin(null); setHadVenuePin(false); setIsOpModalOpen(true); })}
           {tile(Gem, '#F59E0B', 'Assign Gideon', 'Appoint Leader', () => go('assign-gideon'))}
           {tile(Navigation, '#3B82F6', 'Tracking', 'Live Positions', () => go('gps-tracking'))}
           {tile(Shield, '#10B981', 'Security', 'Force Rules', () => go('security'))}
@@ -830,6 +842,10 @@ const LiveOperations: React.FC = () => {
                     <option value="" disabled>Select a zone</option>
                     {zones.map((zone) => (<option key={zone.id} value={zone.id}>{zone.name}</option>))}
                   </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Venue Location (optional)</label>
+                  <VenuePinFields key={editingOperationId ?? 'new'} value={venuePin} onChange={setVenuePin} />
                 </div>
                 <Input
               className="bg-white border-gray-300 text-gray-900" label="Event Date" type="datetime-local" value={newOperationDate} onChange={(e) => setNewOperationDate(e.target.value)} required />
