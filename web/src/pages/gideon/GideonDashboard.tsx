@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { adminApi, incidentApi, ApiIncident, ApiUser } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
+import AttendanceCard from '../../components/shared/AttendanceCard';
 
 // Mirrors frontend/src/features/gideon/screens/CommandScreen.tsx (phone):
 // "Gideon Command / Operational Center", Personnel + Incidents boxes, Quick
@@ -98,6 +99,8 @@ const GideonDashboard: React.FC = () => {
           <div className="text-sm font-bold mt-1">Incidents</div>
         </div>
       </div>
+
+      <AttendanceCard />
 
       {section('Quick Actions', (
         <div className="space-y-3">

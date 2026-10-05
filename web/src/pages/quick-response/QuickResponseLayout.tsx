@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import QuickResponseSidebar from '../../components/layout/QuickResponseSidebar';
@@ -16,6 +16,7 @@ import EmergencyPush from '../shared/EmergencyPush';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
+import AttendancePage from '../shared/AttendancePage';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
 
@@ -83,6 +84,8 @@ const QuickResponseLayout: React.FC = () => {
         return <TeamChat />;
       case 'notifications':
         return <NotificationsPage />;
+      case 'attendance':
+        return <AttendancePage />;
       case 'settings':
         return <Settings />;
       default:

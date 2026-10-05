@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import AccessControlSidebar from '../../components/layout/AccessControlSidebar';
@@ -16,6 +16,7 @@ import MyLeadership from '../monitoring-evaluation/MyLeadership';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
+import AttendancePage from '../shared/AttendancePage';
 import BlacklistReadOnly from '../shared/BlacklistReadOnly';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
@@ -67,6 +68,8 @@ const AccessControlLayout: React.FC = () => {
         return <TeamChat />;
       case 'notifications':
         return <NotificationsPage />;
+      case 'attendance':
+        return <AttendancePage />;
       case 'settings':
         return <Settings />;
       default:

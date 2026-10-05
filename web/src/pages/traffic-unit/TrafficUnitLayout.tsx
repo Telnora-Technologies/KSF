@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { LogOut } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
@@ -17,6 +17,7 @@ import MyLeadership from '../monitoring-evaluation/MyLeadership';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
+import AttendancePage from '../shared/AttendancePage';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
 import { leadershipApi } from '../../services/api';
@@ -80,6 +81,8 @@ const TrafficUnitLayout: React.FC = () => {
         return <TeamChat />;
       case 'notifications':
         return <NotificationsPage />;
+      case 'attendance':
+        return <AttendancePage />;
       case 'settings':
         return <Settings />;
       default:

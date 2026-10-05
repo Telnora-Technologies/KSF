@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Star, Car, FileText, AlertCircle, List, Search, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ShiftCheckInCard from '../shared/ShiftCheckInCard';
+import AttendanceCard from '../../components/shared/AttendanceCard';
 import RoleEscalationQueue from '../shared/RoleEscalationQueue';
 import { PageHeader, StatBox, StatRow, Section, TileGrid, COLORS, STAT } from '../../components/dashboard/DashboardParts';
 import { vipMemberApi, trafficControlApi, incidentApi, broadcastApi } from '../../services/api';
@@ -58,6 +59,8 @@ const AccessControlDashboard: React.FC = () => {
         <StatBox value={totalVehicles} label="Vehicles" color={STAT.success} />
         <StatBox value={totalIncidents} label="Incidents" color={STAT.error} />
       </StatRow>
+
+      <AttendanceCard />
 
       <ShiftCheckInCard />
 

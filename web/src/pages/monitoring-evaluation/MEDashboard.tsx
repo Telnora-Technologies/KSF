@@ -47,6 +47,7 @@ const MEDashboard: React.FC = () => {
           { Icon: BarChart3, color: COLORS.info, title: 'Analytics', subtitle: 'Efficiency', onClick: go('analytics') },
           { Icon: Layers, color: COLORS.warning, title: 'Operations', subtitle: 'For Assessment', onClick: go('operation-history') },
           { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', onClick: go('my-leadership') },
+          { Icon: Clock, color: COLORS.success, title: 'Check-ins', subtitle: 'Who checked in, and where', onClick: go('attendance') },
         ]} />
       </Section>
 

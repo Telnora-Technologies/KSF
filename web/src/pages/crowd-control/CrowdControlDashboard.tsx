@@ -3,6 +3,7 @@ import { Users, FileText, List, Map as MapIcon, Bell, Star, Mic, AlertTriangle, 
 import { PageHeader, StatBox, StatRow, Section, TileGrid, COLORS, STAT } from '../../components/dashboard/DashboardParts';
 import { useNavigate } from 'react-router-dom';
 import ShiftCheckInCard from '../shared/ShiftCheckInCard';
+import AttendanceCard from '../../components/shared/AttendanceCard';
 import RoleEscalationQueue from '../shared/RoleEscalationQueue';
 import { adminApi, incidentApi, ApiUser, ApiIncident } from '../../services/api';
 
@@ -115,6 +116,8 @@ const CrowdControlDashboard: React.FC = () => {
         <StatBox value={inField} label="In Field" color={STAT.error} />
         <StatBox value={crowdControlIncidents.length} label="Reports" color={STAT.info} />
       </StatRow>
+
+      <AttendanceCard />
 
       <ShiftCheckInCard />
 

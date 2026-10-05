@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import Button from '../../components/ui/Button';
@@ -40,6 +40,7 @@ import Triggers from '../monitoring-evaluation/Triggers';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
+import AttendancePage from '../shared/AttendancePage';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import ChangePasswordModal from '../../components/modals/ChangePasswordModal';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
@@ -140,6 +141,8 @@ const AdminLayout: React.FC = () => {
         return <TeamChat />;
       case 'notifications':
         return <NotificationsPage />;
+      case 'attendance':
+        return <AttendancePage />;
       case 'settings':
         return <Settings />;
       default:

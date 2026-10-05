@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Car, AlertTriangle, MapPin, Loader2, List, Star, PlusCircle, Users as UsersIcon, Map } from 'lucide-react';
 import { PageHeader, StatBox, StatRow, Section, TileGrid, COLORS, STAT, TileItem } from '../../components/dashboard/DashboardParts';
 import { useNavigate } from 'react-router-dom';
-import ShiftCheckInCard from '../shared/ShiftCheckInCard';
+import AttendanceCard from '../../components/shared/AttendanceCard';
 import EmergencyAlertButton from '../shared/EmergencyAlertButton';
 import RoleEscalationQueue from '../shared/RoleEscalationQueue';
 import {
@@ -89,7 +89,7 @@ const TrafficDashboard: React.FC<TrafficDashboardProps> = ({ isLead }) => {
             <StatBox value={activeAlerts} label="Alerts" color={STAT.error} />
           </StatRow>
 
-          <ShiftCheckInCard />
+          <AttendanceCard />
 
           <EmergencyAlertButton basePath="/traffic-unit" />
 

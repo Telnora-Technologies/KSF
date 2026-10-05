@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Eye, PlusCircle, AlertCircle, Clock, Bell, Star, CheckCircle2, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ShiftCheckInCard from '../shared/ShiftCheckInCard';
+import AttendanceCard from '../../components/shared/AttendanceCard';
 import RoleEscalationQueue from '../shared/RoleEscalationQueue';
 import { PageHeader, StatBox, StatRow, Section, TileGrid, RowList, COLORS, STAT } from '../../components/dashboard/DashboardParts';
 import { incidentApi, ApiIncident } from '../../services/api';
@@ -39,6 +40,8 @@ const SurveillanceLog: React.FC = () => {
         <StatBox value={incidents.length} label="My Reports" color={STAT.info} />
         <StatBox value={critical} label="Critical" color={STAT.error} />
       </StatRow>
+
+      <AttendanceCard />
 
       <ShiftCheckInCard />
 

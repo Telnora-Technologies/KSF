@@ -612,6 +612,38 @@ export interface ApiVipVisit {
 // Only the `role` field is needed here to decide whether to show traffic_unit
 // lead-only actions (Create Zone / Assign Zone Officers) - the backend
 // enforces the real permission check regardless of what this shows.
+export interface ApiAttendanceRecord {
+  id: number;
+  user_id: number;
+  operation_id: number;
+  operation_name: string;
+  firstname: string;
+  lastname: string;
+  day: string;
+  checked_in_at: string;
+  in_latitude: number;
+  in_longitude: number;
+  in_address: string;
+  checked_out_at?: string;
+  out_latitude?: number;
+  out_longitude?: number;
+  out_address?: string;
+  hours_worked: number;
+  mock_location: boolean;
+}
+export interface ApiAttendanceStatus {
+  day: string;
+  operations: { id: number; name: string }[];
+  records: ApiAttendanceRecord[];
+}
+export interface ApiAttendanceCheckPayload {
+  operation_id?: number;
+  latitude: number;
+  longitude: number;
+  address: string;
+  mock_location?: boolean;
+}
+
 export interface ApiLeadershipGroup {
   role: string;
   unit?: string;
@@ -2716,6 +2748,25 @@ class ApiClient {
       return this.request('/incident/my-teammates');
   }
 
+  // --- Attendance: check-in / check-out with time and location (one per
+  // person per operation per day; the server enforces it) ---
+  async getMyAttendance(): Promise<{ success: boolean; data: ApiAttendanceStatus }> {
+      return this.request('/attendance/me');
+  }
+  async getAttendance(params: { operationId?: number; day?: string } = {}): Promise<{ success: boolean; data: ApiAttendanceRecord[] }> {
+      const qs = new URLSearchParams();
+      if (params.operationId) qs.set('operation_id', String(params.operationId));
+      if (params.day) qs.set('day', params.day);
+      const q = qs.toString();
+      return this.request(q ? `/attendance?${q}` : '/attendance');
+  }
+  async attendanceCheckIn(payload: ApiAttendanceCheckPayload): Promise<{ success: boolean; data: ApiAttendanceRecord; message?: string }> {
+      return this.request('/attendance/check-in', { method: 'POST', body: JSON.stringify(payload) });
+  }
+  async attendanceCheckOut(payload: ApiAttendanceCheckPayload): Promise<{ success: boolean; data: ApiAttendanceRecord; message?: string }> {
+      return this.request('/attendance/check-out', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
   // --- Lost and Found ---
   async createLostAndFoundItem(itemData: {
       address: { name: string };
@@ -3110,6 +3161,13 @@ export const vipMemberApi = {
 export const leadershipApi = {
     getMyLeadershipDashboard: () => apiClient.getMyLeadershipDashboard(),
     getMyTeammates: () => apiClient.getMyTeammates(),
+};
+
+export const attendanceApi = {
+    getMine: () => apiClient.getMyAttendance(),
+    list: (params?: { operationId?: number; day?: string }) => apiClient.getAttendance(params),
+    checkIn: (payload: ApiAttendanceCheckPayload) => apiClient.attendanceCheckIn(payload),
+    checkOut: (payload: ApiAttendanceCheckPayload) => apiClient.attendanceCheckOut(payload),
 };
 
 export const lostAndFoundApi = {

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ShiftCheckInCard from '../shared/ShiftCheckInCard';
+import AttendanceCard from '../../components/shared/AttendanceCard';
 import { incidentApi, broadcastApi, ApiIncident, ApiBroadcast } from '../../services/api';
 
 interface QRFDashboardProps {
@@ -146,6 +147,8 @@ const QRFDashboard: React.FC<QRFDashboardProps> = ({ onOpenIncident }) => {
           <Users className="w-6 h-6" /> BACKUP
         </button>
       </div>
+
+      <AttendanceCard />
 
       <ShiftCheckInCard />
 
