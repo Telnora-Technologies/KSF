@@ -645,6 +645,48 @@ export interface ApiAttendanceRecord {
   out_outside_venue?: boolean;
   venue_radius_m?: number | null;
 }
+// One operation's map (server: pkg/operation_map): venue circle, the people the
+// viewer may see, and the operation's incidents.
+export interface ApiOperationMapPerson {
+  user_id: number;
+  name: string;
+  role: string;
+  is_lead: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  address?: string;
+  last_seen_at?: string | null;
+  online: boolean;
+  checked_in: boolean;
+  checked_in_at?: string | null;
+  checked_out: boolean;
+  in_distance_m?: number | null;
+  in_outside_venue: boolean;
+  distance_now_m?: number | null;
+}
+export interface ApiOperationMapIncident {
+  id: number;
+  type: string;
+  severity: string;
+  status: string;
+  latitude: number;
+  longitude: number;
+  address?: string;
+  created_at: string;
+}
+export interface ApiOperationMap {
+  operation: {
+    id: number;
+    name: string;
+    venue: string;
+    status: string;
+    venue_latitude?: number | null;
+    venue_longitude?: number | null;
+    venue_radius_m?: number | null;
+  };
+  people: ApiOperationMapPerson[];
+  incidents: ApiOperationMapIncident[];
+}
 export interface ApiRoutineCheck {
   id: number;
   user_id: number;
@@ -2808,6 +2850,11 @@ class ApiClient {
       return this.request('/incident/my-teammates');
   }
 
+  // --- Operation map: venue circle, people (with names) and incidents ---
+  async getOperationMap(operationId: number): Promise<{ success: boolean; data: ApiOperationMap; message?: string }> {
+      return this.request(`/operation-map/${operationId}`);
+  }
+
   // --- Routine checks: a status (ok / issue) + notes sent any time; an issue
   // alerts the operation's Gideon ---
   async getRoutineChecks(params: { operationId?: number; day?: string; status?: string } = {}): Promise<{ success: boolean; data: ApiRoutineCheck[] }> {
@@ -3248,6 +3295,10 @@ export const vipMemberApi = {
 export const leadershipApi = {
     getMyLeadershipDashboard: () => apiClient.getMyLeadershipDashboard(),
     getMyTeammates: () => apiClient.getMyTeammates(),
+};
+
+export const operationMapApi = {
+    get: (operationId: number) => apiClient.getOperationMap(operationId),
 };
 
 export const routineCheckApi = {

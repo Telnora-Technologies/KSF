@@ -1,0 +1,259 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Layers, Loader2, MapPin, RefreshCw } from 'lucide-react';
+import { attendanceApi, operationMapApi, operationsApi, ApiOperationMap, ApiOperationMapPerson } from '../../services/api';
+import { useAuth } from '../../hooks/useAuth';
+import { formatDistance } from '../../utils/distance';
+
+// Twin of the phone's OperationMapScreen: one operation on one map - the venue
+// circle, every person you may see WITH THEIR NAME on the pin (coloured by role,
+// ringed green when their app is open), and the operation's incidents. The server
+// decides who each viewer sees. The map itself needs a web Google Maps key
+// (VITE_GOOGLE_MAPS_API_KEY); without one the same people appear in the list below,
+// each with a link that opens their spot in Google Maps.
+const ROLE_COLORS: Record<string, string> = {
+  gideon: '#E11D48', surveillance: '#06B6D4', access_control: '#8B5CF6', traffic_unit: '#F59E0B',
+  crowd_control: '#F97316', quick_response: '#EF4444', transport_lead: '#3B82F6',
+  transport_dispatcher: '#0EA5E9', transport_coordinator: '#22C55E', transport_conductor: '#84CC16',
+};
+const ROLE_LABELS: Record<string, string> = {
+  gideon: 'Gideon', surveillance: 'Surveillance', access_control: 'Access Control', traffic_unit: 'Traffic Unit',
+  crowd_control: 'Crowd Control', quick_response: 'Quick Response', transport_lead: 'Transport Lead',
+  transport_dispatcher: 'Transport Dispatcher', transport_coordinator: 'Transport Coordinator', transport_conductor: 'Transport Conductor',
+};
+const roleColor = (r: string) => ROLE_COLORS[r] || '#64748B';
+const roleLabel = (r: string) => ROLE_LABELS[r] || r.replace(/_/g, ' ');
+
+const timeAgo = (iso?: string | null) => {
+  if (!iso) return 'no position yet';
+  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const h = Math.floor(mins / 60);
+  return h < 24 ? `${h} h ago` : `${Math.floor(h / 24)} d ago`;
+};
+
+const escapeXml = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c] as string));
+
+// A pin that always shows the person's name: a dark label with the name above a
+// coloured dot, drawn as an SVG so no map style or key feature is needed.
+const personIcon = (p: ApiOperationMapPerson) => {
+  const label = escapeXml((p.name.length > 18 ? `${p.name.split(' ')[0]} ${p.name.split(' ').slice(1).map((w) => w[0]).join('')}.` : p.name) + (p.is_lead ? ' ★' : ''));
+  const width = Math.max(60, label.length * 7 + 28);
+  const color = roleColor(p.role);
+  const ring = p.online ? '#10B981' : '#94A3B8';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="44"><rect x="1" y="1" rx="9" ry="9" width="${width - 2}" height="24" fill="#0F172A" fill-opacity="0.9" stroke="${color}" stroke-width="2"/><circle cx="12" cy="13" r="4" fill="${ring}"/><text x="21" y="17" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">${label}</text><circle cx="${width / 2}" cy="35" r="6" fill="${color}" stroke="${ring}" stroke-width="3"/></svg>`;
+  return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, width, height: 44 };
+};
+
+const OperationMapPage: React.FC = () => {
+  const { user } = useAuth();
+  const seesAll = user?.selectedRole === 'admin' || user?.selectedRole === 'monitoring_evaluation';
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
+
+  const [choices, setChoices] = useState<{ id: number; name: string }[]>([]);
+  const [opId, setOpId] = useState<number | null>(null);
+  const [data, setData] = useState<ApiOperationMap | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState('all');
+  const [selected, setSelected] = useState<ApiOperationMapPerson | null>(null);
+  const mapDiv = useRef<HTMLDivElement>(null);
+  const mapObj = useRef<any>(null);
+  const overlays = useRef<any[]>([]);
+
+  // Which operations can be shown: all running ones for Admin/M&E, else the ones I am on.
+  useEffect(() => {
+    (async () => {
+      try {
+        if (seesAll) {
+          const res = await operationsApi.getAllOperations();
+          const list = (res.success && Array.isArray(res.data) ? res.data : [])
+            .filter((o: any) => (o.status || '').toLowerCase() === 'active')
+            .map((o: any) => ({ id: o.id, name: o.name }));
+          setChoices(list);
+          if (list.length === 1) setOpId(list[0].id);
+        } else {
+          const res = await attendanceApi.getMine();
+          const list = res.success ? res.data.operations ?? [] : [];
+          setChoices(list);
+          if (list.length === 1) setOpId(list[0].id);
+        }
+      } catch (e: any) {
+        setError(e?.message || 'Could not load operations.');
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [seesAll]);
+
+  const load = async (id: number) => {
+    setError(null);
+    try {
+      const res = await operationMapApi.get(id);
+      if (!res.success) throw new Error(res.message || 'Could not load the map.');
+      setData(res.data);
+    } catch (e: any) {
+      setError(e?.message || 'Could not load the map.');
+    }
+  };
+  useEffect(() => {
+    if (!opId) return;
+    setData(null);
+    load(opId);
+    const t = window.setInterval(() => load(opId), 30000);
+    return () => window.clearInterval(t);
+  }, [opId]);
+
+  const people = data?.people ?? [];
+  const roles = useMemo(() => Array.from(new Set(people.map((p) => p.role))), [people]);
+  const shown = people.filter((p) => (filter === 'all' ? true : filter === 'online' ? p.online : p.role === filter));
+
+  // Load the Google Maps script once (only when a key exists).
+  const [mapsReady, setMapsReady] = useState<boolean>(Boolean((window as any).google?.maps));
+  useEffect(() => {
+    if (!apiKey || mapsReady) return;
+    const w = window as any;
+    if (w.google?.maps) { setMapsReady(true); return; }
+    let script = document.getElementById('googleMapsScript') as HTMLScriptElement | null;
+    const done = () => setMapsReady(true);
+    if (!script) {
+      script = document.createElement('script');
+      script.id = 'googleMapsScript';
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
+      script.async = true;
+      document.head.appendChild(script);
+    }
+    script.addEventListener('load', done);
+    return () => script?.removeEventListener('load', done);
+  }, [apiKey, mapsReady]);
+
+  // Draw the venue circle, names and incidents.
+  useEffect(() => {
+    const w = window as any;
+    if (!mapsReady || !data || !mapDiv.current || !w.google?.maps) return;
+    const g = w.google.maps;
+    const venue = data.operation;
+    const hasVenue = venue.venue_latitude != null && venue.venue_longitude != null;
+    if (!mapObj.current) {
+      mapObj.current = new g.Map(mapDiv.current, {
+        center: { lat: venue.venue_latitude ?? 9.0765, lng: venue.venue_longitude ?? 7.3986 },
+        zoom: 15,
+        mapTypeId: 'hybrid',
+      });
+    }
+    overlays.current.forEach((o) => o.setMap(null));
+    overlays.current = [];
+    const bounds = new g.LatLngBounds();
+    if (hasVenue) {
+      const center = { lat: venue.venue_latitude as number, lng: venue.venue_longitude as number };
+      overlays.current.push(new g.Circle({ map: mapObj.current, center, radius: venue.venue_radius_m || 150, strokeColor: '#4F46E5', strokeWeight: 2, fillColor: '#4F46E5', fillOpacity: 0.15 }));
+      overlays.current.push(new g.Marker({ map: mapObj.current, position: center, title: venue.venue || venue.name }));
+      bounds.extend(center);
+    }
+    shown.forEach((p) => {
+      if (typeof p.latitude !== 'number' || typeof p.longitude !== 'number') return;
+      const icon = personIcon(p);
+      const m = new g.Marker({
+        map: mapObj.current,
+        position: { lat: p.latitude, lng: p.longitude },
+        title: p.name,
+        icon: { url: icon.url, scaledSize: new g.Size(icon.width, icon.height), anchor: new g.Point(icon.width / 2, 35) },
+      });
+      m.addListener('click', () => setSelected(p));
+      overlays.current.push(m);
+      bounds.extend({ lat: p.latitude, lng: p.longitude });
+    });
+    data.incidents.forEach((i) => {
+      const m = new g.Marker({ map: mapObj.current, position: { lat: i.latitude, lng: i.longitude }, title: `${i.type} - ${i.severity}`, label: '!' });
+      overlays.current.push(m);
+      bounds.extend({ lat: i.latitude, lng: i.longitude });
+    });
+    if (!bounds.isEmpty()) mapObj.current.fitBounds(bounds, 60);
+  }, [mapsReady, data, filter]);
+
+  if (loading) return <div className="flex justify-center p-16"><Loader2 className="w-7 h-7 animate-spin text-indigo-600" /></div>;
+
+  return (
+    <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-4">
+      <div className="flex items-center gap-3">
+        <span className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center"><MapPin className="w-5 h-5 text-gray-700" /></span>
+        <div className="flex-1">
+          <h1 className="text-2xl font-bold text-gray-900">Operation Map</h1>
+          <p className="text-sm text-gray-600">{data?.operation.name || 'Venue, people and incidents'}</p>
+        </div>
+        {opId && <button onClick={() => load(opId)} aria-label="Refresh map" className="p-2 rounded-lg hover:bg-gray-100"><RefreshCw className="w-5 h-5 text-indigo-600" /></button>}
+      </div>
+
+      {!opId ? (
+        choices.length === 0 ? (
+          <div className="text-center text-sm text-gray-500 py-16 bg-white rounded-lg border border-gray-200">There is no running operation to show on a map.</div>
+        ) : (
+          <div className="space-y-2">
+            <p className="text-sm text-gray-600">Which operation?</p>
+            {choices.map((o) => (
+              <button key={o.id} onClick={() => setOpId(o.id)} className="w-full flex items-center gap-3 text-left bg-white border border-gray-200 rounded-xl p-4 hover:border-gray-300">
+                <Layers className="w-5 h-5 text-indigo-600" /> <span className="font-bold text-gray-900">{o.name}</span>
+              </button>
+            ))}
+          </div>
+        )
+      ) : error ? (
+        <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>
+      ) : !data ? (
+        <div className="flex justify-center p-16"><Loader2 className="w-7 h-7 animate-spin text-indigo-600" /></div>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {[{ id: 'all', label: `Everyone · ${people.length}` }, { id: 'online', label: `Online · ${people.filter((p) => p.online).length}` }, ...roles.map((r) => ({ id: r, label: roleLabel(r) }))].map((f) => (
+              <button key={f.id} onClick={() => setFilter(f.id)}
+                className={`px-3 py-1.5 rounded-full border text-xs font-bold ${filter === f.id ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 text-gray-800'}`}>{f.label}</button>
+            ))}
+          </div>
+
+          {apiKey ? (
+            <div ref={mapDiv} className="w-full h-[420px] rounded-xl border border-gray-200 bg-gray-100" />
+          ) : (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-sm p-4">
+              The map view needs a web Google Maps key, which has not been set up yet. The people below are the same ones the map will show, and each has a link that opens their spot in Google Maps.
+            </div>
+          )}
+          {data.operation.venue_latitude == null && (
+            <p className="text-xs text-gray-500">No venue location is set for this operation. Admin can add one when editing it.</p>
+          )}
+
+          {selected && (
+            <div className="bg-white rounded-xl border-2 p-4 space-y-1" style={{ borderColor: roleColor(selected.role) }}>
+              <div className="font-extrabold text-gray-900">{selected.name}{selected.is_lead ? ' ★ team lead' : ''}</div>
+              <div className="text-sm text-gray-600">{roleLabel(selected.role)} · {selected.online ? 'Online now' : `Last seen ${timeAgo(selected.last_seen_at)}`}</div>
+              {selected.address && <div className="text-sm text-gray-600">{selected.address}</div>}
+              {selected.distance_now_m != null && <div className="text-sm text-gray-600">{formatDistance(selected.distance_now_m)} from venue now</div>}
+            </div>
+          )}
+
+          <h2 className="text-xs font-extrabold uppercase tracking-wide text-gray-500">
+            {shown.length} {shown.length === 1 ? 'person' : 'people'}{data.incidents.length ? ` · ${data.incidents.length} incident${data.incidents.length === 1 ? '' : 's'} on the map` : ''}
+          </h2>
+          <div className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
+            {shown.map((p) => (
+              <div key={p.user_id} className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50" onClick={() => setSelected(p)}>
+                <span className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: roleColor(p.role), border: `3px solid ${p.online ? '#10B981' : '#94A3B8'}` }} />
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-bold text-gray-900">{p.name}{p.is_lead ? ' ★' : ''}</div>
+                  <div className="text-xs text-gray-500">
+                    {roleLabel(p.role)} · {p.online ? 'Online' : 'Offline'}{p.checked_in ? ' · Checked in' : ''}{p.distance_now_m != null ? ` · ${formatDistance(p.distance_now_m)} away` : ''}
+                  </div>
+                </div>
+                {typeof p.latitude === 'number' ? (
+                  <a href={`https://www.google.com/maps?q=${p.latitude},${p.longitude}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-xs font-bold text-indigo-600 hover:underline">Open in Maps</a>
+                ) : <span className="text-xs text-gray-400">no position</span>}
+              </div>
+            ))}
+            {shown.length === 0 && <div className="px-4 py-6 text-sm text-gray-500 text-center">No one matches this filter.</div>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+export default OperationMapPage;

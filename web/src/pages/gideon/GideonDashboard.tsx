@@ -63,6 +63,7 @@ const GideonDashboard: React.FC = () => {
     { Icon: FileText, color: INFO, title: 'Send Operation Report', subtitle: 'Compile incidents + summary, send to Admin', page: 'operation-report' },
     { Icon: Star, color: VIOLET, title: 'VIP Directory', subtitle: 'View VIPs, presence, and visit history (read-only)', page: 'badge-pass' },
     { Icon: Calendar, color: SUCCESS, title: 'Shift Schedule', subtitle: "View who's on duty (read-only)", page: 'shifts' },
+    { Icon: MapIcon, color: INFO, title: 'Operation Map', subtitle: 'Venue, people (with names) and incidents', page: 'operation-map' },
     { Icon: MapIcon, color: VIOLET, title: 'Central Map', subtitle: 'Live operations map', page: 'central-map' },
     { Icon: FileText, color: ERROR, title: 'Reports', subtitle: 'Incident management', page: 'incidents' },
     { Icon: GitBranch, color: WARNING, title: 'Escalations', subtitle: 'Escalate to Admin or reassign to a unit', page: 'escalations' },
