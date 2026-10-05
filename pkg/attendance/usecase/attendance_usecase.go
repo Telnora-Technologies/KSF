@@ -3,15 +3,18 @@ package usecase
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/attendance/model"
+	operationsModel "github.com/ksf-service/pkg/operations/model"
 	presenceUsecase "github.com/ksf-service/pkg/presence/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
+	"github.com/ksf-service/utils/geo"
 	"gorm.io/gorm"
 )
 
@@ -71,9 +74,37 @@ func pickOperation(db *gorm.DB, actor userModel.Users, asked uint) (uint, error)
 	}
 }
 
+// venueDistance measures how far (metres) a position is from the operation's
+// venue pin, and whether that is outside the pin's radius. ok is false when the
+// operation has no pin (or is no operation at all), so there is nothing to say.
+func venueDistance(db *gorm.DB, operationID uint, lat, lng float64) (meters float64, outside bool, ok bool) {
+	if operationID == 0 {
+		return 0, false, false
+	}
+	var pin struct {
+		VenueLatitude  *float64
+		VenueLongitude *float64
+		VenueRadiusM   *uint
+	}
+	if err := db.Table("operations").
+		Select("venue_latitude, venue_longitude, venue_radius_m").
+		Where("id = ?", operationID).Scan(&pin).Error; err != nil {
+		return 0, false, false
+	}
+	if pin.VenueLatitude == nil || pin.VenueLongitude == nil {
+		return 0, false, false
+	}
+	radius := float64(operationsModel.DefaultVenueRadiusM)
+	if pin.VenueRadiusM != nil {
+		radius = float64(*pin.VenueRadiusM)
+	}
+	meters = geo.HaversineMeters(*pin.VenueLatitude, *pin.VenueLongitude, lat, lng)
+	return math.Round(meters), meters > radius, true
+}
+
 func viewsQuery(db *gorm.DB) *gorm.DB {
 	return db.Table("attendances").
-		Select("attendances.*, users.firstname AS firstname, users.lastname AS lastname, COALESCE(operations.name, '') AS operation_name").
+		Select("attendances.*, users.firstname AS firstname, users.lastname AS lastname, COALESCE(operations.name, '') AS operation_name, operations.venue_radius_m AS venue_radius_m").
 		Joins("JOIN users ON users.id = attendances.user_id").
 		Joins("LEFT JOIN operations ON operations.id = attendances.operation_id")
 }
@@ -120,6 +151,10 @@ func CheckIn(actor userModel.Users, req model.CheckRequest) (model.View, error) 
 		InAddress:    trim(req.Address, 255),
 		MockLocation: req.MockLocation,
 	}
+	if meters, outside, ok := venueDistance(db, opID, req.Latitude, req.Longitude); ok {
+		rec.InDistanceM = &meters
+		rec.InOutsideVenue = outside
+	}
 	if err := db.Create(&rec).Error; err != nil {
 		// A double tap can race past the count above; the unique index is the
 		// real guard.
@@ -161,6 +196,10 @@ func CheckOut(actor userModel.Users, req model.CheckRequest) (model.View, error)
 	rec.OutLatitude = &lat
 	rec.OutLongitude = &lng
 	rec.OutAddress = trim(req.Address, 255)
+	if meters, outside, ok := venueDistance(db, opID, lat, lng); ok {
+		rec.OutDistanceM = &meters
+		rec.OutOutsideVenue = outside
+	}
 	rec.HoursWorked = roundHours(now.Sub(rec.CheckedInAt).Hours())
 	if req.MockLocation {
 		rec.MockLocation = true

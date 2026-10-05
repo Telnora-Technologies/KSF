@@ -36,6 +36,15 @@ type Attendance struct {
 	OutLongitude *float64   `json:"out_longitude,omitempty"`
 	OutAddress   string     `gorm:"type:varchar(255)" json:"out_address,omitempty"`
 
+	// How far from the operation's venue pin the person was, in metres, when
+	// they checked in / out - nil when the operation has no venue pin (nothing
+	// to measure against). *Outside means beyond the pin's radius. Informational
+	// only: a check-in is never blocked for being far away.
+	InDistanceM     *float64 `json:"in_distance_m,omitempty"`
+	InOutsideVenue  bool     `gorm:"default:false" json:"in_outside_venue"`
+	OutDistanceM    *float64 `json:"out_distance_m,omitempty"`
+	OutOutsideVenue bool     `gorm:"default:false" json:"out_outside_venue"`
+
 	HoursWorked float64 `json:"hours_worked"`
 	// The phone says the position came from a mock-location app.
 	MockLocation bool `gorm:"default:false" json:"mock_location"`
@@ -47,6 +56,9 @@ type View struct {
 	Firstname     string `json:"firstname"`
 	Lastname      string `json:"lastname"`
 	OperationName string `json:"operation_name"`
+	// The operation's venue circle, so a screen can say "85 m of 150 m". Nil
+	// radius means the operation has no venue pin.
+	VenueRadiusM *uint `json:"venue_radius_m,omitempty"`
 	// Online: the person's app is open right now (filled in by the usecase from
 	// presence; never stored).
 	Online bool `gorm:"-" json:"online"`
