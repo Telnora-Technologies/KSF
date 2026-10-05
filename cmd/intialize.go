@@ -30,6 +30,7 @@ import (
 	performanceInit "github.com/ksf-service/pkg/performance/init"
 	ruleEngineInit "github.com/ksf-service/pkg/rule_engine/init"
 	attendanceInit "github.com/ksf-service/pkg/attendance/init"
+	attendanceUsecase "github.com/ksf-service/pkg/attendance/usecase"
 	operationMapInit "github.com/ksf-service/pkg/operation_map/init"
 	presenceInit "github.com/ksf-service/pkg/presence/init"
 	routineCheckInit "github.com/ksf-service/pkg/routine_check/init"
@@ -171,6 +172,9 @@ func RegisterServices(router *mux.Router) {
 	TrainingInit.InitTraining(router)
 	shiftsInit.InitShifts(router)
 	attendanceInit.InitAttendance(router)
+	// Step 4: every location ping checks whether a checked-in person has left the
+	// venue circle (attendance imports the users package, so it is wired here).
+	usersUsecase.OnLocationUpdate = attendanceUsecase.CheckVenueExit
 	presenceInit.InitPresence(router)
 	operationMapInit.InitOperationMap(router)
 	routineCheckInit.InitRoutineCheck(router)

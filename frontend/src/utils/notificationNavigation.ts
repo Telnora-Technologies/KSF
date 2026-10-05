@@ -76,6 +76,10 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
       // The Routine Check screen is reachable by every role and lists today's
       // checks the person may see.
       return '/(app)/routineCheck';
+    case 'left_area':
+      // Someone checked in left (or is back in) the venue circle; the reference id
+      // is the operation, and the Operation Map shows where everybody is now.
+      return referenceId ? `/(app)/operationMap?opId=${referenceId}` : '/(app)/operationMap';
     case 'bulk_import_job':
       if (referenceId && canAccessScreen(role, 'bulkOperations')) {
         return `/(app)/bulkOperations?id=${referenceId}`;

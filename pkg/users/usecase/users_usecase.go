@@ -57,6 +57,10 @@ func Forbidden(msg string) error { return forbidden(msg) }
 // only in tests that never set it.
 var DisconnectChatSockets = func(userID uint, reason string) {}
 
+// OnLocationUpdate is told about every location ping (cmd/intialize.go wires it to
+// the attendance module's left-the-venue check; same import-cycle reason as above).
+var OnLocationUpdate = func(userID uint, lat, lng float64) {}
+
 // Lookups that hit the database in production; package variables so the
 // authorization rules that depend on them can be unit-tested with stubs.
 var (
@@ -831,6 +835,12 @@ func AddOrUpdateAddress(address userModel.CurrentLocation, user userModel.Users)
 
 	user.CurrentLocation = &address
 	user.CurrentLocationID = &address.ID
+
+	// Best-effort and off the request path: a failure here never affects the ping.
+	go func() {
+		defer safego.Recover("users.onLocationUpdate")
+		OnLocationUpdate(user.ID, address.Latitude, address.Longitude)
+	}()
 
 	// Only record a new history row when the person has actually moved a
 	// meaningful distance since their last recorded position - not on every

@@ -45,6 +45,13 @@ type Attendance struct {
 	OutDistanceM    *float64 `json:"out_distance_m,omitempty"`
 	OutOutsideVenue bool     `gorm:"default:false" json:"out_outside_venue"`
 
+	// Left-the-venue watch (Step 4). OutsideSince is when the person was first seen
+	// beyond the venue circle in the current stretch (nil while inside); LeftAlerted
+	// is true once the "left the area" alert went out for this stretch, so one exit
+	// gives one alert and, on return, one "back" alert.
+	OutsideSince *time.Time `json:"-"`
+	LeftAlerted  bool       `gorm:"default:false" json:"-"`
+
 	HoursWorked float64 `json:"hours_worked"`
 	// The phone says the position came from a mock-location app.
 	MockLocation bool `gorm:"default:false" json:"mock_location"`
