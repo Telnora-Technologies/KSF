@@ -2004,3 +2004,24 @@ This document provides a comprehensive list of all API endpoints available in th
 - Required fields are marked explicitly in each request body
 
 (End of file)
+
+## Transport program staff (`/api/v1/transport`) - added 2026-10-06
+
+A transport program is its own event (its `operation_id` is optional) with a staff list. Admin and M&E see every program; anyone else sees only programs they created or are staffed on (or, for older programs tied to an operation, are rostered on in a transport role). Every program-scoped or route-scoped call under `/api/v1/transport` (including by-id alert, vehicle-assignment and vehicle-request calls) returns 403 for people not on that program.
+
+#### `GET /api/v1/transport/programs/{id}/staff`
+Staff rows of the program: `user_id`, `name`, `username`, `role`, `program_id`. Anyone on the program.
+
+#### `POST /api/v1/transport/programs/{id}/staff`
+Body `{ "user_id": 12, "role": "transport_dispatcher" }`. Admin or Transport Lead on the program. The person must hold that transport role. A person may hold several transport roles on one program (one row per role); adding the same pair again does nothing.
+
+#### `DELETE /api/v1/transport/programs/{id}/staff/{user_id}?role=transport_dispatcher`
+Takes the person off the program. Without `role`, removes all their transport roles on it. Admin or Transport Lead on the program.
+
+#### `GET /api/v1/transport/staff-pool?role=transport_conductor`
+Accounts holding that transport role (for the add picker). Admin or Transport Lead.
+
+#### `GET /api/v1/transport/programs/{id}/eligible-coordinators` and `.../eligible-conductors`
+People on the program's staff list (plus the linked operation's roster) in that role - what the route pickers use. Replaces the operation-based pickers for the apps.
+
+Changed: `POST /api/v1/transport/programs` no longer requires `operation_id`; allowed for Admin or anyone holding Transport Lead. `GET /api/v1/transport/my-team` now returns one group per program (`program_id`, `program_name`), plus older roster-only groups with `program_id` 0. Admin can grant the four transport roles permanently through `PATCH /api/v1/admin/users/{user_id}/roles`.
