@@ -57,6 +57,26 @@ func programScopeMiddleware(next http.Handler) http.Handler {
 					}
 				} else if containsSegment(path, "/routes/") {
 					routeVar = s
+				} else if id, valid := parse(s); valid {
+					// By-id alert / vehicle-assignment / vehicle-request routes:
+					// resolve to the program or route they belong to.
+					switch {
+					case containsSegment(path, "/alerts/"):
+						if alert, e := repository.GetAlertByID(id); e == nil && alert != nil {
+							if allowed, err := usecase.CanAccessProgram(user, alert.ProgramID); err != nil || !allowed {
+								deny()
+								return
+							}
+						}
+					case containsSegment(path, "/vehicle-assignments/"):
+						if a, e := repository.GetVehicleAssignmentByID(id); e == nil && a != nil {
+							routeVar = strconv.FormatUint(uint64(a.RouteID), 10)
+						}
+					case containsSegment(path, "/vehicle-requests/"):
+						if vr, e := repository.GetVehicleRequestByID(id); e == nil && vr != nil {
+							routeVar = strconv.FormatUint(uint64(vr.RouteID), 10)
+						}
+					}
 				}
 			}
 		}
