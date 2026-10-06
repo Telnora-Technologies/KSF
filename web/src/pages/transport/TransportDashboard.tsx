@@ -751,7 +751,7 @@ const TransportDashboard: React.FC = () => {
             <div className="space-y-3">
               {routes.map((route) => {
                 const badge = getRouteStatusBadge(route);
-                const assignedSeats = Math.max(route.expected_attendance + (route.capacity_gap ?? 0), 0);
+                const assignedSeats = route.total_seats ?? Math.max(route.expected_attendance + (route.capacity_gap ?? 0), 0);
                 const unreadCount = (routeMessages[route.id] || []).filter((m) => !m.is_read).length;
                 const routeAlertCount = alerts.filter((a) => a.route_id === route.id).length;
 

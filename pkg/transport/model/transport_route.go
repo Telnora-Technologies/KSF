@@ -42,6 +42,10 @@ type TransportRoute struct {
 	LastUpdateTime      *time.Time        `json:"last_update_time"`
 	CapacityGap         int               `json:"capacity_gap" gorm:"-"` // Calculated field
 	RiskLevel           string            `json:"risk_level" gorm:"-"`   // Calculated field
+	// Real numbers behind CapacityGap (seats minus confirmed): the sum of the
+	// assigned vehicles' capacity, and the latest confirmed head count.
+	TotalSeats          int               `json:"total_seats" gorm:"-"`
+	ConfirmedCount      int               `json:"confirmed_count" gorm:"-"`
 	// PausedFromStatus remembers which status to restore on resume — pausing
 	// doesn't lose the route's place in its pickup/return journey.
 	// C6b: see the identical Status field's comment above.

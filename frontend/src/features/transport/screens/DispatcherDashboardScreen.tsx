@@ -349,7 +349,6 @@ const DispatcherDashboardScreen = () => {
         if (aPriority !== bPriority) return bPriority - aPriority
         return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
       })
-      .slice(0, 2)
   }, [routes, alerts, primaryRouteMessages, secondaryRouteMessages, tertiaryRouteMessages, theme])
 
   const visibleBroadcasts = useMemo(
@@ -567,7 +566,8 @@ const DispatcherDashboardScreen = () => {
         </View>
 
         {queueItems.length ? (
-          queueItems.map(renderQueueItem)
+          // Counts above cover everything; the list shows the top 2, View All has the rest.
+          queueItems.slice(0, 2).map(renderQueueItem)
         ) : (
           <View style={styles.emptyStateCard}>
             <Ionicons name="checkmark-circle-outline" size={20} color={theme.colors.success} />
@@ -666,7 +666,7 @@ const DispatcherDashboardScreen = () => {
         {activeRoutes.length ? (
           activeRoutes.map((route) => {
             const routeBadge = getRouteStatusBadge(route, dashboardData)
-            const assignedSeats = Math.max(route.expected_attendance + route.capacity_gap, 0)
+            const assignedSeats = route.total_seats ?? Math.max(route.expected_attendance + route.capacity_gap, 0)
             const routeMessages = [
               ...primaryRouteMessages,
               ...secondaryRouteMessages,

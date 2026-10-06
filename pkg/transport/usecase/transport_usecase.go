@@ -501,6 +501,8 @@ func GetRoutesByProgram(programID uint) ([]model.TransportRoute, error) {
 		}
 
 		routes[i].CapacityGap = totalSeats - latestCount
+		routes[i].TotalSeats = totalSeats
+		routes[i].ConfirmedCount = latestCount
 
 		// Set risk level
 		if routes[i].CapacityGap < 0 {

@@ -95,6 +95,9 @@ export interface TransportRoute {
   notes?: string;
   status: TransportRouteStatus;
   capacity_gap?: number;
+  // Real numbers behind capacity_gap (seats on assigned vehicles, confirmed head count).
+  total_seats?: number;
+  confirmed_count?: number;
   risk_level?: string;
   pause_reason?: string;
   paused_from_status?: TransportRouteStatus;
