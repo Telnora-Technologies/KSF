@@ -4,8 +4,6 @@ import (
 	"fmt"
 
 	"github.com/ksf-service/config/database"
-	specialRolesModel "github.com/ksf-service/pkg/special_roles/model"
-	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	"github.com/ksf-service/pkg/transport/model"
 	"github.com/ksf-service/pkg/transport/repository"
 	userModel "github.com/ksf-service/pkg/users/model"
@@ -13,34 +11,14 @@ import (
 )
 
 // Program access. Admin and M&E see every transport program. Everyone else
-// sees a program when they created it, are on its staff list, or (older
-// programs tied to an operation) are rostered on that operation in a transport
-// role. Nothing else opens a program, so a person only ever sees the programs
+// sees a program when they created it or are on its staff list. The linked
+// operation's roster does not count (the migration copied those people into
+// the staff lists). Nothing else opens a program, so a person only ever sees the programs
 // they actually work on.
 
 // sees every program: Admin and M&E.
 func seesAllPrograms(actor userModel.Users) bool {
 	return userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_MONITORING)
-}
-
-// rosterOperationIdsForTransport lists the active operations the user is on the
-// roster of in any transport role.
-func rosterOperationIdsForTransport(userId uint) []uint {
-	seen := map[uint]bool{}
-	ids := []uint{}
-	for _, role := range userModel.TransportRoles {
-		opIds, err := specialRolesUsecase.GetActiveRosterOperationIdsForRole(userId, specialRolesModel.SpecialRole(role))
-		if err != nil {
-			continue
-		}
-		for _, id := range opIds {
-			if !seen[id] {
-				seen[id] = true
-				ids = append(ids, id)
-			}
-		}
-	}
-	return ids
 }
 
 // CanAccessProgram reports whether actor may see and work with the program.
@@ -62,13 +40,6 @@ func CanAccessProgram(actor userModel.Users, programId uint) (bool, error) {
 	}
 	if staffCount > 0 {
 		return true, nil
-	}
-	if program.OperationID != nil {
-		for _, id := range rosterOperationIdsForTransport(actor.ID) {
-			if id == *program.OperationID {
-				return true, nil
-			}
-		}
 	}
 	return false, nil
 }
@@ -95,25 +66,17 @@ func RequireRouteAccess(actor userModel.Users, routeId uint) error {
 }
 
 // isStaffOnProgram reports whether userId works program in the given transport
-// role: a staff row for that role, or (program tied to an operation) a roster
-// line for that role on that operation.
+// role: only a staff row for that role counts (the program's own team list).
 func isStaffOnProgram(userId uint, program *model.TransportProgram, role userModel.Role) (bool, error) {
 	var count int64
 	if err := database.GetDB().Model(&model.TransportProgramStaff{}).
 		Where("program_id = ? AND user_id = ? AND role = ?", program.ID, userId, string(role)).Count(&count).Error; err != nil {
 		return false, err
 	}
-	if count > 0 {
-		return true, nil
-	}
-	if program.OperationID != nil {
-		return isRosteredAsRoleOnOperation(userId, *program.OperationID, role)
-	}
-	return false, nil
+	return count > 0, nil
 }
 
-// programStaffUsers lists everyone working program in role (staff rows plus
-// the linked operation's roster), each person once.
+// programStaffUsers lists everyone on the program's team list in role, each person once.
 func programStaffUsers(program *model.TransportProgram, role userModel.Role) ([]userModel.Users, error) {
 	var staff []model.TransportProgramStaff
 	if err := database.GetDB().Where("program_id = ? AND role = ?", program.ID, string(role)).Find(&staff).Error; err != nil {
@@ -131,18 +94,6 @@ func programStaffUsers(program *model.TransportProgram, role userModel.Role) ([]
 		}
 		for _, u := range users {
 			seen[u.ID] = true
-		}
-	}
-	if program.OperationID != nil {
-		rostered, err := eligibleRosterUsers(*program.OperationID, role)
-		if err != nil {
-			return nil, err
-		}
-		for _, u := range rostered {
-			if !seen[u.ID] {
-				seen[u.ID] = true
-				users = append(users, u)
-			}
 		}
 	}
 	return users, nil
@@ -239,7 +190,7 @@ func visibleProgramScope(actor userModel.Users) *repository.ProgramScope {
 	if seesAllPrograms(actor) {
 		return nil
 	}
-	return &repository.ProgramScope{UserID: actor.ID, OperationIDs: rosterOperationIdsForTransport(actor.ID)}
+	return &repository.ProgramScope{UserID: actor.ID}
 }
 
 // visibleProgramIDs returns the ids of programs actor may see; all=true means
@@ -249,12 +200,8 @@ func visibleProgramIDs(actor userModel.Users) (ids []uint, all bool, err error) 
 	if scope == nil {
 		return nil, true, nil
 	}
-	q := database.GetDB().Model(&model.TransportProgram{}).Select("id")
-	if len(scope.OperationIDs) > 0 {
-		q = q.Where("creator_id = ? OR id IN (SELECT program_id FROM transport_program_staff WHERE user_id = ?) OR operation_id IN ?", scope.UserID, scope.UserID, scope.OperationIDs)
-	} else {
-		q = q.Where("creator_id = ? OR id IN (SELECT program_id FROM transport_program_staff WHERE user_id = ?)", scope.UserID, scope.UserID)
-	}
+	q := database.GetDB().Model(&model.TransportProgram{}).Select("id").
+		Where("creator_id = ? OR id IN (SELECT program_id FROM transport_program_staff WHERE user_id = ?)", scope.UserID, scope.UserID)
 	err = q.Pluck("id", &ids).Error
 	return ids, false, err
 }
