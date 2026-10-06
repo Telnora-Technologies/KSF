@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -11,11 +11,12 @@ import {
   useGetMyAttendanceQuery,
   useGetNearestRespondersQuery,
   useGetOperationTrailQuery,
+  useFindPersonQuery,
 } from '../../../state/features/apiSlice';
 import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
-import type { OperationMapPerson, OperationMapIncident } from '../../../types';
+import type { OperationMapPerson, OperationMapIncident, FoundPerson } from '../../../types';
 import { formatDistance } from '../../../utils/distance';
 import { groupNearby, MapGroup } from '../../../utils/mapGroups';
 
@@ -166,6 +167,19 @@ const OperationMapScreen = () => {
   );
   const myEntry = people.find((p) => String(p.user_id) === String(me?.id));
   const canSeeTrails = seesAllOperations || Boolean(myEntry && (myEntry.is_lead || myEntry.role === 'gideon'));
+  // "Where is...?": type a name, get the last known position. The server limits
+  // the answer to the people this person may see (and refuses everyone else).
+  const [findText, setFindText] = useState('');
+  const [findQuery, setFindQuery] = useState('');
+  const [foundPin, setFoundPin] = useState<FoundPerson | null>(null);
+  const { currentData: found, isFetching: findLoading, isError: findError, error: findErr } = useFindPersonQuery(findQuery, {
+    skip: !findQuery || !canSeeTrails,
+  });
+  const showFoundOnMap = (f: FoundPerson) => {
+    if (f.latitude == null || f.longitude == null) return;
+    setFoundPin(f);
+    mapRef.current?.animateToRegion({ latitude: f.latitude, longitude: f.longitude, latitudeDelta: 0.004, longitudeDelta: 0.004 }, 400);
+  };
   const trailLine = (trail?.points ?? []).map((p) => ({ latitude: p.latitude, longitude: p.longitude }));
   const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -301,6 +315,70 @@ const OperationMapScreen = () => {
         </ScrollView>
       </View>
 
+      {canSeeTrails && (
+        <View style={styles.findBox}>
+          <View style={styles.findRow}>
+            <Ionicons name="search" size={18} color={theme.colors.textSecondary} />
+            <TextInput
+              value={findText}
+              onChangeText={(t) => { setFindText(t); if (!t.trim()) { setFindQuery(''); setFoundPin(null); } }}
+              onSubmitEditing={() => setFindQuery(findText.trim())}
+              placeholder="Where is...? Type a name"
+              placeholderTextColor={theme.colors.textSecondary}
+              returnKeyType="search"
+              autoCapitalize="none"
+              style={styles.findInput}
+              accessibilityLabel="Search for a person by name"
+            />
+            <TouchableOpacity
+              onPress={() => setFindQuery(findText.trim())}
+              disabled={findText.trim().length < 2}
+              accessibilityRole="button"
+              accessibilityLabel="Search"
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              style={findText.trim().length < 2 && { opacity: 0.4 }}
+            >
+              <Text style={styles.findGo}>Find</Text>
+            </TouchableOpacity>
+          </View>
+          {findQuery ? (
+            findLoading ? (
+              <ActivityIndicator style={{ marginVertical: 8 }} color={theme.colors.primary} />
+            ) : findError ? (
+              <Text style={styles.findNote}>{(findErr as any)?.data?.message || 'Could not search. Please try again.'}</Text>
+            ) : (found ?? []).length === 0 ? (
+              <Text style={styles.findNote}>Nobody found with that name among the people you can see.</Text>
+            ) : (
+              <ScrollView style={{ maxHeight: 220 }} keyboardShouldPersistTaps="handled">
+                {(found ?? []).map((f) => (
+                  <View key={f.user_id} style={styles.findResult}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.findName}>
+                        {f.name} <Text style={{ color: f.online ? '#10B981' : theme.colors.textSecondary }}>{f.online ? '● online' : '○ offline'}</Text>
+                      </Text>
+                      <Text style={styles.findMeta}>
+                        {f.role ? roleLabel(f.role) : 'Not on a running operation'}{f.operation_name ? ` · ${f.operation_name}` : ''}
+                      </Text>
+                      {f.has_position ? (
+                        <Text style={[styles.findMeta, f.stale && { color: theme.colors.warning, fontWeight: '700' }]}>
+                          {f.address || 'Address not known'} · {timeAgo(f.last_seen_at)}{f.stale ? ' (old position)' : ''}
+                        </Text>
+                      ) : (
+                        <Text style={styles.findMeta}>No position known yet.</Text>
+                      )}
+                    </View>
+                    {f.has_position && (
+                      <TouchableOpacity onPress={() => showFoundOnMap(f)} accessibilityRole="button" accessibilityLabel={`Show ${f.name} on the map`} style={styles.findShow}>
+                        <Text style={styles.findShowText}>Show on map</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                ))}
+              </ScrollView>
+            )
+          ) : null}
+        </View>
+      )}
       <View style={styles.mapWrap}>
         <MapView
           ref={mapRef}
@@ -339,6 +417,14 @@ const OperationMapScreen = () => {
                 </Marker>
               ))}
             </>
+          )}
+          {foundPin && foundPin.latitude != null && foundPin.longitude != null && (
+            <Marker
+              coordinate={{ latitude: foundPin.latitude, longitude: foundPin.longitude }}
+              title={foundPin.name}
+              description={foundPin.minutes_ago != null ? timeAgo(foundPin.last_seen_at) : undefined}
+              pinColor="#2563EB"
+            />
           )}
           {data.incidents.map((i) => (
             <Marker
@@ -540,6 +626,16 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   choice: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, padding: 14, marginBottom: 10 },
   choiceText: { flex: 1, fontSize: 15, fontWeight: '700', color: theme.colors.text },
   filterRow: { paddingBottom: 8 },
+  findBox: { marginHorizontal: 16, marginBottom: 8, backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 12, paddingVertical: 4 },
+  findRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  findInput: { flex: 1, color: theme.colors.text, paddingVertical: 10, fontSize: 14 },
+  findGo: { color: theme.colors.primary, fontWeight: '800', fontSize: 14 },
+  findNote: { fontSize: 12, color: theme.colors.textSecondary, paddingVertical: 8 },
+  findResult: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.colors.border },
+  findName: { fontSize: 14, fontWeight: '700', color: theme.colors.text },
+  findMeta: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 1 },
+  findShow: { backgroundColor: theme.colors.primary, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7 },
+  findShowText: { color: theme.colors.white, fontSize: 11, fontWeight: '800' },
   chip: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 },
   chipText: { fontSize: 12, fontWeight: '700', color: theme.colors.text },
   mapWrap: { height: 340, marginHorizontal: 16, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: theme.colors.border },

@@ -694,6 +694,23 @@ export interface ApiNearestResponders {
   no_recent_position: number;
 }
 
+// One match of the "Where is...?" search (same fields as the phone).
+export interface ApiFoundPerson {
+  user_id: number;
+  name: string;
+  role: string;
+  operation_id: number;
+  operation_name: string;
+  has_position: boolean;
+  latitude: number | null;
+  longitude: number | null;
+  address: string;
+  last_seen_at: string | null;
+  minutes_ago: number | null;
+  stale: boolean;
+  online: boolean;
+}
+
 export interface ApiOperationTrail {
   user_id: number;
   name: string;
@@ -2926,6 +2943,10 @@ class ApiClient {
       return this.request(`/operation-map/incident/${incidentId}/nearest`);
   }
 
+  async findPerson(query: string): Promise<{ success: boolean; data: ApiFoundPerson[]; message?: string }> {
+      return this.request('/operation-map/find?q=' + encodeURIComponent(query));
+  }
+
   async getOperationTrail(operationId: number, userId: number, minutes: number): Promise<{ success: boolean; data: ApiOperationTrail; message?: string }> {
       return this.request(`/operation-map/${operationId}/trail/${userId}${minutes > 0 ? `?minutes=${minutes}` : ''}`);
   }
@@ -3388,6 +3409,7 @@ export const operationMapApi = {
     get: (operationId: number) => apiClient.getOperationMap(operationId),
     nearest: (incidentId: number) => apiClient.getNearestResponders(incidentId),
     trail: (operationId: number, userId: number, minutes: number) => apiClient.getOperationTrail(operationId, userId, minutes),
+    find: (query: string) => apiClient.findPerson(query),
 };
 
 export const routineCheckApi = {

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Layers, Loader2, MapPin, RefreshCw, X } from 'lucide-react';
-import { attendanceApi, operationMapApi, operationsApi, ApiOperationMap, ApiOperationMapPerson, ApiNearestResponders, ApiOperationTrail } from '../../services/api';
+import { Layers, Loader2, MapPin, RefreshCw, Search, X } from 'lucide-react';
+import { attendanceApi, operationMapApi, operationsApi, ApiOperationMap, ApiOperationMapPerson, ApiNearestResponders, ApiOperationTrail, ApiFoundPerson } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { formatDistance } from '../../utils/distance';
 import { groupNearby } from '../../utils/mapGroups';
@@ -160,6 +160,46 @@ const OperationMapPage: React.FC = () => {
     return () => { cancelled = true; window.clearInterval(t); };
   }, [trailFor?.user_id, trailMinutes, opId]);
 
+  // "Where is...?": type a name, get the last known position. The server limits the
+  // answer to the people this person may see (and refuses everyone else).
+  const [findText, setFindText] = useState('');
+  const [found, setFound] = useState<ApiFoundPerson[] | null>(null);
+  const [findLoading, setFindLoading] = useState(false);
+  const [findError, setFindError] = useState<string | null>(null);
+  const [foundPin, setFoundPin] = useState<ApiFoundPerson | null>(null);
+  const runFind = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = findText.trim();
+    if (q.length < 2) return;
+    setFindLoading(true);
+    setFindError(null);
+    try {
+      const res = await operationMapApi.find(q);
+      setFound(res.success ? res.data || [] : []);
+    } catch (err) {
+      setFound(null);
+      setFindError(err instanceof Error ? err.message : 'Could not search. Please try again.');
+    } finally {
+      setFindLoading(false);
+    }
+  };
+  const showFoundOnMap = (f: ApiFoundPerson) => {
+    if (f.latitude == null || f.longitude == null) return;
+    setFoundPin(f);
+    if (mapObj.current) {
+      mapObj.current.panTo({ lat: f.latitude, lng: f.longitude });
+      mapObj.current.setZoom(17);
+    }
+  };
+  const foundAge = (f: ApiFoundPerson) => {
+    const m = f.minutes_ago;
+    if (m == null) return 'no position yet';
+    if (m < 1) return 'just now';
+    if (m < 60) return m + ' min ago';
+    const h = Math.floor(m / 60);
+    return h < 24 ? h + ' h ago' : Math.floor(h / 24) + ' d ago';
+  };
+
   const people = data?.people ?? [];
   const myEntry = people.find((p) => String(p.user_id) === String(user?.id));
   const canSeeTrails = seesAll || Boolean(myEntry && (myEntry.is_lead || myEntry.role === 'gideon'));
@@ -255,6 +295,14 @@ const OperationMapPage: React.FC = () => {
       m.addListener('click', () => setSelected(p));
       overlays.current.push(m);
     });
+    if (foundPin && foundPin.latitude != null && foundPin.longitude != null) {
+      overlays.current.push(new g.Marker({
+        map: mapObj.current,
+        position: { lat: foundPin.latitude, lng: foundPin.longitude },
+        title: foundPin.name + ' - ' + foundAge(foundPin),
+        icon: { path: g.SymbolPath.CIRCLE, scale: 9, fillColor: '#2563EB', fillOpacity: 1, strokeColor: '#FFFFFF', strokeWeight: 3 },
+      }));
+    }
     data.incidents.forEach((i) => {
       const m = new g.Marker({ map: mapObj.current, position: { lat: i.latitude, lng: i.longitude }, title: `${i.type} - ${i.severity}`, label: '!' });
       m.addListener('click', () => { setSelectedIncident(i); setSelected(null); });
@@ -291,7 +339,8 @@ const OperationMapPage: React.FC = () => {
       lastFit.current = fitKey;
       mapObj.current.fitBounds(bounds, 60);
     }
-  }, [mapsReady, data, filter, trail, trailFor, zoomLevel]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapsReady, data, filter, trail, trailFor, zoomLevel, foundPin]);
 
   if (loading) return <div className="flex justify-center p-16"><Loader2 className="w-7 h-7 animate-spin text-indigo-600" /></div>;
 
@@ -325,6 +374,54 @@ const OperationMapPage: React.FC = () => {
         <div className="flex justify-center p-16"><Loader2 className="w-7 h-7 animate-spin text-indigo-600" /></div>
       ) : (
         <>
+          {canSeeTrails && (
+            <div className="bg-white rounded-xl border border-gray-200 p-3 space-y-2">
+              <form onSubmit={runFind} className="flex items-center gap-2">
+                <Search className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                <input
+                  value={findText}
+                  onChange={(e) => { setFindText(e.target.value); if (!e.target.value.trim()) { setFound(null); setFoundPin(null); setFindError(null); } }}
+                  placeholder="Where is...? Type a name"
+                  aria-label="Search for a person by name"
+                  className="flex-1 text-sm focus:outline-none"
+                />
+                <button type="submit" disabled={findText.trim().length < 2 || findLoading} className="text-sm font-extrabold text-indigo-600 disabled:opacity-40">Find</button>
+              </form>
+              {findLoading && <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />}
+              {findError && <p className="text-xs text-gray-600">{findError}</p>}
+              {found && !findLoading && found.length === 0 && (
+                <p className="text-xs text-gray-600">Nobody found with that name among the people you can see.</p>
+              )}
+              {found && found.length > 0 && (
+                <div className="max-h-56 overflow-y-auto divide-y divide-gray-100">
+                  {found.map((f) => (
+                    <div key={f.user_id} className="py-2 flex items-center gap-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-bold text-gray-900">
+                          {f.name} <span className={f.online ? 'text-emerald-600 font-semibold' : 'text-gray-400 font-semibold'}>{f.online ? '● online' : '○ offline'}</span>
+                        </div>
+                        <div className="text-xs text-gray-500">{f.role ? roleLabel(f.role) : 'Not on a running operation'}{f.operation_name ? ' · ' + f.operation_name : ''}</div>
+                        {f.has_position ? (
+                          <div className={`text-xs ${f.stale ? 'text-amber-600 font-bold' : 'text-gray-500'}`}>
+                            {f.address || 'Address not known'} · {foundAge(f)}{f.stale ? ' (old position)' : ''}
+                          </div>
+                        ) : (
+                          <div className="text-xs text-gray-500">No position known yet.</div>
+                        )}
+                      </div>
+                      {f.has_position && (
+                        apiKey ? (
+                          <button onClick={() => showFoundOnMap(f)} className="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-extrabold">Show on map</button>
+                        ) : (
+                          <a href={'https://www.google.com/maps?q=' + f.latitude + ',' + f.longitude} target="_blank" rel="noreferrer" className="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-extrabold">Open in Google Maps</a>
+                        )
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             {[{ id: 'all', label: `Everyone · ${people.length}` }, { id: 'online', label: `Online · ${people.filter((p) => p.online).length}` }, ...roles.map((r) => ({ id: r, label: roleLabel(r) }))].map((f) => (
               <button key={f.id} onClick={() => setFilter(f.id)}

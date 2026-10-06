@@ -1601,6 +1601,24 @@ export interface NearestResponders {
   no_recent_position: number;
 }
 
+// One match of the "Where is...?" search: last known position of a person the
+// asker may see (Admin, M&E, the operation's Gideon, a team lead for their team).
+export interface FoundPerson {
+  user_id: number;
+  name: string;
+  role: string;
+  operation_id: number;
+  operation_name: string;
+  has_position: boolean;
+  latitude: number | null;
+  longitude: number | null;
+  address: string;
+  last_seen_at: string | null;
+  minutes_ago: number | null;
+  stale: boolean;
+  online: boolean;
+}
+
 export interface OperationTrailPoint {
   latitude: number;
   longitude: number;

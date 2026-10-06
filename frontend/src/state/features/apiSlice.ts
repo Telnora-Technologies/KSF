@@ -99,6 +99,7 @@ import {
   OperationMapData,
   NearestResponders,
   OperationTrail,
+  FoundPerson,
   RoutineCheck,
   CreateRoutineCheckPayload,
   RoutineCheckRequest,
@@ -2614,6 +2615,12 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: OperationTrail }) => response.data,
     }),
 
+    // "Where is...?": find a person by name, limited to who the asker may see.
+    findPerson: builder.query<FoundPerson[], string>({
+        query: (q) => 'operation-map/find?q=' + encodeURIComponent(q),
+        transformResponse: (response: { data: FoundPerson[] }) => response.data || [],
+    }),
+
     // Routine checks: a status (ok / issue) + notes sent any time. An issue
     // alerts the operation's Gideon (the answer says whether anyone was told).
     getRoutineChecks: builder.query<RoutineCheck[], { operationId?: number; day?: string; status?: string } | void>({
@@ -3636,6 +3643,7 @@ export const {
   useGetOperationMapQuery,
   useGetNearestRespondersQuery,
   useGetOperationTrailQuery,
+  useFindPersonQuery,
   useGetRoutineChecksQuery,
   useCreateRoutineCheckMutation,
   useGetRoutineCheckAskOptionsQuery,
