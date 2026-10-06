@@ -23,6 +23,7 @@ import {
   useGetTransportRoutesByProgramQuery,
   useGetPendingVehicleRequestsQuery,
   useGetTransportVehiclesQuery,
+  useGetVehicleAssignmentsByProgramQuery,
   useFulfillVehicleRequestMutation,
 } from '../../../state/features/apiSlice'
 import { RootState } from '../../../state/store'
@@ -234,7 +235,14 @@ const DispatcherDashboardScreen = () => {
     data: pendingVehicleRequests = [],
     refetch: refetchVehicleRequests,
   } = useGetPendingVehicleRequestsQuery()
-  const { data: activeVehicles = [] } = useGetTransportVehiclesQuery({ is_active: true })
+  // limit: the server's default page is 20 vehicles, which hid the rest of the fleet.
+  const { data: activeVehicles = [] } = useGetTransportVehiclesQuery({ is_active: true, limit: 500 })
+  // Vehicles already on a route (not finished) cannot be sent to another one.
+  const { data: programAssignments = [] } = useGetVehicleAssignmentsByProgramQuery(programId, { skip: !activeProgram })
+  const busyVehicleIds = useMemo(
+    () => new Set(programAssignments.filter((a) => a.status !== 'return_completed').map((a) => a.vehicle_id)),
+    [programAssignments],
+  )
   const [fulfillVehicleRequest, { isLoading: isFulfilling }] = useFulfillVehicleRequestMutation()
 
   // C18b: was user?.role, not selectedRole - same mistake as C18.
@@ -242,9 +250,9 @@ const DispatcherDashboardScreen = () => {
 
   const handleFulfillRequest = useCallback(
     async (requestId: number, requestedCount: number) => {
-      const vehicleIds = activeVehicles.slice(0, requestedCount).map((v) => v.id)
+      const vehicleIds = activeVehicles.filter((v) => !busyVehicleIds.has(v.id)).slice(0, requestedCount).map((v) => v.id)
       if (!vehicleIds.length) {
-        Alert.alert('No Vehicles Available', 'There are no active vehicles in the fleet to dispatch.')
+        Alert.alert('No Vehicles Available', 'Every active vehicle in the fleet is already on a route.')
         return
       }
       // G5: this used to silently send whatever vehicles happened to be
@@ -255,7 +263,7 @@ const DispatcherDashboardScreen = () => {
       if (vehicleIds.length < requestedCount) {
         Alert.alert(
           'Not Enough Vehicles',
-          `This request needs ${requestedCount} vehicles, but only ${vehicleIds.length} are currently active in the fleet.`
+          `This request needs ${requestedCount} vehicles, but only ${vehicleIds.length} are free right now (the rest are already on a route).`
         )
         return
       }
@@ -267,7 +275,7 @@ const DispatcherDashboardScreen = () => {
         Alert.alert('Error', error?.data?.message || 'Failed to fulfill this request. Please try again.')
       }
     },
-    [activeVehicles, fulfillVehicleRequest]
+    [activeVehicles, busyVehicleIds, fulfillVehicleRequest]
   )
 
   const onRefresh = useCallback(async () => {

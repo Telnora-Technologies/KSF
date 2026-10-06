@@ -51,7 +51,7 @@ const VehicleAssignmentScreen = () => {
     data: vehicles = [],
     isLoading: isLoadingVehicles,
     refetch: refetchVehicles,
-  } = useGetTransportVehiclesQuery({ is_active: true })
+  } = useGetTransportVehiclesQuery({ is_active: true, limit: 500 })
 
   const {
     data: assignments = [],

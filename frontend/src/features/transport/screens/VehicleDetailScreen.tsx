@@ -78,7 +78,22 @@ const VehicleDetailScreen = () => {
             const existingNotes = vehicle.notes || ''
             await updateVehicle({
               id: parsedVehicleId,
-              payload: { notes: existingNotes ? `${existingNotes}\n${flagNote}` : flagNote },
+              // The server rewrites the WHOLE vehicle record on an update, so every
+              // field is sent back as it is; sending only the notes used to blank the
+              // plate, capacity, driver and the rest.
+              payload: {
+                plate_number: vehicle.plate_number,
+                vehicle_type: vehicle.vehicle_type,
+                make: vehicle.make,
+                model: vehicle.model,
+                year: vehicle.year,
+                color: vehicle.color,
+                capacity: vehicle.capacity,
+                driver_id: vehicle.driver_id,
+                driver_name: vehicle.driver_name,
+                driver_phone: vehicle.driver_phone,
+                notes: existingNotes ? `${existingNotes}\n${flagNote}` : flagNote,
+              },
             }).unwrap()
             Alert.alert('Flagged', 'This vehicle has been flagged for review.')
           } catch {

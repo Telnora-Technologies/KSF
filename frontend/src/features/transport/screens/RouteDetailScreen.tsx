@@ -756,19 +756,24 @@ const RouteDetailScreen = () => {
         <View style={styles.sectionBlock}>
           <Text style={styles.blockTitle}>Route Actions</Text>
 
-          <TouchableOpacity
-            style={styles.proceedRow}
-            onPress={handleProceedAsPlanned}
-            disabled={isConfirmingPlan}
-            accessibilityLabel="Proceed as planned"
-            accessibilityRole="button"
-          >
-            <View style={styles.sectionHeaderLeft}>
-              <Ionicons name="checkmark-circle" size={16} color={theme.colors.success} />
-              <Text style={styles.proceedText}>{isConfirmingPlan ? 'Confirming...' : 'Proceed as Planned'}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={theme.colors.success} />
-          </TouchableOpacity>
+          {/* Only for a route that is still planned, and only for the roles the server
+              lets change a route's status (Lead, Dispatcher): it used to show on every
+              route to everyone and could move a paused or finished route back to active. */}
+          {route?.status === 'planned' && canPerformTransportAction(selectedRole || null, 'canAssignVehicles') && (
+            <TouchableOpacity
+              style={styles.proceedRow}
+              onPress={handleProceedAsPlanned}
+              disabled={isConfirmingPlan}
+              accessibilityLabel="Proceed as planned"
+              accessibilityRole="button"
+            >
+              <View style={styles.sectionHeaderLeft}>
+                <Ionicons name="checkmark-circle" size={16} color={theme.colors.success} />
+                <Text style={styles.proceedText}>{isConfirmingPlan ? 'Confirming...' : 'Proceed as Planned'}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.colors.success} />
+            </TouchableOpacity>
+          )}
 
           <View style={styles.actionTiles}>
             <TouchableOpacity

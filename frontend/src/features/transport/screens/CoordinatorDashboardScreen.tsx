@@ -76,9 +76,13 @@ const CoordinatorDashboardScreen = () => {
   const criticalAlerts = alerts.filter(a => a.severity === 'critical' || a.severity === 'high')
 
   const totalPassengers = routeDetail?.latest_confirmed_count || assignedRoute?.last_submitted_count || 0
-  const totalCapacity = routeDetail?.vehicles?.reduce((sum: number, va: VehicleAssignment) => 
-    sum + (va.vehicle?.capacity || 0), 0) || 0
-  const assignedVehicle = routeDetail?.vehicles?.[0]?.vehicle
+  // The server sends each assigned vehicle as a flat row (capacity, plate_number,
+  // vehicle_type, vehicle_image_url), not a nested `vehicle` object - reading the
+  // nested one made total capacity always 0 and every route look over capacity.
+  const totalCapacity = routeDetail?.vehicles?.reduce((sum: number, va: any) =>
+    sum + (va.capacity || va.vehicle?.capacity || 0), 0) || 0
+  const firstAssigned: any = routeDetail?.vehicles?.[0]
+  const assignedVehicle: any = firstAssigned?.vehicle ?? firstAssigned
 
   // Memoized ETA calculation
   const estimatedArrivalTime = useMemo(() => {
@@ -187,7 +191,7 @@ const CoordinatorDashboardScreen = () => {
                 </View>
                 <View style={styles.driverInfo}>
                     <Text style={styles.driverName}>{latestCoordinatorName}</Text>
-                    <Text style={styles.vehicleDetails}>{assignedVehicle?.make} {assignedVehicle?.model} | {totalPassengers} passengers</Text>
+                    <Text style={styles.vehicleDetails}>{assignedVehicle?.make ? `${assignedVehicle.make} ${assignedVehicle.model}` : (assignedVehicle?.vehicle_type || assignedVehicle?.plate_number || 'Vehicle')} |{totalPassengers} passengers</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
                 {vehicleImageUrl ? (
