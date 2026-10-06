@@ -76,7 +76,7 @@ const OperationsLog: React.FC<OperationsLogProps> = ({
   }, [activeTab, logs, searchQuery]);
 
   const handleMessageDispatcher = async () => {
-    const dispatcherId = getDispatcherId(team, activeProgram?.operation_id);
+    const dispatcherId = getDispatcherId(team, activeProgram);
     if (!dispatcherId) {
       navigate(chatPath);
       return;

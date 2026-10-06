@@ -153,6 +153,10 @@ export interface VehicleRequest {
 }
 
 export interface TransportTeamGroup {
+  // One group per transport program (program_id > 0), plus older
+  // operation-only groups from the roster (program_id 0).
+  program_id: number;
+  program_name: string;
   operation_id: number;
   operation_name: string;
   dispatchers: TransportStaffMember[];

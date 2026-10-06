@@ -109,14 +109,13 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
         const progRes = await transportApi.getTransportProgramById(routeRes.data.route.program_id);
         if (progRes.success && progRes.data) {
           setProgram(progRes.data);
-          if (progRes.data.operation_id) {
-            const [coordsRes, conductsRes] = await Promise.all([
-              transportApi.getEligibleCoordinators(progRes.data.operation_id),
-              transportApi.getEligibleConductors(progRes.data.operation_id),
-            ]);
-            if (coordsRes.success) setEligibleCoordinators(coordsRes.data || []);
-            if (conductsRes.success) setEligibleConductors(conductsRes.data || []);
-          }
+          // The route pickers list the people on this program's staff list.
+          const [coordsRes, conductsRes] = await Promise.all([
+            transportApi.getEligibleCoordinators(progRes.data.id),
+            transportApi.getEligibleConductors(progRes.data.id),
+          ]);
+          if (coordsRes.success) setEligibleCoordinators(coordsRes.data || []);
+          if (conductsRes.success) setEligibleConductors(conductsRes.data || []);
         }
 
         // Unresolved alerts for this route's program, narrowed to this route.

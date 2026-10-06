@@ -60,11 +60,6 @@ const ProgramsManagement: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!editingProgram && !selectedOperationId) {
-      alert('Please select an operation.');
-      return;
-    }
-
     if (!formData.name.trim() || !formData.venue_name.trim() || !formData.venue_address.trim() || !formData.pickup_window.trim() || !formData.return_window.trim() || !formData.program_date.trim()) {
       alert('Please fill in all required fields.');
       return;
@@ -91,7 +86,7 @@ const ProgramsManagement: React.FC = () => {
       if (editingProgram) {
         await transportApi.updateTransportProgram(editingProgram.id, { ...payload, program_date: formData.program_date });
       } else {
-        await transportApi.createTransportProgram({ ...payload, operation_id: parseInt(selectedOperationId, 10) });
+        await transportApi.createTransportProgram({ ...payload, operation_id: selectedOperationId ? parseInt(selectedOperationId, 10) : undefined });
       }
       alert(editingProgram ? 'Transport program updated successfully.' : 'Transport program created successfully.');
       fetchPrograms();
@@ -299,14 +294,14 @@ const ProgramsManagement: React.FC = () => {
               <h3 className="text-base font-bold text-gray-800">Program Details</h3>
               {!editingProgram && (
                 <div>
-                  <label className="block text-sm font-semibold text-gray-800 mb-2">Operation *</label>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">Operation (optional)</label>
                   {loadingOperations ? (
                     <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-500"></div>
                   ) : creatableOperations.length === 0 ? (
-                    <p className="text-sm text-gray-500">You are not the transport lead of any operation yet, so you cannot create a program.</p>
+                    <p className="text-sm text-gray-500">No operation to link. This program will be its own event - you add its team after creating it.</p>
                   ) : (
                     <select value={selectedOperationId} onChange={(e) => setSelectedOperationId(e.target.value)} className="w-full px-3 py-3 border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-500">
-                      <option value="">-- Choose Operation --</option>
+                      <option value="">-- No operation (stand-alone event) --</option>
                       {creatableOperations.map((op) => (
                         <option key={op.id} value={String(op.id)}>{op.title || op.name}</option>
                       ))}
@@ -344,7 +339,7 @@ const ProgramsManagement: React.FC = () => {
               </div>
               <div className="flex gap-3 pt-2">
                 <button type="button" disabled={saving} onClick={() => setShowModal(false)} className="flex-1 py-3 border border-gray-200 bg-white text-gray-800 font-semibold rounded-lg hover:bg-gray-50">Cancel</button>
-                <button type="submit" disabled={saving || (!editingProgram && creatableOperations.length === 0)} className="flex-1 py-3 bg-primary-500 text-white font-bold rounded-lg hover:bg-primary-600 disabled:opacity-70">{saving ? 'Saving...' : editingProgram ? 'Update Program' : 'Create Program'}</button>
+                <button type="submit" disabled={saving} className="flex-1 py-3 bg-primary-500 text-white font-bold rounded-lg hover:bg-primary-600 disabled:opacity-70">{saving ? 'Saving...' : editingProgram ? 'Update Program' : 'Create Program'}</button>
               </div>
             </form>
           </div>

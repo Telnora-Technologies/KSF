@@ -246,7 +246,7 @@ const TransportDashboard: React.FC = () => {
   // conversation on load. Falls back to the bare chat list if there's no
   // dispatcher on record for this operation.
   const handleMessageDispatcher = async () => {
-    const dispatcherId = getDispatcherId(team, activeProgram?.operation_id);
+    const dispatcherId = getDispatcherId(team, activeProgram);
     if (!dispatcherId) {
       navigate('/transport?page=chat');
       return;

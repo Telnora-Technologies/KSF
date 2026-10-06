@@ -54,7 +54,7 @@ const RoutesManagement: React.FC = () => {
       programs[0],
     [programs, programId]
   );
-  const dispatcherId = getDispatcherId(team, activeProgram?.operation_id);
+  const dispatcherId = getDispatcherId(team, activeProgram);
 
   useEffect(() => {
     const init = async () => {

@@ -136,7 +136,7 @@ const VehicleDetail: React.FC<VehicleDetailProps> = ({ vehicleId, onBack }) => {
   };
 
   const handleMessageDispatcher = async () => {
-    const dispatcherId = getDispatcherId(team, activeProgram?.operation_id);
+    const dispatcherId = getDispatcherId(team, activeProgram);
     if (!dispatcherId) {
       navigate('/transport?page=chat');
       return;

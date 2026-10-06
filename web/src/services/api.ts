@@ -3775,11 +3775,27 @@ export const transportApi = {
     }),
 
   // Coordinator / conductor roster for a route
-  getEligibleCoordinators: (operationId: number) =>
-    apiClient.request<{ success: boolean; data: TransportStaffMember[] }>(`/transport/operations/${operationId}/eligible-coordinators`),
+  // Coordinators / conductors on one PROGRAM's staff list.
+  getEligibleCoordinators: (programId: number) =>
+    apiClient.request<{ success: boolean; data: TransportStaffMember[] }>(`/transport/programs/${programId}/eligible-coordinators`),
 
-  getEligibleConductors: (operationId: number) =>
-    apiClient.request<{ success: boolean; data: TransportStaffMember[] }>(`/transport/operations/${operationId}/eligible-conductors`),
+  getEligibleConductors: (programId: number) =>
+    apiClient.request<{ success: boolean; data: TransportStaffMember[] }>(`/transport/programs/${programId}/eligible-conductors`),
+
+  // Program staff list management (Lead / Admin).
+  getTransportStaffPool: (role: string) =>
+    apiClient.request<{ success: boolean; data: Array<{ id: number; firstname: string; lastname: string; user_name?: string }> }>(`/transport/staff-pool?role=${role}`),
+
+  addProgramStaff: (programId: number, userId: number, role: string) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/programs/${programId}/staff`, {
+      method: 'POST',
+      body: JSON.stringify({ user_id: userId, role }),
+    }),
+
+  removeProgramStaff: (programId: number, userId: number, role: string) =>
+    apiClient.request<{ success: boolean; message: string }>(`/transport/programs/${programId}/staff/${userId}?role=${role}`, {
+      method: 'DELETE',
+    }),
 
   assignCoordinator: (routeId: number, coordinatorId: number) =>
     apiClient.request<{ success: boolean; message: string }>(`/transport/routes/${routeId}/coordinators`, {

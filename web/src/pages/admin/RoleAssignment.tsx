@@ -21,7 +21,8 @@ const RoleAssignment: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const assignableRoles = roles.filter(r => r.name === 'admin' || r.name === 'monitoring_evaluation');
+  // Admin, M&E and the four Transport roles are permanent account roles.
+  const assignableRoles = roles.filter(r => ['admin', 'monitoring_evaluation', 'transport_lead', 'transport_dispatcher', 'transport_coordinator', 'transport_conductor'].includes(r.name));
 
   const [selectedUser, setSelectedUser] = useState<ApiUser | null>(null);
   const [userRoleIds, setUserRoleIds] = useState<number[]>([]);
@@ -129,8 +130,8 @@ const RoleAssignment: React.FC = () => {
               <button onClick={closeModal}><X className="w-5 h-5 text-gray-500" /></button>
             </div>
             <p className="text-xs text-gray-500 mb-4">
-              Only Admin and Monitoring/M&amp;E are granted here — every other role comes from an
-              operation&apos;s roster instead.
+              Admin, Monitoring/M&amp;E and the four Transport roles are granted here — every other
+              role comes from an operation&apos;s roster instead.
             </p>
             <div className="space-y-2 mb-6">
               {assignableRoles.length > 0 ? assignableRoles.map(role => (

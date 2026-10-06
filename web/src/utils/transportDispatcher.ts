@@ -1,10 +1,17 @@
 import { TransportTeamGroup } from '../types';
 
-// Mirrors frontend/src/utils/transportDispatcher.ts - "Message Dispatcher"
-// buttons on the Transport Lead dashboard all want the same thing: the id
-// of the operation's actual dispatcher, to deep-link into a chat with them.
-export const getDispatcherId = (team: TransportTeamGroup[], operationId?: number): number | undefined => {
-  if (!operationId) return undefined;
-  const group = team.find((g) => g.operation_id === operationId);
+// "Message Dispatcher" buttons across Transport screens all want the same
+// thing: the id of the program's actual dispatcher, to deep-link straight
+// into a chat with them. The team is grouped per transport program (with
+// older operation-only groups for roster-only teams), so look the program up
+// first and fall back to its linked operation.
+export const getDispatcherId = (
+  team: TransportTeamGroup[],
+  program?: { id?: number; operation_id?: number | null },
+): number | undefined => {
+  if (!program) return undefined;
+  const group =
+    team.find((g) => g.program_id && g.program_id === program.id) ||
+    (program.operation_id ? team.find((g) => !g.program_id && g.operation_id === program.operation_id) : undefined);
   return group?.dispatchers[0]?.id;
 };

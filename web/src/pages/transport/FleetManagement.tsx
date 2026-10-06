@@ -234,7 +234,7 @@ const FleetManagement: React.FC = () => {
   // Opens (creating if needed) the direct chat with this program's dispatcher,
   // then Team Chat - same as the Transport dashboard's button.
   const handleMessageDispatcher = async () => {
-    const dispatcherId = getDispatcherId(team, activeProgram?.operation_id);
+    const dispatcherId = getDispatcherId(team, activeProgram);
     if (dispatcherId) {
       try {
         await chatApi.createDirectChat(dispatcherId);
