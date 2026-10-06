@@ -803,7 +803,14 @@ func LogOperation(log *model.TransportOperationsLog) error {
 }
 
 // GetOperationsLogs retrieves operation logs with filters
-func GetOperationsLogs(entityType string, entityID uint, page, limit int) ([]model.TransportOperationsLog, int64, error) {
+// OperationsLogScope limits the log to what one person may see: their own
+// entries, fleet entries, and entries about the programs listed.
+type OperationsLogScope struct {
+	UserID     uint
+	ProgramIDs []uint
+}
+
+func GetOperationsLogs(entityType string, entityID uint, page, limit int, scope *OperationsLogScope) ([]model.TransportOperationsLog, int64, error) {
 	db := database.GetDB()
 	var logs []model.TransportOperationsLog
 	var total int64
@@ -814,6 +821,33 @@ func GetOperationsLogs(entityType string, entityID uint, page, limit int) ([]mod
 	}
 	if entityID > 0 {
 		query = query.Where("entity_id = ?", entityID)
+	}
+	if scope != nil {
+		pids := scope.ProgramIDs
+		if len(pids) == 0 {
+			pids = []uint{0}
+		}
+		routeIDs := "SELECT id FROM transport_routes WHERE program_id IN ?"
+		query = query.Where(
+			"user_id = ? OR entity_type = ? "+
+				"OR (entity_type = ? AND entity_id IN ?) "+
+				"OR (entity_type = ? AND entity_id IN ("+routeIDs+")) "+
+				"OR (entity_type = ? AND entity_id IN (SELECT id FROM transport_alerts WHERE program_id IN ?)) "+
+				"OR (entity_type = ? AND entity_id IN (SELECT id FROM vehicle_assignments WHERE route_id IN ("+routeIDs+"))) "+
+				"OR (entity_type = ? AND entity_id IN (SELECT id FROM vehicle_requests WHERE route_id IN ("+routeIDs+"))) "+
+				"OR (entity_type = ? AND entity_id IN (SELECT id FROM route_data_logs WHERE route_id IN ("+routeIDs+"))) "+
+				"OR (entity_type = ? AND entity_id IN (SELECT id FROM return_transports WHERE program_id IN ?)) "+
+				"OR (entity_type = ? AND entity_id IN (SELECT id FROM return_vehicle_assignments WHERE return_transport_id IN (SELECT id FROM return_transports WHERE program_id IN ?)))",
+			scope.UserID, "vehicle",
+			"program", pids,
+			"route", pids,
+			"alert", pids,
+			"vehicle_assignment", pids,
+			"vehicle_request", pids,
+			"route_data_log", pids,
+			"return_transport", pids,
+			"return_vehicle_assignment", pids,
+		)
 	}
 
 	if err := query.Count(&total).Error; err != nil {

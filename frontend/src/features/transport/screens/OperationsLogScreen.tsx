@@ -25,7 +25,28 @@ import { AppHeader } from '../../shared/components/AppHeader'
 import { StatusBadge } from '../../shared/components/StatusBadge'
 import { getDispatcherId } from '../../../utils/transportDispatcher'
 
-type LogTab = 'all' | 'route' | 'vehicle' | 'program' | 'alert' | 'shift_handover'
+type LogTab = 'all' | 'program' | 'route' | 'vehicle' | 'alert' | 'return'
+
+// What each tab shows. The log records: program, route, route_data_log, vehicle,
+// vehicle_assignment, vehicle_request, alert, return_transport and
+// return_vehicle_assignment, so those are grouped into a few plain tabs.
+const TAB_TYPES: Record<Exclude<LogTab, 'all'>, string[]> = {
+  program: ['program'],
+  route: ['route', 'route_data_log'],
+  vehicle: ['vehicle', 'vehicle_assignment', 'vehicle_request'],
+  alert: ['alert'],
+  return: ['return_transport', 'return_vehicle_assignment'],
+}
+const TAB_LABELS: Record<LogTab, string> = {
+  all: 'ALL',
+  program: 'PROGRAMS',
+  route: 'ROUTES',
+  vehicle: 'VEHICLES',
+  alert: 'ALERTS',
+  return: 'RETURNS',
+}
+const LOG_TABS: LogTab[] = ['all', 'program', 'route', 'vehicle', 'alert', 'return']
+const matchesTab = (tab: LogTab, entityType: string) => tab === 'all' || TAB_TYPES[tab].includes(entityType)
 
 const formatTimeAgo = (iso?: string) => {
   if (!iso) return 'Now'
@@ -55,7 +76,7 @@ const OperationsLogScreen = () => {
     data: logs = [],
     isLoading,
     refetch,
-  } = useGetTransportOperationsLogQuery({})
+  } = useGetTransportOperationsLogQuery({ limit: 200 })
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
@@ -66,13 +87,13 @@ const OperationsLogScreen = () => {
   const visibleLogs = useMemo(
     () =>
       logs
-        .filter((log) => activeTab === 'all' || log.entity_type === activeTab)
+        .filter((log) => matchesTab(activeTab, log.entity_type))
         .filter((log) => {
           const query = searchQuery.trim().toLowerCase()
           if (!query) return true
           return `${log.action} ${log.details || ''}`.toLowerCase().includes(query)
         })
-        .slice(0, 20),
+        .slice(0, 100),
     [activeTab, logs, searchQuery]
   )
 
@@ -91,15 +112,15 @@ const OperationsLogScreen = () => {
         keyboardShouldPersistTaps="handled"
       >
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow} keyboardShouldPersistTaps="handled">
-        {(['all', 'route', 'vehicle', 'program', 'alert', 'shift_handover'] as LogTab[]).map((tab) => (
+        {LOG_TABS.map((tab) => (
           <TouchableOpacity
             key={tab}
             style={[styles.tabButton, activeTab === tab && styles.tabButtonActive]}
             onPress={() => setActiveTab(tab)}
-            accessibilityLabel={`${tab.replace('_', ' ')} tab`}
+            accessibilityLabel={`${TAB_LABELS[tab].toLowerCase()} tab`}
             accessibilityRole="button"
           >
-            <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{tab.toUpperCase()}</Text>
+            <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{TAB_LABELS[tab]}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>

@@ -1321,8 +1321,19 @@ func LogOperation(userID uint, action, entityType string, entityID uint, entityN
 }
 
 // GetOperationsLogs retrieves operation logs
-func GetOperationsLogs(entityType string, entityID uint, page, limit int) ([]model.TransportOperationsLog, int64, error) {
-	return repository.GetOperationsLogs(entityType, entityID, page, limit)
+// GetOperationsLogs lists the log for actor: Admin and M&E see everything,
+// everyone else only entries about programs they are on (plus their own
+// entries and fleet entries).
+func GetOperationsLogs(entityType string, entityID uint, page, limit int, actor userModel.Users) ([]model.TransportOperationsLog, int64, error) {
+	ids, all, err := visibleProgramIDs(actor)
+	if err != nil {
+		return nil, 0, err
+	}
+	var scope *repository.OperationsLogScope
+	if !all {
+		scope = &repository.OperationsLogScope{UserID: actor.ID, ProgramIDs: ids}
+	}
+	return repository.GetOperationsLogs(entityType, entityID, page, limit, scope)
 }
 
 // ==================== RETURN TRANSPORT USE CASES ====================

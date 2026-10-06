@@ -1064,7 +1064,7 @@ func GetOperationsLogsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	logs, total, err := usecase.GetOperationsLogs(entityType, entityID, page, limit)
+	logs, total, err := usecase.GetOperationsLogs(entityType, entityID, page, limit, req.GetLoggedInUser(r))
 	if err != nil {
 		// G7f: was returning the raw internal error text straight to the
 		// caller - logged server-side now, caller gets a safe, generic

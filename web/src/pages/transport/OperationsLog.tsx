@@ -6,11 +6,28 @@ import { TransportOperationsLog, TransportTeamGroup, TransportProgram } from '..
 import { getDispatcherId } from '../../utils/transportDispatcher';
 import BroadcastModal from '../../components/modals/BroadcastModal';
 
-type LogTab = 'all' | 'route' | 'vehicle' | 'program' | 'alert' | 'shift_handover' | 'assignment' | 'shift';
+type LogTab = 'all' | 'program' | 'route' | 'vehicle' | 'alert' | 'return';
 
-// Phone tabs first (same order), then the web-only extra filters.
-const TABS: LogTab[] = ['all', 'route', 'vehicle', 'program', 'alert', 'shift_handover', 'assignment', 'shift'];
-
+// What each tab shows. The log records: program, route, route_data_log, vehicle,
+// vehicle_assignment, vehicle_request, alert, return_transport and
+// return_vehicle_assignment, so those are grouped into a few plain tabs.
+const TAB_TYPES: Record<Exclude<LogTab, 'all'>, string[]> = {
+  program: ['program'],
+  route: ['route', 'route_data_log'],
+  vehicle: ['vehicle', 'vehicle_assignment', 'vehicle_request'],
+  alert: ['alert'],
+  return: ['return_transport', 'return_vehicle_assignment'],
+};
+const TAB_LABELS: Record<LogTab, string> = {
+  all: 'ALL',
+  program: 'PROGRAMS',
+  route: 'ROUTES',
+  vehicle: 'VEHICLES',
+  alert: 'ALERTS',
+  return: 'RETURNS',
+};
+const TABS: LogTab[] = ['all', 'program', 'route', 'vehicle', 'alert', 'return'];
+const matchesTab = (tab: LogTab, entityType: string) => tab === 'all' || TAB_TYPES[tab].includes(entityType);
 const formatTimeAgo = (iso?: string) => {
   if (!iso) return 'Now';
   const diff = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -52,7 +69,7 @@ const OperationsLog: React.FC<OperationsLogProps> = ({
         ]);
         if (logRes.success) setLogs(logRes.data || []);
         if (programsRes?.success) {
-          setActiveProgram((programsRes.data || []).find((p) => p.status === 'pickup_active'));
+          setActiveProgram((programsRes.data || []).find((p) => p.status === 'pickup_active' || p.status === 'return_active'));
         }
         if (teamRes?.success) setTeam(teamRes.data || []);
       } catch (error) {
@@ -67,12 +84,12 @@ const OperationsLog: React.FC<OperationsLogProps> = ({
   const visibleLogs = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return logs
-      .filter((log) => activeTab === 'all' || log.entity_type === activeTab)
+      .filter((log) => matchesTab(activeTab, log.entity_type))
       .filter((log) => {
         if (!query) return true;
         return `${log.action} ${log.details || ''}`.toLowerCase().includes(query);
       })
-      .slice(0, 20);
+      .slice(0, 100);
   }, [activeTab, logs, searchQuery]);
 
   const handleMessageDispatcher = async () => {
@@ -112,14 +129,14 @@ const OperationsLog: React.FC<OperationsLogProps> = ({
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            aria-label={`${tab.replace('_', ' ')} tab`}
+            aria-label={`${TAB_LABELS[tab].toLowerCase()} tab`}
             className={`px-3.5 py-2 rounded-lg border text-xs font-bold whitespace-nowrap ${
               activeTab === tab
                 ? 'bg-primary-500 border-primary-500 text-white'
                 : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
             }`}
           >
-            {tab.toUpperCase()}
+            {TAB_LABELS[tab]}
           </button>
         ))}
       </div>

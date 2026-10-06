@@ -3970,7 +3970,7 @@ export const transportApi = {
   getTransportOperationsLog: () =>
     // Backend registers this as /transport/operations-log (the old
     // /transport/operations/log path 404'd, so the page was always empty).
-    apiClient.request<{ success: boolean; data: TransportOperationsLog[] }>('/transport/operations-log'),
+    apiClient.request<{ success: boolean; data: TransportOperationsLog[] }>('/transport/operations-log?limit=200'),
 
   // Vehicle assignments across a whole program (phone: getVehicleAssignmentsByProgram)
   getVehicleAssignmentsByProgram: (programId: number) =>
