@@ -12,6 +12,21 @@ export const getUserPin = (userId: string) => SecureStore.getItemAsync(pinKey(us
 export const setUserPin = (userId: string, pin: string) => SecureStore.setItemAsync(pinKey(userId), pin);
 export const deleteUserPin = (userId: string) => SecureStore.deleteItemAsync(pinKey(userId));
 
+// Wrong-PIN count, kept on the phone so killing the app does not hand out a fresh set of
+// guesses each time.
+const pinAttemptsKey = (userId: string) => `pin_attempts_${userId}`;
+export const getFailedPinAttempts = async (userId: string): Promise<number> => {
+  try {
+    const raw = await SecureStore.getItemAsync(pinAttemptsKey(userId));
+    const n = raw ? parseInt(raw, 10) : 0;
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+};
+export const setFailedPinAttempts = (userId: string, count: number) =>
+  count > 0 ? SecureStore.setItemAsync(pinAttemptsKey(userId), String(count)) : SecureStore.deleteItemAsync(pinAttemptsKey(userId));
+
 export const isPinEnabled = (userId: string) => SecureStore.getItemAsync(pinEnabledKey(userId));
 export const setPinEnabled = (userId: string, enabled: boolean) =>
   SecureStore.setItemAsync(pinEnabledKey(userId), enabled ? 'true' : 'false');

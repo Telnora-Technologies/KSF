@@ -340,6 +340,7 @@ const QRFIncidentDetailScreen = () => {
         {incident.incident_location && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Location</Text>
+            {!!incident.incident_location.latitude && !!incident.incident_location.longitude ? (
             <View style={styles.mapContainer}>
               <MapView
                 provider={PROVIDER_GOOGLE}
@@ -368,6 +369,11 @@ const QRFIncidentDetailScreen = () => {
                 />
               </MapView>
             </View>
+            ) : (
+              // Reports from some roles carry only an address, no map position: say so
+              // instead of drawing a pin at a made-up spot.
+              <Text style={styles.addressText}>No map position was recorded for this report.</Text>
+            )}
             {incident.incident_location.address && (
               <Text style={styles.addressText}>{incident.incident_location.address}</Text>
             )}

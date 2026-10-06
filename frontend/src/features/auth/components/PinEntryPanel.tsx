@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, ScrollView, Dimensions } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useSelector } from 'react-redux'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { RootState } from '../../../state/store'
-import { getUserPin, deleteUserPin, deletePinEnabled } from '../../../utils/pinStorage'
+import { getUserPin, deleteUserPin, deletePinEnabled, getFailedPinAttempts, setFailedPinAttempts } from '../../../utils/pinStorage'
 import { signOut } from '../../../utils/signOut'
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -28,6 +28,13 @@ export default function PinEntryPanel({ onUnlocked, pinProblem = false, onCancel
   const { user } = useSelector((state: RootState) => state.auth)
   const [pin, setPin] = useState('')
   const [attempts, setAttempts] = useState(0)
+  // Start from the wrong guesses already made before the app was last closed.
+  useEffect(() => {
+    if (!user?.id) return
+    let cancelled = false
+    getFailedPinAttempts(user.id).then((n) => { if (!cancelled && n > 0) setAttempts(n) })
+    return () => { cancelled = true }
+  }, [user?.id])
   const [isError, setIsError] = useState(false)
   const [isVerifying, setIsVerifying] = useState(false)
   // True when the PIN could not be read on this phone (secure storage error).
@@ -63,12 +70,14 @@ export default function PinEntryPanel({ onUnlocked, pinProblem = false, onCancel
       if (storedPin === enteredPin) {
         setPin('')
         setAttempts(0)
+        if (user?.id) setFailedPinAttempts(user.id, 0).catch(() => undefined)
         onUnlocked() // lift the cover; the person is back exactly where they were
       } else {
         setIsError(true)
         setPin('')
         const newAttempts = attempts + 1
         setAttempts(newAttempts)
+        if (user?.id) setFailedPinAttempts(user.id, newAttempts).catch(() => undefined)
 
         if (newAttempts >= MAX_ATTEMPTS) {
           Alert.alert(
@@ -90,6 +99,7 @@ export default function PinEntryPanel({ onUnlocked, pinProblem = false, onCancel
     if (user?.id) {
       await deleteUserPin(user.id)
       await deletePinEnabled(user.id)
+      await setFailedPinAttempts(user.id, 0).catch(() => undefined)
     }
     // The shared sign-out: cancels the pass on the server (at most 3 seconds), then clears the phone.
     await signOut()

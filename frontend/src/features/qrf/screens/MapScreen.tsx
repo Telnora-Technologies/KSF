@@ -43,7 +43,7 @@ const QRFMapScreen = () => {
 
             <View style={styles.mapCard}>
                 <MapView provider={PROVIDER_GOOGLE} style={styles.map} initialRegion={initialRegion} mapType="hybrid">
-                    {incidents?.map(inc => inc.incident_location && (
+                    {incidents?.map(inc => !!inc.incident_location && !!inc.incident_location.latitude && !!inc.incident_location.longitude && (
                         <Marker key={inc.id} coordinate={{ latitude: inc.incident_location.latitude, longitude: inc.incident_location.longitude }} title={inc.type} pinColor="red" />
                     ))}
                 </MapView>

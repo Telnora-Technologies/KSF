@@ -241,7 +241,7 @@ const QRFDashboardScreen = () => {
             initialRegion={initialRegion}
             mapType="hybrid"
           >
-            {assignedIncidents.map(inc => (
+            {assignedIncidents.filter(inc => !!inc.incident_location?.latitude && !!inc.incident_location?.longitude).map(inc => (
               <Marker
                 key={inc.id}
                 coordinate={{

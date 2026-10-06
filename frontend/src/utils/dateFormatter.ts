@@ -1,3 +1,4 @@
+import { calendarDaysAgo } from './dateHelpers'
 /**
  * Date and time formatting utilities for messaging features
  */
@@ -16,8 +17,8 @@ export const formatMessageTime = (dateString: string): string => {
 export const formatConversationDate = (dateString: string): string => {
   const date = new Date(dateString)
   const now = new Date()
-  const diffMs = now.getTime() - date.getTime()
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+  // Calendar days in Nigerian time, not 24-hour blocks.
+  const diffDays = calendarDaysAgo(date, now)
 
   // Today
   if (diffDays === 0) {
@@ -75,8 +76,8 @@ export const formatRelativeTime = (dateString: string): string => {
 export const getDateSeparatorText = (dateString: string): string => {
   const date = new Date(dateString)
   const now = new Date()
-  const diffMs = now.getTime() - date.getTime()
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+  // Calendar days in Nigerian time, not 24-hour blocks.
+  const diffDays = calendarDaysAgo(date, now)
 
   // Today
   if (diffDays === 0) {

@@ -37,12 +37,22 @@ export const formatMessageTime = (timestamp: string): string => {
 };
 
 /**
+ * How many calendar days ago a moment was, in Nigerian time (UTC+1, no daylight saving).
+ * Counting whole 24-hour blocks instead labelled 23:30 last night as "Today" the
+ * next morning.
+ */
+export const calendarDaysAgo = (date: Date, now: Date = new Date()): number => {
+  const dayNumber = (d: Date) => Math.floor((d.getTime() + 60 * 60 * 1000) / (24 * 60 * 60 * 1000));
+  return dayNumber(now) - dayNumber(date);
+};
+
+/**
  * Formats a full date for conversation headers
  */
 export const formatConversationDate = (timestamp: string): string => {
   const date = new Date(timestamp);
   const now = new Date();
-  const diffInDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
+  const diffInDays = calendarDaysAgo(date, now);
 
   if (diffInDays === 0) {
     return 'Today';

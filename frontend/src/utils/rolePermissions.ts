@@ -406,6 +406,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       // everyone may SEE the blacklist (read-only); only Admin and M&E manage it
       'blacklist/index', 'blacklist/details', 'blacklist/items',
       'dashboard', 'transportCoordinator', 'transportRouteDetail', 'transportUpdateReport',
+      'transportAlertsTasks', // View All / Check Issue on the Coordinator dashboard (view only)
       'notifications', 'settings', 'chat', 'emergencyPush',
     ],
     features: {
@@ -438,6 +439,9 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'dashboard', 'transportRoutes', 'transportRouteDetail', 'transportAlertsTasks',
       'transportFleet', 'transportOperationsLog', 'centralMap', 'broadcast',
       'transportVehicleAssignment', 'emergencyPush',
+      // The Fleet list opens a vehicle's detail and the header icon opens the Command
+      // Center: both were offered to a Dispatcher but bounced back to the dashboard.
+      'transportVehicleDetail', 'transportAICommand',
       'notifications', 'settings', 'chat',
     ],
     features: {
@@ -501,6 +505,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'transportRouteDetail', 'analytics',
       'centralMap', 'broadcast', 'notifications', 'settings',
       'transportCreateProgram', 'transportCreateRoute', 'myLeadership', 'transportMyTeam', 'emergencyPush',
+      'transportAICommand', // the Command Center icon on the Fleet screen
       'chat',
     ],
     features: {
