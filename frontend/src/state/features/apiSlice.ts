@@ -590,6 +590,7 @@ const mapApiUserToUser = (apiUser: any): User => {
     email: apiUser.email,
     rank: apiUser.rank,
     status: apiUser.status,
+    last_login: apiUser.last_login,
   };
 };
 
@@ -790,7 +791,7 @@ export const apiSlice = createApi({
         method: 'PATCH',
         body: { photo },
       }),
-      invalidatesTags: ['Users'],
+      invalidatesTags: ['Users', 'User'],
     }),
     uploadWorkforceCsv: builder.mutation<BulkImportJob, FormData>({
       query: (formData) => ({
@@ -1172,7 +1173,7 @@ export const apiSlice = createApi({
       }),
       // Same missing unwrap as createVipMember above.
       transformResponse: (response: { data: VipMember }) => response.data,
-      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }, 'Badge'],
     }),
 
     deleteVipMember: builder.mutation<void, number>({
@@ -1189,7 +1190,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: { reason },
       }),
-      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }, 'Badge'],
     }),
 
     unflagVipMember: builder.mutation<VipMember, number>({
@@ -1197,7 +1198,7 @@ export const apiSlice = createApi({
         url: `access_control/vip-members/${id}/unflag`,
         method: 'POST',
       }),
-      invalidatesTags: [{ type: 'Badge', id: 'LIST' }],
+      invalidatesTags: [{ type: 'Badge', id: 'LIST' }, 'Badge'],
     }),
 
     checkInVipMember: builder.mutation<VipVisit, number>({
@@ -1370,6 +1371,11 @@ export const apiSlice = createApi({
           (op: any): Operation => ({
             id: op.id.toString(),
             title: op.title || op.name,
+            // The edit form needs the venue pin: without these an operation that
+            // has a pin looked pin-less, and its pin could not be removed.
+            venue_latitude: op.venue_latitude ?? null,
+            venue_longitude: op.venue_longitude ?? null,
+            venue_radius_m: op.venue_radius_m ?? null,
             event_date_raw: op.event_date,
             // See mapApiOperationToOperation above for why this reads the
             // literal calendar day instead of parsing event_date as UTC.
@@ -1628,7 +1634,7 @@ export const apiSlice = createApi({
         body: newWorkforce,
       }),
       transformResponse: (response: { data: Workforce }) => response.data,
-      invalidatesTags: [{ type: 'Workforce', id: 'LIST' }, 'WorkforceIdSlot'],
+      invalidatesTags: [{ type: 'Workforce', id: 'LIST' }, 'WorkforceIdSlot', 'Organization', 'Region', 'Department'],
     }),
     updateWorkforce: builder.mutation<Workforce, UpdateWorkforcePayload>({
       query: ({ id, ...body }) => ({
@@ -1636,14 +1642,14 @@ export const apiSlice = createApi({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'Workforce', id }, { type: 'Workforce', id: 'LIST' }],
+      invalidatesTags: (result, error, { id }) => [{ type: 'Workforce', id }, { type: 'Workforce', id: 'LIST' }, 'WorkforceIdSlot'],
     }),
     deleteWorkforce: builder.mutation<{ success: boolean; id: number }, number>({
       query: (id) => ({
         url: `workforce/${id}`,
         method: 'DELETE',
       }),
-      invalidatesTags: (result, error, id) => [{ type: 'Workforce', id }, { type: 'Workforce', id: 'LIST' }],
+      invalidatesTags: (result, error, id) => [{ type: 'Workforce', id }, { type: 'Workforce', id: 'LIST' }, 'WorkforceIdSlot', 'Organization', 'Region', 'Department'],
     }),
     getDepartments: builder.query<Department[], void>({
       query: () => 'workforce/department',
@@ -1790,7 +1796,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: { reason },
       }),
-      invalidatesTags: ['Workforce', 'WorkforceIdSlot'],
+      invalidatesTags: ['Workforce', 'WorkforceIdSlot', 'Organization', 'Region', 'Department'],
     }),
 
     // --- NOTIFICATIONS & BROADCASTS ---
@@ -1840,7 +1846,7 @@ export const apiSlice = createApi({
     // even after it was read.
     removeBroadcastForEveryone: builder.mutation<any, number>({
       query: (id) => ({ url: `broadcast/${id}/everyone`, method: 'DELETE' }),
-      invalidatesTags: [{ type: 'Notification', id: 'LIST' }, { type: 'Broadcast' as const, id: 'LIST' }],
+      invalidatesTags: [{ type: 'Notification', id: 'LIST' }, 'Broadcast'],
     }),
     // Tells the server which phone (Expo push token) belongs to the signed-in
     // account, so a real push can reach it — the route already existed
@@ -1898,6 +1904,7 @@ export const apiSlice = createApi({
             roles: (apiUser.roles || []).map((r: any) => r.role?.name?.toLowerCase().replace(/\s+/g, '_')).filter(Boolean) as UserRole[],
             avatar: apiUser.photo || FALLBACK_AVATAR_URL,
             details: apiUser.user_name,
+            last_login: apiUser.last_login,
             current_location: apiUser.current_location ? {
               longitude: apiUser.current_location.longitude,
               latitude: apiUser.current_location.latitude,
@@ -2005,7 +2012,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: [{ type: 'ParkingAssignment', id: 'LIST' }],
+      invalidatesTags: [{ type: 'ParkingAssignment', id: 'LIST' }, 'ParkingZone'],
     }),
 
 
@@ -2235,7 +2242,7 @@ export const apiSlice = createApi({
             method: 'POST',
         }),
         transformResponse: (response: { data: Incident }) => response.data,
-        invalidatesTags: [{ type: 'Incident', id: 'LIST' }],
+        invalidatesTags: [{ type: 'Incident', id: 'LIST' }, 'Escalation'],
     }),
 
     // Escalate incident to the shared QRF queue (Unit Head only)
@@ -2245,7 +2252,7 @@ export const apiSlice = createApi({
             method: 'POST',
         }),
         transformResponse: (response: { data: Incident }) => response.data,
-        invalidatesTags: [{ type: 'Incident', id: 'LIST' }, { type: 'Incident', id: 'QRF_QUEUE' }],
+        invalidatesTags: [{ type: 'Incident', id: 'LIST' }, { type: 'Incident', id: 'QRF_QUEUE' }, 'Escalation'],
     }),
 
     // Unclaimed incidents escalated to QRF — visible to every QRF member
@@ -2335,7 +2342,7 @@ export const apiSlice = createApi({
             body: { role },
         }),
         transformResponse: (response: { data: Incident }) => response.data,
-        invalidatesTags: [{ type: 'Incident', id: 'LIST' }, { type: 'Incident', id: 'ROLE_QUEUE' }],
+        invalidatesTags: [{ type: 'Incident', id: 'LIST' }, { type: 'Incident', id: 'ROLE_QUEUE' }, 'Escalation'],
     }),
 
     // Unclaimed incidents reassigned to one of the 4 non-QRF field-response
@@ -2379,7 +2386,7 @@ export const apiSlice = createApi({
         method: 'POST',
       }),
       transformResponse: (response: { data: Incident }) => response.data,
-      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }, { type: 'Incident', id: 'QRF_QUEUE' }, { type: 'Incident', id: 'ROLE_QUEUE' }],
+      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }, { type: 'Incident', id: 'LIST' }, { type: 'Incident', id: 'QRF_QUEUE' }, { type: 'Incident', id: 'ROLE_QUEUE' }],
     }),
 
     // G2: releasing an accepted-then-abandoned report back to its queue -
@@ -2391,7 +2398,7 @@ export const apiSlice = createApi({
         method: 'POST',
       }),
       transformResponse: (response: { data: Incident }) => response.data,
-      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }, { type: 'Incident', id: 'QRF_QUEUE' }, { type: 'Incident', id: 'ROLE_QUEUE' }],
+      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }, { type: 'Incident', id: 'LIST' }, { type: 'Incident', id: 'QRF_QUEUE' }, { type: 'Incident', id: 'ROLE_QUEUE' }],
     }),
 
     markEnRoute: builder.mutation<Incident, number>({
@@ -2400,7 +2407,7 @@ export const apiSlice = createApi({
         method: 'POST',
       }),
       transformResponse: (response: { data: Incident }) => response.data,
-      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }],
+      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }, { type: 'Incident', id: 'LIST' }],
     }),
 
     markOnScene: builder.mutation<Incident, number>({
@@ -2409,7 +2416,7 @@ export const apiSlice = createApi({
         method: 'POST',
       }),
       transformResponse: (response: { data: Incident }) => response.data,
-      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }],
+      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }, { type: 'Incident', id: 'LIST' }],
     }),
 
     closeIncident: builder.mutation<Incident, { id: number; payload: CloseIncidentPayload }>({
@@ -2419,7 +2426,7 @@ export const apiSlice = createApi({
         body: payload,
       }),
       transformResponse: (response: { data: Incident }) => response.data,
-      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }],
+      invalidatesTags: [{ type: 'QRFIncident', id: 'LIST' }, { type: 'QRFIncident', id: 'CLOSED_TODAY' }, { type: 'Incident', id: 'LIST' }],
     }),
 
     addIncidentNote: builder.mutation<Incident, { incidentId: number; note: string }>({
@@ -2508,7 +2515,7 @@ export const apiSlice = createApi({
             method: 'PATCH',
             body: payload,
         }),
-        invalidatesTags: (result, error, { shiftId }) => [{ type: 'Shift', id: shiftId }],
+        invalidatesTags: (result, error, { shiftId }) => [{ type: 'Shift', id: shiftId }, 'Shift'],
     }),
 
 
@@ -2518,7 +2525,7 @@ export const apiSlice = createApi({
             method: 'POST',
             body,
         }),
-        invalidatesTags: [{ type: 'Shift', id: 'LIST' }],
+        invalidatesTags: [{ type: 'Shift', id: 'LIST' }, 'Shift'],
     }),
 
 
@@ -2529,7 +2536,7 @@ export const apiSlice = createApi({
             method: 'DELETE',
             body: { ids },
         }),
-        invalidatesTags: [{ type: 'Shift', id: 'LIST' }],
+        invalidatesTags: [{ type: 'Shift', id: 'LIST' }, 'Shift'],
     }),
 
     batchCompleteShifts: builder.mutation<{ success: boolean }, number[]>({
@@ -2538,7 +2545,7 @@ export const apiSlice = createApi({
             method: 'PATCH',
             body: { ids },
         }),
-        invalidatesTags: [{ type: 'Shift', id: 'LIST' }],
+        invalidatesTags: [{ type: 'Shift', id: 'LIST' }, 'Shift'],
     }),
 
     startShift: builder.mutation<Shift, number>({
@@ -2546,7 +2553,7 @@ export const apiSlice = createApi({
             url: `shifts/${id}/start`,
             method: 'PATCH',
         }),
-        invalidatesTags: (result, error, id) => [{ type: 'Shift', id }, { type: 'Shift', id: 'LIST' }],
+        invalidatesTags: (result, error, id) => [{ type: 'Shift', id }, { type: 'Shift', id: 'LIST' }, { type: 'Shift', id: 'ON_DUTY' }],
     }),
 
     endShift: builder.mutation<Shift, number>({
@@ -2554,7 +2561,7 @@ export const apiSlice = createApi({
             url: `shifts/${id}/end`,
             method: 'PATCH',
         }),
-        invalidatesTags: (result, error, id) => [{ type: 'Shift', id }, { type: 'Shift', id: 'LIST' }],
+        invalidatesTags: (result, error, id) => [{ type: 'Shift', id }, { type: 'Shift', id: 'LIST' }, { type: 'Shift', id: 'ON_DUTY' }],
     }),
 
     getOnDutyPersonnel: builder.query<Shift[], void>({
@@ -2926,6 +2933,11 @@ export const apiSlice = createApi({
           (op: any): Operation => ({
             id: op.id.toString(),
             title: op.title || op.name,
+            // The edit form needs the venue pin: without these an operation that
+            // has a pin looked pin-less, and its pin could not be removed.
+            venue_latitude: op.venue_latitude ?? null,
+            venue_longitude: op.venue_longitude ?? null,
+            venue_radius_m: op.venue_radius_m ?? null,
             event_date_raw: op.event_date,
             // See mapApiOperationToOperation above for why this reads the
             // literal calendar day instead of parsing event_date as UTC.
@@ -3002,6 +3014,7 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: (result, error, body) => [
         { type: 'TransportRoute', id: 'LIST' },
+        'TransportDashboard',
         { type: 'TransportRoute', id: `PROGRAM_${body.program_id}` },
       ],
     }),
@@ -3020,7 +3033,7 @@ export const apiSlice = createApi({
         method: 'PUT',
         body: { status },
       }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'TransportRoute', id }],
+      invalidatesTags: (result, error, { id }) => [{ type: 'TransportRoute', id }, 'TransportRoute', 'TransportDashboard'],
     }),
 
     pauseTransportRoute: builder.mutation<void, { id: number; reason: string }>({
@@ -3029,7 +3042,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: { reason },
       }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'TransportRoute', id }],
+      invalidatesTags: (result, error, { id }) => [{ type: 'TransportRoute', id }, 'TransportRoute', 'TransportDashboard'],
     }),
 
     resumeTransportRoute: builder.mutation<void, number>({
@@ -3037,7 +3050,7 @@ export const apiSlice = createApi({
         url: `transport/routes/${id}/resume`,
         method: 'POST',
       }),
-      invalidatesTags: (result, error, id) => [{ type: 'TransportRoute', id }],
+      invalidatesTags: (result, error, id) => [{ type: 'TransportRoute', id }, 'TransportRoute', 'TransportDashboard'],
     }),
 
 
@@ -3092,6 +3105,7 @@ export const apiSlice = createApi({
       invalidatesTags: (result, error, { routeId }) => [
         { type: 'TransportRoute', id: routeId },
         { type: 'TransportRoute', id: 'LIST' },
+        'TransportRoute',
       ],
     }),
 
@@ -3181,6 +3195,9 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: (result, error, body) => [
         { type: 'VehicleAssignment', id: 'LIST' },
+        'VehicleAssignment',
+        'TransportRoute',
+        'TransportDashboard',
         { type: 'TransportRoute', id: body.route_id },
       ],
     }),
@@ -3214,9 +3231,11 @@ export const apiSlice = createApi({
     }),
 
     getTransportAlerts: builder.query<TransportAlert[], { programId: number; isResolved?: boolean; severity?: string; page?: number; limit?: number }>({
-      query: ({ programId, ...params }) => ({
+      // The server reads is_resolved (snake_case); sending isResolved was silently
+      // ignored, so "open only" screens showed resolved alerts too.
+      query: ({ programId, isResolved, ...rest }) => ({
         url: `transport/alerts/program/${programId}`,
-        params,
+        params: { ...rest, ...(isResolved !== undefined ? { is_resolved: isResolved } : {}) },
       }),
       transformResponse: (response: { data: TransportAlert[] }) => response.data || [],
       providesTags: (result) =>
@@ -3325,6 +3344,7 @@ export const apiSlice = createApi({
       invalidatesTags: [
         { type: 'VehicleRequest', id: 'LIST' },
         { type: 'VehicleAssignment', id: 'LIST' },
+        'VehicleAssignment',
         'TransportDashboard',
       ],
     }),
@@ -3341,6 +3361,7 @@ export const apiSlice = createApi({
       invalidatesTags: (result, error, { assignmentId }) => [
         { type: 'VehicleAssignment', id: assignmentId },
         { type: 'VehicleAssignment', id: 'LIST' },
+        'VehicleAssignment',
         { type: 'TransportRoute', id: 'MY_CONDUCTOR_ROUTES' },
       ],
     }),
@@ -3354,6 +3375,7 @@ export const apiSlice = createApi({
       invalidatesTags: (result, error, { assignmentId }) => [
         { type: 'VehicleAssignment', id: assignmentId },
         { type: 'VehicleAssignment', id: 'LIST' },
+        'VehicleAssignment',
         'TransportDashboard',
       ],
     }),
@@ -3412,7 +3434,7 @@ export const apiSlice = createApi({
       // sending the very next request (mark entry) to
       // /vip-vehicles/undefined/entry.
       transformResponse: (response: { data: VipVehicle }) => response.data,
-      invalidatesTags: [{ type: 'VipVehicle', id: 'LIST' }],
+      invalidatesTags: [{ type: 'VipVehicle', id: 'LIST' }, 'VipVehicle'],
     }),
 
     updateVipVehicle: builder.mutation<VipVehicle, UpdateVipVehiclePayload>({
@@ -3421,7 +3443,7 @@ export const apiSlice = createApi({
         method: 'PUT',
         body: payload,
       }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'VipVehicle', id }, { type: 'VipVehicle', id: 'LIST' }],
+      invalidatesTags: (result, error, { id }) => [{ type: 'VipVehicle', id }, { type: 'VipVehicle', id: 'LIST' }, 'VipVehicle'],
     }),
 
     deleteVipVehicle: builder.mutation<void, number>({
