@@ -2471,7 +2471,7 @@ export const apiSlice = createApi({
     // at 10 even when more items existed. `total` (from the server's
     // metadata) is what the screen uses to know whether a "Load More" is
     // worth showing.
-    getLostFoundItems: builder.query<{ items: LostFoundItem[]; total: number }, { page?: number; limit?: number } | void>({
+    getLostFoundItems: builder.query<{ items: LostFoundItem[]; total: number; returned?: number; pending?: number }, { page?: number; limit?: number } | void>({
       query: (params) => {
         const qs = new URLSearchParams();
         if (params?.page) qs.set('page', String(params.page));
@@ -2479,9 +2479,12 @@ export const apiSlice = createApi({
         const query = qs.toString();
         return `lost_and_found${query ? `?${query}` : ''}`;
       },
-      transformResponse: (response: { data: LostFoundItem[]; metadata?: { total?: number } }) => ({
+      transformResponse: (response: { data: LostFoundItem[]; metadata?: { total?: number; returned?: number; pending?: number } }) => ({
         items: response.data || [],
         total: response.metadata?.total ?? (response.data || []).length,
+        // True counts across ALL items (older servers do not send them).
+        returned: response.metadata?.returned,
+        pending: response.metadata?.pending,
       }),
       providesTags: (result) =>
         result

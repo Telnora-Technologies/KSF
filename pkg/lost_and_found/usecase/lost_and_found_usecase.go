@@ -46,7 +46,9 @@ func CreateLostFound(req lfModel.LostFoundRequest, creator userModel.Users) (lfM
 
 // GetLostFoundList returns lost/found items with optional filters
 // filters: type (string), address_name (string), page (string), limit (string)
-func GetLostFoundList(filters map[string]string) ([]lfModel.LostFound, int64, error) {
+// It also returns how many of ALL matching items are already returned (someone
+// collected them, i.e. claimer_name is filled), for the header counts.
+func GetLostFoundList(filters map[string]string) ([]lfModel.LostFound, int64, int64, error) {
 	db := database.GetDB()
 	q := db.Model(&lfModel.LostFound{})
 	if t, ok := filters["type"]; ok && t != "" {
@@ -72,13 +74,14 @@ func GetLostFoundList(filters map[string]string) ([]lfModel.LostFound, int64, er
 			page = i
 		}
 	}
-	var total int64
-	q.Count(&total)
+	var total, returned int64
+	q.Session(&gorm.Session{}).Count(&total)
+	q.Session(&gorm.Session{}).Where("claimer_name IS NOT NULL AND TRIM(claimer_name) <> ?", "").Count(&returned)
 	var items []lfModel.LostFound
-	if err := q.Preload("Creator", taggerFields).Order("created_at DESC").Limit(limit).Offset(page * limit).Find(&items).Error; err != nil {
-		return nil, 0, err
+	if err := q.Session(&gorm.Session{}).Preload("Creator", taggerFields).Order("created_at DESC").Limit(limit).Offset(page * limit).Find(&items).Error; err != nil {
+		return nil, 0, 0, err
 	}
-	return items, total, nil
+	return items, total, returned, nil
 }
 
 // GetLostFoundByID returns a single record by id

@@ -282,17 +282,17 @@ const LostFoundScreen = () => {
 
         <View style={styles.statsBar}>
           <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{lostItems?.length || 0}</Text>
+            <Text style={styles.statNumber}>{lostFoundResult?.total ?? lostItems?.length ?? 0}</Text>
             <Text style={styles.statLabel}>Total Items</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{lostItems?.filter((i: any) => !isReturned(i)).length || 0}</Text>
+            <Text style={styles.statNumber}>{lostFoundResult?.pending ?? (lostItems?.filter((i: any) => !isReturned(i)).length || 0)}</Text>
             <Text style={styles.statLabel}>Pending</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{lostItems?.filter((i: any) => isReturned(i)).length || 0}</Text>
+            <Text style={styles.statNumber}>{lostFoundResult?.returned ?? (lostItems?.filter((i: any) => isReturned(i)).length || 0)}</Text>
             <Text style={styles.statLabel}>Returned</Text>
           </View>
         </View>

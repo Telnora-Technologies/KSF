@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Search,
   Plus,
@@ -201,6 +201,8 @@ const LostAndFound: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<ApiLostAndFoundItem[]>([]);
   const [totalItems, setTotalItems] = useState(0);
+  // True counts across ALL items from the server (older servers do not send them).
+  const [serverCounts, setServerCounts] = useState<{ returned: number; pending: number } | null>(null);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState<LostFilter>('All Items');
@@ -222,6 +224,8 @@ const LostAndFound: React.FC = () => {
       if (res.success && Array.isArray(res.data)) {
         setItems(res.data);
         setTotalItems(res.metadata?.total ?? res.data.length);
+        const meta = res.metadata as { returned?: number; pending?: number } | undefined;
+        setServerCounts(typeof meta?.returned === 'number' && typeof meta?.pending === 'number' ? { returned: meta.returned, pending: meta.pending } : null);
       } else {
         throw new Error((res as any).message || 'Failed to fetch items');
       }
@@ -254,8 +258,8 @@ const LostAndFound: React.FC = () => {
     return list;
   }, [items, activeFilter, searchTerm]);
 
-  const returnedCount = items.filter(isReturned).length;
-  const pendingCount = items.length - returnedCount;
+  const returnedCount = serverCounts?.returned ?? items.filter(isReturned).length;
+  const pendingCount = serverCounts?.pending ?? items.length - items.filter(isReturned).length;
   const hasMoreItems = items.length < totalItems;
 
   const openClaimModal = (itemId: number) => {
@@ -363,7 +367,7 @@ const LostAndFound: React.FC = () => {
 
       <div className="grid grid-cols-3 rounded-2xl bg-blue-500 text-white py-5 text-center">
         <div>
-          <div className="text-3xl font-extrabold">{items.length}</div>
+          <div className="text-3xl font-extrabold">{serverCounts ? totalItems : items.length}</div>
           <div className="text-sm">Total Items</div>
         </div>
         <div className="border-x border-white/40">

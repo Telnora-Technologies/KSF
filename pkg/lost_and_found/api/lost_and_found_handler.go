@@ -37,7 +37,7 @@ func ListLostFound(w http.ResponseWriter, r *http.Request) {
 		"page":         req.GetRequestQueryItem(r, "page"),
 		"limit":        req.GetRequestQueryItem(r, "limit"),
 	}
-	items, total, err := usecase.GetLostFoundList(filters)
+	items, total, returned, err := usecase.GetLostFoundList(filters)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
@@ -50,6 +50,8 @@ func ListLostFound(w http.ResponseWriter, r *http.Request) {
 		limit = 10
 	}
 	meta["total"] = total
+	meta["returned"] = returned
+	meta["pending"] = total - returned
 	meta["page"] = page
 	meta["limit"] = limit
 	req.SendSuccessResponseWithMetadata(w, true, items, "lost/found items retrieved", http.StatusOK, meta)
