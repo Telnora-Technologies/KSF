@@ -13,6 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
+import { getReportPosition } from '../../../utils/reportPosition';
 import { useReportIncidentMutation, useCreateBroadcastMutation, useUploadIncidentMediaMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
 import { reportAlreadyExplained } from '../../../utils/operationChoice';
 import { alertFailureText, createReportFlow, REPORT_SAVED_ALERT_UNKNOWN_TEXT, REPORT_SAVED_TITLE, saveFailureText, type FlowOutcome } from '../../../utils/reportFlow';
@@ -239,6 +240,7 @@ const TagIncidentScreen = () => {
                       incident_location: {
                           address: location,
                           region: 'External Observation',
+                          ...(await getReportPosition() ?? {}),
                       },
                       media_urls: uploadedMediaUrls.join(','),
                       notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`,

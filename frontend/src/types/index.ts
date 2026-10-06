@@ -633,6 +633,8 @@ export interface CreateIncidentPayload {
   incident_location: {
     address: string;
     region: string;
+    latitude?: number;
+    longitude?: number;
   };
   severity: 'critical' | 'moderate' | 'minor'; // Corrected
   type: string;

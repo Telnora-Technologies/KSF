@@ -539,6 +539,10 @@ const IncidentTaggingScreen = () => {
             incident_location: {
               address: locationAddress,
               region: locationRegion,
+              // The map position, when the phone gave one (0,0 means it could not).
+              ...(currentLocation && (currentLocation.latitude !== 0 || currentLocation.longitude !== 0)
+                ? { latitude: currentLocation.latitude, longitude: currentLocation.longitude }
+                : {}),
             },
             severity: severityMap[selectedPriority],
             media_urls: uploadedImageUrl,

@@ -14,6 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
+import { getReportPosition } from '../../../utils/reportPosition';
 import { User, Incident, CreateIncidentPayload } from '../../../types';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -454,7 +455,8 @@ const IncidentLoggingScreen = () => {
                 severity: severityMap[priority],
                 incident_location: {
                     address: incidentLocation.trim(),
-                    region: incidentLocation.trim()
+                    region: incidentLocation.trim(),
+                    ...(await getReportPosition() ?? {}),
                 },
                 media_urls: uploadedMediaUrls.join(',')
             };

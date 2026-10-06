@@ -38,7 +38,7 @@ const TrafficIncidentScreen = () => {
     const [reportIncident, { isLoading: isCreating }] = useReportIncidentMutation();
     const [uploadIncidentMedia] = useUploadIncidentMediaMutation();
     const [mediaFiles, setMediaFiles] = useState<string[]>([]);
-    const [currentLocation, setCurrentLocation] = useState<{ address: string; region: string } | null>(null);
+    const [currentLocation, setCurrentLocation] = useState<{ address: string; region: string; latitude?: number; longitude?: number } | null>(null);
     const [recording, setRecording] = useState<Audio.Recording | null>(null);
     const [permissionResponse, requestAudioPermission] = Audio.usePermissions();
 
@@ -61,7 +61,7 @@ const TrafficIncidentScreen = () => {
                     ? `${geocode.street || ''} ${geocode.name || ''}, ${geocode.city || geocode.subregion || ''}`.trim()
                     : `${location.coords.latitude.toFixed(6)}, ${location.coords.longitude.toFixed(6)}`;
                 const region = geocode?.district || geocode?.subregion || geocode?.city || 'Traffic Sector';
-                setCurrentLocation({ address: address || 'Current Position', region });
+                setCurrentLocation({ address: address || 'Current Position', region, latitude: location.coords.latitude, longitude: location.coords.longitude });
             } catch {
                 setCurrentLocation({ address: 'Location unavailable', region: 'Unknown Zone' });
             }

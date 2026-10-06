@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
+import { getReportPosition } from '../../../utils/reportPosition';
 import { router } from 'expo-router';
 import { useGetBroadcastsQuery, useReportIncidentMutation, useCreateBroadcastMutation, useReportCrowdControlIncidentMutation, useUploadCrowdControlMediaMutation, useUploadIncidentMediaMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
 import { reportAlreadyExplained } from '../../../utils/operationChoice';
@@ -194,7 +195,8 @@ const ReportIncidentScreen = () => {
                     severity: finalSeverity as any,
                     incident_location: {
                         address: location.trim(),
-                        region: region.trim() || 'Field'
+                        region: region.trim() || 'Field',
+                        ...(await getReportPosition() ?? {}),
                     },
                     media_urls: uploadedMediaUrls.join(','),
                     notes: `Reporting Officer: ${officerName.trim()}${officerContact.trim() ? ` | Contact: ${officerContact.trim()}` : ''}`
