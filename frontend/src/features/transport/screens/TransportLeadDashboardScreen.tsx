@@ -139,7 +139,7 @@ const TransportLeadDashboardScreen = () => {
         router.push({ pathname: '/(app)/transportVehicleAssignment', params: { routeId: String(routeId) } });
         break;
       case 'message': {
-        const dispatcherId = getDispatcherId(team, activeProgram?.operation_id);
+        const dispatcherId = getDispatcherId(team, activeProgram);
         router.push({ pathname: '/(app)/chat', params: dispatcherId ? { startUserId: String(dispatcherId) } : {} });
         break;
       }
@@ -345,7 +345,7 @@ const TransportLeadDashboardScreen = () => {
                 <TouchableOpacity
                   style={styles.messageButton}
                   onPress={() => {
-                    const dispatcherId = getDispatcherId(team, program.operation_id);
+                    const dispatcherId = getDispatcherId(team, program);
                     router.push({ pathname: '/(app)/chat', params: dispatcherId ? { startUserId: String(dispatcherId) } : {} });
                   }}
                   accessibilityLabel={`Message Dispatcher for ${program.name}`}

@@ -260,7 +260,7 @@ const AlertsTasksScreen = () => {
           <TouchableOpacity
             style={styles.bottomActionButton}
             onPress={() => {
-              const dispatcherId = getDispatcherId(team, activeProgram?.operation_id);
+              const dispatcherId = getDispatcherId(team, activeProgram);
               router.push({ pathname: '/(app)/chat', params: dispatcherId ? { startUserId: String(dispatcherId) } : {} });
             }}
             accessibilityLabel="Message Dispatcher"

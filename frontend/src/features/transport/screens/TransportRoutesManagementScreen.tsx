@@ -37,7 +37,7 @@ const TransportRoutesManagementScreen = () => {
   const explicitProgramId = Number(params.programId || 0)
   const activeProgram = programs.find((program) => program.id === explicitProgramId) || programs.find((program) => program.status === 'pickup_active') || programs[0]
   const programId = activeProgram?.id || 0
-  const dispatcherId = getDispatcherId(team, activeProgram?.operation_id)
+  const dispatcherId = getDispatcherId(team, activeProgram)
 
   const {
     data: routes = [],

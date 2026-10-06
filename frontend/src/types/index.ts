@@ -867,7 +867,8 @@ export interface TransportProgram {
   notes?: string;
   program_date: string;
   status: TransportProgramStatus;
-  operation_id: number;
+  // A program is its own event; linking an operation is optional.
+  operation_id?: number | null;
   operation?: Operation;
   created_at: string;
   updated_at: string;
@@ -897,6 +898,10 @@ export interface TransportRoute {
 // leadership screen uses, since the Lead outranks these three roles by
 // role alone.
 export interface TransportTeamGroup {
+  // One group per transport program the person can see (program_id > 0), plus
+  // older operation-only groups from the roster (program_id 0).
+  program_id: number;
+  program_name: string;
   operation_id: number;
   operation_name: string;
   dispatchers: Partial<User>[];
@@ -1179,7 +1184,16 @@ export interface CreateProgramPayload {
   return_window?: string;
   notes?: string;
   program_date: string;
-  operation_id: number;
+  operation_id?: number;
+}
+
+// One transport person on a program, in one transport role.
+export interface ProgramStaffMember {
+  user_id: number;
+  name: string;
+  username: string;
+  role: string;
+  program_id: number;
 }
 
 export interface UpdateProgramPayload {

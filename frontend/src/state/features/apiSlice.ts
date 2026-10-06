@@ -53,6 +53,7 @@ import {
   CreateTransportRoutePayload,
   RouteConductorAssignment,
   TransportTeamGroup,
+  ProgramStaffMember,
   TransportVehicle,
   VehicleAssignment,
   RouteDetailData,
@@ -2974,14 +2975,47 @@ export const apiSlice = createApi({
       },
     }),
 
+    // Coordinators / conductors on one PROGRAM's staff list (the route pickers).
     getEligibleCoordinators: builder.query<User[], number>({
-      query: (operationId) => `transport/operations/${operationId}/eligible-coordinators`,
+      query: (programId) => `transport/programs/${programId}/eligible-coordinators`,
       transformResponse: (response: { data: User[] }) => response.data || [],
+      providesTags: (result, error, programId) => [{ type: 'TransportProgram', id: `STAFF-${programId}` }],
     }),
 
     getEligibleConductors: builder.query<User[], number>({
-      query: (operationId) => `transport/operations/${operationId}/eligible-conductors`,
+      query: (programId) => `transport/programs/${programId}/eligible-conductors`,
       transformResponse: (response: { data: User[] }) => response.data || [],
+      providesTags: (result, error, programId) => [{ type: 'TransportProgram', id: `STAFF-${programId}` }],
+    }),
+
+    // Everyone on a program's staff list, with their transport role.
+    getProgramStaff: builder.query<ProgramStaffMember[], number>({
+      query: (programId) => `transport/programs/${programId}/staff`,
+      transformResponse: (response: { data: ProgramStaffMember[] }) => response.data || [],
+      providesTags: (result, error, programId) => [{ type: 'TransportProgram', id: `STAFF-${programId}` }],
+    }),
+
+    // Accounts holding a transport role - who a Lead can add to a program.
+    getTransportStaffPool: builder.query<User[], string>({
+      query: (role) => `transport/staff-pool?role=${role}`,
+      transformResponse: (response: { data: any[] }) =>
+        (response.data || []).map((u: any) => ({ ...u, id: u.id, name: `${u.firstname || ''} ${u.lastname || ''}`.trim() || u.user_name })),
+    }),
+
+    addProgramStaff: builder.mutation<void, { programId: number; user_id: number; role: string }>({
+      query: ({ programId, ...body }) => ({ url: `transport/programs/${programId}/staff`, method: 'POST', body }),
+      invalidatesTags: (result, error, { programId }) => [
+        { type: 'TransportProgram', id: `STAFF-${programId}` },
+        { type: 'TransportDashboard' },
+      ],
+    }),
+
+    removeProgramStaff: builder.mutation<void, { programId: number; user_id: number; role: string }>({
+      query: ({ programId, user_id, role }) => ({ url: `transport/programs/${programId}/staff/${user_id}?role=${role}`, method: 'DELETE' }),
+      invalidatesTags: (result, error, { programId }) => [
+        { type: 'TransportProgram', id: `STAFF-${programId}` },
+        { type: 'TransportDashboard' },
+      ],
     }),
 
 
@@ -3678,6 +3712,10 @@ export const {
   useGetMyTransportTeamQuery,
   useGetEligibleCoordinatorsQuery,
   useGetEligibleConductorsQuery,
+  useGetProgramStaffQuery,
+  useGetTransportStaffPoolQuery,
+  useAddProgramStaffMutation,
+  useRemoveProgramStaffMutation,
   useGetTransportRoutesByProgramQuery,
   useCreateTransportRouteMutation,
   useGetTransportRouteByIdQuery,

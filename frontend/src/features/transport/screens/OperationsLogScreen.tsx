@@ -49,7 +49,7 @@ const OperationsLogScreen = () => {
   // This used to look at pickup programs only, so every one of these screens went blank
   // the moment the Lead started the return.
   const activeProgram = programs.find((p) => p.status === 'pickup_active') || programs.find((p) => p.status === 'return_active')
-  const dispatcherId = getDispatcherId(team, activeProgram?.operation_id)
+  const dispatcherId = getDispatcherId(team, activeProgram)
 
   const {
     data: logs = [],

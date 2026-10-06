@@ -47,11 +47,6 @@ const TransportCreateProgramScreen = () => {
       return
     }
 
-    if (!selectedOperationId) {
-      Alert.alert('Error', 'Please select an operation.')
-      return
-    }
-
     if (!name.trim() || !venueName.trim() || !venueAddress.trim() || !pickupWindow.trim() || !returnWindow.trim() || !programDate.trim()) {
       Alert.alert('Error', 'Please fill in all required fields.')
       return
@@ -72,7 +67,7 @@ const TransportCreateProgramScreen = () => {
         return_window: returnWindow.trim(),
         program_date: parsedDate.toISOString(),
         notes: notes.trim() || undefined,
-        operation_id: parseInt(selectedOperationId, 10),
+        operation_id: selectedOperationId ? parseInt(selectedOperationId, 10) : undefined,
       }).unwrap()
 
       Alert.alert('Success', 'Transport program created successfully.', [
@@ -105,12 +100,12 @@ const TransportCreateProgramScreen = () => {
           <Text style={styles.sectionTitle}>Program Details</Text>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Operation *</Text>
+            <Text style={styles.inputLabel}>Operation (optional)</Text>
             {isLoadingOperations ? (
               <ActivityIndicator color={theme.colors.primary} />
             ) : creatableOperations.length === 0 ? (
               <Text style={styles.helperText}>
-                You are not the transport lead of any operation yet, so you cannot create a program.
+                No operation to link. This program will be its own event - you add its team after creating it.
               </Text>
             ) : (
               <View style={styles.pickerBox}>
@@ -122,7 +117,7 @@ const TransportCreateProgramScreen = () => {
                   style={{ color: theme.colors.text, backgroundColor: theme.isDark ? theme.colors.card : theme.colors.white }}
                   itemStyle={{ color: theme.colors.text }}
                 >
-                  <Picker.Item label="-- Choose Operation --" value={null} color={theme.colors.text} />
+                  <Picker.Item label="-- No operation (stand-alone event) --" value={null} color={theme.colors.text} />
                   {creatableOperations.map((op) => (
                     <Picker.Item key={op.id} label={op.title} value={String(op.id)} color={theme.colors.text} />
                   ))}
@@ -224,9 +219,9 @@ const TransportCreateProgramScreen = () => {
             <Text style={styles.cancelButtonText}>Cancel</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.createButton, (isLoading || creatableOperations.length === 0) && styles.disabledButton]}
+            style={[styles.createButton, isLoading && styles.disabledButton]}
             onPress={handleCreateProgram}
-            disabled={isLoading || creatableOperations.length === 0}
+            disabled={isLoading}
             accessibilityLabel="Create transport program"
             accessibilityRole="button"
           >

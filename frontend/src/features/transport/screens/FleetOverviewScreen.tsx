@@ -56,7 +56,7 @@ const FleetOverviewScreen = () => {
   // the moment the Lead started the return.
   const activeProgram = programs.find((p) => p.status === 'pickup_active') || programs.find((p) => p.status === 'return_active')
   const programId = activeProgram?.id || 0
-  const dispatcherId = getDispatcherId(team, activeProgram?.operation_id)
+  const dispatcherId = getDispatcherId(team, activeProgram)
 
   const {
     data: vehicles = [],

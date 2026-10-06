@@ -35,8 +35,10 @@ const RoleAssignment: React.FC = () => {
   // assignment screen now, not from this generic picker. Unit Head, the
   // last role that used to be granted this same way, was fully retired
   // (C2c).
+  // The four Transport roles are permanent account roles too (a person keeps
+  // them across programs and is then added to each program's team).
   const assignableRoles = useMemo(
-    () => roles.filter(r => r.name === 'admin' || r.name === 'monitoring_evaluation'),
+    () => roles.filter(r => ['admin', 'monitoring_evaluation', 'transport_lead', 'transport_dispatcher', 'transport_coordinator', 'transport_conductor'].includes(r.name)),
     [roles]
   );
   const [updateUserRoles] = useUpdateUserRolesMutation()
@@ -160,8 +162,8 @@ const RoleAssignment: React.FC = () => {
               Manage Roles for {selectedUser?.name}
             </Text>
             <Text style={styles.modalSubtitle}>
-              Only Admin and Monitoring/M&E are granted here — every other role comes from an
-              operation&apos;s roster instead.
+              Admin, Monitoring/M&E and the four Transport roles are granted here — every other role
+              comes from an operation&apos;s roster instead.
             </Text>
             <ScrollView style={styles.modalScroll}>
               {assignableRoles.map(role => (

@@ -107,13 +107,14 @@ const RouteDetailScreen = () => {
   const { data: routeProgram } = useGetTransportProgramByIdQuery(routeData?.route?.program_id as number, {
     skip: !routeData?.route?.program_id,
   })
-  const operationId = routeProgram?.operation_id
+  // The route pickers list the people on this program's staff list.
+  const staffProgramId = routeProgram?.id
 
-  const { data: transportStaff = [] } = useGetEligibleCoordinatorsQuery(operationId as number, {
-    skip: !operationId,
+  const { data: transportStaff = [] } = useGetEligibleCoordinatorsQuery(staffProgramId as number, {
+    skip: !staffProgramId,
   })
-  const { data: transportConductors = [] } = useGetEligibleConductorsQuery(operationId as number, {
-    skip: !operationId,
+  const { data: transportConductors = [] } = useGetEligibleConductorsQuery(staffProgramId as number, {
+    skip: !staffProgramId,
   })
   const {
     data: routeConductors = [],
