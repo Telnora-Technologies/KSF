@@ -13,7 +13,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import { useDispatch } from 'react-redux';
-import { apiSlice, useDeleteWorkforceMutation, useGetWorkforceQuery, useGetBroadcastsQuery, useUploadWorkforceCsvMutation, useGetWorkforceUploadJobQuery } from '../../../state/features/apiSlice';
+import { apiSlice, useDeleteWorkforceMutation, useGetWorkforceQuery, useGetBroadcastsQuery, useGetOrganizationsQuery, useUploadWorkforceCsvMutation, useGetWorkforceUploadJobQuery } from '../../../state/features/apiSlice';
+import { shareWorkforceCsv } from '../../../utils/workforceExport';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -42,6 +43,8 @@ const DepartmentMembersScreen = () => {
   const { data: workforceData = [], isLoading, refetch: refetchWorkforce } = useGetWorkforceQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
   const [deleteWorkforce, { isLoading: isDeleting }] = useDeleteWorkforceMutation();
+  const { data: organizations = [] } = useGetOrganizationsQuery();
+  const organizationName = (id: number) => organizations.find((o: any) => o.id === id)?.name || '';
 
   const members = useMemo(() => {
     if (!locationId) return [];
@@ -177,7 +180,7 @@ const DepartmentMembersScreen = () => {
           <View style={styles.itemInfo}>
             <Text style={[styles.itemTitle, { color: theme.colors.text }]}>{name}</Text>
             <Text style={[styles.itemSub, { color: theme.colors.textSecondary }]}>
-              {[item.label, item.phone_number].filter(Boolean).join(' · ') || 'Location member'}
+              {item.label || 'Location member'}
             </Text>
           </View>
         </View>
@@ -218,6 +221,15 @@ const DepartmentMembersScreen = () => {
         >
           <Ionicons name="person-add" size={20} color={theme.colors.primary} />
           <Text style={[styles.actionText, { color: theme.colors.text }]}>Add Person</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.actionCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
+          onPress={() => shareWorkforceCsv(members, organizationName, locationName || 'branch')}
+          accessibilityLabel="Export IDs"
+          accessibilityRole="button"
+        >
+          <Ionicons name="download-outline" size={20} color={theme.colors.primary} />
+          <Text style={[styles.actionText, { color: theme.colors.text }]}>Export</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.actionCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}

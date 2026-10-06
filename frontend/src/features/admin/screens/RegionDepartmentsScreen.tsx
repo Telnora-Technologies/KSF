@@ -10,7 +10,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
-import { useGetRegionsQuery, useGetOrganizationsQuery, useGetBroadcastsQuery } from '../../../state/features/apiSlice';
+import { useGetRegionsQuery, useGetOrganizationsQuery, useGetBroadcastsQuery, useGetWorkforceQuery } from '../../../state/features/apiSlice';
+import { shareWorkforceCsv } from '../../../utils/workforceExport';
 
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -37,6 +38,12 @@ const RegionDepartmentsScreen = () => {
   const { data: organizationsData = [] } = useGetOrganizationsQuery();
   const { data: broadcasts } = useGetBroadcastsQuery();
 
+  const { data: allWorkforce = [] } = useGetWorkforceQuery();
+  // Everyone in this organization who currently holds an ID (revoked people are not members any more).
+  const orgMembers = useMemo(
+    () => allWorkforce.filter((m: any) => m.organization_id === organizationId && m.is_active),
+    [allWorkforce, organizationId],
+  );
   const organizationName = useMemo(() => {
     if (organizationNameParam) return organizationNameParam;
     const match = organizationsData.find(o => o.id === organizationId);
@@ -87,6 +94,18 @@ const RegionDepartmentsScreen = () => {
             <Text style={[styles.addSubtitle, { color: theme.colors.textSecondary }]}>Add a branch under this organization</Text>
           </View>
           <View style={[styles.addIcon, { backgroundColor: theme.colors.primary }]}><Ionicons name="add" size={24} color={theme.colors.white} /></View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.addCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border, marginTop: 10 }]}
+          onPress={() => shareWorkforceCsv(orgMembers, () => organizationName, organizationName || 'organization')}
+          accessibilityLabel="Export all IDs of this organization"
+          accessibilityRole="button"
+        >
+          <View style={styles.addInfo}>
+            <Text style={[styles.addTitle, { color: theme.colors.text }]}>Export IDs</Text>
+            <Text style={[styles.addSubtitle, { color: theme.colors.textSecondary }]}>All {orgMembers.length} member{orgMembers.length === 1 ? '' : 's'} of this organization as a CSV file</Text>
+          </View>
+          <View style={[styles.addIcon, { backgroundColor: theme.colors.primary }]}><Ionicons name="download-outline" size={22} color={theme.colors.white} /></View>
         </TouchableOpacity>
       </View>
 

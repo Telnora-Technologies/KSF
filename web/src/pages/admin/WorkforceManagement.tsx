@@ -17,6 +17,8 @@ import {
   Map as MapIcon,
   ArrowLeft,
   CloudOff,
+  Download,
+  FileText,
 } from 'lucide-react';
 import {
   workforceApi,
@@ -25,6 +27,8 @@ import {
   ApiOrganization,
   ApiBulkImportJob,
 } from '../../services/api';
+
+import { workforceToRows, downloadWorkforceCsv, openPrintWindow, printWorkforceTable } from '../../utils/workforceExport';
 
 const PAGE_SIZE = 20;
 const PRIMARY = '#4F46E5';
@@ -561,7 +565,7 @@ const WorkforceManagement: React.FC = () => {
       ? workforceList.map((item) => ({
           key: item.id,
           title: item.name || 'Unnamed',
-          sub: `${item.label || ''}${item.phone_number ? ' · ' + item.phone_number : ''}`,
+          sub: item.label || '',
           badge: item.is_active ? 'ACTIVE' : 'IDLE',
           onEdit: () => openModal('editWorkforce', item),
         }))
@@ -668,7 +672,7 @@ const WorkforceManagement: React.FC = () => {
           <Users className="w-[22px] h-[22px] text-gray-500 flex-shrink-0" />
           <div className="min-w-0">
             <div className="text-base font-semibold text-gray-900 truncate">{name}</div>
-            <div className="text-xs text-gray-500">{[item.label, item.phone_number].filter(Boolean).join(' · ') || 'Location member'}</div>
+            <div className="text-xs text-gray-500">{item.label || 'Location member'}</div>
           </div>
         </div>
         <div className="flex flex-col items-end gap-2 flex-shrink-0">
@@ -682,6 +686,48 @@ const WorkforceManagement: React.FC = () => {
     );
   });
 
+  // --- Export the IDs of a branch (already loaded) or of a whole organization ---
+  const [exporting, setExporting] = useState(false);
+  const exportIds = async (kind: 'csv' | 'pdf', scope: 'branch' | 'org') => {
+    const win = kind === 'pdf' ? openPrintWindow() : null; // opened inside the click so it is not blocked
+    setExporting(true);
+    try {
+      let members: ApiWorkforce[] = membersOfLocation;
+      if (scope === 'org') {
+        const res = await workforceApi.getAllWorkforce();
+        if (!res.success) throw new Error('Could not load the members.');
+        members = (res.data || []).filter((m) => m.organization_id === scopedOrg?.id && m.is_active);
+      }
+      const orgName = (id: number) => allOrganizations.find((o) => o.id === id)?.name || scopedOrg?.name || '';
+      const rows = workforceToRows(members, orgName);
+      const title = scope === 'org' ? (scopedOrg?.name || 'Organization') + ' - all IDs' : (scopedOrg?.name ? scopedOrg.name + ' - ' : '') + (scopedLocation?.name || 'Branch') + ' - IDs';
+      if (rows.length === 0) {
+        win?.close();
+        setNotice({ kind: 'error', title: 'Nothing to export', text: 'There are no members with an ID to export here yet.' });
+        return;
+      }
+      if (kind === 'csv') downloadWorkforceCsv(rows, title);
+      else printWorkforceTable(win, rows, title);
+    } catch {
+      win?.close();
+      setNotice({ kind: 'error', title: 'Export failed', text: 'Could not export. Please try again.' });
+    } finally {
+      setExporting(false);
+    }
+  };
+  const exportButtons = (scope: 'branch' | 'org') => (
+    <div className="flex gap-3">
+      <button onClick={() => exportIds('csv', scope)} disabled={exporting} aria-label={scope === 'org' ? 'Export all IDs of this organization as CSV' : 'Export IDs as CSV'}
+        className="flex-1 flex items-center justify-center gap-2 p-3.5 bg-white border border-gray-200 rounded-2xl text-[13px] font-bold text-gray-900 hover:border-gray-300 disabled:opacity-60">
+        <Download className="w-5 h-5 text-indigo-600" /> {scope === 'org' ? 'Export all IDs (CSV)' : 'Export CSV'}
+      </button>
+      <button onClick={() => exportIds('pdf', scope)} disabled={exporting} aria-label={scope === 'org' ? 'Export all IDs of this organization as PDF' : 'Export IDs as PDF'}
+        className="flex-1 flex items-center justify-center gap-2 p-3.5 bg-white border border-gray-200 rounded-2xl text-[13px] font-bold text-gray-900 hover:border-gray-300 disabled:opacity-60">
+        <FileText className="w-5 h-5 text-indigo-600" /> {scope === 'org' ? 'Export all IDs (PDF)' : 'Export PDF'}
+      </button>
+    </div>
+  );
+
   const showCsvProgress = csvJob && csvJob.status === 'processing' && screen === 'members';
 
   return (
@@ -694,6 +740,7 @@ const WorkforceManagement: React.FC = () => {
           <>
             {header(scopedOrg.name, 'Locations', Building, true)}
             {addCard('Register New Location', 'Add a branch under this organization', () => openModal('createRegion'), 'Register New Location')}
+            {exportButtons('org')}
             {regionsLoading ? (
               <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin text-indigo-600" /></div>
             ) : locationsOfOrg.length === 0 ? (
@@ -731,6 +778,7 @@ const WorkforceManagement: React.FC = () => {
               </button>
               <input ref={csvInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleScopedCsvPicked} />
             </div>
+            {exportButtons('branch')}
             {showCsvProgress && csvJob && (
               <div>
                 <div className="text-[13px] font-bold text-gray-900 mb-1.5">Assigning IDs… {csvJob.processed} of {csvJob.total}</div>

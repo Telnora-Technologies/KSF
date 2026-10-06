@@ -158,6 +158,9 @@ func AssignWorkforceID(organizationId uint, locationId uint, person workforceMod
 	// everywhere in the audit log) leaves the phone number out.
 	auditWorkforce(actor, 0, "id_assign",
 		fmt.Sprintf("%s gave ID %s to %s", actor.AuditName(), work.Label, work.Name))
+	// The answer names the new member only: do not send the Admin's own account
+	// details (roles, location, ...) back with it.
+	work.Creator = nil
 	return work, nil
 }
 
