@@ -21,6 +21,8 @@ func Router(router *mux.Router) {
 
 	// All transport routes require authentication
 	baseRoute.Use(req.AuthMiddleware)
+	// Program/route-scoped calls only for people on that program (Admin/M&E: all).
+	baseRoute.Use(programScopeMiddleware)
 
 	// ==================== DASHBOARD ROUTES ====================
 	baseRoute.HandleFunc("/dashboard/overview", GetDashboardOverviewHandler).Methods("GET")
@@ -46,6 +48,13 @@ func Router(router *mux.Router) {
 	programsRoute.HandleFunc("/{id:[0-9]+}/status", AuthMiddlewareTransportLead(UpdateProgramStatusHandler)).Methods("PUT")
 	// Delete program - requires transport lead role
 	programsRoute.HandleFunc("/{id:[0-9]+}", AuthMiddlewareTransportLead(DeleteProgramHandler)).Methods("DELETE")
+	// Program staff list: who works the program, and who may be added.
+	programsRoute.HandleFunc("/{id:[0-9]+}/staff", GetProgramStaffHandler).Methods("GET")
+	programsRoute.HandleFunc("/{id:[0-9]+}/staff", AuthMiddlewareTransportLead(AddProgramStaffHandler)).Methods("POST")
+	programsRoute.HandleFunc("/{id:[0-9]+}/staff/{user_id:[0-9]+}", AuthMiddlewareTransportLead(RemoveProgramStaffHandler)).Methods("DELETE")
+	programsRoute.HandleFunc("/{id:[0-9]+}/eligible-coordinators", GetProgramEligibleCoordinatorsHandler).Methods("GET")
+	programsRoute.HandleFunc("/{id:[0-9]+}/eligible-conductors", GetProgramEligibleConductorsHandler).Methods("GET")
+	baseRoute.HandleFunc("/staff-pool", AuthMiddlewareTransportLead(GetStaffPoolHandler)).Methods("GET")
 	// Get routes by program - same scope as the program endpoints above.
 	programsRoute.HandleFunc("/{program_id:[0-9]+}/routes", AuthMiddlewareTransportViewer(GetRoutesByProgramHandler)).Methods("GET")
 

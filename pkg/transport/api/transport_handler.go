@@ -142,7 +142,7 @@ func GetAllProgramsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	programs, total, err := usecase.GetAllPrograms(status, page, limit)
+	programs, total, err := usecase.GetAllPrograms(status, page, limit, req.GetLoggedInUser(r))
 	if err != nil {
 		// G7f: was returning the raw internal error text straight to the
 		// caller - logged server-side now, caller gets a safe, generic
@@ -309,7 +309,7 @@ func GetAllRoutesHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	routes, total, err := usecase.GetAllRoutes(page, limit)
+	routes, total, err := usecase.GetAllRoutesFor(page, limit, req.GetLoggedInUser(r))
 	if err != nil {
 		// G7f: was returning the raw internal error text straight to the
 		// caller - logged server-side now, caller gets a safe, generic
@@ -1209,7 +1209,7 @@ func CreateVehicleRequestHandler(w http.ResponseWriter, r *http.Request) {
 
 // GetPendingVehicleRequestsHandler retrieves all pending vehicle requests for dispatchers
 func GetPendingVehicleRequestsHandler(w http.ResponseWriter, r *http.Request) {
-	requests, err := usecase.GetPendingVehicleRequests()
+	requests, err := usecase.GetPendingVehicleRequestsFor(req.GetLoggedInUser(r))
 	if err != nil {
 		// G7f: was returning the raw internal error text straight to the
 		// caller - logged server-side now, caller gets a safe, generic
@@ -1422,6 +1422,10 @@ func GetDashboardOverviewHandler(w http.ResponseWriter, r *http.Request) {
 	programID, err := strconv.ParseUint(programIDStr, 10, 32)
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, "Invalid program ID", http.StatusBadRequest)
+		return
+	}
+	if err := usecase.RequireProgramAccess(req.GetLoggedInUser(r), uint(programID)); err != nil {
+		req.SendSuccessResponse(w, false, nil, "You are not on this transport program", http.StatusForbidden)
 		return
 	}
 

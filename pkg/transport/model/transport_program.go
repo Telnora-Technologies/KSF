@@ -49,12 +49,11 @@ type TransportProgram struct {
 	CreatorId    uint             `json:"creator_id" gorm:"not null"`
 	ProgramDate  time.Time        `json:"program_date" gorm:"not null"`
 	IsActive     bool             `json:"is_active" gorm:"default:true"`
-	// OperationID ties this program to the operation it serves — every route,
-	// vehicle assignment, alert and handover under it inherits that operation
-	// through this one link. Required: a transport program with no operation
-	// had no way to say who was actually eligible to run it (see
-	// CreateProgram's authorization and the coordinator/conductor pickers).
-	OperationID uint                        `json:"operation_id" gorm:"not null"`
+	// OperationID optionally links this program to an operation (a program can
+	// also be a stand-alone event). Who may see and run it comes from the
+	// program staff list (TransportProgramStaff); a linked operation only adds
+	// its rostered transport people on top.
+	OperationID *uint                      `json:"operation_id"`
 	Operation   *operationsModel.Operations `gorm:"foreignKey:OperationID" json:"operation,omitempty"`
 }
 
@@ -70,7 +69,7 @@ type TransportProgramRequest struct {
 	EndTime      *time.Time `json:"end_time"`
 	Notes        string     `json:"notes"`
 	ProgramDate  time.Time  `json:"program_date"`
-	OperationID  uint       `json:"operation_id"`
+	OperationID  *uint      `json:"operation_id"`
 }
 
 // UpdateProgramStatusRequest for updating program status
@@ -101,7 +100,6 @@ func (p TransportProgramRequest) Validate() error {
 		validation.Field(&p.PickupWindow, validation.Required.Error("pickup window is required")),
 		validation.Field(&p.ReturnWindow, validation.Required.Error("return window is required")),
 		validation.Field(&p.ProgramDate, validation.Required.Error("program date is required")),
-		validation.Field(&p.OperationID, validation.Required.Error("operation is required")),
 	)
 }
 

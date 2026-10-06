@@ -60,7 +60,7 @@ func TestSubmitCoordinatorData_ExactRetry_DoesNotDuplicate(t *testing.T) {
 	program := transportModel.TransportProgram{
 		Name: "zz_g5c_program", VenueName: "Test Venue", VenueAddress: "Test Address",
 		PickupWindow: "08:00-09:00", ReturnWindow: "17:00-18:00",
-		ProgramDate: time.Now(), CreatorId: coordinator.ID, OperationID: op.ID,
+		ProgramDate: time.Now(), CreatorId: coordinator.ID, OperationID: &op.ID,
 	}
 	require.NoError(t, db.Create(&program).Error)
 

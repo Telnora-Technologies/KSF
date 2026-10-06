@@ -48,7 +48,10 @@ func operationIdForRoute(routeId uint) (uint, error) {
 	if err != nil {
 		return 0, err
 	}
-	return program.OperationID, nil
+	if program.OperationID == nil {
+		return 0, nil
+	}
+	return *program.OperationID, nil
 }
 
 // ==================== PROGRAM USE CASES ====================
@@ -62,13 +65,21 @@ func CreateProgram(req model.TransportProgramRequest, creator userModel.Users) (
 		return nil, err
 	}
 
-	if !userUsecase.CallerHasRole(creator, userModel.ROLE_ADMIN) {
-		isLead, err := isRosteredAsRoleOnOperation(creator.ID, req.OperationID, userModel.ROLE_TRANSPORT_LEAD)
-		if err != nil {
-			return nil, err
+	// Admin, or anyone holding the Transport Lead role on their account, may
+	// create a program. A program is its own event: linking an operation is
+	// optional, and a lead who is only rostered (not permanent) can still create
+	// one for the operation they lead.
+	if !userUsecase.CallerHasRole(creator, userModel.ROLE_ADMIN) && !userUsecase.CallerHasRole(creator, userModel.ROLE_TRANSPORT_LEAD) {
+		isLead := false
+		if req.OperationID != nil {
+			var err error
+			isLead, err = isRosteredAsRoleOnOperation(creator.ID, *req.OperationID, userModel.ROLE_TRANSPORT_LEAD)
+			if err != nil {
+				return nil, err
+			}
 		}
 		if !isLead {
-			return nil, fmt.Errorf("you can only create a transport program for an operation you are the transport lead of")
+			return nil, fmt.Errorf("only an Admin or a Transport Lead can create a transport program")
 		}
 	}
 
@@ -92,6 +103,13 @@ func CreateProgram(req model.TransportProgramRequest, creator userModel.Users) (
 		return nil, err
 	}
 
+	// A Lead who creates a program is on its staff list from the start.
+	if userUsecase.CallerHasRole(creator, userModel.ROLE_TRANSPORT_LEAD) {
+		_ = database.GetDB().Create(&model.TransportProgramStaff{
+			ProgramID: program.ID, UserID: creator.ID, Role: string(userModel.ROLE_TRANSPORT_LEAD), AddedBy: creator.ID,
+		}).Error
+	}
+
 	// Log the operation
 	LogOperation(creator.ID, "create_program", "program", program.ID, program.Name,
 		fmt.Sprintf("Program created: %s at %s", program.Name, program.VenueName))
@@ -106,7 +124,8 @@ func CreateProgram(req model.TransportProgramRequest, creator userModel.Users) (
 func GetProgramCreatableOperations(actor userModel.Users) ([]operationsModel.Operations, error) {
 	var ops []operationsModel.Operations
 	db := database.GetDB()
-	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+	// Operation is optional now, so a permanent Lead may link any active one.
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_TRANSPORT_LEAD) {
 		if err := db.Where("status = ?", operationsModel.OperationStatusActive).Find(&ops).Error; err != nil {
 			return nil, err
 		}
@@ -160,6 +179,48 @@ func eligibleRosterUsers(operationId uint, role userModel.Role) ([]userModel.Use
 // for the generic per-role-group leadership screen every other role shares,
 // not this one.
 func GetMyTransportTeam(actor userModel.Users) ([]model.TransportTeamGroup, error) {
+	groups, err := getMyProgramTeams(actor)
+	if err != nil {
+		return nil, err
+	}
+	legacy, err := getMyRosterTeams(actor)
+	if err != nil {
+		return nil, err
+	}
+	return append(groups, legacy...), nil
+}
+
+// getMyProgramTeams: one group per program the actor can see - its staff by role.
+func getMyProgramTeams(actor userModel.Users) ([]model.TransportTeamGroup, error) {
+	programs, _, err := repository.GetAllPrograms("", 1, 200, visibleProgramScope(actor))
+	if err != nil {
+		return nil, err
+	}
+	groups := make([]model.TransportTeamGroup, 0, len(programs))
+	for i := range programs {
+		p := programs[i]
+		g := model.TransportTeamGroup{ProgramID: p.ID, ProgramName: p.Name}
+		if p.OperationID != nil {
+			g.OperationID = *p.OperationID
+			if p.Operation != nil {
+				g.OperationName = p.Operation.Name
+			}
+		}
+		if g.Dispatchers, err = programStaffUsers(&p, userModel.ROLE_TRANSPORT_DISPATCHER); err != nil {
+			return nil, err
+		}
+		if g.Coordinators, err = programStaffUsers(&p, userModel.ROLE_TRANSPORT_COORDINATOR); err != nil {
+			return nil, err
+		}
+		if g.Conductors, err = programStaffUsers(&p, userModel.ROLE_TRANSPORT_CONDUCTOR); err != nil {
+			return nil, err
+		}
+		groups = append(groups, g)
+	}
+	return groups, nil
+}
+
+func getMyRosterTeams(actor userModel.Users) ([]model.TransportTeamGroup, error) {
 	operationIds, err := specialRolesUsecase.GetActiveRosterOperationIdsForRole(actor.ID, specialRolesModel.SpecialRole(userModel.ROLE_TRANSPORT_LEAD))
 	if err != nil {
 		return nil, err
@@ -205,8 +266,8 @@ func GetProgram(id uint) (*model.TransportProgram, error) {
 }
 
 // GetAllPrograms retrieves all programs
-func GetAllPrograms(status string, page, limit int) ([]model.TransportProgram, int64, error) {
-	return repository.GetAllPrograms(status, page, limit)
+func GetAllPrograms(status string, page, limit int, actor userModel.Users) ([]model.TransportProgram, int64, error) {
+	return repository.GetAllPrograms(status, page, limit, visibleProgramScope(actor))
 }
 
 // UpdateProgram updates a program. CreateProgram validates Name/VenueName/
@@ -456,7 +517,7 @@ func GetRoutesByProgram(programID uint) ([]model.TransportRoute, error) {
 
 // GetAllRoutes retrieves all routes
 func GetAllRoutes(page, limit int) ([]model.TransportRoute, int64, error) {
-	return repository.GetAllRoutes(page, limit)
+	return repository.GetAllRoutes(page, limit, nil)
 }
 
 // UpdateRoute updates a route
@@ -598,12 +659,15 @@ func AssignCoordinator(routeID, coordinatorID uint, assignedBy userModel.Users) 
 	if err != nil {
 		return err
 	}
-	isCoordinator, err := isRosteredAsRoleOnOperation(coordinatorID, program.OperationID, userModel.ROLE_TRANSPORT_COORDINATOR)
+	if err := RequireProgramAccess(assignedBy, program.ID); err != nil {
+		return err
+	}
+	isCoordinator, err := isStaffOnProgram(coordinatorID, program, userModel.ROLE_TRANSPORT_COORDINATOR)
 	if err != nil {
 		return err
 	}
 	if !isCoordinator {
-		return fmt.Errorf("selected user is not rostered as transport coordinator on this route's operation")
+		return fmt.Errorf("selected user is not a coordinator on this transport program")
 	}
 
 	assignment := &model.RouteCoordinator{
@@ -1593,7 +1657,7 @@ func CreateVehicleRequest(req model.CreateVehicleRequestRequest, coordinator use
 
 // GetPendingVehicleRequests retrieves all pending vehicle requests for dispatchers to fulfill
 func GetPendingVehicleRequests() ([]model.VehicleRequest, error) {
-	return repository.GetPendingVehicleRequests()
+	return repository.GetPendingVehicleRequests(nil)
 }
 
 // GetVehicleRequestsByRoute retrieves vehicle requests for a route
@@ -1664,16 +1728,19 @@ func AssignConductorToRoute(routeID uint, req model.AssignRouteConductorRequest,
 		return fmt.Errorf("conductor not found")
 	}
 
-	operationId, err := operationIdForRoute(routeID)
+	program, err := repository.GetProgramByID(route.ProgramID)
 	if err != nil {
 		return err
 	}
-	hasConductorRole, err := isRosteredAsRoleOnOperation(req.ConductorID, operationId, userModel.ROLE_TRANSPORT_CONDUCTOR)
+	if err := RequireProgramAccess(assignedBy, program.ID); err != nil {
+		return err
+	}
+	hasConductorRole, err := isStaffOnProgram(req.ConductorID, program, userModel.ROLE_TRANSPORT_CONDUCTOR)
 	if err != nil {
 		return err
 	}
 	if !hasConductorRole {
-		return fmt.Errorf("selected user is not rostered as transport conductor on this route's operation")
+		return fmt.Errorf("selected user is not a conductor on this transport program")
 	}
 
 	if err := repository.AssignConductorToRoute(&model.RouteConductor{

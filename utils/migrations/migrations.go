@@ -43,6 +43,42 @@ var Migrations = []*gormigrate.Migration{
 		// specifics would be dishonest, not a real rollback.
 		Rollback: nil,
 	},
+	{
+		// Transport redesign (owner's "Reading 1"): transport roles become
+		// permanent account roles AND stay on rosters; program access comes from
+		// a program staff list. This copies what already exists so nobody loses
+		// anything: every roster line holding a transport role also becomes a
+		// permanent account role, and every program that was tied to an operation
+		// gets its roster's transport people as staff. Nothing is deleted, and it
+		// is safe to run on a database that has no such rows.
+		ID: "20261006000001_transport_roles_permanent_and_program_staff",
+		Migrate: func(tx *gorm.DB) error {
+			if !tx.Migrator().HasTable("special_role_assignments") || !tx.Migrator().HasTable("roles") || !tx.Migrator().HasTable("user_roles") {
+				return nil
+			}
+			roles := "'transport_lead','transport_dispatcher','transport_coordinator','transport_conductor'"
+			if err := tx.Exec(`
+				INSERT INTO user_roles (created_at, updated_at, role_id, user_id)
+				SELECT DISTINCT NOW(), NOW(), r.id, sra.user_id
+				FROM special_role_assignments sra
+				JOIN roles r ON r.id = (SELECT MIN(id) FROM roles WHERE name = sra.role)
+				WHERE sra.role IN (` + roles + `)
+				  AND NOT EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = sra.user_id AND ur.role_id = r.id)`).Error; err != nil {
+				return err
+			}
+			if !tx.Migrator().HasTable("transport_program_staff") || !tx.Migrator().HasTable("transport_programs") {
+				return nil
+			}
+			return tx.Exec(`
+				INSERT IGNORE INTO transport_program_staff (created_at, program_id, user_id, role, added_by)
+				SELECT NOW(), p.id, sra.user_id, MIN(sra.role), p.creator_id
+				FROM transport_programs p
+				JOIN special_role_assignments sra ON sra.operation_id = p.operation_id
+				WHERE p.operation_id IS NOT NULL AND sra.role IN (` + roles + `)
+				GROUP BY p.id, sra.user_id, p.creator_id`).Error
+		},
+		Rollback: nil,
+	},
 }
 
 // RunMigrations applies every migration in Migrations that hasn't already run

@@ -38,7 +38,13 @@ func GetProgramByID(id uint) (*model.TransportProgram, error) {
 }
 
 // GetAllPrograms retrieves all programs with optional filters
-func GetAllPrograms(status string, page, limit int) ([]model.TransportProgram, int64, error) {
+// ProgramScope limits a program list to what one person may see.
+type ProgramScope struct {
+	UserID       uint
+	OperationIDs []uint
+}
+
+func GetAllPrograms(status string, page, limit int, scope *ProgramScope) ([]model.TransportProgram, int64, error) {
 	db := database.GetDB()
 	var programs []model.TransportProgram
 	var total int64
@@ -206,17 +212,21 @@ func GetRoutesByProgram(programID uint) ([]model.TransportRoute, error) {
 }
 
 // GetAllRoutes retrieves all routes with pagination
-func GetAllRoutes(page, limit int) ([]model.TransportRoute, int64, error) {
+func GetAllRoutes(page, limit int, programIDs []uint) ([]model.TransportRoute, int64, error) {
 	db := database.GetDB()
 	var routes []model.TransportRoute
 	var total int64
 
-	if err := db.Model(&model.TransportRoute{}).Count(&total).Error; err != nil {
+	base := db.Model(&model.TransportRoute{})
+	if programIDs != nil {
+		base = base.Where("program_id IN ?", programIDs)
+	}
+	if err := base.Count(&total).Error; err != nil {
 		return nil, 0, exception.HandleDBError(err)
 	}
 
 	offset := (page - 1) * limit
-	if err := db.Preload(clause.Associations).
+	if err := base.Preload(clause.Associations).
 		Order("created_at DESC").
 		Limit(limit).
 		Offset(offset).
@@ -1163,10 +1173,14 @@ func FulfillVehicleRequestTx(requestId, routeId uint, vehicleIds []uint, dispatc
 }
 
 // GetPendingVehicleRequests retrieves all pending vehicle requests (for dispatchers)
-func GetPendingVehicleRequests() ([]model.VehicleRequest, error) {
+func GetPendingVehicleRequests(programIDs []uint) ([]model.VehicleRequest, error) {
 	db := database.GetDB()
 	var requests []model.VehicleRequest
-	if err := db.Preload(clause.Associations).
+	q := db.Preload(clause.Associations)
+	if programIDs != nil {
+		q = q.Where("route_id IN (SELECT id FROM transport_routes WHERE program_id IN ?)", programIDs)
+	}
+	if err := q.
 		Where("status = ?", model.VEHICLE_REQUEST_PENDING).
 		Order("created_at ASC").
 		Find(&requests).Error; err != nil {

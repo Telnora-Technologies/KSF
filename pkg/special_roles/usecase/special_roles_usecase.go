@@ -568,6 +568,24 @@ func GetTeammateUserIds(userId uint) ([]uint, error) {
 			}
 		}
 	}
+
+	// Transport people also share a team through a transport program they are
+	// staffed on (the program staff list), not only through an operation roster.
+	// Raw SQL on purpose: this package must not import transport.
+	var programMates []uint
+	if err := database.GetDB().Raw(`
+		SELECT DISTINCT other.user_id
+		FROM transport_program_staff mine
+		JOIN transport_programs p ON p.id = mine.program_id AND p.status <> 'closed'
+		JOIN transport_program_staff other ON other.program_id = mine.program_id AND other.user_id <> mine.user_id
+		WHERE mine.user_id = ?`, userId).Scan(&programMates).Error; err == nil {
+		for _, id := range programMates {
+			if !seen[id] {
+				seen[id] = true
+				ids = append(ids, id)
+			}
+		}
+	}
 	return ids, nil
 }
 

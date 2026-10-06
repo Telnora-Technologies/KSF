@@ -11,6 +11,7 @@ func Init() {
 
 	// Core transport tables
 	dbmigrate.Check(db.AutoMigrate(&TransportProgram{}))
+	dbmigrate.Check(db.AutoMigrate(&TransportProgramStaff{}))
 	dbmigrate.Check(db.AutoMigrate(&TransportRoute{}))
 	// AutoMigrate adds new columns (paused_from_status, pause_reason) but
 	// doesn't widen an existing enum column's allowed values — without this,
