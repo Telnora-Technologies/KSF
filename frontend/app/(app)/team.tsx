@@ -1,8 +1,13 @@
 import PlaceholderScreen from "@/src/features/shared/placeholder/PlaceholderScreen";
-// This component defines the content for the '/team' route.
-// C2c: used to unconditionally render the Unit Head screen set's team
-// screen, now retired - falls back to a placeholder like every other
-// route's "nothing built for this role/screen" case.
+import CrowdControlTeamScreen from "@/src/features/crowd_control/screens/TeamScreen";
+import { useSelector } from "react-redux";
+import { RootState } from "@/src/state/store";
+
+// The '/team' route: Crowd Control's "See All Personnel" (their own team). Other roles
+// that are allowed here have nothing built for this screen yet, so they get the
+// placeholder like every other not-yet-built route.
 export default function TeamRoute() {
+  const selectedRole = useSelector((state: RootState) => state.auth.selectedRole);
+  if (selectedRole === "crowd_control") return <CrowdControlTeamScreen />;
   return <PlaceholderScreen />;
 }

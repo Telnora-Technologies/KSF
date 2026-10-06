@@ -20,7 +20,7 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { DashboardSection } from '../../shared/components/DashboardSection'
 
-const ForceAlertScreen = () => {
+const ForceAlertScreen = ({ headerTitle = 'Force Alert', headerSubtitle = 'Emergency alert to your team and command' }: { headerTitle?: string; headerSubtitle?: string }) => {
   const theme = useAppTheme()
   const styles = createStyles(theme)
   const { user, selectedRole } = useSelector((state: RootState) => state.auth)
@@ -65,8 +65,8 @@ const ForceAlertScreen = () => {
   return (
     <ScreenContainer edges={['top']}>
       <AppHeader
-        title="Force Alert"
-        subtitle="Emergency alert to your team and command"
+        title={headerTitle}
+        subtitle={headerSubtitle}
         icon="megaphone"
         showBackButton
         userAvatar={user?.avatar}

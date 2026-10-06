@@ -18,6 +18,12 @@ export default function BroadcastScreen() {
       return <GideonBroadcastScreen />
     case 'crowd_control':
       return <ForceAlertScreen />
+    // Transport Lead and Dispatcher: the server lets them sound an emergency alert to
+    // their transport team and the command roles (the same shape as a field alert), so
+    // that is what their Broadcast screen is.
+    case 'transport_lead':
+    case 'transport_dispatcher':
+      return <ForceAlertScreen headerTitle="Broadcast" headerSubtitle="Alert your transport team and command" />
     default:
       return <PlaceholderScreen />
   }

@@ -6,8 +6,7 @@ import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import { 
-    useGetUsersQuery, 
-    useGetUsersLocationsQuery, 
+    useGetMyTeammatesQuery,
     useGetIncidentsQuery,
 } from '../../../state/features/apiSlice';
 
@@ -22,47 +21,50 @@ import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
 import { AttendanceCard } from '../../shared/components/AttendanceCard';
 import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
 import { FALLBACK_AVATAR_URL } from '../../../utils/userAvatar';
+import { useOnlineIds } from '../../shared/components/OnlineDot';
 
 const CommandCenterScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const { user } = useSelector((state: RootState) => state.auth);
   
-  const { data: usersData, isLoading: isLoadingUsers } = useGetUsersQuery();
-  const { data: usersLocations } = useGetUsersLocationsQuery();
+  // The person's own team(s) from the server's teammate list. This used to ask for the
+  // whole user list (which Crowd Control is not allowed to read) and guess "On Scene"
+  // from how recently a phone pinged, so the list was empty or wrong.
+  const { data: teamGroups = [], isLoading: isLoadingUsers } = useGetMyTeammatesQuery(undefined, {
+    pollingInterval: 60000,
+    skipPollingIfUnfocused: true,
+  });
   const { data: incidentsData, isLoading: isLoadingIncidents } = useGetIncidentsQuery();
-  
+  const onlineIds = useOnlineIds();
+
   const teamMembers = React.useMemo(() => {
-    if (!usersData) return [];
-    return usersData.slice(0, 10).map((apiUser) => {
-      const locationUser = usersLocations?.find(u => u.id === apiUser.id);
-      let status: 'success' | 'warning' | 'error' = 'success';
-      let label = 'Available';
-      
-      if (locationUser?.current_location) {
-        const lastUpdate = new Date(locationUser.current_location.updated_at || '');
-        const now = new Date();
-        const diffMinutes = (now.getTime() - lastUpdate.getTime()) / (1000 * 60);
-        if (diffMinutes < 10) { status = 'error'; label = 'On Scene'; }
-        else if (diffMinutes < 30) { status = 'warning'; label = 'En Route'; }
+    const seen = new Set<number>();
+    const list: { id: number; name: string; role: string; avatar: string; status: 'success' | 'neutral'; label: string; isLead: boolean }[] = [];
+    for (const group of teamGroups) {
+      for (const member of group.members) {
+        if (seen.has(member.user_id)) continue;
+        seen.add(member.user_id);
+        const isOnline = onlineIds.has(member.user_id);
+        list.push({
+          id: member.user_id,
+          name: member.name || `User #${member.user_id}`,
+          role: member.is_lead ? 'TEAM LEAD' : group.role.replace(/_/g, ' ').toUpperCase(),
+          avatar: FALLBACK_AVATAR_URL,
+          status: isOnline ? 'success' : 'neutral',
+          label: isOnline ? 'Online' : 'Offline',
+          isLead: member.is_lead,
+        });
       }
-      return {
-        id: apiUser.id,
-        name: apiUser.name,
-        role: apiUser.role?.replace(/_/g, ' ').toUpperCase() || 'Member',
-        avatar: apiUser.avatar || FALLBACK_AVATAR_URL,
-        status,
-        label,
-      };
-    });
-  }, [usersData, usersLocations]);
+    }
+    // Leads first, then online people, then by name.
+    return list.sort((a, b) => Number(b.isLead) - Number(a.isLead) || Number(b.label === 'Online') - Number(a.label === 'Online') || a.name.localeCompare(b.name));
+  }, [teamGroups, onlineIds]);
 
   const teamStats = React.useMemo(() => {
-    const available = teamMembers.filter(m => m.label === 'Available').length;
-    const onScene = teamMembers.filter(m => m.label === 'On Scene').length;
-    return { available, onScene };
+    const online = teamMembers.filter((m) => m.label === 'Online').length;
+    return { online, total: teamMembers.length };
   }, [teamMembers]);
-
   const crowdControlIncidents = React.useMemo(() => {
     if (!incidentsData) return [];
     return incidentsData.filter(inc => inc.report_type === 'crowd_control');
@@ -86,8 +88,8 @@ const CommandCenterScreen = () => {
       />
 
       <View style={styles.statsContainer}>
-        <StatCard count={teamStats.available} label="Ready" color={theme.colors.success} />
-        <StatCard count={teamStats.onScene} label="In Field" color={theme.colors.error} />
+        <StatCard count={teamStats.online} label="Online" color={theme.colors.success} />
+        <StatCard count={teamStats.total} label="Team" color={theme.colors.error} />
         <StatCard count={crowdControlIncidents.length} label="Reports" color={theme.colors.info} />
       </View>
 
