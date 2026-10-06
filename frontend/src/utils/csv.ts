@@ -12,7 +12,10 @@ const FORMULA_TRIGGER_CHARS = ['=', '+', '-', '@'];
 export const escapeCSV = (val: unknown): string => {
   if (val === null || val === undefined) return '';
   let s = String(val);
-  if (FORMULA_TRIGGER_CHARS.includes(s[0])) {
+  // A plain phone number or number (+2348012345678, -5) is not a formula: prefixing it
+  // put a literal apostrophe in front of every phone number in the exports.
+  const looksNumeric = /^[+-]?[\d\s().-]+$/.test(s);
+  if (FORMULA_TRIGGER_CHARS.includes(s[0]) && !looksNumeric) {
     s = `'${s}`;
   }
   if (s.includes(',') || s.includes('"') || s.includes('\n')) {

@@ -11,7 +11,7 @@ import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
 import {
   useGetVipMembersQuery,
-  useGetVehiclesQuery,
+  useGetVipVehiclesQuery,
   useGetIncidentsQuery,
   useCreateBroadcastMutation,
   useGetBroadcastsQuery
@@ -36,7 +36,9 @@ const DashboardScreen = () => {
   // API hooks
   const { data: broadcasts } = useGetBroadcastsQuery()
   const { data: vipMembers } = useGetVipMembersQuery()
-  const { data: vehicles } = useGetVehiclesQuery()
+  // VIP vehicles (the traffic vehicle list is refused for Access Control, so this
+  // counter was always 0)
+  const { data: vehicles } = useGetVipVehiclesQuery()
   const { data: incidents } = useGetIncidentsQuery()
   const [createBroadcast] = useCreateBroadcastMutation()
 
