@@ -140,7 +140,7 @@ export default function ChatScreen() {
     refetch: refetchConversations,
   } = useGetChatConversationsQuery(undefined, { 
     pollingInterval: 30000,
-    skipPollingIfUnfocused: false,
+    skipPollingIfUnfocused: true,
     refetchOnMountOrArgChange: 5, // Re-fetch every 5 seconds on mount
   });
 
@@ -164,7 +164,7 @@ export default function ChatScreen() {
     // run as a slower fallback while it's connected, and at the original
     // faster interval when it isn't (e.g. still connecting, or the socket
     // dropped and hasn't reconnected yet).
-    pollingInterval: !selectedConversationId ? 0 : isLiveConnected ? 30000 : 10000,
+    pollingInterval: !selectedConversationId ? 0 : isLiveConnected ? 30000 : 10000, skipPollingIfUnfocused: true,
   });
 
   // Merge REST history with live-delivered messages, de-duplicating by id —

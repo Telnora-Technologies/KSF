@@ -196,7 +196,7 @@ const RoutineCheckCard: React.FC = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const { selectedRole } = useSelector((state: RootState) => state.auth);
-  const { data: requests = [] } = useGetRoutineCheckRequestsQuery(undefined, { pollingInterval: 30000 });
+  const { data: requests = [] } = useGetRoutineCheckRequestsQuery(undefined, { pollingInterval: 30000, skipPollingIfUnfocused: true});
   const { data: askOptions = [] } = useGetRoutineCheckAskOptionsQuery();
   const waiting = requests.filter((r) => r.for_me && !r.my_answered_at).length;
   const canAsk = askOptions.length > 0;

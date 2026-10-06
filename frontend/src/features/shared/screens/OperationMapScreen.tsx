@@ -118,7 +118,7 @@ const OperationMapScreen = () => {
 
   const { data, isLoading, isError, error, refetch } = useGetOperationMapQuery(opId ?? 0, {
     skip: !opId,
-    pollingInterval: 30000,
+    pollingInterval: 30000, skipPollingIfUnfocused: true,
   });
 
   const [roleFilter, setRoleFilter] = useState<string>('all'); // 'all' | 'online' | a role id
@@ -128,7 +128,7 @@ const OperationMapScreen = () => {
   // operation's Gideon and its team leads; anyone else just sees no panel).
   const { currentData: nearest, isFetching: nearestLoading, isError: nearestError } = useGetNearestRespondersQuery(selectedIncident?.id ?? 0, {
     skip: !selectedIncident,
-    pollingInterval: 30000,
+    pollingInterval: 30000, skipPollingIfUnfocused: true,
   });
   // Movement trail of the chosen person (Admin, M&E, the operation's Gideon and its
   // team leads only - the server enforces it; the button is only offered to them).
@@ -136,7 +136,7 @@ const OperationMapScreen = () => {
   const [trailMinutes, setTrailMinutes] = useState(0); // 0 = since check-in
   const { currentData: trail, isFetching: trailLoading, isError: trailError, error: trailErr } = useGetOperationTrailQuery(
     { operationId: opId ?? 0, userId: trailFor?.user_id ?? 0, minutes: trailMinutes },
-    { skip: !trailFor || !opId, pollingInterval: 30000 },
+    { skip: !trailFor || !opId, pollingInterval: 30000, skipPollingIfUnfocused: true},
   );
   // How far the map is zoomed, so close-together people can be grouped.
   const [zoom, setZoom] = useState<{ latitudeDelta: number; longitudeDelta: number } | null>(null);
@@ -144,12 +144,19 @@ const OperationMapScreen = () => {
   const [trackChanges, setTrackChanges] = useState(true);
   const mapRef = useRef<MapView>(null);
 
-  // Draw the name pins, then stop re-reading them so the map stays smooth.
+  // Draw the name pins, then stop re-reading them so the map stays smooth. A pin
+  // only needs redrawing when something it shows actually changed (who, role,
+  // online, position) - not on every 30 s refresh that brings the same picture,
+  // which made the phone re-render every pin bitmap each time.
+  const pinsKey = useMemo(
+    () => (data?.people ?? []).map((p) => `:::::`).join('|'),
+    [data],
+  );
   useEffect(() => {
     setTrackChanges(true);
     const t = setTimeout(() => setTrackChanges(false), 1500);
     return () => clearTimeout(t);
-  }, [data, roleFilter, zoom?.latitudeDelta]);
+  }, [pinsKey, roleFilter, zoom?.latitudeDelta]);
 
   const people = useMemo(() => data?.people ?? [], [data]);
   const roles = useMemo(() => Array.from(new Set(people.map((p) => p.role))), [people]);
@@ -477,7 +484,7 @@ const OperationMapScreen = () => {
           <Text style={styles.legendText}>★ team lead · a number is a group, tap to open it</Text>
         </View>
 
-        <Text style={styles.privacy}>Admin, M&E and the operation's Gideon see everybody here. Team leads see their own team. Everyone else sees only themselves.</Text>
+        <Text style={styles.privacy}>Admin, M&E and the operation&apos;s Gideon see everybody here. Team leads see their own team. Everyone else sees only themselves.</Text>
 
         {data.incidents.length > 0 && (
           <>

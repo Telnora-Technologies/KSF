@@ -36,7 +36,7 @@ const TrackingScreen = () => {
   const { user: authUser } = useSelector((state: RootState) => state.auth);
   const onlineIds = useOnlineIds();
 
-  const { data: usersData, isLoading: loading } = useGetUsersLocationsQuery(undefined, { pollingInterval: 10000 });
+  const { data: usersData, isLoading: loading } = useGetUsersLocationsQuery(undefined, { pollingInterval: 10000, skipPollingIfUnfocused: true});
   const { data: userInfo } = useGetUserInfoQuery();
 
   const [currentLocation, setCurrentLocation] = useState<{ latitude: number, longitude: number } | null>(null);

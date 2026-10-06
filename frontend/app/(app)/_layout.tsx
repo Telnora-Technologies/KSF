@@ -98,7 +98,7 @@ export default function AppLayout() {
   }, []);
 
   const { data: chatConversations = [] } = useGetChatConversationsQuery(undefined, {
-    pollingInterval: isAuthenticated ? 15000 : 0,
+    pollingInterval: isAuthenticated ? 15000 : 0, skipPollingIfUnfocused: true,
     skip: !isAuthenticated,
   });
 
@@ -129,68 +129,74 @@ export default function AppLayout() {
   // The role list is kept fresh by RoleRefreshProvider (root layout), which also runs on
   // the no-role screen outside this layout.
 
+  // Send the phone's position every 30 s while the app is open. It only runs in the
+  // foreground (only foreground location permission is asked for, and a background
+  // app cannot read the GPS reliably), never starts a second reading while one is
+  // still pending, gives up on a reading that hangs, and is cleaned up even when
+  // the screen goes away before the permission question has been answered.
   useEffect(() => {
-    let locationInterval: any;
+    if (!isAuthenticated || user?.must_change_password) return;
+    let cancelled = false;
+    let inFlight = false;
+    let locationInterval: ReturnType<typeof setInterval> | undefined;
 
-    const startLocationTracking = async () => {
-      if (!isAuthenticated) return;
+    const withTimeout = <T,>(promise: Promise<T>, ms: number) =>
+      Promise.race([
+        promise,
+        new Promise<T>((_, reject) => setTimeout(() => reject(new Error('location timeout')), ms)),
+      ]);
 
-      let { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        console.error('Permission to access location was denied');
-        return;
-      }
+    const sendLocation = async () => {
+      if (cancelled || inFlight || AppState.currentState !== 'active') return;
+      inFlight = true;
+      try {
+        const location = await withTimeout(Location.getCurrentPositionAsync({}), 20000);
+        const { latitude, longitude } = location.coords as any;
 
-      locationInterval = setInterval(async () => {
-        try {
-          let location = await Location.getCurrentPositionAsync({});
-          const { latitude, longitude } = location.coords as any;
+        const lastLocation = lastLocationRef.current;
+        let address = lastLocation?.address || 'Fetching address...';
 
-          const lastLocation = lastLocationRef.current;
-          let address = lastLocation?.address || "Fetching address...";
+        const distanceMoved = lastLocation ? getDistance(lastLocation.latitude, lastLocation.longitude, latitude, longitude) : Infinity;
 
-          const distanceMoved = lastLocation ? getDistance(lastLocation.latitude, lastLocation.longitude, latitude, longitude) : Infinity;
-
-          if (distanceMoved > 50) {
-            console.log("User moved significantly, fetching new address...");
-            let addressResponse = await Location.reverseGeocodeAsync({ latitude, longitude });
-
-            if (addressResponse && addressResponse.length > 0) {
-              const { name, street, city } = addressResponse[0];
-              address = name || `${street}, ${city}`;
-            } else {
-              address = "Unknown Location";
-            }
-          }
-
-          if (!address || !address.trim() || !latitude || !longitude) {
-            console.error("Invalid location data:", { address, latitude, longitude });
-            return;
-          }
-
-          lastLocationRef.current = { latitude, longitude, address };
-
-          console.log("Updating location:", { latitude, longitude, address });
-          await updateUserLocation({ address, latitude, longitude }).unwrap();
-          hasLoggedLocationErrorRef.current = false;
-
-        } catch (error) {
-          if (!hasLoggedLocationErrorRef.current) {
-            console.error("Failed to update location:", error);
-            hasLoggedLocationErrorRef.current = true;
+        if (distanceMoved > 50) {
+          const addressResponse = await withTimeout(Location.reverseGeocodeAsync({ latitude, longitude }), 15000);
+          if (addressResponse && addressResponse.length > 0) {
+            const { name, street, city } = addressResponse[0];
+            address = name || `${street}, ${city}`;
+          } else {
+            address = 'Unknown Location';
           }
         }
-      }, 30000);
+
+        if (!address || !address.trim() || !latitude || !longitude) return;
+
+        lastLocationRef.current = { latitude, longitude, address };
+        await updateUserLocation({ address, latitude, longitude }).unwrap();
+        hasLoggedLocationErrorRef.current = false;
+      } catch (error) {
+        if (__DEV__ && !hasLoggedLocationErrorRef.current) {
+          console.error('Failed to update location:', error);
+        }
+        hasLoggedLocationErrorRef.current = true;
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    const startLocationTracking = async () => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (cancelled) return; // signed out (or re-rendered) while the question was open
+      if (status !== 'granted') return;
+      locationInterval = setInterval(sendLocation, 30000);
     };
 
     startLocationTracking();
 
     return () => {
-      if (locationInterval) {
-        clearInterval(locationInterval);
-      }
+      cancelled = true;
+      if (locationInterval) clearInterval(locationInterval);
     };
-  }, [isAuthenticated, updateUserLocation]);
+  }, [isAuthenticated, user?.must_change_password, updateUserLocation]);
 
   // "I'm here": about once a minute while the app is on screen, so the server
   // can show this person as Online (it counts someone online for 3 minutes

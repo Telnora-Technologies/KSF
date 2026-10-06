@@ -58,7 +58,10 @@ export function RoleRefreshProvider({ children }: { children: React.ReactNode })
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') refreshNow();
     });
-    const interval = setInterval(refreshNow, 60000);
+    // Only while the app is open: a background app does not need to ask every minute.
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') refreshNow();
+    }, 60000);
     return () => {
       subscription.remove();
       clearInterval(interval);

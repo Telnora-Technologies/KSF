@@ -40,8 +40,8 @@ const QRFDashboardScreen = () => {
   // This is a screen people sit and watch for a new job — pollingInterval (on
   // top of the focus/reconnect refetch every query already gets) keeps the
   // queue and the assigned list current without a manual pull, in ms.
-  const { data: incidents, isLoading: incidentsLoading } = useGetQRFAssignedIncidentsQuery(undefined, { pollingInterval: 30000 });
-  const { data: queue, isLoading: queueLoading } = useGetQRFEscalationQueueQuery(undefined, { pollingInterval: 30000 });
+  const { data: incidents, isLoading: incidentsLoading } = useGetQRFAssignedIncidentsQuery(undefined, { pollingInterval: 30000, skipPollingIfUnfocused: true});
+  const { data: queue, isLoading: queueLoading } = useGetQRFEscalationQueueQuery(undefined, { pollingInterval: 30000, skipPollingIfUnfocused: true});
   const { data: closedToday } = useGetClosedTodayIncidentsQuery();
   const { data: userInfo } = useGetUserInfoQuery();
   const [acceptIncident, { isLoading: isAccepting }] = useAcceptIncidentMutation();

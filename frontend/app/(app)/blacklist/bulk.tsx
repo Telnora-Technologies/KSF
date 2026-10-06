@@ -60,7 +60,7 @@ const BlacklistBulkImportScreen = () => {
     // "processing" instead of holding one request open for a large file.
     const { data: job, isError: jobLookupFailed } = useGetBulkBlacklistImportJobQuery(activeJobId as number, {
         skip: activeJobId === null,
-        pollingInterval: jobDone ? 0 : 2000,
+        pollingInterval: jobDone ? 0 : 2000, skipPollingIfUnfocused: true,
     });
 
     useEffect(() => {

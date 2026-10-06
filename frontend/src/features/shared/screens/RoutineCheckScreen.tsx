@@ -62,7 +62,7 @@ const RoutineCheckScreen = () => {
   const [createCheck, { isLoading: sending }] = useCreateRoutineCheckMutation();
   const { selectedRole } = useSelector((state: RootState) => state.auth);
   const { data: askOptions = [] } = useGetRoutineCheckAskOptionsQuery();
-  const { data: requests = [], refetch: refetchRequests } = useGetRoutineCheckRequestsQuery(undefined, { pollingInterval: 30000 });
+  const { data: requests = [], refetch: refetchRequests } = useGetRoutineCheckRequestsQuery(undefined, { pollingInterval: 30000, skipPollingIfUnfocused: true});
   const [createRequest, { isLoading: asking }] = useCreateRoutineCheckRequestMutation();
 
   // Asking for routine checks (only offered to team leads, Gideon and Admin).

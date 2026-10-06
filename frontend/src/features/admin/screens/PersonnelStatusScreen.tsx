@@ -52,7 +52,7 @@ const PersonnelStatusScreen = () => {
   // Same 10s cadence as the Tracking screen's own live list - this data is
   // already being polled that often elsewhere, so nothing new is added to
   // how often the server gets asked.
-  const { data: usersData, isLoading } = useGetUsersLocationsQuery(undefined, { pollingInterval: 10000 });
+  const { data: usersData, isLoading } = useGetUsersLocationsQuery(undefined, { pollingInterval: 10000, skipPollingIfUnfocused: true});
 
   const personnel = useMemo(() => {
     const rows = (usersData || []).map((u) => {

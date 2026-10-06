@@ -117,7 +117,7 @@ const BulkOperationsScreen = () => {
   // out before the last row is done.
   const { data: job, isError: jobLookupFailed } = useGetBulkUserImportJobQuery(activeJobId as number, {
     skip: activeJobId === null,
-    pollingInterval: jobDone ? 0 : 2000,
+    pollingInterval: jobDone ? 0 : 2000, skipPollingIfUnfocused: true,
   });
   const dispatch = useDispatch();
 

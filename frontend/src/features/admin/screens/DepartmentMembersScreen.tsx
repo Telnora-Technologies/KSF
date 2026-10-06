@@ -61,7 +61,7 @@ const DepartmentMembersScreen = () => {
   // it's done.
   const { data: uploadJob, isError: jobLookupFailed } = useGetWorkforceUploadJobQuery(activeJobId as number, {
     skip: activeJobId === null,
-    pollingInterval: jobDone ? 0 : 2000,
+    pollingInterval: jobDone ? 0 : 2000, skipPollingIfUnfocused: true,
   });
 
   useEffect(() => {

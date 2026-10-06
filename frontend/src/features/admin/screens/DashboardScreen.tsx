@@ -26,7 +26,7 @@ const AdminDashboardScreen = () => {
   // without a manual pull, in ms.
   const { data: stats } = useGetDashboardStatsQuery(undefined, {
     skip: !isAuthenticated,
-    pollingInterval: 60000,
+    pollingInterval: 60000, skipPollingIfUnfocused: true,
   });
   const { data: userCounts } = useGetUserCountsQuery(undefined, {
     skip: !isAuthenticated

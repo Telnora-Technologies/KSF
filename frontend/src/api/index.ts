@@ -3,7 +3,13 @@ import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LoginResponse } from '../types';
 import { extractRenewedToken } from '../utils/sessionRenewal';
-import { FALLBACK_AVATAR_URL } from '../utils/userAvatar';
+import { FALLBACK_AVATAR_URL } from '../utils/userAvatar';
+
+// Release builds stay quiet: these lines (token events, every request URL) only help
+// while developing, and cost time and logcat noise on a low-end phone.
+const devLog = (...args: unknown[]) => {
+  if (__DEV__) console.log(...args);
+};
 
 const API_HOST = process.env.EXPO_PUBLIC_API_HOST || 'api.koinoniaspecialforces.site';
 const API_PROTOCOL = process.env.EXPO_PUBLIC_API_PROTOCOL || 'https';
@@ -52,9 +58,9 @@ export const setAuthToken = async (token: string, remember: boolean = true) => {
         } else {
             await SecureStore.deleteItemAsync(TOKEN_KEY);
         }
-        console.log('✅ Token saved successfully');
+        devLog('✅ Token saved successfully');
     } catch (err) {
-        console.log('❌ Error saving token:', err);
+        devLog('❌ Error saving token:', err);
     }
 };
 
@@ -62,24 +68,24 @@ export const clearAuthToken = async () => {
     try {
         cachedToken = undefined;
         await SecureStore.deleteItemAsync(TOKEN_KEY);
-        console.log('🗑️ Token cleared');
+        devLog('🗑️ Token cleared');
     } catch (err) {
-        console.log('❌ Error clearing token:', err);
+        devLog('❌ Error clearing token:', err);
     }
 };
 
 export const getStoredAuthToken = async (): Promise<string | undefined> => {
     if (cachedToken) {
-        console.log('🔑 Using cached token');
+        devLog('🔑 Using cached token');
         return cachedToken;
     }
     try {
         const t = await SecureStore.getItemAsync(TOKEN_KEY);
         cachedToken = t ?? undefined;
-        console.log('🔑 Token retrieved from storage:', !!t);
+        devLog('🔑 Token retrieved from storage:', !!t);
         return t ?? undefined;
     } catch (err) {
-        console.log('❌ Error retrieving token:', err);
+        devLog('❌ Error retrieving token:', err);
         return undefined;
     }
 };
@@ -90,14 +96,14 @@ apiClient.interceptors.request.use(async (config) => {
         if (!config.headers) config.headers = {} as any;
         const token = cachedToken || await SecureStore.getItemAsync(TOKEN_KEY) || undefined;
 
-        console.log('📡 API Request:', config.method?.toUpperCase(), config.url);
+        devLog('📡 API Request:', config.method?.toUpperCase(), config.url);
 
         if (token) {
             cachedToken = token;
             (config.headers as any)['Authorization'] = `Bearer ${token}`;
         }
     } catch (e) {
-        console.log('❌ Interceptor error:', e);
+        devLog('❌ Interceptor error:', e);
     }
     return config;
 }, (error) => {
@@ -120,7 +126,7 @@ apiClient.interceptors.response.use(
         return response;
     },
     (error) => {
-        console.log('❌ API Error:', error.config?.url, 'Status:', error.response?.status);
+        devLog('❌ API Error:', error.config?.url, 'Status:', error.response?.status);
         swapInRenewedToken(error.response?.headers);
         if (error.response?.status === 401) {
             clearAuthToken();
@@ -162,7 +168,7 @@ export const apiLogin = async (username: string, password: string, remember: boo
         }
         return payload;
     } catch (error: any) {
-        console.log('❌ Login failed:', error.response?.data || error.message);
+        devLog('❌ Login failed:', error.response?.data || error.message);
         throw new Error(error.response?.data?.message || 'Authentication failed');
     }
 };
