@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, AlertTriangle, CheckCircle, ChevronRight, XCircle, Clock, Users, User,
-  MessageSquare, BarChart2, Flag, Square, ArrowUpCircle, Truck,
+  MessageSquare, BarChart2, Square, ArrowUpCircle, Truck,
 } from 'lucide-react';
 import { transportApi } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
@@ -221,6 +221,11 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
   const seatShortfall = confirmedCount - totalAssignedSeats;
   const primaryAlert = alerts[0];
   const latestMessage = messages[0];
+  // Lead view: the Coordinator Report is the latest message the route's
+  // coordinator sent; Dispatcher Status is the latest one from anybody who is
+  // neither the coordinator nor the person looking (so not their own messages).
+  const coordinatorMessage = coordinator ? messages.find((m) => m.sender_id === coordinator.id) : undefined;
+  const dispatcherMessage = messages.find((m) => m.sender_id !== coordinator?.id && m.sender_id !== Number(user?.id));
   const coordinatorName = coordinator ? `${coordinator.firstname} ${coordinator.lastname}` : '';
   const availableConductors = eligibleConductors.filter(
     (c) => !routeConductors.some((rc) => rc.conductor_id === Number(c.id))
@@ -462,7 +467,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
             {route.name} {formatRouteCode(route.id)} {route.meeting_point_address}
           </p>
           <p className="text-xs text-gray-500">
-            {program?.name || 'Morning Shift'} &middot; {route.pickup_time_window || 'Today 05:30 - 08:30'}
+            {[program?.name, route.pickup_time_window].filter(Boolean).join(' · ') || 'Time not set'}
           </p>
         </div>
 
@@ -483,7 +488,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
           </p>
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-gray-500">
-              {coordinatorName || 'Unassigned'} &middot; Expediter &middot; {assignments[0]?.vehicle?.driver_name || detail.vehicles[0]?.driver_name || 'Driver pending'}
+              {coordinatorName || 'Unassigned'} &middot; {(assignments[0]?.vehicle?.driver_name || detail.vehicles[0]?.driver_name) ? ('Driver: ' + (assignments[0]?.vehicle?.driver_name || detail.vehicles[0]?.driver_name)) : 'Driver pending'}
             </p>
             <div className="flex items-center gap-2">
               {coordinator && (
@@ -528,11 +533,11 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
 
         <div className={card}>
           <SectionTitle icon={<User className="w-4 h-4 text-primary-500" />} title="Coordinator Report" chevron />
-          {latestMessage ? (
+          {coordinatorMessage ? (
             <>
-              <Badge label="URGENT" tone="error" />
-              <p className="text-xs text-gray-500">{senderName(latestMessage)} &middot; {formatTimeAgo(latestMessage.created_at)}</p>
-              <p className="text-[13px] text-gray-800">{latestMessage.content}</p>
+              {coordinatorMessage.type === 'urgent' && <Badge label="URGENT" tone="error" />}
+              <p className="text-xs text-gray-500">{senderName(coordinatorMessage)} &middot; {formatTimeAgo(coordinatorMessage.created_at)}</p>
+              <p className="text-[13px] text-gray-800">{coordinatorMessage.content}</p>
               <button onClick={() => openComposer('request_update')} className={`${secondaryBtn} w-full`}>Request Update</button>
             </>
           ) : empty('No coordinator report yet.')}
@@ -540,15 +545,12 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
 
         <div className={card}>
           <SectionTitle icon={<MessageSquare className="w-4 h-4 text-primary-500" />} title="Dispatcher Status" />
-          {messages[1] ? (
+          {dispatcherMessage ? (
             <>
-              <p className="text-xs text-gray-500">{senderName(messages[1], 'Dispatcher')} &middot; {formatTimeAgo(messages[1].created_at)}</p>
-              <p className="text-[13px] text-gray-800">{messages[1].content}</p>
+              <p className="text-xs text-gray-500">{senderName(dispatcherMessage, 'Dispatcher')} &middot; {formatTimeAgo(dispatcherMessage.created_at)}</p>
+              <p className="text-[13px] text-gray-800">{dispatcherMessage.content}</p>
             </>
           ) : empty('No dispatcher follow-up yet.')}
-          <p className="text-xs text-gray-500">
-            {latestLog?.submitted_by || 'Coordinator'} &middot; {latestLog?.submitted_by || 'Field team'}
-          </p>
         </div>
 
         <div className={card}>
@@ -703,7 +705,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
 
       <div className="space-y-1">
         <p className="text-[17px] font-bold text-gray-800">{formatRouteCode(route.id)} {route.name}</p>
-        <p className="text-xs text-gray-500">Program: {program?.name || 'Morning Shift'}</p>
+        <p className="text-xs text-gray-500">Program: {program?.name || '-'}</p>
       </div>
 
       {seatShortfall > 0 && (
@@ -718,7 +720,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
           <p className="text-[13px] font-semibold text-yellow-600">
             {seatShortfall} Over Capacity | {confirmedCount}/{totalAssignedSeats} Riders
           </p>
-          <p className="text-xs text-gray-500">Last updated by Coordinator {coordinatorName || 'Unassigned'}</p>
+          <p className="text-xs text-gray-500">Assigned coordinator: {coordinatorName || 'Unassigned'}</p>
         </div>
       )}
 
@@ -787,10 +789,6 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
         ) : empty('No conductors rostered onto this route yet.')}
       </div>
 
-      <div className="flex items-center gap-2 text-red-600 text-xs font-bold">
-        <Flag className="w-3.5 h-3.5" />
-        <span>Flag for Lead Attention</span>
-      </div>
 
       {latestLog && (
         <div className="bg-white rounded-xl border border-gray-100 p-3 space-y-1">

@@ -19,7 +19,6 @@ import {
   useEscalateTransportAlertMutation,
   useGetTransportAlertsQuery,
   useGetTransportMessagesQuery,
-  useGetTransportProgramsQuery,
   useGetTransportProgramByIdQuery,
   useGetTransportRouteByIdQuery,
   useGetVehicleAssignmentsByRouteQuery,
@@ -71,12 +70,6 @@ const RouteDetailScreen = () => {
   const [selectedConductorId, setSelectedConductorId] = useState<number | null>(null)
   const [logTab, setLogTab] = useState<LogTab>('unread')
 
-  const { data: programs = [] } = useGetTransportProgramsQuery({})
-  // The program being run: still in pickup, or - once the Lead taps Start Return - in return.
-  // This used to look at pickup programs only, so every one of these screens went blank
-  // the moment the Lead started the return.
-  const activeProgram = programs.find((p) => p.status === 'pickup_active') || programs.find((p) => p.status === 'return_active')
-
   const {
     data: routeData,
     isLoading: isLoadingRoute,
@@ -93,20 +86,20 @@ const RouteDetailScreen = () => {
     refetch: refetchMessages,
   } = useGetTransportMessagesQuery(parsedRouteId, { skip: !parsedRouteId })
 
+  // This route's OWN program (name, alerts and staff come from it - not from
+  // whichever program happens to be active).
+  const { data: routeProgram } = useGetTransportProgramByIdQuery(routeData?.route?.program_id as number, {
+    skip: !routeData?.route?.program_id,
+  })
+
   const {
     data: alerts = [],
     refetch: refetchAlerts,
   } = useGetTransportAlertsQuery(
-    { programId: activeProgram?.id || 0, isResolved: false },
-    { skip: !activeProgram }
+    { programId: routeProgram?.id || 0, isResolved: false },
+    { skip: !routeProgram }
   )
 
-  // The route detail response doesn't expose the program's operation_id
-  // directly, so fetch the program itself (it now carries operation_id) once
-  // we know the route's program_id.
-  const { data: routeProgram } = useGetTransportProgramByIdQuery(routeData?.route?.program_id as number, {
-    skip: !routeData?.route?.program_id,
-  })
   // The route pickers list the people on this program's staff list.
   const staffProgramId = routeProgram?.id
 
@@ -145,6 +138,11 @@ const RouteDetailScreen = () => {
   const routeAlerts = useMemo(() => alerts.filter((alert) => alert.route_id === parsedRouteId), [alerts, parsedRouteId])
   const primaryAlert = routeAlerts[0]
   const latestMessage = messages[0]
+  // Lead view: the Coordinator Report is the latest message the route's
+  // coordinator sent; Dispatcher Status is the latest one from anybody who is
+  // neither the coordinator nor the person looking (so not their own messages).
+  const coordinatorMessage = coordinator ? messages.find((m) => m.sender_id === coordinator.id) : undefined
+  const dispatcherMessage = messages.find((m) => m.sender_id !== coordinator?.id && m.sender_id !== Number(user?.id))
   // Positive = shortage (more confirmed riders than assigned seats),
   // negative = spare seats. The old `Math.max(local, -local)` here always
   // returned a non-negative number regardless of which side it was on,
@@ -179,9 +177,9 @@ const RouteDetailScreen = () => {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
-    await Promise.all([refetchRoute(), refetchAssignments(), refetchMessages(), ...(activeProgram ? [refetchAlerts()] : [])])
+    await Promise.all([refetchRoute(), refetchAssignments(), refetchMessages(), ...(routeProgram ? [refetchAlerts()] : [])])
     setRefreshing(false)
-  }, [activeProgram, refetchAlerts, refetchAssignments, refetchMessages, refetchRoute])
+  }, [routeProgram, refetchAlerts, refetchAssignments, refetchMessages, refetchRoute])
 
   const openComposer = useCallback((mode: ComposerMode) => {
     setComposerMode(mode)
@@ -347,7 +345,7 @@ const RouteDetailScreen = () => {
             <Text style={styles.routeTitle}>
               {route.name} {formatRouteCode(route.id)} {route.meeting_point_address}
             </Text>
-            <Text style={styles.subtitle}>{activeProgram?.name || 'Morning Shift'} · {route.pickup_time_window || 'Today 05:30 - 08:30'}</Text>
+            <Text style={styles.subtitle}>{[routeProgram?.name, route.pickup_time_window].filter(Boolean).join(' · ') || 'Time not set'}</Text>
           </View>
 
           <View style={styles.shortageCard}>
@@ -363,7 +361,7 @@ const RouteDetailScreen = () => {
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={styles.metaText}>
-                {coordinator ? `${coordinator.firstname} ${coordinator.lastname}` : 'Unassigned'} · Expediter · {assignments[0]?.vehicle?.driver_name || 'Driver pending'}
+                {coordinator ? `${coordinator.firstname} ${coordinator.lastname}` : 'Unassigned'} · {assignments[0]?.vehicle?.driver_name ? `Driver: ${assignments[0].vehicle.driver_name}` : 'Driver pending'}
               </Text>
               <TouchableOpacity
                 style={{ backgroundColor: theme.colors.primary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
@@ -424,11 +422,11 @@ const RouteDetailScreen = () => {
               </View>
               <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
             </View>
-            {latestMessage ? (
+            {coordinatorMessage ? (
               <>
-                <StatusBadge label="URGENT" type="error" />
-                <Text style={styles.messageSender}>{latestMessage.sender?.name || 'Coordinator'} · {formatTimeAgo(latestMessage.created_at)}</Text>
-                <Text style={styles.messageText}>{latestMessage.content}</Text>
+                {coordinatorMessage.type === 'urgent' && <StatusBadge label="URGENT" type="error" />}
+                <Text style={styles.messageSender}>{coordinatorMessage.sender?.name || 'Coordinator'} · {formatTimeAgo(coordinatorMessage.created_at)}</Text>
+                <Text style={styles.messageText}>{coordinatorMessage.content}</Text>
                 <TouchableOpacity
                   style={styles.secondaryAction}
                   onPress={() => openComposer('request_update')}
@@ -450,17 +448,14 @@ const RouteDetailScreen = () => {
                 <Text style={styles.sectionTitle}>Dispatcher Status</Text>
               </View>
             </View>
-            {messages[1] ? (
+            {dispatcherMessage ? (
               <>
-                <Text style={styles.messageSender}>{messages[1].sender?.name || 'Dispatcher'} · {formatTimeAgo(messages[1].created_at)}</Text>
-                <Text style={styles.messageText}>{messages[1].content}</Text>
+                <Text style={styles.messageSender}>{dispatcherMessage.sender?.name || 'Dispatcher'} · {formatTimeAgo(dispatcherMessage.created_at)}</Text>
+                <Text style={styles.messageText}>{dispatcherMessage.content}</Text>
               </>
             ) : (
               <Text style={styles.emptyText}>No dispatcher follow-up yet.</Text>
             )}
-            <Text style={styles.metaText}>
-              {routeData?.data_log_entries?.[0]?.submitted_by || 'Coordinator'} · {latestLog?.submitted_by || 'Field team'}
-            </Text>
           </View>
 
           <View style={styles.sectionCard}>
@@ -674,7 +669,7 @@ const RouteDetailScreen = () => {
           <Text style={styles.routeTitle}>
             {formatRouteCode(route.id)} {route.name}
           </Text>
-          <Text style={styles.subtitle}>Program: {activeProgram?.name || 'Morning Shift'}</Text>
+          <Text style={styles.subtitle}>Program: {routeProgram?.name || '-'}</Text>
         </View>
 
         {seatShortfall > 0 && (
@@ -691,7 +686,7 @@ const RouteDetailScreen = () => {
             </Text>
             <View style={styles.shortageFooter}>
               <Text style={styles.metaText}>
-                Last updated by Coordinator {coordinator ? `${coordinator.firstname} ${coordinator.lastname}` : 'Unassigned'}
+                Assigned coordinator: {coordinator ? `${coordinator.firstname} ${coordinator.lastname}` : 'Unassigned'}
               </Text>
             </View>
           </View>
@@ -844,11 +839,6 @@ const RouteDetailScreen = () => {
           ) : (
             <Text style={styles.emptyText}>No conductors rostered onto this route yet.</Text>
           )}
-        </View>
-
-        <View style={styles.footerFlag}>
-          <Ionicons name="flag" size={14} color={theme.colors.error} />
-          <Text style={styles.footerFlagText}>Flag for Lead Attention</Text>
         </View>
 
         {latestLog ? (
