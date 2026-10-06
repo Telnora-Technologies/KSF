@@ -179,37 +179,41 @@ const QRFIncidentDetailScreen = () => {
   };
 
   const attachFromPicker = async (mediaType: 'image' | 'video') => {
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permission Required', 'Camera access is needed to capture evidence.');
-      return;
-    }
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: mediaType === 'video' ? ['videos'] : ['images'],
-      quality: 0.8,
-      base64: mediaType === 'image',
-    });
-    if (result.canceled || !result.assets[0]) return;
-
-    const asset = result.assets[0];
-    let mediaBase64: string;
-    if (mediaType === 'image' && asset.base64) {
-      mediaBase64 = `data:image/jpeg;base64,${asset.base64}`;
-    } else {
-      // Video capture doesn't support the base64 option, so read the file
-      // from its local URI instead.
-      const fileBase64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.Base64 });
-      mediaBase64 = `data:video/mp4;base64,${fileBase64}`;
-    }
-
+    // Everything is inside the try: a failed camera/file read used to throw with no
+    // message at all, and the server's real reason (for example "too large") was hidden.
     try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Required', 'Camera access is needed to capture evidence.');
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: mediaType === 'video' ? ['videos'] : ['images'],
+        quality: mediaType === 'video' ? 0.5 : 0.7,
+        // A long clip becomes a huge text string in memory; the server also refuses
+        // anything over 25 MB.
+        videoMaxDuration: 60,
+        base64: mediaType === 'image',
+      });
+      if (result.canceled || !result.assets[0]) return;
+
+      const asset = result.assets[0];
+      let mediaBase64: string;
+      if (mediaType === 'image' && asset.base64) {
+        mediaBase64 = `data:image/jpeg;base64,${asset.base64}`;
+      } else {
+        // Video capture doesn't support the base64 option, so read the file
+        // from its local URI instead.
+        const fileBase64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.Base64 });
+        mediaBase64 = `data:video/mp4;base64,${fileBase64}`;
+      }
+
       await attachMedia({ incidentId, mediaBase64, mediaType }).unwrap();
       Alert.alert('Success', 'Evidence attached');
-    } catch {
-      Alert.alert('Error', 'Failed to attach media');
+    } catch (err: any) {
+      Alert.alert('Error', err?.data?.message || 'Failed to attach media');
     }
   };
-
   const canAccept = incident?.qrf_status === 'Pending' || !incident?.qrf_status;
   const canEnRoute = incident?.qrf_status === 'Accepted';
   const canOnScene = incident?.qrf_status === 'EnRoute';

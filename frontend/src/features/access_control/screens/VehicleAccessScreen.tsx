@@ -163,8 +163,12 @@ const VehicleAccessScreen = () => {
     }
 
     try {
-      const vehicle = await createVipVehicle({
-        plate_number: vehiclePlate.trim().toUpperCase(),
+      // A returning car is already registered (the plate is unique): log its arrival
+      // instead of trying to register it again, which the server refuses.
+      const plate = vehiclePlate.trim().toUpperCase()
+      const known = (Array.isArray(vehicles) ? vehicles : []).find((v) => v.plate_number?.toUpperCase() === plate)
+      const vehicle = known ?? await createVipVehicle({
+        plate_number: plate,
         owner_name: vehicleOwner.trim(),
         vehicle_type: 'car',
         vehicle_make: vehicleMake.trim() || undefined,

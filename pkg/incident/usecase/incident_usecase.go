@@ -637,7 +637,7 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 		// Archived incidents (E5) are excluded from this default view - they
 		// still exist, in full, just not in the everyday list. See
 		// ArchiveOldIncidents/GetArchivedIncidents.
-		if err := db.Preload(clause.Associations).Where("archived = ?", false).Find(&incidents).Error; err != nil {
+		if err := db.Preload(clause.Associations).Where("archived = ?", false).Order("created_at DESC").Find(&incidents).Error; err != nil {
 			return nil, exception.HandleDBError(err)
 		}
 		return incidents, nil
@@ -662,7 +662,8 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 		} else {
 			q = q.Where("creator_id = ? OR assigned_to = ?", user.ID, user.ID)
 		}
-		if err := q.Find(&incidents).Error; err != nil {
+		// Newest first, so every "recent" list built from this is really the recent ones.
+		if err := q.Order("created_at DESC").Find(&incidents).Error; err != nil {
 			return nil, exception.HandleDBError(err)
 		}
 		return incidents, nil
@@ -678,7 +679,7 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 		return nil, err
 	}
 	where, args := ordinaryVisibleIncidentClause(user.ID, opIds)
-	err = db.Preload(clause.Associations).Where(where, args...).Find(&incidents).Error
+	err = db.Preload(clause.Associations).Where(where, args...).Order("created_at DESC").Find(&incidents).Error
 	if err != nil {
 		return nil, exception.HandleDBError(err)
 	}

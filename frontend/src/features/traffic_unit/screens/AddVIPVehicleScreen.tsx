@@ -188,7 +188,23 @@ const AddVIPVehicleScreen = () => {
 
     try {
       if (vehicleId) {
-        await updateVehicle({ id: vehicleId, ...formData }).unwrap();
+        // The server rewrites the whole record on an update, and this form only has some
+        // of the fields: send the rest back as they are, or they get blanked (the link to
+        // the VIP directory, expiry, access areas, motorcade, tags, photo...).
+        const keep = (existingVehicle || {}) as any;
+        await updateVehicle({
+          id: vehicleId,
+          vip_member_id: keep.vip_member_id,
+          expires_at: keep.expires_at,
+          access_areas: keep.access_areas,
+          is_motorcade: keep.is_motorcade,
+          motorcade_id: keep.motorcade_id,
+          owner_address: keep.owner_address,
+          vehicle_year: keep.vehicle_year,
+          tags: keep.tags,
+          photo: keep.photo,
+          ...formData,
+        } as any).unwrap();
         Alert.alert('Success', 'VIP vehicle updated successfully.', [
           { text: 'OK', onPress: () => router.back() },
         ]);
