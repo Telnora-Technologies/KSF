@@ -78,6 +78,37 @@ var Migrations = []*gormigrate.Migration{
 		},
 		Rollback: nil,
 	},
+	{
+		// Workforce "region" leftover: databases built from the old SQL files still
+		// have workforces.workforce_region_id, NOT NULL with a foreign key to the
+		// retired work_force_regions table. The app no longer knows that column, so
+		// every new workforce member is inserted with 0 there and the database
+		// refuses it ("Error 1452 ... fk_workforces_work_force_region"). Same family
+		// as the stale workforce_branch column dropped above. Nothing is deleted:
+		// the foreign key is removed and the column made optional, so any value an
+		// old row holds is kept. A no-op where the column does not exist.
+		ID: "20261006000002_workforce_region_leftover_column",
+		Migrate: func(tx *gorm.DB) error {
+			if !tx.Migrator().HasTable("workforces") || !tx.Migrator().HasColumn("workforces", "workforce_region_id") {
+				return nil
+			}
+			var fks []string
+			if err := tx.Raw(`SELECT DISTINCT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE
+				WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'workforces'
+				  AND COLUMN_NAME = 'workforce_region_id' AND REFERENCED_TABLE_NAME IS NOT NULL`).Scan(&fks).Error; err != nil {
+				return err
+			}
+			for _, name := range fks {
+				log.Printf("migrations: dropping foreign key %s on workforces.workforce_region_id", name)
+				if err := tx.Exec("ALTER TABLE `workforces` DROP FOREIGN KEY `" + name + "`").Error; err != nil {
+					return err
+				}
+			}
+			log.Println("migrations: making workforces.workforce_region_id optional")
+			return tx.Exec("ALTER TABLE `workforces` MODIFY COLUMN `workforce_region_id` BIGINT UNSIGNED NULL").Error
+		},
+		Rollback: nil,
+	},
 }
 
 // RunMigrations applies every migration in Migrations that hasn't already run
