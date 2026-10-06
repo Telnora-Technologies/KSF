@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, Image,
-  TextInput, ActivityIndicator, Platform, FlatList, Modal,
+  TextInput, ActivityIndicator, Platform, FlatList, Modal, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -96,14 +96,24 @@ export default function VerificationLogsScreen() {
   const [sessionLog, setSessionLog] = useState<LogEntry[]>([]);
 
   // Skip query until a user is selected
-  const { data: checkResult, isFetching: checkingBlacklist } = useCheckBlacklistQuery(
+  // currentData (not data): the answer for THIS person only - `data` keeps the
+  // previous person's answer while the new one loads or fails, which could log a
+  // blacklisted person as clear. refetchOnMountOrArgChange: a repeat check always
+  // asks the server again instead of reusing a result cached for 5 minutes.
+  const { currentData: checkResult, isFetching: checkingBlacklist, isError: checkFailed } = useCheckBlacklistQuery(
     { user_id: selectedUser ? parseInt(selectedUser.id, 10) : undefined },
-    { skip: !selectedUser || !isScanning },
+    { skip: !selectedUser || !isScanning, refetchOnMountOrArgChange: true },
   );
 
   // When check resolves, process result
   useEffect(() => {
     if (!isScanning || !selectedUser || checkingBlacklist) return;
+    if (checkFailed) {
+      // Never log a failed check as clear: say so and let them try again.
+      setIsScanning(false);
+      Alert.alert('Could not check', 'The check did not go through, so nothing was logged. Please try again.');
+      return;
+    }
     if (checkResult === undefined) return;
     const result: ScanResult = (checkResult as any)?.blacklisted ? 'blacklisted' : 'clear';
     setScanResult(result);
@@ -114,7 +124,7 @@ export default function VerificationLogsScreen() {
       result,
       timestamp: new Date(),
     }, ...prev]);
-  }, [checkResult, checkingBlacklist, isScanning]);
+  }, [checkResult, checkingBlacklist, checkFailed, isScanning]);
 
   const filteredUsers = useMemo(() => {
     const all = usersData || [];

@@ -88,7 +88,10 @@ export default function EventSummaryScreen() {
       }
     }
     setForm(prefilled);
-  }, [operation]);
+    // Keyed on the operation's id (not the object): a background refresh gives a new
+    // object every time, which used to overwrite whatever Admin had typed so far.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [operation?.id]);
 
   const doSave = async (summary: Record<string, any>) => {
     try {

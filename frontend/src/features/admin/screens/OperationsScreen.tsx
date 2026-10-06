@@ -80,6 +80,8 @@ const OperationsScreen = () => {
   const displayedOperations = searchResult?.operations || [];
   const opsTotalCount = searchResult?.total || 0;
   const opsTotalPages = Math.max(1, Math.ceil(opsTotalCount / OPS_PAGE_SIZE));
+  // After deleting the last operation on the last page, step back instead of showing an empty page.
+  useEffect(() => { if (opsPage > opsTotalPages) setOpsPage(opsTotalPages); }, [opsPage, opsTotalPages]);
 
   const [selectedOp, setSelectedOp] = useState<Operation | null>(null);
   const [showViewModal, setShowViewModal] = useState(false);
@@ -254,7 +256,7 @@ const OperationsScreen = () => {
           // (if any) untouched when this field is absent from the update.
           name: editName.trim(),
           venue: editVenue.trim(),
-          event_date: editDate.toISOString().split('T')[0],
+          event_date: dateToEventDateString(editDate),
           start_time: dateToTimeOfDayString(editStartTime),
           end_time: dateToTimeOfDayString(editEndTime),
           end_date: editIsMultiDay && editEndDate ? dateToEventDateString(editEndDate) : null,
@@ -285,7 +287,7 @@ const OperationsScreen = () => {
       <View style={styles.statsContainer}>
           <StatCard count={activeOperations.length} label="Live Ops" color={theme.colors.success} />
           <StatCard count={operations.length} label="Total Ops" color={theme.colors.info} />
-          <StatCard count={incidents?.length || 0} label="Active Alerts" color={theme.colors.error} />
+          <StatCard count={(incidents || []).filter((i: any) => i.status === 'Open' || i.status === 'In Progress').length} label="Active Alerts" color={theme.colors.error} />
       </View>
 
       <DashboardSection title="Core Command">

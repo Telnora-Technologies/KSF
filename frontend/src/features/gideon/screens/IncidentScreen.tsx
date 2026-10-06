@@ -35,7 +35,10 @@ const GideonIncidentScreen = () => {
 
     const filteredIncidents = useMemo(() => {
         if (!incidentsData) return [];
-        return incidentsData.filter(i => activePriority === 'All' || i.severity.toLowerCase() === activePriority.toLowerCase());
+        // The server's severities are minor / moderate / critical; the chips say
+    // Low / Medium / Critical, so Medium and Low never matched anything.
+    const SEVERITY_FOR_CHIP: Record<string, string> = { Critical: 'critical', Medium: 'moderate', Low: 'minor' };
+    return incidentsData.filter(i => activePriority === 'All' || i.severity.toLowerCase() === SEVERITY_FOR_CHIP[activePriority]);
     }, [incidentsData, activePriority]);
 
     const activeCount = filteredIncidents.filter(i => i.status === 'Open').length;

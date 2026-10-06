@@ -143,6 +143,8 @@ const UsersScreen = () => {
   const pageUsers = searchResult?.users ?? [];
   const totalUserCount = searchResult?.total ?? 0;
   const totalUserPages = Math.max(1, Math.ceil(totalUserCount / PAGE_SIZE));
+  // After deleting the last user on the last page, step back instead of showing an empty page.
+  useEffect(() => { if (page > totalUserPages) setPage(totalUserPages); }, [page, totalUserPages]);
 
   // getUsers (unpaginated, full list) is kept only for the roll-ups below
   // (role counts, unit/sub-unit hierarchy) that genuinely need every user at
@@ -234,6 +236,16 @@ const UsersScreen = () => {
       if (editEmail !== initial.email) changes.email = editEmail;
       if (editRank !== initial.rank) changes.rank = editRank;
       if (editStatus && editStatus !== initial.status) changes.status = editStatus;
+
+      // The server ignores a blank value (it cannot clear a field), so saying
+      // "updated" after blanking one would be false. Say so up front instead.
+      const wouldClear = (['lastname', 'contact', 'photo', 'email', 'rank'] as const).filter(
+          (k) => changes[k] !== undefined && changes[k] === '' && initial[k] !== '',
+      );
+      if (wouldClear.length > 0) {
+          Alert.alert('Cannot clear a field', 'Phone, email, rank, photo and last name cannot be emptied once set - type a new value instead.');
+          return;
+      }
 
       if (Object.keys(changes).length === 0) {
           Alert.alert("No changes", "Nothing was changed.");

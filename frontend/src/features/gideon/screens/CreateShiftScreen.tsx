@@ -142,9 +142,9 @@ const CreateShiftScreen = () => {
     if (event.type === 'set' && selectedDate) {
       const current = startTime || new Date();
       const updated = new Date(current);
-      updated.setFullYear(selectedDate.getFullYear());
-      updated.setMonth(selectedDate.getMonth());
-      updated.setDate(selectedDate.getDate());
+      // One call: setting year, month and day separately overflowed on the 29th-31st
+      // (31 Oct then picking 15 Nov became 15 Dec).
+      updated.setFullYear(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
       setStartTime(updated);
     }
     setShowStartDatePicker(false);
@@ -165,9 +165,9 @@ const CreateShiftScreen = () => {
     if (event.type === 'set' && selectedDate) {
       const current = endTime || new Date();
       const updated = new Date(current);
-      updated.setFullYear(selectedDate.getFullYear());
-      updated.setMonth(selectedDate.getMonth());
-      updated.setDate(selectedDate.getDate());
+      // One call: setting year, month and day separately overflowed on the 29th-31st
+      // (31 Oct then picking 15 Nov became 15 Dec).
+      updated.setFullYear(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
       setEndTime(updated);
     }
     setShowEndDatePicker(false);

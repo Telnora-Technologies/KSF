@@ -1,5 +1,5 @@
 import { useGetActiveUsersQuery } from '../../../state/hooks/useGetActiveUsersQuery';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -182,21 +182,26 @@ const GideonBroadcastScreen = () => {
     }
   };
 
+  // A second tap while the recording is still being read used to send it twice
+  // (the sending flag only turns on once the request itself starts).
+  const sendingGuard = useRef(false);
   const handleSendBroadcast = async () => {
+    if (sendingGuard.current) return;
     let payloadMessage = message.trim();
-    if (broadcastType === 'audio') {
-        if (!recordingUri) return Alert.alert("Error", "Record audio first");
-        const base64 = await FileSystem.readAsStringAsync(recordingUri, { encoding: FileSystem.EncodingType.Base64 });
-        payloadMessage = `data:audio/m4a;base64,${base64}`;
-    } else if (!payloadMessage) return Alert.alert("Error", "Enter message");
-
+    if (broadcastType === 'audio' && !recordingUri) return Alert.alert("Error", "Record audio first");
+    if (broadcastType !== 'audio' && !payloadMessage) return Alert.alert("Error", "Enter message");
     if (targetMode === 'users' && selectedUserIds.length === 0) return Alert.alert("Error", "Select at least one user");
 
     let targets;
     if (targetMode === 'team_leads') targets = [{ team_leads_only: true }];
     else if (targetMode === 'users') targets = selectedUserIds.map(user_id => ({ user_id: Number(user_id) }));
 
+    sendingGuard.current = true;
     try {
+        if (broadcastType === 'audio' && recordingUri) {
+            const base64 = await FileSystem.readAsStringAsync(recordingUri, { encoding: FileSystem.EncodingType.Base64 });
+            payloadMessage = `data:audio/m4a;base64,${base64}`;
+        }
         await createBroadcast({
             title: broadcastType === 'audio' ? "Audio Broadcast" : "Gideon Broadcast",
             type: broadcastType,
@@ -206,17 +211,22 @@ const GideonBroadcastScreen = () => {
         Alert.alert("Success", "Broadcast sent");
         setMessage(''); setRecordingUri(null); setTargetMode('everyone'); setSelectedUserIds([]);
         refetchBroadcasts();
-    } catch { Alert.alert("Error", "Failed to send"); }
+    } catch (e: any) {
+        // Show the server's real reason (for example nobody is rostered on the operation yet).
+        Alert.alert("Error", e?.data?.message || "Failed to send");
+    } finally {
+        sendingGuard.current = false;
+    }
   };
 
   return (
     <ScreenContainer edges={['top']}>
-      <AppHeader title="Command Broadcast" subtitle="Force-wide Instructions" icon="megaphone" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
+      <AppHeader title="Command Broadcast" subtitle="Your operation's team" icon="megaphone" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
       <DashboardSection title="Target Recipients">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recipientScroll} keyboardShouldPersistTaps="handled">
             {([
-              { key: 'everyone', label: 'EVERYONE' },
+              { key: 'everyone', label: "MY OPERATION'S TEAM" },
               { key: 'team_leads', label: 'TEAM LEADS ONLY' },
               { key: 'users', label: 'SPECIFIC USERS' },
             ] as const).map(opt => (

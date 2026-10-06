@@ -50,6 +50,13 @@ const UploadContentTab = ({ theme }: { theme: any }) => {
         try {
             const result = await DocumentPicker.getDocumentAsync({ type: '*/*' });
             if (!result.canceled && result.assets?.[0]) {
+                // The server refuses files over 25 MB; check BEFORE reading the file into
+                // memory as text (a very large file crashed low-end phones first).
+                const size = result.assets[0].size;
+                if (typeof size === 'number' && size > 25 * 1024 * 1024) {
+                    Alert.alert('File too large', 'Training files must be smaller than 25 MB. Choose a smaller file.');
+                    return;
+                }
                 setFileUri(result.assets[0].uri);
                 setFileName(result.assets[0].name);
             }
@@ -72,7 +79,7 @@ const UploadContentTab = ({ theme }: { theme: any }) => {
             await createTraining({ title, type, message: finalMsg }).unwrap();
             Alert.alert("Success", "Material uploaded");
             setTitle(''); setType('text'); setMessage(''); setFileUri(null); setFileName(null);
-        } catch { Alert.alert("Error", "Upload failed"); }
+        } catch (e: any) { Alert.alert("Error", e?.data?.message || "Upload failed"); }
     };
 
     return (
