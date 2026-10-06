@@ -2930,6 +2930,11 @@ class ApiClient {
   }
   // Every operation+role group the caller is rostered on (lead or plain
   // member) with its members - no incidents.
+  // Incidents filed by anyone the caller currently leads (Team Lead).
+  async getIncidentsByTeamLead(): Promise<{ success: boolean; data: ApiIncident[] }> {
+      return this.request('/incident/my-team');
+  }
+
   async getMyTeammates(): Promise<{ success: boolean; data: ApiLeadershipGroup[] }> {
       return this.request('/incident/my-teammates');
   }
@@ -3249,6 +3254,7 @@ export const incidentApi = {
         apiClient.reportIncident(incidentData, assignedTo),
     getIncidents: (assignedTo?: number) => apiClient.getIncidents(assignedTo),
     getIncidentsByUser: (userId: number) => apiClient.getIncidentsByUser(userId),
+    getIncidentsByTeamLead: () => apiClient.getIncidentsByTeamLead(),
     updateIncidentStatus: (incidentId: number, statusData: Parameters<ApiClient['updateIncidentStatus']>[1]) =>
         apiClient.updateIncidentStatus(incidentId, statusData),
     updateIncidentDetails: (incidentId: number, detailsData: Parameters<ApiClient['updateIncidentDetails']>[1]) =>

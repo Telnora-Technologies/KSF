@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Star, Loader2, Flag } from 'lucide-react';
+import { Star, Loader2, Flag, Calendar, AlertTriangle, MapPin } from 'lucide-react';
 import { leadershipApi, incidentApi, ApiLeadershipGroup } from '../../services/api';
 import { OnlineDot, useOnlineIds } from '../../components/shared/OnlineDot';
+import { TeamIncidentsPage, TeamMapPage, TeamShiftPage } from '../shared/TeamLeadTools';
 
 // Covers M&E's 'myLeadership' allowed screen - mirrors
 // frontend/src/features/shared/screens/MyLeadershipScreen.tsx, but
@@ -44,6 +45,8 @@ const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) =>
   const [error, setError] = useState<string | null>(null);
   const [groups, setGroups] = useState<ApiLeadershipGroup[]>([]);
   const [teammateGroups, setTeammateGroups] = useState<ApiLeadershipGroup[]>([]);
+  // The three pages a Team Lead opens from this one (phone: Schedule a Shift, View Team Incidents, View Team Map).
+  const [view, setView] = useState<'list' | 'shift' | 'incidents' | 'map'>('list');
 
   const act = async (incidentId: number, fn: () => Promise<unknown>, failure: string) => {
     setActingId(incidentId);
@@ -86,6 +89,10 @@ const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) =>
   const memberOnlyGroups = teammateGroups.filter(
     (tg) => !groups.some((g) => g.operation_id === tg.operation_id && g.role === tg.role),
   );
+
+  if (view === 'shift') return <TeamShiftPage onBack={() => setView('list')} />;
+  if (view === 'incidents') return <TeamIncidentsPage onBack={() => setView('list')} />;
+  if (view === 'map') return <TeamMapPage onBack={() => setView('list')} />;
 
   return (
     <div className="p-6 space-y-6">
@@ -131,6 +138,23 @@ const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) =>
         </div>
       ) : (
         <div className="space-y-4">
+          {/* One button each covers every team this person leads, same as the phone. */}
+          {!readOnly && (
+            <div className="space-y-3">
+              <button onClick={() => setView('shift')} aria-label="Schedule a Shift"
+                className="w-full flex items-center justify-center gap-2 bg-indigo-600 text-white rounded-xl py-3.5 text-[15px] font-bold hover:bg-indigo-700">
+                <Calendar className="w-[18px] h-[18px]" /> Schedule a Shift
+              </button>
+              <button onClick={() => setView('incidents')} aria-label="View Team Incidents"
+                className="w-full flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-900 rounded-xl py-3.5 text-[15px] font-bold hover:border-gray-300">
+                <AlertTriangle className="w-[18px] h-[18px]" /> View Team Incidents
+              </button>
+              <button onClick={() => setView('map')} aria-label="View Team Map"
+                className="w-full flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-900 rounded-xl py-3.5 text-[15px] font-bold hover:border-gray-300">
+                <MapPin className="w-[18px] h-[18px]" /> View Team Map
+              </button>
+            </div>
+          )}
           {groups.map((g, idx) => (
             <div key={`${g.operation_id}-${g.role}-${idx}`} className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
               <div className="flex items-center justify-between mb-4">
