@@ -53,6 +53,13 @@ func GetAllPrograms(status string, page, limit int, scope *ProgramScope) ([]mode
 	if status != "" {
 		query = query.Where("status = ?", status)
 	}
+	if scope != nil {
+		if len(scope.OperationIDs) > 0 {
+			query = query.Where("creator_id = ? OR id IN (SELECT program_id FROM transport_program_staff WHERE user_id = ?) OR operation_id IN ?", scope.UserID, scope.UserID, scope.OperationIDs)
+		} else {
+			query = query.Where("creator_id = ? OR id IN (SELECT program_id FROM transport_program_staff WHERE user_id = ?)", scope.UserID, scope.UserID)
+		}
+	}
 
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, exception.HandleDBError(err)

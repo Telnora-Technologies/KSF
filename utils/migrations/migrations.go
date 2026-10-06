@@ -71,11 +71,10 @@ var Migrations = []*gormigrate.Migration{
 			}
 			return tx.Exec(`
 				INSERT IGNORE INTO transport_program_staff (created_at, program_id, user_id, role, added_by)
-				SELECT NOW(), p.id, sra.user_id, MIN(sra.role), p.creator_id
+				SELECT DISTINCT NOW(), p.id, sra.user_id, sra.role, p.creator_id
 				FROM transport_programs p
 				JOIN special_role_assignments sra ON sra.operation_id = p.operation_id
-				WHERE p.operation_id IS NOT NULL AND sra.role IN (` + roles + `)
-				GROUP BY p.id, sra.user_id, p.creator_id`).Error
+				WHERE p.operation_id IS NOT NULL AND sra.role IN (` + roles + `)`).Error
 		},
 		Rollback: nil,
 	},

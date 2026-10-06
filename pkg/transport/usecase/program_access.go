@@ -204,28 +204,34 @@ func AddProgramStaff(programId uint, req model.AddProgramStaffRequest, actor use
 	if err := database.GetDB().First(&person, req.UserID).Error; err != nil {
 		return fmt.Errorf("person not found")
 	}
+	person.GetRoles()
 	if !userUsecase.CallerHasRole(person, role) {
 		return fmt.Errorf("that person does not hold the %s role", req.Role)
 	}
 	row := model.TransportProgramStaff{ProgramID: programId, UserID: req.UserID, Role: req.Role, AddedBy: actor.ID}
 	var existing int64
-	database.GetDB().Model(&model.TransportProgramStaff{}).Where("program_id = ? AND user_id = ?", programId, req.UserID).Count(&existing)
+	database.GetDB().Model(&model.TransportProgramStaff{}).
+		Where("program_id = ? AND user_id = ? AND role = ?", programId, req.UserID, req.Role).Count(&existing)
 	if existing > 0 {
-		return database.GetDB().Model(&model.TransportProgramStaff{}).
-			Where("program_id = ? AND user_id = ?", programId, req.UserID).Update("role", req.Role).Error
+		return nil
 	}
 	return database.GetDB().Create(&row).Error
 }
 
 // RemoveProgramStaff takes a person off a program's staff list.
-func RemoveProgramStaff(programId, userId uint, actor userModel.Users) error {
+// With role empty, every transport role the person has on the program is removed.
+func RemoveProgramStaff(programId, userId uint, role string, actor userModel.Users) error {
 	if err := RequireProgramAccess(actor, programId); err != nil {
 		return err
 	}
 	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) && !userUsecase.CallerHasRole(actor, userModel.ROLE_TRANSPORT_LEAD) {
 		return fmt.Errorf("only an Admin or a Transport Lead can staff a program")
 	}
-	return database.GetDB().Where("program_id = ? AND user_id = ?", programId, userId).Delete(&model.TransportProgramStaff{}).Error
+	q := database.GetDB().Where("program_id = ? AND user_id = ?", programId, userId)
+	if role != "" {
+		q = q.Where("role = ?", role)
+	}
+	return q.Delete(&model.TransportProgramStaff{}).Error
 }
 
 // visibleProgramScope is what GetAllPrograms filters by; nil means everything.

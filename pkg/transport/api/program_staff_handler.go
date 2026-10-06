@@ -149,7 +149,7 @@ func RemoveProgramStaffHandler(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "Invalid user ID", http.StatusBadRequest)
 		return
 	}
-	if err := usecase.RemoveProgramStaff(id, uint(userId), req.GetLoggedInUser(r)); err != nil {
+	if err := usecase.RemoveProgramStaff(id, uint(userId), req.GetRequestQueryItem(r, "role"), req.GetLoggedInUser(r)); err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
