@@ -1,7 +1,8 @@
 import { store } from '../state/store';
 import { logout } from '../state/features/authSlice';
 import { apiSlice } from '../state/features/apiSlice';
-import { clearAuthToken } from '../api';
+import apiClient, { clearAuthToken } from '../api';
+import { getLastPushToken } from './pushNotifications';
 
 // How long to wait for the server before signing out on the phone anyway (a bad signal
 // must never trap someone on a screen they are trying to leave).
@@ -12,6 +13,19 @@ export const SERVER_SIGN_OUT_WAIT_MS = 3000;
 // phone: the request needs the pass, so it must go before the pass is wiped. The phone
 // is signed out whether or not the server answered. Callers do their own navigation.
 export async function signOut(): Promise<void> {
+  // First, stop alerts for this account reaching this phone (someone else may hold it
+  // next) - best effort and quick, like the rest of sign-out.
+  const pushToken = getLastPushToken();
+  if (pushToken) {
+    try {
+      await Promise.race([
+        apiClient.delete('/notifications/push-token', { data: { token: pushToken } }).catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 2000)),
+      ]);
+    } catch {
+      // never let this stop the sign-out
+    }
+  }
   try {
     await Promise.race([
       store.dispatch(apiSlice.endpoints.logoutUser.initiate()).unwrap().catch(() => {}),

@@ -18,4 +18,5 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/{id:[0-9]+}/restore", RestoreNotification).Methods("PATCH")
 	baseRoute.HandleFunc("/clear-read", ClearReadNotifications).Methods("PATCH")
 	baseRoute.HandleFunc("/push-token", RegisterPushToken).Methods("POST")
+	baseRoute.HandleFunc("/push-token", UnregisterPushToken).Methods("DELETE")
 }

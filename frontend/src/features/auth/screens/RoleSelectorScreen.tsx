@@ -14,7 +14,7 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import ChangePasswordModal from '../../shared/components/ChangePasswordModal';
 import { useRoleRefresh } from '../../../contexts/RoleRefreshContext';
-import { ROUTE_PASSWORD_REQUIRED } from '../../../utils/entryRoute';
+import { ROUTE_PASSWORD_REQUIRED, ROUTE_LOGIN } from '../../../utils/entryRoute';
 import { roleDetails } from '../roleDetails';
 
 export { roleDetails };
@@ -23,6 +23,7 @@ const RoleSelectorScreen = () => {
   const theme = useAppTheme();
   const dispatch = useDispatch();
   const user = useSelector((state: RootState) => state.auth.user);
+  const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
   const styles = createStyles(theme);
   const [isPasswordModalVisible, setPasswordModalVisible] = React.useState(false);
   const { refreshNow } = useRoleRefresh();
@@ -57,6 +58,12 @@ const RoleSelectorScreen = () => {
   // A pending forced password change comes first, even if someone lands here by a link.
   if (user?.must_change_password) {
     return <Redirect href={ROUTE_PASSWORD_REQUIRED as any} />;
+  }
+
+  // Signed out (the session expired while waiting here): back to sign-in, not a
+  // spinner with no way out.
+  if (!isAuthenticated) {
+    return <Redirect href={ROUTE_LOGIN as any} />;
   }
 
   if (!user || !user.roles) {

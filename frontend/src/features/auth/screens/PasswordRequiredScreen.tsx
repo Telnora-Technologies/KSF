@@ -1,11 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import { router } from 'expo-router';
+import { router, Redirect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { RootState } from '../../../state/store';
 import { passwordChangeCompleted } from '../../../state/features/authSlice';
 import { signOut } from '../../../utils/signOut';
+import { ROUTE_LOGIN } from '../../../utils/entryRoute';
 import { isPinEnabled, getUserPin } from '../../../utils/pinStorage';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
@@ -18,6 +19,7 @@ const PasswordRequiredScreen = () => {
   const theme = useAppTheme();
   const dispatch = useDispatch();
   const user = useSelector((state: RootState) => state.auth.user);
+  const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
 
   const handleChanged = async () => {
     dispatch(passwordChangeCompleted());
@@ -36,6 +38,11 @@ const PasswordRequiredScreen = () => {
     await signOut();
     router.replace('/(auth)/login');
   };
+
+  // Signed out meanwhile (session expired): back to sign-in rather than a dead screen.
+  if (!isAuthenticated) {
+    return <Redirect href={ROUTE_LOGIN as any} />;
+  }
 
   return (
     <ScreenContainer edges={['top']}>

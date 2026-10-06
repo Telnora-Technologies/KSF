@@ -222,6 +222,16 @@ func HasNotification(userId uint, nType model.NotificationType, refType string, 
 }
 
 // RegisterPushToken upserts a device push token for a user.
+// UnregisterPushToken forgets one phone's push token for this person - called when
+// they sign out, so alerts addressed to them stop arriving on a phone that someone
+// else may now be holding. Only their own row can be removed.
+func UnregisterPushToken(userId uint, tokenStr string) error {
+	if tokenStr == "" {
+		return nil
+	}
+	return exception.HandleDBError(database.GetDB().Where("user_id = ? AND token = ?", userId, tokenStr).Delete(&model.PushToken{}).Error)
+}
+
 func RegisterPushToken(userId uint, tokenStr, platform string) error {
 	db := database.GetDB()
 	var existing model.PushToken

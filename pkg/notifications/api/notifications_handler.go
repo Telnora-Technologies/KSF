@@ -106,6 +106,24 @@ func MarkAllRead(w http.ResponseWriter, r *http.Request) {
 }
 
 // RegisterPushToken registers/updates the logged-in user's device push token
+// UnregisterPushToken removes the caller's own push token for one phone (sign-out).
+func UnregisterPushToken(w http.ResponseWriter, r *http.Request) {
+	type body struct {
+		Token string `json:"token"`
+	}
+	b := body{}
+	req.GetRequestBody(r, &b)
+	if b.Token == "" {
+		req.SendSuccessResponse(w, false, nil, "token is required", http.StatusBadRequest)
+		return
+	}
+	if err := usecase.UnregisterPushToken(req.GetLoggedInUser(r).ID, b.Token); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, nil, "Push token removed", http.StatusOK)
+}
+
 func RegisterPushToken(w http.ResponseWriter, r *http.Request) {
 	type body struct {
 		Token    string `json:"token"`

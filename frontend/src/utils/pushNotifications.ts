@@ -18,6 +18,10 @@ export type PushTokenResult =
 
 let handlerInstalled = false;
 
+// The token this phone last got, so signing out can tell the server to stop sending to it.
+let lastPushToken: string | null = null;
+export const getLastPushToken = () => lastPushToken;
+
 // Foreground behaviour: a push that arrives while the app is already open
 // still shows a banner and plays a sound, the same as one that arrives while
 // the app is closed. Only called from inside requestPushToken's try/catch,
@@ -69,6 +73,7 @@ export async function requestPushToken(): Promise<PushTokenResult> {
       return { ok: false, reason: 'no EAS project id configured' };
     }
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+    lastPushToken = token;
     return { ok: true, token, platform: 'android' };
   } catch (error: any) {
     // Expected until the app has a real Firebase project and a new build —

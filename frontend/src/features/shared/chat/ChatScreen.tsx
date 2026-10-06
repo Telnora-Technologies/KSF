@@ -192,6 +192,7 @@ export default function ChatScreen() {
   const [createGroupChat, { isLoading: creatingGroup }] = useCreateGroupChatMutation();
   const [sendChatMessage, { isLoading: sendingMessage }] = useSendChatMessageMutation();
   const [markConversationRead] = useMarkChatConversationReadMutation();
+  const messagesListRef = useRef<FlatList<any>>(null);
 
   useEffect(() => {
     if (!pendingConversation || !selectedConversationId) {
@@ -203,17 +204,18 @@ export default function ChatScreen() {
     }
   }, [conversations, pendingConversation, selectedConversationId]);
 
-  // Effect: Mark conversation as read when selected
+  // Mark the open conversation read: when it is opened, and again whenever new messages
+  // arrive while it is open (a short delay batches a burst into one call). Before, it ran
+  // only once on opening, so messages read live still showed as unread in the list.
+  const openMessageCount = combinedMessages.length;
   useEffect(() => {
-    if (selectedConversationId && selectedConversation?.unread_count) {
-      const timeoutId = setTimeout(() => {
-        markConversationRead(selectedConversationId).catch(() => undefined);
-      }, 500);
-      return () => clearTimeout(timeoutId);
-    }
-    // Intentionally only depend on conversation ID to prevent marking read on every unread update
+    if (!selectedConversationId) return;
+    const timeoutId = setTimeout(() => {
+      markConversationRead(selectedConversationId).catch(() => undefined);
+    }, 800);
+    return () => clearTimeout(timeoutId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedConversationId]);
+  }, [selectedConversationId, openMessageCount]);
 
   const resetModalState = () => {
     setCreateModalVisible(false);
@@ -648,6 +650,9 @@ export default function ChatScreen() {
             </View>
 
             <FlatList
+              ref={messagesListRef}
+              // Start at the newest message, and follow new ones as they arrive.
+              onContentSizeChange={() => messagesListRef.current?.scrollToEnd({ animated: false })}
               data={combinedMessages}
               keyExtractor={(item) => item.id.toString()}
               renderItem={renderMessageItem}
