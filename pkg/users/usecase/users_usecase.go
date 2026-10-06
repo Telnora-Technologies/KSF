@@ -1092,7 +1092,7 @@ func ValidatePrivilegedRoleGrant(caller userModel.Users, roleIDs []uint) error {
 		return exception.HandleDBError(err)
 	}
 	for _, r := range roles {
-		if r.Name != userModel.ROLE_ADMIN && r.Name != userModel.ROLE_MONITORING {
+		if !userModel.IsAccountGrantableRole(r.Name) {
 			return fmt.Errorf("the %q role can't be assigned here — operational roles are granted by rostering someone onto an operation, and gideon is granted automatically", r.Name)
 		}
 	}
@@ -1119,7 +1119,7 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 
 	db := database.GetDB()
 	var managedRoles []userModel.Roles
-	if err := db.Where("name IN ?", []userModel.Role{userModel.ROLE_ADMIN, userModel.ROLE_MONITORING}).Find(&managedRoles).Error; err != nil {
+	if err := db.Where("name IN ?", userModel.AccountGrantableRoles()).Find(&managedRoles).Error; err != nil {
 		return exception.HandleDBError(err)
 	}
 	managedIDs := make([]uint, 0, len(managedRoles))
@@ -1187,7 +1187,7 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 	}
 
 	userrepo.UpdateAuditLogAbout(admin, user.ID, "update_roles",
-		fmt.Sprintf("%s set the Admin/M&E role of %s to: %s", AuditPerson(admin), AuditPerson(user), roleNamesText(requested, managedRoles)))
+		fmt.Sprintf("%s set the account roles (Admin, M&E, Transport) of %s to: %s", AuditPerson(admin), AuditPerson(user), roleNamesText(requested, managedRoles)))
 
 	// Unlike a status change (UpdateUser), this doesn't end the user's
 	// sessions - they keep working with the old role in memory unless told,
@@ -1201,7 +1201,7 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 	}
 	if changed {
 		title := "Your role has changed"
-		body := fmt.Sprintf("%s set your Admin/M&E access to: %s.", AuditPerson(admin), roleNamesText(requested, managedRoles))
+		body := fmt.Sprintf("%s set your account roles (Admin, M&E, Transport) to: %s.", AuditPerson(admin), roleNamesText(requested, managedRoles))
 		if _, err := notificationsUsecase.CreateNotification(user.ID, notificationsModel.NotifOperationalUpdate, title, body, "user_role", &user.ID); err != nil {
 			log.Printf("update user role: notifying user %d failed: %v", user.ID, err)
 		}
@@ -1225,9 +1225,18 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 func ReconcileFieldRoles() (int64, error) {
 	db := database.GetDB()
 
+	// The four Transport roles are excluded: since the 2026-10-06 hybrid decision they
+	// may be held permanently on the account (Admin grants them), so a standing row for
+	// one of them is deliberate and must survive this clean-up.
+	var cleanable []userModel.Role
+	for _, r := range userModel.RosterGrantedRoles {
+		if !userModel.IsTransportRole(r) {
+			cleanable = append(cleanable, r)
+		}
+	}
 	var roleIDs []uint
 	if err := db.Model(&userModel.Roles{}).
-		Where("name IN ?", userModel.RosterGrantedRoles).
+		Where("name IN ?", cleanable).
 		Pluck("id", &roleIDs).Error; err != nil {
 		return 0, exception.HandleDBError(err)
 	}

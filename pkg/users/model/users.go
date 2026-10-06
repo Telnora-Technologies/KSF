@@ -289,6 +289,44 @@ var RosterGrantedRoles = []Role{
 	ROLE_TRANSPORT_CONDUCTOR,
 }
 
+// TransportRoles are the four Transport roles. Owner decision 2026-10-06 (hybrid):
+// they are BOTH roster roles (an operation's roster may still list them, which says
+// the person works that event) AND may be held PERMANENTLY on the account (Admin
+// grants them, like M&E), so a Transport person never loses the role when an
+// operation ends. Which programs they see comes from the program's staff list,
+// not from the roster.
+var TransportRoles = []Role{
+	ROLE_TRANSPORT_LEAD,
+	ROLE_TRANSPORT_DISPATCHER,
+	ROLE_TRANSPORT_COORDINATOR,
+	ROLE_TRANSPORT_CONDUCTOR,
+}
+
+func IsTransportRole(name Role) bool {
+	for _, r := range TransportRoles {
+		if r == name {
+			return true
+		}
+	}
+	return false
+}
+
+// AccountGrantableRoles are the roles an Admin may give permanently on a person's
+// account: Admin, M&E and the four Transport roles. Every other operational role
+// comes only from an operation's roster (and Gideon from commanding one).
+func AccountGrantableRoles() []Role {
+	return append([]Role{ROLE_ADMIN, ROLE_MONITORING}, TransportRoles...)
+}
+
+func IsAccountGrantableRole(name Role) bool {
+	for _, r := range AccountGrantableRoles() {
+		if r == name {
+			return true
+		}
+	}
+	return false
+}
+
 func IsOperationalRole(name Role) bool {
 	for _, r := range OperationalRoles {
 		if r == name {
