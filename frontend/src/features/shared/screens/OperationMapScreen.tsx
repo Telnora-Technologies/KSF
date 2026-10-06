@@ -126,7 +126,7 @@ const OperationMapScreen = () => {
   const [selectedIncident, setSelectedIncident] = useState<OperationMapIncident | null>(null);
   // Who is closest to the chosen incident (the server only answers Admin, M&E, the
   // operation's Gideon and its team leads; anyone else just sees no panel).
-  const { data: nearest, isFetching: nearestLoading, isError: nearestError } = useGetNearestRespondersQuery(selectedIncident?.id ?? 0, {
+  const { currentData: nearest, isFetching: nearestLoading, isError: nearestError } = useGetNearestRespondersQuery(selectedIncident?.id ?? 0, {
     skip: !selectedIncident,
     pollingInterval: 30000,
   });
@@ -134,7 +134,7 @@ const OperationMapScreen = () => {
   // team leads only - the server enforces it; the button is only offered to them).
   const [trailFor, setTrailFor] = useState<OperationMapPerson | null>(null);
   const [trailMinutes, setTrailMinutes] = useState(0); // 0 = since check-in
-  const { data: trail, isFetching: trailLoading, isError: trailError, error: trailErr } = useGetOperationTrailQuery(
+  const { currentData: trail, isFetching: trailLoading, isError: trailError, error: trailErr } = useGetOperationTrailQuery(
     { operationId: opId ?? 0, userId: trailFor?.user_id ?? 0, minutes: trailMinutes },
     { skip: !trailFor || !opId, pollingInterval: 30000 },
   );

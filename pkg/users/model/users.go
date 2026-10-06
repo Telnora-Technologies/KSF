@@ -502,8 +502,8 @@ func (u UserRequest) ValidateUpdateUser() error {
 
 func (u CurrentLocation) ValidateUpdateLocation() error {
 	return validation.ValidateStruct(&u,
-		validation.Field(&u.Longitude, validation.Required),
-		validation.Field(&u.Latitude, validation.Required),
+		validation.Field(&u.Longitude, validation.Required, validation.Min(-180.0), validation.Max(180.0)),
+		validation.Field(&u.Latitude, validation.Required, validation.Min(-90.0), validation.Max(90.0)),
 		validation.Field(&u.Address, validation.Required),
 	)
 }

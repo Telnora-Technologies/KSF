@@ -64,3 +64,21 @@ func OnlineSet() map[uint]bool {
 	}
 	return set
 }
+
+// OnlineSetChecked is OnlineSet that also says whether the answer can be trusted:
+// ok is false when Redis is missing or the lookup failed, in which case the set
+// must not be used to conclude that someone is NOT online.
+func OnlineSetChecked() (set map[uint]bool, ok bool) {
+	if database.GetRedisClient() == nil {
+		return map[uint]bool{}, false
+	}
+	ids, err := OnlineIDs()
+	if err != nil {
+		return nil, false
+	}
+	set = map[uint]bool{}
+	for _, id := range ids {
+		set[id] = true
+	}
+	return set, true
+}

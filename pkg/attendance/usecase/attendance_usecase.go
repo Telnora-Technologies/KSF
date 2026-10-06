@@ -20,6 +20,11 @@ import (
 
 const operationActive = "active" // operations.status of a running operation
 
+// openCheckInWindow: a check-in that is still open this long after it was made is
+// treated as stale and is no longer offered for check-out or watched (a shift is
+// never longer than this).
+const openCheckInWindow = 36 * time.Hour
+
 // seesEveryone: Admin and M&E look across the whole organisation.
 func seesEveryone(actor userModel.Users) bool {
 	return userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) ||
@@ -173,22 +178,27 @@ func CheckOut(actor userModel.Users, req model.CheckRequest) (model.View, error)
 		return model.View{}, err
 	}
 	db := database.GetDB()
-	opID, err := pickOperation(db, actor, req.OperationId)
-	if err != nil {
-		return model.View{}, err
-	}
-	day := model.DayKey(time.Now())
 
+	// The check-in to close is the person's latest one that is still open - even
+	// when the operation has finished in the meantime, or the shift ran past
+	// midnight (a vigil), which a "today on a running operation" lookup missed.
+	q := db.Where("user_id = ? AND checked_out_at IS NULL AND checked_in_at >= ?", actor.ID, time.Now().Add(-openCheckInWindow))
+	if req.OperationId != 0 {
+		q = q.Where("operation_id = ?", req.OperationId)
+	}
 	var rec model.Attendance
-	if err := db.Where("user_id = ? AND operation_id = ? AND day = ?", actor.ID, opID, day).First(&rec).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return model.View{}, errors.New("you have not checked in today for this operation")
+	if err := q.Order("checked_in_at DESC").First(&rec).Error; err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return model.View{}, exception.HandleDBError(err)
 		}
-		return model.View{}, exception.HandleDBError(err)
+		var doneToday int64
+		db.Model(&model.Attendance{}).Where("user_id = ? AND day = ? AND checked_out_at IS NOT NULL", actor.ID, model.DayKey(time.Now())).Count(&doneToday)
+		if doneToday > 0 {
+			return model.View{}, errors.New("you have already checked out today for this operation")
+		}
+		return model.View{}, errors.New("you have not checked in today for this operation")
 	}
-	if rec.CheckedOutAt != nil {
-		return model.View{}, errors.New("you have already checked out today for this operation")
-	}
+	opID := rec.OperationId
 
 	now := time.Now()
 	lat, lng := req.Latitude, req.Longitude
@@ -326,8 +336,8 @@ func List(actor userModel.Users, operationID uint, day string) ([]model.View, er
 
 func trim(s string, max int) string {
 	s = strings.TrimSpace(s)
-	if len(s) > max {
-		return s[:max]
+	if r := []rune(s); len(r) > max {
+		return string(r[:max])
 	}
 	return s
 }

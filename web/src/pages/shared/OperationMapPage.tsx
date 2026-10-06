@@ -191,6 +191,13 @@ const OperationMapPage: React.FC = () => {
     const w = window as any;
     if (!mapsReady || !data || !mapDiv.current || !w.google?.maps) return;
     const g = w.google.maps;
+    // The map box is removed while an error shows and a new one appears afterwards;
+    // a map still attached to the old box would draw on something nobody can see.
+    if (mapObj.current && mapObj.current.getDiv() !== mapDiv.current) {
+      mapObj.current = null;
+      overlays.current = [];
+      lastFit.current = '';
+    }
     const venue = data.operation;
     const hasVenue = venue.venue_latitude != null && venue.venue_longitude != null;
     if (!mapObj.current) {
@@ -254,7 +261,9 @@ const OperationMapPage: React.FC = () => {
       overlays.current.push(m);
       bounds.extend({ lat: i.latitude, lng: i.longitude });
     });
-    if (trailFor && trail && trail.points.length > 1) {
+    // Only draw a trail that belongs to the person chosen (the previous person's
+    // path can still be in state for one render after a new choice).
+    if (trailFor && trail && trail.user_id === trailFor.user_id && trail.points.length > 1) {
       const path = trail.points.map((pt) => ({ lat: pt.latitude, lng: pt.longitude }));
       overlays.current.push(new g.Polyline({ map: mapObj.current, path, strokeColor: roleColor(trailFor.role), strokeWeight: 4 }));
       const step = Math.ceil(trail.points.length / 40);
@@ -425,7 +434,7 @@ const OperationMapPage: React.FC = () => {
               <div className="font-extrabold text-gray-900">{selected.name}{selected.is_lead ? ' ★ team lead' : ''}</div>
               <div className="text-sm text-gray-600">{roleLabel(selected.role)} · {selected.online ? 'Online now' : `Last seen ${timeAgo(selected.last_seen_at)}`}</div>
               {canSeeTrails && selected.checked_in && (
-                <button onClick={() => { setTrailFor(selected); setTrailMinutes(0); }} className="mt-1 px-3 py-1.5 rounded-full border border-indigo-600 text-indigo-600 text-xs font-bold">Show trail</button>
+                <button onClick={() => { setTrail(null); setTrailFor(selected); setTrailMinutes(0); }} className="mt-1 px-3 py-1.5 rounded-full border border-indigo-600 text-indigo-600 text-xs font-bold">Show trail</button>
               )}
               {selected.address && <div className="text-sm text-gray-600">{selected.address}</div>}
               {selected.distance_now_m != null && <div className="text-sm text-gray-600">{formatDistance(selected.distance_now_m)} from venue now</div>}

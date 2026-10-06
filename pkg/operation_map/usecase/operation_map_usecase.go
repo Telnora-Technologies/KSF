@@ -20,6 +20,9 @@ import (
 
 const operationActive = "active" // operations.status of a running operation
 
+// openShiftWindow: how far back a still-open check-in counts (a shift is never longer).
+const openShiftWindow = 36 * time.Hour
+
 // GetOperationMap builds the map of one operation for the person asking:
 //   - Admin and M&E: everyone on the operation, plus its incidents;
 //   - the operation's own Gideon: the same;
@@ -83,9 +86,11 @@ func GetOperationMap(actor userModel.Users, operationID uint) (model.OperationMa
 		if !onIt {
 			return model.OperationMap{}, errors.New("you are not on this operation")
 		}
-		if op.Status != operationActive {
-			return model.OperationMap{}, errors.New("this operation is not running, so its map is closed")
-		}
+	}
+	// A finished operation's map is closed to everyone but Admin (owner decision
+	// 2026-10-05): positions are only shared while an operation is running.
+	if op.Status != operationActive && !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		return model.OperationMap{}, errors.New("this operation is not running, so its map is closed")
 	}
 
 	// The roles the viewer leads on this operation: a team lead sees check-in details
@@ -157,7 +162,8 @@ func GetOperationMap(actor userModel.Users, operationID uint) (model.OperationMa
 	var checks []attendanceModel.Attendance
 	day := attendanceModel.DayKey(time.Now())
 	if len(ids) > 0 {
-		if err := db.Where("operation_id = ? AND day = ? AND user_id IN ?", operationID, day, ids).Find(&checks).Error; err != nil {
+		// Today's check-ins, plus any still open from a shift that ran past midnight.
+		if err := db.Where("operation_id = ? AND user_id IN ? AND checked_in_at >= ? AND (day = ? OR checked_out_at IS NULL)", operationID, ids, time.Now().Add(-openShiftWindow), day).Order("checked_in_at ASC").Find(&checks).Error; err != nil {
 			return model.OperationMap{}, exception.HandleDBError(err)
 		}
 	}
@@ -272,7 +278,8 @@ func GetNearestResponders(actor userModel.Users, incidentID uint) (model.Nearest
 	if inc.OperationID != nil {
 		opID = *inc.OperationID
 	}
-	if !canSeeOperationDetail(actor, opID) {
+	seesAllTeams, ledRoles, allowed := detailScope(actor, opID)
+	if !allowed {
 		if opID == 0 {
 			return model.NearestResponders{}, errors.New("you may not see this")
 		}
@@ -306,10 +313,10 @@ func GetNearestResponders(actor userModel.Users, incidentID uint) (model.Nearest
 			UNION ALL
 			SELECT gideon_id, 'gideon', false FROM operations WHERE id = ? AND gideon_id <> 0
 		) p
-		JOIN attendances a ON a.user_id = p.user_id AND a.operation_id = ? AND a.day = ? AND a.checked_out_at IS NULL
+		JOIN attendances a ON a.user_id = p.user_id AND a.operation_id = ? AND a.checked_in_at >= ? AND a.checked_out_at IS NULL
 		JOIN users ON users.id = p.user_id
 		LEFT JOIN current_locations cl ON cl.id = users.current_location_id`,
-		opID, opID, opID, attendanceModel.DayKey(time.Now())).Scan(&rows).Error; err != nil {
+		opID, opID, opID, time.Now().Add(-openShiftWindow)).Scan(&rows).Error; err != nil {
 		return model.NearestResponders{}, exception.HandleDBError(err)
 	}
 
@@ -318,6 +325,12 @@ func GetNearestResponders(actor userModel.Users, incidentID uint) (model.Nearest
 	seen := map[uint]bool{}
 	for _, r := range rows {
 		if seen[r.UserID] {
+			continue
+		}
+		// A team lead sees their own team only (same limit as the map). A person on
+		// two roles is judged on each row, so one role outside the lead's team does
+		// not hide them when another role is inside it.
+		if !seesAllTeams && !ledRoles[r.Role] {
 			continue
 		}
 		seen[r.UserID] = true
@@ -343,17 +356,36 @@ func GetNearestResponders(actor userModel.Users, incidentID uint) (model.Nearest
 // canSeeOperationDetail: Admin, M&E, the operation's Gideon and its team leads
 // may see the more sensitive views (who is closest, movement trails).
 func canSeeOperationDetail(actor userModel.Users, opID uint) bool {
+	_, _, ok := detailScope(actor, opID)
+	return ok
+}
+
+// detailScope says how far the person's view reaches on one operation: everybody
+// (Admin, M&E, the operation's Gideon) or only the teams they lead (a team lead -
+// the roles in ledRoles); ok is false when they may not use these views at all.
+func detailScope(actor userModel.Users, opID uint) (all bool, ledRoles map[string]bool, ok bool) {
 	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_MONITORING) {
-		return true
+		return true, nil, true
 	}
 	if opID == 0 {
-		return false
+		return false, nil, false
 	}
-	var n int64
-	database.GetDB().Raw(`SELECT (SELECT COUNT(*) FROM operations WHERE id = ? AND gideon_id = ?)
-		+ (SELECT COUNT(*) FROM special_role_assignments WHERE operation_id = ? AND user_id = ? AND is_lead = true)`,
-		opID, actor.ID, opID, actor.ID).Scan(&n)
-	return n > 0
+	db := database.GetDB()
+	var isGideon int64
+	db.Table("operations").Where("id = ? AND gideon_id = ?", opID, actor.ID).Count(&isGideon)
+	if isGideon > 0 {
+		return true, nil, true
+	}
+	var roles []string
+	db.Table("special_role_assignments").Select("role").Where("operation_id = ? AND user_id = ? AND is_lead = true", opID, actor.ID).Scan(&roles)
+	if len(roles) == 0 {
+		return false, nil, false
+	}
+	ledRoles = map[string]bool{}
+	for _, r := range roles {
+		ledRoles[r] = true
+	}
+	return false, ledRoles, true
 }
 
 // GetTrail returns where a person has been on a running operation: the saved
@@ -362,7 +394,8 @@ func canSeeOperationDetail(actor userModel.Users, opID uint) bool {
 // people checked in on the operation today, and only to those who may see it.
 func GetTrail(actor userModel.Users, operationID, userID uint, windowMinutes int) (model.Trail, error) {
 	db := database.GetDB()
-	if !canSeeOperationDetail(actor, operationID) {
+	seesAllTeams, ledRoles, allowed := detailScope(actor, operationID)
+	if !allowed {
 		return model.Trail{}, errors.New("only Admin, M&E, the operation's Gideon and its team leads can see movement trails")
 	}
 	var op struct {
@@ -385,8 +418,24 @@ func GetTrail(actor userModel.Users, operationID, userID uint, windowMinutes int
 		return model.Trail{}, errors.New("that person is not on this operation")
 	}
 
+	// A team lead may only follow someone on a team they lead.
+	if !seesAllTeams {
+		var targetRoles []string
+		db.Table("special_role_assignments").Select("role").Where("operation_id = ? AND user_id = ?", operationID, userID).Scan(&targetRoles)
+		inTeam := false
+		for _, r := range targetRoles {
+			if ledRoles[r] {
+				inTeam = true
+			}
+		}
+		if !inTeam {
+			return model.Trail{}, errors.New("a team lead can only see the trail of someone on their own team")
+		}
+	}
+
+	// The latest check-in in the last 36 h - today's, or a shift still open past midnight.
 	var att attendanceModel.Attendance
-	if err := db.Where("operation_id = ? AND user_id = ? AND day = ?", operationID, userID, attendanceModel.DayKey(time.Now())).First(&att).Error; err != nil {
+	if err := db.Where("operation_id = ? AND user_id = ? AND checked_in_at >= ?", operationID, userID, time.Now().Add(-openShiftWindow)).Order("checked_in_at DESC").First(&att).Error; err != nil {
 		return model.Trail{}, errors.New("that person has not checked in today, so there is no trail")
 	}
 	from := att.CheckedInAt

@@ -31,7 +31,7 @@ func CheckVenueExit(userID uint, lat, lng float64) {
 	var open []model.Attendance
 	if err := db.Table("attendances").
 		Joins("JOIN operations ON operations.id = attendances.operation_id AND operations.status = ? AND operations.venue_latitude IS NOT NULL AND operations.venue_longitude IS NOT NULL", operationActive).
-		Where("attendances.user_id = ? AND attendances.day = ? AND attendances.checked_out_at IS NULL", userID, model.DayKey(time.Now())).
+		Where("attendances.user_id = ? AND attendances.checked_out_at IS NULL AND attendances.checked_in_at >= ?", userID, time.Now().Add(-openCheckInWindow)).
 		Select("attendances.*").
 		Scan(&open).Error; err != nil {
 		log.Println("CheckVenueExit: could not load check-ins:", err)
@@ -53,10 +53,12 @@ func CheckVenueExit(userID uint, lat, lng float64) {
 				notifyAreaChange(rec, true, *rec.OutsideSince)
 			}
 		case !outside && rec.OutsideSince != nil:
-			res := db.Model(&model.Attendance{}).Where("id = ?", rec.ID).
+			// One writer wins: the conditional update is what stops two overlapping
+			// pings both announcing the return.
+			res := db.Model(&model.Attendance{}).Where("id = ? AND outside_since IS NOT NULL", rec.ID).
 				Updates(map[string]interface{}{"outside_since": nil, "left_alerted": false})
 			// Only say "back" if "left" was actually sent.
-			if res.Error == nil && rec.LeftAlerted {
+			if res.Error == nil && res.RowsAffected > 0 && rec.LeftAlerted {
 				notifyAreaChange(rec, false, now)
 			}
 		}
@@ -140,12 +142,18 @@ func CheckGoneQuiet() {
 		Joins("JOIN operations ON operations.id = attendances.operation_id AND operations.status = ?", operationActive).
 		Joins("JOIN users ON users.id = attendances.user_id").
 		Joins("LEFT JOIN current_locations ON current_locations.id = users.current_location_id").
-		Where("attendances.day = ? AND attendances.checked_out_at IS NULL", model.DayKey(time.Now())).
+		Where("attendances.checked_out_at IS NULL AND attendances.checked_in_at >= ?", time.Now().Add(-openCheckInWindow)).
 		Scan(&rows).Error; err != nil {
 		log.Println("CheckGoneQuiet: could not load check-ins:", err)
 		return
 	}
-	online := presenceUsecase.OnlineSet()
+	// If the online list could not be read (Redis down), skip this round: treating
+	// everybody as offline would send a false Gone quiet to the whole chain.
+	online, onlineOK := presenceUsecase.OnlineSetChecked()
+	if !onlineOK {
+		log.Println("CheckGoneQuiet: online list unavailable, skipping this round")
+		return
+	}
 	now := time.Now()
 	for _, r := range rows {
 		lastSignal := r.CheckedInAt

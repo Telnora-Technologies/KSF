@@ -547,10 +547,10 @@ func CreateGroupConversation(currentUser userModel.Users, request chatModel.Crea
 	if !canCreateGroup(currentUser) {
 		return ConversationSummary{}, fmt.Errorf("only admin, gideon, unit head, and a currently active team lead can create group chats")
 	}
-	// A Gideon's group is scoped the same as their direct chats and
-	// broadcasts — Admin and (legacy) Unit Head are unrestricted here, same
-	// as canCreateGroup already treats them.
-	if userUsecase.CallerHasRole(currentUser, userModel.ROLE_GIDEON) && !userUsecase.CallerHasRole(currentUser, userModel.ROLE_ADMIN) {
+	// Everyone except Admin can only put into a group the people they could chat
+	// with directly - a Gideon and (since the 2026-10-06 audit) a team lead alike;
+	// before, a team lead's group had no check at all and could add anybody.
+	if !userUsecase.CallerHasRole(currentUser, userModel.ROLE_ADMIN) {
 		for _, userID := range request.UserIDs {
 			if userID != 0 && userID != currentUser.ID {
 				if err := authorizeDirectChatTarget(currentUser, userID); err != nil {

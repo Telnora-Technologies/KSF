@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, ClipboardList, Clock, Loader2, Megaphone } from 'lucide-react';
 import { attendanceApi, routineCheckApi, ApiRoutineCheck, ApiRoutineCheckAskOption, ApiRoutineCheckRequest } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
@@ -53,12 +53,17 @@ const RoutineChecksPage: React.FC = () => {
   const [kind, setKind] = useState<'' | 'issue' | 'ok'>('');
   const [opFilter, setOpFilter] = useState(0);
 
+  // Only the newest request may write its answer: a slow earlier one (another
+  // day or filter, or an old poll) must not land on top of a newer one.
+  const latestLoad = useRef(0);
   const load = useCallback(async () => {
+    const myLoad = ++latestLoad.current;
     try {
       const [list, mine, opts, reqs] = await Promise.allSettled([
         routineCheckApi.list({ day: day || undefined, status: kind || undefined }), attendanceApi.getMine(), routineCheckApi.askOptions(), routineCheckApi.requests(),
       ]);
-      if (list.status === 'fulfilled' && list.value.success) setChecks(Array.isArray(list.value.data) ? list.value.data : []);
+      if (myLoad !== latestLoad.current) return;
+      if (list.status === 'fulfilled' && list.value.success) { setChecks(Array.isArray(list.value.data) ? list.value.data : []); setError(null); }
       else setError('Could not load routine checks.');
       if (mine.status === 'fulfilled' && mine.value.success) setOperations(mine.value.data.operations ?? []);
       if (opts.status === 'fulfilled' && opts.value.success) setAskOptions(Array.isArray(opts.value.data) ? opts.value.data : []);
@@ -194,7 +199,7 @@ const RoutineChecksPage: React.FC = () => {
           {askOptions.length > 1 ? (
             <div className="flex flex-wrap gap-2">
               {askOptions.map((o) => (
-                <button key={o.operation_id} onClick={() => { setAskOpId(o.operation_id); setAskPerson(null); }}
+                <button key={o.operation_id} onClick={() => { setAskOpId(o.operation_id); setAskPerson(null); setAskScope('person'); }}
                   className={`px-3 py-1.5 rounded-full border text-xs font-bold ${askOption.operation_id === o.operation_id ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 text-gray-800'}`}>{o.operation_name}</button>
               ))}
             </div>
@@ -285,7 +290,7 @@ const RoutineChecksPage: React.FC = () => {
           <button onClick={() => { setDay(''); setOpFilter(0); }} className="text-xs font-bold text-indigo-600 hover:underline">Back to today</button>
         )}
         {([['', 'All'], ['issue', 'Issues only'], ['ok', 'All OK only']] as const).map(([k, label]) => (
-          <button key={k || 'all'} onClick={() => setKind(k)}
+          <button key={k || 'all'} onClick={() => { setKind(k); setOpFilter(0); }}
             className={`px-3 py-1.5 rounded-full border text-xs font-bold ${kind === k ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 text-gray-800'}`}>{label}</button>
         ))}
       </div>

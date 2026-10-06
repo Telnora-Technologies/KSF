@@ -215,7 +215,7 @@ const RoutineCheckScreen = () => {
               {askOptions.length > 1 && (
                 <View style={styles.chips}>
                   {askOptions.map((o) => (
-                    <TouchableOpacity key={o.operation_id} onPress={() => { setAskOpId(o.operation_id); setAskPerson(null); }}
+                    <TouchableOpacity key={o.operation_id} onPress={() => { setAskOpId(o.operation_id); setAskPerson(null); setAskScope('person'); }}
                       style={[styles.chip, askOption.operation_id === o.operation_id && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }]}
                       accessibilityRole="button" accessibilityLabel={`Ask on ${o.operation_name}`}>
                       <Text style={[styles.chipText, askOption.operation_id === o.operation_id && { color: theme.colors.white }]}>{o.operation_name}</Text>
@@ -318,7 +318,7 @@ const RoutineCheckScreen = () => {
 
           <View style={styles.chips}>
             {([['', 'All'], ['issue', 'Issues only'], ['ok', 'All OK only']] as const).map(([k, label]) => (
-              <TouchableOpacity key={k || 'all'} onPress={() => setKind(k)}
+              <TouchableOpacity key={k || 'all'} onPress={() => { setKind(k); setOpFilter(0); }}
                 style={[styles.chip, kind === k && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }]}
                 accessibilityRole="button" accessibilityState={{ selected: kind === k }}>
                 <Text style={[styles.chipText, kind === k && { color: theme.colors.white }]}>{label}</Text>
