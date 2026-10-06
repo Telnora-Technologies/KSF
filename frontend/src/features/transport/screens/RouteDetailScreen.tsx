@@ -71,8 +71,11 @@ const RouteDetailScreen = () => {
   const [selectedConductorId, setSelectedConductorId] = useState<number | null>(null)
   const [logTab, setLogTab] = useState<LogTab>('unread')
 
-  const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
-  const activeProgram = programs[0]
+  const { data: programs = [] } = useGetTransportProgramsQuery({})
+  // The program being run: still in pickup, or - once the Lead taps Start Return - in return.
+  // This used to look at pickup programs only, so every one of these screens went blank
+  // the moment the Lead started the return.
+  const activeProgram = programs.find((p) => p.status === 'pickup_active') || programs.find((p) => p.status === 'return_active')
 
   const {
     data: routeData,

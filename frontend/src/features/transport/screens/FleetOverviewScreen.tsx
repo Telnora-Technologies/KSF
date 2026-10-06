@@ -49,9 +49,12 @@ const FleetOverviewScreen = () => {
   // Command Center screen it now points to didn't exist yet either.
   const { showAICommandButton, showAddVehicleButton } = getTransportButtonConfig(selectedRole || null, 'fleet_overview')
 
-  const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
+  const { data: programs = [] } = useGetTransportProgramsQuery({})
   const { data: team = [] } = useGetMyTransportTeamQuery()
-  const activeProgram = programs[0]
+  // The program being run: still in pickup, or - once the Lead taps Start Return - in return.
+  // This used to look at pickup programs only, so every one of these screens went blank
+  // the moment the Lead started the return.
+  const activeProgram = programs.find((p) => p.status === 'pickup_active') || programs.find((p) => p.status === 'return_active')
   const programId = activeProgram?.id || 0
   const dispatcherId = getDispatcherId(team, activeProgram?.operation_id)
 

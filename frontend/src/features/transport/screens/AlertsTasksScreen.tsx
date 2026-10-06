@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
+  Alert,
   Modal,
   RefreshControl,
   ScrollView,
@@ -13,6 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSelector } from 'react-redux'
+import { canPerformTransportAction } from '../utils/transportPermissions'
 
 import {
   useEscalateTransportAlertMutation,
@@ -54,6 +56,9 @@ const AlertsTasksScreen = () => {
   const theme = useAppTheme()
   const styles = createStyles(theme)
   const { selectedRole, user } = useSelector((state: RootState) => state.auth)
+  // What the server lets this role do with an alert (a Coordinator can do neither).
+  const canResolve = canPerformTransportAction(selectedRole || null, 'canResolveAlerts')
+  const canEscalate = canPerformTransportAction(selectedRole || null, 'canEscalateToLead')
   const { id: focusedIdParam } = useLocalSearchParams<{ id?: string }>()
   const [activeTab, setActiveTab] = useState<AlertTab>('pending')
   const [leadFilter, setLeadFilter] = useState<LeadFilter>('critical')
@@ -61,9 +66,12 @@ const AlertsTasksScreen = () => {
   const [resolvingAlertId, setResolvingAlertId] = useState<number | null>(null)
   const [resolveNote, setResolveNote] = useState('')
 
-  const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
+  const { data: programs = [] } = useGetTransportProgramsQuery({})
   const { data: team = [] } = useGetMyTransportTeamQuery()
-  const activeProgram = programs[0]
+  // The program being run: still in pickup, or - once the Lead taps Start Return - in return.
+  // This used to look at pickup programs only, so every one of these screens went blank
+  // the moment the Lead started the return.
+  const activeProgram = programs.find((p) => p.status === 'pickup_active') || programs.find((p) => p.status === 'return_active')
   const programId = activeProgram?.id || 0
 
   const {
@@ -109,7 +117,7 @@ const AlertsTasksScreen = () => {
       try {
         await markInProgress(alertId).unwrap()
       } catch (error) {
-        console.error('Failed to mark alert in progress:', error)
+        Alert.alert('Could not update the alert', (error as any)?.data?.message || 'Please try again.')
       }
     },
     [markInProgress]
@@ -120,7 +128,7 @@ const AlertsTasksScreen = () => {
       try {
         await escalateAlert(alertId).unwrap()
       } catch (error) {
-        console.error('Failed to escalate alert:', error)
+        Alert.alert('Could not escalate', (error as any)?.data?.message || 'Please try again.')
       }
     },
     [escalateAlert]
@@ -133,7 +141,7 @@ const AlertsTasksScreen = () => {
       setResolvingAlertId(null)
       setResolveNote('')
     } catch (error) {
-      console.error('Failed to resolve alert:', error)
+      Alert.alert('Could not resolve the alert', (error as any)?.data?.message || 'Please try again.')
     }
   }, [resolveAlert, resolvingAlertId, resolveNote])
 
@@ -385,6 +393,7 @@ const AlertsTasksScreen = () => {
                   <Text style={styles.alertDescription}>{alert.description}</Text>
                   <Text style={styles.alertMeta}>Coordinator update | {formatTimeAgo(alert.created_at)}</Text>
                   <View style={styles.actionRow}>
+                    {canResolve && alert.status !== 'in_progress' && (
                     <TouchableOpacity
                       style={[styles.actionButton, styles.progressButton]}
                       onPress={() => handleMarkInProgress(alert.id)}
@@ -393,6 +402,8 @@ const AlertsTasksScreen = () => {
                     >
                       <Text style={styles.actionButtonText}>In Progress</Text>
                     </TouchableOpacity>
+                    )}
+                    {canEscalate && alert.status !== 'escalated' && (
                     <TouchableOpacity
                       style={[styles.actionButton, styles.escalateButton]}
                       onPress={() => handleEscalate(alert.id)}
@@ -401,6 +412,8 @@ const AlertsTasksScreen = () => {
                     >
                       <Text style={styles.actionButtonText}>Escalate</Text>
                     </TouchableOpacity>
+                    )}
+                    {canResolve && (
                     <TouchableOpacity
                       style={[styles.actionButton, styles.progressButton]}
                       onPress={() => setResolvingAlertId(alert.id)}
@@ -409,6 +422,8 @@ const AlertsTasksScreen = () => {
                     >
                       <Text style={styles.actionButtonText}>Resolve</Text>
                     </TouchableOpacity>
+                    )}
+                    {!!alert.route_id && (
                     <TouchableOpacity
                       style={[styles.actionButton, styles.linkButton]}
                       onPress={() =>
@@ -422,6 +437,7 @@ const AlertsTasksScreen = () => {
                     >
                       <Text style={styles.linkButtonText}>View All Critical</Text>
                     </TouchableOpacity>
+                    )}
                   </View>
                 </View>
               ))

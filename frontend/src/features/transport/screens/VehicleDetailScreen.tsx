@@ -104,9 +104,12 @@ const VehicleDetailScreen = () => {
     ])
   }, [vehicle, parsedVehicleId, updateVehicle])
 
-  const { data: programs = [] } = useGetTransportProgramsQuery({ status: 'pickup_active' })
+  const { data: programs = [] } = useGetTransportProgramsQuery({})
   const { data: team = [] } = useGetMyTransportTeamQuery()
-  const activeProgram = programs[0]
+  // The program being run: still in pickup, or - once the Lead taps Start Return - in return.
+  // This used to look at pickup programs only, so every one of these screens went blank
+  // the moment the Lead started the return.
+  const activeProgram = programs.find((p) => p.status === 'pickup_active') || programs.find((p) => p.status === 'return_active')
   const { data: routes = [], refetch: refetchRoutes } = useGetTransportRoutesByProgramQuery(activeProgram?.id || 0, {
     skip: !activeProgram,
   })
