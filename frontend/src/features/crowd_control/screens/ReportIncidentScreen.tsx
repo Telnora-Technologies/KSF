@@ -13,7 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { router } from 'expo-router';
-import { useGetBroadcastsQuery, useReportIncidentMutation, useCreateBroadcastMutation, useReportCrowdControlIncidentMutation, useUploadCrowdControlMediaMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
+import { useGetBroadcastsQuery, useReportIncidentMutation, useCreateBroadcastMutation, useReportCrowdControlIncidentMutation, useUploadCrowdControlMediaMutation, useUploadIncidentMediaMutation, type BroadcastTargetPayload } from '../../../state/features/apiSlice';
 import { reportAlreadyExplained } from '../../../utils/operationChoice';
 import { alertFailureText, createReportFlow, REPORT_SAVED_ALERT_UNKNOWN_TEXT, REPORT_SAVED_TITLE, reportSuccessText, saveFailureText, type FlowOutcome, type PendingAlert } from '../../../utils/reportFlow';
 import { useAppTheme } from '../../../theme/useAppTheme';
@@ -60,6 +60,9 @@ const ReportIncidentScreen = () => {
     // back to the original two-step incident+broadcast flow below.
     const [reportCrowdControlIncident, { isLoading: isReportingCC }] = useReportCrowdControlIncidentMutation();
     const [uploadCrowdControlMedia] = useUploadCrowdControlMediaMutation();
+    // The crowd-control upload route only accepts Crowd Control, Gideon and Admin; Quick
+    // Response files its reports through the general incident route and must upload there.
+    const [uploadIncidentMedia] = useUploadIncidentMediaMutation();
     const isCrowdControl = selectedRole === 'crowd_control';
     const isReporting = isReportingGeneric || isReportingCC;
 
@@ -73,7 +76,7 @@ const ReportIncidentScreen = () => {
     const captureVideo = async () => {
         const { status } = await ImagePicker.requestCameraPermissionsAsync();
         if (status !== 'granted') return Alert.alert('Permission Required', 'Camera access is needed to record video.');
-        const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['videos'], quality: 0.8 });
+        const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['videos'], quality: 0.5, videoMaxDuration: 60 });
         if (!result.canceled && result.assets[0]) setMediaFiles(prev => [...prev, result.assets[0].uri]);
     };
 
@@ -86,7 +89,9 @@ const ReportIncidentScreen = () => {
             const isVideo = /\.(mp4|mov|m4v)$/i.test(uri);
             const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
             const mediaDataUri = isVideo ? `data:video/mp4;base64,${base64}` : `data:image/jpeg;base64,${base64}`;
-            const result = await uploadCrowdControlMedia({ media: mediaDataUri }).unwrap();
+            const result = isCrowdControl
+                ? await uploadCrowdControlMedia({ media: mediaDataUri }).unwrap()
+                : await uploadIncidentMedia({ media: mediaDataUri }).unwrap();
             urls.push(result.url);
         }
         return urls;
@@ -123,10 +128,15 @@ const ReportIncidentScreen = () => {
         if (!location.trim()) return Alert.alert('Error', 'Provide location');
         if (!officerName.trim()) return Alert.alert('Error', 'Provide reporting officer name');
 
+        // An SOS must reach people: QRF, Gideon and Admin are always alerted for it,
+        // whatever was ticked (it used to alert nobody unless the boxes were ticked first).
+        const sendQRF = notifyQRF || asEmergency;
+        const sendGideon = notifyGideon || asEmergency;
+        const sendAdmin = notifyAdmin || asEmergency;
         const notifications: string[] = [];
-        if (notifyQRF) notifications.push('QRF');
-        if (notifyGideon) notifications.push('Gideon');
-        if (notifyAdmin) notifications.push('Admin');
+        if (sendQRF) notifications.push('QRF');
+        if (sendGideon) notifications.push('Gideon');
+        if (sendAdmin) notifications.push('Admin');
 
         const finalSeverity = asEmergency ? 'critical' : severity;
 
@@ -134,9 +144,9 @@ const ReportIncidentScreen = () => {
             const uploadedMediaUrls = mediaFiles.length > 0 ? await uploadMediaFiles(mediaFiles) : [];
 
             const targets: BroadcastTargetPayload[] = [];
-            if (notifyQRF) targets.push({ role_name: 'quick_response' });
-            if (notifyGideon) targets.push({ role_name: 'gideon' });
-            if (notifyAdmin) targets.push({ role_name: 'admin' });
+            if (sendQRF) targets.push({ role_name: 'quick_response' });
+            if (sendGideon) targets.push({ role_name: 'gideon' });
+            if (sendAdmin) targets.push({ role_name: 'admin' });
             const alertLabel = notifications.join(', ');
             const pendingAlert: PendingAlert = {
                 label: alertLabel,
@@ -163,9 +173,9 @@ const ReportIncidentScreen = () => {
                         media_urls: uploadedMediaUrls,
                         reporting_officer: officerName.trim(),
                         officer_contact: officerContact.trim() || undefined,
-                        notify_qrf: notifyQRF,
-                        notify_gideon: notifyGideon,
-                        notify_admin: notifyAdmin,
+                        notify_qrf: sendQRF,
+                        notify_gideon: sendGideon,
+                        notify_admin: sendAdmin,
                         emergency: asEmergency,
                     }).unwrap();
                     if (targets.length === 0) return [];

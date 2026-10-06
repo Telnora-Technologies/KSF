@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect , useRef } from 'react';
 import {
     View,
     Text,
@@ -131,7 +131,18 @@ const TrafficIncidentScreen = () => {
         return urls;
     };
 
+        // A second tap while the photos/videos are still uploading used to file the report twice.
+    const submitGuard = useRef(false);
     const handleSubmitReport = async () => {
+      if (submitGuard.current) return;
+      submitGuard.current = true;
+      try {
+        await handleSubmitReportInner();
+      } finally {
+        submitGuard.current = false;
+      }
+    };
+    const handleSubmitReportInner = async () => {
         if (!description) return Alert.alert('Error', 'Provide description');
         try {
             const uploadedMediaUrls = mediaFiles.length > 0 ? await uploadMediaFiles(mediaFiles) : [];

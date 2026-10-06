@@ -470,7 +470,18 @@ const IncidentTaggingScreen = () => {
     ])
   }
 
+    // A second tap while the photos/videos are still uploading used to file the report twice.
+  const submitGuard = useRef(false)
   const handleSubmit = async () => {
+    if (submitGuard.current) return
+    submitGuard.current = true
+    try {
+      await handleSubmitInner()
+    } finally {
+      submitGuard.current = false
+    }
+  }
+  const handleSubmitInner = async () => {
     if (!notes.trim()) {
       Alert.alert('Error', 'Please provide incident details.')
       return
@@ -541,7 +552,7 @@ const IncidentTaggingScreen = () => {
           alerts.push({
             label: 'QRF',
             send: () => createBroadcast({
-              title: `L${selectedPriority} Alert: ${selectedType}`,
+              title: `${selectedPriority} Alert: ${selectedType}`,
               type: 'text',
               message: `PRIORITY ${selectedPriority}: ${selectedType} incident reported. ${locationInfo}. ${notes.trim()}`,
               targets: [{ role_name: 'quick_response' }],

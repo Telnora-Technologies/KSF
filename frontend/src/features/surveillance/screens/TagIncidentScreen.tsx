@@ -197,7 +197,18 @@ const TagIncidentScreen = () => {
       ]);
   };
 
+    // A second tap while the photos/videos are still uploading used to file the report twice.
+  const submitGuard = useRef(false);
   const handleSubmit = async () => {
+    if (submitGuard.current) return;
+    submitGuard.current = true;
+    try {
+      await handleSubmitInner();
+    } finally {
+      submitGuard.current = false;
+    }
+  };
+  const handleSubmitInner = async () => {
       if (!description.trim()) {
           Alert.alert('Error', 'Please enter a description');
           return;

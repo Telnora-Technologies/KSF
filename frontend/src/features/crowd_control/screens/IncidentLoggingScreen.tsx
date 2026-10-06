@@ -1,4 +1,4 @@
-import React, { useState , useMemo} from 'react';
+import React, { useState , useMemo, useRef } from 'react';
 import { 
   View, 
   Text, 
@@ -394,7 +394,7 @@ const IncidentLoggingScreen = () => {
 
     // Calculate statistics from real data
     const activeIncidents = crowdControlIncidents.filter(inc => inc.status !== 'Closed');
-    const pendingIncidents = crowdControlIncidents.filter(inc => inc.status === 'Pending');
+    const pendingIncidents = crowdControlIncidents.filter(inc => inc.status === 'Open');
     const resolvedToday = crowdControlIncidents.filter(inc => {
         if (inc.status !== 'Closed') return false;
         const today = new Date().toDateString();
@@ -413,7 +413,18 @@ const IncidentLoggingScreen = () => {
         })) || [];
 
     // Handle incident submission
+        // A second tap while the photos/videos are still uploading used to file the report twice.
+    const submitGuard = useRef(false);
     const handleLogIncident = async () => {
+      if (submitGuard.current) return;
+      submitGuard.current = true;
+      try {
+        await handleLogIncidentInner();
+      } finally {
+        submitGuard.current = false;
+      }
+    };
+    const handleLogIncidentInner = async () => {
         if (!selectedType) {
             Alert.alert('Error', 'Please select an incident type');
             return;

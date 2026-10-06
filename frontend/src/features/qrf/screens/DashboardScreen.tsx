@@ -118,9 +118,8 @@ const QRFDashboardScreen = () => {
       />
 
       <View style={styles.statsContainer}>
-        <StatCard count={assignedIncidents.length} label="Active Tasks" color={theme.colors.error} />
+        <StatCard count={incidents?.length ?? 0} label="Active Tasks" color={theme.colors.error} />
         <StatCard count={closedTodayCount} label="Closed Today" color={theme.colors.success} />
-        <StatCard count="A" label="Rating" color={theme.colors.info} />
       </View>
 
       <View style={styles.emergencyRow}>

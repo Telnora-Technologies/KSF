@@ -38,9 +38,7 @@ const QRFMapScreen = () => {
             <AppHeader title="Tactical Map" subtitle="QRF Real-time Overlay" icon="navigate" showBackButton userAvatar={undefined} notificationCount={broadcastCount} />
 
             <View style={styles.statsRow}>
-                <StatCard count={incidents?.length || 0} label="Sector Alerts" color={theme.colors.error} />
-                <StatCard count="LIVE" label="Force Link" color={theme.colors.success} />
-                <StatCard count="A" label="Response" color={theme.colors.info} />
+                <StatCard count={(incidents || []).filter((i: any) => !['Closed', 'Resolved'].includes(i.status)).length} label="Sector Alerts" color={theme.colors.error} />
             </View>
 
             <View style={styles.mapCard}>
