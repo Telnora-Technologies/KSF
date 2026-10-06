@@ -57,7 +57,7 @@ const TeamScreen = () => {
         <View style={styles.emptyWrap}>
           <Ionicons name="people-outline" size={44} color={theme.colors.textSecondary} />
           <Text style={styles.empty}>
-            You are not on a running operation's team right now, so there is nobody to list. Your team appears here when an Admin
+            You are not on a running operation&apos;s team right now, so there is nobody to list. Your team appears here when an Admin
             adds you to an operation.
           </Text>
         </View>
