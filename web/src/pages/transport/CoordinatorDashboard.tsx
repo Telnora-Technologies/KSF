@@ -3,7 +3,7 @@ import { Users, AlertTriangle, CheckCircle, LogOut, RefreshCw, MessageCircle, Be
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { transportApi } from '../../services/api';
-import { CoordinatorMyRouteResponse } from '../../types';
+import { CoordinatorMyRouteResponse, TransportAlert } from '../../types';
 import NotificationBell from '../../components/notifications/NotificationBell';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
@@ -39,6 +39,10 @@ const CoordinatorDashboard: React.FC = () => {
   const [returnExpectedCount, setReturnExpectedCount] = useState<number>(0);
   const [extraRidersCount, setExtraRidersCount] = useState<number>(0);
   const [lastUpdate, setLastUpdate] = useState<string>('');
+  // Alerts section (phone: Coordinator dashboard). The server answers only for the program this route belongs to.
+  const [alerts, setAlerts] = useState<TransportAlert[]>([]);
+  const [showAllAlerts, setShowAllAlerts] = useState(false);
+  const criticalAlerts = alerts.filter((a) => a.severity === 'critical' || a.severity === 'high');
 
   // Same labels and button wording as the phone's Coordinator dashboard.
   const ROUTE_STATUS_LABELS: Record<string, string> = {
@@ -78,6 +82,17 @@ const CoordinatorDashboard: React.FC = () => {
         setReturnExpectedCount(route.expected_attendance || 0);
         setRouteStatus(route.route_status && route.route_status !== 'paused' ? route.route_status : 'active');
         setLastUpdate(new Date().toLocaleString());
+        // Open alerts of this route's program: look up the program from the route itself.
+        try {
+          const detail = await transportApi.getTransportRouteById(route.route_id);
+          const programId = detail.success ? detail.data?.route?.program_id : undefined;
+          if (programId) {
+            const al = await transportApi.getProgramAlerts(programId, false);
+            setAlerts(al.success && Array.isArray(al.data) ? al.data.filter((a) => !a.is_resolved) : []);
+          }
+        } catch (alertError) {
+          console.error('Failed to fetch route alerts:', alertError);
+        }
       }
     } catch (error) {
       console.error('Failed to fetch assigned route:', error);
@@ -336,6 +351,50 @@ const CoordinatorDashboard: React.FC = () => {
             </div>
           ) : (
             <p className="text-center text-sm italic text-gray-500">No route assigned</p>
+          )}
+        </div>
+        <div className="mb-6 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-extrabold text-gray-900">Alerts - {criticalAlerts.length} Critical / {alerts.length - criticalAlerts.length} Pending</h2>
+            <button onClick={() => setShowAllAlerts((v) => !v)} aria-label="View all alerts" className="text-sm font-bold text-indigo-600 hover:underline">
+              {showAllAlerts ? 'Hide' : 'View All'}
+            </button>
+          </div>
+          {criticalAlerts.length > 0 ? (
+            <div className="bg-white rounded-2xl border border-red-200 p-5 space-y-3">
+              <div className="flex items-center gap-2 text-red-600 font-extrabold text-sm">
+                <AlertTriangle className="w-[18px] h-[18px]" /> Urgent Priority
+              </div>
+              <div className="flex items-start gap-3">
+                <span className="w-11 h-11 rounded-xl bg-red-50 flex items-center justify-center flex-shrink-0"><AlertTriangle className="w-6 h-6 text-red-600" /></span>
+                <div className="min-w-0">
+                  <p className="text-base font-bold text-gray-900">{criticalAlerts[0].title}</p>
+                  <p className="text-sm text-gray-600">{criticalAlerts[0].description}</p>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs text-gray-500">{new Date(criticalAlerts[0].created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} Warned. Awaiting Reassignment</p>
+                <button onClick={() => setShowAllAlerts(true)} aria-label="Check Issue" className="px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-bold hover:bg-red-700">Check Issue</button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-center text-sm italic text-gray-500">No critical alerts</p>
+          )}
+          {showAllAlerts && (
+            <div className="bg-white rounded-2xl border border-gray-200 divide-y divide-gray-100">
+              {alerts.length === 0 ? (
+                <p className="p-4 text-sm text-gray-500">No open alerts for this route's program.</p>
+              ) : alerts.map((a) => (
+                <div key={a.id} className="p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm font-bold text-gray-900">{a.title}</p>
+                    <span className={'text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full ' + (a.severity === 'critical' || a.severity === 'high' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800')}>{a.severity}</span>
+                  </div>
+                  {a.description && <p className="text-xs text-gray-600 mt-1">{a.description}</p>}
+                  <p className="text-[11px] text-gray-400 mt-1">{a.route_name ? a.route_name + ' · ' : ''}{new Date(a.created_at).toLocaleString()}</p>
+                </div>
+              ))}
+            </div>
           )}
         </div>
         {/* Live Count Update */}
