@@ -88,6 +88,12 @@ func GetChatUsers(currentUser userModel.Users) ([]ChatUser, error) {
 //
 // On no active operation and no team, the result is empty, not everyone —
 // matching "no operation, no report": chat needs an operation link too.
+// VisibleUserIds is who currentUser may see presence (online dots) for: the same
+// people the chat directory offers. scoped=false means everybody (Admin, M&E).
+func VisibleUserIds(currentUser userModel.Users) (ids []uint, scoped bool, err error) {
+	return chatDirectoryUserIds(currentUser)
+}
+
 func chatDirectoryUserIds(currentUser userModel.Users) (ids []uint, scoped bool, err error) {
 	if userUsecase.CallerHasRole(currentUser, userModel.ROLE_ADMIN) {
 		return nil, false, nil
