@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
+  View, Text, StyleSheet, TouchableOpacity, FlatList,
   TextInput, ActivityIndicator, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,6 +14,10 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
 type FilterValue = 'all' | 'Active';
+
+// Show this many operations at first and add this many per "Load more", so a
+// long history is never all drawn (and held in memory) at once.
+const PAGE_SIZE = 25;
 
 // G10: same list RosterOperationPickerScreen.tsx already uses to keep an
 // ended operation's roster out of reach there - this screen's own "Roster"
@@ -150,6 +154,9 @@ export default function OperationHistoryScreen() {
   const canAssignGideon = selectedRole === 'admin';
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterValue>('all');
+  const [shownCount, setShownCount] = useState(PAGE_SIZE);
+  // A new search or filter starts again from the first page.
+  useEffect(() => { setShownCount(PAGE_SIZE); }, [search, filter]);
 
   const filtered = useMemo(() => {
     let list = operations;
@@ -270,17 +277,32 @@ export default function OperationHistoryScreen() {
           </Text>
         </View>
       ) : (
-        <ScrollView
+        <FlatList
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-        >
-          <Text style={styles.resultCount}>{filtered.length} result{filtered.length !== 1 ? 's' : ''}</Text>
-          {filtered.map(op => (
-            <HistoryCard key={op.id} op={op} theme={theme} onViewSummary={handleViewSummary} canAssignGideon={canAssignGideon} />
-          ))}
-        </ScrollView>
+          data={filtered.slice(0, shownCount)}
+          keyExtractor={(op) => String(op.id)}
+          initialNumToRender={10}
+          windowSize={7}
+          ListHeaderComponent={<Text style={styles.resultCount}>{filtered.length} result{filtered.length !== 1 ? 's' : ''}</Text>}
+          renderItem={({ item: op }) => (
+            <HistoryCard op={op} theme={theme} onViewSummary={handleViewSummary} canAssignGideon={canAssignGideon} />
+          )}
+          ListFooterComponent={
+            filtered.length > shownCount ? (
+              <TouchableOpacity
+                style={styles.loadMoreBtn}
+                onPress={() => setShownCount((n) => n + PAGE_SIZE)}
+                accessibilityRole="button"
+                accessibilityLabel={"Load more operations, " + (filtered.length - shownCount) + " more"}
+              >
+                <Text style={styles.loadMoreText}>Load more ({filtered.length - shownCount} more)</Text>
+              </TouchableOpacity>
+            ) : null
+          }
+        />
       )}
     </SafeAreaView>
   );
@@ -324,6 +346,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   pillText: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary },
   pillTextActive: { color: theme.colors.white },
 
+  loadMoreBtn: { alignItems: 'center', paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.card, marginBottom: 8 },
+  loadMoreText: { fontSize: 13, fontWeight: '700', color: theme.colors.primary },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: 16, paddingBottom: 32 },
   resultCount: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '600', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.4 },

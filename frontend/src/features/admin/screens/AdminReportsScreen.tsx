@@ -133,6 +133,10 @@ const AdminReportsScreen = () => {
   // incidentCount/checkinCount fields the older Operation Reports screen
   // relies on (those are never populated by the backend and always read 0).
   const [selectedOp, setSelectedOp] = useState<Operation | null>(null);
+  // The incident list under one operation is drawn 20 at a time ("Load more" adds
+  // 20), so a big event with hundreds of reports is never all on screen at once.
+  const [incidentsShown, setIncidentsShown] = useState(PAGE_SIZE);
+  useEffect(() => { setIncidentsShown(PAGE_SIZE); }, [selectedOp?.id]);
   const { data: incidentReports, isLoading: loadingIncidents, isError: incidentsError } = useGetOperationIncidentsOversightQuery(
     { operationId: selectedOp ? parseInt(selectedOp.id, 10) : 0 },
     { skip: !selectedOp }
@@ -635,7 +639,7 @@ const AdminReportsScreen = () => {
 
                 {incidentReports && incidentReports.length > 0 && (
                   <DashboardSection title="Incidents">
-                    {incidentReports.map(report => (
+                    {incidentReports.slice(0, incidentsShown).map(report => (
                       <TouchableOpacity
                         key={report.id}
                         style={s.reportCard}
@@ -671,6 +675,16 @@ const AdminReportsScreen = () => {
                         </View>
                       </TouchableOpacity>
                     ))}
+                    {incidentReports.length > incidentsShown && (
+                      <TouchableOpacity
+                        style={{ alignItems: 'center', paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border }}
+                        onPress={() => setIncidentsShown((n) => n + PAGE_SIZE)}
+                        accessibilityRole="button"
+                        accessibilityLabel={"Load more incidents, " + (incidentReports.length - incidentsShown) + " more"}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: theme.colors.primary }}>Load more ({incidentReports.length - incidentsShown} more)</Text>
+                      </TouchableOpacity>
+                    )}
                   </DashboardSection>
                 )}
               </>
