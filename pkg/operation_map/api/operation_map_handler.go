@@ -47,6 +47,7 @@ func GetNearestResponders(w http.ResponseWriter, r *http.Request) {
 func Router(router *mux.Router) {
 	base := router.PathPrefix("/api/v1/operation-map").Subrouter()
 	base.Use(req.AuthMiddleware)
+	base.HandleFunc("/find", FindPerson).Methods("GET")
 	base.HandleFunc("/{id:[0-9]+}", GetOperationMap).Methods("GET")
 	base.HandleFunc("/incident/{id:[0-9]+}/nearest", GetNearestResponders).Methods("GET")
 	base.HandleFunc("/{id:[0-9]+}/trail/{user_id:[0-9]+}", GetTrail).Methods("GET")
@@ -76,4 +77,14 @@ func GetTrail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.SendSuccessResponse(w, true, data, "Trail retrieved", http.StatusOK)
+}
+// FindPerson answers "where is ...?" - a name search limited to the people the
+// asker may see on the map (see usecase.FindPerson).
+func FindPerson(w http.ResponseWriter, r *http.Request) {
+	data, err := usecase.FindPerson(req.GetLoggedInUser(r), r.URL.Query().Get("q"))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
+		return
+	}
+	req.SendSuccessResponse(w, true, data, "Search done", http.StatusOK)
 }
