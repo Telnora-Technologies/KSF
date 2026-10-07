@@ -141,7 +141,7 @@ const TrackingScreen = () => {
                 <View style={styles.memberInfo}>
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                         <Text style={[styles.memberName, { color: theme.colors.text }]}>{m.name}</Text>
-                        <OnlineDot online={onlineIds.has(Number(m.id))} size={8} />
+                        <OnlineDot online={onlineIds.has(Number(m.id))} size={8} userId={Number(m.id)} />
                     </View>
                     <Text style={[styles.memberRole, { color: theme.colors.textSecondary }]}>{(m.role ? m.role.replace(/_/g, ' ') : 'No role')} • {m.lastSeen}</Text>
                 </View>

@@ -87,7 +87,7 @@ const AttendanceScreen = () => {
               {rows.map((r) => (
                 <View key={r.id} style={styles.card}>
                   <View style={styles.cardTop}>
-                    <OnlineDot online={Boolean(r.online)} />
+                    <OnlineDot online={Boolean(r.online)} userId={r.user_id} />
                     <Text style={styles.name}>{`${r.firstname} ${r.lastname}`.trim() || `User #${r.user_id}`}</Text>
                     <Text style={[styles.status, { color: r.checked_out_at ? theme.colors.textSecondary : theme.colors.success }]}>
                       {r.checked_out_at ? 'Checked out' : 'On site'}

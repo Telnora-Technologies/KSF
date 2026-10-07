@@ -16,6 +16,13 @@ import (
 const (
 	OnlineWindow = 3 * time.Minute
 	keyPrefix    = "presence:"
+
+	// "Last active" outlives the online window so a screen can say "last seen 14
+	// minutes ago" for someone who dropped off. It is refreshed by the heartbeat
+	// and by every location update, so it also moves for people who share
+	// location in the background without the app open.
+	lastActivePrefix = "lastactive:"
+	lastActiveKeep   = 30 * 24 * time.Hour
 )
 
 // Beat records that the person's app is open right now.
@@ -24,7 +31,61 @@ func Beat(userID uint) error {
 	if client == nil || userID == 0 {
 		return nil
 	}
-	return client.Set(context.Background(), keyPrefix+strconv.FormatUint(uint64(userID), 10), time.Now().Unix(), OnlineWindow).Err()
+	if err := client.Set(context.Background(), keyPrefix+strconv.FormatUint(uint64(userID), 10), time.Now().Unix(), OnlineWindow).Err(); err != nil {
+		return err
+	}
+	Touch(userID)
+	return nil
+}
+
+// Touch records that the person was active just now (their app talked to us).
+// Best effort: a missing Redis must never break the request that called it.
+func Touch(userID uint) {
+	client := database.GetRedisClient()
+	if client == nil || userID == 0 {
+		return
+	}
+	_ = client.Set(context.Background(), lastActivePrefix+strconv.FormatUint(uint64(userID), 10), time.Now().Unix(), lastActiveKeep).Err()
+}
+
+// LastActive returns when each person was last active (unix seconds), only for
+// people we have a record of. Who may see whom is decided by the caller.
+func LastActive() (map[uint]int64, error) {
+	out := map[uint]int64{}
+	client := database.GetRedisClient()
+	if client == nil {
+		return out, nil
+	}
+	ctx := context.Background()
+	var cursor uint64
+	for {
+		keys, next, err := client.Scan(ctx, cursor, lastActivePrefix+"*", 200).Result()
+		if err != nil {
+			return out, err
+		}
+		if len(keys) > 0 {
+			vals, err := client.MGet(ctx, keys...).Result()
+			if err != nil {
+				return out, err
+			}
+			for i, k := range keys {
+				s, ok := vals[i].(string)
+				if !ok {
+					continue
+				}
+				n, err1 := strconv.ParseUint(strings.TrimPrefix(k, lastActivePrefix), 10, 64)
+				ts, err2 := strconv.ParseInt(s, 10, 64)
+				if err1 == nil && err2 == nil {
+					out[uint(n)] = ts
+				}
+			}
+		}
+		if next == 0 {
+			break
+		}
+		cursor = next
+	}
+	return out, nil
 }
 
 // OnlineIDs returns the ids of everyone whose app is open right now. Ids only -

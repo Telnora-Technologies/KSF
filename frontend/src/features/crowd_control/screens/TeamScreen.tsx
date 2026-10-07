@@ -88,7 +88,7 @@ const TeamScreen = () => {
                 .sort((a, b) => Number(b.is_lead) - Number(a.is_lead) || Number(online.has(b.user_id)) - Number(online.has(a.user_id)) || a.name.localeCompare(b.name))
                 .map((member) => (
                   <View key={member.user_id} style={styles.row}>
-                    <OnlineDot online={online.has(member.user_id)} size={10} />
+                    <OnlineDot online={online.has(member.user_id)} size={10} userId={member.user_id} />
                     <Text style={styles.name}>{member.name || `User #${member.user_id}`}</Text>
                     {member.is_lead && (
                       <View style={styles.leadBadge}>

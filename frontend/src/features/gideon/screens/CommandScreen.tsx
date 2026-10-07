@@ -286,7 +286,7 @@ const GideonCommandScreen = () => {
              <View style={styles.memberInfo}>
                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                  <Text style={styles.memberName}>{member.name}</Text>
-                 <OnlineDot online={onlineIds.has(Number(member.id))} size={8} />
+                 <OnlineDot online={onlineIds.has(Number(member.id))} size={8} userId={Number(member.id)} />
                </View>
                <Text style={styles.memberRole}>{member.role}</Text>
              </View>

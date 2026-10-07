@@ -54,7 +54,7 @@ const MemberChip: React.FC<{ member: { user_id: number; name: string; is_lead: b
   const online = useOnlineIds();
   return (
     <View style={[styles.memberChip, { borderColor: theme.colors.border }]}>
-      <OnlineDot online={online.has(member.user_id)} size={8} />
+      <OnlineDot online={online.has(member.user_id)} size={8} userId={member.user_id} />
       {member.is_lead && <Ionicons name="star" size={11} color={theme.colors.warning} style={{ marginRight: 4 }} />}
       <Text style={[styles.memberChipText, { color: theme.colors.text }]}>{member.name || `User #${member.user_id}`}</Text>
     </View>

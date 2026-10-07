@@ -123,7 +123,7 @@ const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) =>
               <div className="flex flex-wrap gap-2">
                 {(g.members || []).map((m: any) => (
                   <span key={m.user_id} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-gray-200 text-xs text-gray-700">
-                    <OnlineDot online={onlineIds.has(m.user_id)} />{m.is_lead && <Star className="w-3 h-3 text-amber-500" />}
+                    <OnlineDot online={onlineIds.has(m.user_id)} userId={m.user_id} />{m.is_lead && <Star className="w-3 h-3 text-amber-500" />}
                     {m.name || `User #${m.user_id}`}
                   </span>
                 ))}
@@ -168,7 +168,7 @@ const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) =>
               <div className="flex flex-wrap gap-2 mb-5">
                 {(g.members || []).map((m: any) => (
                   <span key={m.user_id} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-gray-200 text-xs text-gray-700">
-                    <OnlineDot online={onlineIds.has(m.user_id)} />{m.is_lead && <Star className="w-3 h-3 text-amber-500" />}
+                    <OnlineDot online={onlineIds.has(m.user_id)} userId={m.user_id} />{m.is_lead && <Star className="w-3 h-3 text-amber-500" />}
                     {m.name || `User #${m.user_id}`}
                   </span>
                 ))}
@@ -227,7 +227,7 @@ const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) =>
               <div className="flex flex-wrap gap-2">
                 {(g.members || []).map((m: any) => (
                   <span key={m.user_id} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-gray-200 text-xs text-gray-700">
-                    <OnlineDot online={onlineIds.has(m.user_id)} />{m.is_lead && <Star className="w-3 h-3 text-amber-500" />}
+                    <OnlineDot online={onlineIds.has(m.user_id)} userId={m.user_id} />{m.is_lead && <Star className="w-3 h-3 text-amber-500" />}
                     {m.name || `User #${m.user_id}`}
                   </span>
                 ))}

@@ -2667,6 +2667,11 @@ export const apiSlice = createApi({
         query: () => 'presence/online',
         transformResponse: (response: { data: number[] }) => response.data || [],
     }),
+    // When each visible person was last active (user id -> unix seconds).
+    getLastActive: builder.query<Record<string, number>, void>({
+        query: () => 'presence/last-active',
+        transformResponse: (response: { data: Record<string, number> }) => response.data || {},
+    }),
 
     // Check-in / check-out with location (one per person per operation per day).
     getMyAttendance: builder.query<AttendanceStatus, void>({
@@ -3651,6 +3656,7 @@ export const {
   useCreateRoutineCheckRequestMutation,
   useSendHeartbeatMutation,
   useGetOnlineUserIdsQuery,
+  useGetLastActiveQuery,
   useGetMyAttendanceQuery,
   useGetAttendanceQuery,
   useCheckInMutation,

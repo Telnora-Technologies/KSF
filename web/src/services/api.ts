@@ -2990,6 +2990,9 @@ class ApiClient {
   async getOnlineUserIds(): Promise<{ success: boolean; data: number[] }> {
       return this.request('/presence/online');
   }
+  async getLastActive(): Promise<{ success: boolean; data: Record<string, number> }> {
+      return this.request('/presence/last-active');
+  }
 
   // --- Attendance: check-in / check-out with time and location (one per
   // person per operation per day; the server enforces it) ---
@@ -3428,6 +3431,7 @@ export const routineCheckApi = {
 
 export const presenceApi = {
     online: () => apiClient.getOnlineUserIds(),
+    lastActive: () => apiClient.getLastActive(),
 };
 
 export const attendanceApi = {

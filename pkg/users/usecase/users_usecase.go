@@ -17,6 +17,7 @@ import (
 	bulkjobUsecase "github.com/ksf-service/pkg/bulkjob/usecase"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
+	presenceUsecase "github.com/ksf-service/pkg/presence/usecase"
 	specialRolesUsecase "github.com/ksf-service/pkg/special_roles/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
@@ -788,6 +789,9 @@ func haversineMeters(lat1, lon1, lat2, lon2 float64) float64 {
 
 func AddOrUpdateAddress(address userModel.CurrentLocation, user userModel.Users) (userModel.Users, error) {
 	db := database.GetDB()
+
+	// A location update means the phone just talked to us, even with the app closed.
+	presenceUsecase.Touch(user.ID)
 
 	// Captured BEFORE it's overwritten below, so the history-write decision
 	// afterward can tell whether this ping represents real movement.
