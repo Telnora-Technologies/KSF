@@ -16,6 +16,9 @@ import CrashNotice from '../src/components/CrashNotice';
 import { installCrashRecorder, saveCrashNote } from '../src/utils/crashRecorder';
 import { initSentryIfConfigured } from '../src/utils/sentry';
 import { signOut } from '../src/utils/signOut';
+// Defines the background location task when the app process starts (also when Android starts
+// the app with no screen, to deliver a position) - it must run at this top level.
+import '../src/utils/backgroundLocation';
 
 // Note every error the app does not catch, from here on.
 installCrashRecorder();

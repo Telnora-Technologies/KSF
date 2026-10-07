@@ -15,6 +15,7 @@ import {
 import { RootState } from '../../../state/store';
 import type { AttendanceCheckPayload, AttendanceRecord } from '../../../types';
 import { venueDistanceText } from '../../../utils/distance';
+import { askForBackgroundLocation, startBackgroundLocation, stopBackgroundLocation } from '../../../utils/backgroundLocation';
 
 // The morning Check In / evening Check Out card, shown on every working role's
 // dashboard. Tapping either button reads the phone's GPS, and the server records
@@ -74,9 +75,16 @@ const AttendanceMain: React.FC = () => {
       if (kind === 'in') {
         const done = await checkIn(payload).unwrap();
         const dist = venueDistanceText(done.in_distance_m, done.in_outside_venue);
-        Alert.alert('Checked in ✓', `Recorded at ${timeOf(done.checked_in_at)} · ${where.address}${dist ? `\n${dist}` : ''}`);
+        Alert.alert('Checked in ✓', `Recorded at ${timeOf(done.checked_in_at)} · ${where.address}${dist ? `\n${dist}` : ''}`, [
+          {
+            text: 'OK',
+            // Then offer to keep sharing the position with the app closed, while on duty.
+            onPress: () => { askForBackgroundLocation().then((ok) => (ok ? startBackgroundLocation() : undefined)); },
+          },
+        ]);
       } else {
         const done = await checkOut(payload).unwrap();
+        stopBackgroundLocation(); // off duty: stop sharing in the background
         const dist = venueDistanceText(done.out_distance_m, done.out_outside_venue);
         Alert.alert('Checked out ✓', `Recorded at ${timeOf(done.checked_out_at)} · ${where.address}${dist ? `\n${dist}` : ''}\nHours worked: ${done.hours_worked}`);
       }

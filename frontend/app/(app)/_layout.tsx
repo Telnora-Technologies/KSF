@@ -8,7 +8,8 @@ import { useAppTheme } from '../../src/theme/useAppTheme';
 import { setSelectedRole } from '../../src/state/features/authSlice';
 import { roleDetails } from '../../src/features/auth/screens/RoleSelectorScreen';
 import * as Location from 'expo-location';
-import { useUpdateUserLocationMutation, useSendHeartbeatMutation, useGetChatConversationsQuery, useGetMyLeadershipDashboardQuery } from '../../src/state/features/apiSlice';
+import { useUpdateUserLocationMutation, useSendHeartbeatMutation, useGetChatConversationsQuery, useGetMyLeadershipDashboardQuery, useGetMyAttendanceQuery } from '../../src/state/features/apiSlice';
+import { startBackgroundLocation, stopBackgroundLocation } from '../../src/utils/backgroundLocation';
 import { canAccessScreen } from '../../src/utils/rolePermissions';
 import { UserRole } from '../../src/types';
 import OperationChoiceHost from '../../src/features/shared/components/OperationChoiceHost';
@@ -116,6 +117,21 @@ export default function AppLayout() {
     () => (myLeadershipGroups.length > 0 ? ['shiftScheduler', 'createShift', 'teamMap'] : []),
     [myLeadershipGroups]
   );
+
+  // On duty = checked in today and not checked out yet. While on duty (and only then) the
+  // phone keeps sending its position with the app closed, if the person allowed location
+  // 'all the time'; it stops by itself when they are off duty or signed out.
+  const { data: dutyStatus } = useGetMyAttendanceQuery(undefined, { skip: !isAuthenticated, pollingInterval: 120000, skipPollingIfUnfocused: true });
+  const onDuty = (dutyStatus?.records ?? []).some((r) => !r.checked_out_at);
+  useEffect(() => {
+    if (!isAuthenticated || user?.must_change_password) {
+      stopBackgroundLocation();
+      return;
+    }
+    if (dutyStatus === undefined) return; // not known yet: leave things as they are
+    if (onDuty) startBackgroundLocation();
+    else stopBackgroundLocation();
+  }, [isAuthenticated, user?.must_change_password, dutyStatus, onDuty]);
 
   const lastLocationRef = useRef<{ latitude: number; longitude: number; address: string } | null>(null);
   // H7: on a device/emulator with no GPS this same failure repeats every 30s

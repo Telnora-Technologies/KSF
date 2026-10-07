@@ -3,6 +3,7 @@ import { logout } from '../state/features/authSlice';
 import { apiSlice } from '../state/features/apiSlice';
 import apiClient, { clearAuthToken } from '../api';
 import { getLastPushToken } from './pushNotifications';
+import { stopBackgroundLocation } from './backgroundLocation';
 
 // How long to wait for the server before signing out on the phone anyway (a bad signal
 // must never trap someone on a screen they are trying to leave).
@@ -13,6 +14,9 @@ export const SERVER_SIGN_OUT_WAIT_MS = 3000;
 // phone: the request needs the pass, so it must go before the pass is wiped. The phone
 // is signed out whether or not the server answered. Callers do their own navigation.
 export async function signOut(): Promise<void> {
+  // Stop sharing this phone's position in the background: the next person to use the phone
+  // (or nobody) must not keep sending it under this account.
+  await stopBackgroundLocation();
   // First, stop alerts for this account reaching this phone (someone else may hold it
   // next) - best effort and quick, like the rest of sign-out.
   const pushToken = getLastPushToken();
