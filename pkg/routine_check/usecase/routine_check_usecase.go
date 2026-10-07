@@ -100,6 +100,12 @@ func Create(actor userModel.Users, req model.CreateRequest) (model.View, error) 
 	if err != nil {
 		return model.View{}, err
 	}
+	// Owner decision 2026-10-07: a routine check belongs to a running operation. Someone
+	// who is on no running operation (no roster line, not a Gideon of one) cannot send one,
+	// because there would be nobody to alert and no team to show it to.
+	if opID == 0 {
+		return model.View{}, errors.New("you are not on a running operation, so a routine check cannot be sent")
+	}
 	db := database.GetDB()
 	rec := model.RoutineCheck{
 		UserId:      actor.ID,
