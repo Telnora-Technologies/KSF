@@ -37,7 +37,17 @@ env | grep -E '^(ENVIRONMENT|PORT|DB_|REDIS_|S3_|AWS_|AI_|CORS_)' > /tmp/ksf-cle
 # --restart unless-stopped (R5): if the server itself ever reboots or the
 # container crashes, Docker brings the app back up on its own instead of
 # leaving it offline until someone notices and restarts it by hand.
-sudo docker run -d --name ksfgeneral --network host --env-file /tmp/ksf-clean.env --restart unless-stopped ksfgeneral
+#
+# Web push notifications: if the Firebase service-account file has been put on
+# this server at ~/ksf-secrets/firebase.json (outside the repo and the image,
+# never committed), mount it read-only into the container and point the app at
+# it. Without the file the app starts exactly as before, web push just stays off.
+EXTRA_ARGS=()
+if [ -f "$HOME/ksf-secrets/firebase.json" ]; then
+  echo "FIREBASE_SERVICE_ACCOUNT_PATH=/secrets/firebase.json" >> /tmp/ksf-clean.env
+  EXTRA_ARGS+=(-v "$HOME/ksf-secrets/firebase.json:/secrets/firebase.json:ro")
+fi
+sudo docker run -d --name ksfgeneral --network host --env-file /tmp/ksf-clean.env "${EXTRA_ARGS[@]}" --restart unless-stopped ksfgeneral
 
 echo "✅ Deployment complete!"
 sudo docker ps | grep ksfgeneral

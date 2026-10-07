@@ -12,3 +12,7 @@ node_modules/
 
 # JetBrains IDE project files (machine-local)
 .idea/
+
+# Firebase service-account key (secret)
+ksf-firebase-service-account.json
+*firebase-adminsdk*.json
