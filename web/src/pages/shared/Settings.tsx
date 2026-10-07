@@ -42,6 +42,12 @@ const Settings: React.FC = () => {
   const [pushPermission, setPushPermission] = useState(currentWebPushPermission());
   const [isRequestingPush, setIsRequestingPush] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
+  const [pushRegistered, setPushRegistered] = useState(false);
+
+  useEffect(() => {
+    if (currentWebPushPermission() === 'granted') void handleEnablePush();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -112,9 +118,12 @@ const Settings: React.FC = () => {
     }
   };
 
-  // Explicit user action only - never called on page load.
+  // Runs from the button. It also runs once when this page opens in a browser that
+  // has ALREADY allowed notifications (no prompt is possible then), so a browser
+  // whose first registration failed is registered again without any clicking.
   const handleEnablePush = async () => {
     setPushError(null);
+    setPushRegistered(false);
     setIsRequestingPush(true);
     try {
       const result = await requestWebPushPermission();
@@ -126,6 +135,8 @@ const Settings: React.FC = () => {
       const res = await notificationsApi.registerPushToken({ token: result.token, platform: 'web' });
       if (!res.success) {
         setPushError((res as any).message || 'Could not register this device for push notifications.');
+      } else {
+        setPushRegistered(true);
       }
     } catch (err: any) {
       setPushError(err.message || 'Could not enable push notifications.');
@@ -272,7 +283,7 @@ const Settings: React.FC = () => {
           <div className="flex items-center justify-between">
             <div className="text-sm text-gray-700">
               Status:{' '}
-              {pushPermission === 'granted' && <span className="text-emerald-700 font-medium">Enabled</span>}
+              {pushPermission === 'granted' && <span className="text-emerald-700 font-medium">{pushRegistered ? 'Enabled - this browser is registered' : 'Allowed'}</span>}
               {pushPermission === 'denied' && <span className="text-red-700 font-medium">Blocked by browser</span>}
               {pushPermission === 'default' && <span className="text-gray-500 font-medium">Not enabled</span>}
               {pushPermission === 'unsupported' && <span className="text-gray-500 font-medium">Not supported in this browser</span>}
@@ -280,11 +291,11 @@ const Settings: React.FC = () => {
             <Button
               type="button"
               onClick={handleEnablePush}
-              disabled={isRequestingPush || pushPermission === 'denied' || pushPermission === 'unsupported' || pushPermission === 'granted'}
+              disabled={isRequestingPush || pushPermission === 'denied' || pushPermission === 'unsupported'}
               className="bg-gray-900 hover:bg-gray-800 text-white"
             >
               {isRequestingPush ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Bell className="mr-2 h-4 w-4" />}
-              {pushPermission === 'granted' ? 'Enabled' : 'Enable Push Notifications'}
+              {pushPermission === 'granted' ? 'Register this browser again' : 'Enable Push Notifications'}
             </Button>
           </div>
           {pushPermission === 'denied' && (
