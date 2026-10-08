@@ -13,13 +13,18 @@ export const SERVER_SIGN_OUT_WAIT_MS = 3000;
 // pass stops working), waiting at most SERVER_SIGN_OUT_WAIT_MS, and only then clears the
 // phone: the request needs the pass, so it must go before the pass is wiped. The phone
 // is signed out whether or not the server answered. Callers do their own navigation.
-export async function signOut(): Promise<void> {
+//
+// keepPushToken is for the AUTOMATIC sign-out after the app has been away too long (the
+// person did not choose to leave): their phone keeps getting alerts for the account, the
+// way a messaging app does. Only a sign-out the person asked for removes the phone's
+// notification address.
+export async function signOut(options: { keepPushToken?: boolean } = {}): Promise<void> {
   // Stop sharing this phone's position in the background: the next person to use the phone
   // (or nobody) must not keep sending it under this account.
   await stopBackgroundLocation();
   // First, stop alerts for this account reaching this phone (someone else may hold it
   // next) - best effort and quick, like the rest of sign-out.
-  const pushToken = getLastPushToken();
+  const pushToken = options.keepPushToken ? null : getLastPushToken();
   if (pushToken) {
     try {
       await Promise.race([

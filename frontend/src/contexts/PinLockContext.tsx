@@ -118,7 +118,8 @@ export function PinLockProvider({ children }: { children: React.ReactNode }) {
         const awayMs = backgroundedAt.current ? Date.now() - backgroundedAt.current : 0;
         backgroundedAt.current = null;
         if (signedInRef.current && awayMs >= SESSION_TIMEOUT_MS) {
-          signOut();
+          // Automatic lock-out, not the person's choice: keep their phone's alerts.
+          signOut({ keepPushToken: true });
           router.replace('/(auth)/login');
           return;
         }
