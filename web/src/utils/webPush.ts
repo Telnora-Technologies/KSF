@@ -38,7 +38,12 @@ export async function requestWebPushPermission(): Promise<WebPushTokenResult> {
       return { ok: false, reason: 'no VAPID key configured for web push yet' };
     }
 
-    const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    // Its own scope: a browser keeps ONE worker per scope, and the app's normal
+    // PWA worker (sw.js) already owns '/'. Registering this one on '/' too made
+    // them replace each other, so pushes reached a worker that never showed them.
+    const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
+      scope: '/firebase-cloud-messaging-push-scope',
+    });
     const token = await getToken(firebaseMessaging, {
       vapidKey,
       serviceWorkerRegistration: registration,
