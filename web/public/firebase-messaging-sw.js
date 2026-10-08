@@ -17,18 +17,17 @@ importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
 
 // NOTE: this file is served as-is (not processed by Vite), so it cannot read
-// import.meta.env. The API key/app id are not secret enough to justify a
-// build step just for this file (an FCM Web API key is restricted to
-// receiving push for this project, not a general credential), but they are
-// not yet issued at all - placeholders here are harmless no-ops until the
-// owner registers a Web app in the Firebase Console and these are filled in.
+// import.meta.env. These two values are public Firebase web-app identifiers
+// (the same ones already shipped in the page bundle), so they are written here
+// directly. They were empty placeholders until 2026-10-08, which stopped the
+// worker from starting and so no push pop-up was ever shown.
 firebase.initializeApp({
-  apiKey: self.__FIREBASE_API_KEY__ || '',
+  apiKey: 'AIzaSyAddn9rv2aP4uphyQyiTQe0bkcYSV9Qyg8',
   authDomain: 'koinonia-special-forces-6ad67.firebaseapp.com',
   projectId: 'koinonia-special-forces-6ad67',
   storageBucket: 'koinonia-special-forces-6ad67.appspot.com',
   messagingSenderId: '518684194751',
-  appId: self.__FIREBASE_APP_ID__ || '',
+  appId: '1:518684194751:web:ba9c281d91e911184c530a',
 });
 
 let messaging = null;
