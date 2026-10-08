@@ -8,7 +8,7 @@ import Input from '../../components/ui/Input';
 import ChangePasswordModal from '../../components/modals/ChangePasswordModal';
 import { useAuth } from '../../hooks/useAuth';
 import { adminApi, userApi, notificationsApi, ApiUser } from '../../services/api';
-import { requestWebPushPermission, currentWebPushPermission } from '../../utils/webPush';
+import { requestWebPushPermission, currentWebPushPermission, startForegroundPushListener } from '../../utils/webPush';
 
 // Shared Settings page, used by every role's Layout. Mirrors the phone's
 // SettingsScreen (frontend/src/features/shared/screens/SettingsScreen.tsx):
@@ -137,6 +137,7 @@ const Settings: React.FC = () => {
         setPushError((res as any).message || 'Could not register this device for push notifications.');
       } else {
         setPushRegistered(true);
+        startForegroundPushListener();
       }
     } catch (err: any) {
       setPushError(err.message || 'Could not enable push notifications.');

@@ -5,7 +5,7 @@
 // endpoint. Only ever called from an explicit user action (a button in
 // Settings) - never auto-prompted on page load, since browsers
 // penalize/block permission requests that aren't tied to user intent.
-import { getToken } from 'firebase/messaging';
+import { getToken, onMessage } from 'firebase/messaging';
 import { firebaseAvailable, firebaseMessaging } from '../lib/firebase';
 
 export type WebPushTokenResult =
@@ -55,6 +55,26 @@ export async function requestWebPushPermission(): Promise<WebPushTokenResult> {
   } catch (error: any) {
     return { ok: false, reason: error?.message || 'could not get a push token yet' };
   }
+}
+
+// While a KSF window is open and visible, Firebase hands an incoming push to that
+// window instead of showing a pop-up, so the page has to show it itself.
+// Safe to call more than once: it only listens once per page load.
+let foregroundListening = false;
+export function startForegroundPushListener(): void {
+  if (foregroundListening || !firebaseAvailable || !firebaseMessaging) return;
+  if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return;
+  foregroundListening = true;
+  onMessage(firebaseMessaging, async (payload) => {
+    try {
+      const title = payload.notification?.title || payload.data?.title || 'KSF';
+      const body = payload.notification?.body || payload.data?.body || '';
+      const registration = await navigator.serviceWorker.getRegistration('/firebase-cloud-messaging-push-scope');
+      await registration?.showNotification(title, { body, icon: '/pwa-192x192.png', badge: '/pwa-192x192.png', data: payload.data || {} });
+    } catch {
+      // a display problem must never break the page
+    }
+  });
 }
 
 // Current notification permission, for display purposes (so Settings can
