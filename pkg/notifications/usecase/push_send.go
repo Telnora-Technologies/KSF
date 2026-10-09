@@ -12,6 +12,7 @@ package usecase
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -25,6 +26,8 @@ import (
 // expoPushURL is a var, not a const, so a test can point it at a local fake
 // server instead of the real internet.
 var expoPushURL = "https://exp.host/--/api/v2/push/send"
+
+var errDeviceNotRegistered = errors.New("expo: device not registered")
 
 var pushHTTPClient = &http.Client{Timeout: 10 * time.Second}
 
@@ -44,7 +47,8 @@ func pushTokensForUsers(userIds []uint) ([]model.PushToken, error) {
 		return nil, nil
 	}
 	var tokens []model.PushToken
-	if err := database.GetDB().Where("user_id IN ?", userIds).Find(&tokens).Error; err != nil {
+	// Web-browser addresses live in the same table but are not Expo addresses.
+	if err := database.GetDB().Where("user_id IN ? AND platform <> ?", userIds, "web").Find(&tokens).Error; err != nil {
 		return nil, err
 	}
 	return tokens, nil
@@ -67,7 +71,14 @@ func SendExpoPush(userIds []uint, title, body string, data map[string]string) {
 			return
 		}
 		for _, t := range tokens {
-			if err := sendOneExpoPush(t.Token, title, body, data); err != nil {
+			err := sendOneExpoPush(t.Token, title, body, data)
+			if errors.Is(err, errDeviceNotRegistered) {
+				// That phone no longer exists for Expo; keeping it would only repeat the failure.
+				log.Printf("SendExpoPush: user %d: phone no longer registered, removing its address", t.UserId)
+				database.GetDB().Where("id = ?", t.ID).Delete(&model.PushToken{})
+				continue
+			}
+			if err != nil {
 				log.Printf("SendExpoPush: user %d: %v", t.UserId, err)
 			}
 		}
@@ -94,5 +105,21 @@ func sendOneExpoPush(token, title, body string, data map[string]string) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("Expo's push service answered with status %d", resp.StatusCode)
 	}
-	return nil
+	// Expo answers 200 even when it refused this one message; the refusal is in the body.
+	var answer struct {
+		Data struct {
+			Status  string `json:"status"`
+			Message string `json:"message"`
+			Details struct {
+				Error string `json:"error"`
+			} `json:"details"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&answer); err != nil || answer.Data.Status != "error" {
+		return nil
+	}
+	if answer.Data.Details.Error == "DeviceNotRegistered" {
+		return errDeviceNotRegistered
+	}
+	return fmt.Errorf("Expo refused the push (%s): %s", answer.Data.Details.Error, answer.Data.Message)
 }

@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -60,6 +61,32 @@ func TestSendOneExpoPush_ServerError(t *testing.T) {
 
 	if err := sendOneExpoPush("ExponentPushToken[zz]", "t", "b", nil); err == nil {
 		t.Error("expected an error for a non-200 response, got nil")
+	}
+}
+
+// Expo answers 200 with an error inside the body when it refuses one message.
+func TestSendOneExpoPush_RefusalInsideBody(t *testing.T) {
+	answer := ""
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(answer))
+	}))
+	defer server.Close()
+	origURL := expoPushURL
+	expoPushURL = server.URL
+	defer func() { expoPushURL = origURL }()
+
+	answer = `{"data":{"status":"error","message":"gone","details":{"error":"DeviceNotRegistered"}}}`
+	if err := sendOneExpoPush("ExponentPushToken[zz]", "t", "b", nil); !errors.Is(err, errDeviceNotRegistered) {
+		t.Errorf("expected errDeviceNotRegistered, got %v", err)
+	}
+	answer = `{"data":{"status":"error","message":"bad key","details":{"error":"InvalidCredentials"}}}`
+	if err := sendOneExpoPush("ExponentPushToken[zz]", "t", "b", nil); err == nil || errors.Is(err, errDeviceNotRegistered) {
+		t.Errorf("expected a plain refusal error, got %v", err)
+	}
+	answer = `{"data":{"status":"ok","id":"abc"}}`
+	if err := sendOneExpoPush("ExponentPushToken[zz]", "t", "b", nil); err != nil {
+		t.Errorf("an accepted push must not be an error, got %v", err)
 	}
 }
 
