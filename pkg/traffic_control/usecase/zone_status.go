@@ -262,11 +262,30 @@ func ReopenZone(zoneID uint, req tcModel.ZoneReopenRequest, actor userModel.User
 	if err != nil {
 		return tcModel.ParkingZone{}, err
 	}
+	// A zone cannot be reopened while it still sits at capacity: the officer says how many
+	// cars are parked now (or updates the count first).
+	newCount := zone.Occupied
+	if req.Count != nil {
+		newCount = *req.Count
+		if zone.Capacity > 0 && newCount > zone.Capacity {
+			return tcModel.ParkingZone{}, fmt.Errorf("that is more than this zone holds (%d)", zone.Capacity)
+		}
+	}
+	if zone.Capacity > 0 && newCount >= zone.Capacity {
+		return tcModel.ParkingZone{}, fmt.Errorf("this zone is still at capacity (%d). Update the cars parked now before reopening it", zone.Capacity)
+	}
+	note := strings.TrimSpace(req.Note)
+	if req.Count != nil && newCount != zone.Occupied {
+		zone.Occupied = newCount
+		if err := db.Model(&zone).UpdateColumn("occupied", newCount).Error; err != nil {
+			return tcModel.ParkingZone{}, exception.HandleDBError(err)
+		}
+		logZoneEvent(db, zone, zoneEventCount, "", actor)
+	}
 	zone.IsFull, zone.FullNote, zone.FullAt, zone.RouteTo = false, "", nil, ""
 	if err := db.Save(&zone).Error; err != nil {
 		return tcModel.ParkingZone{}, exception.HandleDBError(err)
 	}
-	note := strings.TrimSpace(req.Note)
 	logZoneEvent(db, zone, zoneEventReopen, note, actor)
 	body := fmt.Sprintf("%s has space again (%d cars parked).", zone.Name, zone.Occupied)
 	if note != "" {

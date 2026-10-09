@@ -94,9 +94,14 @@ func TestZoneStatus_CountFullRouteAndWhoIsAlerted(t *testing.T) {
 	hist, err := GetZoneHistory(zoneA.ID)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(hist), 3)
-	re, err := ReopenZone(zoneA.ID, tcModel.ZoneReopenRequest{Note: "space again"}, officer)
+	// A zone still at capacity cannot be reopened until the count is lowered.
+	_, err = ReopenZone(zoneA.ID, tcModel.ZoneReopenRequest{Note: "space again"}, officer)
+	require.Error(t, err)
+	lowered := 200
+	re, err := ReopenZone(zoneA.ID, tcModel.ZoneReopenRequest{Note: "space again", Count: &lowered}, officer)
 	require.NoError(t, err)
 	require.False(t, re.IsFull)
+	require.Equal(t, 200, re.Occupied)
 
 	// A zone can also be marked full by hand, naming the zones to send cars to.
 	byHand, err := MarkZoneFull(zoneB.ID, tcModel.ZoneFullRequest{Note: "blocked entrance", RouteTo: []uint{zoneA.ID}}, admin)

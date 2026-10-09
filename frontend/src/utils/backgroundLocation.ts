@@ -86,10 +86,23 @@ export const isBackgroundLocationRunning = async (): Promise<boolean> => {
 
 // Begin sharing with the app closed. Returns false when the person has not allowed
 // "all the time" location (the foreground reading keeps working while the app is open).
+// True once sharing has been (re)started since this app process began. Android remembers a
+// registered location task across an app update, a phone restart or the app being killed, so
+// 'already started' can be true while its notification service is actually gone. Starting it
+// afresh once per launch makes the service (and its notice) come back.
+let startedThisLaunch = false;
+
 export const startBackgroundLocation = async (): Promise<boolean> => {
   try {
     if (!(await hasBackgroundLocationPermission())) return false;
-    if (await isBackgroundLocationRunning()) return true;
+    if (await isBackgroundLocationRunning()) {
+      if (startedThisLaunch) return true;
+      try {
+        await Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);
+      } catch {
+        // fall through and start it again
+      }
+    }
     await Location.startLocationUpdatesAsync(BACKGROUND_LOCATION_TASK, {
       accuracy: Location.Accuracy.Balanced,
       // A position about every minute even when the person is standing still. With a distance
@@ -105,6 +118,7 @@ export const startBackgroundLocation = async (): Promise<boolean> => {
         notificationColor: '#2563EB',
       },
     });
+    startedThisLaunch = true;
     return true;
   } catch {
     return false;
@@ -121,6 +135,7 @@ export const stopBackgroundLocation = async (): Promise<void> => {
   }
   last = null;
   lastSentAt = 0;
+  startedThisLaunch = false;
 };
 
 // Ask for "allow all the time", once the person has checked in. Explains why first,

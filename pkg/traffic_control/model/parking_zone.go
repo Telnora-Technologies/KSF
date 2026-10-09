@@ -1,6 +1,7 @@
 package model
 
 import (
+	"fmt"
 	"time"
 
 	validation "github.com/go-ozzo/ozzo-validation"
@@ -86,9 +87,15 @@ func (z ZoneFullRequest) Validate() error {
 // ZoneReopenRequest reopens a full zone.
 type ZoneReopenRequest struct {
 	Note string `json:"note"`
+	// Count (optional) is how many cars are parked now, so a zone is never reopened while it
+	// still sits at capacity.
+	Count *int `json:"count,omitempty"`
 }
 
 func (z ZoneReopenRequest) Validate() error {
+	if z.Count != nil && *z.Count < 0 {
+		return fmt.Errorf("the count cannot be negative")
+	}
 	return validation.ValidateStruct(&z, validation.Field(&z.Note, validation.Length(0, 500)))
 }
 
