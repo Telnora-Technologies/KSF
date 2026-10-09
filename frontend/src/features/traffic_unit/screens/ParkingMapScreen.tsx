@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  ActivityIndicator,
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,14 +24,14 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
-import { StatusBadge } from '../../shared/components/StatusBadge';
+import ZoneStatusSection from '../components/ZoneStatusSection';
 
 const ParkingZoneMapScreen = () => {
     const theme = useAppTheme();
     const styles = createStyles(theme);
     const { user } = useSelector((state: RootState) => state.auth);
     const { data: broadcasts } = useGetBroadcastsQuery();
-    const { data: zones, isLoading: isLoadingZones } = useGetParkingZonesQuery();
+    const { data: zones } = useGetParkingZonesQuery();
     const { data: vehicles } = useGetVehiclesQuery();
     const { data: userInfo } = useGetUserInfoQuery();
     const { data: leadershipGroups } = useGetMyLeadershipDashboardQuery();
@@ -91,17 +90,9 @@ const ParkingZoneMapScreen = () => {
             </DashboardSection>
 
             <DashboardSection title="Zone Status">
-                {isLoadingZones ? <ActivityIndicator color={theme.colors.primary} /> :
-                 zones?.slice(0, 3).map(z => (
-                    <View key={z.id} style={styles.itemRow}>
-                        <View style={styles.info}>
-                            <Text style={styles.title}>{z.name}</Text>
-                            <Text style={styles.meta}>{z.occupied}/{z.capacity} Slots Active</Text>
-                        </View>
-                        <StatusBadge label={z.is_open ? 'OPEN' : 'CLOSED'} type={z.is_open ? 'success' : 'error'} />
-                    </View>
-                 ))
-                }
+                <View style={{ paddingHorizontal: 20 }}>
+                    <ZoneStatusSection />
+                </View>
             </DashboardSection>
 
         </ScreenContainer>

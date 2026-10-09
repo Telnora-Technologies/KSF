@@ -13,7 +13,7 @@ const PAGES: Record<string, string[]> = {
   '/surveillance': ['incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
   '/access-control': ['incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
   '/crowd-control': ['incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance', 'alerts'],
-  '/traffic-unit': ['incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
+  '/traffic-unit': ['incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance', 'parking-zones'],
   '/quick-response': ['assigned-incidents', 'incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
   '/transport': ['alerts', 'routes', 'myteam', 'chat'],
   '/coordinator': ['alerts', 'routes', 'myteam', 'chat'],
@@ -35,6 +35,8 @@ const TARGETS: Record<string, { pages: string[]; bases?: string[] }> = {
   transport_alert: { pages: ['alerts'], bases: ['/transport', '/coordinator'] },
   transport_message: { pages: ['routes'], bases: ['/transport', '/coordinator'] },
   special_role_assignment: { pages: ['my-leadership'] },
+  parking_zone_full: { pages: ['parking-zones'], bases: ['/traffic-unit'] },
+  parking_zone: { pages: ['parking-zones'], bases: ['/traffic-unit'] },
 };
 
 export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {

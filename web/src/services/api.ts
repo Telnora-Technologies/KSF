@@ -464,6 +464,25 @@ export interface ApiParkingZone {
   capacity?: number;
   occupied?: number;
   is_open?: boolean;
+  // Set by the officers on the zone: it is full, with their note and the zones cars can go to.
+  is_full?: boolean;
+  full_note?: string;
+  full_at?: string | null;
+  route_to_zones?: ApiZoneRoute[];
+}
+
+export interface ApiZoneRoute { id: number; name: string; spaces_left: number }
+
+// One saved update in a zone's history: a count, a full, or a reopen.
+export interface ApiZoneLog {
+  id: number;
+  created_at: string;
+  zone_id: number;
+  event: 'count' | 'full' | 'reopen' | string;
+  count: number;
+  capacity: number;
+  note?: string;
+  by_user?: { firstname?: string; lastname?: string };
 }
 
 export interface ApiParkingAssignment {
@@ -2755,6 +2774,21 @@ class ApiClient {
       });
   }
   
+  // The officers on a zone say how many cars are parked there now (auto-marks it full at capacity).
+  async updateZoneCount(zoneId: number, data: { count: number; note?: string }): Promise<{ success: boolean; data: ApiParkingZone }> {
+      return this.request(`/traffic_control/parking_zones/${zoneId}/count`, { method: 'POST', body: JSON.stringify(data) });
+  }
+  // Marks a zone full; route_to optionally names the zones to send cars to (empty = every zone with room).
+  async markZoneFull(zoneId: number, data: { note?: string; route_to?: number[] }): Promise<{ success: boolean; data: ApiParkingZone }> {
+      return this.request(`/traffic_control/parking_zones/${zoneId}/full`, { method: 'POST', body: JSON.stringify(data) });
+  }
+  async reopenZone(zoneId: number, data: { note?: string }): Promise<{ success: boolean; data: ApiParkingZone }> {
+      return this.request(`/traffic_control/parking_zones/${zoneId}/reopen`, { method: 'POST', body: JSON.stringify(data) });
+  }
+  async getZoneHistory(zoneId: number): Promise<{ success: boolean; data: ApiZoneLog[] }> {
+      return this.request(`/traffic_control/parking_zones/${zoneId}/history`);
+  }
+
   async setZoneOpenStatus(zoneId: number, openData: {
       open: boolean;
   }): Promise<{ success: boolean; data: ApiParkingZone }> {
@@ -3386,6 +3420,10 @@ export const trafficControlApi = {
         apiClient.updateZoneCapacity(zoneId, capacityData),
     setZoneOpenStatus: (zoneId: number, openData: Parameters<ApiClient['setZoneOpenStatus']>[1]) =>
         apiClient.setZoneOpenStatus(zoneId, openData),
+    updateZoneCount: (zoneId: number, data: { count: number; note?: string }) => apiClient.updateZoneCount(zoneId, data),
+    markZoneFull: (zoneId: number, data: { note?: string; route_to?: number[] }) => apiClient.markZoneFull(zoneId, data),
+    reopenZone: (zoneId: number, data: { note?: string }) => apiClient.reopenZone(zoneId, data),
+    getZoneHistory: (zoneId: number) => apiClient.getZoneHistory(zoneId),
     getEligibleZoneOfficers: () => apiClient.getEligibleZoneOfficers(),
     getMyZoneAssignment: () => apiClient.getMyZoneAssignment(),
     getZoneOfficers: (zoneId: number) => apiClient.getZoneOfficers(zoneId),

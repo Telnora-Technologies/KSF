@@ -1,8 +1,9 @@
-﻿import React, { useEffect, useRef, useState } from 'react';
-import { Car, Loader2, Plus, Users } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Car, Plus, Users } from 'lucide-react';
 import { trafficControlApi, ApiParkingZone, ApiVehicleRegistration } from '../../services/api';
 import { leadershipApi } from '../../services/api';
 import ParkingManagement from '../access-control/ParkingManagement';
+import ZoneStatusPanel from './ZoneStatusPanel';
 
 // Mirrors the phone's traffic_unit ParkingMapScreen ("Zone Logistics /
 // Parking & Flow Control"): lead shortcuts, Force Zones / Active Fleet /
@@ -13,15 +14,13 @@ const ParkingZones: React.FC<{ onNavigate?: (page: string) => void }> = ({ onNav
   const [zones, setZones] = useState<ApiParkingZone[]>([]);
   const [vehicles, setVehicles] = useState<ApiVehicleRegistration[]>([]);
   const [isLead, setIsLead] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [mapReady, setMapReady] = useState(false);
   const mapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     trafficControlApi.getAllParkingZones()
       .then((res) => setZones(res.success ? res.data || [] : []))
-      .catch(() => setZones([]))
-      .finally(() => setLoading(false));
+      .catch(() => setZones([]));
     trafficControlApi.getAllVehicles()
       .then((res) => setVehicles(res.success ? res.data || [] : []))
       .catch(() => setVehicles([]));
@@ -109,26 +108,7 @@ const ParkingZones: React.FC<{ onNavigate?: (page: string) => void }> = ({ onNav
           )}
         </div>
 
-        <div>
-          <h2 className="text-lg font-bold text-gray-900 mb-3">Zone Status</h2>
-          {loading ? (
-            <Loader2 className="w-5 h-5 animate-spin text-gray-500" />
-          ) : (
-            <div className="space-y-2">
-              {zones.slice(0, 3).map((z) => (
-                <div key={z.id} className="flex items-center bg-white rounded-xl border border-gray-200 p-4">
-                  <div className="flex-1">
-                    <div className="text-[15px] font-bold text-gray-900">{z.name}</div>
-                    <div className="text-[11px] text-gray-500 mt-0.5">{z.occupied}/{z.capacity} Slots Active</div>
-                  </div>
-                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${z.is_open ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                    {z.is_open ? 'OPEN' : 'CLOSED'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <ZoneStatusPanel />
       </div>
 
       <div className="border-t border-gray-200 mt-2" id="parking-management">

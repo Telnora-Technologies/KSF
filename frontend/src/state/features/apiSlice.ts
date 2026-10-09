@@ -94,6 +94,7 @@ import {
   LocationHistoryEntry,
   LeadershipGroup,
   OversightTeams,
+  ZoneLog,
   AttendanceRecord,
   AttendanceStatus,
   AttendanceCheckPayload,
@@ -2060,6 +2061,29 @@ export const apiSlice = createApi({
         invalidatesTags: (result, error, { zoneId }) => [{ type: 'ParkingZone', id: zoneId }],
     }),
 
+    // The officers on a zone say how many cars are parked there now (auto-marks it full at capacity).
+    updateParkingZoneCount: builder.mutation<ParkingZone, { zoneId: number; count: number; note?: string }>({
+      query: ({ zoneId, count, note }) => ({ url: `traffic_control/parking_zones/${zoneId}/count`, method: 'POST', body: { count, note } }),
+      transformResponse: (response: { data: ParkingZone }) => response.data,
+      invalidatesTags: (result, error, { zoneId }) => [{ type: 'ParkingZone', id: 'LIST' }, { type: 'ParkingZone', id: `HISTORY_${zoneId}` }],
+    }),
+    // Marks a zone full; route_to optionally names the zones to send cars to (empty = every zone with room).
+    markParkingZoneFull: builder.mutation<ParkingZone, { zoneId: number; note?: string; route_to?: number[] }>({
+      query: ({ zoneId, note, route_to }) => ({ url: `traffic_control/parking_zones/${zoneId}/full`, method: 'POST', body: { note, route_to } }),
+      transformResponse: (response: { data: ParkingZone }) => response.data,
+      invalidatesTags: (result, error, { zoneId }) => [{ type: 'ParkingZone', id: 'LIST' }, { type: 'ParkingZone', id: `HISTORY_${zoneId}` }],
+    }),
+    reopenParkingZone: builder.mutation<ParkingZone, { zoneId: number; note?: string }>({
+      query: ({ zoneId, note }) => ({ url: `traffic_control/parking_zones/${zoneId}/reopen`, method: 'POST', body: { note } }),
+      transformResponse: (response: { data: ParkingZone }) => response.data,
+      invalidatesTags: (result, error, { zoneId }) => [{ type: 'ParkingZone', id: 'LIST' }, { type: 'ParkingZone', id: `HISTORY_${zoneId}` }],
+    }),
+    getParkingZoneHistory: builder.query<ZoneLog[], number>({
+      query: (zoneId) => `traffic_control/parking_zones/${zoneId}/history`,
+      transformResponse: (response: { data: ZoneLog[] }) => response.data || [],
+      providesTags: (result, error, zoneId) => [{ type: 'ParkingZone', id: `HISTORY_${zoneId}` }],
+    }),
+
     createParkingZone: builder.mutation<ParkingZone, CreateParkingZonePayload>({
       query: (body) => ({
         url: 'traffic_control/parking_zones',
@@ -3652,6 +3676,10 @@ export const {
   useUpdateParkingZoneCapacityMutation,
   useSetParkingZoneOpenMutation,
   useCreateParkingZoneMutation,
+  useUpdateParkingZoneCountMutation,
+  useMarkParkingZoneFullMutation,
+  useReopenParkingZoneMutation,
+  useGetParkingZoneHistoryQuery,
   useGetZoneOfficersQuery,
   useGetMyZoneAssignmentQuery,
   useGetEligibleZoneOfficersQuery,

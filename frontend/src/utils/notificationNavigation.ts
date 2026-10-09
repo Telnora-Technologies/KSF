@@ -87,6 +87,11 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
         return `/(app)/bulkOperations?id=${referenceId}`;
       }
       return canAccessScreen(role, 'bulkOperations') ? '/(app)/bulkOperations' : '/(app)/dashboard';
+    case 'parking_zone_full':
+    case 'parking_zone':
+      // A parking zone filled (or reopened), or the person was put on a zone: the Traffic
+      // Unit's zone screen (route 'map' for that role) shows every zone's count and where cars can go.
+      return role === 'traffic_unit' && canAccessScreen(role, 'map') ? '/(app)/map' : '/(app)/dashboard';
     case 'transport_alert':
       // An escalation notification always carries the real alert's own id
       // and only ever goes to a Transport Lead (see notifyTransportLeads,

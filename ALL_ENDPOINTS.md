@@ -2039,3 +2039,11 @@ Changed: `POST /api/v1/transport/programs` no longer requires `operation_id`; al
 - **Description**: The M&E "My Team" overview. Returns `monitoring_team` (every active M&E account: user_id, name) and `operation_groups` (every team on every RUNNING operation: operation_id, operation_name, role, members with is_lead; the operation's Gideon appears as role `gideon`). Names only, read-only, no incidents.
 - **Request Body**: None
 - **Response**: `{ monitoring_team: [...], operation_groups: [...] }`
+
+### Traffic parking zone status (Auth: Admin, Traffic Unit)
+
+- `POST /api/v1/traffic_control/parking_zones/{zone_id}/count` body `{count, note?}`: the officers on the zone (or the Traffic Team Lead / Admin) set how many cars are parked now; reaching capacity marks it full automatically. Count above capacity is refused.
+- `POST /api/v1/traffic_control/parking_zones/{zone_id}/full` body `{note?, route_to?: [zoneIds]}`: mark full; alerts all traffic officers, the traffic team lead, the Gideon of every running operation and Admin (not M&E) with the zones cars can go to (`route_to` or every other open zone with room).
+- `POST /api/v1/traffic_control/parking_zones/{zone_id}/reopen` body `{note?}`: reopen a full zone (alerts the same people).
+- `GET /api/v1/traffic_control/parking_zones/{zone_id}/history`: saved count / full / reopen updates, newest first (last 200).
+- `GET /api/v1/traffic_control/parking_zones` now also returns `is_full`, `full_note`, `full_at` and `route_to_zones` ([{id, name, spaces_left}]) for full zones.

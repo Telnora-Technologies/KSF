@@ -414,6 +414,25 @@ export interface ParkingZone {
   capacity: number;  // Added
   occupied: number;  // Added
   is_open: boolean;  // Added
+  // Set by the officers on the zone: it is full, with their note and the zones cars can go to.
+  is_full?: boolean;
+  full_note?: string;
+  full_at?: string | null;
+  route_to_zones?: ZoneRoute[];
+}
+
+export interface ZoneRoute { id: number; name: string; spaces_left: number }
+
+// One saved update in a zone's history: a count, a full, or a reopen.
+export interface ZoneLog {
+  id: number;
+  created_at: string;
+  zone_id: number;
+  event: 'count' | 'full' | 'reopen' | string;
+  count: number;
+  capacity: number;
+  note?: string;
+  by_user?: { firstname?: string; lastname?: string };
 }
 
 export interface CreateParkingZonePayload {
