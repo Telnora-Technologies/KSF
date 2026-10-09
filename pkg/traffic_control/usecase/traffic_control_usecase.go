@@ -127,7 +127,7 @@ func GetAllParkingZones() ([]tcModel.ParkingZone, error) {
 	if err := db.Order("created_at DESC").Find(&zones).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
-	return zones, nil
+	return attachRoutes(db, zones), nil
 }
 
 // CreateAssignment creates a new parking assignment (entry) for a Vehicle

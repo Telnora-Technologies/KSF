@@ -28,6 +28,68 @@ type ParkingZone struct {
 	Capacity  int              `gorm:"default:0" json:"capacity"`
 	Occupied  int              `gorm:"default:0" json:"occupied"`
 	IsOpen    bool             `gorm:"default:true" json:"is_open"`
+	// IsFull: the officers on the zone said it is full. Other zones keep taking cars; the
+	// alert tells people which zones still have room. FullNote is what the officer wrote,
+	// RouteTo the zone ids they chose to send cars to (empty = every other zone with room).
+	IsFull   bool       `gorm:"default:false" json:"is_full"`
+	FullNote string     `gorm:"type:text" json:"full_note,omitempty"`
+	FullAt   *time.Time `json:"full_at,omitempty"`
+	RouteTo  string     `gorm:"type:varchar(255)" json:"-"`
+	// RouteToZones is worked out when the zone is read (not stored): the zones cars can go to.
+	RouteToZones []ZoneRoute `gorm:"-" json:"route_to_zones,omitempty"`
+}
+
+// ZoneRoute is one zone cars can be sent to, with how many spaces it has left (-1 = no limit set).
+type ZoneRoute struct {
+	ID         uint   `json:"id"`
+	Name       string `json:"name"`
+	SpacesLeft int    `json:"spaces_left"`
+}
+
+// ParkingZoneLog is one entry in a zone`s history: a count update, a "full" or a reopen -
+// the record of how the zone filled up during an operation.
+type ParkingZoneLog struct {
+	ID        uint             `json:"id"`
+	CreatedAt time.Time        `json:"created_at"`
+	ZoneID    uint             `gorm:"index" json:"zone_id"`
+	Event     string           `gorm:"type:varchar(20)" json:"event"` // count | full | reopen
+	Count     int              `json:"count"`
+	Capacity  int              `json:"capacity"`
+	Note      string           `gorm:"type:text" json:"note,omitempty"`
+	ByUserID  uint             `gorm:"index" json:"by_user_id"`
+	ByUser    *userModel.Users `gorm:"foreignKey:ByUserID" json:"by_user,omitempty"`
+}
+
+// ZoneCountRequest: the officers say how many cars are parked in the zone right now.
+type ZoneCountRequest struct {
+	Count int    `json:"count"`
+	Note  string `json:"note"`
+}
+
+func (z ZoneCountRequest) Validate() error {
+	return validation.ValidateStruct(&z,
+		validation.Field(&z.Count, validation.Min(0)),
+		validation.Field(&z.Note, validation.Length(0, 500)),
+	)
+}
+
+// ZoneFullRequest marks a zone full. RouteTo optionally names the zones to send cars to.
+type ZoneFullRequest struct {
+	Note    string `json:"note"`
+	RouteTo []uint `json:"route_to"`
+}
+
+func (z ZoneFullRequest) Validate() error {
+	return validation.ValidateStruct(&z, validation.Field(&z.Note, validation.Length(0, 500)))
+}
+
+// ZoneReopenRequest reopens a full zone.
+type ZoneReopenRequest struct {
+	Note string `json:"note"`
+}
+
+func (z ZoneReopenRequest) Validate() error {
+	return validation.ValidateStruct(&z, validation.Field(&z.Note, validation.Length(0, 500)))
 }
 
 // ParkingZoneRequest is the create payload
@@ -60,7 +122,7 @@ type ParkingZoneAssignment struct {
 }
 
 // ZoneOfficerAssignment rosters a Traffic Unit officer onto a parking zone
-// for their shift — assigned by their team lead, not tied to shift check-in
+// for their shift â€” assigned by their team lead, not tied to shift check-in
 // itself (owner decision: a standing assignment the lead sets independently).
 // An officer covers one zone at a time; assigning them to a new one replaces
 // this row rather than stacking (see AssignOfficerToZone).
@@ -97,7 +159,7 @@ type NumberPlateHistoryResponse struct {
 }
 
 // PlateCheckVehicleInfo/PlateCheckOwnerInfo/PlateCheckResponse mirror the
-// frontend's PlateCheckResponse type exactly (frontend/src/types/index.ts) —
+// frontend's PlateCheckResponse type exactly (frontend/src/types/index.ts) â€”
 // a checkpoint-style "can this plate through" answer, not the full
 // vehicle+owner+history record NumberPlateHistoryResponse returns.
 type PlateCheckVehicleInfo struct {
@@ -152,4 +214,6 @@ func Init() {
 	dbmigrate.Check(db.AutoMigrate(&ParkingZone{}))
 	dbmigrate.Check(db.AutoMigrate(&ParkingZoneAssignment{}))
 	dbmigrate.Check(db.AutoMigrate(&ZoneOfficerAssignment{}))
+	dbmigrate.Check(db.AutoMigrate(&ParkingZoneLog{}))
 }
+

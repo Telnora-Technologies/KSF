@@ -442,3 +442,86 @@ func GetVehicleActivityHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	req.SendSuccessResponse(w, true, history, "vehicle activity history retrieved", http.StatusOK)
 }
+
+// zoneIDParam reads the {zone_id} path parameter.
+func zoneIDParam(w http.ResponseWriter, r *http.Request) (uint, bool) {
+	zoneStr, err := req.GetRequestParams(r, "zone_id")
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return 0, false
+	}
+	zid, err := strconv.ParseUint(zoneStr, 10, 32)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, "invalid zone id", http.StatusBadRequest)
+		return 0, false
+	}
+	return uint(zid), true
+}
+
+// UpdateZoneCount: the officers on a zone say how many cars are parked there now.
+func UpdateZoneCount(w http.ResponseWriter, r *http.Request) {
+	zid, ok := zoneIDParam(w, r)
+	if !ok {
+		return
+	}
+	var body tcModel.ZoneCountRequest
+	if err := req.GetRequestBody(r, &body); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	zone, err := usecase.UpdateZoneCount(zid, body, req.GetLoggedInUser(r))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, zone, "zone count updated", http.StatusOK)
+}
+
+// MarkZoneFull marks a zone full and alerts the traffic team, the Gideons and Admin.
+func MarkZoneFull(w http.ResponseWriter, r *http.Request) {
+	zid, ok := zoneIDParam(w, r)
+	if !ok {
+		return
+	}
+	var body tcModel.ZoneFullRequest
+	if err := req.GetRequestBody(r, &body); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	zone, err := usecase.MarkZoneFull(zid, body, req.GetLoggedInUser(r))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, zone, "zone marked full", http.StatusOK)
+}
+
+// ReopenZone says a full zone has room again.
+func ReopenZone(w http.ResponseWriter, r *http.Request) {
+	zid, ok := zoneIDParam(w, r)
+	if !ok {
+		return
+	}
+	var body tcModel.ZoneReopenRequest
+	_ = req.GetRequestBody(r, &body)
+	zone, err := usecase.ReopenZone(zid, body, req.GetLoggedInUser(r))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, zone, "zone reopened", http.StatusOK)
+}
+
+// GetZoneHistory lists a zone's saved count / full / reopen updates.
+func GetZoneHistory(w http.ResponseWriter, r *http.Request) {
+	zid, ok := zoneIDParam(w, r)
+	if !ok {
+		return
+	}
+	rows, err := usecase.GetZoneHistory(zid)
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, rows, "zone history retrieved", http.StatusOK)
+}

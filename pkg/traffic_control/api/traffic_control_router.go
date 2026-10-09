@@ -36,6 +36,7 @@ func Router(router *mux.Router) {
 	ownerReadRoute.HandleFunc("/vehicles", GetAllVehicles).Methods("GET")
 	ownerReadRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/officers", GetZoneOfficers).Methods("GET")
 	ownerReadRoute.HandleFunc("/officers/eligible", GetEligibleZoneOfficers).Methods("GET")
+	ownerReadRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/history", GetZoneHistory).Methods("GET")
 
 	// Write routes: creating/editing a vehicle record, changing its status,
 	// or controlling a parking zone (capacity, open/close) is restricted to
@@ -51,6 +52,12 @@ func Router(router *mux.Router) {
 	writeRoute.HandleFunc("/parking_zones", CreateParkingZone).Methods("POST")
 	writeRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/capacity", UpdateZoneCapacity).Methods("PATCH")
 	writeRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/open", SetZoneOpenClose).Methods("PATCH")
+	// The officers on a zone (or the lead / Admin) keep its count up to date, mark it full
+	// (alerting traffic, the Gideons and Admin, never M&E) and reopen it. The usecase checks
+	// the caller is on THAT zone, the Traffic Team Lead or Admin.
+	writeRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/count", UpdateZoneCount).Methods("POST")
+	writeRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/full", MarkZoneFull).Methods("POST")
+	writeRoute.HandleFunc("/parking_zones/{zone_id:[0-9]+}/reopen", ReopenZone).Methods("POST")
 	// Zone officer assignment: authorizeZoneManagement (in the usecase) further
 	// narrows this from "any Traffic Unit member" to "Admin or the Traffic
 	// Team Lead" - kept at this broad router gate, like zone creation above,
