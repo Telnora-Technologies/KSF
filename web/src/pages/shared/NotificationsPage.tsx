@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Bell, BellOff, AlertCircle, MessageCircle, UserPlus, Settings, CheckCheck, X, AlertTriangle } from 'lucide-react';
 import { notificationsApi, ApiNotification } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
+import NotificationDetail from '../../components/notifications/NotificationDetail';
 import { cn } from '../../utils/cn';
 
 // Full Notifications page - twin of the phone's NotificationScreen. Each person
@@ -78,6 +79,7 @@ const NotificationsPage: React.FC = () => {
   const [error, setError] = useState(false);
   const [tab, setTab] = useState<Tab>('all');
   const [busy, setBusy] = useState(false);
+  const [opened, setOpened] = useState<ApiNotification | null>(null);
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -179,8 +181,8 @@ const NotificationsPage: React.FC = () => {
         key={n.id}
         role="button"
         tabIndex={0}
-        onClick={() => { if (!n.is_read) handleMarkRead(n.id); }}
-        onKeyDown={(e) => { if (e.key === 'Enter' && !n.is_read) handleMarkRead(n.id); }}
+        onClick={() => { setOpened(n); if (!n.is_read) handleMarkRead(n.id); }}
+        onKeyDown={(e) => { if (e.key === 'Enter') { setOpened(n); if (!n.is_read) handleMarkRead(n.id); } }}
         aria-label={`Notification: ${n.title}${!n.is_read ? ', unread' : ''}`}
         className={cn(
           'w-full text-left flex items-start rounded-xl p-3 mb-2 border cursor-pointer',
@@ -239,7 +241,7 @@ const NotificationsPage: React.FC = () => {
   );
 
   return (
-    <div className="p-6 max-w-3xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-3xl mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
@@ -306,6 +308,7 @@ const NotificationsPage: React.FC = () => {
           )}
         </>
       )}
+      {opened && <NotificationDetail notification={opened} onClose={() => setOpened(null)} />}
     </div>
   );
 };

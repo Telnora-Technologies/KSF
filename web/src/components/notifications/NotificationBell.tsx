@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Bell, Check, CheckCheck } from 'lucide-react';
 import { notificationsApi, ApiNotification } from '../../services/api';
 import { cn } from '../../utils/cn';
+import NotificationDetail from './NotificationDetail';
 
 const TYPE_LABELS: Record<string, string> = {
   new_report: 'Report',
@@ -32,6 +33,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ dark = false }) => 
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const [opened, setOpened] = useState<ApiNotification | null>(null);
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
@@ -107,7 +109,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ dark = false }) => 
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-96 max-w-[90vw] bg-white rounded-lg border border-gray-200 shadow-lg z-50 overflow-hidden">
+        <div className="fixed left-2 right-2 top-[4.5rem] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 bg-white rounded-lg border border-gray-200 shadow-lg z-50 overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
             <h3 className="text-sm font-semibold text-gray-900">Notifications</h3>
             {unreadCount > 0 && (
@@ -122,7 +124,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ dark = false }) => 
             )}
           </div>
 
-          <div className="max-h-96 overflow-y-auto">
+          <div className="max-h-[65vh] sm:max-h-96 overflow-y-auto">
             {notifications.length === 0 ? (
               <div className="px-4 py-10 text-center text-sm text-gray-400">
                 No notifications yet
@@ -131,8 +133,12 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ dark = false }) => 
               notifications.map((n) => (
                 <div
                   key={n.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => { setOpened(n); if (!n.is_read) handleMarkRead(n.id); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { setOpened(n); if (!n.is_read) handleMarkRead(n.id); } }}
                   className={cn(
-                    'px-4 py-3 border-b border-gray-50 flex items-start gap-3 hover:bg-gray-50 transition-colors',
+                    'px-4 py-3 border-b border-gray-50 flex items-start gap-3 hover:bg-gray-50 transition-colors cursor-pointer',
                     !n.is_read && 'bg-blue-50/50'
                   )}
                 >
@@ -150,7 +156,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ dark = false }) => 
                   </div>
                   {!n.is_read && (
                     <button
-                      onClick={() => handleMarkRead(n.id)}
+                      onClick={(e) => { e.stopPropagation(); handleMarkRead(n.id); }}
                       className="shrink-0 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full hover:bg-gray-200 text-gray-500"
                       title="Mark as read"
                     >
@@ -163,6 +169,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ dark = false }) => 
           </div>
         </div>
       )}
+      {opened && <NotificationDetail notification={opened} onClose={() => { setOpened(null); setIsOpen(false); }} />}
     </div>
   );
 };

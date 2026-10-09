@@ -1,0 +1,60 @@
+// Where tapping a notification's "Open" button goes on the web dashboard, for the
+// person's own role. The phone does the same job in
+// frontend/src/utils/notificationNavigation.ts; the web has no per-screen URLs, each
+// role's section swaps pages with ?page=<id>, so the answer here is a page id that the
+// role's section really has, or null when there is no screen for it (then the
+// notification is only shown in full, with no Open button).
+
+// Page ids each role section understands (taken from the *Layout.tsx switch cases).
+const PAGES: Record<string, string[]> = {
+  '/admin': ['reports', 'incidents', 'operations', 'chat', 'operation-map', 'routine-checks', 'bulk-import', 'attendance', 'schedules', 'alerts'],
+  '/gideon': ['incidents', 'shifts', 'chat', 'operation-map', 'routine-checks', 'attendance', 'alerts'],
+  '/m-and-e': ['reports', 'incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
+  '/surveillance': ['incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
+  '/access-control': ['incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
+  '/crowd-control': ['incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance', 'alerts'],
+  '/traffic-unit': ['incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
+  '/quick-response': ['assigned-incidents', 'incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
+  '/transport': ['alerts', 'routes', 'myteam', 'chat'],
+  '/coordinator': ['alerts', 'routes', 'myteam', 'chat'],
+  '/conductor': ['chat'],
+};
+
+// Preferred pages for each kind of notification, best first. `bases` limits a kind to the
+// sections where that page id means the right thing (e.g. 'alerts' is the transport
+// alerts page only inside the transport sections).
+const TARGETS: Record<string, { pages: string[]; bases?: string[] }> = {
+  chat_message: { pages: ['chat'] },
+  incident: { pages: ['assigned-incidents', 'incidents', 'reports', 'incident-history'] },
+  shift: { pages: ['shifts'] },
+  routine_check: { pages: ['routine-checks'] },
+  routine_check_request: { pages: ['routine-checks'] },
+  left_area: { pages: ['operation-map'] },
+  gone_quiet: { pages: ['operation-map'] },
+  bulk_import_job: { pages: ['bulk-import'] },
+  transport_alert: { pages: ['alerts'], bases: ['/transport', '/coordinator'] },
+  transport_message: { pages: ['routes'], bases: ['/transport', '/coordinator'] },
+  special_role_assignment: { pages: ['my-leadership'] },
+};
+
+export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
+  new_report: 'Report',
+  new_assignment: 'Assignment',
+  shift_reminder: 'Shift',
+  operational_update: 'Update',
+  message: 'Message',
+  broadcast: 'Broadcast',
+};
+
+// `pathname` is the current address (the first part is the role's section, e.g. /m-and-e).
+// Returns the address to go to, or null when this role has no screen for the notification.
+export function notificationOpenPath(referenceType: string | undefined, pathname: string): string | null {
+  if (!referenceType) return null;
+  const base = '/' + (pathname.split('/')[1] || '');
+  const available = PAGES[base];
+  const target = TARGETS[referenceType];
+  if (!available || !target) return null;
+  if (target.bases && !target.bases.includes(base)) return null;
+  const page = target.pages.find((p) => available.includes(p));
+  return page ? `${base}?page=${page}` : null;
+}
