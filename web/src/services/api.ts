@@ -2670,6 +2670,11 @@ class ApiClient {
       return this.request(`/chat/conversations/${conversationId}/read`, { method: 'POST' });
   }
 
+  // Removes the chat from the signed-in person's OWN list only; nobody else's copy changes.
+  async deleteChatConversation(conversationId: number): Promise<{ success: boolean }> {
+      return this.request(`/chat/conversations/${conversationId}`, { method: 'DELETE' });
+  }
+
   // --- Traffic Control ---
   async createParkingZone(zoneData: {
       name: string;
@@ -3351,6 +3356,7 @@ export const chatApi = {
     getChatMessages: (conversationId: number) => apiClient.getChatMessages(conversationId),
     sendChatMessage: (conversationId: number, message: string) => apiClient.sendChatMessage(conversationId, message),
     markChatConversationRead: (conversationId: number) => apiClient.markChatConversationRead(conversationId),
+    deleteChatConversation: (conversationId: number) => apiClient.deleteChatConversation(conversationId),
 };
 
 export const trafficControlApi = {

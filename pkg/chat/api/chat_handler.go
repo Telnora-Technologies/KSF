@@ -186,6 +186,26 @@ func notifyOfflineMembers(conversationID uint, message chatModel.ChatMessage) {
 	}
 }
 
+// DeleteConversationHandler removes a chat from the caller's own list only.
+func DeleteConversationHandler(w http.ResponseWriter, r *http.Request) {
+	id, err := req.GetRequestParams(r, "conversation_id")
+	if err != nil {
+		req.SendErrorResponse(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	conversationID, err := strconv.Atoi(id)
+	if err != nil {
+		req.SendErrorResponse(w, "invalid conversation id", http.StatusBadRequest)
+		return
+	}
+
+	if err := chatUsecase.DeleteConversation(req.GetLoggedInUser(r), uint(conversationID)); err != nil {
+		req.SendErrorResponse(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, nil, "Chat deleted from your list", http.StatusOK)
+}
+
 func MarkConversationReadHandler(w http.ResponseWriter, r *http.Request) {
 	id, err := req.GetRequestParams(r, "conversation_id")
 	if err != nil {

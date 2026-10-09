@@ -29,6 +29,7 @@ import {
   useGetGideonOperationsQuery,
   useGetMyLeadershipDashboardQuery,
   useMarkChatConversationReadMutation,
+  useDeleteChatConversationMutation,
   useSendChatMessageMutation,
 } from '../../../state/features/apiSlice';
 import { ChatConversation, ChatParticipant } from '../../../types';
@@ -192,6 +193,7 @@ export default function ChatScreen() {
   const [createGroupChat, { isLoading: creatingGroup }] = useCreateGroupChatMutation();
   const [sendChatMessage, { isLoading: sendingMessage }] = useSendChatMessageMutation();
   const [markConversationRead] = useMarkChatConversationReadMutation();
+  const [deleteChatConversation] = useDeleteChatConversationMutation();
   const messagesListRef = useRef<FlatList<any>>(null);
 
   useEffect(() => {
@@ -348,6 +350,29 @@ export default function ChatScreen() {
     }
   };
 
+  // Deleting a chat only removes it from this person's own list; the others keep theirs.
+  const confirmDeleteChat = (conversationId: number, title: string) => {
+    Alert.alert(
+      'Delete chat?',
+      `This removes your chat with ${title} from your list. The other people still have it, and it comes back if someone sends a new message.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteChatConversation(conversationId).unwrap();
+              if (selectedConversationId === conversationId) setSelectedConversationId(null);
+            } catch (error: any) {
+              Alert.alert('Unable to delete chat', error?.data?.message || 'Please try again.');
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const renderConversationItem = ({ item }: { item: ChatConversation }) => {
     const isActive = item.id === selectedConversationId;
     const title = getConversationTitle(item, currentUserId);
@@ -357,6 +382,7 @@ export default function ChatScreen() {
       <TouchableOpacity
         style={[styles.conversationCard, isActive && styles.conversationCardActive]}
         onPress={() => setSelectedConversationId(item.id)}
+        onLongPress={() => confirmDeleteChat(item.id, title)}
         activeOpacity={0.8}
         accessibilityLabel={`Open chat with ${title}`}
         accessibilityRole="button"
@@ -647,6 +673,15 @@ export default function ChatScreen() {
                     : selectedConversation.members.find((member) => member.id !== currentUserId)?.user_name || 'Direct chat'}
                 </Text>
               </View>
+              <TouchableOpacity
+                style={styles.backButton}
+                onPress={() => confirmDeleteChat(selectedConversation.id, getConversationTitle(selectedConversation, currentUserId))}
+                accessibilityLabel="Delete this chat"
+                accessibilityRole="button"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              >
+                <Ionicons name="trash-outline" size={22} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
             </View>
 
             <FlatList

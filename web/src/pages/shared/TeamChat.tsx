@@ -7,6 +7,7 @@ import {
   X,
   Check,
   Search,
+  Trash2,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useWebSocket } from '../../hooks/useWebSocket';
@@ -192,6 +193,21 @@ const TeamChat: React.FC = () => {
       .map((m) => m.name.split(' ')[0])
       .join(', ');
   }, [selectedConversation, liveTypingUsers, currentUserId]);
+
+  // Deleting a chat only removes it from this person's own list; the others keep theirs.
+  const handleDeleteConversation = async (conversation: ApiChatConversation) => {
+    const title = getConversationTitle(conversation, currentUserId);
+    if (!window.confirm(`Delete your chat with ${title}? The other people still have it, and it comes back if someone sends a new message.`)) return;
+    try {
+      const res = await chatApi.deleteChatConversation(conversation.id);
+      if (res.success) {
+        setConversations((prev) => prev.filter((c) => c.id !== conversation.id));
+        setSelectedConversationId(null);
+      }
+    } catch {
+      window.alert('Could not delete the chat. Please try again.');
+    }
+  };
 
   const handleSelectConversation = (conversation: ApiChatConversation) => {
     setSelectedConversationId(conversation.id);
@@ -416,6 +432,14 @@ const TeamChat: React.FC = () => {
                       : selectedConversation.members.find((m) => m.id !== currentUserId)?.user_name || 'Direct chat'}
                   </div>
                 </div>
+                <button
+                  onClick={() => handleDeleteConversation(selectedConversation)}
+                  className="ml-auto p-2 rounded hover:bg-gray-100 text-gray-500 hover:text-red-600"
+                  title="Delete chat"
+                  aria-label="Delete this chat"
+                >
+                  <Trash2 className="w-5 h-5" />
+                </button>
               </div>
 
               <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-gray-50">

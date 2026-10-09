@@ -48,6 +48,10 @@ type ChatConversationMember struct {
 	UserID         uint              `gorm:"not null;index:idx_chat_member_conversation_user,unique;index" json:"user_id"`
 	User           *userModel.Users  `gorm:"foreignKey:UserID" json:"user,omitempty"`
 	LastReadAt     *time.Time        `json:"last_read_at,omitempty"`
+	// ClearedAt is when THIS person deleted the chat from their own list. Nothing is
+	// removed for anyone else. The chat stays hidden for them until someone sends a
+	// newer message, and they only ever see messages from after this moment.
+	ClearedAt *time.Time `json:"cleared_at,omitempty"`
 }
 
 type ChatMessage struct {

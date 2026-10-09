@@ -253,6 +253,16 @@ func GetConversations(currentUser userModel.Users) ([]ConversationSummary, error
 	unreadByConv := attachUnreadCounts(db, convIDs, currentUser.ID, membershipByConv)
 	lastMessageByConv := attachLastMessages(db, convIDs)
 
+	// A chat this person deleted stays out of their list until a newer message arrives.
+	visibleIDs := make([]uint, 0, len(convIDs))
+	for _, id := range convIDs {
+		if cleared := membershipByConv[id].ClearedAt; cleared != nil && !hasMessageAfter(db, id, *cleared) {
+			continue
+		}
+		visibleIDs = append(visibleIDs, id)
+	}
+	convIDs = visibleIDs
+
 	// Every member's roles, across every conversation, in one batch - the
 	// original per-member-per-conversation GetRoles() calls were the largest
 	// single share of the query count this fix closes.
@@ -644,11 +654,23 @@ func CreateGroupConversation(currentUser userModel.Users, request chatModel.Crea
 	return buildConversationSummary(db, *updatedConversation, members[0], repo)
 }
 
+// hasMessageAfter says whether anyone has written in the chat since the given moment.
+// Used for chats a person deleted: they stay out of that person's list until it is true.
+func hasMessageAfter(db *gorm.DB, conversationID uint, since time.Time) bool {
+	var count int64
+	if err := db.Model(&chatModel.ChatMessage{}).
+		Where("conversation_id = ? AND created_at > ?", conversationID, since).
+		Count(&count).Error; err != nil {
+		return false
+	}
+	return count > 0
+}
+
 func GetMessages(currentUser userModel.Users, conversationID uint) ([]chatModel.ChatMessage, error) {
 	repo := chatRepo.NewChatRepository(database.GetDB())
 
 	// Verify user is member of conversation
-	_, err := repo.GetMembershipByConversationAndUserID(conversationID, currentUser.ID)
+	member, err := repo.GetMembershipByConversationAndUserID(conversationID, currentUser.ID)
 	if err != nil {
 		return nil, exception.HandleDBError(err)
 	}
@@ -658,11 +680,42 @@ func GetMessages(currentUser userModel.Users, conversationID uint) ([]chatModel.
 		return nil, exception.HandleDBError(err)
 	}
 
+	// Someone who deleted this chat only sees what was said after they deleted it.
+	if member.ClearedAt != nil {
+		kept := messages[:0]
+		for _, m := range messages {
+			if m.CreatedAt.After(*member.ClearedAt) {
+				kept = append(kept, m)
+			}
+		}
+		messages = kept
+	}
+
 	if messages == nil {
 		messages = make([]chatModel.ChatMessage, 0)
 	}
 
 	return messages, nil
+}
+
+// DeleteConversation removes a chat from THIS person's own list only - nobody else's
+// copy changes and no message is erased. The chat comes back for them only when someone
+// sends a newer message, and then shows just the newer messages.
+func DeleteConversation(currentUser userModel.Users, conversationID uint) error {
+	repo := chatRepo.NewChatRepository(database.GetDB())
+
+	member, err := repo.GetMembershipByConversationAndUserID(conversationID, currentUser.ID)
+	if err != nil {
+		return exception.HandleDBError(err)
+	}
+
+	now := time.Now()
+	if err := database.GetDB().Model(&chatModel.ChatConversationMember{}).
+		Where("id = ?", member.ID).
+		Updates(map[string]interface{}{"cleared_at": now, "last_read_at": now}).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	return nil
 }
 
 func SendMessage(currentUser userModel.Users, conversationID uint, request chatModel.SendMessageRequest) (chatModel.ChatMessage, error) {
@@ -717,6 +770,10 @@ func buildConversationSummary(db *gorm.DB, conversation chatModel.ChatConversati
 	lastMessage, err := repo.GetLastMessage(conversation.ID)
 	if err != nil && err != gorm.ErrRecordNotFound {
 		return ConversationSummary{}, exception.HandleDBError(err)
+	}
+	// A chat this person deleted shows no older message as its latest one.
+	if membership.ClearedAt != nil && lastMessage != nil && !lastMessage.CreatedAt.After(*membership.ClearedAt) {
+		lastMessage = nil
 	}
 
 	members, err := repo.GetConversationMembers(conversation.ID)

@@ -17,6 +17,7 @@ func Router(router *mux.Router, wsHandler *websocket.Handler) {
 	baseRoute.HandleFunc("/conversations/{conversation_id}/messages", GetMessagesHandler).Methods("GET")
 	baseRoute.HandleFunc("/conversations/{conversation_id}/messages", SendMessageHandler).Methods("POST")
 	baseRoute.HandleFunc("/conversations/{conversation_id}/read", MarkConversationReadHandler).Methods("POST")
+	baseRoute.HandleFunc("/conversations/{conversation_id}", DeleteConversationHandler).Methods("DELETE")
 
 	// /ws is registered on the parent router, outside baseRoute's
 	// AuthMiddleware, because it does its own auth

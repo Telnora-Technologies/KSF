@@ -409,6 +409,13 @@ This document provides a comprehensive list of all API endpoints available in th
 - **Request Body**: None
 - **Response**: Success message
 
+#### `DELETE /api/v1/chat/conversations/{conversation_id}`
+- **Description**: Delete a chat from the caller's OWN list only (sets `cleared_at` on their membership). Nobody else's copy changes and no message is erased. The chat reappears for the caller only when someone sends a newer message, and then only messages from after the deletion are returned by `GET .../messages`.
+- **URL Parameters**:
+  - `conversation_id`: ID of the conversation (required; caller must be a member)
+- **Request Body**: None
+- **Response**: Success message ("Chat deleted from your list")
+
 ### WebSocket (`/api/v1/chat/ws`, Auth Required)
 
 #### `GET /api/v1/chat/ws`

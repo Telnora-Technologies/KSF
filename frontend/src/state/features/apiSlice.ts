@@ -1028,6 +1028,16 @@ export const apiSlice = createApi({
       invalidatesTags: ['Chat'],
     }),
 
+    // Removes a chat from the signed-in person's OWN list only; nobody else's copy changes.
+    deleteChatConversation: builder.mutation<{ success: boolean }, number>({
+      query: (conversationId) => ({
+        url: `chat/conversations/${conversationId}`,
+        method: 'DELETE',
+      }),
+      transformResponse: (response: any) => ({ success: response?.data?.success ?? true }),
+      invalidatesTags: ['Chat'],
+    }),
+
     // mmmm
     createUser: builder.mutation<any, NewUserPayload>({
       query: (newUser) => ({
@@ -3563,6 +3573,7 @@ export const {
   useGetChatMessagesQuery,
   useSendChatMessageMutation,
   useMarkChatConversationReadMutation,
+  useDeleteChatConversationMutation,
   useCreateUserMutation,
   useUpdateUserMutation,
   useDeleteUserMutation,
