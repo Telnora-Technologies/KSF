@@ -234,10 +234,15 @@ const ZoneModal: React.FC<{
           <div className="mt-4 space-y-3">
             <p className="text-sm text-gray-700">This tells the team the zone has space again.</p>
             <label className="block text-sm font-medium text-gray-700">
+              Cars parked now{(zone.capacity || 0) > 0 ? ` (this zone holds ${zone.capacity})` : ''}
+              <input type="number" inputMode="numeric" min={0} value={count} onChange={(e) => setCount(e.target.value)}
+                className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2.5 text-base" />
+            </label>
+            <label className="block text-sm font-medium text-gray-700">
               Note (optional)
               <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2.5 text-base" />
             </label>
-            <button disabled={busy} onClick={() => run(() => trafficControlApi.reopenZone(zone.id, { note }))}
+            <button disabled={busy || count.trim() === ''} onClick={() => run(() => trafficControlApi.reopenZone(zone.id, { note, count: Math.floor(Number(count)) }))}
               className="w-full min-h-[44px] rounded-lg bg-green-600 text-white font-bold text-sm disabled:opacity-50">
               {busy ? 'Saving…' : 'Reopen zone'}
             </button>

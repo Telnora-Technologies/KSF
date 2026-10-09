@@ -92,8 +92,11 @@ export const startBackgroundLocation = async (): Promise<boolean> => {
     if (await isBackgroundLocationRunning()) return true;
     await Location.startLocationUpdatesAsync(BACKGROUND_LOCATION_TASK, {
       accuracy: Location.Accuracy.Balanced,
-      timeInterval: 30_000, // Android: how often, at most
-      distanceInterval: 25, // metres the person must move before another update
+      // A position about every minute even when the person is standing still. With a distance
+      // filter (it was 25 m) Android sends nothing while someone stays at a post, so their last
+      // seen went stale and the system could raise a false 'gone quiet'. 0 = report by time only.
+      timeInterval: 60_000,
+      distanceInterval: 0,
       pausesUpdatesAutomatically: false,
       showsBackgroundLocationIndicator: true,
       foregroundService: {

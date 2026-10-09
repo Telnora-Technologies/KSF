@@ -109,7 +109,12 @@ const ZoneStatusSection: React.FC = () => {
       } else if (modal.kind === 'full') {
         await markFull({ zoneId, note, route_to: routeTo }).unwrap()
       } else if (modal.kind === 'reopen') {
-        await reopen({ zoneId, note }).unwrap()
+        const n = Math.floor(Number(count))
+        if (count.trim() === '' || Number.isNaN(n) || n < 0) {
+          Alert.alert('Enter the number of cars', 'Type how many cars are parked right now.')
+          return
+        }
+        await reopen({ zoneId, note, count: n }).unwrap()
       }
       close()
     } catch (e: any) {
@@ -241,6 +246,10 @@ const ZoneStatusSection: React.FC = () => {
               {modal.kind === 'reopen' ? (
                 <>
                   <Text style={styles.hint}>This tells the team the zone has space again.</Text>
+                  <Text style={styles.label}>
+                    Cars parked now{(modal.zone.capacity || 0) > 0 ? ` (this zone holds ${modal.zone.capacity})` : ''}
+                  </Text>
+                  <TextInput style={styles.input} value={count} onChangeText={setCount} keyboardType="number-pad" placeholder="0" placeholderTextColor={theme.colors.textSecondary} />
                   <Text style={styles.label}>Note (optional)</Text>
                   <TextInput style={styles.input} value={note} onChangeText={setNote} maxLength={500} placeholderTextColor={theme.colors.textSecondary} />
                 </>

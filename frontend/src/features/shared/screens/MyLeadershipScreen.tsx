@@ -30,7 +30,12 @@ const ROLE_LABELS: Record<string, string> = {
   traffic_unit: 'Traffic Unit',
   crowd_control: 'Crowd Control',
   quick_response: 'Quick Response (QRF)',
+  gideon: 'Gideon',
+  team_member: 'Team member',
   transport_lead: 'Transport Lead',
+  transport_dispatcher: 'Transport Dispatcher',
+  transport_coordinator: 'Transport Coordinator',
+  transport_conductor: 'Transport Conductor',
 };
 
 const roleLabel = (role: string) => ROLE_LABELS[role] || role;

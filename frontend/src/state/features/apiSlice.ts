@@ -2073,8 +2073,8 @@ export const apiSlice = createApi({
       transformResponse: (response: { data: ParkingZone }) => response.data,
       invalidatesTags: (result, error, { zoneId }) => [{ type: 'ParkingZone', id: 'LIST' }, { type: 'ParkingZone', id: `HISTORY_${zoneId}` }],
     }),
-    reopenParkingZone: builder.mutation<ParkingZone, { zoneId: number; note?: string }>({
-      query: ({ zoneId, note }) => ({ url: `traffic_control/parking_zones/${zoneId}/reopen`, method: 'POST', body: { note } }),
+    reopenParkingZone: builder.mutation<ParkingZone, { zoneId: number; note?: string; count?: number }>({
+      query: ({ zoneId, note, count }) => ({ url: `traffic_control/parking_zones/${zoneId}/reopen`, method: 'POST', body: { note, count } }),
       transformResponse: (response: { data: ParkingZone }) => response.data,
       invalidatesTags: (result, error, { zoneId }) => [{ type: 'ParkingZone', id: 'LIST' }, { type: 'ParkingZone', id: `HISTORY_${zoneId}` }],
     }),

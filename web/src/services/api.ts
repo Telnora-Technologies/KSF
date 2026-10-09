@@ -2782,7 +2782,7 @@ class ApiClient {
   async markZoneFull(zoneId: number, data: { note?: string; route_to?: number[] }): Promise<{ success: boolean; data: ApiParkingZone }> {
       return this.request(`/traffic_control/parking_zones/${zoneId}/full`, { method: 'POST', body: JSON.stringify(data) });
   }
-  async reopenZone(zoneId: number, data: { note?: string }): Promise<{ success: boolean; data: ApiParkingZone }> {
+  async reopenZone(zoneId: number, data: { note?: string; count?: number }): Promise<{ success: boolean; data: ApiParkingZone }> {
       return this.request(`/traffic_control/parking_zones/${zoneId}/reopen`, { method: 'POST', body: JSON.stringify(data) });
   }
   async getZoneHistory(zoneId: number): Promise<{ success: boolean; data: ApiZoneLog[] }> {
@@ -3422,7 +3422,7 @@ export const trafficControlApi = {
         apiClient.setZoneOpenStatus(zoneId, openData),
     updateZoneCount: (zoneId: number, data: { count: number; note?: string }) => apiClient.updateZoneCount(zoneId, data),
     markZoneFull: (zoneId: number, data: { note?: string; route_to?: number[] }) => apiClient.markZoneFull(zoneId, data),
-    reopenZone: (zoneId: number, data: { note?: string }) => apiClient.reopenZone(zoneId, data),
+    reopenZone: (zoneId: number, data: { note?: string; count?: number }) => apiClient.reopenZone(zoneId, data),
     getZoneHistory: (zoneId: number) => apiClient.getZoneHistory(zoneId),
     getEligibleZoneOfficers: () => apiClient.getEligibleZoneOfficers(),
     getMyZoneAssignment: () => apiClient.getMyZoneAssignment(),
