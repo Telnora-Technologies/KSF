@@ -162,7 +162,7 @@ func answerOpenRequests(db *gorm.DB, userID, opID, checkID uint) {
 		now, checkID, userID, opID, now.Add(-requestWindow))
 }
 
-// alertIssue tells Gideon, team leads and Admins of an issue (or, for a Gideon's
+// alertIssue tells Gideon, team leads, Admins and M&E of an issue (for a Gideon's
 // own issue, Admin and M&E). Nobody is told twice, and never the sender.
 func alertIssue(db *gorm.DB, actor userModel.Users, rec model.RoutineCheck, senderIsGideon bool) bool {
 	var to []uint
@@ -173,7 +173,8 @@ func alertIssue(db *gorm.DB, actor userModel.Users, rec model.RoutineCheck, send
 			to = append(to, gideonOf(db, rec.OperationId))
 			to = append(to, teamLeadsOf(db, actor.ID, rec.OperationId)...)
 		}
-		to = append(to, usersWithRoles(db, string(userModel.ROLE_ADMIN))...)
+		// Owner decision 2026-10-09: M&E is alerted about every reported issue too.
+		to = append(to, usersWithRoles(db, string(userModel.ROLE_ADMIN), string(userModel.ROLE_MONITORING))...)
 	}
 	to = unique(to, actor.ID)
 	who, opName := names(db, actor, rec.OperationId)
