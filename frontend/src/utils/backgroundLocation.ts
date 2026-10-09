@@ -38,9 +38,13 @@ const withTimeout = <T,>(promise: Promise<T>, ms: number) =>
 
 TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }: TaskManager.TaskManagerTaskBody<{ locations?: Location.LocationObject[] }>) => {
   try {
+    if (__DEV__) console.log('[bg-location] task fired', !!error, data?.locations?.length ?? 0);
     if (error || !data?.locations?.length) return;
     const now = Date.now();
-    if (now - lastSentAt < MIN_SEND_GAP_MS) return;
+    if (now - lastSentAt < MIN_SEND_GAP_MS) {
+      if (__DEV__) console.log('[bg-location] skipped: sent less than 25s ago');
+      return;
+    }
     const { latitude, longitude } = data.locations[data.locations.length - 1].coords;
     if (!latitude || !longitude) return;
 
@@ -60,9 +64,12 @@ TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }: TaskMan
     if (!address.trim()) address = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
 
     lastSentAt = now;
+    if (__DEV__) console.log('[bg-location] sending');
     await apiClient.post('/user/location', { address, latitude, longitude });
+    if (__DEV__) console.log('[bg-location] sent ok');
     last = { latitude, longitude, address };
-  } catch {
+  } catch (e: any) {
+    if (__DEV__) console.log('[bg-location] send failed:', e?.message || String(e));
     // A failed send is simply tried again with the next position.
   }
 });
@@ -104,7 +111,9 @@ export const startBackgroundLocation = async (): Promise<boolean> => {
       }
     }
     await Location.startLocationUpdatesAsync(BACKGROUND_LOCATION_TASK, {
-      accuracy: Location.Accuracy.Balanced,
+      // High, like check-in: 'left the venue' and 'gone quiet' depend on a true position, and
+      // 'Balanced' relies on wifi / cell positioning, which can report nothing in some places.
+      accuracy: Location.Accuracy.High,
       // A position about every minute even when the person is standing still. With a distance
       // filter (it was 25 m) Android sends nothing while someone stays at a post, so their last
       // seen went stale and the system could raise a false 'gone quiet'. 0 = report by time only.
