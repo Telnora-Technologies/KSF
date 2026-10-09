@@ -294,7 +294,6 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
         setEmail('');
         setRank('');
         setStatus('active');
-        setSelectedRoles([]);
         setActivePage('All Users');
         fetchData();
         fetchPagedUsers();
