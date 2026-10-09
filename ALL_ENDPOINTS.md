@@ -2032,3 +2032,10 @@ Accounts holding that transport role (for the add picker). Admin or Transport Le
 People on the program's staff list (plus the linked operation's roster) in that role - what the route pickers use. Replaces the operation-based pickers for the apps.
 
 Changed: `POST /api/v1/transport/programs` no longer requires `operation_id`; allowed for Admin or anyone holding Transport Lead. `GET /api/v1/transport/my-team` now returns one group per program (`program_id`, `program_name`), plus older roster-only groups with `program_id` 0. Admin can grant the four transport roles permanently through `PATCH /api/v1/admin/users/{user_id}/roles`.
+
+### M&E / Admin team overview (Auth: Admin or M&E)
+
+#### `GET /api/v1/incident/oversight-teams`
+- **Description**: The M&E "My Team" overview. Returns `monitoring_team` (every active M&E account: user_id, name) and `operation_groups` (every team on every RUNNING operation: operation_id, operation_name, role, members with is_lead; the operation's Gideon appears as role `gideon`). Names only, read-only, no incidents.
+- **Request Body**: None
+- **Response**: `{ monitoring_team: [...], operation_groups: [...] }`

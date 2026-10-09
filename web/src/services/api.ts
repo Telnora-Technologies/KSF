@@ -797,6 +797,11 @@ export interface ApiAttendanceCheckPayload {
   mock_location?: boolean;
 }
 
+// M&E / Admin "My Team" overview: the M&E team itself and every team on every running operation.
+export interface ApiOversightMember { user_id: number; name: string; is_lead: boolean }
+export interface ApiOversightGroup { operation_id: number; operation_name: string; role: string; members: ApiOversightMember[] }
+export interface ApiOversightTeams { monitoring_team: ApiOversightMember[]; operation_groups: ApiOversightGroup[] }
+
 export interface ApiLeadershipGroup {
   role: string;
   unit?: string;
@@ -2943,6 +2948,10 @@ class ApiClient {
   async getMyTeammates(): Promise<{ success: boolean; data: ApiLeadershipGroup[] }> {
       return this.request('/incident/my-teammates');
   }
+  // M&E / Admin only: the M&E team and every team on every running operation (names, read-only).
+  async getOversightTeams(): Promise<{ success: boolean; data: ApiOversightTeams }> {
+      return this.request('/incident/oversight-teams');
+  }
 
   // --- Operation map: venue circle, people (with names) and incidents ---
   async getOperationMap(operationId: number): Promise<{ success: boolean; data: ApiOperationMap; message?: string }> {
@@ -3418,6 +3427,7 @@ export const vipMemberApi = {
 export const leadershipApi = {
     getMyLeadershipDashboard: () => apiClient.getMyLeadershipDashboard(),
     getMyTeammates: () => apiClient.getMyTeammates(),
+    getOversightTeams: () => apiClient.getOversightTeams(),
 };
 
 export const operationMapApi = {

@@ -56,7 +56,7 @@ const MonitoringEvaluationLayout: React.FC = () => {
       case 'incident-history':
         return <IncidentHistory subtitle="Full Force Audit" />;
       case 'my-leadership':
-        return <MyLeadership readOnly />;
+        return <MyLeadership readOnly showOversight />;
       case 'vip-report':
         return <VipReport />;
       case 'transport-reports':

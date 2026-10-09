@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/ksf-service/config/database"
@@ -780,4 +781,102 @@ func fieldRoleNames() []string {
 		string(userModel.ROLE_CROWD_CONTROL),
 		string(userModel.ROLE_QUICK_RESPONSE),
 	}
+}
+
+// OversightMember is one person on a team, for the M&E / Admin "My Team" overview.
+type OversightMember struct {
+	UserID uint   `json:"user_id"`
+	Name   string `json:"name"`
+	IsLead bool   `json:"is_lead"`
+}
+
+// OversightGroup is one team on a running operation: a roster role's people, or the
+// operation's Gideon on their own.
+type OversightGroup struct {
+	OperationID   uint              `json:"operation_id"`
+	OperationName string            `json:"operation_name"`
+	Role          string            `json:"role"`
+	Members       []OversightMember `json:"members"`
+}
+
+// GetOversightTeams lists every team on every RUNNING operation (each roster role's people,
+// team lead first, plus the operation's Gideon), for M&E and Admin to see who is on which team.
+// Names only, no incidents. The caller (the API layer) restricts it to M&E and Admin.
+func GetOversightTeams() ([]OversightGroup, error) {
+	db := database.GetDB()
+
+	var ops []operationsModel.Operations
+	if err := db.Where("status = ?", operationsModel.OperationStatusActive).Order("id").Find(&ops).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	if len(ops) == 0 {
+		return []OversightGroup{}, nil
+	}
+	opIDs := make([]uint, 0, len(ops))
+	for _, o := range ops {
+		opIDs = append(opIDs, o.ID)
+	}
+
+	var rows []model.SpecialRoleAssignment
+	if err := db.Preload("User").
+		Where("operation_id IN ?", opIDs).
+		Order("operation_id ASC, role ASC, is_lead DESC, created_at ASC").
+		Find(&rows).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+
+	nameOf := func(u *userModel.Users) string {
+		if u == nil {
+			return ""
+		}
+		return strings.TrimSpace(u.Firstname + " " + u.Lastname)
+	}
+
+	groups := []OversightGroup{}
+	index := map[string]int{}
+	for _, o := range ops {
+		if o.GideonId != 0 {
+			var g userModel.Users
+			if err := db.First(&g, o.GideonId).Error; err == nil {
+				groups = append(groups, OversightGroup{
+					OperationID: o.ID, OperationName: o.Name, Role: string(userModel.ROLE_GIDEON),
+					Members: []OversightMember{{UserID: g.ID, Name: nameOf(&g), IsLead: true}},
+				})
+			}
+		}
+		for _, r := range rows {
+			if r.OperationID != o.ID {
+				continue
+			}
+			key := fmt.Sprintf("%d|%s", o.ID, r.Role)
+			i, ok := index[key]
+			if !ok {
+				groups = append(groups, OversightGroup{OperationID: o.ID, OperationName: o.Name, Role: string(r.Role), Members: []OversightMember{}})
+				i = len(groups) - 1
+				index[key] = i
+			}
+			groups[i].Members = append(groups[i].Members, OversightMember{UserID: r.UserID, Name: nameOf(r.User), IsLead: r.IsLead})
+		}
+	}
+	return groups, nil
+}
+
+// GetMonitoringTeam lists every active M&E account - the M&E team itself, which has no
+// operation roster because M&E is a permanent role.
+func GetMonitoringTeam() ([]OversightMember, error) {
+	var users []userModel.Users
+	if err := database.GetDB().
+		Joins("JOIN user_roles ON user_roles.user_id = users.id").
+		Joins("JOIN roles ON roles.id = user_roles.role_id AND roles.name = ?", string(userModel.ROLE_MONITORING)).
+		Where("users.deleted_at IS NULL AND users.status = ?", userModel.USER_STATUS_ACTIVE).
+		Group("users.id").
+		Order("users.firstname ASC, users.lastname ASC").
+		Find(&users).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	out := make([]OversightMember, 0, len(users))
+	for _, u := range users {
+		out = append(out, OversightMember{UserID: u.ID, Name: strings.TrimSpace(u.Firstname + " " + u.Lastname)})
+	}
+	return out, nil
 }

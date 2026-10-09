@@ -93,6 +93,7 @@ import {
   OperationReport,
   LocationHistoryEntry,
   LeadershipGroup,
+  OversightTeams,
   AttendanceRecord,
   AttendanceStatus,
   AttendanceCheckPayload,
@@ -2172,6 +2173,15 @@ export const apiSlice = createApi({
     // Every operation+role group the caller is rostered on (lead or plain
     // member) with its members, so a member can see their teammates. No
     // incidents - those stay on the lead-only dashboard above.
+    // M&E only: the M&E team and every team on every running operation (names, read-only).
+    getOversightTeams: builder.query<OversightTeams, void>({
+      query: () => 'incident/oversight-teams',
+      transformResponse: (response: { data: OversightTeams }) => ({
+        monitoring_team: response.data?.monitoring_team || [],
+        operation_groups: response.data?.operation_groups || [],
+      }),
+      providesTags: ['SpecialRole'],
+    }),
     getMyTeammates: builder.query<LeadershipGroup[], void>({
       query: () => 'incident/my-teammates',
       transformResponse: (response: { data: LeadershipGroup[] }) => response.data || [],
@@ -3655,6 +3665,7 @@ export const {
   useGetIncidentsQuery,
   useGetMyLeadershipDashboardQuery,
   useGetMyTeammatesQuery,
+  useGetOversightTeamsQuery,
   useLazyGetSpecialRoleAssignmentsQuery,
   useGetOperationMapQuery,
   useGetNearestRespondersQuery,

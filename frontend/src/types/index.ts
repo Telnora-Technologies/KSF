@@ -1649,3 +1649,8 @@ export interface OperationMapData {
   people: OperationMapPerson[];
   incidents: OperationMapIncident[];
 }
+
+// M&E "My Team" overview: the M&E team itself and every team on every running operation.
+export interface OversightMember { user_id: number; name: string; is_lead: boolean }
+export interface OversightGroup { operation_id: number; operation_name: string; role: string; members: OversightMember[] }
+export interface OversightTeams { monitoring_team: OversightMember[]; operation_groups: OversightGroup[] }

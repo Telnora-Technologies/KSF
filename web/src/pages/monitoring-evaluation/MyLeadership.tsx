@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Star, Loader2, Flag, Calendar, AlertTriangle, MapPin } from 'lucide-react';
-import { leadershipApi, incidentApi, ApiLeadershipGroup } from '../../services/api';
+import { leadershipApi, incidentApi, ApiLeadershipGroup, ApiOversightTeams } from '../../services/api';
 import { OnlineDot, useOnlineIds } from '../../components/shared/OnlineDot';
 import { TeamIncidentsPage, TeamMapPage, TeamShiftPage } from '../shared/TeamLeadTools';
 
@@ -38,8 +38,56 @@ const statusClasses = (status: string) => {
   }
 };
 
-const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) => {
+// M&E / Admin overview: the M&E team itself, then every team on every running operation,
+// grouped by operation. Names only; the Online dot / last seen follows each person.
+const OversightSection: React.FC<{ data: ApiOversightTeams; onlineIds: Set<number> }> = ({ data, onlineIds }) => {
+  const byOperation = new Map<number, { name: string; groups: ApiOversightTeams['operation_groups'] }>();
+  data.operation_groups.forEach((g) => {
+    const entry = byOperation.get(g.operation_id) || { name: g.operation_name || `Operation #${g.operation_id}`, groups: [] };
+    entry.groups.push(g);
+    byOperation.set(g.operation_id, entry);
+  });
+  const chip = (m: { user_id: number; name: string; is_lead: boolean }) => (
+    <span key={m.user_id} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-gray-200 text-xs text-gray-700">
+      <OnlineDot online={onlineIds.has(m.user_id)} userId={m.user_id} />{m.is_lead && <Star className="w-3 h-3 text-amber-500" />}
+      {m.name || `User #${m.user_id}`}
+    </span>
+  );
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 shadow-sm">
+        <h3 className="text-lg font-semibold text-gray-900">M&amp;E team</h3>
+        <p className="text-sm text-gray-500 mb-3">{data.monitoring_team.length} on the team</p>
+        <div className="flex flex-wrap gap-2">
+          {data.monitoring_team.map(chip)}
+          {data.monitoring_team.length === 0 && <span className="text-xs text-gray-400">No M&amp;E accounts yet.</span>}
+        </div>
+      </div>
+      {byOperation.size === 0 ? (
+        <div className="text-center text-sm text-gray-500 py-10 bg-white rounded-lg border border-gray-200">No teams on a running operation right now.</div>
+      ) : (
+        [...byOperation.entries()].map(([opId, op]) => (
+          <div key={opId} className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 shadow-sm">
+            <h3 className="text-lg font-semibold text-gray-900 mb-3">{op.name}</h3>
+            <div className="space-y-4">
+              {op.groups.map((g, i) => (
+                <div key={`-${i}`}>
+                  <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">{roleLabel(g.role)} &middot; {g.members.length}</h4>
+                  <div className="flex flex-wrap gap-2">{g.members.map(chip)}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+};
+
+const MyLeadership: React.FC<{ readOnly?: boolean; showOversight?: boolean }> = ({ readOnly = false, showOversight = false }) => {
   const onlineIds = useOnlineIds();
+  const [oversight, setOversight] = useState<ApiOversightTeams | null>(null);
+  const [oversightError, setOversightError] = useState(false);
   const [actingId, setActingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +108,13 @@ const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) =>
       setActingId(null);
     }
   };
+
+  useEffect(() => {
+    if (!showOversight) return;
+    leadershipApi.getOversightTeams()
+      .then((res) => { if (res.success && res.data) setOversight({ monitoring_team: res.data.monitoring_team || [], operation_groups: res.data.operation_groups || [] }); else setOversightError(true); })
+      .catch(() => setOversightError(true));
+  }, [showOversight]);
 
   useEffect(() => {
     const load = async () => {
@@ -102,10 +157,15 @@ const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) =>
         </div>
         <div>
           <h1 className="text-2xl font-bold text-gray-900">My Team</h1>
-          <p className="text-sm text-gray-600">Lead duties for this operation</p>
+          <p className="text-sm text-gray-600">{showOversight ? 'The M&E team and every team on a running operation' : 'Lead duties for this operation'}</p>
         </div>
         {readOnly && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium">Read-only</span>}
       </div>
+
+      {showOversight && oversight && <OversightSection data={oversight} onlineIds={onlineIds} />}
+      {showOversight && oversightError && !oversight && (
+        <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">Could not load the team overview.</div>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center py-16">
@@ -131,7 +191,7 @@ const MyLeadership: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) =>
             </div>
           ))}
         </div>
-      ) : groups.length === 0 ? (
+      ) : groups.length === 0 && showOversight ? null : groups.length === 0 ? (
         <div className="text-center text-sm text-gray-500 py-16 bg-white rounded-lg border border-gray-200">
           <Star className="w-8 h-8 mx-auto text-gray-300 mb-2" />
           You aren&apos;t on a team for any operation right now.

@@ -620,6 +620,30 @@ func GetMyLeadershipDashboard(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, groups, "leadership groups retrieved", http.StatusOK)
 }
 
+// OversightTeams is the M&E / Admin "My Team" overview: the M&E team itself, and every team
+// on every running operation. Names only, read-only.
+type OversightTeams struct {
+	MonitoringTeam  []specialRolesUsecase.OversightMember `json:"monitoring_team"`
+	OperationGroups []specialRolesUsecase.OversightGroup  `json:"operation_groups"`
+}
+
+// GetOversightTeams serves the overview above. Router-restricted to Admin and M&E.
+func GetOversightTeams(w http.ResponseWriter, r *http.Request) {
+	team, err := specialRolesUsecase.GetMonitoringTeam()
+	if err != nil {
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
+		return
+	}
+	groups, err := specialRolesUsecase.GetOversightTeams()
+	if err != nil {
+		log.Println("internal server error:", err)
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
+		return
+	}
+	req.SendSuccessResponse(w, true, OversightTeams{MonitoringTeam: team, OperationGroups: groups}, "teams retrieved", http.StatusOK)
+}
+
 // GetMyTeammates returns every operation+role group the logged-in user is on
 // the roster of (lead or not) with that group's members, so a plain team
 // member can see who they are working with. Unlike GetMyLeadershipDashboard
