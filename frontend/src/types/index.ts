@@ -1721,6 +1721,16 @@ export interface GuideAskResult {
   not_found: boolean;
 }
 
+// ---- Permanent delete of an operation and everything under it (Admin only) ----
+export interface PurgeSummary {
+  operation_id: number;
+  operation_name: string;
+  status: string;
+  counts: { label: string; count: number }[];
+  total: number;
+  detached_transport_programs: number;
+}
+
 // ---- KSF Assistant (Admin only; rule-based, does things step by step) ----
 export interface AssistantOption {
   value: string;

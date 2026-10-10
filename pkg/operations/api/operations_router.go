@@ -19,6 +19,10 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("", AttachOperationToUser).Methods("PATCH")
 	baseRoute.HandleFunc("/{operation_id:[0-9]+}", UpdateOperation).Methods("PUT")
 	baseRoute.HandleFunc("/{operation_id:[0-9]+}", DeleteOperation).Methods("DELETE")
+	// Permanent delete of an operation and everything recorded under it (Admin only):
+	// the preview counts what would go, the delete needs the name typed back.
+	baseRoute.HandleFunc("/{operation_id:[0-9]+}/purge-preview", PurgePreviewOperation).Methods("GET")
+	baseRoute.HandleFunc("/{operation_id:[0-9]+}/purge", PurgeOperation).Methods("DELETE")
 	baseRoute.HandleFunc("/{operation_id:[0-9]+}/archive", ArchiveOperation).Methods("PATCH")
 	baseRoute.HandleFunc("/{operation_id:[0-9]+}/cancel", CancelOperation).Methods("PATCH")
 	baseRoute.HandleFunc("/{operation_id:[0-9]+}/reactivate", ReactivateOperation).Methods("PATCH")

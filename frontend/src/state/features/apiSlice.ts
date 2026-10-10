@@ -110,6 +110,7 @@ import {
   GuideMe,
   GuideTopic,
   GuideAskResult,
+  PurgeSummary,
   AssistantRequest,
   AssistantResponse,
 } from '../../types';
@@ -1536,6 +1537,20 @@ export const apiSlice = createApi({
         url: `operations/${id}`,
         method: 'DELETE',
       }),
+      invalidatesTags: [{ type: 'Operation', id: 'LIST' }, { type: 'Operation', id: 'GIDEON_LIST' }],
+    }),
+
+    // Permanent delete of an operation and everything recorded under it (Admin only).
+    getOperationPurgePreview: builder.query<PurgeSummary, number>({
+      query: (id) => `operations/${id}/purge-preview`,
+      transformResponse: (response: { data: PurgeSummary }) => response.data,
+    }),
+    purgeOperation: builder.mutation<PurgeSummary, { id: number; confirmName: string }>({
+      query: ({ id, confirmName }) => ({
+        url: `operations/${id}/purge?confirm_name=${encodeURIComponent(confirmName)}`,
+        method: 'DELETE',
+      }),
+      transformResponse: (response: { data: PurgeSummary }) => response.data,
       invalidatesTags: [{ type: 'Operation', id: 'LIST' }, { type: 'Operation', id: 'GIDEON_LIST' }],
     }),
 
@@ -3642,6 +3657,8 @@ export const {
   useResetUserPasswordMutation,
   useUpdateOperationMutation,
   useDeleteOperationMutation,
+  useGetOperationPurgePreviewQuery,
+  usePurgeOperationMutation,
   useUpdateZoneMutation,
   useDeleteZoneMutation,
   useUploadUsersCsvMutation,

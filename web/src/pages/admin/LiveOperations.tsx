@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
+import PurgeOperationDialog from '../../components/shared/PurgeOperationDialog';
 import RosterAddPanel from '../../components/admin/RosterAddPanel';
 import VenuePinFields, { VenuePin } from '../../components/admin/VenuePinFields';
 import {
@@ -171,7 +172,6 @@ const LiveOperations: React.FC = () => {
   // way at all to correct an operation's own details once created, or
   // delete one (O-edit); both backend routes already existed, unused.
   const [editingOperationId, setEditingOperationId] = useState<number | null>(null);
-  const [deletingOperationId, setDeletingOperationId] = useState<number | null>(null);
 
   // Zone management - mirrors ManageZonesScreen.tsx (phone). Web could
   // previously only pick an existing zone when creating an operation; there
@@ -292,18 +292,9 @@ const LiveOperations: React.FC = () => {
     setIsOpModalOpen(true);
   };
 
-  const handleDeleteOperation = async (operationId: number) => {
-    if (!window.confirm('Delete this operation permanently? This cannot be undone.')) return;
-    setDeletingOperationId(operationId);
-    try {
-      await operationsApi.deleteOperation(operationId);
-      fetchLiveData();
-    } catch (error: any) {
-      alert(`Failed to delete operation: ${error.message}`);
-    } finally {
-      setDeletingOperationId(null);
-    }
-  };
+  // Delete opens a dialog that lists exactly what goes with the operation and asks for its name.
+  const [purgeOperationId, setPurgeOperationId] = useState<number | null>(null);
+  const handleDeleteOperation = (operationId: number) => setPurgeOperationId(operationId);
 
   const handleCreateOperation = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -746,8 +737,15 @@ const LiveOperations: React.FC = () => {
                       <button className={actBtn} disabled={busy} onClick={() => handleReactivateOperation(op.id)}>Reactivate</button>
                     )}
                     <button className="px-3 py-1.5 rounded-lg text-sm font-semibold text-red-600 bg-red-50 hover:bg-red-100 disabled:opacity-50"
-                      disabled={deletingOperationId === op.id} onClick={() => handleDeleteOperation(op.id)}>Delete</button>
+                      onClick={() => handleDeleteOperation(op.id)}>Delete</button>
                   </div>
+                  {purgeOperationId === op.id && (
+                    <PurgeOperationDialog
+                      operationId={op.id}
+                      onClose={() => setPurgeOperationId(null)}
+                      onDeleted={() => { setPurgeOperationId(null); fetchLiveData(); }}
+                    />
+                  )}
                 </div>
                 <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full ${st === 'active' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>
                   {String(op.status || '').toUpperCase()}

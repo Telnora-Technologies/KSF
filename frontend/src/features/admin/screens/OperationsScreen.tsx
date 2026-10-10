@@ -22,7 +22,8 @@ import {
   useGetBroadcastsQuery,
   useGetOperationsQuery,
   useUpdateOperationMutation,
-  useDeleteOperationMutation,
+  useGetOperationPurgePreviewQuery,
+  usePurgeOperationMutation,
   useSearchOperationsQuery,
   useArchiveOperationMutation,
   useCancelOperationMutation,
@@ -48,7 +49,13 @@ const OperationsScreen = () => {
   const { data: operations = [] } = useGetOperationsQuery();
 
   const [updateOperation, { isLoading: saving }] = useUpdateOperationMutation();
-  const [deleteOperation] = useDeleteOperationMutation();
+  const [purgeOperation, { isLoading: purging }] = usePurgeOperationMutation();
+  const [purgeOp, setPurgeOp] = useState<Operation | null>(null);
+  const [purgeTyped, setPurgeTyped] = useState('');
+  const { data: purgePreview, isFetching: loadingPurge, isError: purgeFailed } = useGetOperationPurgePreviewQuery(
+    purgeOp ? parseInt(purgeOp.id, 10) : 0,
+    { skip: !purgeOp, refetchOnMountOrArgChange: true }
+  );
   const [archiveOperation, { isLoading: isArchiving }] = useArchiveOperationMutation();
   const [cancelOperation, { isLoading: isCancelling }] = useCancelOperationMutation();
   const [reactivateOperation, { isLoading: isReactivating }] = useReactivateOperationMutation();
@@ -215,22 +222,21 @@ const OperationsScreen = () => {
     setShowEditModal(true);
   };
 
+  // Delete opens a dialog that lists exactly what goes with the operation and asks for its name.
   const handleDelete = (op: Operation) => {
-    Alert.alert('Delete Operation', `Delete "${op.title}"? This cannot be undone.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteOperation(parseInt(op.id, 10)).unwrap();
-            Alert.alert('Deleted', 'Operation removed successfully.');
-          } catch (error) {
-            Alert.alert('Error', (error as any).data?.message || 'Failed to delete operation.');
-          }
-        },
-      },
-    ]);
+    setPurgeTyped('');
+    setPurgeOp(op);
+  };
+
+  const confirmPurge = async () => {
+    if (!purgeOp || !purgePreview || purgeTyped.trim() !== purgePreview.operation_name) return;
+    try {
+      const res = await purgeOperation({ id: parseInt(purgeOp.id, 10), confirmName: purgeTyped.trim() }).unwrap();
+      setPurgeOp(null);
+      Alert.alert('Deleted', `The operation and ${res.total} records under it were deleted.`);
+    } catch (error) {
+      Alert.alert('Not deleted', (error as any).data?.message || 'Failed to delete the operation.');
+    }
   };
 
   const handleUpdate = async () => {
@@ -637,6 +643,69 @@ const OperationsScreen = () => {
               <Text style={styles.emptyText}>No reports submitted for this operation yet.</Text>
             )}
           </View>
+        </View>
+      </Modal>
+
+      <Modal visible={!!purgeOp} animationType="slide" onRequestClose={() => setPurgeOp(null)}>
+        <View style={styles.modalWrap}>
+          <View style={styles.modalHeader}>
+            <Text style={[styles.modalTitle, { color: theme.colors.error }]}>Delete permanently</Text>
+            <TouchableOpacity onPress={() => setPurgeOp(null)} accessibilityLabel="Close" accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+              <Text style={styles.modalClose}>Close</Text>
+            </TouchableOpacity>
+          </View>
+          <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
+            {loadingPurge ? (
+              <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 20 }} />
+            ) : purgeFailed || !purgePreview ? (
+              <Text style={styles.emptyText}>I could not load what would be deleted. Close and try again.</Text>
+            ) : (
+              <>
+                <Text style={styles.opTitle}>{purgePreview.operation_name}</Text>
+                <Text style={[styles.opDetails, { marginBottom: 12 }]}>
+                  This deletes the operation and everything recorded under it. It cannot be undone. To just hide it, use Archive instead.
+                </Text>
+                {purgePreview.counts.map((c) => (
+                  <View key={c.label} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
+                    <Text style={styles.detailValue}>{c.label}</Text>
+                    <Text style={[styles.detailValue, { fontWeight: '800' }]}>{c.count}</Text>
+                  </View>
+                ))}
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}>
+                  <Text style={[styles.detailValue, { fontWeight: '800' }]}>Total records</Text>
+                  <Text style={[styles.detailValue, { fontWeight: '800' }]}>{purgePreview.total}</Text>
+                </View>
+                {purgePreview.detached_transport_programs > 0 ? (
+                  <Text style={styles.opDetails}>
+                    {purgePreview.detached_transport_programs} transport program(s) linked to it are kept; they just stop pointing at this operation.
+                  </Text>
+                ) : null}
+                <Text style={styles.detailLabel}>Type the operation name to confirm</Text>
+                <TextInput
+                  style={styles.input}
+                  value={purgeTyped}
+                  onChangeText={setPurgeTyped}
+                  placeholder={purgePreview.operation_name}
+                  placeholderTextColor={theme.colors.textSecondary}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  accessibilityLabel="Type the operation name to confirm"
+                />
+                <TouchableOpacity
+                  style={[styles.saveBtn, { backgroundColor: theme.colors.error }, (purgeTyped.trim() !== purgePreview.operation_name || purging) && { opacity: 0.4 }]}
+                  disabled={purgeTyped.trim() !== purgePreview.operation_name || purging}
+                  onPress={confirmPurge}
+                  accessibilityRole="button"
+                  accessibilityLabel="Delete everything"
+                >
+                  {purging ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.saveBtnText}>DELETE EVERYTHING</Text>}
+                </TouchableOpacity>
+                <TouchableOpacity style={{ alignItems: 'center', padding: 16 }} onPress={() => setPurgeOp(null)} accessibilityRole="button" accessibilityLabel="Keep it">
+                  <Text style={styles.modalClose}>Keep it</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </ScrollView>
         </View>
       </Modal>
 

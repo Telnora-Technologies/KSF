@@ -1944,6 +1944,14 @@ class ApiClient {
     });
   }
 
+  async getOperationPurgePreview(operationId: number): Promise<{ success: boolean; data: ApiPurgeSummary }> {
+    return this.request(`/operations/${operationId}/purge-preview`);
+  }
+
+  async purgeOperation(operationId: number, confirmName: string): Promise<{ success: boolean; message: string; data: ApiPurgeSummary }> {
+    return this.request(`/operations/${operationId}/purge?confirm_name=${encodeURIComponent(confirmName)}`, { method: 'DELETE' });
+  }
+
   async deleteOperation(operationId: number): Promise<{ success: boolean; message: string }> {
     return this.request(`/operations/${operationId}`, {
       method: 'DELETE',
@@ -3265,6 +3273,8 @@ export const operationsApi = {
   updateOperation: (operationId: number, operationData: Parameters<ApiClient['updateOperation']>[1]) =>
     apiClient.updateOperation(operationId, operationData),
   deleteOperation: (operationId: number) => apiClient.deleteOperation(operationId),
+  purgePreview: (operationId: number) => apiClient.getOperationPurgePreview(operationId),
+  purge: (operationId: number, confirmName: string) => apiClient.purgeOperation(operationId, confirmName),
   getOperationIncidents: (operationId: number, params?: Parameters<ApiClient['getOperationIncidents']>[1]) =>
     apiClient.getOperationIncidents(operationId, params),
   getGideonOperations: () => apiClient.getGideonOperations(),
@@ -3508,6 +3518,16 @@ export const guideApi = {
     ask: (q: string) => apiClient.askGuide(q),
     saveQuestion: (payload: { text: string; send_to?: 'team_lead' | 'admin' }) => apiClient.saveGuideQuestion(payload),
 };
+
+// Permanent delete of an operation and everything recorded under it (Admin only).
+export interface ApiPurgeSummary {
+    operation_id: number;
+    operation_name: string;
+    status: string;
+    counts: { label: string; count: number }[];
+    total: number;
+    detached_transport_programs: number;
+}
 
 // KSF Assistant (Admin only, rule-based): does things for the Admin step by step.
 export interface ApiAssistantOption { value: string; label: string; flow?: string; fields?: Record<string, string> }
