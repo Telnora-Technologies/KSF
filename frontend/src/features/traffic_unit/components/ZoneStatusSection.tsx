@@ -35,6 +35,8 @@ type ModalState = { kind: 'count' | 'full' | 'reopen' | 'history'; zone: Parking
 const spacesText = (z: { capacity?: number; occupied?: number }) => {
   const cap = z.capacity || 0
   if (cap <= 0) return 'no limit set'
+  const over = (z.occupied || 0) - cap
+  if (over > 0) return `OVER by ${over}`
   return `${Math.max(cap - (z.occupied || 0), 0)} spaces left`
 }
 
@@ -131,7 +133,7 @@ const ZoneStatusSection: React.FC = () => {
       {isLoading ? (
         <ActivityIndicator color={theme.colors.primary} />
       ) : zones.length === 0 ? (
-        <Text style={styles.meta}>No parking zones yet.</Text>
+        <Text style={styles.meta}>No parking zone to show. If you are a Traffic officer, ask your team lead to assign you to a zone.</Text>
       ) : (
         zones.map((z) => {
           const cap = z.capacity || 0
@@ -144,7 +146,7 @@ const ZoneStatusSection: React.FC = () => {
               <View style={styles.rowTop}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.title} numberOfLines={1}>{z.name}</Text>
-                  <Text style={styles.meta}>
+                  <Text style={[styles.meta, occ > cap && cap > 0 && { color: theme.colors.error, fontWeight: '700' }]}>
                     {occ}
                     {cap > 0 ? ` / ${cap}` : ''} cars parked · {spacesText(z)}
                   </Text>
@@ -211,7 +213,7 @@ const ZoneStatusSection: React.FC = () => {
               {modal.kind === 'count' ? (
                 <>
                   <Text style={styles.label}>
-                    Cars parked now{(modal.zone.capacity || 0) > 0 ? ` (this zone holds ${modal.zone.capacity})` : ''}
+                    Cars parked now{(modal.zone.capacity || 0) > 0 ? ` (this zone holds ${modal.zone.capacity}; if more are parked, enter the real number and your team lead is told)` : ''}
                   </Text>
                   <TextInput style={styles.input} value={count} onChangeText={setCount} keyboardType="number-pad" placeholder="0" placeholderTextColor={theme.colors.textSecondary} />
                   <Text style={styles.label}>Note (optional)</Text>

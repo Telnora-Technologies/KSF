@@ -102,14 +102,73 @@ func routeText(routes []tcModel.ZoneRoute) string {
 	return "Route cars to: " + strings.Join(parts, ", ") + "."
 }
 
-// attachRoutes fills RouteToZones on every zone that is currently full.
+// withOver fills OverBy: the cars parked beyond the capacity the lead set (0 when within it).
+func withOver(z tcModel.ParkingZone) tcModel.ParkingZone {
+	z.OverBy = 0
+	if z.Capacity > 0 && z.Occupied > z.Capacity {
+		z.OverBy = z.Occupied - z.Capacity
+	}
+	return z
+}
+
+// attachRoutes fills RouteToZones on every zone that is currently full, and OverBy on all.
 func attachRoutes(db *gorm.DB, zones []tcModel.ParkingZone) []tcModel.ParkingZone {
 	for i := range zones {
 		if zones[i].IsFull {
 			zones[i].RouteToZones = routesFor(db, zones[i])
 		}
+		zones[i] = withOver(zones[i])
 	}
 	return zones
+}
+
+// zoneLeadAndAdminRecipients: the Traffic team lead(s) of a running operation and every Admin -
+// the people who decide to raise a zone's capacity or send cars elsewhere. Never the actor.
+func zoneLeadAndAdminRecipients(db *gorm.DB, exclude uint) []uint {
+	var ids []uint
+	db.Raw(`SELECT DISTINCT ur.user_id FROM user_roles ur
+		JOIN roles r ON r.id = ur.role_id AND r.name = ?`, string(userModel.ROLE_ADMIN)).Scan(&ids)
+	var leads []uint
+	db.Raw(`SELECT DISTINCT s.user_id FROM special_role_assignments s
+		JOIN operations o ON o.id = s.operation_id AND o.status = 'active'
+		WHERE s.role = ? AND s.is_lead = ?`, string(userModel.ROLE_TRAFFIC_UNIT), true).Scan(&leads)
+	ids = append(ids, leads...)
+
+	seen := map[uint]bool{}
+	candidates := make([]uint, 0, len(ids))
+	for _, id := range ids {
+		if id == 0 || id == exclude || seen[id] {
+			continue
+		}
+		seen[id] = true
+		candidates = append(candidates, id)
+	}
+	if len(candidates) == 0 {
+		return candidates
+	}
+	var live []uint
+	db.Table("users").Where("id IN ? AND deleted_at IS NULL", candidates).Pluck("id", &live)
+	return live
+}
+
+// overCapacityText is the plain sentence used in alerts: "Zone A is over capacity: 30 cars, space for 20."
+func overCapacityText(z tcModel.ParkingZone) string {
+	return fmt.Sprintf("%s is over capacity: %d cars, space for %d.", z.Name, z.Occupied, z.Capacity)
+}
+
+// alertOverCapacity tells the team lead and Admin that cars are still arriving at a zone that
+// is already over the capacity they set. The officers are not repeated to: the zone is already
+// marked full for them.
+func alertOverCapacity(db *gorm.DB, zone tcModel.ParkingZone, actor userModel.Users) {
+	to := zoneLeadAndAdminRecipients(db, actor.ID)
+	if len(to) == 0 {
+		return
+	}
+	id := zone.ID
+	body := overCapacityText(zone) + " Raise the capacity or send cars to another zone."
+	if err := notificationsUsecase.CreateNotificationsBulk(to, notificationsModel.NotifOperationalUpdate, "Parking zone over capacity: "+zone.Name, body, "parking_zone_full", &id); err != nil {
+		log.Printf("zone %d: over-capacity alert to %d people failed: %v", zone.ID, len(to), err)
+	}
 }
 
 // zoneAlertRecipients: all traffic officers and team leads (permanent role or running-operation
@@ -186,14 +245,19 @@ func markFull(db *gorm.DB, zone tcModel.ParkingZone, note string, routeTo []uint
 	logZoneEvent(db, zone, zoneEventFull, zone.FullNote, actor)
 
 	routes := routesFor(db, zone)
+	title := "Parking zone full: " + zone.Name
 	body := fmt.Sprintf("%s is full (%d cars).", zone.Name, zone.Occupied)
+	if zone.Capacity > 0 && zone.Occupied > zone.Capacity {
+		title = "Parking zone over capacity: " + zone.Name
+		body = overCapacityText(zone)
+	}
 	if zone.FullNote != "" {
 		body += " " + zone.FullNote
 	}
 	body += " " + routeText(routes)
-	alertZone(db, zone, "Parking zone full: "+zone.Name, body, actor)
+	alertZone(db, zone, title, body, actor)
 	zone.RouteToZones = routes
-	return zone, nil
+	return withOver(zone), nil
 }
 
 // UpdateZoneCount sets how many cars are parked in a zone right now. When the count reaches
@@ -210,26 +274,34 @@ func UpdateZoneCount(zoneID uint, req tcModel.ZoneCountRequest, actor userModel.
 	if err != nil {
 		return tcModel.ParkingZone{}, err
 	}
-	if zone.Capacity > 0 && req.Count > zone.Capacity {
-		return tcModel.ParkingZone{}, fmt.Errorf("that is more than this zone holds (%d). Ask the Traffic Team Lead to raise the capacity first", zone.Capacity)
-	}
+	// An officer may record MORE cars than the capacity the lead set: the real number is what
+	// matters. The capacity itself is never changed here; the lead and Admin are told instead.
+	before := zone.Occupied
 	zone.Occupied = req.Count
 	if err := db.Model(&zone).UpdateColumn("occupied", req.Count).Error; err != nil {
 		return tcModel.ParkingZone{}, exception.HandleDBError(err)
 	}
 	logZoneEvent(db, zone, zoneEventCount, strings.TrimSpace(req.Note), actor)
 
+	over := zone.Capacity > 0 && zone.Occupied > zone.Capacity
 	if zone.Capacity > 0 && zone.Occupied >= zone.Capacity && !zone.IsFull {
 		note := strings.TrimSpace(req.Note)
 		if note == "" {
 			note = "Reached capacity."
+			if over {
+				note = "Over capacity."
+			}
 		}
 		return markFull(db, zone, note, nil, actor)
+	}
+	// Already full and still filling: tell the lead and Admin each time the count goes up.
+	if over && zone.IsFull && zone.Occupied > before {
+		alertOverCapacity(db, zone, actor)
 	}
 	if zone.IsFull {
 		zone.RouteToZones = routesFor(db, zone)
 	}
-	return zone, nil
+	return withOver(zone), nil
 }
 
 // MarkZoneFull marks a zone full by hand (for example when it is full before it reaches its

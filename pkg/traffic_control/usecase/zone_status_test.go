@@ -66,10 +66,6 @@ func TestZoneStatus_CountFullRouteAndWhoIsAlerted(t *testing.T) {
 	require.Equal(t, 100, got.Occupied)
 	require.False(t, got.IsFull)
 
-	// More than the zone holds is refused with a clear message.
-	_, err = UpdateZoneCount(zoneA.ID, tcModel.ZoneCountRequest{Count: 999}, officer)
-	require.Error(t, err)
-
 	// Reaching capacity marks the zone full on its own and alerts the right people.
 	got, err = UpdateZoneCount(zoneA.ID, tcModel.ZoneCountRequest{Count: 250, Note: "250 cars, full"}, officer)
 	require.NoError(t, err)
@@ -94,6 +90,29 @@ func TestZoneStatus_CountFullRouteAndWhoIsAlerted(t *testing.T) {
 	hist, err := GetZoneHistory(zoneA.ID)
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, len(hist), 3)
+	// An officer can record MORE cars than the capacity; the zone shows how far over it is, and
+	// the lead and Admin (not the other officers again) are told as the count keeps rising.
+	lead := zoneUser(t, db, "tlead", userModel.ROLE_TRAFFIC_UNIT)
+	var runningOp opModel.Operations
+	require.NoError(t, db.First(&runningOp).Error)
+	require.NoError(t, db.Create(&specialModel.SpecialRoleAssignment{UserID: lead.ID, OperationID: runningOp.ID, Role: specialModel.SpecialRole(userModel.ROLE_TRAFFIC_UNIT), IsLead: true, AssignedByID: admin.ID}).Error)
+	over, err := UpdateZoneCount(zoneA.ID, tcModel.ZoneCountRequest{Count: 270}, officer)
+	require.NoError(t, err)
+	require.Equal(t, 270, over.Occupied)
+	require.Equal(t, 20, over.OverBy)
+	require.Equal(t, 250, over.Capacity, "the lead's capacity is never changed by an officer")
+	var overNotes []notificationsModel.Notification
+	require.NoError(t, db.Where("title LIKE ?", "Parking zone over capacity%").Find(&overNotes).Error)
+	overTold := map[uint]bool{}
+	for _, n := range overNotes {
+		overTold[n.UserId] = true
+		require.Contains(t, n.Body, "Zone A is over capacity: 270 cars, space for 250.")
+	}
+	require.True(t, overTold[lead.ID], "the Traffic team lead is told")
+	require.True(t, overTold[admin.ID], "Admin is told")
+	require.False(t, overTold[me.ID], "M&E is not told")
+	require.False(t, overTold[officer.ID], "the officer who reported it is not told")
+
 	// A zone still at capacity cannot be reopened until the count is lowered.
 	_, err = ReopenZone(zoneA.ID, tcModel.ZoneReopenRequest{Note: "space again"}, officer)
 	require.Error(t, err)

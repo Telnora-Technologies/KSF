@@ -419,6 +419,7 @@ export interface ParkingZone {
   full_note?: string;
   full_at?: string | null;
   route_to_zones?: ZoneRoute[];
+  over_by?: number;
 }
 
 export interface ZoneRoute { id: number; name: string; spaces_left: number }

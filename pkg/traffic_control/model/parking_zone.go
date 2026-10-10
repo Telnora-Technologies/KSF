@@ -38,6 +38,9 @@ type ParkingZone struct {
 	RouteTo  string     `gorm:"type:varchar(255)" json:"-"`
 	// RouteToZones is worked out when the zone is read (not stored): the zones cars can go to.
 	RouteToZones []ZoneRoute `gorm:"-" json:"route_to_zones,omitempty"`
+	// OverBy is worked out when the zone is read (not stored): how many cars are parked beyond
+	// the capacity the Traffic Team Lead set. Officers may record a count above capacity.
+	OverBy int `gorm:"-" json:"over_by,omitempty"`
 }
 
 // ZoneRoute is one zone cars can be sent to, with how many spaces it has left (-1 = no limit set).

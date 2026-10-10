@@ -21,6 +21,8 @@ const POLL_MS = 20000;
 const spacesText = (z: { capacity?: number; occupied?: number }) => {
   const cap = z.capacity || 0;
   if (cap <= 0) return 'no limit set';
+  const over = (z.occupied || 0) - cap;
+  if (over > 0) return `OVER by ${over}`;
   return `${Math.max(cap - (z.occupied || 0), 0)} spaces left`;
 };
 
@@ -54,7 +56,7 @@ const ZoneStatusPanel: React.FC = () => {
       {loading ? (
         <Loader2 className="w-5 h-5 animate-spin text-gray-500" />
       ) : zones.length === 0 ? (
-        <p className="text-sm text-gray-500">No parking zones yet.</p>
+        <p className="text-sm text-gray-500">No parking zone to show. If you are a Traffic officer, ask your team lead to assign you to a zone.</p>
       ) : (
         <div className="space-y-3">
           {zones.map((z) => {
@@ -66,7 +68,7 @@ const ZoneStatusPanel: React.FC = () => {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-[15px] font-bold text-gray-900 truncate">{z.name}</div>
-                    <div className="text-xs text-gray-500 mt-0.5">
+                    <div className={cn('text-xs mt-0.5', cap > 0 && occ > cap ? 'text-red-700 font-bold' : 'text-gray-500')}>
                       {occ}{cap > 0 ? ` / ${cap}` : ''} cars parked · {spacesText(z)}
                     </div>
                   </div>
@@ -182,7 +184,7 @@ const ZoneModal: React.FC<{
         {modal.kind === 'count' && (
           <div className="mt-4 space-y-3">
             <label className="block text-sm font-medium text-gray-700">
-              Cars parked now{(zone.capacity || 0) > 0 ? ` (this zone holds ${zone.capacity})` : ''}
+              Cars parked now{(zone.capacity || 0) > 0 ? ` (this zone holds ${zone.capacity}; if more are parked, enter the real number and your team lead is told)` : ''}
               <input type="number" inputMode="numeric" min={0} value={count} onChange={(e) => setCount(e.target.value)}
                 className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2.5 text-base" />
             </label>

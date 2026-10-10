@@ -469,6 +469,7 @@ export interface ApiParkingZone {
   full_note?: string;
   full_at?: string | null;
   route_to_zones?: ApiZoneRoute[];
+  over_by?: number;
 }
 
 export interface ApiZoneRoute { id: number; name: string; spaces_left: number }

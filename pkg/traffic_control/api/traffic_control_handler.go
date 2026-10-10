@@ -50,7 +50,7 @@ func CreateParkingZone(w http.ResponseWriter, r *http.Request) {
 
 // GetAllParkingZones returns all parking zones
 func GetAllParkingZones(w http.ResponseWriter, r *http.Request) {
-	zones, err := usecase.GetAllParkingZones()
+	zones, err := usecase.GetAllParkingZones(req.GetLoggedInUser(r))
 	if err != nil {
 		log.Println("---error", err)
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)

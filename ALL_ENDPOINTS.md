@@ -2042,8 +2042,8 @@ Changed: `POST /api/v1/transport/programs` no longer requires `operation_id`; al
 
 ### Traffic parking zone status (Auth: Admin, Traffic Unit)
 
-- `POST /api/v1/traffic_control/parking_zones/{zone_id}/count` body `{count, note?}`: the officers on the zone (or the Traffic Team Lead / Admin) set how many cars are parked now; reaching capacity marks it full automatically. Count above capacity is refused.
+- `POST /api/v1/traffic_control/parking_zones/{zone_id}/count` body `{count, note?}`: the officers on the zone (or the Traffic Team Lead / Admin) set how many cars are parked now; reaching capacity marks it full automatically. A count ABOVE capacity is accepted (the capacity the lead set is never changed): the zone is marked full, shows `over_by`, and the Traffic Team Lead and Admin get a "Parking zone over capacity" alert (again each time the count rises while it is already over).
 - `POST /api/v1/traffic_control/parking_zones/{zone_id}/full` body `{note?, route_to?: [zoneIds]}`: mark full; alerts all traffic officers, the traffic team lead, the Gideon of every running operation and Admin (not M&E) with the zones cars can go to (`route_to` or every other open zone with room).
 - `POST /api/v1/traffic_control/parking_zones/{zone_id}/reopen` body `{note?}`: reopen a full zone (alerts the same people).
 - `GET /api/v1/traffic_control/parking_zones/{zone_id}/history`: saved count / full / reopen updates, newest first (last 200).
-- `GET /api/v1/traffic_control/parking_zones` now also returns `is_full`, `full_note`, `full_at` and `route_to_zones` ([{id, name, spaces_left}]) for full zones.
+- `GET /api/v1/traffic_control/parking_zones` now also returns `is_full`, `full_note`, `full_at`, `over_by` (cars beyond capacity, else absent) and `route_to_zones` ([{id, name, spaces_left}]) for full zones. Who sees which zones: an officer assigned to a zone sees ONLY that zone; a Traffic officer with no zone sees none; the Traffic Team Lead, Admin and anyone who is not a Traffic officer (e.g. Gideon) see every zone.

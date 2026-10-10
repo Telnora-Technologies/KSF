@@ -121,10 +121,24 @@ func CreateParkingZone(req tcModel.ParkingZoneRequest, creator userModel.Users) 
 }
 
 // GetAllParkingZones retrieves all parking zones
-func GetAllParkingZones() ([]tcModel.ParkingZone, error) {
-	var zones []tcModel.ParkingZone
+// GetAllParkingZones lists the zones the person may see. An officer on a zone sees only THEIR
+// zone (a Traffic officer with no zone yet sees none); the Traffic Team Lead and Admin see every
+// zone, and so does everyone who is not a Traffic officer (map readers such as Gideon).
+func GetAllParkingZones(actor userModel.Users) ([]tcModel.ParkingZone, error) {
+	zones := []tcModel.ParkingZone{}
 	db := database.GetDB()
-	if err := db.Order("created_at DESC").Find(&zones).Error; err != nil {
+	q := db.Order("created_at DESC")
+	if authorizeZoneManagement(actor) != nil {
+		var mine []uint
+		db.Model(&tcModel.ZoneOfficerAssignment{}).Where("officer_id = ? AND is_active = ?", actor.ID, true).Pluck("zone_id", &mine)
+		switch {
+		case len(mine) > 0:
+			q = q.Where("id IN ?", mine)
+		case userUsecase.CallerHasRole(actor, userModel.ROLE_TRAFFIC_UNIT):
+			return zones, nil
+		}
+	}
+	if err := q.Find(&zones).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
 	return attachRoutes(db, zones), nil
