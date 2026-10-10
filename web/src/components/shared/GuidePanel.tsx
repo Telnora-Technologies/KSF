@@ -7,10 +7,93 @@ import { guideApi, ApiGuideMe, ApiGuideTopic, ApiGuideAskResult, ApiGuideTopicSu
 // lists the how-to guides for their role, answers typed questions by matching the guides we wrote,
 // and saves (or passes on) a question it cannot answer. The server decides what each person sees.
 
-// The phone's screen paths mapped to the web pages that exist for them.
-const WEB_PAGES: Record<string, string> = {
-  '/(app)/routineCheck': 'routine-checks',
-  '/(app)/operationMap': 'operation-map',
+// The website's pages for each role: the `?page=` names that role's layout understands (see the
+// *Layout.tsx file of each role). A "Take me there" button is shown only when the guide's page
+// exists for the person's role, so it never opens the wrong place.
+const LAYOUT_PAGES: Record<string, string[]> = {
+  '/admin': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'user-management', 'operations', 'special-roles', 'assign-gideon', 'bulk-import', 'gps-tracking', 'daily-summary', 'emergency-push'],
+  '/m-and-e': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'reports', 'blacklist', 'analytics', 'compliance', 'operation-history', 'my-leadership'],
+  '/gideon': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'broadcast', 'emergency-push', 'incidents', 'central-map'],
+  '/access-control': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'vehicle-access-management', 'incident-tagging', 'emergency-push', 'vip-management', 'lost-found'],
+  '/surveillance': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'tag-incident', 'incident-history', 'emergency-push'],
+  '/crowd-control': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'report-incident', 'incident-logging', 'alerts', 'emergency-push'],
+  '/traffic-unit': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'parking-zones', 'assign-zone-officers', 'emergency-push'],
+  '/quick-response': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'report', 'central-map', 'emergency-push'],
+  '/transport': ['dashboard', 'settings', 'notifications', 'myteam'],
+  '/conductor': ['dashboard', 'settings', 'notifications'],
+};
+
+// Which website page each guide is about. The first page that exists for the person's role wins;
+// `notOn` lists roles whose dashboard does not have what the guide describes (no check-in card).
+const NO_CHECK_IN = ['/admin', '/m-and-e', '/transport', '/conductor'];
+const GUIDE_PAGES: Record<string, { pages: string[]; notOn?: string[] }> = {
+  'check-in': { pages: ['dashboard'], notOn: NO_CHECK_IN },
+  'check-out': { pages: ['dashboard'], notOn: NO_CHECK_IN },
+  'routine-send': { pages: ['routine-checks'] },
+  'routine-asked': { pages: ['routine-checks'] },
+  'routine-ask': { pages: ['routine-checks'] },
+  'routine-overview': { pages: ['routine-checks'] },
+  'notifications-on': { pages: ['settings'] },
+  'location-always': { pages: ['settings'] },
+  'change-password': { pages: ['settings'] },
+  'change-pin': { pages: ['settings'] },
+  'switch-role': { pages: ['settings'] },
+  'operation-map': { pages: ['operation-map'] },
+  'notifications-open': { pages: ['notifications'] },
+  'my-team': { pages: ['my-leadership', 'myteam'] },
+  'who-checked-in': { pages: ['attendance'] },
+  'find-person': { pages: ['operation-map'] },
+  // Traffic Unit
+  'zone-count': { pages: ['parking-zones'] },
+  'zone-full-reopen': { pages: ['parking-zones'] },
+  'zone-over': { pages: ['parking-zones'] },
+  'zone-assign': { pages: ['assign-zone-officers'] },
+  // Access Control
+  'vehicle-log': { pages: ['vehicle-access-management'] },
+  'report-access': { pages: ['incident-tagging'] },
+  'alert-qrf': { pages: ['emergency-push'] },
+  'vip-lostfound': { pages: ['vip-management'] },
+  // Surveillance, Crowd Control, QRF
+  'surv-report': { pages: ['tag-incident'] },
+  'cc-report': { pages: ['report-incident'] },
+  'cc-alerts': { pages: ['alerts'] },
+  'qrf-report': { pages: ['report'] },
+  // Gideon
+  'gideon-command': { pages: ['operation-map'] },
+  'gideon-broadcast': { pages: ['broadcast'] },
+  'gideon-emergency': { pages: ['emergency-push'] },
+  'gideon-events': { pages: ['incidents'] },
+  // Admin
+  'admin-new-operation': { pages: ['operations'] },
+  'admin-assign-gideon': { pages: ['assign-gideon'] },
+  'admin-roster': { pages: ['special-roles'] },
+  'admin-add-user': { pages: ['user-management'] },
+  'admin-bulk-import': { pages: ['bulk-import'] },
+  'admin-reset-password': { pages: ['user-management'] },
+  'admin-end-operation': { pages: ['operations'] },
+  'admin-checkins': { pages: ['attendance'] },
+  'admin-tracking': { pages: ['gps-tracking'] },
+  // M&E
+  'me-review-report': { pages: ['reports'] },
+  'me-blacklist': { pages: ['blacklist'] },
+  'me-analytics': { pages: ['analytics'] },
+  'me-operations': { pages: ['operation-history'] },
+  'me-my-team': { pages: ['my-leadership'] },
+};
+
+// The website page for a guide, for the role whose dashboard the person is on (or undefined).
+const webPageFor = (guideId: string, pathname: string): string | undefined => {
+  const base = `/${pathname.split('/')[1] || ''}`;
+  const entry = GUIDE_PAGES[guideId];
+  if (!entry || entry.notOn?.includes(base)) return undefined;
+  const existing = LAYOUT_PAGES[base] ?? [];
+  return entry.pages.find((p) => existing.includes(p));
+};
+
+// A direct answer ("Am I checked in?") carries a phone screen path; these two have a web page.
+const ANSWER_GUIDES: Record<string, string> = {
+  '/(app)/dashboard': 'check-in',
+  '/(app)/myLeadership': 'my-team',
 };
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Something went wrong. Please try again.');
@@ -92,13 +175,14 @@ const GuidePanel: React.FC<GuidePanelProps> = ({ onClose }) => {
     }
   };
 
-  const goTo = (route?: string) => {
-    const page = route ? WEB_PAGES[route] : undefined;
+  const goToPage = (page?: string) => {
     if (page) {
       onClose();
       navigate(`${location.pathname}?page=${page}`);
     }
   };
+  const answerPage = webPageFor(ANSWER_GUIDES[answer?.answer_route ?? ''] ?? '', location.pathname);
+  const topicPage = topic ? webPageFor(topic.id, location.pathname) : undefined;
 
   const topicButton = (t: ApiGuideTopicSummary) => (
     <button key={t.id} onClick={() => openTopic(t.id)} className="w-full flex items-center justify-between gap-3 text-left bg-white border border-gray-200 hover:bg-gray-50 rounded-xl px-4 py-3">
@@ -143,8 +227,8 @@ const GuidePanel: React.FC<GuidePanelProps> = ({ onClose }) => {
                     <Lightbulb className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" /> <span>{topic.tip}</span>
                   </div>
                 )}
-                {topic.route && WEB_PAGES[topic.route] && (
-                  <button onClick={() => goTo(topic.route)} className="w-full h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold flex items-center justify-center gap-2">
+                {topicPage && (
+                  <button onClick={() => goToPage(topicPage)} className="w-full h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold flex items-center justify-center gap-2">
                     <Navigation className="w-4 h-4" /> Take me there
                   </button>
                 )}
@@ -189,8 +273,8 @@ const GuidePanel: React.FC<GuidePanelProps> = ({ onClose }) => {
                   {answer?.answer && (
                     <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-2">
                       <p className="text-sm text-gray-900">{answer.answer}</p>
-                      {answer.answer_route && WEB_PAGES[answer.answer_route] && (
-                        <button onClick={() => goTo(answer.answer_route)} className="text-sm font-bold text-indigo-600">Take me there</button>
+                      {answerPage && (
+                        <button onClick={() => goToPage(answerPage)} className="text-sm font-bold text-indigo-600">Take me there</button>
                       )}
                     </div>
                   )}
