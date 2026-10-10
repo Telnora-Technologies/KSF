@@ -1674,3 +1674,49 @@ export interface OperationMapData {
 export interface OversightMember { user_id: number; name: string; is_lead: boolean }
 export interface OversightGroup { operation_id: number; operation_name: string; role: string; members: OversightMember[] }
 export interface OversightTeams { monitoring_team: OversightMember[]; operation_groups: OversightGroup[] }
+
+
+// ---- KSF Guide (rule-based how-to helper, not AI) ----
+export interface GuideTopicSummary {
+  id: string;
+  title: string;
+  category: string;
+}
+
+export interface GuideTopic extends GuideTopicSummary {
+  intro?: string;
+  steps: string[];
+  tip?: string;
+  route?: string;
+  route_label?: string;
+}
+
+export interface GuideOperationFact {
+  operation_id: number;
+  name: string;
+  role: string;
+  role_label: string;
+  is_lead: boolean;
+  is_gideon: boolean;
+  checked_in: boolean;
+  checked_in_at?: string;
+  checked_out_at?: string;
+  team_leads: string[];
+  team_size?: number;
+  team_checked_in?: number;
+}
+
+export interface GuideMe {
+  first_name: string;
+  greeting: string;
+  lines: string[];
+  operations: GuideOperationFact[];
+  topics: GuideTopicSummary[];
+}
+
+export interface GuideAskResult {
+  answer?: string;
+  answer_route?: string;
+  topics: GuideTopicSummary[];
+  not_found: boolean;
+}

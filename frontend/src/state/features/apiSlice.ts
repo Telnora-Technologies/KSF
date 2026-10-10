@@ -107,6 +107,9 @@ import {
   RoutineCheckRequest,
   RoutineCheckAskOption,
   CreateRoutineCheckRequestPayload,
+  GuideMe,
+  GuideTopic,
+  GuideAskResult,
 } from '../../types';
 
 import { Alert } from 'react-native';
@@ -2687,6 +2690,24 @@ export const apiSlice = createApi({
 
     // Asking for routine checks (team lead -> their team, Gideon / Admin -> anyone).
     // "options" says whether the caller may ask at all, and whom.
+    // KSF Guide: the greeting + topics, one guide, a typed question, and a saved/forwarded question.
+    getGuideMe: builder.query<GuideMe, void>({
+        query: () => 'guide/me',
+        transformResponse: (response: { data: GuideMe }) => response.data,
+    }),
+    getGuideTopic: builder.query<GuideTopic, string>({
+        query: (id) => `guide/topics/${encodeURIComponent(id)}`,
+        transformResponse: (response: { data: GuideTopic }) => response.data,
+    }),
+    askGuide: builder.query<GuideAskResult, string>({
+        query: (q) => `guide/ask?q=${encodeURIComponent(q)}`,
+        transformResponse: (response: { data: GuideAskResult }) => response.data,
+    }),
+    saveGuideQuestion: builder.mutation<{ id: number; sent_to_people: number; message?: string }, { text: string; send_to?: 'team_lead' | 'admin' }>({
+        query: (body) => ({ url: 'guide/questions', method: 'POST', body }),
+        transformResponse: (response: { data: { id: number; sent_to_people: number }; message?: string }) => ({ ...response.data, message: response.message }),
+    }),
+
     getRoutineCheckAskOptions: builder.query<RoutineCheckAskOption[], void>({
         query: () => 'routine-checks/requests/options',
         transformResponse: (response: { data: RoutineCheckAskOption[] }) => response.data || [],
@@ -3702,6 +3723,10 @@ export const {
   useGetRoutineChecksQuery,
   useCreateRoutineCheckMutation,
   useGetRoutineCheckAskOptionsQuery,
+  useGetGuideMeQuery,
+  useGetGuideTopicQuery,
+  useAskGuideQuery,
+  useSaveGuideQuestionMutation,
   useGetRoutineCheckRequestsQuery,
   useCreateRoutineCheckRequestMutation,
   useSendHeartbeatMutation,

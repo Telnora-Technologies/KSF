@@ -11,6 +11,7 @@ import {
   useCheckOutMutation,
   useGetRoutineCheckRequestsQuery,
   useGetRoutineCheckAskOptionsQuery,
+  useGetGuideMeQuery,
 } from '../../../state/features/apiSlice';
 import { RootState } from '../../../state/store';
 import type { AttendanceCheckPayload, AttendanceRecord } from '../../../types';
@@ -284,10 +285,43 @@ const OperationMapCard: React.FC = () => {
   );
 };
 
-// Shown on every working role's dashboard: Attendance, then the Routine Check and
-// Operation Map cards (each card brings its own spacing).
+// KSF Guide: a welcome by name (from real facts about the person's day) and the way in to the
+// rule-based how-to helper. It is not AI: the server writes the greeting and holds the guides.
+const GuideCard: React.FC = () => {
+  const theme = useAppTheme();
+  const styles = createStyles(theme);
+  const { data: me } = useGetGuideMeQuery();
+  const hello = me ? [me.greeting, me.lines[0]].filter(Boolean).join(' ') : 'Ask me how to do things.';
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.bigHeader}>
+        <View style={[styles.iconBox, { backgroundColor: theme.colors.primary }]}>
+          <Ionicons name="help-circle" size={26} color="#FFFFFF" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.bigTitle}>KSF Guide</Text>
+          <Text style={styles.bigSub} numberOfLines={3}>{hello}</Text>
+        </View>
+      </View>
+      <TouchableOpacity
+        style={[styles.bigButton, { backgroundColor: theme.colors.primary }]}
+        onPress={() => router.push('/(app)/guide' as any)}
+        accessibilityRole="button"
+        accessibilityLabel="Ask KSF Guide"
+      >
+        <Ionicons name="chatbubble-ellipses-outline" size={20} color="#FFFFFF" />
+        <Text style={styles.bigButtonText}>Ask KSF Guide</Text>
+      </TouchableOpacity>
+    </View>
+  );
+};
+
+// Shown on every working role's dashboard: the KSF Guide, then Attendance, then the Routine
+// Check and Operation Map cards (each card brings its own spacing).
 export const AttendanceCard: React.FC = () => (
   <>
+    <GuideCard />
     <AttendanceMain />
     <RoutineCheckCard />
     <OperationMapCard />

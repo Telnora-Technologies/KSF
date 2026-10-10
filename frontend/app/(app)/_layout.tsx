@@ -443,6 +443,7 @@ export default function AppLayout() {
     qrfIncidentDetail: { title: 'Incident Detail', icon: 'document-text-outline' },
     qrfIncidentHistory: { title: 'QRF History', icon: 'time-outline' },
     vipVehicles: { title: 'VIP Vehicles', icon: 'star-outline' },
+    guide: { title: 'KSF Guide', icon: 'help-circle-outline' },
   };
 
   const roleTabConfigs: Record<string, Record<string, { title?: string; icon?: string }>> = {
@@ -561,7 +562,8 @@ export default function AppLayout() {
     return <Redirect href="/(auth)/roleSelector" />;
   }
 
-  const visibleTabs = roleTabConfigs[selectedRole] || {};
+  // The KSF Guide is in every role's menu.
+  const visibleTabs: Record<string, { title?: string; icon?: string }> = { ...(roleTabConfigs[selectedRole] || {}), guide: screenConfigs.guide };
   const currentPath = pathname.replace('/(app)/', '').replace('/', '');
   const unreadChatCount = chatConversations.reduce((total, conversation) => total + (conversation.unread_count || 0), 0);
 
