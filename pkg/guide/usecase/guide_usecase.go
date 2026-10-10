@@ -430,9 +430,12 @@ func search(c personContext, norm string) []guideTopic {
 	if len(hits) > 5 {
 		hits = hits[:5]
 	}
+	// Keep the best match and anything at least two-thirds as good, so a weak match does not crowd it.
 	out := make([]guideTopic, 0, len(hits))
 	for _, h := range hits {
-		out = append(out, h.t)
+		if len(hits) > 0 && h.score*3 >= hits[0].score*2 {
+			out = append(out, h.t)
+		}
 	}
 	return out
 }
@@ -537,7 +540,10 @@ func Ask(actor userModel.Users, text string) (model.AskResult, error) {
 			res.Answer, res.AnswerRoute = ans, route
 		}
 	}
-	res.Topics = summaries(search(c, norm))
+	// A direct answer about the person stands alone; the guides are for "how do I..." questions.
+	if res.Answer == "" {
+		res.Topics = summaries(search(c, norm))
+	}
 	res.NotFound = res.Answer == "" && len(res.Topics) == 0
 	return res, nil
 }

@@ -4,6 +4,7 @@ import { LogIn, LogOut, Loader2, AlertTriangle, CheckCircle2, Bell, ClipboardLis
 import { venueDistanceText } from '../../utils/distance';
 import { attendanceApi, routineCheckApi, guideApi, ApiAttendanceRecord, ApiAttendanceStatus } from '../../services/api';
 import GuidePanel from './GuidePanel';
+import { setGuideOpen, useGuideOpen } from './guideOpenState';
 import { useAuth } from '../../hooks/useAuth';
 
 // Twin of the phone's AttendanceCard: the morning Check In / evening Check Out
@@ -247,7 +248,7 @@ const OperationMapCard: React.FC = () => {
 // rule-based how-to helper. It is not AI: the server writes the greeting and holds the guides.
 const GuideCard: React.FC = () => {
   const [hello, setHello] = useState('Ask me how to do things.');
-  const [open, setOpen] = useState(false);
+  const open = useGuideOpen();
   useEffect(() => {
     guideApi.me().then((res) => {
       if (res.success) setHello([res.data.greeting, res.data.lines[0]].filter(Boolean).join(' '));
@@ -262,10 +263,10 @@ const GuideCard: React.FC = () => {
           <p className="text-sm text-gray-500">{hello}</p>
         </div>
       </div>
-      <button onClick={() => setOpen(true)} className="w-full h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-lg font-extrabold flex items-center justify-center gap-2">
+      <button onClick={() => setGuideOpen(true)} className="w-full h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-lg font-extrabold flex items-center justify-center gap-2">
         <MessageCircleQuestion className="w-5 h-5" /> Ask KSF Guide
       </button>
-      {open && <GuidePanel onClose={() => setOpen(false)} />}
+      {open && <GuidePanel onClose={() => setGuideOpen(false)} />}
     </div>
   );
 };
