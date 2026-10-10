@@ -20,6 +20,9 @@ const (
 	AudienceSurv     = "surveillance"
 	AudienceCrowd    = "crowd_control"
 	AudienceQRF      = "quick_response"
+	AudienceGideon   = "gideon"
+	AudienceAdmin    = "admin"
+	AudienceME       = "monitoring_evaluation"
 )
 
 // Topic is one how-to guide.

@@ -8,12 +8,15 @@ import "github.com/ksf-service/pkg/guide/model"
 
 const (
 	catEveryone = "For everyone"
-	catLead     = "For team leads"
+	catLead     = "Leading and overseeing"
 	catTraffic  = "Traffic Unit"
 	catAccess   = "Access Control"
 	catSurv     = "Surveillance"
 	catCrowd    = "Crowd Control"
 	catQRF      = "QRF"
+	catGideon   = "Gideon"
+	catAdmin    = "Admin"
+	catME       = "M&E"
 )
 
 var (
@@ -24,6 +27,13 @@ var (
 	forSurv     = []string{model.AudienceSurv}
 	forCrowd    = []string{model.AudienceCrowd}
 	forQRF      = []string{model.AudienceQRF}
+	forGideon   = []string{model.AudienceGideon}
+	forAdmin    = []string{model.AudienceAdmin}
+	forME       = []string{model.AudienceME}
+	// Who can see people's positions, check-ins and routine checks across an operation.
+	forOversight = []string{model.AudienceLead, model.AudienceGideon, model.AudienceAdmin, model.AudienceME}
+	// Who can ask people for a routine check.
+	forAskers = []string{model.AudienceLead, model.AudienceGideon, model.AudienceAdmin}
 )
 
 // guideTopic is a catalog entry; LeadOnly narrows a role guide to that team's lead.
@@ -196,7 +206,7 @@ var catalog = []guideTopic{
 
 	// ---------------------------------------------------------------- team leads
 	{Topic: model.Topic{
-		ID: "routine-ask", Title: "How do I ask someone for a routine check?", Category: catLead, Audience: forLead,
+		ID: "routine-ask", Title: "How do I ask someone for a routine check?", Category: catLead, Audience: forAskers,
 		Keywords: []string{"ask", "request", "routine check", "ask for", "one person", "whole team", "team"},
 		Steps: []string{
 			"Open the Routine Check card on your home screen.",
@@ -218,7 +228,7 @@ var catalog = []guideTopic{
 		Route: "/(app)/myLeadership", RouteLabel: "Open My Team",
 	}},
 	{Topic: model.Topic{
-		ID: "who-checked-in", Title: "How do I see who has checked in?", Category: catLead, Audience: forLead,
+		ID: "who-checked-in", Title: "How do I see who has checked in?", Category: catLead, Audience: forOversight,
 		Keywords: []string{"who checked in", "checked in", "attendance", "check ins", "who is on duty"},
 		Steps: []string{
 			"On the Attendance card, tap “See who has checked in”.",
@@ -227,14 +237,14 @@ var catalog = []guideTopic{
 		Route: "/(app)/attendance", RouteLabel: "Open Check-ins",
 	}},
 	{Topic: model.Topic{
-		ID: "find-person", Title: "How do I find a person?", Category: catLead, Audience: forLead,
+		ID: "find-person", Title: "How do I find a person?", Category: catLead, Audience: forOversight,
 		Keywords: []string{"find", "where is", "locate", "search", "person", "who is where", "position"},
 		Steps: []string{
 			"Open the Operation Map.",
 			"In the box that says “Where is...? Type a name”, type a name and press search.",
 			"You see their last known position and how old it is.",
 		},
-		Tip:   "You can find people on your own team. A Gideon can find people on their operation, and Admin anyone.",
+		Tip:   "A team lead can find people on their own team. A Gideon can find people on their operation, and Admin and M&E anyone.",
 		Route: "/(app)/operationMap", RouteLabel: "Open the Operation Map",
 	}},
 

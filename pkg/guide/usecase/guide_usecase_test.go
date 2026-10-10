@@ -204,7 +204,7 @@ func TestEveryGuideIsWellFormed(t *testing.T) {
 			require.NotEmpty(t, g.RouteLabel, g.ID)
 		}
 	}
-	require.Len(t, catalog, 29, "the approved first-release list")
+	require.Len(t, catalog, 48, "29 first-release guides plus 19 for Gideon, Admin, M&E and the shared overseer guides")
 }
 
 func TestSearchFindsTheRightGuide(t *testing.T) {
@@ -327,4 +327,73 @@ func TestSaveQuestionSavesForwardsAndLimits(t *testing.T) {
 		}
 	}
 	require.True(t, named, "Admin sees who asked")
+}
+
+func TestGideonAdminAndMEGuides(t *testing.T) {
+	db := guideDB(t)
+	admin := guideUser(t, db, "Ada", "Admin", userModel.ROLE_ADMIN)
+	me := guideUser(t, db, "Mia", "Eval", userModel.ROLE_MONITORING)
+	gideon := guideUser(t, db, "Gid", "Eon", userModel.ROLE_GIDEON)
+	member := guideUser(t, db, "Dan", "Member", userModel.ROLE_ACCESS_CONTROL)
+	op := guideOp(t, db, "Ops Michael", gideon.ID, admin.ID)
+	roster(t, db, member, op, userModel.ROLE_ACCESS_CONTROL, false, admin.ID)
+
+	idsOf := func(u userModel.Users) []string {
+		m, err := GetMe(u)
+		require.NoError(t, err)
+		return topicIDs(m.Topics)
+	}
+
+	adminIDs := idsOf(admin)
+	for _, want := range []string{"admin-new-operation", "admin-assign-gideon", "admin-roster", "admin-add-user", "admin-bulk-import", "admin-reset-password", "admin-end-operation", "admin-checkins", "admin-tracking", "routine-ask", "routine-overview", "who-checked-in", "find-person", "check-in"} {
+		require.Contains(t, adminIDs, want, "Admin should see %s", want)
+	}
+	for _, not := range []string{"me-review-report", "gideon-broadcast", "zone-count", "vehicle-log"} {
+		require.NotContains(t, adminIDs, not, "Admin should not see %s", not)
+	}
+
+	meIDs := idsOf(me)
+	for _, want := range []string{"me-review-report", "me-blacklist", "me-analytics", "me-operations", "me-my-team", "routine-overview", "who-checked-in", "find-person"} {
+		require.Contains(t, meIDs, want, "M&E should see %s", want)
+	}
+	for _, not := range []string{"admin-add-user", "admin-end-operation", "routine-ask", "gideon-broadcast"} {
+		require.NotContains(t, meIDs, not, "M&E should not see %s", not)
+	}
+
+	gIDs := idsOf(gideon)
+	for _, want := range []string{"gideon-command", "gideon-broadcast", "gideon-emergency", "gideon-events", "routine-ask", "routine-overview", "who-checked-in", "find-person"} {
+		require.Contains(t, gIDs, want, "Gideon should see %s", want)
+	}
+	for _, not := range []string{"admin-add-user", "me-blacklist", "zone-count"} {
+		require.NotContains(t, gIDs, not, "Gideon should not see %s", not)
+	}
+
+	// An ordinary member sees none of the overseer or admin guides.
+	mIDs := idsOf(member)
+	for _, not := range []string{"admin-add-user", "gideon-broadcast", "me-blacklist", "routine-ask", "routine-overview", "who-checked-in", "find-person"} {
+		require.NotContains(t, mIDs, not, "an ordinary member should not see %s", not)
+	}
+
+	// A guide for another role is refused, and the greeting for M&E is its own.
+	_, err := GetTopic(member, "admin-add-user")
+	require.Error(t, err)
+	_, err = GetTopic(admin, "admin-add-user")
+	require.NoError(t, err)
+	m, err := GetMe(me)
+	require.NoError(t, err)
+	require.Contains(t, m.Lines, "You are signed in as M&E.")
+
+	// Searching finds the right overseer guide.
+	res, err := Ask(admin, "how do I add a new user")
+	require.NoError(t, err)
+	require.NotEmpty(t, res.Topics)
+	require.Equal(t, "admin-add-user", res.Topics[0].ID)
+	res, err = Ask(me, "how do I add someone to the blacklist")
+	require.NoError(t, err)
+	require.NotEmpty(t, res.Topics)
+	require.Equal(t, "me-blacklist", res.Topics[0].ID)
+	res, err = Ask(gideon, "send a broadcast")
+	require.NoError(t, err)
+	require.NotEmpty(t, res.Topics)
+	require.Equal(t, "gideon-broadcast", res.Topics[0].ID)
 }
