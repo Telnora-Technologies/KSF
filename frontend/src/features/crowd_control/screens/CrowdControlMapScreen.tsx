@@ -34,6 +34,9 @@ const CrowdControlMapScreen = () => {
   const { data: incidentsData, isLoading: isLoadingIncidents, refetch: refetchIncidents } = useGetIncidentsQuery();
   const { data: leadershipGroups } = useGetMyLeadershipDashboardQuery();
   const { data: usersLocations } = useGetUsersLocationsQuery();
+  // Only a team lead sees the team and the operation's reports on this map. An ordinary member
+  // sees only their own position: no other people, no incident pins, no report counts.
+  const isTeamLead = (leadershipGroups || []).length > 0;
 
   // Crowd Control's own active incidents only (not closed)
   const activeIncidents = useMemo(() => {
@@ -110,7 +113,8 @@ const CrowdControlMapScreen = () => {
         userAvatar={user?.avatar}
       />
 
-      {/* Filter Chips */}
+      {/* Filter Chips (team leads only) */}
+      {isTeamLead && (
       <View style={styles.filterContainer}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
           {filters.map(f => (
@@ -136,8 +140,10 @@ const CrowdControlMapScreen = () => {
           </TouchableOpacity>
         </ScrollView>
       </View>
+      )}
 
-      {/* Stats Row */}
+      {/* Stats Row (team leads only) */}
+      {isTeamLead ? (
       <View style={styles.statsRow}>
         <View style={styles.statItem}>
           <Text style={styles.statValue}>{activeIncidents.length}</Text>
@@ -148,6 +154,11 @@ const CrowdControlMapScreen = () => {
           <Text style={styles.statLabel}>On Map</Text>
         </View>
       </View>
+      ) : (
+        <View style={styles.statsRow}>
+          <Text style={styles.legendText}>You can see your own position here. Your team lead sees the team.</Text>
+        </View>
+      )}
 
       {/* Map */}
       <View style={styles.mapContainer}>
@@ -164,7 +175,7 @@ const CrowdControlMapScreen = () => {
             mapType="hybrid"
           >
             {/* Incident Markers */}
-            {(selectedFilter === 'all' || selectedFilter === 'incidents') && incidentMarkers.map(inc => (
+            {isTeamLead && (selectedFilter === 'all' || selectedFilter === 'incidents') && incidentMarkers.map(inc => (
               <Marker
                 key={`incident-${inc.id}`}
                 coordinate={{ latitude: inc.lat, longitude: inc.lon }}
@@ -175,7 +186,15 @@ const CrowdControlMapScreen = () => {
             ))}
 
             {/* Team Markers */}
-            {(selectedFilter === 'all' || selectedFilter === 'team') && teamOnMap.map(member => (
+            {!isTeamLead && user?.current_location?.latitude && user?.current_location?.longitude ? (
+              <Marker
+                key="me"
+                coordinate={{ latitude: user.current_location.latitude, longitude: user.current_location.longitude }}
+                title="You"
+                pinColor={theme.colors.info}
+              />
+            ) : null}
+            {isTeamLead && (selectedFilter === 'all' || selectedFilter === 'team') && teamOnMap.map(member => (
               <Marker
                 key={`team-${member!.id}`}
                 coordinate={{ latitude: member!.lat, longitude: member!.lon }}
@@ -187,7 +206,8 @@ const CrowdControlMapScreen = () => {
         )}
       </View>
 
-      {/* Legend */}
+      {/* Legend (team leads only) */}
+      {isTeamLead && (
       <DashboardSection title="Map Legend">
         <View style={styles.legendContainer}>
           <View style={styles.legendItem}>
@@ -208,9 +228,10 @@ const CrowdControlMapScreen = () => {
           </View>
         </View>
       </DashboardSection>
+      )}
 
-      {/* Active Incidents List */}
-      {activeIncidents.length > 0 && (
+      {/* Active Incidents List (team leads only) */}
+      {isTeamLead && activeIncidents.length > 0 && (
         <DashboardSection title="Active Incidents">
           {activeIncidents.slice(0, 3).map(inc => (
             <TouchableOpacity

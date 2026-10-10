@@ -21,6 +21,9 @@ const FieldMap: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
+  // Only a team lead sees the team and the operation's reports here; an ordinary member sees
+  // no other people, no incident pins and no report counts (same as the phone).
+  const [isLead, setIsLead] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const mapRef = useRef<HTMLDivElement>(null);
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
@@ -34,10 +37,15 @@ const FieldMap: React.FC = () => {
         leadershipApi.getMyLeadershipDashboard(),
         adminApi.getUsersLocations(),
       ]);
-      if (incidentsRes.success) {
+      const lead = leadRes.success && Array.isArray(leadRes.data) && leadRes.data.length > 0;
+      setIsLead(lead);
+      if (incidentsRes.success && lead) {
         setIncidents((incidentsRes.data || []).filter(i => i.status !== 'Closed' && i.report_type === 'crowd_control'));
+      } else {
+        setIncidents([]);
+        setTeam([]);
       }
-      if (leadRes.success && locationsRes.success) {
+      if (lead && locationsRes.success) {
         const teamIds = new Set<number>(
           (Array.isArray(leadRes.data) ? leadRes.data : []).flatMap((g: any) => (g.members || []).map((m: any) => Number(m.user_id)))
         );
@@ -116,6 +124,11 @@ const FieldMap: React.FC = () => {
         </div>
       </div>
 
+      {!isLead && !loading && (
+        <p className="text-sm text-gray-600">You can see your own position on the phone app. Your team lead sees the team and the reports here.</p>
+      )}
+
+      {isLead && (
       <div className="flex flex-wrap items-center gap-2">
         {chips.map(({ key, label, Icon }) => (
           <button
@@ -132,7 +145,9 @@ const FieldMap: React.FC = () => {
           <RefreshCw className="w-5 h-5" />
         </button>
       </div>
+      )}
 
+      {isLead && (
       <div className="grid grid-cols-2 gap-4 max-w-sm">
         <div className="bg-white rounded-xl border border-gray-200 p-3 text-center shadow-sm">
           <div className="text-xl font-bold text-gray-900">{incidents.length}</div>
@@ -143,8 +158,9 @@ const FieldMap: React.FC = () => {
           <div className="text-[11px] text-gray-500 mt-0.5">On Map</div>
         </div>
       </div>
+      )}
 
-      {loading ? (
+      {!isLead && !loading ? null : loading ? (
         <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-gray-300" /></div>
       ) : error ? (
         <div className="p-4 text-red-600 bg-red-100 border border-red-300 rounded-md">{error}</div>
@@ -156,6 +172,7 @@ const FieldMap: React.FC = () => {
         </div>
       )}
 
+      {isLead && (
       <div>
         <h2 className="text-lg font-bold text-gray-900 mb-3">Map Legend</h2>
         <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-700">
@@ -164,6 +181,7 @@ const FieldMap: React.FC = () => {
           ))}
         </div>
       </div>
+      )}
 
       {incidents.length > 0 && (
         <div>

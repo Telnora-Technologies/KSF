@@ -679,7 +679,11 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 	if err != nil {
 		return nil, err
 	}
-	where, args := ordinaryVisibleIncidentClause(user.ID, opIds)
+	leadOpIds, err := leadActiveOperationIds(user.ID)
+	if err != nil {
+		return nil, err
+	}
+	where, args := ordinaryVisibleIncidentClause(user.ID, opIds, leadOpIds)
 	err = db.Preload(clause.Associations).Where(where, args...).Order("created_at DESC").Find(&incidents).Error
 	if err != nil {
 		return nil, exception.HandleDBError(err)
@@ -717,15 +721,38 @@ func ArchiveOldIncidents(afterDays int) (int64, error) {
 	return result.RowsAffected, nil
 }
 
-// ordinaryVisibleIncidentClause builds the WHERE clause for the reports an
-// ordinary person (not Admin, M&E or Gideon) may list. With no active
-// operation only their own and their assigned reports remain.
-func ordinaryVisibleIncidentClause(userID uint, activeOpIds []uint) (string, []interface{}) {
-	if len(activeOpIds) == 0 {
-		return "creator_id = ? OR assigned_to = ?", []interface{}{userID, userID}
+// leadActiveOperationIds returns the ids of every running operation userId is a team lead on
+// (any team). A team lead is allowed to see their operation's Crowd Control reports.
+func leadActiveOperationIds(userId uint) ([]uint, error) {
+	var ids []uint
+	if err := database.GetDB().
+		Table("special_role_assignments").
+		Joins("JOIN operations ON operations.id = special_role_assignments.operation_id").
+		Where("special_role_assignments.user_id = ? AND special_role_assignments.is_lead = ? AND operations.status = ?", userId, true, operationsModel.OperationStatusActive).
+		Distinct().
+		Pluck("special_role_assignments.operation_id", &ids).Error; err != nil {
+		return nil, exception.HandleDBError(err)
 	}
-	return "creator_id = ? OR assigned_to = ? OR (assigned_to = 0 AND operation_id IN ?)",
-		[]interface{}{userID, userID, activeOpIds}
+	return ids, nil
+}
+
+// ordinaryVisibleIncidentClause builds the WHERE clause for the reports an
+// ordinary person (not Admin, M&E or Gideon) may list:
+//   - reports they filed or that are assigned to them - but only while the operation the
+//     report belongs to is still running (a finished operation's reports drop out of the
+//     everyday list; Admin and M&E keep the full history);
+//   - unclaimed reports on an operation they are currently on, EXCEPT Crowd Control reports,
+//     which only the team lead of that operation sees (an ordinary member sees their own).
+//
+// Reports with no operation recorded (very old data) stay visible to their own filer.
+func ordinaryVisibleIncidentClause(userID uint, activeOpIds, leadOpIds []uint) (string, []interface{}) {
+	own := "(creator_id = ? OR assigned_to = ?) AND (operation_id IS NULL OR operation_id IN (SELECT id FROM operations WHERE status = ?))"
+	ownArgs := []interface{}{userID, userID, operationsModel.OperationStatusActive}
+	if len(activeOpIds) == 0 {
+		return own, ownArgs
+	}
+	return "(" + own + ") OR (assigned_to = 0 AND operation_id IN ? AND (report_type <> ? OR operation_id IN ?))",
+		append(ownArgs, activeOpIds, model.ReportTypeCrowdControl, leadOpIds)
 }
 
 // redactedPerson keeps only who a person is: their id and name.
