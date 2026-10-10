@@ -1,0 +1,506 @@
+package usecase
+
+// The KSF Assistant's step engine. Each action (a "flow") is a list of questions. The engine asks the
+// next unanswered one, validates every answer, then shows a summary and acts only after "Yes". The
+// app keeps the answers and sends them back every time, so the server holds no conversation state and
+// re-checks every answer again before it acts.
+
+import (
+	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/ksf-service/config/database"
+	"github.com/ksf-service/pkg/assistant/model"
+	userModel "github.com/ksf-service/pkg/users/model"
+	userrepo "github.com/ksf-service/pkg/users/repository"
+	userUsecase "github.com/ksf-service/pkg/users/usecase"
+	"github.com/ksf-service/utils/timeutil"
+	"gorm.io/gorm"
+)
+
+type fields = map[string]string
+
+// fieldDef is one question of a flow.
+type fieldDef struct {
+	Key      string
+	Kind     string
+	Prompt   string
+	Optional bool
+	// SkipLabel is the label of the "skip" button of an optional question.
+	SkipLabel string
+	// Options lists the buttons of a choice question (and the quick buttons of a date question).
+	Options func(db *gorm.DB, f fields) []model.Option
+	// Check validates a value and returns its normal form (a date as 2026-10-12, a time as 08:00).
+	Check func(db *gorm.DB, value string, f fields) (string, error)
+	// When, if set, says whether this question applies given the answers so far.
+	When func(f fields) bool
+}
+
+// result is what an action reports when it has been carried out.
+type result struct {
+	Messages []string
+	Secret   string
+	Follow   []model.Option
+}
+
+// flowDef is one thing the Assistant can do or look up.
+type flowDef struct {
+	ID       string
+	Title    string
+	Keywords []string
+	Fields   []fieldDef
+	// Summary lines shown before an action is carried out (actions only).
+	Summary func(db *gorm.DB, f fields) []string
+	// Execute carries the action out (actions only).
+	Execute func(db *gorm.DB, actor userModel.Users, f fields) (result, error)
+	// Lookup answers a question without changing anything (look-ups only).
+	Lookup func(db *gorm.DB, actor userModel.Users, f fields) (result, error)
+}
+
+var flows []flowDef
+
+func findFlow(id string) *flowDef {
+	for i := range flows {
+		if flows[i].ID == id {
+			return &flows[i]
+		}
+	}
+	return nil
+}
+
+// ---------------------------------------------------------------- entry point
+
+// Message handles one message from the Admin's app.
+func Message(actor userModel.Users, in model.Request) (model.Response, error) {
+	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		return model.Response{}, errors.New("the Assistant is for Admin only")
+	}
+	db := database.GetDB()
+	f := cleanFields(in.Fields)
+	if in.Flow == "" {
+		return start(db, actor, in), nil
+	}
+	fl := findFlow(in.Flow)
+	if fl == nil {
+		return model.Response{}, errors.New("I do not know that action")
+	}
+	return advance(db, actor, fl, f, in), nil
+}
+
+var fieldKey = regexp.MustCompile(`^[a-z_]{1,30}$`)
+
+// cleanFields keeps only well-formed answers: the app is not trusted to send sensible data.
+func cleanFields(in map[string]string) fields {
+	out := fields{}
+	for k, v := range in {
+		if len(out) >= model.MaxFields {
+			break
+		}
+		if !fieldKey.MatchString(k) || len(v) > model.MaxValueBytes {
+			continue
+		}
+		out[k] = strings.TrimSpace(v)
+	}
+	return out
+}
+
+func menu() []model.Option {
+	opts := make([]model.Option, 0, len(flows))
+	for _, fl := range flows {
+		opts = append(opts, model.Option{Value: fl.ID, Label: fl.Title, Flow: fl.ID})
+	}
+	return opts
+}
+
+// start works out what the Admin wants from the first thing they typed, or offers the menu.
+func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response {
+	resp := model.Response{Messages: []string{}, Fields: fields{}, Done: true}
+	text := strings.TrimSpace(in.Answer)
+	if text == "" {
+		resp.Messages = []string{"What would you like me to do?"}
+		resp.Menu = menu()
+		return resp
+	}
+	if fl := matchFlow(text); fl != nil {
+		f := fields{}
+		pre := []string{"OK: " + fl.Title + "."}
+		// Nothing here ever deletes. Offer the safe, undoable alternative instead.
+		if fl.ID == "change-operation" && strings.Contains(normalise(text), "delete") {
+			pre = []string{"I do not delete operations, because that cannot be undone. I can archive it instead: it is hidden and keeps all its records."}
+			f["action"] = "archive"
+		}
+		first := advance(db, actor, fl, f, model.Request{})
+		first.Messages = append(pre, first.Messages...)
+		return first
+	}
+	resp.Messages = []string{"I did not quite understand that. Here is what I can do:"}
+	resp.Menu = menu()
+	return resp
+}
+
+func normalise(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r == '\'' || r == '’':
+			continue
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			b.WriteRune(r)
+		default:
+			b.WriteRune(' ')
+		}
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+// matchFlow picks the action whose keywords best fit what was typed (nil if none fits well).
+func matchFlow(text string) *flowDef {
+	norm := normalise(text)
+	padded := " " + norm + " "
+	var best *flowDef
+	bestScore := 0
+	for i := range flows {
+		fl := &flows[i]
+		score := 0
+		for _, k := range fl.Keywords {
+			kn := normalise(k)
+			if kn != "" && strings.Contains(padded, " "+kn+" ") {
+				score += 3 + len(strings.Fields(kn))
+			}
+		}
+		if score > bestScore {
+			best, bestScore = fl, score
+		}
+	}
+	if bestScore < 3 {
+		return nil
+	}
+	return best
+}
+
+// ---------------------------------------------------------------- advancing a flow
+
+func applies(fd fieldDef, f fields) bool { return fd.When == nil || fd.When(f) }
+
+func pendingField(fl *flowDef, f fields) *fieldDef {
+	for i := range fl.Fields {
+		fd := &fl.Fields[i]
+		if !applies(*fd, f) {
+			continue
+		}
+		if _, ok := f[fd.Key]; !ok {
+			return fd
+		}
+	}
+	return nil
+}
+
+func yesNoOptions() []model.Option {
+	return []model.Option{{Value: "yes", Label: "Yes"}, {Value: "no", Label: "No"}}
+}
+
+func askFor(db *gorm.DB, fd fieldDef, f fields) *model.Ask {
+	ask := &model.Ask{Field: fd.Key, Kind: fd.Kind, Prompt: fd.Prompt, Optional: fd.Optional}
+	switch fd.Kind {
+	case model.KindYesNo:
+		ask.Options = yesNoOptions()
+	case model.KindChoice, model.KindDate:
+		if fd.Options != nil {
+			ask.Options = fd.Options(db, f)
+		}
+	}
+	if fd.Optional && fd.SkipLabel != "" {
+		ask.Options = append(ask.Options, model.Option{Value: model.Skip, Label: fd.SkipLabel})
+	}
+	return ask
+}
+
+// apply tries to take the Admin's answer for one question. When it cannot, it explains why (msg), and
+// for a name search it returns the people found as buttons (ask).
+func apply(db *gorm.DB, fd fieldDef, f fields, answer, choice string) (ok bool, msg string, ask *model.Ask) {
+	if choice == model.Skip && fd.Optional {
+		f[fd.Key] = model.Skip
+		return true, "", nil
+	}
+	value := answer
+	if value == "" {
+		value = choice
+	}
+	if value == "" {
+		return false, "Please answer the question above.", nil
+	}
+	switch fd.Kind {
+	case model.KindYesNo:
+		switch strings.ToLower(value) {
+		case "yes", "y":
+			f[fd.Key] = "yes"
+		case "no", "n":
+			f[fd.Key] = "no"
+		default:
+			return false, "Please tap Yes or No.", nil
+		}
+		return true, "", nil
+	case model.KindChoice:
+		opts := fd.Options(db, f)
+		for _, o := range opts {
+			if o.Value == value || (choice == "" && strings.EqualFold(o.Label, value)) {
+				f[fd.Key] = o.Value
+				return true, "", nil
+			}
+		}
+		return false, "Please tap one of the choices.", nil
+	case model.KindPerson:
+		if choice != "" {
+			if _, found := personLabel(db, choice); !found {
+				return false, "I could not find that person. Search again.", nil
+			}
+			f[fd.Key] = choice
+			return true, "", nil
+		}
+		found := searchPeople(db, answer)
+		if len(found) == 0 {
+			return false, fmt.Sprintf("I could not find anyone called “%s”. Try the first name, last name or username.", answer), nil
+		}
+		return false, "I found these people. Tap the right one:", &model.Ask{Field: fd.Key, Kind: model.KindPerson, Prompt: fd.Prompt, Options: found}
+	}
+	// text, date, time
+	norm := value
+	if fd.Check != nil {
+		var err error
+		if norm, err = fd.Check(db, value, f); err != nil {
+			return false, err.Error(), nil
+		}
+	}
+	f[fd.Key] = norm
+	return true, "", nil
+}
+
+func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model.Request) model.Response {
+	resp := model.Response{Messages: []string{}, Flow: fl.ID, Fields: f}
+
+	pending := pendingField(fl, f)
+	if pending != nil && (in.Answer != "" || in.Choice != "") {
+		ok, msg, ask := apply(db, *pending, f, strings.TrimSpace(in.Answer), in.Choice)
+		if !ok {
+			resp.Messages = append(resp.Messages, msg)
+			if ask != nil {
+				resp.Ask = ask
+			} else {
+				resp.Ask = askFor(db, *pending, f)
+			}
+			return resp
+		}
+	}
+
+	if pending = pendingField(fl, f); pending != nil {
+		resp.Ask = askFor(db, *pending, f)
+		return resp
+	}
+
+	// Every question is answered.
+	if fl.Lookup != nil {
+		res, err := fl.Lookup(db, actor, f)
+		resp.Done = true
+		if err != nil {
+			resp.Messages = []string{"I could not look that up: " + err.Error()}
+		} else {
+			resp.Messages = res.Messages
+		}
+		resp.Menu = menu()
+		resp.Fields = fields{}
+		return resp
+	}
+
+	if !in.Confirm {
+		resp.Messages = []string{"Please check this before I go ahead:"}
+		resp.Summary = fl.Summary(db, f)
+		resp.NeedsConfirm = true
+		return resp
+	}
+
+	// Confirmed: check every answer again (never trust the app), then act.
+	for _, fd := range fl.Fields {
+		if !applies(fd, f) {
+			continue
+		}
+		v := f[fd.Key]
+		if v == "" || v == model.Skip {
+			continue
+		}
+		var err error
+		switch fd.Kind {
+		case model.KindChoice:
+			found := false
+			for _, o := range fd.Options(db, f) {
+				if o.Value == v {
+					found = true
+				}
+			}
+			if !found {
+				err = errors.New("that choice is not available")
+			}
+		case model.KindPerson:
+			if _, found := personLabel(db, v); !found {
+				err = errors.New("I could not find that person")
+			}
+		case model.KindYesNo:
+			if v != "yes" && v != "no" {
+				err = errors.New("please answer yes or no")
+			}
+		default:
+			if fd.Check != nil {
+				_, err = fd.Check(db, v, f)
+			}
+		}
+		if err != nil {
+			delete(f, fd.Key)
+			resp.Messages = []string{"One answer needs to change: " + err.Error()}
+			resp.Ask = askFor(db, fd, f)
+			return resp
+		}
+	}
+	res, err := fl.Execute(db, actor, f)
+	resp.Done = true
+	resp.Fields = fields{}
+	if err != nil {
+		resp.Messages = []string{"I could not do that: " + err.Error(), "Nothing was changed by this step."}
+		resp.Menu = menu()
+		return resp
+	}
+	userrepo.UpdateAuditLog(actor, "assistant", "admin used the KSF Assistant: "+fl.Title)
+	resp.Messages = res.Messages
+	resp.Secret = res.Secret
+	resp.Menu = append(res.Follow, model.Option{Value: "menu", Label: "Something else", Flow: ""})
+	return resp
+}
+
+// ---------------------------------------------------------------- shared checks and helpers
+
+func num(s string) (uint, bool) {
+	n, err := strconv.ParseUint(strings.TrimSpace(s), 10, 32)
+	if err != nil || n == 0 {
+		return 0, false
+	}
+	return uint(n), true
+}
+
+func clock(t time.Time) string { return t.In(timeutil.WAT).Format("3:04 pm") }
+
+var timeRe = regexp.MustCompile(`^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?$`)
+
+// parseTime reads "8", "8:30", "8am", "5.30 pm", "17:00" and returns "HH:MM".
+func parseTime(v string) (string, error) {
+	m := timeRe.FindStringSubmatch(strings.ToLower(strings.TrimSpace(v)))
+	if m == nil {
+		return "", errors.New("I could not read that time. Type it like 08:00, 8:30 am or 5 pm.")
+	}
+	h, _ := strconv.Atoi(m[1])
+	min := 0
+	if m[2] != "" {
+		min, _ = strconv.Atoi(m[2])
+	}
+	switch m[3] {
+	case "am":
+		if h < 1 || h > 12 {
+			return "", errors.New("With am or pm the hour must be 1 to 12.")
+		}
+		if h == 12 {
+			h = 0
+		}
+	case "pm":
+		if h < 1 || h > 12 {
+			return "", errors.New("With am or pm the hour must be 1 to 12.")
+		}
+		if h != 12 {
+			h += 12
+		}
+	}
+	if h > 23 || min > 59 {
+		return "", errors.New("That is not a real time. Type it like 08:00 or 5 pm.")
+	}
+	return fmt.Sprintf("%02d:%02d", h, min), nil
+}
+
+// parseDate reads "today", "tomorrow", 2026-10-12, 12/10/2026 and "12 October 2026" (Nigerian date).
+func parseDate(v string) (string, error) {
+	now := time.Now().In(timeutil.WAT)
+	s := strings.ToLower(strings.TrimSpace(v))
+	switch s {
+	case "today":
+		return now.Format("2006-01-02"), nil
+	case "tomorrow":
+		return now.AddDate(0, 0, 1).Format("2006-01-02"), nil
+	}
+	for _, layout := range []string{"2006-01-02", "02/01/2006", "2/1/2006", "02-01-2006", "2 Jan 2006", "2 January 2006", "Jan 2 2006", "January 2 2006"} {
+		if d, err := time.ParseInLocation(layout, strings.TrimSpace(v), timeutil.WAT); err == nil {
+			return d.Format("2006-01-02"), nil
+		}
+	}
+	return "", errors.New("I could not read that date. Type it like 2026-10-12 or 12/10/2026, or tap Today or Tomorrow.")
+}
+
+func dateOptions() []model.Option {
+	return []model.Option{{Value: "today", Label: "Today"}, {Value: "tomorrow", Label: "Tomorrow"}}
+}
+
+// fullNameExpr is the SQL for "first last", which differs between MySQL (live) and SQLite (tests).
+func fullNameExpr(db *gorm.DB) string {
+	if db.Dialector.Name() == "sqlite" {
+		return "LOWER(users.firstname || ' ' || users.lastname)"
+	}
+	return "LOWER(CONCAT(users.firstname, ' ', users.lastname))"
+}
+
+type personRow struct {
+	ID        uint
+	Firstname string
+	Lastname  string
+	UserName  string
+}
+
+func (p personRow) label() string {
+	name := strings.TrimSpace(p.Firstname + " " + p.Lastname)
+	if name == "" {
+		return p.UserName
+	}
+	return fmt.Sprintf("%s (%s)", name, p.UserName)
+}
+
+func searchPeople(db *gorm.DB, q string) []model.Option {
+	q = strings.NewReplacer("%", "", "_", "").Replace(strings.ToLower(strings.TrimSpace(q)))
+	if len([]rune(q)) < 2 {
+		return nil
+	}
+	like := "%" + q + "%"
+	var rows []personRow
+	db.Table("users").Scopes(userModel.ActiveAccounts).
+		Select("users.id AS id, users.firstname AS firstname, users.lastname AS lastname, users.user_name AS user_name").
+		Where("("+fullNameExpr(db)+" LIKE ? OR LOWER(users.user_name) LIKE ?)", like, like).
+		Order("users.firstname ASC").Limit(8).Scan(&rows)
+	out := make([]model.Option, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, model.Option{Value: strconv.FormatUint(uint64(r.ID), 10), Label: r.label()})
+	}
+	return out
+}
+
+// personLabel names an active account by id.
+func personLabel(db *gorm.DB, id string) (string, bool) {
+	n, ok := num(id)
+	if !ok {
+		return "", false
+	}
+	var rows []personRow
+	db.Table("users").Scopes(userModel.ActiveAccounts).
+		Select("users.id AS id, users.firstname AS firstname, users.lastname AS lastname, users.user_name AS user_name").
+		Where("users.id = ?", n).Limit(1).Scan(&rows)
+	if len(rows) == 0 {
+		return "", false
+	}
+	return rows[0].label(), true
+}

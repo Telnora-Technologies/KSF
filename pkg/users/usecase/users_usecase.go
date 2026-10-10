@@ -556,6 +556,10 @@ func generateTempPassword() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
+// GenerateTempPassword makes a random temporary password (for the Admin Assistant's Add User, which
+// shows it once instead of asking the Admin to invent one).
+func GenerateTempPassword() (string, error) { return generateTempPassword() }
+
 func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err error) {
 	//hash the password
 	// A leading/trailing space is easy to pick up from a phone keyboard's
