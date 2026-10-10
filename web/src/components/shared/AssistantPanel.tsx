@@ -1,0 +1,158 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Bot, X, Send, Loader2, Check, KeyRound } from 'lucide-react';
+import { assistantApi, ApiAssistantRequest, ApiAssistantResponse, ApiAssistantOption } from '../../services/api';
+
+// KSF Assistant (Admin only, rule-based, NOT AI): it does things for the Admin one step at a time.
+// The server asks one question at a time, shows a summary, and acts only after "Yes, do it".
+// This panel only shows what the server says and sends the answers back.
+
+type Bubble = { from: 'bot' | 'me'; text: string };
+
+const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Something went wrong. Please try again.');
+
+export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const [bubbles, setBubbles] = useState<Bubble[]>([]);
+  const [state, setState] = useState<ApiAssistantResponse | null>(null);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [secret, setSecret] = useState<string | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  const push = (items: Bubble[]) => setBubbles((b) => [...b, ...items]);
+
+  const send = async (req: ApiAssistantRequest, shown?: string) => {
+    if (shown) push([{ from: 'me', text: shown }]);
+    setBusy(true);
+    try {
+      const res = await assistantApi.send(req);
+      if (!res.success) throw new Error('The Assistant could not answer.');
+      const r = res.data;
+      push((r.messages ?? []).map((m) => ({ from: 'bot' as const, text: m })));
+      if (r.summary?.length) push([{ from: 'bot', text: r.summary.join('\n') }]);
+      if (r.ask) push([{ from: 'bot', text: r.ask.prompt }]);
+      if (r.secret) setSecret(r.secret);
+      setState(r);
+    } catch (e) {
+      push([{ from: 'bot', text: errorText(e) }]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return; // dev mode runs effects twice; ask for the menu once
+    started.current = true;
+    send({ flow: '', fields: {} });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [bubbles, state]);
+
+  const flow = state?.flow ?? '';
+  const fields = state?.fields ?? {};
+
+  const choose = (o: ApiAssistantOption) => {
+    setSecret(null);
+    if (o.flow) {
+      send({ flow: o.flow, fields: o.fields ?? {} }, o.label);
+    } else if (state?.ask) {
+      send({ flow, fields, choice: o.value }, o.label);
+    } else {
+      send({ flow: '', fields: {}, answer: o.label }, o.label);
+    }
+  };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t || busy) return;
+    setText('');
+    setSecret(null);
+    send({ flow, fields, answer: t }, t);
+  };
+
+  const skip = () => send({ flow, fields, choice: '-' }, 'Skip');
+  const confirm = () => send({ flow, fields, confirm: true }, 'Yes, do it');
+  const cancel = () => { setSecret(null); push([{ from: 'me', text: 'No, cancel' }]); send({ flow: '', fields: {} }); };
+
+  const ask = state?.ask;
+  const inputType = ask?.kind === 'date' ? 'date' : ask?.kind === 'time' ? 'time' : 'text';
+  const typing = !!ask && ask.kind !== 'choice' && ask.kind !== 'yesno';
+  const idle = !ask && !state?.needs_confirm; // finished, or at the start: free text picks an action
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" role="dialog" aria-label="KSF Assistant">
+      <div className="bg-gray-50 w-full sm:max-w-xl h-[92vh] sm:h-[80vh] sm:rounded-2xl rounded-t-2xl shadow-xl flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-gray-200">
+          <div className="flex items-center gap-3">
+            <span className="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center"><Bot className="w-5 h-5 text-white" /></span>
+            <div>
+              <div className="font-extrabold text-gray-900">KSF Assistant</div>
+              <div className="text-xs text-gray-500">I do it step by step and always ask before I act</div>
+            </div>
+          </div>
+          <button onClick={onClose} aria-label="Close the Assistant" className="p-2 rounded-lg hover:bg-gray-100"><X className="w-5 h-5 text-gray-600" /></button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          {bubbles.map((b, i) => (
+            <div key={i} className={b.from === 'me' ? 'flex justify-end' : 'flex justify-start'}>
+              <div className={`max-w-[85%] whitespace-pre-line text-sm rounded-2xl px-4 py-2.5 ${b.from === 'me' ? 'bg-emerald-600 text-white' : 'bg-white border border-gray-200 text-gray-900'}`}>{b.text}</div>
+            </div>
+          ))}
+          {busy && <Loader2 className="w-5 h-5 animate-spin text-gray-400" />}
+
+          {secret && (
+            <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 space-y-1">
+              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-gray-900"><KeyRound className="w-4 h-4" /> Temporary password</div>
+              <div className="text-xl font-mono font-bold text-gray-900 select-all">{secret}</div>
+              <p className="text-xs text-gray-700">Write it down now. I will not show it again, and the person must change it the first time they sign in.</p>
+            </div>
+          )}
+
+          {!busy && state?.needs_confirm && (
+            <div className="flex gap-2">
+              <button onClick={confirm} className="flex-1 h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold flex items-center justify-center gap-2"><Check className="w-5 h-5" /> Yes, do it</button>
+              <button onClick={cancel} className="flex-1 h-12 rounded-xl border-2 border-gray-300 text-gray-700 font-bold hover:bg-gray-100">No, cancel</button>
+            </div>
+          )}
+
+          {!busy && ask?.options && ask.options.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {ask.options.map((o) => (
+                <button key={o.value} onClick={() => choose(o)} className="px-4 py-2 rounded-full bg-white border border-emerald-600 text-emerald-700 text-sm font-bold hover:bg-emerald-50">{o.label}</button>
+              ))}
+            </div>
+          )}
+
+          {!busy && !ask && !state?.needs_confirm && state?.menu && state.menu.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {state.menu.map((o) => (
+                <button key={o.value + o.label} onClick={() => choose(o)} className="px-4 py-2 rounded-full bg-white border border-emerald-600 text-emerald-700 text-sm font-bold hover:bg-emerald-50">{o.label}</button>
+              ))}
+            </div>
+          )}
+          <div ref={endRef} />
+        </div>
+
+        {(typing || idle) && (
+          <form onSubmit={submit} className="p-3 bg-white border-t border-gray-200 flex gap-2">
+            <input
+              type={inputType}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              maxLength={300}
+              placeholder={idle ? 'Tell me what to do, e.g. create an operation' : ask?.kind === 'person' ? 'Type a name' : 'Type your answer'}
+              aria-label="Your answer"
+              className="flex-1 h-12 rounded-xl border border-gray-300 px-4 text-sm bg-white"
+            />
+            {ask?.optional && <button type="button" onClick={skip} className="px-4 h-12 rounded-xl border border-gray-300 text-sm font-bold text-gray-700">Skip</button>}
+            <button type="submit" disabled={busy} aria-label="Send" className="w-12 h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white flex items-center justify-center"><Send className="w-5 h-5" /></button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default AssistantPanel;

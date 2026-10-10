@@ -2060,3 +2060,11 @@ All routes need sign-in. What a person sees is decided on the server from who th
 - `GET /api/v1/guide/questions?limit=` - Admin only: the saved questions with who asked, newest first.
 
 Guides are written in `pkg/guide/usecase/catalog.go` and `catalog_oversight.go` (48 guides: everyone, team leads and overseers, Traffic, Access Control, Surveillance, Crowd Control, QRF, Gideon, Admin, M&E). Changing wording needs a backend deploy but no new phone app.
+## KSF Assistant (Admin only, rule-based step-by-step helper, NOT AI) - added 2026-10-10
+Does things for the Admin. Stateless: the app sends back the answers collected so far with every message; the server re-validates ALL of them at the confirm step, then calls the same usecases the normal screens use (same rules, notifications, audit).
+
+- `POST /api/v1/assistant/message` (Admin token only; anyone else gets 403). Body `{flow, fields{}, answer?, choice?, confirm?}`. Start with `flow:""` (menu), or free text in `answer` (matched to an action by keywords; unknown text offers the menu). Answer: `{messages[], flow, fields{}, ask?{field,kind,prompt,options[],optional}, summary[], needs_confirm, done, menu[], secret?}`. `kind` is text, date, time, choice, person (type a name, then tap) or yesno; `choice:"-"` skips an optional question. `confirm:true` only acts when the server last showed a summary.
+- Actions (always show a summary and wait for Yes): create an operation, assign a Gideon, put a person on a roster (optionally as team lead), add a user, reset a password, end / cancel / archive / reactivate an operation, ask everyone on an operation for a routine check. Look-ups: who has checked in, where is a person, routine-check issues today, how many people are on an operation.
+- Never deletes anything: "delete an operation" is answered by offering to archive it. Temporary passwords are returned once in `secret` and never repeated. Each action writes an audit line "admin used the KSF Assistant: ...".
+
+Code: `pkg/assistant/{model,usecase,api,init}` (flows in `usecase/flows.go`, engine in `usecase/engine.go`, tests in `usecase/engine_test.go`). Phone: `AssistantScreen.tsx`, route `/(app)/assistant`, card on the Admin home. Web: `AssistantPanel.tsx`, card on `AdminDashboard.tsx`.

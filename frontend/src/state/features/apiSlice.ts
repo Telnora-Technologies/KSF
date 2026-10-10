@@ -110,6 +110,8 @@ import {
   GuideMe,
   GuideTopic,
   GuideAskResult,
+  AssistantRequest,
+  AssistantResponse,
 } from '../../types';
 
 import { Alert } from 'react-native';
@@ -2708,6 +2710,11 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: { id: number; sent_to_people: number }; message?: string }) => ({ ...response.data, message: response.message }),
     }),
 
+    sendAssistantMessage: builder.mutation<AssistantResponse, AssistantRequest>({
+        query: (body) => ({ url: 'assistant/message', method: 'POST', body }),
+        transformResponse: (response: { data: AssistantResponse }) => response.data,
+    }),
+
     getRoutineCheckAskOptions: builder.query<RoutineCheckAskOption[], void>({
         query: () => 'routine-checks/requests/options',
         transformResponse: (response: { data: RoutineCheckAskOption[] }) => response.data || [],
@@ -3727,6 +3734,7 @@ export const {
   useGetGuideTopicQuery,
   useAskGuideQuery,
   useSaveGuideQuestionMutation,
+  useSendAssistantMessageMutation,
   useGetRoutineCheckRequestsQuery,
   useCreateRoutineCheckRequestMutation,
   useSendHeartbeatMutation,

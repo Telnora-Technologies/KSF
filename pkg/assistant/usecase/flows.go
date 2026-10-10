@@ -378,7 +378,7 @@ func init() {
 		},
 		{
 			ID: "change-operation", Title: "End, cancel, archive or reactivate an operation",
-			Keywords: []string{"end operation", "end an operation", "end the operation", "archive", "archive operation", "cancel operation", "cancel an operation", "reactivate", "reactivate operation", "close operation", "stop operation", "delete operation", "delete an operation", "remove operation"},
+			Keywords: []string{"end operation", "end an operation", "end the operation", "archive", "archive operation", "cancel operation", "cancel an operation", "reactivate", "reactivate operation", "close operation", "stop operation", "delete operation", "delete an operation", "delete the operation", "delete this operation", "remove operation", "remove the operation"},
 			Fields: []fieldDef{
 				{Key: "action", Kind: model.KindChoice, Prompt: "What should happen to the operation?",
 					Options: func(*gorm.DB, fields) []model.Option {
@@ -466,7 +466,7 @@ func init() {
 				if err != nil {
 					return result{}, err
 				}
-				return result{Messages: []string{fmt.Sprintf("Done. I asked %d people on %s for a routine check.", len(view.Targets), opName(db, f["operation"]))}}, nil
+				return result{Messages: []string{fmt.Sprintf("Done. I asked %s on %s for a routine check.", peopleCount(len(view.Targets)), opName(db, f["operation"]))}}, nil
 			},
 		},
 
@@ -542,7 +542,7 @@ func lookupCheckedIn(db *gorm.DB, actor userModel.Users, f fields) (result, erro
 			notYet = append(notYet, full)
 		}
 	}
-	msgs := []string{fmt.Sprintf("On %s today: %d of %d people on the roster have checked in.", name, len(inLines), len(roster))}
+	msgs := []string{fmt.Sprintf("On %s today: %d of %s on the roster have checked in.", name, len(inLines), peopleCount(len(roster)))}
 	if len(inLines) > 0 {
 		msgs = append(msgs, "Checked in:")
 		msgs = append(msgs, capLines(inLines, 25)...)
@@ -662,9 +662,17 @@ func lookupRoster(db *gorm.DB, actor userModel.Users, f fields) (result, error) 
 		}
 		msgs = append(msgs, line)
 	}
-	head := fmt.Sprintf("%s has %d people on its roster:", name, total)
+	head := fmt.Sprintf("%s has %s on its roster:", name, peopleCount(total))
 	if gideon != "" {
 		msgs = append(msgs, "Gideon: "+gideon)
 	}
 	return result{Messages: append([]string{head}, msgs...)}, nil
+}
+
+// peopleCount writes a number of people the way a person would: 1 person, 3 people.
+func peopleCount(n int) string {
+	if n == 1 {
+		return "1 person"
+	}
+	return fmt.Sprintf("%d people", n)
 }

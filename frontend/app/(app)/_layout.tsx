@@ -444,6 +444,7 @@ export default function AppLayout() {
     qrfIncidentHistory: { title: 'QRF History', icon: 'time-outline' },
     vipVehicles: { title: 'VIP Vehicles', icon: 'star-outline' },
     guide: { title: 'KSF Guide', icon: 'help-circle-outline' },
+    assistant: { title: 'KSF Assistant', icon: 'construct-outline' },
   };
 
   const roleTabConfigs: Record<string, Record<string, { title?: string; icon?: string }>> = {
@@ -562,8 +563,12 @@ export default function AppLayout() {
     return <Redirect href="/(auth)/roleSelector" />;
   }
 
-  // The KSF Guide is in every role's menu.
-  const visibleTabs: Record<string, { title?: string; icon?: string }> = { ...(roleTabConfigs[selectedRole] || {}), guide: screenConfigs.guide };
+  // The KSF Guide is in every role's menu; the KSF Assistant only in the Admin's.
+  const visibleTabs: Record<string, { title?: string; icon?: string }> = {
+    ...(roleTabConfigs[selectedRole] || {}),
+    guide: screenConfigs.guide,
+    ...(selectedRole === 'admin' ? { assistant: screenConfigs.assistant } : {}),
+  };
   const currentPath = pathname.replace('/(app)/', '').replace('/', '');
   const unreadChatCount = chatConversations.reduce((total, conversation) => total + (conversation.unread_count || 0), 0);
 

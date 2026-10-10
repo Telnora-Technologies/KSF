@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import {
   UserPlus, CreditCard, BarChart3, Award, Flag, Gem, Navigation, Building2, BadgeCheck, Rocket, Calendar,
   Map, Car, MessagesSquare, AlertTriangle, Bell, Server, GraduationCap, Clock, FileText, Search,
-  ShieldCheck, ChevronRight, type LucideIcon,
+  ShieldCheck, ChevronRight, Bot, type LucideIcon,
 } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { GuideCard } from '../../components/shared/AttendanceCard';
+import AssistantPanel from '../../components/shared/AssistantPanel';
 
 interface Tile {
   Icon: LucideIcon;
@@ -70,6 +71,7 @@ const AUDIT: Tile[] = [
 
 const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [totalUsers, setTotalUsers] = useState(0);
   const [recentActivity, setRecentActivity] = useState(0);
 
@@ -170,6 +172,20 @@ const AdminDashboard: React.FC = () => {
       </div>
 
       <GuideCard />
+
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3 shadow-sm">
+        <div className="flex items-center gap-4">
+          <span className="w-14 h-14 rounded-2xl bg-emerald-600 flex items-center justify-center shrink-0"><Bot className="w-7 h-7 text-white" /></span>
+          <div className="min-w-0">
+            <h3 className="text-2xl font-black text-gray-900">KSF Assistant</h3>
+            <p className="text-sm text-gray-500">Tell me what to do and I will do it with you, step by step.</p>
+          </div>
+        </div>
+        <button onClick={() => setAssistantOpen(true)} className="w-full h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-lg font-extrabold flex items-center justify-center gap-2">
+          <Bot className="w-5 h-5" /> Open the Assistant
+        </button>
+        {assistantOpen && <AssistantPanel onClose={() => setAssistantOpen(false)} />}
+      </div>
 
       {section('Hierarchy Management', renderGrid(HIERARCHY))}
       {section('Operation Oversight', renderGrid(OVERSIGHT))}

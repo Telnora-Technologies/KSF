@@ -1720,3 +1720,39 @@ export interface GuideAskResult {
   topics: GuideTopicSummary[];
   not_found: boolean;
 }
+
+// ---- KSF Assistant (Admin only; rule-based, does things step by step) ----
+export interface AssistantOption {
+  value: string;
+  label: string;
+  flow?: string;
+  fields?: Record<string, string>;
+}
+
+export interface AssistantAsk {
+  field: string;
+  kind: 'text' | 'date' | 'time' | 'choice' | 'person' | 'yesno';
+  prompt: string;
+  options?: AssistantOption[];
+  optional?: boolean;
+}
+
+export interface AssistantRequest {
+  flow: string;
+  fields: Record<string, string>;
+  answer?: string;
+  choice?: string;
+  confirm?: boolean;
+}
+
+export interface AssistantResponse {
+  messages: string[];
+  flow: string;
+  fields: Record<string, string>;
+  ask?: AssistantAsk;
+  summary?: string[];
+  needs_confirm: boolean;
+  done: boolean;
+  menu?: AssistantOption[];
+  secret?: string;
+}

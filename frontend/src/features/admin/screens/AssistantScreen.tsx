@@ -1,0 +1,189 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, Keyboard } from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
+import { useSendAssistantMessageMutation } from '../../../state/features/apiSlice'
+import type { AssistantRequest, AssistantResponse, AssistantOption } from '../../../types'
+import { useAppTheme } from '../../../theme/useAppTheme'
+import type { AppTheme } from '../../../theme/theme'
+import { ScreenContainer } from '../../shared/components/ScreenContainer'
+import { AppHeader } from '../../shared/components/AppHeader'
+
+// KSF Assistant (Admin only, rule-based, NOT AI): it does things for the Admin one step at a time.
+// The server asks one question at a time, shows a summary, and acts only after "Yes, do it".
+// This screen only shows what the server says and sends the answers back.
+
+type Bubble = { from: 'bot' | 'me'; text: string }
+
+const errorText = (e: any) => e?.data?.message || e?.message || 'Something went wrong. Please try again.'
+
+const AssistantScreen = () => {
+  const theme = useAppTheme()
+  const styles = createStyles(theme)
+  const [sendMessage, { isLoading: busy }] = useSendAssistantMessageMutation()
+  const [bubbles, setBubbles] = useState<Bubble[]>([])
+  const [state, setState] = useState<AssistantResponse | null>(null)
+  const [text, setText] = useState('')
+  const [secret, setSecret] = useState<string | null>(null)
+  const scrollRef = useRef<ScrollView>(null)
+
+  const push = (items: Bubble[]) => setBubbles((b) => [...b, ...items])
+
+  const send = async (req: AssistantRequest, shown?: string) => {
+    if (shown) push([{ from: 'me', text: shown }])
+    try {
+      const r = await sendMessage(req).unwrap()
+      push((r.messages ?? []).map((m) => ({ from: 'bot' as const, text: m })))
+      if (r.summary?.length) push([{ from: 'bot', text: r.summary.join('\n') }])
+      if (r.ask) push([{ from: 'bot', text: r.ask.prompt }])
+      if (r.secret) setSecret(r.secret)
+      setState(r)
+    } catch (e: any) {
+      push([{ from: 'bot', text: errorText(e) }])
+    }
+  }
+
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    send({ flow: '', fields: {} })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const flow = state?.flow ?? ''
+  const fields = state?.fields ?? {}
+  const ask = state?.ask
+  const typing = !!ask && ask.kind !== 'choice' && ask.kind !== 'yesno'
+  const idle = !ask && !state?.needs_confirm
+
+  const choose = (o: AssistantOption) => {
+    setSecret(null)
+    if (o.flow) send({ flow: o.flow, fields: o.fields ?? {} }, o.label)
+    else if (ask) send({ flow, fields, choice: o.value }, o.label)
+    else send({ flow: '', fields: {}, answer: o.label }, o.label)
+  }
+
+  const submit = () => {
+    const t = text.trim()
+    if (!t || busy) return
+    Keyboard.dismiss()
+    setText('')
+    setSecret(null)
+    send({ flow, fields, answer: t }, t)
+  }
+
+  const confirm = () => send({ flow, fields, confirm: true }, 'Yes, do it')
+  const cancel = () => {
+    setSecret(null)
+    push([{ from: 'me', text: 'No, cancel' }])
+    send({ flow: '', fields: {} })
+  }
+
+  const hint =
+    idle ? 'Tell me what to do, e.g. create an operation'
+    : ask?.kind === 'person' ? 'Type a name'
+    : ask?.kind === 'date' ? 'Type a date, e.g. 2026-10-20'
+    : ask?.kind === 'time' ? 'Type a time, e.g. 8:30 am'
+    : 'Type your answer'
+
+  const chip = (o: AssistantOption) => (
+    <TouchableOpacity key={o.value + o.label} style={styles.chip} onPress={() => choose(o)} disabled={busy} accessibilityRole="button" accessibilityLabel={o.label}>
+      <Text style={styles.chipText}>{o.label}</Text>
+    </TouchableOpacity>
+  )
+
+  return (
+    <ScreenContainer edges={['top']}>
+      <AppHeader title="KSF Assistant" subtitle="I ask before I act" icon="construct" showBackButton />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+        >
+          {bubbles.map((b, i) => (
+            <View key={i} style={[styles.bubble, b.from === 'me' ? styles.mine : styles.theirs]}>
+              <Text style={[styles.bubbleText, b.from === 'me' && { color: theme.colors.white }]}>{b.text}</Text>
+            </View>
+          ))}
+          {busy ? <ActivityIndicator color={theme.colors.primary} style={{ alignSelf: 'flex-start' }} /> : null}
+
+          {secret ? (
+            <View style={styles.secretBox}>
+              <Text style={styles.secretTitle}>TEMPORARY PASSWORD</Text>
+              <Text selectable style={styles.secretValue}>{secret}</Text>
+              <Text style={styles.secretNote}>Write it down now. I will not show it again, and the person must change it the first time they sign in.</Text>
+            </View>
+          ) : null}
+
+          {!busy && state?.needs_confirm ? (
+            <View style={styles.confirmRow}>
+              <TouchableOpacity style={[styles.confirmBtn, { backgroundColor: theme.colors.primary }]} onPress={confirm} accessibilityRole="button" accessibilityLabel="Yes, do it">
+                <Ionicons name="checkmark" size={20} color={theme.colors.white} />
+                <Text style={styles.confirmText}>Yes, do it</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.confirmBtn, styles.cancelBtn]} onPress={cancel} accessibilityRole="button" accessibilityLabel="No, cancel">
+                <Text style={[styles.confirmText, { color: theme.colors.text }]}>No, cancel</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          {!busy && ask?.options?.length ? <View style={styles.chips}>{ask.options.map(chip)}</View> : null}
+          {!busy && !ask && !state?.needs_confirm && state?.menu?.length ? <View style={styles.chips}>{state.menu.map(chip)}</View> : null}
+        </ScrollView>
+
+        {typing || idle ? (
+          <View style={styles.inputRow}>
+            <TextInput
+              style={styles.input}
+              value={text}
+              onChangeText={setText}
+              placeholder={hint}
+              placeholderTextColor={theme.colors.textSecondary}
+              returnKeyType="send"
+              onSubmitEditing={submit}
+              maxLength={300}
+              accessibilityLabel="Your answer"
+            />
+            {ask?.optional ? (
+              <TouchableOpacity style={styles.skipBtn} onPress={() => send({ flow, fields, choice: '-' }, 'Skip')} disabled={busy} accessibilityRole="button" accessibilityLabel="Skip">
+                <Text style={styles.skipText}>Skip</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity style={styles.sendBtn} onPress={submit} disabled={busy} accessibilityRole="button" accessibilityLabel="Send">
+              <Ionicons name="send" size={20} color={theme.colors.white} />
+            </TouchableOpacity>
+          </View>
+        ) : null}
+      </KeyboardAvoidingView>
+    </ScreenContainer>
+  )
+}
+
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    scroll: { padding: 16, paddingBottom: 24, gap: 10 },
+    bubble: { maxWidth: '88%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
+    theirs: { alignSelf: 'flex-start', backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border },
+    mine: { alignSelf: 'flex-end', backgroundColor: theme.colors.primary },
+    bubbleText: { fontSize: 15, lineHeight: 21, color: theme.colors.text },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    chip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, borderWidth: 1.5, borderColor: theme.colors.primary, backgroundColor: theme.colors.card },
+    chipText: { color: theme.colors.primary, fontWeight: '700', fontSize: 14 },
+    confirmRow: { flexDirection: 'row', gap: 10 },
+    confirmBtn: { flex: 1, height: 50, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+    cancelBtn: { borderWidth: 2, borderColor: theme.colors.border, backgroundColor: theme.colors.card },
+    confirmText: { color: theme.colors.white, fontWeight: '800', fontSize: 16 },
+    secretBox: { backgroundColor: theme.colors.card, borderRadius: 14, padding: 14, borderWidth: 2, borderColor: theme.colors.warning, gap: 4 },
+    secretTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 0.5, color: theme.colors.text },
+    secretValue: { fontSize: 22, fontWeight: '800', color: theme.colors.text, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+    secretNote: { fontSize: 13, color: theme.colors.textSecondary },
+    inputRow: { flexDirection: 'row', gap: 8, alignItems: 'center', padding: 12, borderTopWidth: 1, borderTopColor: theme.colors.border, backgroundColor: theme.colors.card },
+    input: { flex: 1, height: 48, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.background, color: theme.colors.text, paddingHorizontal: 14, fontSize: 15 },
+    skipBtn: { height: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center', justifyContent: 'center' },
+    skipText: { color: theme.colors.text, fontWeight: '700' },
+    sendBtn: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.primary },
+  })
+
+export default AssistantScreen

@@ -3032,6 +3032,10 @@ class ApiClient {
       return this.request('/guide/questions', { method: 'POST', body: JSON.stringify(payload) });
   }
 
+  async sendAssistantMessage(payload: ApiAssistantRequest): Promise<{ success: boolean; data: ApiAssistantResponse }> {
+      return this.request('/assistant/message', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
   async getRoutineCheckAskOptions(): Promise<{ success: boolean; data: ApiRoutineCheckAskOption[] }> {
       return this.request('/routine-checks/requests/options');
   }
@@ -3503,6 +3507,26 @@ export const guideApi = {
     topic: (id: string) => apiClient.getGuideTopic(id),
     ask: (q: string) => apiClient.askGuide(q),
     saveQuestion: (payload: { text: string; send_to?: 'team_lead' | 'admin' }) => apiClient.saveGuideQuestion(payload),
+};
+
+// KSF Assistant (Admin only, rule-based): does things for the Admin step by step.
+export interface ApiAssistantOption { value: string; label: string; flow?: string; fields?: Record<string, string> }
+export interface ApiAssistantAsk { field: string; kind: 'text' | 'date' | 'time' | 'choice' | 'person' | 'yesno'; prompt: string; options?: ApiAssistantOption[]; optional?: boolean }
+export interface ApiAssistantRequest { flow: string; fields: Record<string, string>; answer?: string; choice?: string; confirm?: boolean }
+export interface ApiAssistantResponse {
+    messages: string[];
+    flow: string;
+    fields: Record<string, string>;
+    ask?: ApiAssistantAsk;
+    summary?: string[];
+    needs_confirm: boolean;
+    done: boolean;
+    menu?: ApiAssistantOption[];
+    secret?: string;
+}
+
+export const assistantApi = {
+    send: (payload: ApiAssistantRequest) => apiClient.sendAssistantMessage(payload),
 };
 
 export const routineCheckApi = {
