@@ -22,6 +22,7 @@ import (
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
 	"github.com/ksf-service/utils/safego"
+	"github.com/ksf-service/utils/timeutil"
 	"gorm.io/gorm/clause"
 )
 
@@ -1352,7 +1353,7 @@ func CloseIncident(incidentID uint, resolutionType string, notes string, actionT
 	// closing a report could silently erase everything written about it
 	// before that point.
 	if notes != "" {
-		stamped := time.Now().Format("2006-01-02 15:04:05") + " [CLOSED]: " + notes
+		stamped := timeutil.StampNow() + " [CLOSED]: " + notes
 		if incident.Notes != "" {
 			incident.Notes = incident.Notes + "\n" + stamped
 		} else {
@@ -1387,9 +1388,9 @@ func AddIncidentNote(incidentID uint, note string, actor userModel.Users) (model
 	}
 
 	if incident.Notes != "" {
-		incident.Notes = incident.Notes + "\n" + time.Now().Format("2006-01-02 15:04:05") + ": " + note
+		incident.Notes = incident.Notes + "\n" + timeutil.StampNow() + ": " + note
 	} else {
-		incident.Notes = time.Now().Format("2006-01-02 15:04:05") + ": " + note
+		incident.Notes = timeutil.StampNow() + ": " + note
 	}
 
 	saveErr := db.Save(&incident)
@@ -1593,7 +1594,7 @@ func EscalateIncidentToAdmin(incidentID uint, escalatedBy userModel.Users) (mode
 	}
 
 	incident.Severity = "critical"
-	incident.Notes = incident.Notes + "\n[ESCALATED TO ADMIN] " + time.Now().Format("2006-01-02 15:04:05")
+	incident.Notes = incident.Notes + "\n[ESCALATED TO ADMIN] " + timeutil.StampNow()
 	incident.AssignedBy = escalatedBy.ID
 
 	saveErr := db.Save(&incident)
@@ -1704,7 +1705,7 @@ func EscalateIncidentToQRF(incidentID uint, escalatedBy userModel.Users) (model.
 	// [ESCALATED TO QRF] note and a duplicate QRF-wide broadcast. Same
 	// pattern AcceptIncident already uses in this file for the equivalent
 	// claim race.
-	newNotes := incident.Notes + "\n[ESCALATED TO QRF] " + time.Now().Format("2006-01-02 15:04:05")
+	newNotes := incident.Notes + "\n[ESCALATED TO QRF] " + timeutil.StampNow()
 	result := db.Model(&model.Incident{}).
 		Where("id = ? AND escalated_to_qrf = ?", incidentID, false).
 		Updates(map[string]interface{}{
@@ -1889,7 +1890,7 @@ func ReassignIncidentToRole(incidentID uint, role string, reassignedBy userModel
 		}
 	}
 
-	newNotes := incident.Notes + "\n[REASSIGNED TO " + strings.ToUpper(role) + "] " + time.Now().Format("2006-01-02 15:04:05")
+	newNotes := incident.Notes + "\n[REASSIGNED TO " + strings.ToUpper(role) + "] " + timeutil.StampNow()
 	updates := map[string]interface{}{
 		"assigned_to": 0,
 		"assigned_by": reassignedBy.ID,

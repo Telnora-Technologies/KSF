@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log"
 	"strings"
-	"time"
 
 	"github.com/ksf-service/config/database"
 	broadcastModel "github.com/ksf-service/pkg/Broadcast/model"
@@ -16,6 +15,7 @@ import (
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/misc"
+	"github.com/ksf-service/utils/timeutil"
 )
 
 var severityRank = map[string]int{
@@ -91,9 +91,9 @@ func EscalateSeverity(incidentID uint, newSeverity string, actor userModel.Users
 	incident.Severity = newSeverity
 	note := fmt.Sprintf("[SEVERITY ESCALATED] %s -> %s by %s %s", oldSeverity, newSeverity, actor.Firstname, actor.Lastname)
 	if incident.Notes != "" {
-		incident.Notes = incident.Notes + "\n" + time.Now().Format("2006-01-02 15:04:05") + ": " + note
+		incident.Notes = incident.Notes + "\n" + timeutil.StampNow() + ": " + note
 	} else {
-		incident.Notes = time.Now().Format("2006-01-02 15:04:05") + ": " + note
+		incident.Notes = timeutil.StampNow() + ": " + note
 	}
 
 	saveErr := db.Save(&incident)
@@ -152,9 +152,9 @@ func AddNote(incidentID uint, note string, actor userModel.Users) (incidentModel
 	}
 
 	if incident.Notes != "" {
-		incident.Notes = incident.Notes + "\n" + time.Now().Format("2006-01-02 15:04:05") + ": " + note
+		incident.Notes = incident.Notes + "\n" + timeutil.StampNow() + ": " + note
 	} else {
-		incident.Notes = time.Now().Format("2006-01-02 15:04:05") + ": " + note
+		incident.Notes = timeutil.StampNow() + ": " + note
 	}
 
 	saveErr := db.Save(&incident)
