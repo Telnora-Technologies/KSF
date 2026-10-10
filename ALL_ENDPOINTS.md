@@ -2059,4 +2059,4 @@ All routes need sign-in. What a person sees is decided on the server from who th
 - `POST /api/v1/guide/questions` body `{text, send_to?: "team_lead"|"admin"}` - saves a question the Guide could not answer, and optionally forwards it as a notification to the caller's team lead(s) or to Admin. Limit: 5 per person per hour. Answer: `{id, sent_to_people}`.
 - `GET /api/v1/guide/questions?limit=` - Admin only: the saved questions with who asked, newest first.
 
-Guides are written in `pkg/guide/usecase/catalog.go` (29 guides). Changing wording needs a backend deploy but no new phone app.
+Guides are written in `pkg/guide/usecase/catalog.go` and `catalog_oversight.go` (48 guides: everyone, team leads and overseers, Traffic, Access Control, Surveillance, Crowd Control, QRF, Gideon, Admin, M&E). Changing wording needs a backend deploy but no new phone app.

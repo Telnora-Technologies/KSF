@@ -22,6 +22,7 @@ import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ActionRow } from '../../shared/components/ActionRow';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+import { GuideCard } from '../../shared/components/AttendanceCard';
 
 const MEDashboardScreen = () => {
     const theme = useAppTheme();
@@ -52,6 +53,8 @@ const MEDashboardScreen = () => {
                 <StatCard count={blacklistCount} label="Blacklist" color={theme.colors.warning} />
                 <StatCard count={firedLogsCount} label="Events" color={theme.colors.info} />
             </View>
+
+            <GuideCard />
 
             <DashboardSection title="M&E Controls">
                 <ActionGrid items={[

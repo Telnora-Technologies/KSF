@@ -287,7 +287,7 @@ const OperationMapCard: React.FC = () => {
 
 // KSF Guide: a welcome by name (from real facts about the person's day) and the way in to the
 // rule-based how-to helper. It is not AI: the server writes the greeting and holds the guides.
-const GuideCard: React.FC = () => {
+export const GuideCard: React.FC = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const { data: me } = useGetGuideMeQuery();

@@ -15,6 +15,7 @@ import { StatCard } from '../../shared/components/StatCard';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ActionRow } from '../../shared/components/ActionRow'; // I'll create this one too
+import { GuideCard } from '../../shared/components/AttendanceCard';
 
 const AdminDashboardScreen = () => {
   const theme = useAppTheme();
@@ -51,6 +52,7 @@ const AdminDashboardScreen = () => {
           <StatCard count={stats?.audits_last_7_days || 0} label="Recent Activity" color={theme.colors.error} />
       </View>
 
+      <GuideCard />
 
       <DashboardSection title="Hierarchy Management">
         <ActionGrid items={[

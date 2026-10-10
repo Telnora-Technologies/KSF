@@ -6,6 +6,7 @@ import {
   ShieldCheck, ChevronRight, type LucideIcon,
 } from 'lucide-react';
 import { adminApi } from '../../services/api';
+import { GuideCard } from '../../components/shared/AttendanceCard';
 
 interface Tile {
   Icon: LucideIcon;
@@ -167,6 +168,8 @@ const AdminDashboard: React.FC = () => {
           <div className="text-sm font-bold mt-1">Recent Activity</div>
         </div>
       </div>
+
+      <GuideCard />
 
       {section('Hierarchy Management', renderGrid(HIERARCHY))}
       {section('Operation Oversight', renderGrid(OVERSIGHT))}
