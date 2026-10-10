@@ -3015,6 +3015,23 @@ class ApiClient {
       const q = qs.toString();
       return this.request(q ? `/routine-checks?${q}` : '/routine-checks');
   }
+  // KSF Guide (rule-based how-to helper, not AI)
+  async getGuideMe(): Promise<{ success: boolean; data: ApiGuideMe }> {
+      return this.request('/guide/me');
+  }
+
+  async getGuideTopic(id: string): Promise<{ success: boolean; data: ApiGuideTopic }> {
+      return this.request(`/guide/topics/${encodeURIComponent(id)}`);
+  }
+
+  async askGuide(q: string): Promise<{ success: boolean; data: ApiGuideAskResult }> {
+      return this.request(`/guide/ask?q=${encodeURIComponent(q)}`);
+  }
+
+  async saveGuideQuestion(payload: { text: string; send_to?: 'team_lead' | 'admin' }): Promise<{ success: boolean; message?: string; data: { id: number; sent_to_people: number } }> {
+      return this.request('/guide/questions', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
   async getRoutineCheckAskOptions(): Promise<{ success: boolean; data: ApiRoutineCheckAskOption[] }> {
       return this.request('/routine-checks/requests/options');
   }
@@ -3474,6 +3491,18 @@ export const operationMapApi = {
     nearest: (incidentId: number) => apiClient.getNearestResponders(incidentId),
     trail: (operationId: number, userId: number, minutes: number) => apiClient.getOperationTrail(operationId, userId, minutes),
     find: (query: string) => apiClient.findPerson(query),
+};
+
+export interface ApiGuideTopicSummary { id: string; title: string; category: string }
+export interface ApiGuideTopic extends ApiGuideTopicSummary { intro?: string; steps: string[]; tip?: string; route?: string; route_label?: string }
+export interface ApiGuideMe { first_name: string; greeting: string; lines: string[]; topics: ApiGuideTopicSummary[] }
+export interface ApiGuideAskResult { answer?: string; answer_route?: string; topics: ApiGuideTopicSummary[]; not_found: boolean }
+
+export const guideApi = {
+    me: () => apiClient.getGuideMe(),
+    topic: (id: string) => apiClient.getGuideTopic(id),
+    ask: (q: string) => apiClient.askGuide(q),
+    saveQuestion: (payload: { text: string; send_to?: 'team_lead' | 'admin' }) => apiClient.saveGuideQuestion(payload),
 };
 
 export const routineCheckApi = {

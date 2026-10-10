@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LogIn, LogOut, Loader2, AlertTriangle, CheckCircle2, Bell, ClipboardList, Map as MapIcon, MapPin, Megaphone, Send } from 'lucide-react';
+import { LogIn, LogOut, Loader2, AlertTriangle, CheckCircle2, Bell, ClipboardList, Map as MapIcon, MapPin, Megaphone, Send, HelpCircle, MessageCircleQuestion } from 'lucide-react';
 import { venueDistanceText } from '../../utils/distance';
-import { attendanceApi, routineCheckApi, ApiAttendanceRecord, ApiAttendanceStatus } from '../../services/api';
+import { attendanceApi, routineCheckApi, guideApi, ApiAttendanceRecord, ApiAttendanceStatus } from '../../services/api';
+import GuidePanel from './GuidePanel';
 import { useAuth } from '../../hooks/useAuth';
 
 // Twin of the phone's AttendanceCard: the morning Check In / evening Check Out
@@ -242,10 +243,38 @@ const OperationMapCard: React.FC = () => {
   );
 };
 
-// Shown on every working role's dashboard: Attendance, then the Routine Check and
-// Operation Map cards.
+// KSF Guide: a welcome by name (from real facts about the person's day) and the way in to the
+// rule-based how-to helper. It is not AI: the server writes the greeting and holds the guides.
+const GuideCard: React.FC = () => {
+  const [hello, setHello] = useState('Ask me how to do things.');
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    guideApi.me().then((res) => {
+      if (res.success) setHello([res.data.greeting, res.data.lines[0]].filter(Boolean).join(' '));
+    }).catch(() => undefined);
+  }, []);
+  return (
+    <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3 shadow-sm">
+      <div className="flex items-center gap-4">
+        <span className="w-14 h-14 rounded-2xl bg-indigo-600 flex items-center justify-center shrink-0"><HelpCircle className="w-7 h-7 text-white" /></span>
+        <div className="min-w-0">
+          <h3 className="text-2xl font-black text-gray-900">KSF Guide</h3>
+          <p className="text-sm text-gray-500">{hello}</p>
+        </div>
+      </div>
+      <button onClick={() => setOpen(true)} className="w-full h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-lg font-extrabold flex items-center justify-center gap-2">
+        <MessageCircleQuestion className="w-5 h-5" /> Ask KSF Guide
+      </button>
+      {open && <GuidePanel onClose={() => setOpen(false)} />}
+    </div>
+  );
+};
+
+// Shown on every working role's dashboard: the KSF Guide, then Attendance, then the Routine
+// Check and Operation Map cards.
 const AttendanceCard: React.FC = () => (
   <div className="space-y-4">
+    <GuideCard />
     <AttendanceMain />
     <RoutineCheckCard />
     <OperationMapCard />
