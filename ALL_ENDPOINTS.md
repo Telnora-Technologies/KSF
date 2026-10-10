@@ -2047,3 +2047,16 @@ Changed: `POST /api/v1/transport/programs` no longer requires `operation_id`; al
 - `POST /api/v1/traffic_control/parking_zones/{zone_id}/reopen` body `{note?}`: reopen a full zone (alerts the same people).
 - `GET /api/v1/traffic_control/parking_zones/{zone_id}/history`: saved count / full / reopen updates, newest first (last 200).
 - `GET /api/v1/traffic_control/parking_zones` now also returns `is_full`, `full_note`, `full_at`, `over_by` (cars beyond capacity, else absent) and `route_to_zones` ([{id, name, spaces_left}]) for full zones. Who sees which zones: an officer assigned to a zone sees ONLY that zone; a Traffic officer with no zone sees none; the Traffic Team Lead, Admin and anyone who is not a Traffic officer (e.g. Gideon) see every zone.
+
+
+## KSF Guide (rule-based how-to helper, not AI) - added 2026-10-10
+
+All routes need sign-in. What a person sees is decided on the server from who they are.
+
+- `GET /api/v1/guide/me` - the greeting and the topics for this person: `{first_name, greeting, lines[], operations[{operation_id, name, role, role_label, is_lead, is_gideon, checked_in, checked_in_at, checked_out_at, team_leads[], team_size, team_checked_in}], topics[{id, title, category}]}`. A team lead's `team_checked_in` is a count only, never names.
+- `GET /api/v1/guide/topics/{topic_id}` - one guide: `{id, title, category, intro?, steps[], tip?, route?, route_label?}`. A guide that is not for the caller's role answers 404.
+- `GET /api/v1/guide/ask?q=...` - answers a typed question: `{answer?, answer_route?, topics[], not_found}`. Questions about the person ("Am I checked in?", "Who is my team lead?", "Which operation am I on?", "What is my role?", "How many in my team?") are answered from live data; other words are matched to guides by keywords.
+- `POST /api/v1/guide/questions` body `{text, send_to?: "team_lead"|"admin"}` - saves a question the Guide could not answer, and optionally forwards it as a notification to the caller's team lead(s) or to Admin. Limit: 5 per person per hour. Answer: `{id, sent_to_people}`.
+- `GET /api/v1/guide/questions?limit=` - Admin only: the saved questions with who asked, newest first.
+
+Guides are written in `pkg/guide/usecase/catalog.go` (29 guides). Changing wording needs a backend deploy but no new phone app.
