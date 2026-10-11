@@ -151,6 +151,7 @@ func TestCreateOperationWalkthrough(t *testing.T) {
 
 	require.True(t, r.NeedsConfirm)
 	require.Contains(t, strings.Join(r.Summary, "\n"), "08:00 to 17:00")
+	require.Contains(t, strings.Join(r.Summary, "\n"), "scheduled and start by itself")
 	var n int64
 	db.Model(&opModel.Operations{}).Where("name = ?", "Ops Haven").Count(&n)
 	require.Zero(t, n, "nothing is created until the Admin confirms")
@@ -163,7 +164,8 @@ func TestCreateOperationWalkthrough(t *testing.T) {
 	require.Equal(t, "08:00", op.StartTime)
 	require.Equal(t, "17:00", op.EndTime)
 	require.Equal(t, "Convention Center", op.Venue)
-	require.Equal(t, "active", op.Status)
+	require.Equal(t, "scheduled", op.Status, "tomorrow's start: it waits for its start time")
+	require.Contains(t, said(r), "scheduled")
 
 	// The next steps are on offer, with the new operation already chosen.
 	var follow []string

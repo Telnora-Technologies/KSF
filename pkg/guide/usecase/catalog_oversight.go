@@ -82,7 +82,7 @@ var oversightGuides = []guideTopic{
 			"Set the “Start Time” and “End Time”. If it runs over several days, switch on “Multi-day Event” and choose the “End Date”.",
 			"Tap “ACTIVATE OPERATION”.",
 		},
-		Tip:   "An operation is running as soon as you create it. It ends by itself at its end time, or you can end it with “End Now”. Next: assign a Gideon and put people on its roster.",
+		Tip:   "If the start time is still in the future, the operation is “Scheduled”: you can prepare it (Gideon, roster) and it starts by itself at its start time (Nigerian time); the roster and Gideon are reminded an hour before and told when it starts. “Start Now” starts it early. If the start time has already passed, it starts at once. It ends by itself at its end time, or you can end it with “End Now”.",
 		Route: "/(app)/addOperation", RouteLabel: "Open New Operation",
 	}},
 	{Topic: model.Topic{

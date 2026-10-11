@@ -45,6 +45,8 @@ func roleLabel(role string) string {
 
 func statusWords(status string) string {
 	switch status {
+	case opModel.OperationStatusScheduled:
+		return "scheduled"
 	case opModel.OperationStatusActive:
 		return "running"
 	case opModel.OperationStatusCompleted:
@@ -185,6 +187,10 @@ func init() {
 					}},
 			},
 			Summary: func(db *gorm.DB, f fields) []string {
+				startLine := "Its start time has already come, so it starts running as soon as it is created."
+				if opUsecase.WillBeScheduled(f["date"], f["start_time"]) {
+					startLine = "It will be scheduled and start by itself at its start time. Until then you can prepare it (roster, Gideon)."
+				}
 				when := prettyDate(f["date"])
 				if f["end_date"] != "" && f["end_date"] != model.Skip && f["end_date"] != f["date"] {
 					when += " to " + prettyDate(f["end_date"])
@@ -194,7 +200,7 @@ func init() {
 					"Venue: " + f["venue"],
 					"Date: " + when,
 					"Time: " + f["start_time"] + " to " + f["end_time"] + " (Nigerian time)",
-					"It starts running as soon as it is created.",
+					startLine,
 				}
 			},
 			Execute: func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
@@ -211,8 +217,12 @@ func init() {
 					return result{}, err
 				}
 				id := strconv.FormatUint(uint64(created.ID), 10)
+				doneText := "Done. “" + created.Name + "” has been created and is running."
+				if created.Status == opModel.OperationStatusScheduled {
+					doneText = "Done. “" + created.Name + "” has been created and is scheduled. It will start by itself on " + opUsecase.StartText(created) + " (Nigerian time)."
+				}
 				return result{
-					Messages: []string{"Done. “" + created.Name + "” has been created and is running."},
+					Messages: []string{doneText},
 					Follow: []model.Option{
 						{Value: "assign-gideon", Label: "Assign a Gideon to it", Flow: "assign-gideon", Fields: map[string]string{"operation": id}},
 						{Value: "add-roster", Label: "Put people on its roster", Flow: "add-roster", Fields: map[string]string{"operation": id}},
@@ -224,7 +234,7 @@ func init() {
 			ID: "assign-gideon", Title: "Assign a Gideon to an operation",
 			Keywords: []string{"assign gideon", "assign a gideon", "make gideon", "appoint gideon", "new gideon", "set gideon", "change gideon", "gideon"},
 			Fields: []fieldDef{
-				{Key: "operation", Kind: model.KindChoice, Prompt: "Which operation?", Options: operationOptions(opModel.OperationStatusActive)},
+				{Key: "operation", Kind: model.KindChoice, Prompt: "Which operation?", Options: operationOptions(opModel.OperationStatusActive, opModel.OperationStatusScheduled)},
 				{Key: "person", Kind: model.KindPerson, Prompt: "Who will command it? Type a name to search."},
 			},
 			Summary: func(db *gorm.DB, f fields) []string {
@@ -248,7 +258,7 @@ func init() {
 			ID: "add-roster", Title: "Put a person on an operation's roster",
 			Keywords: []string{"add to roster", "add to the roster", "roster", "put on operation", "put on an operation", "add people", "add a person", "add person", "assign person", "team lead", "make team lead", "make a team lead"},
 			Fields: []fieldDef{
-				{Key: "operation", Kind: model.KindChoice, Prompt: "Which operation?", Options: operationOptions(opModel.OperationStatusActive)},
+				{Key: "operation", Kind: model.KindChoice, Prompt: "Which operation?", Options: operationOptions(opModel.OperationStatusActive, opModel.OperationStatusScheduled)},
 				{Key: "role", Kind: model.KindChoice, Prompt: "Which team (role) are they joining?",
 					Options: func(*gorm.DB, fields) []model.Option {
 						out := make([]model.Option, 0, len(userModel.RosterGrantedRoles))
@@ -377,12 +387,13 @@ func init() {
 			},
 		},
 		{
-			ID: "change-operation", Title: "End, cancel, archive or reactivate an operation",
-			Keywords: []string{"end operation", "end an operation", "end the operation", "archive", "archive operation", "cancel operation", "cancel an operation", "reactivate", "reactivate operation", "close operation", "stop operation", "delete operation", "delete an operation", "delete the operation", "delete this operation", "remove operation", "remove the operation"},
+			ID: "change-operation", Title: "Start, end, cancel, archive or reactivate an operation",
+			Keywords: []string{"start operation now", "start the operation", "start operation", "end operation", "end an operation", "end the operation", "archive", "archive operation", "cancel operation", "cancel an operation", "reactivate", "reactivate operation", "close operation", "stop operation", "delete operation", "delete an operation", "delete the operation", "delete this operation", "remove operation", "remove the operation"},
 			Fields: []fieldDef{
 				{Key: "action", Kind: model.KindChoice, Prompt: "What should happen to the operation?",
 					Options: func(*gorm.DB, fields) []model.Option {
 						return []model.Option{
+							{Value: "start", Label: "Start a scheduled operation now"},
 							{Value: "end", Label: "End it now"},
 							{Value: "cancel", Label: "Cancel it"},
 							{Value: "archive", Label: "Archive it (hide it, keep its records)"},
@@ -392,10 +403,14 @@ func init() {
 				{Key: "operation", Kind: model.KindChoice, Prompt: "Which operation?",
 					Options: func(db *gorm.DB, f fields) []model.Option {
 						switch f["action"] {
-						case "end", "cancel":
+						case "start":
+							return opOptions(db, opModel.OperationStatusScheduled)
+						case "end":
 							return opOptions(db, opModel.OperationStatusActive)
+						case "cancel":
+							return opOptions(db, opModel.OperationStatusActive, opModel.OperationStatusScheduled)
 						case "archive":
-							return opOptions(db, opModel.OperationStatusActive, opModel.OperationStatusCompleted, opModel.OperationStatusCancelled)
+							return opOptions(db, opModel.OperationStatusScheduled, opModel.OperationStatusActive, opModel.OperationStatusCompleted, opModel.OperationStatusCancelled)
 						case "reactivate":
 							return opOptions(db, opModel.OperationStatusArchived, opModel.OperationStatusCancelled)
 						}
@@ -405,6 +420,8 @@ func init() {
 			Summary: func(db *gorm.DB, f fields) []string {
 				name := "“" + opName(db, f["operation"]) + "”"
 				switch f["action"] {
+				case "start":
+					return []string{"Start " + name + " now, before its start time.", "It becomes a running operation straight away and its roster and Gideon are told."}
 				case "end":
 					return []string{"End " + name + " now.", "It stops being a running operation straight away: its map and check-ins close and its Gideon role ends."}
 				case "cancel":
@@ -420,6 +437,9 @@ func init() {
 				var err error
 				var did string
 				switch f["action"] {
+				case "start":
+					op, err = opUsecase.StartOperationNow(oid, actor)
+					did = "running now"
 				case "end":
 					op, err = opUsecase.EndOperationNow(oid, actor)
 					did = "ended"

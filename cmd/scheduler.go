@@ -286,3 +286,32 @@ func StartGoneQuietScheduler() {
 		}
 	}()
 }
+// StartOperationStartScheduler runs once a minute: it starts every scheduled operation whose
+// start time (Nigerian time) has come, and reminds the roster and Gideon about an hour ahead.
+// Also once at start-up, so an operation whose start passed while the server was off starts
+// straight away.
+func StartOperationStartScheduler() {
+	go func() {
+		defer safego.Recover("cmd.StartOperationStartScheduler")
+		safego.Run("operation start check (start-up)", runOperationStartCheck)
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for range ticker.C {
+			safego.Run("operation start check", runOperationStartCheck)
+		}
+	}()
+}
+
+func runOperationStartCheck() {
+	started, err := operationsUsecase.ActivateDueOperations()
+	if err != nil {
+		log.Println("operation start scheduler: error starting due operations:", err)
+	} else if len(started) > 0 {
+		log.Printf("operation start scheduler: started %d scheduled operation(s)\n", len(started))
+	}
+	if n, err := operationsUsecase.RemindUpcomingOperations(); err != nil {
+		log.Println("operation start scheduler: error sending reminders:", err)
+	} else if n > 0 {
+		log.Printf("operation start scheduler: reminded about %d operation(s) starting soon\n", n)
+	}
+}

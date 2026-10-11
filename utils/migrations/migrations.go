@@ -109,6 +109,30 @@ var Migrations = []*gormigrate.Migration{
 		},
 		Rollback: nil,
 	},
+	{
+		// Scheduled operations: operations.status was created as a fixed list
+		// (enum 'active','completed','archived','cancelled') on databases built before
+		// the model switched to plain text, so the new value 'scheduled' would be
+		// refused. Make it plain text (same values, same default). Nothing is lost.
+		// A no-op where the column is already text or does not exist.
+		ID: "20261011000001_operations_status_allow_scheduled",
+		Migrate: func(tx *gorm.DB) error {
+			if !tx.Migrator().HasTable("operations") || !tx.Migrator().HasColumn("operations", "status") {
+				return nil
+			}
+			var dataType string
+			if err := tx.Raw(`SELECT DATA_TYPE FROM information_schema.COLUMNS
+				WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'operations' AND COLUMN_NAME = 'status'`).Scan(&dataType).Error; err != nil {
+				return err
+			}
+			if dataType != "enum" {
+				return nil
+			}
+			log.Println("migrations: making operations.status plain text so 'scheduled' is allowed")
+			return tx.Exec("ALTER TABLE `operations` MODIFY COLUMN `status` VARCHAR(20) NOT NULL DEFAULT 'active'").Error
+		},
+		Rollback: nil,
+	},
 }
 
 // RunMigrations applies every migration in Migrations that hasn't already run

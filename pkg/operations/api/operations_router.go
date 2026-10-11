@@ -27,6 +27,7 @@ func Router(router *mux.Router) {
 	baseRoute.HandleFunc("/{operation_id:[0-9]+}/cancel", CancelOperation).Methods("PATCH")
 	baseRoute.HandleFunc("/{operation_id:[0-9]+}/reactivate", ReactivateOperation).Methods("PATCH")
 	baseRoute.HandleFunc("/{operation_id:[0-9]+}/end-now", EndOperationNow).Methods("PATCH")
+	baseRoute.HandleFunc("/{operation_id:[0-9]+}/start-now", StartOperationNow).Methods("PATCH")
 
 	// Reading operations (list/search) is also needed by M&E — they assess
 	// how operations went, so they need to see what operations exist, not

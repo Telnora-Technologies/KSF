@@ -634,7 +634,7 @@ const mapApiOperationToOperation = (op: any): Operation => ({
     : 'Not Assigned',
   gideon_id: op.gideon_id || null,
   status:
-    op.status === 'pending' ? 'Standby' :
+    op.status === 'scheduled' ? 'Scheduled' : op.status === 'pending' ? 'Standby' :
     op.status === 'completed' ? 'Completed' :
     op.status === 'archived' ? 'Archived' :
     op.status === 'cancelled' ? 'Cancelled' : 'Active',
@@ -1337,7 +1337,7 @@ export const apiSlice = createApi({
               : 'Not Assigned',
             gideon_id: op.gideon_id || null,
             status:
-              op.status === 'pending' ? 'Standby' :
+              op.status === 'scheduled' ? 'Scheduled' : op.status === 'pending' ? 'Standby' :
               op.status === 'completed' ? 'Completed' :
               op.status === 'archived' ? 'Archived' :
               op.status === 'cancelled' ? 'Cancelled' : 'Active',
@@ -1408,7 +1408,7 @@ export const apiSlice = createApi({
             gideon: op.gideon_id ? (op.gideon ? `${op.gideon.firstname} ${op.gideon.lastname}` : `Gideon #${op.gideon_id}`) : 'Not Assigned',
             gideon_id: op.gideon_id || null,
             status:
-              op.status === 'pending' ? 'Standby' :
+              op.status === 'scheduled' ? 'Scheduled' : op.status === 'pending' ? 'Standby' :
               op.status === 'completed' ? 'Completed' :
               op.status === 'archived' ? 'Archived' :
               op.status === 'cancelled' ? 'Cancelled' : 'Active',
@@ -1467,6 +1467,17 @@ export const apiSlice = createApi({
     }),
     // C14a: ends a still-active operation on the spot, mirroring
     // archiveOperation's exact shape above.
+    startOperationNow: builder.mutation<any, number>({
+      query: (id) => ({
+        url: `operations/${id}/start-now`,
+        method: 'PATCH',
+      }),
+      invalidatesTags: (result, error, id) => [
+        { type: 'Operation', id },
+        { type: 'Operation', id: 'LIST' },
+        { type: 'Operation', id: 'GIDEON_LIST' },
+      ],
+    }),
     endOperationNow: builder.mutation<any, number>({
       query: (id) => ({
         url: `operations/${id}/end-now`,
@@ -3059,7 +3070,7 @@ export const apiSlice = createApi({
               : 'Not Assigned',
             gideon_id: op.gideon_id || null,
             status:
-              op.status === 'pending' ? 'Standby' :
+              op.status === 'scheduled' ? 'Scheduled' : op.status === 'pending' ? 'Standby' :
               op.status === 'completed' ? 'Completed' :
               op.status === 'archived' ? 'Archived' :
               op.status === 'cancelled' ? 'Cancelled' : 'Active',
@@ -3916,6 +3927,7 @@ export const {
   useCancelOperationMutation,
   useReactivateOperationMutation,
   useEndOperationNowMutation,
+  useStartOperationNowMutation,
   useGetOperationReportsQuery,
   useGetOperationIncidentsOversightQuery,
   useGetIncidentByIdQuery,

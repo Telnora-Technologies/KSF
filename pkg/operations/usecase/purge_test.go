@@ -31,7 +31,7 @@ func purgeTestDB(t *testing.T) *gorm.DB {
 		`CREATE TABLE chat_messages (id integer primary key, conversation_id integer)`,
 		`CREATE TABLE chat_conversation_members (id integer primary key, conversation_id integer)`,
 		`CREATE TABLE shifts (id integer primary key, operation_id integer)`,
-		`CREATE TABLE special_role_assignments (id integer primary key, operation_id integer)`,
+		`CREATE TABLE special_role_assignments (id integer primary key, operation_id integer, user_id integer)`,
 		`CREATE TABLE transport_programs (id integer primary key, operation_id integer)`,
 	} {
 		require.NoError(t, db.Exec(ddl).Error)

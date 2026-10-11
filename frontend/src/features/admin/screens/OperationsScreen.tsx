@@ -29,6 +29,7 @@ import {
   useCancelOperationMutation,
   useReactivateOperationMutation,
   useEndOperationNowMutation,
+  useStartOperationNowMutation,
   useGetOperationReportsQuery,
 } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
@@ -60,6 +61,7 @@ const OperationsScreen = () => {
   const [cancelOperation, { isLoading: isCancelling }] = useCancelOperationMutation();
   const [reactivateOperation, { isLoading: isReactivating }] = useReactivateOperationMutation();
   const [endOperationNow, { isLoading: isEndingNow }] = useEndOperationNowMutation();
+  const [startOperationNow, { isLoading: isStartingNow }] = useStartOperationNowMutation();
 
   // The browsable operations list below is now server-searched and
   // server-paginated (same pattern as the Admin Users list) — it no longer
@@ -178,6 +180,23 @@ const OperationsScreen = () => {
             Alert.alert('Reactivated', 'Operation reactivated successfully.');
           } catch (error) {
             Alert.alert('Error', (error as any).data?.message || 'Failed to reactivate operation.');
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleStartNow = (op: Operation) => {
+    Alert.alert('Start Operation Now', `Start "${op.title}" right now, before its start time? Its roster and Gideon are told it has started.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Start Now',
+        onPress: async () => {
+          try {
+            await startOperationNow(parseInt(op.id, 10)).unwrap();
+            Alert.alert('Started', 'The operation is now running.');
+          } catch (error) {
+            Alert.alert('Error', (error as any).data?.message || 'Failed to start the operation.');
           }
         },
       },
@@ -324,6 +343,9 @@ const OperationsScreen = () => {
                           <Text style={styles.opId}>OP-{op.id}</Text>
                           <Text style={styles.opTitle}>{op.title}</Text>
                           <Text style={styles.opDetails}>{op.personnel} Personnel Assigned</Text>
+                          {op.status === 'Scheduled' ? (
+                            <Text style={styles.opDetails}>Starts {op.date}{op.start_time ? ` at ${op.start_time}` : ''} (Nigerian time) - it starts by itself</Text>
+                          ) : null}
                           <View style={styles.opActions}>
                             <TouchableOpacity
                               style={styles.actionBtn}
@@ -364,7 +386,19 @@ const OperationsScreen = () => {
                                 <Text style={styles.actionText}>Archive</Text>
                               </TouchableOpacity>
                             )}
-                            {op.status === 'Active' && (
+                            {op.status === 'Scheduled' && (
+                              <TouchableOpacity
+                                style={styles.actionBtn}
+                                disabled={isStartingNow}
+                                onPress={() => handleStartNow(op)}
+                                accessibilityLabel={`Start ${op.title} now`}
+                                accessibilityRole="button"
+                                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                              >
+                                <Text style={styles.actionText}>Start Now</Text>
+                              </TouchableOpacity>
+                            )}
+                            {(op.status === 'Active' || op.status === 'Scheduled') && (
                               <TouchableOpacity
                                 style={styles.actionBtn}
                                 disabled={isCancelling}
@@ -411,7 +445,7 @@ const OperationsScreen = () => {
                             </TouchableOpacity>
                           </View>
                       </View>
-                      <StatusBadge label={op.status.toUpperCase()} type={op.status === 'Active' ? 'success' : 'info'} />
+                      <StatusBadge label={op.status.toUpperCase()} type={op.status === 'Active' ? 'success' : op.status === 'Scheduled' ? 'warning' : 'info'} />
                   </View>
               ))
           ) : (

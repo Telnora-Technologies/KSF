@@ -1352,12 +1352,12 @@ export interface Operation {
   personnel: number;
   incidents: number;
   checkins: number;
-  status: 'Active' | 'Standby' | 'Completed' | 'Archived' | 'Cancelled';
+  status: 'Scheduled' | 'Active' | 'Standby' | 'Completed' | 'Archived' | 'Cancelled';
   // 'pending' is not a real value here — the Go model's Status column is a
   // MySQL enum of exactly active/completed/archived/cancelled, so an
   // operation can never actually come back as 'pending' no matter what the
   // 'Standby' display case above implies.
-  status_raw?: 'active' | 'completed' | 'archived' | 'cancelled';
+  status_raw?: 'scheduled' | 'active' | 'completed' | 'archived' | 'cancelled';
   operational_zone_id?: number;
   incidentCount?: number;
   // Real field from the backend response — was never mapped by either
@@ -1429,7 +1429,7 @@ export interface UpdateOperationPayload extends Partial<NewOperationPayload> {
   // Matches the Go model's real enum (json:"status") — 'pending' was never a
   // valid value on the backend (its Status column is a MySQL enum of just
   // these four), so a save that sent it always failed validation.
-  status?: 'active' | 'completed' | 'archived' | 'cancelled';
+  status?: 'scheduled' | 'active' | 'completed' | 'archived' | 'cancelled';
 }
 
 export interface Zone {

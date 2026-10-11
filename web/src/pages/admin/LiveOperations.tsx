@@ -388,6 +388,19 @@ const LiveOperations: React.FC = () => {
     }
   };
 
+  const handleStartOperationNow = async (operationId: number) => {
+    if (!window.confirm('Start this operation right now, before its start time? Its roster and Gideon are told it has started.')) return;
+    setLifecycleActionId(operationId);
+    try {
+      await operationsApi.startOperationNow(operationId);
+      fetchLiveData();
+    } catch (error: any) {
+      alert(`Failed to start operation: ${error.message}`);
+    } finally {
+      setLifecycleActionId(null);
+    }
+  };
+
   const handleEndOperationNow = async (operationId: number) => {
     if (!window.confirm('End this operation right now?')) return;
     setLifecycleActionId(operationId);
@@ -720,6 +733,9 @@ const LiveOperations: React.FC = () => {
                   <div className="text-xs font-bold text-gray-500">OP-{op.id}</div>
                   <div className="text-base font-bold text-gray-900">{op.title}</div>
                   <div className="text-sm text-gray-500">{op.personnel} Personnel Assigned</div>
+                  {st === 'scheduled' && (
+                    <div className="text-sm text-amber-700 font-semibold">Starts {op.dateText}{op.timeText && op.timeText !== 'Not set' ? `, ${String(op.timeText).split(' - ')[0]}` : ''} (Nigerian time) - it starts by itself</div>
+                  )}
                   <div className="flex flex-wrap gap-2 mt-3">
                     <button className={actBtn} onClick={() => setViewOp(op)}>View</button>
                     <button className={actBtn} onClick={() => handleViewOperationReports(op.id, op.title)}>Reports</button>
@@ -727,7 +743,10 @@ const LiveOperations: React.FC = () => {
                     {!isArchived && (
                       <button className={actBtn} disabled={archivingOperationId === op.id} onClick={() => handleArchiveOperation(op.id)}>Archive</button>
                     )}
-                    {st === 'active' && (
+                    {st === 'scheduled' && (
+                      <button className={actBtn} disabled={busy} onClick={() => handleStartOperationNow(op.id)}>Start Now</button>
+                    )}
+                    {(st === 'active' || st === 'scheduled') && (
                       <button className={actBtn} disabled={busy} onClick={() => handleCancelOperation(op.id)}>Cancel</button>
                     )}
                     {st === 'active' && (
@@ -747,7 +766,7 @@ const LiveOperations: React.FC = () => {
                     />
                   )}
                 </div>
-                <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full ${st === 'active' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>
+                <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full ${st === 'active' ? 'bg-green-100 text-green-800' : st === 'scheduled' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}`}>
                   {String(op.status || '').toUpperCase()}
                 </span>
               </div>

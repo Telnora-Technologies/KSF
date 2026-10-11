@@ -15,6 +15,7 @@ import (
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/geo"
+	"github.com/ksf-service/utils/timeutil"
 	"gorm.io/gorm"
 )
 
@@ -47,6 +48,35 @@ func candidateOperations(db *gorm.DB, actor userModel.Users) ([]model.OperationR
 	return ops, nil
 }
 
+// notStartedYet is the sentence for someone who is rostered on (or commands) a scheduled
+// operation and on no running one: it has not started, so there is nothing to check in to yet.
+// Blank when they have no scheduled operation.
+func notStartedYet(db *gorm.DB, actor userModel.Users) string {
+	var next struct {
+		Name      string
+		EventDate string
+		StartTime string
+	}
+	err := db.Table("operations").
+		Select("DISTINCT operations.name AS name, operations.event_date AS event_date, operations.start_time AS start_time").
+		Joins("LEFT JOIN special_role_assignments sra ON sra.operation_id = operations.id AND sra.user_id = ?", actor.ID).
+		Where("operations.status = ? AND (sra.user_id = ? OR operations.gideon_id = ?)", "scheduled", actor.ID, actor.ID).
+		Order("operations.event_date, operations.start_time").
+		Limit(1).Scan(&next).Error
+	if err != nil || next.Name == "" {
+		return ""
+	}
+	when := next.EventDate
+	clock := next.StartTime
+	if clock == "" {
+		clock = "00:00"
+	}
+	if t, perr := time.ParseInLocation("2006-01-02 15:04", next.EventDate+" "+clock, timeutil.WAT); perr == nil {
+		when = t.Format("Mon 2 Jan, 3:04 pm")
+	}
+	return "\"" + next.Name + "\" has not started yet. It starts " + when + " (Nigerian time). You can check in once it has started."
+}
+
 // pickOperation decides which operation a check-in/out is for: the one asked
 // for (it must be one the person belongs to), or the only one they have, or
 // none at all for someone on no operation (Admin, M&E).
@@ -71,6 +101,12 @@ func pickOperation(db *gorm.DB, actor userModel.Users, asked uint) (uint, error)
 	}
 	switch len(ops) {
 	case 0:
+		// Someone whose operation has not started yet cannot check in early.
+		if !seesEveryone(actor) {
+			if msg := notStartedYet(db, actor); msg != "" {
+				return 0, errors.New(msg)
+			}
+		}
 		return 0, nil
 	case 1:
 		return ops[0].ID, nil

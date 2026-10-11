@@ -324,6 +324,16 @@ func GetMe(actor userModel.Users) (model.Me, error) {
 	}
 	first := strings.TrimSpace(actor.Firstname)
 	g, lines := greeting(first, facts, c, running)
+	if len(facts) == 0 {
+		// Nothing running, but an operation of theirs may be waiting for its start time.
+		if up := upcomingLines(db, actor); len(up) > 0 {
+			if c.isAdmin || c.isME {
+				lines = append(lines, up...)
+			} else {
+				lines = up
+			}
+		}
+	}
 	if facts == nil {
 		facts = []model.OperationFact{}
 	}
@@ -626,4 +636,36 @@ func ListQuestions(limit int) ([]model.QuestionView, error) {
 		rows = []model.QuestionView{}
 	}
 	return rows, nil
+}
+
+// upcomingLines tells the person about scheduled operations they are on (or command): they have
+// not started, so they are not "running" yet, but the person should know when they do.
+func upcomingLines(db *gorm.DB, actor userModel.Users) []string {
+	var rows []struct {
+		Name      string
+		EventDate string
+		StartTime string
+	}
+	err := db.Table("operations").
+		Select("DISTINCT operations.name AS name, operations.event_date AS event_date, operations.start_time AS start_time").
+		Joins("LEFT JOIN special_role_assignments sra ON sra.operation_id = operations.id AND sra.user_id = ?", actor.ID).
+		Where("operations.status = ? AND (sra.user_id = ? OR operations.gideon_id = ?)", "scheduled", actor.ID, actor.ID).
+		Order("operations.event_date, operations.start_time").
+		Limit(3).Scan(&rows).Error
+	if err != nil {
+		return nil
+	}
+	var lines []string
+	for _, r := range rows {
+		clockText := r.StartTime
+		if clockText == "" {
+			clockText = "00:00"
+		}
+		when := r.EventDate
+		if t, perr := time.ParseInLocation("2006-01-02 15:04", r.EventDate+" "+clockText, timeutil.WAT); perr == nil {
+			when = t.Format("Mon 2 Jan, 3:04 pm")
+		}
+		lines = append(lines, "You are on "+r.Name+", which starts "+when+" (Nigerian time). You can check in once it has started.")
+	}
+	return lines
 }

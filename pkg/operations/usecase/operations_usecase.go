@@ -113,8 +113,13 @@ func DeleteOperationZone(zoneId uint, actor userModel.Users) error {
 
 func CreateOperations(operation model.Operations) (model.Operations, error) {
 	db := database.GetDB()
+	// A start that is still in the future (date + start time, Nigerian time) makes the
+	// operation `scheduled`: it starts by itself at that time. Anything else starts now.
 	if operation.Status == "" {
-		operation.Status = "active"
+		operation.Status = model.OperationStatusActive
+		if startsLater(operation, time.Now()) {
+			operation.Status = model.OperationStatusScheduled
+		}
 	}
 	// Past-date rejection only ever applies at creation — see
 	// ValidateEventDateNotPast's own comment for why editing an existing
@@ -190,6 +195,17 @@ func AttachOperationToUser(userId uint, operationId uint, actor userModel.Users)
 			Find(&alreadyCommanding).Error; err != nil {
 			return exception.HandleDBError(err)
 		}
+		// A scheduled operation of theirs only clashes when the two run on overlapping days.
+		var scheduledOthers []model.Operations
+		if err := tx.Where("gideon_id = ? AND status = ? AND id <> ?", userId, model.OperationStatusScheduled, operationId).
+			Find(&scheduledOthers).Error; err != nil {
+			return exception.HandleDBError(err)
+		}
+		for _, other := range scheduledOthers {
+			if operationDaysOverlap(operation, other) {
+				alreadyCommanding = append(alreadyCommanding, other)
+			}
+		}
 		if err := validateGideonAssignment(operation, alreadyCommanding); err != nil {
 			return err
 		}
@@ -206,7 +222,10 @@ func AttachOperationToUser(userId uint, operationId uint, actor userModel.Users)
 	}
 	userrepo.UpdateAuditLog(actor, "operation", "admin assigned operation: "+operation.Name+" to gideon: "+us.Firstname+" "+us.Lastname)
 
-	syncGideonRoleGrant(us.ID)
+	// A Gideon of a scheduled operation gets the Gideon powers when it starts, not now.
+	if operation.Status == model.OperationStatusActive {
+		syncGideonRoleGrant(us.ID)
+	}
 	// If this operation is being handed to someone new, the previous holder
 	// may no longer command anything at all — only revoke if that's true;
 	// they could still be commanding a different active operation.
@@ -225,7 +244,7 @@ func AttachOperationToUser(userId uint, operationId uint, actor userModel.Users)
 // of op: the operation must be running, and the person must not already command
 // a DIFFERENT running operation (alreadyCommanding lists those).
 func validateGideonAssignment(op model.Operations, alreadyCommanding []model.Operations) error {
-	if op.Status != model.OperationStatusActive {
+	if op.Status != model.OperationStatusActive && op.Status != model.OperationStatusScheduled {
 		what := "is not running"
 		switch op.Status {
 		case model.OperationStatusCompleted:
@@ -505,6 +524,12 @@ func UpdateOperation(operationId uint, updates model.Operations, actor userModel
 
 	wasActive := operation.Status == model.OperationStatusActive
 
+	// A scheduled operation whose start was moved gets its "starts soon" reminder again.
+	if operation.Status == model.OperationStatusScheduled &&
+		(operation.EventDate != updates.EventDate || operation.StartTime != updates.StartTime) {
+		operation.StartReminderSent = false
+	}
+
 	operation.Name = updates.Name
 	operation.Venue = updates.Venue
 	operation.EventDate = updates.EventDate
@@ -776,11 +801,19 @@ func ReactivateOperation(operationId uint, actor userModel.Users) (model.Operati
 		}
 		return model.Operations{}, fmt.Errorf("this operation %s. Only an archived or cancelled operation can be reactivated", what)
 	}
+	// Brought back before its start time: it goes back to waiting for it.
 	operation.Status = model.OperationStatusActive
+	if startsLater(operation, time.Now()) {
+		operation.Status = model.OperationStatusScheduled
+		operation.StartReminderSent = false
+	}
 	if err := db.Save(&operation).Error; err != nil {
 		return model.Operations{}, exception.HandleDBError(err)
 	}
 	userrepo.UpdateAuditLog(actor, "operation", "admin reactivated operation: "+operation.Name)
+	if operation.Status == model.OperationStatusScheduled {
+		return operation, nil
+	}
 	if operation.GideonId != 0 {
 		opId := operation.ID
 		notificationsUsecase.CreateNotification(operation.GideonId, notificationsModel.NotifOperationalUpdate,

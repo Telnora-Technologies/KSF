@@ -59,3 +59,17 @@ func PurgeOperation(w http.ResponseWriter, r *http.Request) {
 	}
 	req.SendSuccessResponse(w, true, sum, "The operation and everything under it was deleted", http.StatusOK)
 }
+
+// StartOperationNow starts a scheduled operation before its start time (Admin only).
+func StartOperationNow(w http.ResponseWriter, r *http.Request) {
+	id, ok := purgeOperationID(w, r)
+	if !ok {
+		return
+	}
+	operation, err := usecase.StartOperationNow(id, req.GetLoggedInUser(r))
+	if err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, operation, "Operation started successfully", http.StatusOK)
+}

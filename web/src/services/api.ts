@@ -1852,6 +1852,10 @@ class ApiClient {
     return this.request(`/operations/${operationId}/end-now`, { method: 'PATCH' });
   }
 
+  async startOperationNow(operationId: number): Promise<{ success: boolean; data: ApiOperation }> {
+    return this.request(`/operations/${operationId}/start-now`, { method: 'PATCH' });
+  }
+
   async getAllZones(): Promise<{ success: boolean; data: ApiZone[] }> {
     return this.request('/operations/zone');
   }
@@ -3268,6 +3272,7 @@ export const operationsApi = {
   cancelOperation: (operationId: number) => apiClient.cancelOperation(operationId),
   reactivateOperation: (operationId: number) => apiClient.reactivateOperation(operationId),
   endOperationNow: (operationId: number) => apiClient.endOperationNow(operationId),
+  startOperationNow: (operationId: number) => apiClient.startOperationNow(operationId),
   updateZone: (zoneId: number, zoneData: Parameters<ApiClient['updateZone']>[1]) => apiClient.updateZone(zoneId, zoneData),
   deleteZone: (zoneId: number) => apiClient.deleteZone(zoneId),
   updateOperation: (operationId: number, operationData: Parameters<ApiClient['updateOperation']>[1]) =>

@@ -80,6 +80,9 @@ type Operations struct {
 	// tests can build this table too. Go-level validation already restricts
 	// the real values written here.
 	Status            string            `gorm:"type:varchar(20);default:'active'" json:"status"`
+	// StartReminderSent: the "starts in about an hour" reminder of a scheduled operation went
+	// out (once). Cleared again when its start date or time is edited.
+	StartReminderSent bool `gorm:"default:false" json:"-"`
 	// OperationalZoneId is nullable: APK 1's UI does not expose Zones, so an
 	// Operation must be able to exist without one. The Zone model, its CRUD
 	// endpoints, and this column are all kept intact — only the requirement
@@ -155,6 +158,9 @@ func (u *Operations) ValidateVenueLocation() error {
 }
 
 const (
+	// OperationStatusScheduled: created ahead of time; becomes active by itself at its start
+	// time (date + start time, Nigerian time). Nothing of the running operation is open yet.
+	OperationStatusScheduled = "scheduled"
 	OperationStatusActive    = "active"
 	OperationStatusCompleted = "completed"
 	OperationStatusArchived  = "archived"
@@ -180,7 +186,7 @@ func (u *Operations) Validate() error {
 			return ValidateEventDateFormat(eventDate)
 		})),
 		validation.Field(&u.Status, validation.In(
-			OperationStatusActive, OperationStatusCompleted, OperationStatusArchived, OperationStatusCancelled,
+			OperationStatusScheduled, OperationStatusActive, OperationStatusCompleted, OperationStatusArchived, OperationStatusCancelled,
 		)),
 		validation.Field(&u.StartTime, validation.By(func(value interface{}) error {
 			v, _ := value.(string)

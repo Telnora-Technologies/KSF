@@ -51,6 +51,7 @@ func main() {
 	cmd.StartShiftReminderScheduler()
 	//start the in-process operation-completion scheduler
 	cmd.StartOperationCompletionScheduler()
+	cmd.StartOperationStartScheduler()
 	//start the in-process GPS location-history retention scheduler (E2b)
 	cmd.StartLocationHistoryScheduler()
 	cmd.StartGoneQuietScheduler()
