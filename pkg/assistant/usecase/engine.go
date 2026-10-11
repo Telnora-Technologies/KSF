@@ -122,11 +122,13 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 	resp := model.Response{Messages: []string{}, Fields: fields{}, Done: true}
 	text := strings.TrimSpace(in.Answer)
 	if text == "" {
-		resp.Messages = []string{"What would you like me to do?"}
-		resp.Menu = menu()
-		return resp
+		return opening(db, actor)
 	}
-	if fl := matchFlow(text); fl != nil {
+	fl := matchFlow(text)
+	if fl == nil {
+		fl = inferFlow(text)
+	}
+	if fl != nil {
 		f := fields{}
 		pre := []string{"OK: " + fl.Title + "."}
 		// Nothing here ever deletes. Offer the safe, undoable alternative instead.
@@ -134,7 +136,20 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 			pre = []string{"I do not delete operations, because that cannot be undone. I can archive it instead: it is hidden and keeps all its records."}
 			f["action"] = "archive"
 		}
+		// Read the whole sentence: fill in everything it already says (people, operation, team,
+		// dates, times), so only what is missing is asked.
+		u := understand(db, fl, text, f)
+		if line := u.describe(); line != "" {
+			pre = append(pre, line)
+		}
 		first := advance(db, actor, fl, f, model.Request{})
+		// A name that could be several people: offer them as buttons straight away.
+		if first.Ask != nil {
+			if hints := u.hints[first.Ask.Field]; len(hints) > 0 && first.Ask.Kind == model.KindPerson {
+				first.Ask.Options = hints
+				pre = append(pre, "I found these people. Tap the right one:")
+			}
+		}
 		first.Messages = append(pre, first.Messages...)
 		return first
 	}
@@ -160,17 +175,45 @@ func normalise(s string) string {
 
 // matchFlow picks the action whose keywords best fit what was typed (nil if none fits well).
 func matchFlow(text string) *flowDef {
-	norm := normalise(text)
-	padded := " " + norm + " "
+	toks := canonTokens(text)
+	padded := " " + strings.Join(toks, " ") + " "
 	var best *flowDef
 	bestScore := 0
 	for i := range flows {
 		fl := &flows[i]
 		score := 0
 		for _, k := range fl.Keywords {
-			kn := normalise(k)
+			kn := strings.Join(canonTokens(k), " ")
 			if kn != "" && strings.Contains(padded, " "+kn+" ") {
 				score += 3 + len(strings.Fields(kn))
+			}
+		}
+		if score > bestScore {
+			best, bestScore = fl, score
+		}
+	}
+	if bestScore >= 3 {
+		return best
+	}
+	// Nothing matched exactly: forgive typos ("creat an operashun", "archived the operation").
+	for i := range flows {
+		fl := &flows[i]
+		score := 0
+		for _, k := range fl.Keywords {
+			kt := canonTokens(k)
+			if len(kt) == 0 {
+				continue
+			}
+			all := true
+			for _, w := range kt {
+				if !containsWord(toks, w) {
+					all = false
+					break
+				}
+			}
+			// a single short word is too easy to hit by accident: only long ones count alone
+			if all && (len(kt) > 1 || len([]rune(kt[0])) >= 6) {
+				score += 2 + len(kt)
 			}
 		}
 		if score > bestScore {
@@ -253,6 +296,14 @@ func apply(db *gorm.DB, fd fieldDef, f fields, answer, choice string) (ok bool, 
 				return true, "", nil
 			}
 		}
+		// Typed rather than tapped: understand "ops michel" or "traffic" as the choice they mean.
+		if choice == "" {
+			toks := strings.Fields(normalise(value))
+			if v, ok := guessChoice(db, fd, opts, toks, map[string]bool{}, map[string]bool{}); ok {
+				f[fd.Key] = v
+				return true, "", nil
+			}
+		}
 		return false, "Please tap one of the choices.", nil
 	case model.KindPerson:
 		if choice != "" {
@@ -264,6 +315,10 @@ func apply(db *gorm.DB, fd fieldDef, f fields, answer, choice string) (ok bool, 
 		}
 		found := searchPeople(db, answer)
 		if len(found) == 0 {
+			// Nobody matches exactly: look for near matches ("danty" for Dante).
+			if near := searchPeopleFuzzy(db, answer); len(near) > 0 {
+				return false, "I could not find exactly that. Did you mean one of these?", &model.Ask{Field: fd.Key, Kind: model.KindPerson, Prompt: fd.Prompt, Options: near}
+			}
 			return false, fmt.Sprintf("I could not find anyone called “%s”. Try the first name, last name or username.", answer), nil
 		}
 		return false, "I found these people. Tap the right one:", &model.Ask{Field: fd.Key, Kind: model.KindPerson, Prompt: fd.Prompt, Options: found}
@@ -311,7 +366,7 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 		} else {
 			resp.Messages = res.Messages
 		}
-		resp.Menu = menu()
+		resp.Menu = append(res.Follow, menu()...)
 		resp.Fields = fields{}
 		return resp
 	}

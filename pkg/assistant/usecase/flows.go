@@ -508,6 +508,11 @@ func init() {
 			Lookup: lookupWhereIs,
 		},
 		{
+			ID: "briefing", Title: "What needs my attention?",
+			Keywords: []string{"briefing", "morning briefing", "what needs attention", "what needs my attention", "anything i should know", "what is happening", "whats happening", "overview", "what should i do", "good morning", "summary of today", "daily summary", "any problems"},
+			Lookup:   lookupBriefing,
+		},
+		{
 			ID: "routine-issues", Title: "Any routine check issues today?",
 			Keywords: []string{"routine check issues", "routine issues", "any issues", "issues today", "problems today", "reported issues", "any problems", "issues reported"},
 			Lookup:   lookupIssues,

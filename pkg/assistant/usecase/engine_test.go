@@ -77,7 +77,8 @@ func TestStartRecognisesWhatTheAdminWantsOrOffersTheMenu(t *testing.T) {
 
 	r := send(t, admin, model.Response{}, "", "", false)
 	require.True(t, r.Done)
-	require.Len(t, r.Menu, 11, "7 actions and 4 look-ups are offered")
+	require.Len(t, r.Menu, 12, "7 actions and 5 look-ups are offered")
+	require.Regexp(t, `Good|Hello`, said(r))
 
 	cases := map[string]string{
 		"create an operation":              "create-operation",
@@ -95,7 +96,7 @@ func TestStartRecognisesWhatTheAdminWantsOrOffersTheMenu(t *testing.T) {
 	for text, want := range cases {
 		r = send(t, admin, model.Response{}, text, "", false)
 		require.Equal(t, want, r.Flow, text)
-		if want != "routine-issues" { // a look-up with no questions answers straight away
+		if want != "routine-issues" && want != "where-is" { // a look-up with nothing left to ask answers straight away
 			require.False(t, r.Done, text)
 		}
 	}
@@ -307,10 +308,9 @@ func TestArchiveAndLookupsWork(t *testing.T) {
 	require.True(t, r.Done)
 	require.Contains(t, said(r), "No routine check issues")
 
-	// Archive: choose the action, the operation, confirm.
+	// Archive: it reads the action from the sentence, then asks for the operation, then confirm.
 	r = send(t, admin, model.Response{}, "archive an operation", "", false)
-	require.Equal(t, "action", r.Ask.Field)
-	r = send(t, admin, r, "", "archive", false)
+	require.Equal(t, "archive", r.Fields["action"], "the action was read from the sentence")
 	require.Equal(t, "operation", r.Ask.Field)
 	require.Len(t, r.Ask.Options, 1)
 	r = send(t, admin, r, "", opID, false)

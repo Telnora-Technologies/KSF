@@ -183,3 +183,6 @@ func WillBeScheduled(eventDate, startTime string) bool {
 
 // StartText is op's start as people say it ("Mon 12 Oct, 9:00 am"), in Nigerian time.
 func StartText(op model.Operations) string { return startText(op) }
+
+// StartMoment is the instant op is due to start (its date and start time, Nigerian time).
+func StartMoment(op model.Operations) (time.Time, bool) { return operationStartMoment(op) }
