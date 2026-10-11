@@ -112,6 +112,8 @@ import {
   GuideAskResult,
   PurgeSummary,
   AssistantRequest,
+  AnalyticsOverview,
+  AnalyticsParams,
   AssistantResponse,
 } from '../../types';
 
@@ -2736,6 +2738,16 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: { id: number; sent_to_people: number }; message?: string }) => ({ ...response.data, message: response.message }),
     }),
 
+    getAnalyticsOverview: builder.query<AnalyticsOverview, AnalyticsParams>({
+        query: (p) => {
+            const q = new URLSearchParams({ period: p.period });
+            if (p.operation_id) q.set('operation_id', String(p.operation_id));
+            if (p.role) q.set('role', p.role);
+            return `analytics/overview?${q.toString()}`;
+        },
+        transformResponse: (response: { data: AnalyticsOverview }) => response.data,
+    }),
+
     sendAssistantMessage: builder.mutation<AssistantResponse, AssistantRequest>({
         query: (body) => ({ url: 'assistant/message', method: 'POST', body }),
         transformResponse: (response: { data: AssistantResponse }) => response.data,
@@ -3763,6 +3775,7 @@ export const {
   useAskGuideQuery,
   useSaveGuideQuestionMutation,
   useSendAssistantMessageMutation,
+  useGetAnalyticsOverviewQuery,
   useGetRoutineCheckRequestsQuery,
   useCreateRoutineCheckRequestMutation,
   useSendHeartbeatMutation,

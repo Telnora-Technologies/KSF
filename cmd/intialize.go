@@ -33,6 +33,7 @@ import (
 	attendanceUsecase "github.com/ksf-service/pkg/attendance/usecase"
 	operationMapInit "github.com/ksf-service/pkg/operation_map/init"
 	presenceInit "github.com/ksf-service/pkg/presence/init"
+	analyticsInit "github.com/ksf-service/pkg/analytics/init"
 	assistantInit "github.com/ksf-service/pkg/assistant/init"
 	guideInit "github.com/ksf-service/pkg/guide/init"
 	routineCheckInit "github.com/ksf-service/pkg/routine_check/init"
@@ -182,6 +183,7 @@ func RegisterServices(router *mux.Router) {
 	routineCheckInit.InitRoutineCheck(router)
 	guideInit.InitGuide(router)
 	assistantInit.InitAssistant(router)
+	analyticsInit.InitAnalytics(router)
 	blacklistInit.InitBlacklist(router)
 	ruleEngineInit.InitRuleEngine(router)
 	specialRolesInit.InitSpecialRoles(router)

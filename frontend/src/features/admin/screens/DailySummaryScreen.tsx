@@ -1,307 +1,283 @@
-import React, { useCallback, useState } from 'react';
-import {
-    View,
-    Text,
-    StyleSheet,
-    FlatList,
-    TouchableOpacity,
-    RefreshControl,
-    Alert,
-    Share,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useSelector } from 'react-redux';
-import { RootState } from '../../../state/store';
-import { useAppTheme } from '../../../theme/useAppTheme';
-import { useGetComplianceSummaryQuery } from '../../../state/features/apiSlice';
+import React, { useCallback, useState } from 'react'
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Modal } from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
+import { useSelector } from 'react-redux'
+import { RootState } from '../../../state/store'
+import { useAppTheme } from '../../../theme/useAppTheme'
+import { useGetAnalyticsOverviewQuery } from '../../../state/features/apiSlice'
+import type { AnalyticsKPI, AnalyticsParams, AnalyticsPerson } from '../../../types'
 
-// Shared Components
-import { ScreenContainer } from '../../shared/components/ScreenContainer';
-import { AppHeader } from '../../shared/components/AppHeader';
-import { DashboardSection } from '../../shared/components/DashboardSection';
-import { StatCard } from '../../shared/components/StatCard';
+import { ScreenContainer } from '../../shared/components/ScreenContainer'
+import { AppHeader } from '../../shared/components/AppHeader'
 
-interface SummaryMetric {
-    id: string;
-    title: string;
-    value: string | number;
-    subtitle: string;
-    status: 'good' | 'warning' | 'critical';
-    icon: keyof typeof Ionicons.glyphMap;
+type Period = AnalyticsParams['period']
+const PERIODS: { key: Period; label: string }[] = [
+  { key: 'today', label: 'Today' },
+  { key: 'yesterday', label: 'Yesterday' },
+  { key: '7d', label: '7 days' },
+  { key: '30d', label: '30 days' },
+]
+
+const SEVERITY_COLOR: Record<string, string> = { critical: '#d03b3b', high: '#ec835a', medium: '#fab219', low: '#0ca30c' }
+
+const formatValue = (k: AnalyticsKPI, v: number) =>
+  k.format === 'percent' ? `${Math.round(v * 10) / 10}%` : k.format === 'minutes' ? `${Math.round(v)} min` : String(Math.round(v))
+
+const duration = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`)
+
+// Command Analytics (Admin). Same server report as the website's Daily Analytics page.
+const AdminDailySummaryScreen = () => {
+  const theme = useAppTheme()
+  const styles = createStyles(theme)
+  const { user } = useSelector((state: RootState) => state.auth)
+  const [period, setPeriod] = useState<Period>('today')
+  const [operationId, setOperationId] = useState<number | undefined>(undefined)
+  const [role, setRole] = useState<string | undefined>(undefined)
+  const [people, setPeople] = useState<{ title: string; list: AnalyticsPerson[] } | null>(null)
+
+  const { data, isLoading, isFetching, isError, refetch } = useGetAnalyticsOverviewQuery(
+    { period, operation_id: operationId, role },
+    { pollingInterval: period === 'today' ? 60000 : 0 },
+  )
+
+  const onRefresh = useCallback(() => { refetch() }, [refetch])
+
+  const delta = (k: AnalyticsKPI) => {
+    if (!k.has_prev || !k.has_value) return null
+    const d = Math.round((k.value - k.prev) * 10) / 10
+    if (d === 0) return { text: 'same as before', color: theme.colors.textSecondary }
+    const good = k.better === 'up' ? d > 0 : d < 0
+    const unit = k.format === 'percent' ? ' pts' : k.format === 'minutes' ? ' min' : ''
+    return { text: `${d > 0 ? '+' : ''}${d}${unit} ${good ? 'better' : 'worse'}`, color: good ? theme.colors.success : theme.colors.error }
+  }
+
+  const maxHour = Math.max(1, ...(data?.hourly || [0]))
+  const sev = data?.incidents.by_severity || []
+  const sevTotal = Math.max(1, sev.reduce((a, s) => a + s.count, 0))
+  const insightColor = (l: string) => (l === 'bad' ? theme.colors.error : l === 'warn' ? theme.colors.warning : l === 'good' ? theme.colors.success : theme.colors.info)
+
+  const chip = (label: string, active: boolean, onPress: () => void, key: string) => (
+    <TouchableOpacity key={key} onPress={onPress} style={[styles.chip, active && styles.chipActive]} accessibilityRole="button" accessibilityLabel={label}>
+      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
+    </TouchableOpacity>
+  )
+
+  return (
+    <ScreenContainer edges={['top']} scrollable={false}>
+      <AppHeader title="Daily Analytics" subtitle="Attendance, incidents & trends" icon="bar-chart" showBackButton userAvatar={user?.avatar} />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 100, gap: 14 }}
+        refreshControl={<RefreshControl refreshing={!!isFetching && !isLoading} onRefresh={onRefresh} />}
+      >
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          {PERIODS.map((p) => chip(p.label, period === p.key, () => setPeriod(p.key), p.key))}
+        </ScrollView>
+        {data && data.operation_options.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            {chip('All operations', !operationId, () => setOperationId(undefined), 'op-all')}
+            {data.operation_options.map((o) => chip(o.name, operationId === o.id, () => setOperationId(o.id), `op-${o.id}`))}
+          </ScrollView>
+        )}
+        {data && data.role_options.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            {chip('All teams', !role, () => setRole(undefined), 'r-all')}
+            {data.role_options.map((r) => chip(r.label, role === r.role, () => setRole(r.role), `r-${r.role}`))}
+          </ScrollView>
+        )}
+
+        {isLoading ? (
+          <View style={styles.center}><ActivityIndicator color={theme.colors.primary} /><Text style={styles.muted}>Loading the numbers…</Text></View>
+        ) : isError || !data ? (
+          <View style={styles.center}>
+            <Ionicons name="cloud-offline-outline" size={40} color={theme.colors.textSecondary} />
+            <Text style={styles.title}>Could not load the report</Text>
+            <TouchableOpacity onPress={onRefresh} style={styles.retry}><Text style={styles.retryText}>Try again</Text></TouchableOpacity>
+          </View>
+        ) : !data.has_data ? (
+          <View style={styles.center}>
+            <Ionicons name="bar-chart-outline" size={44} color={theme.colors.textSecondary} />
+            <Text style={styles.title}>Nothing to report for this period</Text>
+            <Text style={styles.muted}>Numbers appear once an operation with a roster is running.</Text>
+          </View>
+        ) : (
+          <>
+            <Text style={styles.muted}>{data.range.label}{data.range.includes_today ? ' · live' : ''}</Text>
+
+            {data.insights.length > 0 && (
+              <View style={styles.card}>
+                <Text style={styles.sectionLabel}>WHAT STANDS OUT</Text>
+                {data.insights.map((i, n) => (
+                  <View key={n} style={styles.insightRow}>
+                    <View style={[styles.dot, { backgroundColor: insightColor(i.level) }]} />
+                    <Text style={styles.insightText}>{i.text}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            <View style={styles.grid}>
+              {data.kpis.map((k) => {
+                const d = delta(k)
+                const tap = k.id === 'missed' || k.id === 'attendance'
+                  ? () => setPeople({ title: 'Not checked in', list: data.teams.flatMap((t) => t.missing) })
+                  : undefined
+                return (
+                  <TouchableOpacity key={k.id} style={styles.kpi} activeOpacity={tap ? 0.7 : 1} onPress={tap}>
+                    <Text style={styles.kpiTitle}>{k.title}</Text>
+                    <Text style={styles.kpiValue}>{k.has_value ? formatValue(k, k.value) : '—'}</Text>
+                    <Text style={styles.kpiDetail}>{k.detail}</Text>
+                    {d && <Text style={[styles.kpiDelta, { color: d.color }]}>{d.text}</Text>}
+                  </TouchableOpacity>
+                )
+              })}
+            </View>
+
+            <View style={styles.card}>
+              <Text style={styles.sectionLabel}>ATTENDANCE BY TEAM</Text>
+              <Text style={styles.muted}>Tap a team to see who has not checked in</Text>
+              {data.teams.map((t) => (
+                <TouchableOpacity key={t.role} style={styles.teamRow} onPress={() => setPeople({ title: t.label, list: t.missing })} disabled={t.missing.length === 0}>
+                  <View style={styles.teamHead}>
+                    <Text style={styles.teamName}>{t.label}</Text>
+                    <Text style={styles.teamNum}>{Math.round(t.rate)}% · {t.present}/{t.rostered}</Text>
+                  </View>
+                  <View style={styles.barTrack}>
+                    <View style={[styles.barFill, { width: `${Math.max(2, Math.min(100, t.rate))}%`, backgroundColor: t.rate >= 90 ? theme.colors.success : t.rate >= 70 ? theme.colors.warning : theme.colors.error }]} />
+                  </View>
+                  {t.missing.length > 0 && <Text style={styles.teamMissing}>{t.missing.length} not checked in</Text>}
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View style={styles.card}>
+              <Text style={styles.sectionLabel}>WHEN PEOPLE CHECK IN</Text>
+              <Text style={styles.muted}>By hour of the day (Nigerian time)</Text>
+              <View style={styles.hourly}>
+                {data.hourly.map((n, h) => (
+                  <View key={h} style={styles.hourCol}>
+                    <View style={[styles.hourBar, { height: Math.max(n ? 4 : 1, (n / maxHour) * 80), backgroundColor: n ? theme.colors.info : theme.colors.border }]} />
+                  </View>
+                ))}
+              </View>
+              <View style={styles.hourAxis}>
+                {['12a', '6a', '12p', '6p'].map((l) => <Text key={l} style={styles.axis}>{l}</Text>)}
+              </View>
+            </View>
+
+            <View style={styles.card}>
+              <Text style={styles.sectionLabel}>INCIDENTS</Text>
+              <View style={styles.sevBar}>
+                {sev.filter((s) => s.count > 0).map((s) => (
+                  <View key={s.label} style={{ flex: s.count / sevTotal, backgroundColor: SEVERITY_COLOR[s.label.toLowerCase()] || theme.colors.info }} />
+                ))}
+              </View>
+              <View style={styles.legend}>
+                {sev.map((s) => (
+                  <View key={s.label} style={styles.legendItem}>
+                    <View style={[styles.dot, { backgroundColor: SEVERITY_COLOR[s.label.toLowerCase()] || theme.colors.info }]} />
+                    <Text style={styles.legendText}>{s.label} {s.count}</Text>
+                  </View>
+                ))}
+              </View>
+              {data.incidents.has_response && <Text style={styles.muted}>Average {Math.round(data.incidents.avg_response_min)} min from filed to accepted</Text>}
+              {data.incidents.open_list.length > 0 && <Text style={[styles.sectionLabel, { marginTop: 8 }]}>STILL OPEN</Text>}
+              {data.incidents.open_list.slice(0, 6).map((i) => (
+                <View key={i.id} style={styles.incRow}>
+                  <View style={[styles.sevTag, { backgroundColor: SEVERITY_COLOR[i.severity.toLowerCase()] || theme.colors.info }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.teamName}>{i.title}</Text>
+                    <Text style={styles.muted}>{i.operation} · {i.type} · open {duration(i.minutes_open)}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            {data.operations.length > 0 && (
+              <View style={styles.card}>
+                <Text style={styles.sectionLabel}>OPERATIONS</Text>
+                {data.operations.map((o) => (
+                  <TouchableOpacity key={o.id} style={styles.opRow} onPress={() => setPeople({ title: `${o.name}: not checked in`, list: o.missing })} disabled={o.missing.length === 0}>
+                    <Text style={styles.teamName}>{o.name} <Text style={styles.muted}>· {o.status}</Text></Text>
+                    <Text style={styles.muted}>
+                      Attendance {Math.round(o.rate)}% ({o.present}/{o.rostered}) · late {o.late} · incidents {o.incidents} ({o.open_incidents} open)
+                      {o.has_routine_rate ? ` · routine ${Math.round(o.routine_rate)}%` : ''}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </>
+        )}
+      </ScrollView>
+
+      <Modal visible={!!people} transparent animationType="slide" onRequestClose={() => setPeople(null)}>
+        <View style={styles.modalWrap}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHead}>
+              <Text style={styles.title}>{people?.title}</Text>
+              <TouchableOpacity onPress={() => setPeople(null)} accessibilityLabel="Close"><Ionicons name="close" size={24} color={theme.colors.text} /></TouchableOpacity>
+            </View>
+            <ScrollView>
+              {(people?.list || []).length === 0 ? <Text style={styles.muted}>Nobody to show.</Text> : people!.list.map((p, n) => (
+                <View key={`${p.id}-${n}`} style={styles.personRow}>
+                  <Text style={styles.teamName}>{p.name}</Text>
+                  <Text style={styles.muted}>{p.operation} · {p.role}</Text>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </ScreenContainer>
+  )
 }
 
-// C2b: Admin's own org-wide daily summary, reusing the same real
-// roster/attendance/incident data M&E's Compliance screen already shows -
-// same backend endpoint, same numbers, framed for Admin instead of M&E.
-const AdminDailySummaryScreen = () => {
-    const theme = useAppTheme();
-    const styles = createStyles(theme);
-    const { user } = useSelector((state: RootState) => state.auth);
-    const [refreshing, setRefreshing] = useState(false);
-
-    const {
-        data: summary,
-        isLoading: isLoadingSummary,
-        refetch: refetchSummary,
-    } = useGetComplianceSummaryQuery();
-
-    const onRefresh = useCallback(async () => {
-        setRefreshing(true);
-        await refetchSummary();
-        setRefreshing(false);
-    }, [refetchSummary]);
-
-    const hasData = !!summary?.has_data;
-    const resolutionRate = summary && summary.incident_count > 0
-        ? (summary.resolved_incident_count / summary.incident_count) * 100
-        : null;
-    const statusFor = (rate: number): SummaryMetric['status'] =>
-        rate >= 90 ? 'good' : rate >= 70 ? 'warning' : 'critical';
-
-    const metrics: SummaryMetric[] = summary && hasData
-        ? [
-            {
-                id: 'deployed',
-                title: 'Personnel Deployed',
-                value: summary.roster_count,
-                subtitle: `Rostered across ${summary.operation_count} active operation${summary.operation_count === 1 ? '' : 's'}`,
-                status: 'good',
-                icon: 'people',
-            },
-            {
-                id: 'attendance',
-                title: 'Attendance',
-                value: `${Math.round(summary.attendance_rate)}%`,
-                subtitle: `${summary.present_count} of ${summary.roster_count} rostered checked in`,
-                status: statusFor(summary.attendance_rate),
-                icon: 'checkmark-done',
-            },
-            {
-                id: 'missed',
-                title: 'Missed',
-                value: summary.missed_count,
-                subtitle: `${summary.missed_count} rostered ${summary.missed_count === 1 ? 'person' : 'people'} never checked in`,
-                status: summary.missed_count === 0 ? 'good' : summary.missed_count <= 2 ? 'warning' : 'critical',
-                icon: 'person-remove',
-            },
-            {
-                id: 'incidents',
-                title: 'Incident Resolution',
-                value: resolutionRate === null ? 'N/A' : `${Math.round(resolutionRate)}%`,
-                subtitle: resolutionRate === null
-                    ? 'No incidents reported'
-                    : `${summary.resolved_incident_count} of ${summary.incident_count} incidents resolved`,
-                status: resolutionRate === null ? 'good' : statusFor(resolutionRate),
-                icon: 'alert-circle',
-            },
-        ]
-        : [];
-
-    const buildReportText = () =>
-        `Daily Summary\n\n${hasData
-            ? metrics.map(m => `${m.title}: ${m.value} (${m.status.toUpperCase()})\n${m.subtitle}`).join('\n\n')
-            : 'No data available yet.'}`;
-
-    const handleExportReport = async () => {
-        try {
-            await Share.share({ title: 'daily-summary.txt', message: buildReportText() });
-        } catch {
-            Alert.alert('Error', 'Could not export the report.');
-        }
-    };
-
-    const getStatusColor = (status: SummaryMetric['status']) => {
-        switch (status) {
-            case 'good': return theme.colors.success;
-            case 'warning': return theme.colors.warning;
-            case 'critical': return theme.colors.error;
-        }
-    };
-
-    const renderMetricCard = (item: SummaryMetric) => (
-        <View style={[styles.metricCard, { borderLeftColor: getStatusColor(item.status) }]}>
-            <View style={styles.metricHeader}>
-                <Ionicons name={item.icon} size={24} color={getStatusColor(item.status)} />
-                <View style={[styles.statusDot, { backgroundColor: getStatusColor(item.status) }]} />
-            </View>
-            <Text style={styles.metricValue}>{item.value}</Text>
-            <Text style={styles.metricTitle}>{item.title}</Text>
-            <Text style={styles.metricSubtitle}>{item.subtitle}</Text>
-        </View>
-    );
-
-    return (
-        <ScreenContainer edges={['top']} scrollable={false}>
-            <AppHeader
-                title="Daily Summary"
-                subtitle="Org-Wide Roster & Attendance"
-                icon="bar-chart"
-                showBackButton
-                userAvatar={user?.avatar}
-            />
-
-            <FlatList
-                data={[]}
-                renderItem={null}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-                style={{ flex: 1 }}
-                ListHeaderComponent={
-                    <>
-                        {isLoadingSummary ? (
-                            <DashboardSection title="Today's Numbers">
-                                <View style={styles.emptyState}>
-                                    <Ionicons name="hourglass-outline" size={48} color={theme.colors.textSecondary} />
-                                    <Text style={styles.emptyStateText}>Loading real summary data…</Text>
-                                </View>
-                            </DashboardSection>
-                        ) : hasData ? (
-                            <>
-                                <View style={styles.statsRow}>
-                                    <StatCard
-                                        count={metrics[0]?.value ?? 0}
-                                        label="Deployed"
-                                        color={theme.colors.info}
-                                    />
-                                    <StatCard
-                                        count={`${metrics[1]?.value || '0%'}`}
-                                        label="Attendance"
-                                        color={theme.colors.success}
-                                    />
-                                    <StatCard
-                                        count={metrics[2]?.value ?? 0}
-                                        label="Missed"
-                                        color={theme.colors.error}
-                                    />
-                                </View>
-
-                                <DashboardSection title="Today's Numbers">
-                                    <View style={styles.metricsGrid}>
-                                        {metrics.map((metric) => (
-                                            <View key={metric.id} style={styles.metricWrapper}>
-                                                {renderMetricCard(metric)}
-                                            </View>
-                                        ))}
-                                    </View>
-                                </DashboardSection>
-                            </>
-                        ) : (
-                            <DashboardSection title="Today's Numbers">
-                                <View style={styles.emptyState}>
-                                    <Ionicons name="bar-chart-outline" size={48} color={theme.colors.textSecondary} />
-                                    <Text style={styles.emptyStateText}>No data available yet</Text>
-                                    <Text style={styles.emptyStateSubtext}>This summary appears once there is an active operation with a roster</Text>
-                                </View>
-                            </DashboardSection>
-                        )}
-
-                        <DashboardSection title="Export">
-                            <View style={styles.exportRow}>
-                                <TouchableOpacity
-                                    style={styles.exportBtn}
-                                    onPress={handleExportReport}
-                                    accessibilityLabel="Export report"
-                                    accessibilityRole="button"
-                                >
-                                    <Ionicons name="download" size={20} color={theme.colors.white} />
-                                    <Text style={styles.exportBtnText}>EXPORT REPORT</Text>
-                                </TouchableOpacity>
-                            </View>
-                        </DashboardSection>
-                    </>
-                }
-                contentContainerStyle={{ paddingBottom: 100 }}
-            />
-        </ScreenContainer>
-    );
-};
-
 const createStyles = (theme: any) => StyleSheet.create({
-    statsRow: {
-        flexDirection: 'row',
-        gap: 12,
-        paddingHorizontal: 20,
-        marginTop: -24,
-        marginBottom: 16,
-    },
-    metricsGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 12,
-    },
-    metricWrapper: {
-        width: '48%',
-    },
-    metricCard: {
-        backgroundColor: theme.colors.card,
-        borderRadius: 16,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: theme.colors.border,
-        borderLeftWidth: 4,
-    },
-    metricHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 12,
-    },
-    statusDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-    },
-    metricValue: {
-        fontSize: 28,
-        fontWeight: '800',
-        color: theme.colors.text,
-        marginBottom: 4,
-    },
-    metricTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: theme.colors.text,
-        marginBottom: 2,
-    },
-    metricSubtitle: {
-        fontSize: 11,
-        color: theme.colors.textSecondary,
-    },
-    emptyState: {
-        alignItems: 'center',
-        padding: 32,
-        gap: 8,
-    },
-    emptyStateText: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: theme.colors.text,
-        marginTop: 8,
-    },
-    emptyStateSubtext: {
-        fontSize: 13,
-        color: theme.colors.textSecondary,
-        textAlign: 'center',
-    },
-    exportRow: {
-        flexDirection: 'row',
-        gap: 12,
-    },
-    exportBtn: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-        backgroundColor: theme.colors.primary,
-        padding: 14,
-        borderRadius: 12,
-    },
-    exportBtnText: {
-        color: theme.colors.white,
-        fontSize: 12,
-        fontWeight: '800',
-        letterSpacing: 0.5,
-    },
-});
+  chipRow: { gap: 8, paddingRight: 8 },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: theme.colors.border },
+  chipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+  chipText: { color: theme.colors.text, fontWeight: '700', fontSize: 13 },
+  chipTextActive: { color: theme.colors.white },
+  center: { alignItems: 'center', padding: 32, gap: 8 },
+  title: { fontSize: 16, fontWeight: '800', color: theme.colors.text },
+  muted: { fontSize: 12, color: theme.colors.textSecondary },
+  card: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: theme.colors.border, gap: 8 },
+  sectionLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 1, color: theme.colors.textSecondary },
+  insightRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
+  insightText: { flex: 1, color: theme.colors.text, fontSize: 13 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 5 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  kpi: { width: '48%', backgroundColor: theme.colors.card, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: theme.colors.border, gap: 2 },
+  kpiTitle: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5, color: theme.colors.textSecondary, textTransform: 'uppercase' },
+  kpiValue: { fontSize: 28, fontWeight: '800', color: theme.colors.text },
+  kpiDetail: { fontSize: 11, color: theme.colors.textSecondary },
+  kpiDelta: { fontSize: 11, fontWeight: '700', marginTop: 2 },
+  teamRow: { gap: 4, paddingVertical: 6 },
+  teamHead: { flexDirection: 'row', justifyContent: 'space-between' },
+  teamName: { fontSize: 14, fontWeight: '700', color: theme.colors.text },
+  teamNum: { fontSize: 13, color: theme.colors.textSecondary },
+  teamMissing: { fontSize: 11, color: theme.colors.error },
+  barTrack: { height: 8, borderRadius: 4, backgroundColor: theme.colors.border, overflow: 'hidden' },
+  barFill: { height: 8, borderRadius: 4 },
+  hourly: { flexDirection: 'row', alignItems: 'flex-end', height: 84, gap: 2 },
+  hourCol: { flex: 1, justifyContent: 'flex-end' },
+  hourBar: { borderRadius: 2 },
+  hourAxis: { flexDirection: 'row', justifyContent: 'space-between' },
+  axis: { fontSize: 10, color: theme.colors.textSecondary },
+  sevBar: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', backgroundColor: theme.colors.border, gap: 2 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendText: { fontSize: 12, color: theme.colors.text },
+  incRow: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 4 },
+  sevTag: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
+  opRow: { paddingVertical: 6, gap: 2 },
+  retry: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 12, backgroundColor: theme.colors.primary },
+  retryText: { color: theme.colors.white, fontWeight: '800' },
+  modalWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
+  modalCard: { maxHeight: '75%', backgroundColor: theme.colors.background, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12 },
+  modalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  personRow: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+})
 
-export default AdminDailySummaryScreen;
+export default AdminDailySummaryScreen

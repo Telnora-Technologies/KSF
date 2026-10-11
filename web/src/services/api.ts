@@ -3044,6 +3044,15 @@ class ApiClient {
       return this.request('/guide/questions', { method: 'POST', body: JSON.stringify(payload) });
   }
 
+  async getAnalyticsOverview(params: ApiAnalyticsParams): Promise<{ success: boolean; data: ApiAnalyticsOverview }> {
+      const q = new URLSearchParams();
+      q.set('period', params.period);
+      if (params.period === 'custom') { q.set('from', params.from || ''); q.set('to', params.to || ''); }
+      if (params.operationId) q.set('operation_id', String(params.operationId));
+      if (params.role) q.set('role', params.role);
+      return this.request(`/analytics/overview?${q.toString()}`);
+  }
+
   async sendAssistantMessage(payload: ApiAssistantRequest): Promise<{ success: boolean; data: ApiAssistantResponse }> {
       return this.request('/assistant/message', { method: 'POST', body: JSON.stringify(payload) });
   }
@@ -3533,6 +3542,51 @@ export interface ApiPurgeSummary {
     total: number;
     detached_transport_programs: number;
 }
+
+// Command Analytics (Admin): one report for a day or a range of days. Definitions are on the server
+// (pkg/analytics/model/analytics.go).
+export interface ApiAnalyticsPerson { id: number; name: string; operation: string; role: string }
+export interface ApiAnalyticsKPI {
+    id: string; title: string; value: number; prev: number; has_prev: boolean; has_value: boolean;
+    format: 'percent' | 'count' | 'minutes'; better: 'up' | 'down'; detail: string; series: number[] | null;
+}
+export interface ApiAnalyticsDay {
+    day: string; rostered: number; present: number; late: number; incidents: number; serious: number;
+    critical: number; high: number; medium: number; low: number; routine_sent: number; routine_expected: number;
+}
+export interface ApiAnalyticsTeam { role: string; label: string; rostered: number; present: number; rate: number; late: number; missing: ApiAnalyticsPerson[] }
+export interface ApiAnalyticsOperation {
+    id: number; name: string; status: string; gideon: string; rostered: number; present: number; rate: number; late: number;
+    incidents: number; open_incidents: number; routine_rate: number; has_routine_rate: boolean; missing: ApiAnalyticsPerson[];
+}
+export interface ApiAnalyticsCount { label: string; count: number }
+export interface ApiAnalyticsIncidentRow { id: number; title: string; type: string; severity: string; status: string; operation: string; created_at: string; minutes_open: number }
+export interface ApiAnalyticsOverview {
+    range: { from: string; to: string; days: number; label: string; prev_from: string; prev_to: string; includes_today: boolean };
+    filters: { operation_id: number; role: string };
+    generated_at: string;
+    on_duty_now: number;
+    has_data: boolean;
+    kpis: ApiAnalyticsKPI[];
+    daily: ApiAnalyticsDay[];
+    hourly: number[];
+    teams: ApiAnalyticsTeam[];
+    operations: ApiAnalyticsOperation[];
+    incidents: {
+        total: number; open: number; serious: number; by_severity: ApiAnalyticsCount[]; by_status: ApiAnalyticsCount[]; by_type: ApiAnalyticsCount[];
+        response_buckets: ApiAnalyticsCount[]; avg_response_min: number; has_response: boolean; avg_resolve_min: number; has_resolve: boolean;
+        open_list: ApiAnalyticsIncidentRow[];
+    };
+    routine: { compliance: number; has_compliance: boolean; sent: number; expected: number; issues: number; missing: ApiAnalyticsPerson[] };
+    insights: { level: 'good' | 'info' | 'warn' | 'bad'; text: string }[];
+    operation_options: { id: number; name: string }[];
+    role_options: { role: string; label: string }[];
+}
+export interface ApiAnalyticsParams { period: 'today' | 'yesterday' | '7d' | '30d' | 'custom'; from?: string; to?: string; operationId?: number; role?: string }
+
+export const analyticsApi = {
+    overview: (params: ApiAnalyticsParams) => apiClient.getAnalyticsOverview(params),
+};
 
 // KSF Assistant (Admin only, rule-based): does things for the Admin step by step.
 export interface ApiAssistantOption { value: string; label: string; flow?: string; fields?: Record<string, string> }

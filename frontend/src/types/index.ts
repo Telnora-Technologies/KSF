@@ -1755,6 +1755,39 @@ export interface AssistantRequest {
   confirm?: boolean;
 }
 
+// Command Analytics (Admin) - same report the website shows (pkg/analytics/model/analytics.go).
+export interface AnalyticsPerson { id: number; name: string; operation: string; role: string }
+export interface AnalyticsKPI {
+  id: string; title: string; value: number; prev: number; has_prev: boolean; has_value: boolean;
+  format: 'percent' | 'count' | 'minutes'; better: 'up' | 'down'; detail: string; series: number[] | null;
+}
+export interface AnalyticsTeam { role: string; label: string; rostered: number; present: number; rate: number; late: number; missing: AnalyticsPerson[] }
+export interface AnalyticsOperation {
+  id: number; name: string; status: string; gideon: string; rostered: number; present: number; rate: number; late: number;
+  incidents: number; open_incidents: number; routine_rate: number; has_routine_rate: boolean; missing: AnalyticsPerson[];
+}
+export interface AnalyticsCount { label: string; count: number }
+export interface AnalyticsIncidentRow { id: number; title: string; type: string; severity: string; status: string; operation: string; created_at: string; minutes_open: number }
+export interface AnalyticsOverview {
+  range: { from: string; to: string; days: number; label: string; prev_from: string; prev_to: string; includes_today: boolean };
+  filters: { operation_id: number; role: string };
+  generated_at: string;
+  on_duty_now: number;
+  has_data: boolean;
+  kpis: AnalyticsKPI[];
+  hourly: number[];
+  teams: AnalyticsTeam[];
+  operations: AnalyticsOperation[];
+  incidents: {
+    total: number; open: number; serious: number; by_severity: AnalyticsCount[]; by_type: AnalyticsCount[];
+    response_buckets: AnalyticsCount[]; avg_response_min: number; has_response: boolean; open_list: AnalyticsIncidentRow[];
+  };
+  insights: { level: 'good' | 'info' | 'warn' | 'bad'; text: string }[];
+  operation_options: { id: number; name: string }[];
+  role_options: { role: string; label: string }[];
+}
+export interface AnalyticsParams { period: 'today' | 'yesterday' | '7d' | '30d'; operation_id?: number; role?: string }
+
 export interface AssistantResponse {
   messages: string[];
   flow: string;

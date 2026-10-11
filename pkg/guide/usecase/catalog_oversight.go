@@ -162,7 +162,7 @@ var oversightGuides = []guideTopic{
 		Keywords: []string{"check-ins", "check ins", "attendance", "daily summary", "roster and attendance", "who checked in", "export report"},
 		Steps: []string{
 			"On your home screen, open “Check-ins” (Who checked in, and where) to see who has arrived.",
-			"Open “Daily Summary” (Roster & Attendance) for the day’s roster and attendance together.",
+			"Open “Daily Analytics” for attendance, late check-ins, incidents and routine checks, by day, week or month, with what stands out.",
 			"Tap “EXPORT REPORT” to save the summary.",
 		},
 		Tip:   "The summary appears once there is a running operation with a roster.",
