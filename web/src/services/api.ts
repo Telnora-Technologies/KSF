@@ -815,6 +815,10 @@ export interface ApiAttendanceCheckPayload {
   longitude: number;
   address: string;
   mock_location?: boolean;
+  // Secure check-in (see utils/secureCheckIn.ts)
+  accuracy_m?: number;
+  device_id?: string;
+  unlock_method?: 'biometric' | 'pin';
 }
 
 // M&E / Admin "My Team" overview: the M&E team itself and every team on every running operation.

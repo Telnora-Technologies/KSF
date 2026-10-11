@@ -3,6 +3,7 @@ package usecase
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -51,6 +52,12 @@ func guardCheck(db *gorm.DB, actor userModel.Users, opID uint, kind string, req 
 	device := strings.TrimSpace(req.DeviceId)
 	if len(device) > 64 {
 		device = device[:64]
+	}
+	// Once everyone has updated, the owner sets REQUIRE_SECURE_CHECKIN=true on the server so a check-in
+	// that leaves out the phone details (an old app, or someone trying to skip the checks) is refused.
+	if device == "" && os.Getenv("REQUIRE_SECURE_CHECKIN") == "true" {
+		return "", refuse(db, actor, opID, kind, model.ReasonNoUnlock,
+			"Please update the KSF app (or use the latest website) to check in.", nil, acc)
 	}
 	if device != "" {
 		if req.UnlockMethod != "biometric" && req.UnlockMethod != "pin" {

@@ -6,6 +6,7 @@ import { attendanceApi, routineCheckApi, guideApi, ApiAttendanceRecord, ApiAtten
 import GuidePanel from './GuidePanel';
 import { setGuideOpen, useGuideOpen } from './guideOpenState';
 import { useAuth } from '../../hooks/useAuth';
+import { confirmItIsYou, getDeviceId } from '../../utils/secureCheckIn';
 
 // Twin of the phone's AttendanceCard: the morning Check In / evening Check Out
 // card. Each tap reads the browser's location and the server records the time
@@ -13,7 +14,7 @@ import { useAuth } from '../../hooks/useAuth';
 const timeOf = (iso?: string) =>
   iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
 
-const readPosition = (): Promise<{ latitude: number; longitude: number; address: string }> =>
+const readPosition = (): Promise<{ latitude: number; longitude: number; address: string; accuracy_m?: number }> =>
   new Promise((resolve, reject) => {
     if (!('geolocation' in navigator)) {
       reject(new Error('This browser cannot share its location, so a check-in cannot show where you are.'));
@@ -25,7 +26,7 @@ const readPosition = (): Promise<{ latitude: number; longitude: number; address:
         const longitude = pos.coords.longitude;
         // No street-name lookup on the web (no maps key); the exact position is
         // what is saved, and it opens on a map from the check-in list.
-        resolve({ latitude, longitude, address: `${latitude.toFixed(5)}, ${longitude.toFixed(5)}` });
+        resolve({ latitude, longitude, address: `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`, accuracy_m: pos.coords.accuracy > 0 ? pos.coords.accuracy : undefined });
       },
       () => reject(new Error('Location permission is needed so your check-in can show where you are. Allow location for this site and try again.')),
       { enableHighAccuracy: true, timeout: 15000 },
@@ -35,6 +36,7 @@ const readPosition = (): Promise<{ latitude: number; longitude: number; address:
 const AttendanceMain: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
   const [status, setStatus] = useState<ApiAttendanceStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -73,8 +75,11 @@ const AttendanceMain: React.FC = () => {
     }
     setBusy(true);
     try {
+      // Admin and M&E are exempt on the server, so they are not asked to prove it is them.
+      const exempt = user?.selectedRole === 'admin' || user?.selectedRole === 'monitoring_evaluation';
+      const unlock_method = exempt ? undefined : await confirmItIsYou(user?.id ?? '', `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim());
       const where = await readPosition();
-      const payload = { ...where, operation_id: opId };
+      const payload = { ...where, operation_id: opId, device_id: exempt ? undefined : getDeviceId(), unlock_method };
       const res = kind === 'in' ? await attendanceApi.checkIn(payload) : await attendanceApi.checkOut(payload);
       if (!res.success) throw new Error(res.message || 'Please try again.');
       const dist = kind === 'in'

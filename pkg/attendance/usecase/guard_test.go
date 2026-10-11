@@ -163,6 +163,15 @@ func TestOlderPhonesSkipPhoneChecksButNotLocation(t *testing.T) {
 	require.ErrorContains(t, err, "from the venue")
 }
 
+func TestRequireSecureSwitchRefusesPhonesWithoutDetails(t *testing.T) {
+	_, _, p := gWorld(t, "una")
+	t.Setenv("REQUIRE_SECURE_CHECKIN", "true")
+	_, err := CheckIn(p[0], model.CheckRequest{Latitude: venueLat, Longitude: venueLng})
+	require.ErrorContains(t, err, "update the KSF app")
+	_, err = CheckIn(p[0], at(0))
+	require.NoError(t, err)
+}
+
 func TestAdminIsExempt(t *testing.T) {
 	_, admin, _ := gWorld(t)
 	r := at(0.05)
