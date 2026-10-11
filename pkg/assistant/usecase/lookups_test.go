@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
+
+// incidentSeq gives every test incident its own code (the automatic one is time-based and can repeat).
+var incidentSeq int
 
 type lookupWorld struct {
 	db        *gorm.DB
@@ -58,7 +62,8 @@ func newLookupWorld(t *testing.T) lookupWorld {
 func (w lookupWorld) incident(t *testing.T, op uint, severity, status string, ago time.Duration) {
 	t.Helper()
 	oid := op
-	in := incidentModel.Incident{Title: "Gate " + severity, Type: "access", Severity: severity, Status: status, CreatorId: w.admin.ID, OperationId: &oid}
+	incidentSeq++
+	in := incidentModel.Incident{IncidentCode: fmt.Sprintf("T-%d", incidentSeq), Title: "Gate " + severity, Type: "access", Severity: severity, Status: status, CreatorId: w.admin.ID, OperationId: &oid}
 	require.NoError(t, w.db.Create(&in).Error)
 	require.NoError(t, w.db.Model(&incidentModel.Incident{}).Where("id = ?", in.ID).Update("created_at", time.Now().Add(-ago)).Error)
 }
