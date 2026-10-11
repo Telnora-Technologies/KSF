@@ -36,12 +36,18 @@ export async function confirmItIsYou(reason: string): Promise<UnlockMethod> {
   if (enrolledLevel === LocalAuthentication.SecurityLevel.NONE) {
     throw new Error('Your phone has no screen lock. Set a fingerprint or a PIN in your phone settings, then try again.')
   }
-  const fingerprint = hasHardware && (await LocalAuthentication.isEnrolledAsync())
+  const enrolled = hasHardware && (await LocalAuthentication.isEnrolledAsync())
+  // A phone that CAN read fingerprints must have one saved: the person has to add their own first.
+  if (hasHardware && !enrolled) {
+    throw new Error('Your phone can use a fingerprint but none is saved. Open your phone Settings, go to Security, add your fingerprint, then try again.')
+  }
+  const fingerprint = enrolled
   const result = await LocalAuthentication.authenticateAsync({
     promptMessage: reason,
     cancelLabel: 'Cancel',
-    // Phones that cannot do fingerprints fall back to the phone's PIN / pattern.
-    disableDeviceFallback: false,
+    // With a saved fingerprint only the fingerprint is accepted; phones that cannot read
+    // fingerprints use the phone's PIN / pattern instead.
+    disableDeviceFallback: fingerprint,
   })
   if (!result.success) {
     throw new Error('We could not confirm it is you, so nothing was recorded. Try again.')
