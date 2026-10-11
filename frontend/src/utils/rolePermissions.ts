@@ -567,8 +567,9 @@ export const canAccessScreen = (role: UserRole, screenName: string, extraScreens
   // Guide card "did nothing" on the phone.
   if (screenName === 'guide') return true;
 
-  // KSF Assistant: Admin only (the server refuses anyone else as well).
-  if (screenName === 'assistant') return role === 'admin';
+  // KSF Assistant: every signed-in role. What each role is offered, and what it may do, is
+  // decided by the server per role (the Admin-only actions stay Admin only there).
+  if (screenName === 'assistant') return true;
 
   const allowed = extraScreens.length ? [...perms.allowedScreens, ...extraScreens] : perms.allowedScreens;
 

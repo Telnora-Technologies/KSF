@@ -190,7 +190,7 @@ func sideQuestion(db *gorm.DB, actor userModel.Users, current *flowDef, text str
 	if text == "" {
 		return nil, false
 	}
-	sfl := matchFlow(text)
+	sfl := matchFlow(db, actor, text)
 	if sfl == nil || sfl.Lookup == nil || sfl.ID == current.ID {
 		return nil, false
 	}

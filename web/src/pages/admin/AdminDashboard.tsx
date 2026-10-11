@@ -171,7 +171,7 @@ const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
-      <GuideCard />
+      <GuideCard withAssistant={false} />
 
       <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3 shadow-sm">
         <div className="flex items-center gap-4">

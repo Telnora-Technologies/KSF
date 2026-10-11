@@ -68,6 +68,9 @@ type flowDef struct {
 	Execute func(db *gorm.DB, actor userModel.Users, f fields) (result, error)
 	// Lookup answers a question without changing anything (look-ups only).
 	Lookup func(db *gorm.DB, actor userModel.Users, f fields) (result, error)
+	// Who says which people may use this. Left empty it is Admin only, so a flow written for the
+	// Admin can never be reached by anyone else by accident. The server checks it on every message.
+	Who func(db *gorm.DB, actor userModel.Users) bool
 }
 
 var flows []flowDef
@@ -81,13 +84,33 @@ func findFlow(id string) *flowDef {
 	return nil
 }
 
+// allowedFor says whether this person may use the flow (Admin only unless the flow says otherwise).
+func allowedFor(db *gorm.DB, actor userModel.Users, fl *flowDef) bool {
+	if fl == nil {
+		return false
+	}
+	if fl.Who == nil {
+		return userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN)
+	}
+	return fl.Who(db, actor)
+}
+
+// flowsFor is the flows this person may use.
+func flowsFor(db *gorm.DB, actor userModel.Users) []flowDef {
+	out := make([]flowDef, 0, len(flows))
+	for i := range flows {
+		if allowedFor(db, actor, &flows[i]) {
+			out = append(out, flows[i])
+		}
+	}
+	return out
+}
+
 // ---------------------------------------------------------------- entry point
 
-// Message handles one message from the Admin's app.
+// Message handles one message from anyone signed in. What they are offered, and what the server
+// lets them do, depends on their role (see flowDef.Who).
 func Message(actor userModel.Users, in model.Request) (model.Response, error) {
-	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
-		return model.Response{}, errors.New("the Assistant is for Admin only")
-	}
 	db := database.GetDB()
 	f := cleanFields(in.Fields)
 	if in.Flow == "" {
@@ -96,6 +119,9 @@ func Message(actor userModel.Users, in model.Request) (model.Response, error) {
 	fl := findFlow(in.Flow)
 	if fl == nil {
 		return model.Response{}, errors.New("I do not know that action")
+	}
+	if !allowedFor(db, actor, fl) {
+		return model.Response{}, errors.New("that is not something your role can do")
 	}
 	return advance(db, actor, fl, f, in), nil
 }
@@ -117,9 +143,10 @@ func cleanFields(in map[string]string) fields {
 	return out
 }
 
-func menu() []model.Option {
-	opts := make([]model.Option, 0, len(flows))
-	for _, fl := range flows {
+func menu(db *gorm.DB, actor userModel.Users) []model.Option {
+	mine := flowsFor(db, actor)
+	opts := make([]model.Option, 0, len(mine))
+	for _, fl := range mine {
 		opts = append(opts, model.Option{Value: fl.ID, Label: fl.Title, Flow: fl.ID})
 	}
 	return opts
@@ -134,9 +161,22 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 		return opening(db, actor)
 	}
 	mem, haveMem := recall(actor.ID)
-	fl := matchFlow(text)
+	fl := matchFlow(db, actor, text)
 	if fl == nil {
 		fl = inferFlow(db, text)
+	}
+	// Something that exists but is not for this person's role: say so plainly, offer what is.
+	if fl == nil {
+		if other := matchFlowIn(allFlowPtrs(), text); other != nil {
+			resp.Messages = []string{"I cannot do that one for your role. Here is what I can do for you:"}
+			resp.Menu = menu(db, actor)
+			return resp
+		}
+	}
+	if fl != nil && !allowedFor(db, actor, fl) {
+		resp.Messages = []string{"I cannot do that one for your role. Here is what I can do for you:"}
+		resp.Menu = menu(db, actor)
+		return resp
 	}
 	// "and traffic only?", "what about yesterday?": a short follow-up to the last look-up.
 	followUp := false
@@ -190,7 +230,7 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 		return first
 	}
 	resp.Messages = []string{"I did not quite understand that. Here is what I can do:"}
-	resp.Menu = menu()
+	resp.Menu = menu(db, actor)
 	return resp
 }
 
@@ -210,13 +250,30 @@ func normalise(s string) string {
 }
 
 // matchFlow picks the action whose keywords best fit what was typed (nil if none fits well).
-func matchFlow(text string) *flowDef {
+func matchFlow(db *gorm.DB, actor userModel.Users, text string) *flowDef {
+	var mine []*flowDef
+	for i := range flows {
+		if allowedFor(db, actor, &flows[i]) {
+			mine = append(mine, &flows[i])
+		}
+	}
+	return matchFlowIn(mine, text)
+}
+
+func allFlowPtrs() []*flowDef {
+	out := make([]*flowDef, 0, len(flows))
+	for i := range flows {
+		out = append(out, &flows[i])
+	}
+	return out
+}
+
+func matchFlowIn(list []*flowDef, text string) *flowDef {
 	toks := canonTokens(text)
 	padded := " " + strings.Join(toks, " ") + " "
 	var best *flowDef
 	bestScore := 0
-	for i := range flows {
-		fl := &flows[i]
+	for _, fl := range list {
 		score := 0
 		for _, k := range fl.Keywords {
 			kn := strings.Join(canonTokens(k), " ")
@@ -232,8 +289,7 @@ func matchFlow(text string) *flowDef {
 		return best
 	}
 	// Nothing matched exactly: forgive typos ("creat an operashun", "archived the operation").
-	for i := range flows {
-		fl := &flows[i]
+	for _, fl := range list {
 		score := 0
 		for _, k := range fl.Keywords {
 			kt := canonTokens(k)
@@ -416,7 +472,7 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 		} else {
 			resp.Messages = res.Messages
 		}
-		resp.Menu = append(res.Follow, menu()...)
+		resp.Menu = append(res.Follow, menu(db, actor)...)
 		resp.Fields = fields{}
 		return resp
 	}
@@ -474,10 +530,10 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 	resp.Fields = fields{}
 	if err != nil {
 		resp.Messages = []string{"I could not do that: " + err.Error(), "Nothing was changed by this step."}
-		resp.Menu = menu()
+		resp.Menu = menu(db, actor)
 		return resp
 	}
-	userrepo.UpdateAuditLog(actor, "assistant", "admin used the KSF Assistant: "+fl.Title)
+	userrepo.UpdateAuditLog(actor, "assistant", "used the KSF Assistant: "+fl.Title)
 	resp.Messages = res.Messages
 	resp.Secret = res.Secret
 	resp.Menu = append(res.Follow, model.Option{Value: "menu", Label: "Something else", Flow: ""})

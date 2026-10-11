@@ -294,7 +294,8 @@ const OperationMapCard: React.FC = () => {
 
 // KSF Guide: a welcome by name (from real facts about the person's day) and the way in to the
 // rule-based how-to helper. It is not AI: the server writes the greeting and holds the guides.
-export const GuideCard: React.FC = () => {
+// The Admin has its own bigger Assistant card, so it asks for the Guide card without the Assistant button.
+export const GuideCard: React.FC<{ withAssistant?: boolean }> = ({ withAssistant = true }) => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const { data: me } = useGetGuideMeQuery();
@@ -320,6 +321,17 @@ export const GuideCard: React.FC = () => {
         <Ionicons name="chatbubble-ellipses-outline" size={20} color="#FFFFFF" />
         <Text style={styles.bigButtonText}>Ask KSF Guide</Text>
       </TouchableOpacity>
+      {withAssistant && (
+        <TouchableOpacity
+          style={[styles.bigButton, styles.bigButtonOutline, { borderColor: theme.colors.primary }]}
+          onPress={() => router.push('/(app)/assistant' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Open the Assistant"
+        >
+          <Ionicons name="construct-outline" size={20} color={theme.colors.primary} />
+          <Text style={[styles.bigButtonText, { color: theme.colors.primary }]}>Open the Assistant</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 };

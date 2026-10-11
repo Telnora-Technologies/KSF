@@ -65,6 +65,14 @@ func (w lookupWorld) incident(t *testing.T, op uint, severity, status string, ag
 	incidentSeq++
 	in := incidentModel.Incident{IncidentCode: fmt.Sprintf("T-%d", incidentSeq), Title: "Gate " + severity, Type: "access", Severity: severity, Status: status, CreatorId: w.admin.ID, OperationId: &oid}
 	require.NoError(t, w.db.Create(&in).Error)
+	// "an hour ago" must still be today (Nigerian time) even when the test runs just after midnight
+	if ago <= 3*time.Hour {
+		n := time.Now().In(timeutil.WAT)
+		sinceMidnight := n.Sub(time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, timeutil.WAT))
+		if ago > sinceMidnight/2 {
+			ago = sinceMidnight / 2
+		}
+	}
 	require.NoError(t, w.db.Model(&incidentModel.Incident{}).Where("id = ?", in.ID).Update("created_at", time.Now().Add(-ago)).Error)
 }
 

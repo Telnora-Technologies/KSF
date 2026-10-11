@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LogIn, LogOut, Loader2, AlertTriangle, CheckCircle2, Bell, ClipboardList, Map as MapIcon, MapPin, Megaphone, Send, HelpCircle, MessageCircleQuestion } from 'lucide-react';
+import { LogIn, LogOut, Loader2, AlertTriangle, CheckCircle2, Bell, ClipboardList, Map as MapIcon, MapPin, Megaphone, Send, HelpCircle, MessageCircleQuestion, Bot } from 'lucide-react';
 import { venueDistanceText } from '../../utils/distance';
 import { attendanceApi, routineCheckApi, guideApi, ApiAttendanceRecord, ApiAttendanceStatus } from '../../services/api';
 import GuidePanel from './GuidePanel';
+import AssistantPanel from './AssistantPanel';
 import { setGuideOpen, useGuideOpen } from './guideOpenState';
 import { useAuth } from '../../hooks/useAuth';
 import { confirmItIsYou, getDeviceId } from '../../utils/secureCheckIn';
@@ -251,8 +252,10 @@ const OperationMapCard: React.FC = () => {
 
 // KSF Guide: a welcome by name (from real facts about the person's day) and the way in to the
 // rule-based how-to helper. It is not AI: the server writes the greeting and holds the guides.
-export const GuideCard: React.FC = () => {
+// The Admin has its own bigger Assistant card, so it asks for this one without the Assistant button.
+export const GuideCard: React.FC<{ withAssistant?: boolean }> = ({ withAssistant = true }) => {
   const [hello, setHello] = useState('Ask me how to do things.');
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const open = useGuideOpen();
   useEffect(() => {
     guideApi.me().then((res) => {
@@ -272,6 +275,12 @@ export const GuideCard: React.FC = () => {
         <MessageCircleQuestion className="w-5 h-5" /> Ask KSF Guide
       </button>
       {open && <GuidePanel onClose={() => setGuideOpen(false)} />}
+      {withAssistant && (
+        <button onClick={() => setAssistantOpen(true)} className="w-full h-14 rounded-2xl border-2 border-indigo-600 text-indigo-600 hover:bg-indigo-50 text-lg font-extrabold flex items-center justify-center gap-2">
+          <Bot className="w-5 h-5" /> Open the Assistant
+        </button>
+      )}
+      {assistantOpen && <AssistantPanel onClose={() => setAssistantOpen(false)} />}
     </div>
   );
 };

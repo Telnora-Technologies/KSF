@@ -68,14 +68,20 @@ func send(t *testing.T, actor userModel.Users, prev model.Response, answer, choi
 
 func said(r model.Response) string { return strings.Join(r.Messages, " | ") }
 
-func TestOnlyAdminMayUseTheAssistant(t *testing.T) {
+func TestEveryoneMayOpenTheAssistantButOnlyAdminGetsAdminActions(t *testing.T) {
 	db := asstDB(t)
 	member := asstUser(t, db, "Dan", "Member", "dan", userModel.ROLE_ACCESS_CONTROL)
-	_, err := Message(member, model.Request{})
+	r, err := Message(member, model.Request{})
+	require.NoError(t, err)
+	for _, o := range r.Menu {
+		require.NotEqual(t, "create-operation", o.Flow, "an Admin action must never be offered to a team member")
+	}
+	// asking for an Admin action by flow name, or by typing it, is refused
+	_, err = Message(member, model.Request{Flow: "create-operation"})
 	require.Error(t, err)
-	gideon := asstUser(t, db, "Gid", "Eon", "gid", userModel.ROLE_GIDEON)
-	_, err = Message(gideon, model.Request{})
-	require.Error(t, err)
+	r, err = Message(member, model.Request{Answer: "reset password for dan"})
+	require.NoError(t, err)
+	require.Contains(t, said(r), "cannot do that one for your role")
 	admin := asstUser(t, db, "Ada", "Admin", "ada", userModel.ROLE_ADMIN)
 	_, err = Message(admin, model.Request{})
 	require.NoError(t, err)

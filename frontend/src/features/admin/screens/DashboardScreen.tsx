@@ -52,7 +52,7 @@ const AdminDashboardScreen = () => {
           <StatCard count={stats?.audits_last_7_days || 0} label="Recent Activity" color={theme.colors.error} />
       </View>
 
-      <GuideCard />
+      <GuideCard withAssistant={false} />
       <AssistantCard />
 
       <DashboardSection title="Hierarchy Management">

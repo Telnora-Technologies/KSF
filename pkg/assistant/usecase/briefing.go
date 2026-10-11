@@ -186,10 +186,13 @@ func greetingFor(actor userModel.Users) string {
 // opening is what the Admin sees when the Assistant opens: a greeting, what needs attention (with
 // buttons to fix it), and the menu of things it can do.
 func opening(db *gorm.DB, actor userModel.Users) model.Response {
+	if !isAdmin(actor) {
+		return roleOpening(db, actor)
+	}
 	resp := model.Response{Fields: fields{}, Done: true}
 	br := briefingResult(buildBriefing(db, actor))
 	resp.Messages = append([]string{greetingFor(actor)}, br.Messages...)
 	resp.Messages = append(resp.Messages, "What would you like me to do?")
-	resp.Menu = append(br.Follow, menu()...)
+	resp.Menu = append(br.Follow, menu(db, actor)...)
 	return resp
 }

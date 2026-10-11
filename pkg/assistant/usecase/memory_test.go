@@ -7,6 +7,7 @@ import (
 
 	"github.com/ksf-service/pkg/assistant/model"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/timeutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -34,7 +35,10 @@ func TestAndTrafficOnlyFollowsTheLastQuestion(t *testing.T) {
 func TestWhatAboutYesterdayKeepsTheOperation(t *testing.T) {
 	w := newLookupWorld(t)
 	w.incident(t, w.michael.ID, "high", "Open", time.Hour)
-	w.incident(t, w.michael.ID, "low", "Resolved", 30*time.Hour)
+	// yesterday at noon, whatever the time of day the test runs
+	nowWAT := time.Now().In(timeutil.WAT)
+	yesterdayNoon := time.Date(nowWAT.Year(), nowWAT.Month(), nowWAT.Day()-1, 12, 0, 0, 0, timeutil.WAT)
+	w.incident(t, w.michael.ID, "low", "Resolved", nowWAT.Sub(yesterdayNoon))
 
 	r := send(t, w.admin, model.Response{}, "incidents on ops michael today", "", false)
 	require.Contains(t, said(r), "1 incident(s) on Ops Michael today")
