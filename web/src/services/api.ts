@@ -3053,6 +3053,11 @@ class ApiClient {
       return this.request(`/analytics/overview?${q.toString()}`);
   }
 
+  // Admin: forget a person's registered check-in phone (they got a new one).
+  async resetCheckInPhone(userId: number): Promise<{ success: boolean; message?: string }> {
+      return this.request(`/attendance/devices/${userId}/reset`, { method: 'POST' });
+  }
+
   async sendAssistantMessage(payload: ApiAssistantRequest): Promise<{ success: boolean; data: ApiAssistantResponse }> {
       return this.request('/assistant/message', { method: 'POST', body: JSON.stringify(payload) });
   }
@@ -3561,6 +3566,7 @@ export interface ApiAnalyticsOperation {
 }
 export interface ApiAnalyticsCount { label: string; count: number }
 export interface ApiAnalyticsIncidentRow { id: number; title: string; type: string; severity: string; status: string; operation: string; created_at: string; minutes_open: number }
+export interface ApiAnalyticsRefused { user_id: number; name: string; operation: string; kind: 'in' | 'out'; reason: string; message: string; distance_m: number; when: string }
 export interface ApiAnalyticsOverview {
     range: { from: string; to: string; days: number; label: string; prev_from: string; prev_to: string; includes_today: boolean };
     filters: { operation_id: number; role: string };
@@ -3578,11 +3584,16 @@ export interface ApiAnalyticsOverview {
         open_list: ApiAnalyticsIncidentRow[];
     };
     routine: { compliance: number; has_compliance: boolean; sent: number; expected: number; issues: number; missing: ApiAnalyticsPerson[] };
+    refused: { total: number; people: number; by_reason: ApiAnalyticsCount[]; list: ApiAnalyticsRefused[] };
     insights: { level: 'good' | 'info' | 'warn' | 'bad'; text: string }[];
     operation_options: { id: number; name: string }[];
     role_options: { role: string; label: string }[];
 }
 export interface ApiAnalyticsParams { period: 'today' | 'yesterday' | '7d' | '30d' | 'custom'; from?: string; to?: string; operationId?: number; role?: string }
+
+export const checkInSecurityApi = {
+    resetPhone: (userId: number) => apiClient.resetCheckInPhone(userId),
+};
 
 export const analyticsApi = {
     overview: (params: ApiAnalyticsParams) => apiClient.getAnalyticsOverview(params),

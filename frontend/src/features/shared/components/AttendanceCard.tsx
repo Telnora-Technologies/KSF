@@ -16,6 +16,7 @@ import {
 import { RootState } from '../../../state/store';
 import type { AttendanceCheckPayload, AttendanceRecord } from '../../../types';
 import { venueDistanceText } from '../../../utils/distance';
+import { confirmItIsYou, getDeviceId } from '../../../utils/secureCheckIn';
 import { askForBackgroundLocation, startBackgroundLocation, stopBackgroundLocation } from '../../../utils/backgroundLocation';
 
 // The morning Check In / evening Check Out card, shown on every working role's
@@ -44,7 +45,8 @@ async function readPosition(): Promise<Omit<AttendanceCheckPayload, 'operation_i
   } catch {
     // The map position is still saved even when the street name can't be looked up.
   }
-  return { latitude, longitude, address, mock_location: Boolean((position as any).mocked) };
+  const accuracy_m = typeof position.coords.accuracy === 'number' && position.coords.accuracy > 0 ? position.coords.accuracy : undefined;
+  return { latitude, longitude, address, mock_location: Boolean((position as any).mocked), accuracy_m };
 }
 
 const AttendanceMain: React.FC = () => {
@@ -53,6 +55,7 @@ const AttendanceMain: React.FC = () => {
   const { data: status, isLoading, isError, refetch } = useGetMyAttendanceQuery();
   const [checkIn] = useCheckInMutation();
   const [checkOut] = useCheckOutMutation();
+  const { selectedRole } = useSelector((state: RootState) => state.auth);
   const [busy, setBusy] = useState(false);
   const [chosenOp, setChosenOp] = useState<number | null>(null);
 
@@ -71,8 +74,12 @@ const AttendanceMain: React.FC = () => {
     }
     setBusy(true);
     try {
+      // Admin and M&E are exempt on the server, so they are not asked to prove it is them.
+      const exempt = selectedRole === 'admin' || selectedRole === 'monitoring_evaluation';
+      const unlock_method = exempt ? undefined : await confirmItIsYou(kind === 'in' ? 'Confirm it is you to check in' : 'Confirm it is you to check out');
       const where = await readPosition();
-      const payload: AttendanceCheckPayload = { ...where, operation_id: opId };
+      const device_id = exempt ? undefined : await getDeviceId();
+      const payload: AttendanceCheckPayload = { ...where, operation_id: opId, device_id, unlock_method };
       if (kind === 'in') {
         const done = await checkIn(payload).unwrap();
         const dist = venueDistanceText(done.in_distance_m, done.in_outside_venue);

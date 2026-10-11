@@ -193,6 +193,19 @@ const AdminDailySummaryScreen = () => {
               ))}
             </View>
 
+            {data.refused && data.refused.total > 0 && (
+              <View style={styles.card}>
+                <Text style={styles.sectionLabel}>CHECK-INS TURNED AWAY</Text>
+                <Text style={styles.muted}>{data.refused.total} by {data.refused.people} {data.refused.people === 1 ? 'person' : 'people'}. Reset a phone on the website.</Text>
+                {data.refused.list.slice(0, 8).map((r, n) => (
+                  <View key={`${r.user_id}-${n}`} style={styles.opRow}>
+                    <Text style={styles.teamName}>{r.name} <Text style={styles.muted}>· check-{r.kind}</Text></Text>
+                    <Text style={styles.muted}>{r.reason}{r.distance_m > 0 ? ` · ${Math.round(r.distance_m)} m away` : ''} · {r.when}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
             {data.operations.length > 0 && (
               <View style={styles.card}>
                 <Text style={styles.sectionLabel}>OPERATIONS</Text>

@@ -182,6 +182,11 @@ func CheckIn(actor userModel.Users, req model.CheckRequest) (model.View, error) 
 		return model.View{}, errors.New("you have already checked in today for this operation")
 	}
 
+	device, gerr := guardCheck(db, actor, opID, "in", req)
+	if gerr != nil {
+		return model.View{}, gerr
+	}
+
 	rec := model.Attendance{
 		UserId:       actor.ID,
 		OperationId:  opID,
@@ -191,6 +196,10 @@ func CheckIn(actor userModel.Users, req model.CheckRequest) (model.View, error) 
 		InLongitude:  req.Longitude,
 		InAddress:    trim(req.Address, 255),
 		MockLocation: req.MockLocation,
+		DeviceId:     device,
+	}
+	if device != "" {
+		rec.UnlockMethod = req.UnlockMethod
 	}
 	if meters, outside, ok := venueDistance(db, opID, req.Latitude, req.Longitude); ok {
 		rec.InDistanceM = &meters
@@ -235,6 +244,10 @@ func CheckOut(actor userModel.Users, req model.CheckRequest) (model.View, error)
 		return model.View{}, errors.New("you have not checked in today for this operation")
 	}
 	opID := rec.OperationId
+
+	if _, gerr := guardCheck(db, actor, opID, "out", req); gerr != nil {
+		return model.View{}, gerr
+	}
 
 	now := time.Now()
 	lat, lng := req.Latitude, req.Longitude

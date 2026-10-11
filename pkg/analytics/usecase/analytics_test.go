@@ -27,7 +27,7 @@ func anDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, db.AutoMigrate(&userModel.Users{}, &userModel.Roles{}, &userModel.UserRoles{}, &userModel.Audit{},
-		&opModel.OperationalZones{}, &opModel.Operations{}, &srModel.SpecialRoleAssignment{}, &attendanceModel.Attendance{},
+		&opModel.OperationalZones{}, &opModel.Operations{}, &srModel.SpecialRoleAssignment{}, &attendanceModel.Attendance{}, &attendanceModel.CheckAttempt{},
 		&rcModel.RoutineCheck{}, &incidentModel.IncidentLocation{}, &incidentModel.Incident{}))
 	database.SetTestDB(db)
 	return db
@@ -316,4 +316,25 @@ func TestScheduledAndCancelledOperationsDoNotCount(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, o.Operations, 1)
 	require.InDelta(t, 80.0, kpiByID(o, "attendance").Value, 0.001)
+}
+
+func TestRefusedAttemptsAreListed(t *testing.T) {
+	w := newAnWorld(t)
+	d := 340.0
+	for i := 0; i < 3; i++ {
+		require.NoError(t, w.db.Create(&attendanceModel.CheckAttempt{UserId: w.u1.ID, OperationId: w.opA.ID, Kind: "in", Reason: "outside_venue", Message: "far", DistanceM: &d}).Error)
+	}
+	require.NoError(t, w.db.Create(&attendanceModel.CheckAttempt{UserId: w.u2.ID, OperationId: w.opA.ID, Kind: "in", Reason: "wrong_phone", Message: "other phone"}).Error)
+	o, err := Overview(w.admin, model.Request{Period: "today"})
+	require.NoError(t, err)
+	require.Equal(t, 4, o.Refused.Total)
+	require.Equal(t, 2, o.Refused.People)
+	require.Len(t, o.Refused.List, 4)
+	found := false
+	for _, i := range o.Insights {
+		if i.Level == "bad" && strings.Contains(i.Text, "turned away 3 times") {
+			found = true
+		}
+	}
+	require.True(t, found)
 }

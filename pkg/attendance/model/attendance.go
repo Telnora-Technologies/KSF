@@ -58,6 +58,43 @@ type Attendance struct {
 	HoursWorked float64 `json:"hours_worked"`
 	// The phone says the position came from a mock-location app.
 	MockLocation bool `gorm:"default:false" json:"mock_location"`
+
+	// Secure check-in: which registered phone made the check-in and how the person proved it
+	// was them ("biometric" or "pin"). Blank for older app versions that do not send them.
+	DeviceId     string `gorm:"type:varchar(64)" json:"-"`
+	UnlockMethod string `gorm:"type:varchar(16)" json:"unlock_method,omitempty"`
+}
+
+// UserDevice is the one phone a person's check-ins must come from. Registered by the person's
+// first secure check-in; the Admin can reset it (new phone). One row per person.
+type UserDevice struct {
+	ID           uint      `json:"id"`
+	UserId       uint      `gorm:"not null;uniqueIndex" json:"user_id"`
+	DeviceId     string    `gorm:"type:varchar(64);not null" json:"-"`
+	RegisteredAt time.Time `json:"registered_at"`
+}
+
+// Reasons a check-in or check-out is refused (CheckAttempt.Reason).
+const (
+	ReasonOutside      = "outside_venue"
+	ReasonWeakSignal   = "weak_signal"
+	ReasonMockLocation = "mock_location"
+	ReasonWrongPhone   = "wrong_phone"
+	ReasonNoUnlock     = "not_verified"
+)
+
+// CheckAttempt is one refused check-in or check-out, kept so the Admin can see who is trying
+// from where. Accepted check-ins are the attendance rows themselves.
+type CheckAttempt struct {
+	ID          uint      `json:"id"`
+	CreatedAt   time.Time `gorm:"index" json:"created_at"`
+	UserId      uint      `gorm:"index" json:"user_id"`
+	OperationId uint      `gorm:"index" json:"operation_id"`
+	Kind        string    `gorm:"type:varchar(8)" json:"kind"` // "in" or "out"
+	Reason      string    `gorm:"type:varchar(24)" json:"reason"`
+	Message     string    `gorm:"type:varchar(255)" json:"message"`
+	DistanceM   *float64  `json:"distance_m,omitempty"`
+	AccuracyM   *float64  `json:"accuracy_m,omitempty"`
 }
 
 // View is an Attendance with the names the screens show.
@@ -97,6 +134,10 @@ type CheckRequest struct {
 	Longitude    float64 `json:"longitude"`
 	Address      string  `json:"address"`
 	MockLocation bool    `json:"mock_location"`
+	// Secure check-in (newer app versions; blank/nil from older ones, which skip those checks).
+	AccuracyM    *float64 `json:"accuracy_m"`    // how precise the phone says its position is, metres
+	DeviceId     string   `json:"device_id"`     // random id the app keeps in the phone's secure storage
+	UnlockMethod string   `json:"unlock_method"` // "biometric", "pin" or "none"
 }
 
 // Validate refuses a request with no usable position - a check-in is only worth
@@ -112,5 +153,5 @@ func (c CheckRequest) Validate() error {
 }
 
 func Init() {
-	dbmigrate.Check(database.GetDB().AutoMigrate(&Attendance{}))
+	dbmigrate.Check(database.GetDB().AutoMigrate(&Attendance{}, &UserDevice{}, &CheckAttempt{}))
 }

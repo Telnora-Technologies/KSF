@@ -721,8 +721,97 @@ func Overview(actor userModel.Users, in model.Request) (model.Overview, error) {
 	out.Routine = model.Routine{Compliance: rate(a.rSent, a.rWanted), HasCompliance: a.rWanted > 0, Sent: a.rSent, Expected: a.rWanted,
 		Issues: a.rIssues, Missing: nonNilPeople(capPeople(a.rMissing))}
 
+	out.Refused = refusedAttempts(db, cur.from, cur.to, f)
+
 	out.Insights = insights(out, a, b, labelOrToday(label))
+	if out.Refused.Total > 0 {
+		lvl := "warn"
+		who := fmt.Sprintf("%d people", out.Refused.People)
+		if out.Refused.People == 1 {
+			who = "1 person"
+		}
+		txt := fmt.Sprintf("%d check-in attempts were turned away (%s) because they were outside the venue, on another phone or not verified.", out.Refused.Total, who)
+		if out.Refused.Total == 1 {
+			txt = "1 check-in attempt was turned away because it was outside the venue, on another phone or not verified."
+		}
+		for _, p := range out.Refused.List {
+			n := 0
+			for _, q := range out.Refused.List {
+				if q.UserID == p.UserID {
+					n++
+				}
+			}
+			if n >= 3 {
+				lvl = "bad"
+				txt += " " + p.Name + " was turned away " + fmt.Sprint(n) + " times."
+				break
+			}
+		}
+		out.Insights = append(out.Insights, model.Insight{Level: lvl, Text: txt})
+	}
 	return out, nil
+}
+
+var refusedReasonLabel = map[string]string{
+	"outside_venue": "outside the venue", "weak_signal": "weak GPS signal", "mock_location": "fake location",
+	"wrong_phone": "not their registered phone", "not_verified": "fingerprint / PIN not confirmed",
+}
+
+// refusedAttempts lists the check-ins and check-outs the server turned away in the period
+// (newest first, at most 30 shown), for the Admin to see who is trying from where.
+func refusedAttempts(db *gorm.DB, from, to string, f filters) model.Refused {
+	out := model.Refused{ByReason: []model.Count{}, List: []model.RefusedAttempt{}}
+	start, e1 := time.ParseInLocation("2006-01-02", from, timeutil.WAT)
+	end, e2 := time.ParseInLocation("2006-01-02", to, timeutil.WAT)
+	if e1 != nil || e2 != nil {
+		return out
+	}
+	end = end.AddDate(0, 0, 1)
+	q := db.Table("check_attempts").
+		Select("check_attempts.user_id AS user_id, users.firstname AS firstname, users.lastname AS lastname, COALESCE(operations.name, '') AS operation, "+
+			"check_attempts.kind AS kind, check_attempts.reason AS reason, check_attempts.message AS message, check_attempts.distance_m AS distance_m, check_attempts.created_at AS created_at").
+		Joins("JOIN users ON users.id = check_attempts.user_id").
+		Joins("LEFT JOIN operations ON operations.id = check_attempts.operation_id").
+		Where("check_attempts.created_at >= ? AND check_attempts.created_at < ?", start, end)
+	if f.opID != 0 {
+		q = q.Where("check_attempts.operation_id = ?", f.opID)
+	}
+	var rows []struct {
+		UserID    uint
+		Firstname string
+		Lastname  string
+		Operation string
+		Kind      string
+		Reason    string
+		Message   string
+		DistanceM *float64
+		CreatedAt time.Time
+	}
+	if err := q.Order("check_attempts.created_at DESC").Limit(500).Scan(&rows).Error; err != nil {
+		return out
+	}
+	people := map[uint]bool{}
+	byReason := map[string]int{}
+	for _, r := range rows {
+		out.Total++
+		people[r.UserID] = true
+		label := refusedReasonLabel[r.Reason]
+		if label == "" {
+			label = r.Reason
+		}
+		byReason[label]++
+		if len(out.List) < 30 {
+			d := 0.0
+			if r.DistanceM != nil {
+				d = *r.DistanceM
+			}
+			out.List = append(out.List, model.RefusedAttempt{UserID: r.UserID, Name: personName(r.Firstname, r.Lastname), Operation: r.Operation,
+				Kind: r.Kind, Reason: label, Message: r.Message, DistanceM: d, When: r.CreatedAt.In(timeutil.WAT).Format("2 Jan, 3:04 pm")})
+		}
+	}
+	out.People = len(people)
+	out.ByReason = ordered(byReason, nil)
+	return out
 }
 
 func labelOrToday(l string) string { return l }

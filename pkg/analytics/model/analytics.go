@@ -156,6 +156,26 @@ type RoleOption struct {
 	Label string `json:"label"`
 }
 
+// RefusedAttempt is one check-in or check-out the server turned away (secure check-in).
+type RefusedAttempt struct {
+	UserID    uint    `json:"user_id"`
+	Name      string  `json:"name"`
+	Operation string  `json:"operation"`
+	Kind      string  `json:"kind"`   // "in" or "out"
+	Reason    string  `json:"reason"` // outside_venue, weak_signal, mock_location, wrong_phone, not_verified
+	Message   string  `json:"message"`
+	DistanceM float64 `json:"distance_m"`
+	When      string  `json:"when"`
+}
+
+// Refused summarises the turned-away attempts in the period.
+type Refused struct {
+	Total    int              `json:"total"`
+	People   int              `json:"people"`
+	ByReason []Count          `json:"by_reason"`
+	List     []RefusedAttempt `json:"list"`
+}
+
 // Overview is the whole report.
 type Overview struct {
 	Range            Range             `json:"range"`
@@ -170,7 +190,8 @@ type Overview struct {
 	Operations       []OperationRow    `json:"operations"`
 	Incidents        Incidents         `json:"incidents"`
 	Routine          Routine           `json:"routine"`
-	Insights         []Insight         `json:"insights"`
+	Refused          Refused           `json:"refused"`
+	Insights        []Insight         `json:"insights"`
 	OperationOptions []OperationOption `json:"operation_options"`
 	RoleOptions      []RoleOption      `json:"role_options"`
 }

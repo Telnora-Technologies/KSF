@@ -1503,6 +1503,10 @@ export interface AttendanceCheckPayload {
   longitude: number;
   address: string;
   mock_location?: boolean;
+  // Secure check-in: how precise the GPS is, which phone this is, how the person proved it is them.
+  accuracy_m?: number;
+  device_id?: string;
+  unlock_method?: 'biometric' | 'pin';
 }
 
 // Routine checks (server: pkg/routine_check): a short status + notes report any
@@ -1782,6 +1786,7 @@ export interface AnalyticsOverview {
     total: number; open: number; serious: number; by_severity: AnalyticsCount[]; by_type: AnalyticsCount[];
     response_buckets: AnalyticsCount[]; avg_response_min: number; has_response: boolean; open_list: AnalyticsIncidentRow[];
   };
+  refused: { total: number; people: number; by_reason: AnalyticsCount[]; list: { user_id: number; name: string; operation: string; kind: string; reason: string; distance_m: number; when: string }[] };
   insights: { level: 'good' | 'info' | 'warn' | 'bad'; text: string }[];
   operation_options: { id: number; name: string }[];
   role_options: { role: string; label: string }[];

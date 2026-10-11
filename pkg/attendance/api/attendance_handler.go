@@ -63,6 +63,20 @@ func List(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, views, "Attendance retrieved", http.StatusOK)
 }
 
+// ResetDevice clears a person's registered phone (Admin only), e.g. after they get a new phone.
+func ResetDevice(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseUint(mux.Vars(r)["id"], 10, 64)
+	if err != nil || id == 0 {
+		req.SendSuccessResponse(w, false, nil, "Invalid user id", http.StatusBadRequest)
+		return
+	}
+	if err := usecase.ResetDevice(req.GetLoggedInUser(r), uint(id)); err != nil {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
+	req.SendSuccessResponse(w, true, nil, "Phone reset. Their next check-in registers the phone they use.", http.StatusOK)
+}
+
 // Router registers the attendance endpoints. Every route needs sign-in; what a
 // person may see is decided inside the usecase.
 func Router(router *mux.Router) {
@@ -71,5 +85,6 @@ func Router(router *mux.Router) {
 	base.HandleFunc("/check-in", CheckIn).Methods("POST")
 	base.HandleFunc("/check-out", CheckOut).Methods("POST")
 	base.HandleFunc("/me", GetMyStatus).Methods("GET")
+	base.HandleFunc("/devices/{id}/reset", ResetDevice).Methods("POST")
 	base.HandleFunc("", List).Methods("GET")
 }
