@@ -50,8 +50,10 @@ const AssistantScreen = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const flow = state?.flow ?? ''
-  const fields = state?.fields ?? {}
+  // A finished action or look-up is over: the next thing typed starts something new (it must not be
+  // sent as another answer to the one that just finished - found on the emulator).
+  const flow = state?.done ? '' : state?.flow ?? ''
+  const fields = state?.done ? {} : state?.fields ?? {}
   const ask = state?.ask
   const typing = !!ask && ask.kind !== 'choice' && ask.kind !== 'yesno'
   const idle = !ask && !state?.needs_confirm
@@ -93,7 +95,9 @@ const AssistantScreen = () => {
   )
 
   return (
-    <ScreenContainer edges={['top']}>
+    // Not scrollable as a whole: the conversation scrolls inside, and the text box stays pinned to
+    // the bottom of the screen (found on the emulator: it used to sit at the very end of the page).
+    <ScreenContainer edges={['top']} scrollable={false}>
       <AppHeader title="KSF Assistant" subtitle="I ask before I act" icon="construct" showBackButton />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView

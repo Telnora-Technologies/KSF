@@ -48,8 +48,10 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
   }, []);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [bubbles, state]);
 
-  const flow = state?.flow ?? '';
-  const fields = state?.fields ?? {};
+  // A finished action or look-up is over: the next thing typed starts something new, it is not
+  // another answer to the one that just finished.
+  const flow = state?.done ? '' : state?.flow ?? '';
+  const fields = state?.done ? {} : state?.fields ?? {};
 
   const choose = (o: ApiAssistantOption) => {
     setSecret(null);
