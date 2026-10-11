@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/ksf-service/pkg/assistant/model"
 	userModel "github.com/ksf-service/pkg/users/model"
@@ -134,7 +135,7 @@ var fieldTitles = map[string]string{
 	"operation": "Operation", "role": "Team", "person": "Person", "lead": "Team lead", "action": "Action",
 	"name": "Name", "venue": "Venue", "date": "Date", "end_date": "Last day", "start_time": "Starts",
 	"end_time": "Ends", "firstname": "First name", "lastname": "Last name", "username": "Username",
-	"phone": "Phone", "note": "Note",
+	"phone": "Phone", "note": "Note", "period": "Period", "which": "Show",
 }
 
 var stopTokens = toSet(
@@ -196,7 +197,11 @@ func understand(db *gorm.DB, fl *flowDef, text string, f fields) understood {
 		value, isChoice, ok := "", false, false
 		switch fd.Kind {
 		case model.KindChoice:
-			if opts := fd.Options(db, f); len(opts) > 0 {
+			optsFn := fd.Options
+			if fd.Match != nil {
+				optsFn = fd.Match
+			}
+			if opts := optsFn(db, f); len(opts) > 0 {
 				value, ok = guessChoice(db, fd, opts, toks, opWords, consumed)
 				isChoice = ok
 			}
@@ -383,7 +388,7 @@ func loadPeople(db *gorm.DB) []personCandidate {
 // strong; only a first or last name is weak.
 func scorePerson(p personCandidate, words []string, lowerText string) int {
 	user := strings.ToLower(strings.TrimSpace(p.UserName))
-	if len(user) >= 3 && strings.Contains(lowerText, user) {
+	if len(user) >= 3 && containsUsername(lowerText, user) {
 		return 10
 	}
 	first := strings.Fields(normalise(p.Firstname))
@@ -770,4 +775,18 @@ func findPhraseCareful(toks, phrase []string) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// containsUsername says the username is a whole word of the sentence ("d.pogu" in "reset d.pogu"),
+// not just a piece of another word ("admin" inside "lookadmin").
+func containsUsername(lowerText, user string) bool {
+	words := strings.FieldsFunc(lowerText, func(r rune) bool {
+		return !(unicode.IsLetter(r) || unicode.IsDigit(r) || r == '.' || r == '_' || r == '-')
+	})
+	for _, w := range words {
+		if strings.Trim(w, ".-_") == user {
+			return true
+		}
+	}
+	return false
 }

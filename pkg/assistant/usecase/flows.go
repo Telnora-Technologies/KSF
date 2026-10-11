@@ -526,6 +526,7 @@ func init() {
 			Lookup: lookupRoster,
 		},
 	}
+	flows = append(flows, moreLookupFlows()...)
 }
 
 // ---------------------------------------------------------------- look-ups

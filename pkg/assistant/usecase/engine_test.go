@@ -8,6 +8,7 @@ import (
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/assistant/model"
 	attendanceModel "github.com/ksf-service/pkg/attendance/model"
+	incidentModel "github.com/ksf-service/pkg/incident/model"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	opModel "github.com/ksf-service/pkg/operations/model"
 	rcModel "github.com/ksf-service/pkg/routine_check/model"
@@ -31,6 +32,7 @@ func asstDB(t *testing.T) *gorm.DB {
 		&opModel.OperationalZones{}, &opModel.Operations{}, &srModel.SpecialRoleAssignment{},
 		&attendanceModel.Attendance{}, &notificationsModel.Notification{}, &notificationsModel.PushToken{},
 		&rcModel.RoutineCheck{}, &rcModel.Request{}, &rcModel.RequestTarget{},
+		&incidentModel.IncidentLocation{}, &incidentModel.Incident{},
 	))
 	database.SetTestDB(db)
 	return db
@@ -77,7 +79,7 @@ func TestStartRecognisesWhatTheAdminWantsOrOffersTheMenu(t *testing.T) {
 
 	r := send(t, admin, model.Response{}, "", "", false)
 	require.True(t, r.Done)
-	require.Len(t, r.Menu, 12, "7 actions and 5 look-ups are offered")
+	require.Len(t, r.Menu, 19, "7 actions and 12 look-ups are offered")
 	require.Regexp(t, `Good|Hello`, said(r))
 
 	cases := map[string]string{

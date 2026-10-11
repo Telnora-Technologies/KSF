@@ -39,6 +39,11 @@ type fieldDef struct {
 	Check func(db *gorm.DB, value string, f fields) (string, error)
 	// When, if set, says whether this question applies given the answers so far.
 	When func(f fields) bool
+	// Default is the answer taken when a sentence did not mention this question (look-ups only): it
+	// is not asked. Opened from the menu, with no sentence, the question is asked as usual.
+	Default string
+	// Match, if set, lists the choices a typed name is matched against (more than the buttons shown).
+	Match func(db *gorm.DB, f fields) []model.Option
 }
 
 // result is what an action reports when it has been carried out.
@@ -141,6 +146,12 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 		u := understand(db, fl, text, f)
 		if line := u.describe(); line != "" {
 			pre = append(pre, line)
+		}
+		// Look-up questions the sentence did not mention take their usual answer (all operations, today).
+		for _, fd := range fl.Fields {
+			if _, set := f[fd.Key]; !set && fd.Default != "" && applies(fd, f) {
+				f[fd.Key] = fd.Default
+			}
 		}
 		first := advance(db, actor, fl, f, model.Request{})
 		// A name that could be several people: offer them as buttons straight away.
