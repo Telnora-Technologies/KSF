@@ -528,6 +528,7 @@ func init() {
 		},
 	}
 	flows = append(flows, moreLookupFlows()...)
+	flows = append(flows, moreActionFlows()...)
 }
 
 // ---------------------------------------------------------------- look-ups

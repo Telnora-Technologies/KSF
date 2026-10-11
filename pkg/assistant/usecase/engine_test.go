@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ksf-service/config/database"
+	broadcastModel "github.com/ksf-service/pkg/Broadcast/model"
 	"github.com/ksf-service/pkg/assistant/model"
 	attendanceModel "github.com/ksf-service/pkg/attendance/model"
 	incidentModel "github.com/ksf-service/pkg/incident/model"
@@ -13,6 +14,7 @@ import (
 	opModel "github.com/ksf-service/pkg/operations/model"
 	rcModel "github.com/ksf-service/pkg/routine_check/model"
 	srModel "github.com/ksf-service/pkg/special_roles/model"
+	tcModel "github.com/ksf-service/pkg/traffic_control/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/timeutil"
 	"github.com/stretchr/testify/require"
@@ -33,6 +35,8 @@ func asstDB(t *testing.T) *gorm.DB {
 		&attendanceModel.Attendance{}, &notificationsModel.Notification{}, &notificationsModel.PushToken{},
 		&rcModel.RoutineCheck{}, &rcModel.Request{}, &rcModel.RequestTarget{},
 		&incidentModel.IncidentLocation{}, &incidentModel.Incident{},
+		&broadcastModel.Broadcast{}, &broadcastModel.BroadcastTarget{},
+		&tcModel.ParkingZone{}, &tcModel.ZoneOfficerAssignment{},
 	))
 	database.SetTestDB(db)
 	// every test starts a fresh conversation
@@ -83,7 +87,7 @@ func TestStartRecognisesWhatTheAdminWantsOrOffersTheMenu(t *testing.T) {
 
 	r := send(t, admin, model.Response{}, "", "", false)
 	require.True(t, r.Done)
-	require.Len(t, r.Menu, 19, "7 actions and 12 look-ups are offered")
+	require.Len(t, r.Menu, 23, "11 actions and 12 look-ups are offered")
 	require.Regexp(t, `Good|Hello`, said(r))
 
 	cases := map[string]string{

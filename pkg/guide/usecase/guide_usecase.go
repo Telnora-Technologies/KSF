@@ -390,10 +390,99 @@ func tokens(norm string) []string {
 	return out
 }
 
-// search ranks the person's guides against what they typed. Plain keyword matching: a guide scores
-// for words in its title, its keywords (whole phrases score most) and, weakly, its steps.
-func search(c personContext, norm string) []guideTopic {
-	toks := tokens(norm)
+// wordCanon folds different ways of saying the same thing into one word, so "make an operation"
+// finds the guide written as "create an operation". Used for matching only.
+var wordCanon = map[string]string{
+	"make": "create", "build": "create", "setup": "create", "new": "create", "start": "create",
+	"register": "add", "enrol": "add", "enroll": "add", "put": "add", "include": "add",
+	"delete": "remove", "erase": "remove", "drop": "remove",
+	"finish": "end", "stop": "end", "close": "end", "quit": "end",
+	"forgot": "reset", "forget": "reset", "recover": "reset",
+	"login": "signin", "logon": "signin", "gps": "location", "position": "location",
+	"alert": "alarm", "panic": "alarm", "sos": "alarm",
+}
+
+func canonWord(w string) string {
+	if c, ok := wordCanon[w]; ok {
+		return c
+	}
+	return w
+}
+
+func canonJoin(norm string) string {
+	words := strings.Fields(norm)
+	for i, w := range words {
+		words[i] = canonWord(w)
+	}
+	return strings.Join(words, " ")
+}
+
+func levenshtein(a, b string) int {
+	ra, rb := []rune(a), []rune(b)
+	prev := make([]int, len(rb)+1)
+	cur := make([]int, len(rb)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(ra); i++ {
+		cur[0] = i
+		for j := 1; j <= len(rb); j++ {
+			cost := 1
+			if ra[i-1] == rb[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev, cur = cur, prev
+	}
+	return prev[len(rb)]
+}
+
+// sameWord is true for equal words, and for a typo of a longer word (one slip in 4 to 7 letters,
+// two in longer ones). Words under four letters must match exactly.
+func sameWord(a, b string) bool {
+	if a == b {
+		return true
+	}
+	la, lb := len([]rune(a)), len([]rune(b))
+	short := min(la, lb)
+	allowed := 0
+	switch {
+	case short < 4:
+		return false
+	case short < 8:
+		allowed = 1
+	default:
+		allowed = 2
+	}
+	if la-lb > allowed || lb-la > allowed {
+		return false
+	}
+	return levenshtein(a, b) <= allowed
+}
+
+func hasWord(words []string, w string) bool {
+	for _, x := range words {
+		if sameWord(x, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// search ranks the person's guides against what they typed. Plain keyword matching (no AI): a guide
+// scores for words in its title, its keywords (whole phrases score most) and, weakly, its steps.
+// Different words for the same thing ("make" for "create") and small typos ("chek in") still match.
+// When nothing matches well, loose=true looks for near matches in titles and keywords only, to offer
+// as "these guides may help".
+func search(c personContext, norm string) []guideTopic { return searchMode(c, norm, false) }
+
+func searchMode(c personContext, norm string, loose bool) []guideTopic {
+	normC := canonJoin(norm)
+	var toks []string
+	for _, w := range tokens(norm) {
+		toks = append(toks, canonWord(w))
+	}
 	if len(toks) == 0 {
 		return nil
 	}
@@ -404,30 +493,32 @@ func search(c personContext, norm string) []guideTopic {
 	}
 	var hits []scored
 	for i, t := range c.topics() {
-		title := normalise(t.Title)
-		body := normalise(t.Intro + " " + strings.Join(t.Steps, " "))
+		titleWords := strings.Fields(canonJoin(normalise(t.Title)))
+		bodyWords := strings.Fields(canonJoin(normalise(t.Intro + " " + strings.Join(t.Steps, " "))))
+		var kwWords [][]string
 		s := 0
 		for _, k := range t.Keywords {
-			kn := normalise(k)
-			if len(kn) >= 3 && strings.Contains(" "+norm+" ", " "+kn+" ") {
+			kc := canonJoin(normalise(k))
+			kwWords = append(kwWords, strings.Fields(kc))
+			if len(kc) >= 3 && strings.Contains(" "+normC+" ", " "+kc+" ") {
 				s += 4
 			}
 		}
 		for _, w := range toks {
-			if strings.Contains(" "+title+" ", " "+w+" ") {
+			if hasWord(titleWords, w) {
 				s += 3
 			}
-			for _, k := range t.Keywords {
-				if strings.Contains(" "+normalise(k)+" ", " "+w+" ") {
+			for _, kw := range kwWords {
+				if hasWord(kw, w) {
 					s += 2
 					break
 				}
 			}
-			if strings.Contains(" "+body+" ", " "+w+" ") {
+			if !loose && hasWord(bodyWords, w) {
 				s++
 			}
 		}
-		if s >= 3 {
+		if (loose && s >= 2) || (!loose && s >= 3) {
 			hits = append(hits, scored{t: t, score: s, order: i})
 		}
 	}
@@ -437,8 +528,12 @@ func search(c personContext, norm string) []guideTopic {
 		}
 		return hits[i].order < hits[j].order
 	})
-	if len(hits) > 5 {
-		hits = hits[:5]
+	limit := 5
+	if loose {
+		limit = 3
+	}
+	if len(hits) > limit {
+		hits = hits[:limit]
 	}
 	// Keep the best match and anything at least two-thirds as good, so a weak match does not crowd it.
 	out := make([]guideTopic, 0, len(hits))
@@ -449,7 +544,6 @@ func search(c personContext, norm string) []guideTopic {
 	}
 	return out
 }
-
 func containsAny(norm string, phrases ...string) bool {
 	for _, p := range phrases {
 		if strings.Contains(" "+norm+" ", " "+p+" ") {
@@ -553,6 +647,10 @@ func Ask(actor userModel.Users, text string) (model.AskResult, error) {
 	// A direct answer about the person stands alone; the guides are for "how do I..." questions.
 	if res.Answer == "" {
 		res.Topics = summaries(search(c, norm))
+		if len(res.Topics) == 0 {
+			// Nothing matched well: offer the nearest guides ("did you mean") before giving up.
+			res.Topics = summaries(searchMode(c, norm, true))
+		}
 	}
 	res.NotFound = res.Answer == "" && len(res.Topics) == 0
 	return res, nil

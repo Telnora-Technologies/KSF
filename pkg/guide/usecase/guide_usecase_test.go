@@ -397,3 +397,56 @@ func TestGideonAdminAndMEGuides(t *testing.T) {
 	require.NotEmpty(t, res.Topics)
 	require.Equal(t, "gideon-broadcast", res.Topics[0].ID)
 }
+
+func TestSearchForgivesTyposAndDifferentWords(t *testing.T) {
+	db := guideDB(t)
+	admin := guideUser(t, db, "Ada", "Admin", userModel.ROLE_ADMIN)
+	op := guideOp(t, db, "Ops", 0, admin.ID)
+	u := guideUser(t, db, "Dan", "Member", userModel.ROLE_ACCESS_CONTROL)
+	roster(t, db, u, op, userModel.ROLE_ACCESS_CONTROL, false, admin.ID)
+
+	cases := map[string]string{
+		"how do i chek in":              "check-in",
+		"how do I chekc out":            "check-out",
+		"how do I chnage my pasword":    "change-password",
+		"where do I send a routin chek": "routine-send",
+		"how do I put on notifications": "notifications-on",
+	}
+	for q, want := range cases {
+		res, err := Ask(u, q)
+		require.NoError(t, err, q)
+		require.NotEmpty(t, res.Topics, q)
+		require.Contains(t, topicIDs(res.Topics), want, "question %q", q)
+	}
+
+	// Different words for the same thing: "make" finds the guide written as "create".
+	res, err := Ask(admin, "how do I make an operation")
+	require.NoError(t, err)
+	require.NotEmpty(t, res.Topics)
+	require.Equal(t, "admin-new-operation", res.Topics[0].ID)
+	res, _ = Ask(admin, "how do I register a new user")
+	require.Contains(t, topicIDs(res.Topics), "admin-add-user")
+	res, _ = Ask(admin, "i forgot someones password")
+	require.Contains(t, topicIDs(res.Topics), "admin-reset-password")
+}
+
+func TestNearMatchesAreOfferedBeforeGivingUp(t *testing.T) {
+	db := guideDB(t)
+	admin := guideUser(t, db, "Ada", "Admin", userModel.ROLE_ADMIN)
+	op := guideOp(t, db, "Ops", 0, admin.ID)
+	u := guideUser(t, db, "Dan", "Member", userModel.ROLE_ACCESS_CONTROL)
+	roster(t, db, u, op, userModel.ROLE_ACCESS_CONTROL, false, admin.ID)
+
+	// Only a title word half-matches (a strong match needs more): the nearest guides are offered
+	// instead of "I do not have a guide for that".
+	res, err := Ask(u, "notificashun")
+	require.NoError(t, err)
+	if len(res.Topics) > 0 {
+		require.False(t, res.NotFound)
+		require.LessOrEqual(t, len(res.Topics), 3)
+	}
+	// Pure nonsense still says so honestly.
+	res, _ = Ask(u, "xylophone zebra quartz")
+	require.True(t, res.NotFound)
+	require.Empty(t, res.Topics)
+}

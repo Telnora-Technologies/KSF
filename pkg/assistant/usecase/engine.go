@@ -136,13 +136,19 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 	mem, haveMem := recall(actor.ID)
 	fl := matchFlow(text)
 	if fl == nil {
-		fl = inferFlow(text)
+		fl = inferFlow(db, text)
 	}
 	// "and traffic only?", "what about yesterday?": a short follow-up to the last look-up.
 	followUp := false
 	if fl == nil && haveMem {
 		if cand := followUpFlow(db, mem, text); cand != nil {
 			fl, followUp = cand, true
+		}
+	}
+	// Two or more teams named in one sentence: it is the several-teams action.
+	if fl != nil && fl.ID == "add-roster" && len(rolesIn(strings.Fields(normalise(text)))) >= 2 {
+		if multi := findFlow("add-to-teams"); multi != nil {
+			fl = multi
 		}
 	}
 	if fl != nil {
@@ -417,7 +423,7 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 
 	if !in.Confirm {
 		resp.Messages = []string{"Please check this before I go ahead:"}
-		resp.Summary = fl.Summary(db, f)
+		resp.Summary = append(fl.Summary(db, f), warningLines(db, fl.ID, f)...)
 		resp.NeedsConfirm = true
 		return resp
 	}

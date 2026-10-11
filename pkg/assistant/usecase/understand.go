@@ -135,7 +135,7 @@ var fieldTitles = map[string]string{
 	"operation": "Operation", "role": "Team", "person": "Person", "lead": "Team lead", "action": "Action",
 	"name": "Name", "venue": "Venue", "date": "Date", "end_date": "Last day", "start_time": "Starts",
 	"end_time": "Ends", "firstname": "First name", "lastname": "Last name", "username": "Username",
-	"phone": "Phone", "note": "Note", "period": "Period", "which": "Show",
+	"phone": "Phone", "note": "Note", "period": "Period", "which": "Show", "audience": "Audience", "zone": "Zone", "coords": "Venue position", "radius": "Radius", "roles": "Teams", "title": "Title", "message": "Message",
 }
 
 var stopTokens = toSet(
@@ -197,6 +197,11 @@ func understand(db *gorm.DB, fl *flowDef, text string, f fields) understood {
 		value, isChoice, ok := "", false, false
 		switch fd.Kind {
 		case model.KindChoice:
+			if fd.Key == "audience" {
+				value, ok = guessAudience(toks, opWords)
+				isChoice = ok
+				break
+			}
 			optsFn := fd.Options
 			if fd.Match != nil {
 				optsFn = fd.Match
@@ -267,6 +272,9 @@ func displayValue(db *gorm.DB, fd fieldDef, f fields) string {
 		}
 	case model.KindDate:
 		return prettyDate(v)
+	}
+	if fd.Key == "roles" {
+		return rolesLabels(v)
 	}
 	return v
 }
@@ -514,6 +522,8 @@ type facts struct {
 	firstname  string
 	lastname   string
 	note       string
+	coords     string
+	radius     string
 	personText string
 }
 
@@ -672,8 +682,18 @@ func extractFacts(text string) facts {
 	if m := reAddUser.FindStringSubmatch(text); m != nil && !notNameWords[strings.ToLower(m[1])] && !notNameWords[strings.ToLower(m[2])] {
 		x.firstname, x.lastname = m[1], m[2]
 	}
-	if m := reNoteText.FindStringSubmatch(strings.TrimSpace(text)); m != nil {
+	if m := reSaying.FindStringSubmatch(strings.TrimSpace(text)); m != nil {
 		x.note = strings.TrimSpace(m[1])
+	} else if m := reNoteText.FindStringSubmatch(strings.TrimSpace(text)); m != nil && !strings.EqualFold(m[0][:4], "mess") {
+		x.note = strings.TrimSpace(m[1])
+	}
+	if m := coordsRe.FindStringSubmatch(text); m != nil && strings.Contains(m[0], ".") {
+		if _, _, err := parseCoords(m[0]); err == nil {
+			x.coords = m[0]
+		}
+	}
+	if m := reRadius.FindStringSubmatch(lower); m != nil {
+		x.radius = m[1]
 	}
 	return x
 }
@@ -705,6 +725,19 @@ func guessText(fl *flowDef, fd fieldDef, text string, toks []string, consumed ma
 		return x.lastname, x.lastname != ""
 	case "note":
 		return x.note, x.note != ""
+	case "message":
+		if x.note != "" {
+			return x.note, true
+		}
+		return x.name, x.name != ""
+	case "coords":
+		return x.coords, x.coords != ""
+	case "radius":
+		return x.radius, x.radius != ""
+	case "roles":
+		if r := rolesIn(toks); len(r) > 0 {
+			return strings.Join(r, ","), true
+		}
 	case "name":
 		if fl.ID == "create-operation" {
 			return x.name, x.name != ""
@@ -734,8 +767,22 @@ func (u understood) describe() string {
 // inferFlow is the second chance when no keyword matched: the SHAPE of the sentence still says what
 // is wanted. "add Dante to Ops Michael surveillance" has no keyword, but an "add" word plus a team
 // name is clearly about putting someone on a roster.
-func inferFlow(text string) *flowDef {
+func inferFlow(db *gorm.DB, text string) *flowDef {
 	toks := strings.Fields(normalise(text))
+	// "end ops michael": an action word and an operation name is enough.
+	for _, v := range []string{"end", "cancel", "archive", "reactivate", "start", "finish", "close"} {
+		if !containsWord(toks, v) {
+			continue
+		}
+		var names []string
+		db.Table("operations").Order("id DESC").Limit(100).Pluck("name", &names)
+		for _, n := range names {
+			if _, ok := findPhrase(toks, strings.Fields(normalise(n))); ok {
+				return findFlow("change-operation")
+			}
+		}
+		break
+	}
 	verb := false
 	for _, v := range []string{"add", "assign", "join", "enlist", "move", "put", "place", "register", "enrol", "enroll", "include"} {
 		if containsWord(toks, v) {
@@ -746,12 +793,20 @@ func inferFlow(text string) *flowDef {
 	if !verb {
 		return nil
 	}
-	for _, phrases := range choiceSynonyms["role"] {
-		for _, p := range phrases {
-			if _, ok := findPhrase(toks, strings.Fields(p)); ok {
-				return findFlow("add-roster")
+	// "put Tunde on Zone B": an add word and a parking zone name is the zone-officer action.
+	if db.Migrator().HasTable("parking_zones") {
+		var zones []string
+		db.Table("parking_zones").Limit(60).Pluck("name", &zones)
+		for _, z := range zones {
+			if _, ok := findPhrase(toks, strings.Fields(normalise(z))); ok {
+				return findFlow("assign-zone-officer")
 			}
 		}
+	}
+	if n := len(rolesIn(toks)); n >= 2 {
+		return findFlow("add-to-teams")
+	} else if n == 1 {
+		return findFlow("add-roster")
 	}
 	return nil
 }
@@ -790,3 +845,8 @@ func containsUsername(lowerText, user string) bool {
 	}
 	return false
 }
+
+var (
+	reSaying = regexp.MustCompile(`(?i)\b(?:saying|says?)\b\s*[:\-]?\s*["“]?(.+?)["”]?$`)
+	reRadius = regexp.MustCompile(`\b(\d{2,4})\s*(?:m|metres|meters)\b`)
+)
