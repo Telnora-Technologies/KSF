@@ -44,6 +44,9 @@ type fieldDef struct {
 	Default string
 	// Match, if set, lists the choices a typed name is matched against (more than the buttons shown).
 	Match func(db *gorm.DB, f fields) []model.Option
+	// Silent questions are never asked: they are filled only from the sentence or from what the
+	// conversation already settled (a team filter, for example).
+	Silent bool
 }
 
 // result is what an action reports when it has been carried out.
@@ -127,11 +130,20 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 	resp := model.Response{Messages: []string{}, Fields: fields{}, Done: true}
 	text := strings.TrimSpace(in.Answer)
 	if text == "" {
+		forget(actor.ID) // opening the Assistant afresh starts a new conversation
 		return opening(db, actor)
 	}
+	mem, haveMem := recall(actor.ID)
 	fl := matchFlow(text)
 	if fl == nil {
 		fl = inferFlow(text)
+	}
+	// "and traffic only?", "what about yesterday?": a short follow-up to the last look-up.
+	followUp := false
+	if fl == nil && haveMem {
+		if cand := followUpFlow(db, mem, text); cand != nil {
+			fl, followUp = cand, true
+		}
 	}
 	if fl != nil {
 		f := fields{}
@@ -146,6 +158,13 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 		u := understand(db, fl, text, f)
 		if line := u.describe(); line != "" {
 			pre = append(pre, line)
+		}
+		// What the conversation already settled (the operation, the person, the team, the period)
+		// fills what the sentence left out when it says "them", "his", "again", "and traffic only".
+		if haveMem && (followUp || refersBack(text)) {
+			if said := fillFromMemory(db, fl, f, mem, followUp); len(said) > 0 {
+				pre = append(pre, "From what we were just talking about: "+strings.Join(said, "; ")+".")
+			}
 		}
 		// Look-up questions the sentence did not mention take their usual answer (all operations, today).
 		for _, fd := range fl.Fields {
@@ -244,7 +263,7 @@ func applies(fd fieldDef, f fields) bool { return fd.When == nil || fd.When(f) }
 func pendingField(fl *flowDef, f fields) *fieldDef {
 	for i := range fl.Fields {
 		fd := &fl.Fields[i]
-		if !applies(*fd, f) {
+		if !applies(*fd, f) || fd.Silent {
 			continue
 		}
 		if _, ok := f[fd.Key]; !ok {
@@ -308,7 +327,8 @@ func apply(db *gorm.DB, fd fieldDef, f fields, answer, choice string) (ok bool, 
 			}
 		}
 		// Typed rather than tapped: understand "ops michel" or "traffic" as the choice they mean.
-		if choice == "" {
+		// (Only a short reply counts as an answer; a whole question is not a choice.)
+		if choice == "" && len(strings.Fields(normalise(value))) <= 4 {
 			toks := strings.Fields(normalise(value))
 			if v, ok := guessChoice(db, fd, opts, toks, map[string]bool{}, map[string]bool{}); ok {
 				f[fd.Key] = v
@@ -353,6 +373,16 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 	if pending != nil && (in.Answer != "" || in.Choice != "") {
 		ok, msg, ask := apply(db, *pending, f, strings.TrimSpace(in.Answer), in.Choice)
 		if !ok {
+			// A typed question in the middle of an action ("is Ops Michael running?") is answered,
+			// then the Assistant goes back to the question it was waiting on.
+			if ask == nil && in.Choice == "" {
+				if side, handled := sideQuestion(db, actor, fl, strings.TrimSpace(in.Answer)); handled {
+					resp.Messages = append(resp.Messages, side...)
+					resp.Messages = append(resp.Messages, "Back to your question:")
+					resp.Ask = askFor(db, *pending, f)
+					return resp
+				}
+			}
 			resp.Messages = append(resp.Messages, msg)
 			if ask != nil {
 				resp.Ask = ask
@@ -363,6 +393,8 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 		}
 	}
 
+	remember(actor.ID, fl, f, false)
+
 	if pending = pendingField(fl, f); pending != nil {
 		resp.Ask = askFor(db, *pending, f)
 		return resp
@@ -370,6 +402,7 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 
 	// Every question is answered.
 	if fl.Lookup != nil {
+		remember(actor.ID, fl, f, true)
 		res, err := fl.Lookup(db, actor, f)
 		resp.Done = true
 		if err != nil {

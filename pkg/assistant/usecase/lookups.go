@@ -109,6 +109,7 @@ func moreLookupFlows() []flowDef {
 			Keywords: []string{"who hasnt sent a routine check", "who has not sent a routine check", "routine check overdue", "missing routine check", "who hasnt sent", "who has not sent", "no routine check", "overdue routine", "routine checks missing", "who has not checked in with a routine check"},
 			Fields: []fieldDef{
 				{Key: "operation", Kind: model.KindChoice, Prompt: "Which operation?", Options: operationOptions(opModel.OperationStatusActive)},
+				roleFilterField(),
 			},
 			Lookup: lookupOverdueRoutine,
 		},
@@ -139,6 +140,7 @@ func moreLookupFlows() []flowDef {
 			Keywords: []string{"check ins by team", "checkins by team", "team check in", "which team has", "check in by team", "team attendance", "attendance by team", "check in per team", "team checkins", "which team is missing"},
 			Fields: []fieldDef{
 				{Key: "operation", Kind: model.KindChoice, Prompt: "Which operation?", Options: operationOptions(opModel.OperationStatusActive)},
+				roleFilterField(),
 			},
 			Lookup: lookupCheckinsByTeam,
 		},
@@ -304,10 +306,11 @@ func lookupOverdueRoutine(db *gorm.DB, actor userModel.Users, f fields) (result,
 		Firstname string
 		Lastname  string
 	}
+	role := roleFilter(f)
 	db.Raw(`SELECT DISTINCT u.id AS id, u.firstname AS firstname, u.lastname AS lastname
 		FROM special_role_assignments s JOIN users u ON u.id = s.user_id AND u.deleted_at IS NULL
-		WHERE s.operation_id = ? ORDER BY u.firstname`, oid).Scan(&roster)
-	name := opName(db, f["operation"])
+		WHERE s.operation_id = ? AND (? = '' OR s.role = ?) ORDER BY u.firstname`, oid, role, role).Scan(&roster)
+	name := opName(db, f["operation"]) + teamSuffix(role)
 	if len(roster) == 0 {
 		return result{Messages: []string{name + " has nobody on its roster yet."}}, nil
 	}
@@ -477,8 +480,9 @@ func lookupCheckinsByTeam(db *gorm.DB, actor userModel.Users, f fields) (result,
 		UserID uint
 		Role   string
 	}
+	role := roleFilter(f)
 	db.Raw(`SELECT DISTINCT s.user_id AS user_id, s.role AS role FROM special_role_assignments s
-		JOIN users u ON u.id = s.user_id AND u.deleted_at IS NULL WHERE s.operation_id = ?`, oid).Scan(&roster)
+		JOIN users u ON u.id = s.user_id AND u.deleted_at IS NULL WHERE s.operation_id = ? AND (? = '' OR s.role = ?)`, oid, role, role).Scan(&roster)
 	name := opName(db, f["operation"])
 	if len(roster) == 0 {
 		return result{Messages: []string{name + " has nobody on its roster yet."}}, nil
@@ -640,4 +644,33 @@ func lookupRecentActivity(db *gorm.DB, actor userModel.Users, f fields) (result,
 		lines = append(lines, fmt.Sprintf("• %s, %s: %s", r.CreatedAt.In(timeutil.WAT).Format("Mon 2 Jan 3:04 pm"), who, text))
 	}
 	return result{Messages: append([]string{"The latest recorded actions (Nigerian time):"}, lines...)}, nil
+}
+
+// roleFilterField is the optional "only this team" filter of a roster look-up. It is never asked:
+// it is filled by a sentence ("traffic only") or by what the conversation settled.
+func roleFilterField() fieldDef {
+	opts := func(*gorm.DB, fields) []model.Option {
+		out := make([]model.Option, 0, len(userModel.RosterGrantedRoles))
+		for _, r := range userModel.RosterGrantedRoles {
+			out = append(out, model.Option{Value: string(r), Label: roleLabel(string(r))})
+		}
+		return out
+	}
+	return fieldDef{Key: "role", Kind: model.KindChoice, Prompt: "Which team?", Silent: true, Options: opts}
+}
+
+// roleFilter is the team the answer is limited to ("" for everyone).
+func roleFilter(f fields) string {
+	if v := f["role"]; v != "" && v != model.Skip {
+		return v
+	}
+	return ""
+}
+
+// teamSuffix writes " (Traffic Unit team)" after an operation's name when a team filter is on.
+func teamSuffix(role string) string {
+	if role == "" {
+		return ""
+	}
+	return " (" + roleLabel(role) + " team)"
 }

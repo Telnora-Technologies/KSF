@@ -496,6 +496,7 @@ func init() {
 			Keywords: []string{"who checked in", "who has checked in", "checked in", "check ins", "check in list", "attendance", "who is here", "who has arrived", "who arrived"},
 			Fields: []fieldDef{
 				{Key: "operation", Kind: model.KindChoice, Prompt: "Which operation?", Options: operationOptions(opModel.OperationStatusActive)},
+				roleFilterField(),
 			},
 			Lookup: lookupCheckedIn,
 		},
@@ -548,10 +549,11 @@ func lookupCheckedIn(db *gorm.DB, actor userModel.Users, f fields) (result, erro
 		Firstname string
 		Lastname  string
 	}
+	role := roleFilter(f)
 	db.Raw(`SELECT DISTINCT u.id AS id, u.firstname AS firstname, u.lastname AS lastname
 		FROM special_role_assignments s JOIN users u ON u.id = s.user_id AND u.deleted_at IS NULL
-		WHERE s.operation_id = ? ORDER BY u.firstname`, oid).Scan(&roster)
-	name := opName(db, f["operation"])
+		WHERE s.operation_id = ? AND (? = '' OR s.role = ?) ORDER BY u.firstname`, oid, role, role).Scan(&roster)
+	name := opName(db, f["operation"]) + teamSuffix(role)
 	var inLines, notYet []string
 	for _, p := range roster {
 		full := strings.TrimSpace(p.Firstname + " " + p.Lastname)
