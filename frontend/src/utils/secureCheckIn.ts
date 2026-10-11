@@ -50,7 +50,7 @@ export async function confirmItIsYou(reason: string): Promise<UnlockMethod> {
     disableDeviceFallback: fingerprint,
   })
   if (!result.success) {
-    throw new Error('We could not confirm it is you, so nothing was recorded. Try again.')
+    throw new Error('We could not confirm it is you, so nothing was recorded. Try again. If your fingerprint keeps failing, ask your Admin.')
   }
   return fingerprint ? 'biometric' : 'pin'
 }
