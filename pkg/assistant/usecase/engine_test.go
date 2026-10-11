@@ -9,6 +9,7 @@ import (
 	broadcastModel "github.com/ksf-service/pkg/Broadcast/model"
 	"github.com/ksf-service/pkg/assistant/model"
 	attendanceModel "github.com/ksf-service/pkg/attendance/model"
+	guideModel "github.com/ksf-service/pkg/guide/model"
 	incidentModel "github.com/ksf-service/pkg/incident/model"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	opModel "github.com/ksf-service/pkg/operations/model"
@@ -36,7 +37,7 @@ func asstDB(t *testing.T) *gorm.DB {
 		&rcModel.RoutineCheck{}, &rcModel.Request{}, &rcModel.RequestTarget{},
 		&incidentModel.IncidentLocation{}, &incidentModel.Incident{},
 		&broadcastModel.Broadcast{}, &broadcastModel.BroadcastTarget{},
-		&tcModel.ParkingZone{}, &tcModel.ZoneOfficerAssignment{},
+		&tcModel.ParkingZone{}, &tcModel.ZoneOfficerAssignment{}, &guideModel.Question{},
 	))
 	database.SetTestDB(db)
 	// every test starts a fresh conversation

@@ -16,6 +16,7 @@ import (
 	guideUsecase "github.com/ksf-service/pkg/guide/usecase"
 	incidentUsecase "github.com/ksf-service/pkg/incident/usecase"
 	rcUsecase "github.com/ksf-service/pkg/routine_check/usecase"
+	trafficUsecase "github.com/ksf-service/pkg/traffic_control/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/timeutil"
@@ -99,6 +100,11 @@ func roleFlows() []flowDef {
 			ID: "my-incidents", Title: "Open incidents I can see", Who: notAdmin,
 			Keywords: []string{"open incidents", "my incidents", "any incidents", "incidents today", "what incidents", "incident list"},
 			Lookup:   lookupMyIncidents,
+		},
+		{
+			ID: "zone-status", Title: "Parking zone status", Who: canSeeZones,
+			Keywords: []string{"zone status", "parking zones", "parking status", "is the zone full", "how many cars", "parked cars", "which zones have room"},
+			Lookup:   lookupZoneStatus,
 		},
 		{
 			ID: "my-routine", Title: "Routine checks today", Who: notAdmin,
@@ -399,8 +405,93 @@ func roleOpening(db *gorm.DB, actor userModel.Users) model.Response {
 			msgs = append(msgs, "You are not on a running operation right now.")
 		}
 	}
+	attention, fixes := roleAttention(db, actor)
+	if len(attention) > 0 {
+		msgs = append(msgs, "Needs your attention:")
+		msgs = append(msgs, attention...)
+	}
 	msgs = append(msgs, "Ask me, or tap one of these:")
 	resp.Messages = msgs
-	resp.Menu = menu(db, actor)
+	resp.Menu = append(fixes, menu(db, actor)...)
 	return resp
+}
+
+// roleAttention is what needs this person's attention right now, worked out from real data: a routine
+// check someone asked them for, a team that has not checked in, serious incidents they can see.
+func roleAttention(db *gorm.DB, actor userModel.Users) ([]string, []model.Option) {
+	var lines []string
+	var fixes []model.Option
+	if db.Migrator().HasTable("routine_check_request_targets") && db.Migrator().HasTable("routine_check_requests") {
+		var waiting int64
+		db.Table("routine_check_request_targets t").
+			Joins("JOIN routine_check_requests r ON r.id = t.request_id").
+			Where("t.user_id = ? AND t.answered_at IS NULL AND r.created_at >= ?", actor.ID, time.Now().Add(-48*time.Hour)).Count(&waiting)
+		if waiting > 0 {
+			lines = append(lines, fmt.Sprintf("• %d routine check request(s) are waiting for you.", waiting))
+			fixes = append(fixes, model.Option{Value: "fix-send-rc", Label: "Send a routine check now", Flow: "send-routine-check"})
+		}
+	}
+	if canSeeTeam(db, actor) {
+		if views, err := attendanceUsecase.List(actor, 0, ""); err == nil {
+			lines = append(lines, fmt.Sprintf("• %d people you can see have checked in today.", len(views)))
+			fixes = append(fixes, model.Option{Value: "fix-team", Label: "Who has checked in today?", Flow: "team-checkins"})
+		}
+	}
+	if all, err := incidentUsecase.GetIncidents(actor); err == nil {
+		serious := 0
+		for _, i := range all {
+			st := strings.ToLower(i.Status)
+			if !i.Archived && (st == "open" || st == "in progress") && sevRank(i.Severity) <= 1 {
+				serious++
+			}
+		}
+		if serious > 0 {
+			lines = append(lines, fmt.Sprintf("• %d serious incident(s) (high or critical) are still open.", serious))
+			fixes = append(fixes, model.Option{Value: "fix-incidents", Label: "Show open incidents", Flow: "my-incidents"})
+		}
+	}
+	return lines, fixes
+}
+
+// ---------------------------------------------------------------- Traffic zones
+
+// canSeeZones: Traffic Unit officers, a Gideon on a running operation, and M&E.
+func canSeeZones(db *gorm.DB, actor userModel.Users) bool {
+	if isAdmin(actor) {
+		return false
+	}
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_TRAFFIC_UNIT) || userUsecase.CallerHasRole(actor, userModel.ROLE_MONITORING) {
+		return true
+	}
+	return hasPlace(db, actor, func(p myPlace) bool { return p.Gideon || p.Role == "traffic_unit" })
+}
+
+func lookupZoneStatus(db *gorm.DB, actor userModel.Users, _ fields) (result, error) {
+	zones, err := trafficUsecase.GetAllParkingZones(actor)
+	if err != nil {
+		return result{}, err
+	}
+	if len(zones) == 0 {
+		return result{Messages: []string{"There are no parking zones yet."}}, nil
+	}
+	msgs := []string{fmt.Sprintf("%d parking zone(s):", len(zones))}
+	for _, z := range zones {
+		line := fmt.Sprintf("• %s: %d parked", z.Name, z.Occupied)
+		if z.Capacity > 0 {
+			line += fmt.Sprintf(" of %d", z.Capacity)
+		}
+		switch {
+		case !z.IsOpen:
+			line += " (closed)"
+		case z.IsFull:
+			line += " (FULL)"
+			if z.FullNote != "" {
+				line += ": " + z.FullNote
+			}
+		case z.Capacity > 0 && z.Occupied >= z.Capacity:
+			line += " (at capacity)"
+		}
+		msgs = append(msgs, line)
+	}
+	return result{Messages: msgs}, nil
 }

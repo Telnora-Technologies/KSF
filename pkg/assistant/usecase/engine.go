@@ -113,6 +113,7 @@ func flowsFor(db *gorm.DB, actor userModel.Users) []flowDef {
 func Message(actor userModel.Users, in model.Request) (model.Response, error) {
 	db := database.GetDB()
 	f := cleanFields(in.Fields)
+	withActor(f, actor)
 	if in.Flow == "" {
 		return start(db, actor, in), nil
 	}
@@ -124,6 +125,18 @@ func Message(actor userModel.Users, in model.Request) (model.Response, error) {
 		return model.Response{}, errors.New("that is not something your role can do")
 	}
 	return advance(db, actor, fl, f, in), nil
+}
+
+// withActor stamps who is asking into the answers on every message (overwriting anything the app sent),
+// so a question's list of choices can be limited to that person's own operations. The server
+// re-checks the person again when it carries an action out.
+func withActor(f fields, actor userModel.Users) {
+	f["actor_id"] = strconv.FormatUint(uint64(actor.ID), 10)
+}
+
+func actorOf(f fields) userModel.Users {
+	id, _ := num(f["actor_id"])
+	return userModel.Users{ID: id}
 }
 
 var fieldKey = regexp.MustCompile(`^[a-z_]{1,30}$`)
@@ -193,7 +206,8 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 	}
 	if fl != nil {
 		f := fields{}
-		pre := []string{"OK: " + fl.Title + "."}
+		withActor(f, actor)
+		pre := []string{"OK: " + strings.TrimRight(fl.Title, "?.") + "."}
 		// Nothing here ever deletes. Offer the safe, undoable alternative instead.
 		if fl.ID == "change-operation" && strings.Contains(normalise(text), "delete") {
 			pre = []string{"I do not delete operations, because that cannot be undone. I can archive it instead: it is hidden and keeps all its records."}

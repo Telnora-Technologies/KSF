@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	opModel "github.com/ksf-service/pkg/operations/model"
 	rcModel "github.com/ksf-service/pkg/routine_check/model"
 	srModel "github.com/ksf-service/pkg/special_roles/model"
+	tcModel "github.com/ksf-service/pkg/traffic_control/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/timeutil"
 	"github.com/stretchr/testify/require"
@@ -140,4 +142,107 @@ func TestRoutineChecksAreScoped(t *testing.T) {
 	require.Contains(t, g, "2 routine check")
 	m := said(ask(t, w.member, "routine checks"))
 	require.NotContains(t, m, "Tom", "a member does not see another team's routine checks")
+}
+
+func runFlow(t *testing.T, who userModel.Users, text string, answers ...string) model.Response {
+	t.Helper()
+	r := ask(t, who, text)
+	for _, a := range answers {
+		if r.Ask != nil && len(r.Ask.Options) > 0 && a != "" && r.Ask.Kind == model.KindChoice {
+			matched := ""
+			for _, o := range r.Ask.Options {
+				if o.Value == a || o.Label == a {
+					matched = o.Value
+				}
+			}
+			r = send(t, who, r, "", matched, false)
+		} else {
+			r = send(t, who, r, a, "", false)
+		}
+	}
+	return r
+}
+
+func TestMemberSendsARoutineCheckAndAProblemAlertsTheGideon(t *testing.T) {
+	w := newRoleWorld(t)
+	r := runFlow(t, w.member, "send a routine check", "Ops Alpha", "There is a problem", "Gate is jammed")
+	require.True(t, r.NeedsConfirm, said(r))
+	r = send(t, w.member, r, "", "", true)
+	require.Contains(t, said(r), "Done. Your routine check was sent")
+	var n int64
+	w.db.Model(&rcModel.RoutineCheck{}).Where("user_id = ? AND status = ?", w.member.ID, "issue").Count(&n)
+	require.EqualValues(t, 1, n)
+}
+
+func TestAskTeamForRoutineCheckIsForLeadsAndGideonOnly(t *testing.T) {
+	w := newRoleWorld(t)
+	_, err := Message(w.member, model.Request{Flow: "ask-team-routine"})
+	require.Error(t, err)
+
+	// the lead asks their own team (one other person: Mia)
+	r := runFlow(t, w.lead, "ask my team for a routine check", "Ops Alpha", model.Skip)
+	require.True(t, r.NeedsConfirm, said(r))
+	r = send(t, w.lead, r, "", "", true)
+	require.Contains(t, said(r), "Done. I asked")
+	// the Gideon asks everyone
+	r = runFlow(t, w.gideon, "ask for a routine check", "Ops Alpha", model.Skip)
+	require.Contains(t, strings.Join(r.Summary, " "), "everyone on the operation")
+}
+
+func TestAskTeamLeadOrAdminAQuestion(t *testing.T) {
+	w := newRoleWorld(t)
+	r := runFlow(t, w.member, "i have a question", "My team lead", "Where do I park?")
+	require.True(t, r.NeedsConfirm, said(r))
+	r = send(t, w.member, r, "", "", true)
+	require.Contains(t, said(r), "Done. Your message was sent")
+}
+
+func TestAChoiceOutsideMyOwnOperationsIsRefused(t *testing.T) {
+	w := newRoleWorld(t)
+	lat, lng := 6.6, 3.4
+	secret := opModel.Operations{Name: "Secret Op", Venue: "x", EventDate: "2026-10-12", StartTime: "08:00", EndTime: "23:59", CreatorId: w.admin.ID, Status: "active", VenueLatitude: &lat, VenueLongitude: &lng}
+	require.NoError(t, w.db.Create(&secret).Error)
+	// the Secret Op is never offered to Mia...
+	r := ask(t, w.member, "send a routine check")
+	for _, o := range r.Ask.Options {
+		require.NotEqual(t, "Secret Op", o.Label)
+	}
+	// ...and forging its id in the answers is refused
+	forged := model.Request{Flow: "send-routine-check", Fields: map[string]string{"operation": idText(secret.ID), "status": "ok", "notes": "hi", "actor_id": idText(w.admin.ID)}, Confirm: true}
+	resp, err := Message(w.member, forged)
+	require.NoError(t, err)
+	require.False(t, resp.Done && len(resp.Messages) > 0 && resp.Messages[0] == "Done. Your routine check was sent.", said(resp))
+	var n int64
+	w.db.Model(&rcModel.RoutineCheck{}).Where("operation_id = ?", secret.ID).Count(&n)
+	require.EqualValues(t, 0, n)
+}
+
+func TestZoneStatusIsForTrafficGideonAndME(t *testing.T) {
+	w := newRoleWorld(t)
+	require.NoError(t, w.db.Create(&tcModel.ParkingZone{Name: "Zone A", Address: "x", CreatorId: w.admin.ID, Capacity: 50, Occupied: 50, IsOpen: true, IsFull: true, FullNote: "no space"}).Error)
+	// a Traffic officer sees only the zone they are posted on (none until posted)
+	require.NotContains(t, said(ask(t, w.other, "zone status")), "Zone A")
+	var z tcModel.ParkingZone
+	require.NoError(t, w.db.First(&z).Error)
+	require.NoError(t, w.db.Create(&tcModel.ZoneOfficerAssignment{ZoneID: z.ID, OfficerID: w.other.ID, AssignedBy: w.admin.ID, IsActive: true}).Error)
+	require.Contains(t, said(ask(t, w.other, "zone status")), "Zone A: 50 parked of 50 (FULL)")
+	require.Contains(t, said(ask(t, w.gideon, "parking zones")), "Zone A")
+	require.NotContains(t, said(ask(t, w.member, "zone status")), "Zone A", "an Access Control member is not offered zones")
+}
+
+func TestOpeningShowsWhatNeedsAttention(t *testing.T) {
+	w := newRoleWorld(t)
+	now := time.Now()
+	require.NoError(t, w.db.Create(&attendanceModel.Attendance{UserId: w.member.ID, OperationId: w.op.ID, Day: attendanceModel.DayKey(now), CheckedInAt: now}).Error)
+	req := rcModel.Request{RequesterId: w.lead.ID, OperationId: w.op.ID, Scope: "team", RequesterRole: "team_lead"}
+	require.NoError(t, w.db.Create(&req).Error)
+	require.NoError(t, w.db.Create(&rcModel.RequestTarget{RequestId: req.ID, UserId: w.member.ID}).Error)
+
+	m := said(ask(t, w.member, ""))
+	require.Contains(t, m, "1 routine check request(s) are waiting for you")
+	require.Contains(t, m, ", Mia.")
+	l := ask(t, w.lead, "")
+	require.Contains(t, said(l), "1 people you can see have checked in today")
+	// a fix button comes first
+	require.Equal(t, "team-checkins", l.Menu[0].Flow)
 }
