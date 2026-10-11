@@ -562,6 +562,14 @@ export const canAccessScreen = (role: UserRole, screenName: string, extraScreens
   // for a roster member) and refuses anyone not on the operation.
   if (screenName === 'operationMap') return true;
 
+  // KSF Guide: every signed-in role has it (the server decides which guides each person sees).
+  // Without this line the route guard sent everyone straight back to the dashboard, so the
+  // Guide card "did nothing" on the phone.
+  if (screenName === 'guide') return true;
+
+  // KSF Assistant: Admin only (the server refuses anyone else as well).
+  if (screenName === 'assistant') return role === 'admin';
+
   const allowed = extraScreens.length ? [...perms.allowedScreens, ...extraScreens] : perms.allowedScreens;
 
   // A screen built as an Expo Router dynamic segment (e.g. app/(app)/lost_and_found/[id].tsx)
