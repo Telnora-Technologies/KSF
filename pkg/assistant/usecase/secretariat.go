@@ -726,7 +726,7 @@ func secretaryFirst(db *gorm.DB, actor userModel.Users, text string) *flowDef {
 	switch {
 	case secApproveRe.MatchString(n):
 		return pick("sec-approve")
-	case secReadRe.MatchString(n):
+	case secReadRe.MatchString(n) && !strings.Contains(n, "broadcast"):
 		return pick("sec-who-read")
 	case secMinutesRe.MatchString(n):
 		return pick("sec-minutes")

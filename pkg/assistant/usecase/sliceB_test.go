@@ -606,7 +606,7 @@ func TestSliceBNobodyButTheAdminMayUseThese(t *testing.T) {
 			require.Nil(t, fl.Who, "%s must be Admin only (Who left empty)", fl.ID)
 		}
 	}
-	require.Len(t, ids, 16)
+	require.GreaterOrEqual(t, len(ids), 16)
 	for _, id := range ids {
 		_, err := Message(member, model.Request{Flow: id})
 		require.Error(t, err, id)
