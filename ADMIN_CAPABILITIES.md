@@ -71,3 +71,13 @@ start (every minute), gone quiet, location prune, notification prune, incident a
 ## 11. Deliberate limits and known gaps
 Gideon is operation-only; nothing is hard-deleted except the Admin purge; the Assistant never deletes (it offers to archive); transport screens hidden from Admin by owner rule.
 Gaps: Manage Zones has no button; lost-pass requests have no screen; reset-phone is web only; compliance and member-performance have no Admin screen; phone `incidentDelete` flag has nothing behind it.
+
+## UPDATE 2026-10-12 night: what changed for the Admin since the first version of this file
+- Secretariat (Admin = everything the Secretary can do, plus): approve or send back letters (Admin only), an approval briefing before approving (who wrote it, to whom, what it says, related letters, checks), see Admin-only records, receive the escalations
+  (action 2+ days late, blocked action 2+ days late with what holds it up, letter waiting for approval), receive the Monday look-back notice. Priorities (what matters most) add Admin-only items: operations with no Gideon or roster (starting within 48h), serious open incidents, equipment requests waiting.
+- Secretariat features the Admin can use: meetings with clash check and meeting brief, minutes, actions with dependencies and recommended next steps, letters/circulars, notices with read receipts, register, library, matters (threads), operation file, search, patterns,
+  attendance (users directory without phone/email, operation attendance from real check-ins, roll calls for operations / meetings / other gatherings).
+- Assistant for the Admin is smarter: corrections mid-task ("make it 20", "change the date to Friday", "not Mia, Tom", add/remove people), go back / start again / never mind, Why? with real reasons for about 20 tasks, "I understood" chips, spoken clean-up
+  (um, number words, comma/colon), several tasks in one sentence (each confirmed), voice typing (mic), everyday phrasing (what is still pending, who is behind...). The opening briefing also lists letters waiting for approval and overdue actions.
+- Phone: Admin gets a Secretariat row (letters waiting), the For-you card, Attendance and the other Secretariat screens; web: Secretariat entry opens the same pages.
+- Admin menu in the Assistant stays short (briefing, my desk, approve a letter, my actions + inventory low/stock); everything else works by typing.
