@@ -110,7 +110,7 @@ func buildBriefing(db *gorm.DB, actor userModel.Users) []briefingItem {
 			}
 			if rostered > 0 && db.Migrator().HasTable("attendances") {
 				var checked int64
-				db.Table("attendances").Where("operation_id = ? AND day = ?", op.ID, today).Distinct("user_id").Count(&checked)
+				db.Table("attendances").Where("operation_id = ?", op.ID).Distinct("user_id").Count(&checked)
 				if checked < rostered {
 					items = append(items, briefingItem{
 						fmt.Sprintf("• %s: %d of %d people on the roster have not checked in yet.", op.Name, rostered-checked, rostered),

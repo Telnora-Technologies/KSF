@@ -193,12 +193,12 @@ func TestTellMeAboutAPerson(t *testing.T) {
 	text := said(r)
 	require.Contains(t, text, "Kemi One (k.one)")
 	require.Contains(t, text, "Access Control on Ops Michael (running)")
-	require.Contains(t, text, "Checked in today")
+	require.Contains(t, text, "Checked in")
 	require.Contains(t, text, "Has not signed in yet")
 
 	r = send(t, w.admin, model.Response{}, "tell me about sarah", "", false)
 	require.Contains(t, said(r), "team lead")
-	require.Contains(t, said(r), "Has not checked in today")
+	require.Contains(t, said(r), "Has not checked in yet")
 	var buttons []string
 	for _, o := range r.Menu {
 		if o.Flow != "" && o.Fields != nil && (o.Fields["person"] != "" || o.Fields["name"] != "") {

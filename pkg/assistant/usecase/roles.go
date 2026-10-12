@@ -60,6 +60,15 @@ func myPlaces(db *gorm.DB, actor userModel.Users) []myPlace {
 
 func dayText(t time.Time) string { return t.In(timeutil.WAT).Format("Mon 2 Jan") }
 
+// whenText is a moment as people say it: just the time when it was today, the day and time otherwise.
+func whenText(t time.Time) string {
+	n := time.Now().In(timeutil.WAT)
+	if t.In(timeutil.WAT).Format("2006-01-02") == n.Format("2006-01-02") {
+		return clock(t)
+	}
+	return dayText(t) + ", " + clock(t)
+}
+
 func init() {
 	flows = append(flows, roleFlows()...)
 }
@@ -310,9 +319,9 @@ func lookupTeamCheckIns(db *gorm.DB, actor userModel.Users, _ fields) (result, e
 			msgs = append(msgs, fmt.Sprintf("…and %d more.", len(views)-25))
 			break
 		}
-		line := fmt.Sprintf("• %s %s: in %s", v.Firstname, v.Lastname, clock(v.CheckedInAt))
+		line := fmt.Sprintf("• %s %s: in %s", v.Firstname, v.Lastname, whenText(v.CheckedInAt))
 		if v.CheckedOutAt != nil {
-			line += ", out " + clock(*v.CheckedOutAt)
+			line += ", out " + whenText(*v.CheckedOutAt)
 		}
 		if v.OperationName != "" {
 			line += " (" + v.OperationName + ")"

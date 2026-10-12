@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	attendanceModel "github.com/ksf-service/pkg/attendance/model"
 	opModel "github.com/ksf-service/pkg/operations/model"
 	tcUsecase "github.com/ksf-service/pkg/traffic_control/usecase"
 	"github.com/ksf-service/utils/timeutil"
@@ -196,7 +195,7 @@ func warnChangeOperation(db *gorm.DB, f fields) []string {
 	var rostered, checked int64
 	db.Table("special_role_assignments").Where("operation_id = ?", op.ID).Distinct("user_id").Count(&rostered)
 	if db.Migrator().HasTable("attendances") {
-		db.Table("attendances").Where("operation_id = ? AND day = ? AND checked_out_at IS NULL", op.ID, attendanceModel.DayKey(time.Now())).Distinct("user_id").Count(&checked)
+		db.Table("attendances").Where("operation_id = ? AND checked_out_at IS NULL", op.ID).Distinct("user_id").Count(&checked)
 	}
 	var openInc int64
 	if db.Migrator().HasTable("incidents") {

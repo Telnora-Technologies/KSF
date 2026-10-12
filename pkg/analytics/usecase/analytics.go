@@ -266,15 +266,47 @@ func compute(db *gorm.DB, from, to string, f filters, detail bool, now time.Time
 		Day          string
 		CheckedInAt  time.Time
 		CheckedOutAt *time.Time
+		First        bool // this is the day the person checked in (late and the hour are measured on it)
 	}
 	att := map[[3]string]attRow{}
 	var attRows []attRow
 	rc := map[[3]string]bool{}
 	if len(opIDs) > 0 {
+		// A check-in belongs to the OPERATION (one check-in, one check-out), so the person counts as present
+		// on every day of the operation from the day they checked in until the day they checked out (or the
+		// operation's last day), not only on the day of the check-in.
+		lastDayOf := map[uint]string{}
+		for _, o := range st.ops {
+			lastDayOf[o.ID] = o.lastDay()
+		}
 		db.Table("attendances").Select("user_id, operation_id, day, checked_in_at, checked_out_at").
-			Where("day >= ? AND day <= ? AND operation_id IN ?", from, to, opIDs).Scan(&attRows)
+			Where("day <= ? AND operation_id IN ?", to, opIDs).Scan(&attRows)
 		for _, a := range attRows {
-			att[[3]string{idKey(a.UserID), idKey(a.OperationID), a.Day}] = a
+			end := lastDayOf[a.OperationID]
+			if a.CheckedOutAt != nil {
+				if out := a.CheckedOutAt.In(timeutil.WAT).Format("2006-01-02"); out < end || end == "" {
+					end = out
+				}
+			}
+			if end == "" || end < a.Day {
+				end = a.Day
+			}
+			first, last := a.Day, end
+			if first < from {
+				first = from
+			}
+			if last > to {
+				last = to
+			}
+			for _, d := range eachDay(first, last) {
+				key := [3]string{idKey(a.UserID), idKey(a.OperationID), d}
+				row := a
+				row.First = d == a.Day
+				if old, seen := att[key]; seen && old.First && !row.First {
+					continue
+				}
+				att[key] = row
+			}
 		}
 		if db.Migrator().HasTable("routine_checks") {
 			var rcRows []struct {
@@ -338,8 +370,10 @@ func compute(db *gorm.DB, from, to string, f filters, detail bool, now time.Time
 					st.present++
 					agg.present++
 					dp.Present++
-					st.hourly[a.CheckedInAt.In(timeutil.WAT).Hour()]++
-					if hasStart && a.CheckedInAt.After(threshold) {
+					if a.First {
+						st.hourly[a.CheckedInAt.In(timeutil.WAT).Hour()]++
+					}
+					if hasStart && a.First && a.CheckedInAt.After(threshold) {
 						late = true
 						st.late++
 						agg.late++
@@ -375,7 +409,7 @@ func compute(db *gorm.DB, from, to string, f filters, detail bool, now time.Time
 				a, here := att[[3]string{idKey(m.UserID), idKey(o.ID), d}]
 				if here {
 					t.present++
-					if hasStart && a.CheckedInAt.After(threshold) {
+					if hasStart && a.First && a.CheckedInAt.After(threshold) {
 						t.late++
 					}
 				} else if detail && d == to {

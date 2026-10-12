@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"testing"
+	"time"
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/attendance/model"
@@ -9,6 +10,7 @@ import (
 	opModel "github.com/ksf-service/pkg/operations/model"
 	srModel "github.com/ksf-service/pkg/special_roles/model"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"github.com/ksf-service/utils/timeutil"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -178,4 +180,60 @@ func TestAdminIsExempt(t *testing.T) {
 	r.UnlockMethod = "none"
 	_, err := CheckIn(admin, r)
 	require.NoError(t, err)
+}
+
+// ---- one check-in and one check-out per OPERATION, whichever day of it they are made on ----
+
+func multiDayWorld(t *testing.T) (*gorm.DB, userModel.Users, userModel.Users, opModel.Operations) {
+	db, admin, people := gWorld(t, "una")
+	var op opModel.Operations
+	require.NoError(t, db.First(&op).Error)
+	// a three-day operation that started two days ago and runs until tomorrow
+	start := time.Now().In(timeutil.WAT).AddDate(0, 0, -2).Format("2006-01-02")
+	end := time.Now().In(timeutil.WAT).AddDate(0, 0, 1).Format("2006-01-02")
+	require.NoError(t, db.Model(&op).Updates(map[string]interface{}{"event_date": start, "end_date": end}).Error)
+	return db, admin, people[0], op
+}
+
+func TestOneCheckInPerOperationEvenOnALaterDay(t *testing.T) {
+	db, _, una, op := multiDayWorld(t)
+	// Una checked in on day 1 of the operation
+	d1 := time.Now().AddDate(0, 0, -2)
+	require.NoError(t, db.Create(&model.Attendance{UserId: una.ID, OperationId: op.ID, Day: model.DayKey(d1), CheckedInAt: d1}).Error)
+
+	// on day 3 she cannot check in again: it is one check-in for the operation
+	_, err := CheckIn(una, at(0))
+	require.ErrorContains(t, err, "already checked in for this operation")
+
+	// the Check In card still shows her check-in (made two days ago), not "nothing today"
+	st, err := GetMyStatus(una)
+	require.NoError(t, err)
+	require.Len(t, st.Records, 1)
+
+	// the list by operation shows it too, the list by a day shows only that day
+	views, err := List(una, 0, "")
+	require.NoError(t, err)
+	require.Len(t, views, 1)
+	today, err := List(una, 0, model.DayKey(time.Now()))
+	require.NoError(t, err)
+	require.Len(t, today, 0)
+
+	// she checks out on day 3: that closes the one check-in, hours run from day 1
+	v, err := CheckOut(una, at(0))
+	require.NoError(t, err)
+	require.Greater(t, v.HoursWorked, 40.0)
+	_, err = CheckOut(una, at(0))
+	require.ErrorContains(t, err, "already checked out for this operation")
+	// and checking in again is refused: one check-in, one check-out
+	_, err = CheckIn(una, at(0))
+	require.ErrorContains(t, err, "already checked in for this operation")
+}
+
+func TestFirstCheckInMayBeOnDayTwo(t *testing.T) {
+	_, _, una, _ := multiDayWorld(t)
+	v, err := CheckIn(una, at(0)) // nobody checked in on days 1 and 2; she does on day 3
+	require.NoError(t, err)
+	require.Equal(t, model.DayKey(time.Now()), v.Day)
+	_, err = CheckIn(una, at(0))
+	require.ErrorContains(t, err, "already checked in for this operation")
 }

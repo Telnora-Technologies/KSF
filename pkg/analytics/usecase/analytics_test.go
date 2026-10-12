@@ -338,3 +338,19 @@ func TestRefusedAttemptsAreListed(t *testing.T) {
 	}
 	require.True(t, found)
 }
+
+func TestACheckInMadeEarlierCountsOnLaterDaysOfTheOperation(t *testing.T) {
+	w := newAnWorld(t)
+	// Ops Alpha becomes a three-day operation (two days ago to tomorrow); Una checked in on its first day and
+	// has not checked out. Her one check-in must count her present today too, and not as late or in today's hours.
+	start := watToday().AddDate(0, 0, -2)
+	require.NoError(t, w.db.Model(&w.opA).Updates(map[string]interface{}{"event_date": start.Format("2006-01-02"), "end_date": watToday().AddDate(0, 0, 1).Format("2006-01-02")}).Error)
+	require.NoError(t, w.db.Where("user_id = ? AND operation_id = ?", w.u1.ID, w.opA.ID).Delete(&attendanceModel.Attendance{}).Error)
+	in := time.Date(start.Year(), start.Month(), start.Day(), 8, 0, 0, 0, timeutil.WAT)
+	require.NoError(t, w.db.Create(&attendanceModel.Attendance{UserId: w.u1.ID, OperationId: w.opA.ID, Day: start.Format("2006-01-02"), CheckedInAt: in}).Error)
+
+	o, err := Overview(w.admin, model.Request{Period: "today"})
+	require.NoError(t, err)
+	require.Equal(t, "4 of 5 checked in", kpiByID(o, "attendance").Detail, "Una is still present on day 3")
+	require.Equal(t, 1, o.Hourly[8], "her check-in hour is counted on the day she checked in, not again today")
+}

@@ -158,7 +158,8 @@ func joinNames(names []string) string {
 func buildFacts(db *gorm.DB, actor userModel.Users, c personContext) ([]model.OperationFact, error) {
 	day := attendanceModel.DayKey(time.Now())
 	var today []attendanceModel.Attendance
-	if err := db.Where("user_id = ? AND day = ?", actor.ID, day).Find(&today).Error; err != nil {
+	// One check-in per operation, made on any day of it: the person's check-in on each running operation.
+	if err := db.Where("user_id = ? AND (day = ? OR operation_id IN (SELECT id FROM operations WHERE status = ?))", actor.ID, day, operationActive).Find(&today).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
 	att := map[uint]attendanceModel.Attendance{}
@@ -231,14 +232,14 @@ func buildFacts(db *gorm.DB, actor userModel.Users, c personContext) ([]model.Op
 				var in int64
 				db.Raw(`SELECT COUNT(DISTINCT a.user_id) FROM attendances a
 					JOIN special_role_assignments s ON s.user_id = a.user_id AND s.operation_id = a.operation_id AND s.role = ?
-					WHERE a.operation_id = ? AND a.day = ?`, teamRole, f.OperationID, day).Scan(&in)
+					WHERE a.operation_id = ?`, teamRole, f.OperationID).Scan(&in)
 				f.TeamCheckedIn = int(in)
 			}
 		}
 		if f.IsGideon {
 			var size, in int64
 			db.Raw(`SELECT COUNT(DISTINCT user_id) FROM special_role_assignments WHERE operation_id = ?`, f.OperationID).Scan(&size)
-			db.Raw(`SELECT COUNT(DISTINCT user_id) FROM attendances WHERE operation_id = ? AND day = ?`, f.OperationID, day).Scan(&in)
+			db.Raw(`SELECT COUNT(DISTINCT user_id) FROM attendances WHERE operation_id = ?`, f.OperationID).Scan(&in)
 			f.TeamSize, f.TeamCheckedIn = int(size), int(in)
 		}
 	}

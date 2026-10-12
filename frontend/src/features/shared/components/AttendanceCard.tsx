@@ -24,8 +24,16 @@ import { askForBackgroundLocation, startBackgroundLocation, stopBackgroundLocati
 // the time AND where the person was (address + map position). One check-in per
 // person per operation per day (the server enforces it).
 
-const timeOf = (iso?: string) =>
-  iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+// Just the time when it was today, the date and time otherwise: the one check-in for an operation may have
+// been made on an earlier day of it.
+const timeOf = (iso?: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString()
+    ? time
+    : `${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}`;
+};
 
 // Reads where the phone is right now. Throws a plain-language Error when it can't.
 async function readPosition(): Promise<Omit<AttendanceCheckPayload, 'operation_id'>> {

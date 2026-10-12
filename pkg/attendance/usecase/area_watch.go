@@ -31,7 +31,8 @@ func CheckVenueExit(userID uint, lat, lng float64) {
 	var open []model.Attendance
 	if err := db.Table("attendances").
 		Joins("JOIN operations ON operations.id = attendances.operation_id AND operations.status = ? AND operations.venue_latitude IS NOT NULL AND operations.venue_longitude IS NOT NULL", operationActive).
-		Where("attendances.user_id = ? AND attendances.checked_out_at IS NULL AND attendances.checked_in_at >= ?", userID, time.Now().Add(-openCheckInWindow)).
+		// open on a running operation: stays watched on day 2, day 3... until the person checks out
+		Where("attendances.user_id = ? AND attendances.checked_out_at IS NULL", userID).
 		Select("attendances.*").
 		Scan(&open).Error; err != nil {
 		log.Println("CheckVenueExit: could not load check-ins:", err)
@@ -142,7 +143,7 @@ func CheckGoneQuiet() {
 		Joins("JOIN operations ON operations.id = attendances.operation_id AND operations.status = ?", operationActive).
 		Joins("JOIN users ON users.id = attendances.user_id").
 		Joins("LEFT JOIN current_locations ON current_locations.id = users.current_location_id").
-		Where("attendances.checked_out_at IS NULL AND attendances.checked_in_at >= ?", time.Now().Add(-openCheckInWindow)).
+		Where("attendances.checked_out_at IS NULL").
 		Scan(&rows).Error; err != nil {
 		log.Println("CheckGoneQuiet: could not load check-ins:", err)
 		return

@@ -172,14 +172,18 @@ func CheckIn(actor userModel.Users, req model.CheckRequest) (model.View, error) 
 	now := time.Now()
 	day := model.DayKey(now)
 
+	// One check-in per person per operation, whichever day of the operation it is made on (the date
+	// and time are saved on it). Someone on no operation (Admin, M&E) still checks in once a day.
 	var existing int64
-	if err := db.Model(&model.Attendance{}).
-		Where("user_id = ? AND operation_id = ? AND day = ?", actor.ID, opID, day).
-		Count(&existing).Error; err != nil {
+	dup := db.Model(&model.Attendance{}).Where("user_id = ? AND operation_id = ?", actor.ID, opID)
+	if opID == 0 {
+		dup = dup.Where("day = ?", day)
+	}
+	if err := dup.Count(&existing).Error; err != nil {
 		return model.View{}, exception.HandleDBError(err)
 	}
 	if existing > 0 {
-		return model.View{}, errors.New("you have already checked in today for this operation")
+		return model.View{}, errors.New("you have already checked in for this operation")
 	}
 
 	device, gerr := guardCheck(db, actor, opID, "in", req)
@@ -209,7 +213,7 @@ func CheckIn(actor userModel.Users, req model.CheckRequest) (model.View, error) 
 		// A double tap can race past the count above; the unique index is the
 		// real guard.
 		if strings.Contains(strings.ToLower(err.Error()), "duplicate") || strings.Contains(strings.ToLower(err.Error()), "unique") {
-			return model.View{}, errors.New("you have already checked in today for this operation")
+			return model.View{}, errors.New("you have already checked in for this operation")
 		}
 		return model.View{}, exception.HandleDBError(err)
 	}
@@ -224,10 +228,11 @@ func CheckOut(actor userModel.Users, req model.CheckRequest) (model.View, error)
 	}
 	db := database.GetDB()
 
-	// The check-in to close is the person's latest one that is still open - even
-	// when the operation has finished in the meantime, or the shift ran past
-	// midnight (a vigil), which a "today on a running operation" lookup missed.
-	q := db.Where("user_id = ? AND checked_out_at IS NULL AND checked_in_at >= ?", actor.ID, time.Now().Add(-openCheckInWindow))
+	// The check-in to close is the person's one open check-in on the operation: on a running operation it
+	// stays open for as long as the operation runs (day 2, day 3...); otherwise a shift that ended in the
+	// last 36 hours can still be closed.
+	q := db.Where("user_id = ? AND checked_out_at IS NULL AND (checked_in_at >= ? OR operation_id IN (SELECT id FROM operations WHERE status = ?))",
+		actor.ID, time.Now().Add(-openCheckInWindow), operationActive)
 	if req.OperationId != 0 {
 		q = q.Where("operation_id = ?", req.OperationId)
 	}
@@ -236,12 +241,17 @@ func CheckOut(actor userModel.Users, req model.CheckRequest) (model.View, error)
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return model.View{}, exception.HandleDBError(err)
 		}
-		var doneToday int64
-		db.Model(&model.Attendance{}).Where("user_id = ? AND day = ? AND checked_out_at IS NOT NULL", actor.ID, model.DayKey(time.Now())).Count(&doneToday)
-		if doneToday > 0 {
-			return model.View{}, errors.New("you have already checked out today for this operation")
+		var done int64
+		dq := db.Model(&model.Attendance{}).Where("user_id = ? AND checked_out_at IS NOT NULL AND (checked_out_at >= ? OR operation_id IN (SELECT id FROM operations WHERE status = ?))",
+			actor.ID, time.Now().Add(-openCheckInWindow), operationActive)
+		if req.OperationId != 0 {
+			dq = dq.Where("operation_id = ?", req.OperationId)
 		}
-		return model.View{}, errors.New("you have not checked in today for this operation")
+		dq.Count(&done)
+		if done > 0 {
+			return model.View{}, errors.New("you have already checked out for this operation")
+		}
+		return model.View{}, errors.New("you have not checked in for this operation")
 	}
 	opID := rec.OperationId
 
@@ -279,8 +289,10 @@ func GetMyStatus(actor userModel.Users) (model.MyStatus, error) {
 	}
 	day := model.DayKey(time.Now())
 	var records []model.View
+	// The person's check-in for each running operation (made on any day of it), and, for someone on no
+	// operation, today's.
 	if err := viewsQuery(db).
-		Where("attendances.user_id = ? AND attendances.day = ?", actor.ID, day).
+		Where("attendances.user_id = ? AND (attendances.operation_id IN (SELECT id FROM operations WHERE status = ?) OR (attendances.operation_id = 0 AND attendances.day = ?))", actor.ID, operationActive, day).
 		Order("attendances.checked_in_at").
 		Scan(&records).Error; err != nil {
 		return model.MyStatus{}, exception.HandleDBError(err)
@@ -354,18 +366,28 @@ func VisibleTo(actor userModel.Users, q *gorm.DB, userCol, opCol string, wholeOp
 //   - team lead: their own team (same operation and role), plus their own;
 //   - anyone else: only their own.
 //
-// operationID 0 means all of the visible operations; day "" means today.
+// operationID 0 means all of the visible operations. day "" means BY OPERATION: the check-ins on the
+// running operations (or, with an operation chosen, every check-in on that operation), whichever
+// day each was made; a day (2026-10-05) lists what was checked in on that calendar day instead.
 func List(actor userModel.Users, operationID uint, day string) ([]model.View, error) {
 	db := database.GetDB()
+	var q *gorm.DB
 	if day == "" {
-		day = model.DayKey(time.Now())
-	} else if _, err := time.Parse("2006-01-02", day); err != nil {
-		return nil, fmt.Errorf("day must look like 2026-10-05")
-	}
-
-	q := viewsQuery(db).Where("attendances.day = ?", day)
-	if operationID != 0 {
-		q = q.Where("attendances.operation_id = ?", operationID)
+		q = viewsQuery(db)
+		if operationID != 0 {
+			q = q.Where("attendances.operation_id = ?", operationID)
+		} else {
+			q = q.Where("(attendances.operation_id IN (SELECT id FROM operations WHERE status = ?) OR (attendances.operation_id = 0 AND attendances.day = ?))",
+				operationActive, model.DayKey(time.Now()))
+		}
+	} else {
+		if _, err := time.Parse("2006-01-02", day); err != nil {
+			return nil, fmt.Errorf("day must look like 2026-10-05")
+		}
+		q = viewsQuery(db).Where("attendances.day = ?", day)
+		if operationID != 0 {
+			q = q.Where("attendances.operation_id = ?", operationID)
+		}
 	}
 	q = visibleCheckIns(actor, q)
 

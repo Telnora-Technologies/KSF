@@ -11,9 +11,16 @@ import { confirmItIsYou, getDeviceId } from '../../utils/secureCheckIn';
 
 // Twin of the phone's AttendanceCard: the morning Check In / evening Check Out
 // card. Each tap reads the browser's location and the server records the time
-// and where the person was. One check-in per person per operation per day.
-const timeOf = (iso?: string) =>
-  iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+// and where the person was. One check-in and one check-out per person per operation, made on whichever
+// day of it, so the time shows the date too when it was not today.
+const timeOf = (iso?: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString()
+    ? time
+    : `${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}`;
+};
 
 const readPosition = (): Promise<{ latitude: number; longitude: number; address: string; accuracy_m?: number }> =>
   new Promise((resolve, reject) => {

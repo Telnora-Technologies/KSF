@@ -559,12 +559,12 @@ func lookupCheckedIn(db *gorm.DB, actor userModel.Users, f fields) (result, erro
 	for _, p := range roster {
 		full := strings.TrimSpace(p.Firstname + " " + p.Lastname)
 		if v, ok := seen[p.ID]; ok {
-			line := "• " + full + ", " + clock(v.CheckedInAt)
+			line := "• " + full + ", " + whenText(v.CheckedInAt)
 			if v.InOutsideVenue {
 				line += " (outside the venue)"
 			}
 			if v.CheckedOutAt != nil {
-				line += ", checked out " + clock(*v.CheckedOutAt)
+				line += ", checked out " + whenText(*v.CheckedOutAt)
 			}
 			inLines = append(inLines, line)
 		} else {

@@ -10,7 +10,8 @@ import { AppHeader } from '../components/AppHeader';
 import { OnlineDot } from '../components/OnlineDot';
 import { venueDistanceText } from '../../../utils/distance';
 
-// Who has checked in, for one day: the time and place each person checked in and
+// Who has checked in, BY OPERATION (one check-in and one check-out per person per operation, made on
+// whichever day of it; a second view lists one chosen date): the date, time and place each person checked in and
 // out. What a person sees is decided by the server: Admin and M&E see everyone,
 // Gideon sees the operations they command, everyone else sees their own team.
 
@@ -24,8 +25,15 @@ const shiftDay = (day: string, by: number) => {
   d.setUTCDate(d.getUTCDate() + by);
   return d.toISOString().slice(0, 10);
 };
-const timeOf = (iso?: string) =>
-  iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+// Just the time when it was today, the date and time otherwise (a check-in on day 2 of an operation says so).
+const timeOf = (iso?: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString()
+    ? time
+    : `${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}`;
+};
 
 const openOnMap = (lat?: number, lng?: number) => {
   if (lat === undefined || lng === undefined) return;
@@ -36,8 +44,9 @@ const AttendanceScreen = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const today = dayKey(new Date());
-  const [day, setDay] = useState(today);
-  const { data: records = [], isLoading, isError, refetch } = useGetAttendanceQuery({ day });
+  // null = by operation (the running operations, whichever day each check-in was made); a date = that day.
+  const [day, setDay] = useState<string | null>(null);
+  const { data: records = [], isLoading, isError, refetch } = useGetAttendanceQuery(day ? { day } : undefined);
 
   const groups = new Map<string, AttendanceRecord[]>();
   records.forEach((r) => {
@@ -49,6 +58,16 @@ const AttendanceScreen = () => {
     <ScreenContainer edges={['top']}>
       <AppHeader title="Attendance" subtitle="Who has checked in" icon="people" showBackButton />
 
+      <View style={styles.dayRow}>
+        <TouchableOpacity onPress={() => setDay(null)} accessibilityRole="button" accessibilityLabel="Show by operation" style={[styles.modeChip, day === null && styles.modeChipOn]}>
+          <Text style={[styles.modeChipText, day === null && styles.modeChipTextOn]}>By operation</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => setDay(today)} accessibilityRole="button" accessibilityLabel="Show by date" style={[styles.modeChip, day !== null && styles.modeChipOn]}>
+          <Text style={[styles.modeChipText, day !== null && styles.modeChipTextOn]}>By date</Text>
+        </TouchableOpacity>
+      </View>
+
+      {day !== null && (
       <View style={styles.dayRow}>
         <TouchableOpacity onPress={() => setDay(shiftDay(day, -1))} accessibilityRole="button" accessibilityLabel="Previous day" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
           <Ionicons name="chevron-back" size={22} color={theme.colors.text} />
@@ -64,6 +83,7 @@ const AttendanceScreen = () => {
           <Ionicons name="chevron-forward" size={22} color={theme.colors.text} />
         </TouchableOpacity>
       </View>
+      )}
 
       {isLoading ? (
         <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 40 }} />
@@ -77,7 +97,7 @@ const AttendanceScreen = () => {
       ) : records.length === 0 ? (
         <View style={styles.empty}>
           <Ionicons name="time-outline" size={32} color={theme.colors.textSecondary} />
-          <Text style={styles.emptyText}>No one has checked in on this day.</Text>
+          <Text style={styles.emptyText}>{day === null ? 'No one has checked in on a running operation yet.' : 'No one checked in on this day.'}</Text>
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
@@ -136,6 +156,10 @@ const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     dayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20, paddingVertical: 12 },
     dayText: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
+    modeChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.card },
+    modeChipOn: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+    modeChipText: { fontSize: 13, fontWeight: '700', color: theme.colors.text },
+    modeChipTextOn: { color: theme.colors.white },
     content: { paddingHorizontal: 20, paddingBottom: 40 },
     groupTitle: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5, color: theme.colors.textSecondary, marginTop: 16, marginBottom: 8 },
     card: { backgroundColor: theme.colors.card, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border, padding: 14, marginBottom: 10, gap: 8 },

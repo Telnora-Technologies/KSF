@@ -158,12 +158,10 @@ func GetOperationMap(actor userModel.Users, operationID uint) (model.OperationMa
 		userByID[u.ID] = u
 	}
 
-	// Today's check-ins on this operation.
+	// The check-ins on this operation: one per person for the whole operation, made on whichever day.
 	var checks []attendanceModel.Attendance
-	day := attendanceModel.DayKey(time.Now())
 	if len(ids) > 0 {
-		// Today's check-ins, plus any still open from a shift that ran past midnight.
-		if err := db.Where("operation_id = ? AND user_id IN ? AND checked_in_at >= ? AND (day = ? OR checked_out_at IS NULL)", operationID, ids, time.Now().Add(-openShiftWindow), day).Order("checked_in_at ASC").Find(&checks).Error; err != nil {
+		if err := db.Where("operation_id = ? AND user_id IN ?", operationID, ids).Order("checked_in_at ASC").Find(&checks).Error; err != nil {
 			return model.OperationMap{}, exception.HandleDBError(err)
 		}
 	}
@@ -313,10 +311,10 @@ func GetNearestResponders(actor userModel.Users, incidentID uint) (model.Nearest
 			UNION ALL
 			SELECT gideon_id, 'gideon', false FROM operations WHERE id = ? AND gideon_id <> 0
 		) p
-		JOIN attendances a ON a.user_id = p.user_id AND a.operation_id = ? AND a.checked_in_at >= ? AND a.checked_out_at IS NULL
+		JOIN attendances a ON a.user_id = p.user_id AND a.operation_id = ? AND a.checked_out_at IS NULL
 		JOIN users ON users.id = p.user_id
 		LEFT JOIN current_locations cl ON cl.id = users.current_location_id`,
-		opID, opID, opID, time.Now().Add(-openShiftWindow)).Scan(&rows).Error; err != nil {
+		opID, opID, opID).Scan(&rows).Error; err != nil {
 		return model.NearestResponders{}, exception.HandleDBError(err)
 	}
 
@@ -433,10 +431,10 @@ func GetTrail(actor userModel.Users, operationID, userID uint, windowMinutes int
 		}
 	}
 
-	// The latest check-in in the last 36 h - today's, or a shift still open past midnight.
+	// The person's check-in on this operation (one per operation, made on whichever day).
 	var att attendanceModel.Attendance
-	if err := db.Where("operation_id = ? AND user_id = ? AND checked_in_at >= ?", operationID, userID, time.Now().Add(-openShiftWindow)).Order("checked_in_at DESC").First(&att).Error; err != nil {
-		return model.Trail{}, errors.New("that person has not checked in today, so there is no trail")
+	if err := db.Where("operation_id = ? AND user_id = ?", operationID, userID).Order("checked_in_at DESC").First(&att).Error; err != nil {
+		return model.Trail{}, errors.New("that person has not checked in for this operation, so there is no trail")
 	}
 	from := att.CheckedInAt
 	if windowMinutes > 0 {

@@ -475,7 +475,6 @@ func lookupListOperations(db *gorm.DB, actor userModel.Users, f fields) (result,
 
 func lookupCheckinsByTeam(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
 	oid, _ := num(f["operation"])
-	today := attendanceModel.DayKey(time.Now())
 	var roster []struct {
 		UserID uint
 		Role   string
@@ -488,7 +487,7 @@ func lookupCheckinsByTeam(db *gorm.DB, actor userModel.Users, f fields) (result,
 		return result{Messages: []string{name + " has nobody on its roster yet."}}, nil
 	}
 	var in []uint
-	db.Table("attendances").Where("operation_id = ? AND day = ?", oid, today).Distinct().Pluck("user_id", &in)
+	db.Table("attendances").Where("operation_id = ?", oid).Distinct().Pluck("user_id", &in)
 	checked := map[uint]bool{}
 	for _, id := range in {
 		checked[id] = true
@@ -518,7 +517,7 @@ func lookupCheckinsByTeam(db *gorm.DB, actor userModel.Users, f fields) (result,
 		}
 		return roles[i] < roles[j]
 	})
-	msgs := []string{fmt.Sprintf("Check-ins on %s today, team by team (most missing first):", name)}
+	msgs := []string{fmt.Sprintf("Check-ins on %s, team by team (most missing first):", name)}
 	for _, r := range roles {
 		t := teams[r]
 		msgs = append(msgs, fmt.Sprintf("• %s: %d of %d checked in", roleLabel(r), t.in, t.total))
@@ -593,17 +592,16 @@ func lookupPersonInfo(db *gorm.DB, actor userModel.Users, f fields) (result, err
 		msgs = append(msgs, "Not on any running or scheduled operation.")
 	}
 
-	today := attendanceModel.DayKey(time.Now())
 	var att []struct {
 		OperationID uint
 		CheckedInAt time.Time
 	}
-	db.Raw(`SELECT operation_id AS operation_id, checked_in_at AS checked_in_at FROM attendances WHERE user_id = ? AND day = ? ORDER BY checked_in_at DESC LIMIT 3`, id, today).Scan(&att)
+	db.Raw(`SELECT operation_id AS operation_id, checked_in_at AS checked_in_at FROM attendances a WHERE a.user_id = ? AND a.operation_id IN (SELECT id FROM operations WHERE status = ?) ORDER BY checked_in_at DESC LIMIT 3`, id, "active").Scan(&att)
 	for _, a := range att {
-		msgs = append(msgs, fmt.Sprintf("Checked in today at %s on %s.", clock(a.CheckedInAt), opName(db, idText(a.OperationID))))
+		msgs = append(msgs, fmt.Sprintf("Checked in %s on %s.", whenText(a.CheckedInAt), opName(db, idText(a.OperationID))))
 	}
 	if len(att) == 0 && (len(ons) > 0 || len(gid) > 0) {
-		msgs = append(msgs, "Has not checked in today.")
+		msgs = append(msgs, "Has not checked in yet for the running operation.")
 	}
 	return result{Messages: msgs, Follow: []model.Option{
 		{Value: "where-" + f["person"], Label: "Where is " + name + "?", Flow: "where-is", Fields: map[string]string{"name": name}},
