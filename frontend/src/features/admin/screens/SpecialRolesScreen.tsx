@@ -36,7 +36,7 @@ interface RoleAssignment {
   user_id: number;
   user?: { firstname?: string; lastname?: string; user_name?: string };
   operation_id: number;
-  operation?: { name?: string };
+  operation?: { name?: string; status?: string };
   is_lead?: boolean;
 }
 
@@ -69,7 +69,13 @@ const AssignmentCard = ({ assignment, theme }: { assignment: RoleAssignment; the
 export default function SpecialRolesScreen() {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { data: assignments = [], isLoading, error } = useGetSpecialRoleAssignmentsQuery();
+  const { data: allAssignments = [], isLoading, error } = useGetSpecialRoleAssignmentsQuery();
+  // Only people on operations that are running right now: a role is held while its operation is active,
+  // so rows left over on finished, scheduled or cancelled operations are neither counted nor listed.
+  const assignments = useMemo(
+    () => allAssignments.filter((a: RoleAssignment) => String(a.operation?.status || '').toLowerCase() === 'active'),
+    [allAssignments],
+  );
 
   const roleStats = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -91,7 +97,7 @@ export default function SpecialRolesScreen() {
         </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.title}>Roles Overview</Text>
-          <Text style={styles.subtitle}>Who holds which role, across all operations</Text>
+          <Text style={styles.subtitle}>Who holds which role on the operations running now</Text>
         </View>
       </View>
 

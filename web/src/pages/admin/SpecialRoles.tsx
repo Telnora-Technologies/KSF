@@ -65,17 +65,24 @@ const SpecialRoles: React.FC = () => {
     })();
   }, []);
 
+  // Only people on operations that are running right now: a role is held while its operation is active,
+  // so assignments left over on finished, scheduled or cancelled operations are not counted or listed.
+  const running = useMemo(() => {
+    const runningIds = new Set(operations.filter((o) => String(o.status || '').toLowerCase() === 'active').map((o) => o.id));
+    return assignments.filter((a) => runningIds.has(a.operation_id));
+  }, [operations, assignments]);
+
   const roleStats = useMemo(() => {
     const counts: Record<string, number> = {};
-    assignments.forEach((a) => { counts[a.role] = (counts[a.role] || 0) + 1; });
+    running.forEach((a) => { counts[a.role] = (counts[a.role] || 0) + 1; });
     return counts;
-  }, [assignments]);
+  }, [running]);
 
   return (
     <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Roles Overview</h1>
-        <p className="text-sm text-gray-500 mt-1">Who holds which role, across all operations</p>
+        <p className="text-sm text-gray-500 mt-1">Who holds which role on the operations running now</p>
       </div>
 
       <button
@@ -112,16 +119,16 @@ const SpecialRoles: React.FC = () => {
             })}
           </div>
 
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">Active Assignments · {assignments.length}</h2>
-          {assignments.length === 0 ? (
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">Active Assignments · {running.length}</h2>
+          {running.length === 0 ? (
             <div className="flex flex-col items-center text-center py-16 px-8 bg-white rounded-xl border border-gray-200 gap-2">
               <Shield className="w-9 h-9 text-gray-300" />
-              <p className="font-semibold text-gray-700">No role assignments yet</p>
+              <p className="font-semibold text-gray-700">Nobody is on a role in a running operation</p>
               <p className="text-sm text-gray-500 max-w-sm">Open an operation&apos;s Roster to put people in roles. They hold a role while the operation is active.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {assignments.map((a) => {
+              {running.map((a) => {
                 const role = roleMeta(a.role);
                 const Icon = role.icon;
                 return (
