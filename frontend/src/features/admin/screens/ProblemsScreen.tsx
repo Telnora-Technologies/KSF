@@ -1,0 +1,395 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Alert, ActivityIndicator, Modal, TextInput, Pressable } from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
+import { useLocalSearchParams } from 'expo-router'
+import { useSelector } from 'react-redux'
+import { RootState } from '../../../state/store'
+import { useAppTheme } from '../../../theme/useAppTheme'
+import type { AppTheme } from '../../../theme/useAppTheme'
+import {
+  useGetFindingsQuery,
+  useGetFindingsSummaryQuery,
+  useGetFindingQuery,
+  useAcknowledgeFindingMutation,
+  useResolveFindingMutation,
+  useRunFindingsNowMutation,
+} from '../../../state/features/apiSlice'
+import type { Finding, FindingJob, FindingSeverity } from '../../../types'
+import { ScreenContainer } from '../../shared/components/ScreenContainer'
+import { AppHeader } from '../../shared/components/AppHeader'
+
+// Problems (Admin only): things the system noticed by itself, worst first.
+// Nothing here is typed in by a person; the server writes every sentence. See FINDINGS_CONTRACT.md.
+
+type Tab = 'open' | 'acknowledged' | 'resolved'
+
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'open', label: 'Open' },
+  { key: 'acknowledged', label: 'Seen' },
+  { key: 'resolved', label: 'Closed' },
+]
+
+const KIND_LABEL: Record<string, string> = {
+  op_no_gideon: 'Operation without a Gideon',
+  op_thin_roster: 'Operation with nobody on its roster',
+  open_checkin_old: 'Check-ins never closed',
+  incident_unassigned: 'Incident nobody has taken',
+  incident_stale: 'Incident not updated for hours',
+  equipment_overdue: 'Equipment overdue',
+  letters_no_owner: 'Letters nobody holds',
+  actions_no_owner: 'Actions nobody owns',
+  checkin_refusals: 'Repeated refused check-ins',
+  routine_unanswered: 'Routine check not answered',
+  op_stuck: 'Operation stuck',
+  job_stale: 'Background job stopped',
+  no_push_token_admin: 'Admins who cannot get phone alerts',
+}
+
+const kindLabel = (k: string) => KIND_LABEL[k] ?? k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
+
+const SEVERITY_LABEL: Record<FindingSeverity, string> = { critical: 'Critical', warning: 'Warning', info: 'For your information' }
+const SEVERITY_ICON: Record<FindingSeverity, keyof typeof Ionicons.glyphMap> = {
+  critical: 'alert-circle',
+  warning: 'warning',
+  info: 'information-circle',
+}
+
+const JOB_STATUS_TEXT: Record<FindingJob['status'], string> = {
+  ok: 'Running normally',
+  stale: 'Has stopped running',
+  failing: 'Keeps failing',
+  waiting: 'Waiting for its first run',
+}
+
+const jobName = (n: string) => n.replace(/[_-]+/g, ' ').replace(/^./, (c) => c.toUpperCase())
+
+const agoText = (hours: number) => {
+  if (hours < 1) return 'Opened less than an hour ago'
+  if (hours < 48) return `Opened ${hours} h ago`
+  return `Opened ${Math.round(hours / 24)} days ago`
+}
+
+const lastRunText = (iso?: string | null) => {
+  if (!iso) return 'Has not finished a run yet'
+  const t = new Date(iso).getTime()
+  if (isNaN(t)) return ''
+  const mins = Math.max(0, Math.round((Date.now() - t) / 60000))
+  if (mins < 1) return 'Last ran just now'
+  if (mins < 60) return `Last ran ${mins} min ago`
+  const h = Math.round(mins / 60)
+  if (h < 48) return `Last ran ${h} h ago`
+  return `Last ran ${Math.round(h / 24)} days ago`
+}
+
+const errorText = (e: any) => e?.data?.message || e?.error || e?.message || 'Something went wrong. Please try again.'
+
+const ProblemsScreen = () => {
+  const theme = useAppTheme()
+  const styles = useMemo(() => createStyles(theme), [theme])
+  const { user } = useSelector((state: RootState) => state.auth)
+  const params = useLocalSearchParams<{ id?: string }>()
+  const targetId = params?.id ? Number(params.id) : undefined
+
+  const [tab, setTab] = useState<Tab>('open')
+  const [noteFor, setNoteFor] = useState<Finding | null>(null)
+  const [note, setNote] = useState('')
+  const [busyId, setBusyId] = useState<number | null>(null)
+  const [runMessage, setRunMessage] = useState<string | null>(null)
+
+  const summaryQ = useGetFindingsSummaryQuery(undefined, { pollingInterval: 60000, skipPollingIfUnfocused: true })
+  const listQ = useGetFindingsQuery({ status: tab })
+  const targetQ = useGetFindingQuery(targetId as number, { skip: !targetId || isNaN(targetId) })
+  const [acknowledge] = useAcknowledgeFindingMutation()
+  const [resolve] = useResolveFindingMutation()
+  const [runNow, { isLoading: running }] = useRunFindingsNowMutation()
+
+  // When opened from a notification, jump to the tab the problem is on (once).
+  const jumped = useRef(false)
+  useEffect(() => {
+    if (!jumped.current && targetQ.data) {
+      jumped.current = true
+      setTab(targetQ.data.status)
+    }
+  }, [targetQ.data])
+
+  const summary = summaryQ.data
+  const list = listQ.data?.findings ?? []
+  // Make sure the problem from the notification shows even if it is not in the list yet.
+  const target = targetQ.data
+  const shown: Finding[] = target && target.status === tab && !list.some((f) => f.id === target.id) ? [target, ...list] : list
+
+  const onRefresh = () => { summaryQ.refetch(); listQ.refetch(); if (targetId) targetQ.refetch() }
+
+  const severityColor = (s: FindingSeverity) => (s === 'critical' ? theme.colors.error : s === 'warning' ? theme.colors.warning : theme.colors.textSecondary)
+
+  const doAck = async () => {
+    if (!noteFor) return
+    const f = noteFor
+    setBusyId(f.id)
+    setNoteFor(null)
+    try {
+      await acknowledge({ id: f.id, note: note.trim() }).unwrap()
+    } catch (e: any) {
+      Alert.alert('Could not save', errorText(e))
+    } finally {
+      setBusyId(null)
+      setNote('')
+    }
+  }
+
+  const askClose = (f: Finding) => {
+    Alert.alert(
+      'Close this problem?',
+      'If the problem is still there, the next check can open it again.',
+      [
+        { text: 'Not now', style: 'cancel' },
+        {
+          text: 'Close it',
+          style: 'destructive',
+          onPress: async () => {
+            setBusyId(f.id)
+            try {
+              await resolve({ id: f.id }).unwrap()
+            } catch (e: any) {
+              Alert.alert('Could not close', errorText(e))
+            } finally {
+              setBusyId(null)
+            }
+          },
+        },
+      ],
+    )
+  }
+
+  const doRun = async () => {
+    setRunMessage(null)
+    try {
+      const r = await runNow().unwrap()
+      const bits: string[] = []
+      if (r.opened > 0) bits.push(`${r.opened} new`)
+      if (r.reopened > 0) bits.push(`${r.reopened} came back`)
+      if (r.resolved > 0) bits.push(`${r.resolved} solved by themselves`)
+      let msg = bits.length ? `Check finished: ${bits.join(', ')}.` : 'Check finished. Nothing changed.'
+      if (r.failed_detectors?.length) msg += ` ${r.failed_detectors.length} check(s) could not run.`
+      setRunMessage(msg)
+    } catch (e: any) {
+      setRunMessage(`The check could not run. ${errorText(e)}`)
+    }
+  }
+
+  const count = (n?: number) => (summary ? String(n ?? 0) : '–')
+
+  const renderCard = (f: Finding) => {
+    const color = severityColor(f.severity)
+    const highlighted = targetId === f.id
+    const busy = busyId === f.id
+    return (
+      <View key={f.id} style={[styles.card, highlighted && styles.cardHighlight, { borderLeftColor: color }]} accessible={false}>
+        <View style={styles.cardTop}>
+          <View style={[styles.badge, { borderColor: color }]}>
+            <Ionicons name={SEVERITY_ICON[f.severity]} size={14} color={color} />
+            <Text style={[styles.badgeText, { color }]}>{SEVERITY_LABEL[f.severity]}</Text>
+          </View>
+          <Text style={styles.kind} numberOfLines={1}>{kindLabel(f.kind)}</Text>
+        </View>
+        <Text style={styles.cardTitle}>{f.title}</Text>
+        {f.subject_label ? <Text style={styles.subject}>{f.subject_label}</Text> : null}
+        <Text style={styles.meta}>{agoText(f.open_hours)}{f.status === 'acknowledged' ? ' - you have seen it' : f.status === 'resolved' ? ' - closed' : ''}</Text>
+        {f.why ? <Text style={styles.body}>{f.why}</Text> : null}
+        {f.suggestion ? (
+          <View style={styles.todo}>
+            <Text style={styles.todoLabel}>What to do</Text>
+            <Text style={styles.body}>{f.suggestion}</Text>
+          </View>
+        ) : null}
+        {f.note ? <Text style={styles.body}>Your note: {f.note}</Text> : null}
+        {f.score_reason ? <Text style={styles.muted}>Why this is ranked here: {f.score_reason}</Text> : null}
+        {f.status !== 'resolved' ? (
+          <View style={styles.buttons}>
+            {f.status === 'open' ? (
+              <TouchableOpacity
+                style={[styles.btn, styles.btnSecondary]}
+                disabled={busy}
+                onPress={() => { setNote(''); setNoteFor(f) }}
+                accessibilityRole="button"
+                accessibilityLabel={`I have seen it: ${f.title}`}
+              >
+                <Ionicons name="eye" size={20} color={theme.colors.primary} />
+                <Text style={[styles.btnText, { color: theme.colors.primary }]}>I have seen it</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity
+              style={[styles.btn, styles.btnPrimary]}
+              disabled={busy}
+              onPress={() => askClose(f)}
+              accessibilityRole="button"
+              accessibilityLabel={`Close it: ${f.title}`}
+            >
+              {busy ? <ActivityIndicator color={theme.colors.white} /> : <Ionicons name="checkmark-circle" size={20} color={theme.colors.white} />}
+              <Text style={[styles.btnText, { color: theme.colors.white }]}>Close it</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+      </View>
+    )
+  }
+
+  const emptyText = tab === 'open' ? 'Nothing needs your attention right now.' : tab === 'acknowledged' ? 'You have not marked anything as seen.' : 'No problems have been closed yet.'
+
+  return (
+    <ScreenContainer edges={['top']} scrollable={false}>
+      <AppHeader title="Problems" subtitle="What the system found by itself" icon="warning" showBackButton userAvatar={user?.avatar} />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 100, gap: 14 }}
+        refreshControl={<RefreshControl refreshing={(listQ.isFetching || summaryQ.isFetching) && !listQ.isLoading} onRefresh={onRefresh} />}
+      >
+        <View style={styles.countRow}>
+          {[
+            { label: 'Critical', value: summary?.critical, color: theme.colors.error },
+            { label: 'Warning', value: summary?.warning, color: theme.colors.warning },
+            { label: 'Info', value: summary?.info, color: theme.colors.textSecondary },
+            { label: 'Seen', value: summary?.acknowledged, color: theme.colors.primary },
+          ].map((c) => (
+            <View key={c.label} style={styles.countBox} accessible accessibilityLabel={`${c.label}: ${count(c.value)}`}>
+              <Text style={[styles.countNum, { color: c.color }]}>{count(c.value)}</Text>
+              <Text style={styles.countLabel}>{c.label}</Text>
+            </View>
+          ))}
+        </View>
+
+        <TouchableOpacity style={[styles.btn, styles.btnSecondary, running && { opacity: 0.6 }]} onPress={doRun} disabled={running} accessibilityRole="button" accessibilityLabel="Check now">
+          {running ? <ActivityIndicator color={theme.colors.primary} /> : <Ionicons name="refresh" size={20} color={theme.colors.primary} />}
+          <Text style={[styles.btnText, { color: theme.colors.primary }]}>{running ? 'Checking...' : 'Check now'}</Text>
+        </TouchableOpacity>
+        {runMessage ? <Text style={styles.body}>{runMessage}</Text> : null}
+
+        <View style={styles.tabs}>
+          {TABS.map((t) => {
+            const active = tab === t.key
+            const n = summary ? (t.key === 'open' ? summary.open : t.key === 'acknowledged' ? summary.acknowledged : summary.resolved) : undefined
+            return (
+              <TouchableOpacity key={t.key} style={[styles.tab, active && styles.tabActive]} onPress={() => setTab(t.key)} accessibilityRole="button" accessibilityState={{ selected: active }} accessibilityLabel={`${t.label}${n !== undefined ? `, ${n}` : ''}`}>
+                <Text style={[styles.tabText, active && styles.tabTextActive]}>{t.label}{n !== undefined ? ` (${n})` : ''}</Text>
+              </TouchableOpacity>
+            )
+          })}
+        </View>
+
+        {listQ.isLoading ? (
+          <View style={styles.center}><ActivityIndicator color={theme.colors.primary} /><Text style={styles.muted}>Loading the list...</Text></View>
+        ) : listQ.isError ? (
+          <View style={styles.errorBox}>
+            <Ionicons name="alert-circle" size={20} color={theme.colors.error} />
+            <Text style={styles.errorText}>Could not load the problems. {errorText(listQ.error)}</Text>
+            <TouchableOpacity onPress={() => listQ.refetch()} accessibilityRole="button" accessibilityLabel="Try again"><Text style={styles.retry}>Try again</Text></TouchableOpacity>
+          </View>
+        ) : shown.length === 0 ? (
+          <View style={styles.center}>
+            <Ionicons name={tab === 'open' ? 'checkmark-circle' : 'folder-open-outline'} size={36} color={tab === 'open' ? theme.colors.success : theme.colors.textSecondary} />
+            <Text style={styles.body}>{emptyText}</Text>
+          </View>
+        ) : (
+          shown.map(renderCard)
+        )}
+
+        <Text style={styles.section}>Background jobs</Text>
+        <Text style={styles.muted}>These are the jobs that keep watching for problems. If one stops, nobody is watching.</Text>
+        {summaryQ.isLoading ? (
+          <ActivityIndicator color={theme.colors.primary} />
+        ) : summaryQ.isError ? (
+          <Text style={styles.body}>Could not load the job status. Pull down to try again.</Text>
+        ) : (summary?.jobs ?? []).length === 0 ? (
+          <Text style={styles.body}>No jobs reported yet.</Text>
+        ) : (
+          (summary?.jobs ?? []).map((j) => {
+            const ok = j.status === 'ok'
+            const waiting = j.status === 'waiting'
+            const color = ok ? theme.colors.success : waiting ? theme.colors.textSecondary : theme.colors.error
+            return (
+              <View key={j.name} style={styles.jobRow}>
+                <Ionicons name={ok ? 'checkmark-circle' : waiting ? 'time' : 'alert-circle'} size={22} color={color} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.jobName}>{jobName(j.name)}</Text>
+                  <Text style={[styles.jobStatus, { color }]}>{JOB_STATUS_TEXT[j.status] ?? j.status}</Text>
+                  <Text style={styles.muted}>{lastRunText(j.last_finished_at)}</Text>
+                  {j.last_error && !ok ? <Text style={styles.muted}>Last error: {j.last_error}</Text> : null}
+                </View>
+              </View>
+            )
+          })
+        )}
+      </ScrollView>
+
+      <Modal visible={!!noteFor} transparent animationType="fade" onRequestClose={() => setNoteFor(null)}>
+        <Pressable style={styles.backdrop} onPress={() => setNoteFor(null)} accessibilityLabel="Cancel" />
+        <View style={styles.sheet}>
+          <Text style={styles.sheetTitle}>Mark as seen</Text>
+          <Text style={styles.muted}>It will stay on the list until it is solved or you close it. You can add a note if you want (optional).</Text>
+          <TextInput
+            style={styles.input}
+            value={note}
+            onChangeText={setNote}
+            placeholder="Note (optional)"
+            placeholderTextColor={theme.colors.textSecondary}
+            multiline
+            accessibilityLabel="Note, optional"
+          />
+          <View style={styles.buttons}>
+            <TouchableOpacity style={[styles.btn, styles.btnSecondary]} onPress={() => setNoteFor(null)} accessibilityRole="button" accessibilityLabel="Cancel">
+              <Text style={[styles.btnText, { color: theme.colors.primary }]}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={doAck} accessibilityRole="button" accessibilityLabel="Save as seen">
+              <Text style={[styles.btnText, { color: theme.colors.white }]}>I have seen it</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </ScreenContainer>
+  )
+}
+
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    countRow: { flexDirection: 'row', gap: 8 },
+    countBox: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.card },
+    countNum: { fontSize: 22, fontWeight: '800' },
+    countLabel: { fontSize: 11.5, color: theme.colors.textSecondary, fontWeight: '700' },
+    tabs: { flexDirection: 'row', gap: 8 },
+    tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, borderWidth: 1.5, borderColor: theme.colors.border, backgroundColor: theme.colors.card },
+    tabActive: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary },
+    tabText: { fontSize: 13.5, fontWeight: '700', color: theme.colors.text },
+    tabTextActive: { color: theme.colors.white },
+    card: { backgroundColor: theme.colors.card, borderRadius: 16, borderWidth: 1, borderLeftWidth: 5, borderColor: theme.colors.border, padding: 14, gap: 8 },
+    cardHighlight: { borderColor: theme.colors.primary, borderWidth: 2, borderLeftWidth: 5 },
+    cardTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 },
+    badgeText: { fontSize: 12, fontWeight: '800' },
+    kind: { flex: 1, fontSize: 12, color: theme.colors.textSecondary },
+    cardTitle: { fontSize: 16.5, fontWeight: '800', color: theme.colors.text },
+    subject: { fontSize: 14, fontWeight: '600', color: theme.colors.text },
+    meta: { fontSize: 12.5, color: theme.colors.textSecondary },
+    body: { fontSize: 14, color: theme.colors.text, lineHeight: 20 },
+    todo: { gap: 2, padding: 10, borderRadius: 10, backgroundColor: theme.colors.background },
+    todoLabel: { fontSize: 12, fontWeight: '800', color: theme.colors.textSecondary },
+    muted: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 17 },
+    buttons: { flexDirection: 'row', gap: 10, marginTop: 4 },
+    btn: { flex: 1, minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, paddingHorizontal: 12 },
+    btnPrimary: { backgroundColor: theme.colors.primary },
+    btnSecondary: { borderWidth: 1.5, borderColor: theme.colors.primary, backgroundColor: theme.colors.card },
+    btnText: { fontSize: 15, fontWeight: '800' },
+    center: { alignItems: 'center', gap: 8, paddingVertical: 24 },
+    section: { fontSize: 18, fontWeight: '800', color: theme.colors.text, marginTop: 10 },
+    jobRow: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.card },
+    jobName: { fontSize: 14.5, fontWeight: '700', color: theme.colors.text },
+    jobStatus: { fontSize: 13.5, fontWeight: '700' },
+    errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.error, backgroundColor: theme.colors.card },
+    errorText: { flex: 1, fontSize: 13.5, color: theme.colors.text },
+    retry: { fontSize: 13.5, fontWeight: '800', color: theme.colors.primary },
+    backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
+    sheet: { position: 'absolute', left: 16, right: 16, top: '25%', backgroundColor: theme.colors.card, borderRadius: 18, padding: 16, gap: 10 },
+    sheetTitle: { fontSize: 17, fontWeight: '800', color: theme.colors.text },
+    input: { minHeight: 70, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, padding: 10, color: theme.colors.text, backgroundColor: theme.colors.background, textAlignVertical: 'top' },
+  })
+
+export default ProblemsScreen

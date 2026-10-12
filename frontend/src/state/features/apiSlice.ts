@@ -124,6 +124,7 @@ import {
   SecTemplate, SecDocument, SecDocIn, SecNotice, SecReaders, SecRegisterEntry, SecRegisterIn, SecLibraryItem, SecOperationFile, SecSummary,
   AssistantResponse,
   Chart, InsightsMetric, InsightsQuery,
+  Finding, FindingsList, FindingsSummary, FindingsRunResult,
 } from '../../types';
 
 import { Alert } from 'react-native';
@@ -749,6 +750,7 @@ export const apiSlice = createApi({
   refetchOnReconnect: true,
   tagTypes: [
     'Insights',
+    'Findings',
     'Inventory',
     'Secretariat',
     'Attendance',
@@ -2765,6 +2767,45 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: Chart }) => response.data,
     }),
 
+    // Problems (Admin only): things the server noticed by itself. See FINDINGS_CONTRACT.md.
+    getFindings: builder.query<FindingsList, { status?: string; kind?: string; limit?: number } | void>({
+        query: (p) => {
+            const q = new URLSearchParams();
+            if (p && p.status) q.set('status', p.status);
+            if (p && p.kind) q.set('kind', p.kind);
+            if (p && p.limit) q.set('limit', String(p.limit));
+            const s = q.toString();
+            return `findings${s ? `?${s}` : ''}`;
+        },
+        transformResponse: (response: { data: FindingsList }) => ({ findings: response.data?.findings || [], count: response.data?.count || 0 }),
+        providesTags: ['Findings'],
+    }),
+    getFindingsSummary: builder.query<FindingsSummary, void>({
+        query: () => 'findings/summary',
+        transformResponse: (response: { data: FindingsSummary }) => response.data,
+        providesTags: ['Findings'],
+    }),
+    getFinding: builder.query<Finding, number>({
+        query: (id) => `findings/${id}`,
+        transformResponse: (response: { data: Finding }) => response.data,
+        providesTags: ['Findings'],
+    }),
+    acknowledgeFinding: builder.mutation<Finding, { id: number; note?: string }>({
+        query: ({ id, note }) => ({ url: `findings/${id}/acknowledge`, method: 'POST', body: { note: note || '' } }),
+        transformResponse: (response: { data: Finding }) => response.data,
+        invalidatesTags: ['Findings'],
+    }),
+    resolveFinding: builder.mutation<Finding, { id: number; note?: string }>({
+        query: ({ id, note }) => ({ url: `findings/${id}/resolve`, method: 'POST', body: { note: note || '' } }),
+        transformResponse: (response: { data: Finding }) => response.data,
+        invalidatesTags: ['Findings'],
+    }),
+    runFindingsNow: builder.mutation<FindingsRunResult, void>({
+        query: () => ({ url: 'findings/run', method: 'POST' }),
+        transformResponse: (response: { data: FindingsRunResult }) => response.data,
+        invalidatesTags: ['Findings'],
+    }),
+
     getAnalyticsOverview: builder.query<AnalyticsOverview, AnalyticsParams>({
         query: (p) => {
             const q = new URLSearchParams({ period: p.period });
@@ -4195,6 +4236,12 @@ export const {
   useSaveGuideQuestionMutation,
   useSendAssistantMessageMutation,
   useGetAnalyticsOverviewQuery,
+  useGetFindingsQuery,
+  useGetFindingsSummaryQuery,
+  useGetFindingQuery,
+  useAcknowledgeFindingMutation,
+  useResolveFindingMutation,
+  useRunFindingsNowMutation,
   useGetInsightsMetricsQuery,
   useGetInsightsOverviewQuery,
   useBuildInsightsChartMutation,

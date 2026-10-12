@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { useGetDashboardStatsQuery, useGetBroadcastsQuery, useGetUserCountsQuery, useGetSecDocumentsQuery } from '../../../state/features/apiSlice';
+import { useGetDashboardStatsQuery, useGetBroadcastsQuery, useGetUserCountsQuery, useGetSecDocumentsQuery, useGetFindingsSummaryQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
 // Shared Components
@@ -38,6 +38,18 @@ const AdminDashboardScreen = () => {
   const { data: awaitingLetters } = useGetSecDocumentsQuery({ status: 'awaiting' }, { skip: !isAuthenticated, pollingInterval: 120000, skipPollingIfUnfocused: true });
   const lettersWaiting = awaitingLetters?.length ?? 0;
 
+  // The Problems entry: what the system found by itself (open ones need attention).
+  const { data: findingsSummary } = useGetFindingsSummaryQuery(undefined, { skip: !isAuthenticated, pollingInterval: 120000, skipPollingIfUnfocused: true });
+  const needAttention = findingsSummary?.open ?? 0;
+  const criticalCount = findingsSummary?.critical ?? 0;
+  const jobsStopped = findingsSummary ? !findingsSummary.jobs_ok : false;
+  const problemsSubtitle = !findingsSummary
+    ? 'What the system found by itself'
+    : [
+        needAttention > 0 ? `${needAttention} need${needAttention === 1 ? 's' : ''} attention${criticalCount > 0 ? ` (${criticalCount} critical)` : ''}` : 'All clear',
+        jobsStopped ? 'A background job has stopped' : '',
+      ].filter(Boolean).join(' - ');
+
   const broadcastCount = broadcastsData?.length || 0;
   const totalUsers = stats?.total_users ?? userCounts?.total ?? 0;
 
@@ -58,6 +70,16 @@ const AdminDashboardScreen = () => {
       <GuideCard withAssistant={false} />
       <AssistantCard />
       <SecretariatForYouCard />
+
+      <DashboardSection title="Problems">
+        <ActionRow
+          icon={needAttention > 0 || jobsStopped ? 'warning' : 'checkmark-circle'}
+          iconColor={criticalCount > 0 || jobsStopped ? theme.colors.error : needAttention > 0 ? theme.colors.warning : theme.colors.success}
+          title="Problems"
+          subtitle={problemsSubtitle}
+          href="/(app)/findings"
+        />
+      </DashboardSection>
 
       <DashboardSection title="Secretariat">
         <ActionRow

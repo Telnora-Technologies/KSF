@@ -59,6 +59,12 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
     case 'sec_register':
       // A letter passed to the person (anyone), or a reminder to the Secretary.
       return canAccessScreen(role, 'secRegister') ? '/(app)/secRegister' : '/(app)/secMyWork';
+    case 'finding':
+      // A problem the system found by itself (Admin only): open the Problems screen on that one.
+      if (referenceId && canAccessScreen(role, 'findings')) {
+        return `/(app)/findings?id=${referenceId}`;
+      }
+      return canAccessScreen(role, 'findings') ? '/(app)/findings' : '/(app)/dashboard';
     case 'chat_message':
       // The chat screen is reachable by every role (see canAccessScreen).
       return '/(app)/chat';

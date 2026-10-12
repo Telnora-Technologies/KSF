@@ -1898,6 +1898,32 @@ export interface SecRollSummary extends SecRollCall { counts: SecRollCounts }
 export interface SecRollCallView extends SecRollCall { taken_by_name: string; entries: SecRollEntry[]; counts: SecRollCounts }
 export interface SecRollIn { kind: 'operation' | 'meeting' | 'other'; title?: string; operation_id?: number; meeting_id?: number; day?: string; note?: string; people_ids?: number[]; guests?: string[] }
 
+// ---- Admin Problems / findings (see FINDINGS_CONTRACT.md) ----
+export type FindingSeverity = 'info' | 'warning' | 'critical';
+export type FindingStatus = 'open' | 'acknowledged' | 'resolved';
+export interface Finding {
+  id: number; created_at: string; updated_at: string; dedupe_key: string; kind: string;
+  subject_type: string; subject_id: number; subject_label: string; severity: FindingSeverity;
+  title: string; why: string; suggestion: string; status: FindingStatus;
+  first_seen: string; last_seen: string; opened_at: string; resolved_at?: string | null; occurrences: number;
+  acknowledged_by_id?: number | null; acknowledged_at?: string | null; note?: string | null;
+  notified_at?: string | null; escalated_at?: string | null; operation_id?: number | null;
+  score: number; score_reason: string; open_hours: number;
+}
+export interface FindingsList { findings: Finding[]; count: number }
+export interface FindingJob {
+  name: string; expected_every_seconds: number; last_finished_at?: string | null; last_ok: boolean;
+  last_error?: string | null; fail_streak: number; runs: number; status: 'ok' | 'stale' | 'failing' | 'waiting'; detail?: string | null;
+}
+export interface FindingsSummary {
+  open: number; acknowledged: number; resolved: number; critical: number; warning: number; info: number;
+  jobs: FindingJob[]; jobs_ok: boolean;
+}
+export interface FindingsRunResult {
+  started_at: string; detectors: number; seen: number; opened: number; reopened: number; updated: number;
+  resolved: number; notified: number; escalated: number; failed_detectors: string[];
+}
+
 // ---- Admin Insights (see INSIGHTS_CONTRACT.md) ----
 export type InsightsPeriod = '7d' | '30d' | '90d' | 'this_month' | 'last_month' | 'custom';
 export type InsightsChartType = 'line' | 'area' | 'bar' | 'hbar' | 'pie' | 'donut' | 'stat' | 'table';
