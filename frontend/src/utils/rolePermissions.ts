@@ -399,6 +399,39 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   },
 
   // ═══════════════════════════════════════════════════
+  // INVENTORY - the Guardian: keeps what the force owns and issues it (no money, no operation roster).
+  // Every new screen of this role MUST be listed here, or the route guard sends the person back to the
+  // dashboard (the lesson from the Guide card).
+  // ═══════════════════════════════════════════════════
+  inventory: {
+    allowedScreens: [
+      'dashboard', 'inventoryItems', 'inventoryRequests', 'inventoryReports',
+      'notifications', 'settings', 'chat',
+    ],
+    features: {
+      incidentReporting: false, incidentManagement: false, incidentClose: false,
+      incidentEscalate: false, incidentReassign: false, incidentDelete: false,
+      incidentReopenClosed: false, viewOwnIncidents: false, viewAllIncidents: false,
+      viewAssignedIncidents: false,
+      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
+      cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
+      zoneControl: false,
+      liveGPS: false, gpsTrackOthers: false, gpsTrackSelf: false,
+      broadcastSend: false, broadcastReceive: true,
+      communication: true, commandChannel: false, qrfChannel: false, unitChat: false,
+      shiftManagement: false, shiftCreate: false, shiftView: false,
+      teamManagement: false, teamViewOwn: false, teamViewAll: false,
+      userManagement: false, roleManagement: false, systemConfig: false,
+      analytics: false, auditLogs: false, trainingSOPs: false,
+      emergencyAlerts: false, sosButton: false, alertQRF: false, alertGideon: false, alertAdmin: false,
+      badgeManagement: false, qrGeneration: false,
+      parkingManagement: false, transportFeatures: false,
+      operationManagement: false,
+      performanceMetrics: false, performanceOwnUnit: false, performanceGlobal: false,
+    },
+  },
+
+  // ═══════════════════════════════════════════════════
   // TRANSPORT ROLES - Keep everything
   // ═══════════════════════════════════════════════════
   transport_coordinator: {

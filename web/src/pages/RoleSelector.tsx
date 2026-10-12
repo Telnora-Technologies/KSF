@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, ArrowRight, Crosshair, Users, Siren, Zap, ClipboardCheck, Info, KeyRound } from 'lucide-react';
+import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, ArrowRight, Crosshair, Users, Siren, Zap, ClipboardCheck, Info, KeyRound, Package } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import Button from '../components/ui/Button';
 import ChangePasswordModal from '../components/modals/ChangePasswordModal';
@@ -114,6 +114,19 @@ const RoleSelector: React.FC = () => {
         'Blacklist Review',
         'Audit & Compliance',
         'Recurring Risk Patterns',
+      ],
+    },
+    {
+      id: 'inventory',
+      title: 'Inventory',
+      description: 'Keep what the force owns, issue it and take it back (the Guardian)',
+      icon: Package,
+      color: 'bg-emerald-600',
+      hoverColor: 'hover:bg-emerald-700',
+      features: [
+        'Items & Stock',
+        'Issue & Return',
+        'Equipment Requests',
       ],
     },
     {

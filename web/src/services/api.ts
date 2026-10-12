@@ -3058,6 +3058,59 @@ class ApiClient {
       return this.request(`/analytics/overview?${q.toString()}`);
   }
 
+  // ---- Inventory (the Guardian). No money anywhere.
+  private invQs(params: Record<string, string | number | undefined>): string {
+      const q = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '' && v !== 0) q.set(k, String(v)); });
+      const s = q.toString();
+      return s ? `?${s}` : '';
+  }
+  async inventoryItems(search?: string, category?: string): Promise<{ success: boolean; data: ApiInventoryItem[] }> {
+      return this.request(`/inventory/items${this.invQs({ search, category })}`);
+  }
+  async inventoryAddStock(body: { name: string; quantity: number; kind?: string; category?: string; location?: string; min_level?: number }): Promise<{ success: boolean; message?: string; data: { message: string; items: ApiInventoryItem[]; move_ids: number[] } }> {
+      return this.request('/inventory/stock', { method: 'POST', body: JSON.stringify(body) });
+  }
+  async inventoryIssue(body: { name?: string; item_id?: number; quantity: number; holder_type: 'user' | 'operation'; holder_id: number; operation_id?: number; due_at?: string; note?: string }): Promise<{ success: boolean; message?: string; data: ApiInventoryResult }> {
+      return this.request('/inventory/issue', { method: 'POST', body: JSON.stringify(body) });
+  }
+  async inventoryReturn(body: { name?: string; item_id?: number; quantity: number; holder_type: 'user' | 'operation'; holder_id: number; condition?: string; note?: string }): Promise<{ success: boolean; message?: string; data: ApiInventoryResult }> {
+      return this.request('/inventory/return', { method: 'POST', body: JSON.stringify(body) });
+  }
+  async inventoryUndo(moveId: number): Promise<{ success: boolean; message?: string }> {
+      return this.request(`/inventory/moves/${moveId}/undo`, { method: 'POST' });
+  }
+  async inventoryHolders(name?: string, operationId?: number): Promise<{ success: boolean; data: ApiInventoryHolder[] }> {
+      return this.request(`/inventory/holders${this.invQs({ name, operation_id: operationId })}`);
+  }
+  async inventoryAttention(): Promise<{ success: boolean; data: ApiInventoryAttention }> {
+      return this.request('/inventory/attention');
+  }
+  async inventoryRequests(status?: string): Promise<{ success: boolean; data: ApiInventoryRequest[] }> {
+      return this.request(`/inventory/requests${this.invQs({ status })}`);
+  }
+  async inventoryDecide(id: number, approve: boolean, note?: string): Promise<{ success: boolean; message?: string; data: { message: string } }> {
+      return this.request(`/inventory/requests/${id}/decide`, { method: 'POST', body: JSON.stringify({ approve, note }) });
+  }
+  async inventoryReadiness(operationId: number): Promise<{ success: boolean; message?: string; data: ApiInventoryReadiness }> {
+      return this.request(`/inventory/readiness/${operationId}`);
+  }
+  async inventoryCollectBack(operationId: number, chase: boolean): Promise<{ success: boolean; message?: string; data: ApiInventoryChase }> {
+      return this.request(`/inventory/collect-back/${operationId}`, { method: 'POST', body: JSON.stringify({ chase }) });
+  }
+  async inventoryPatterns(): Promise<{ success: boolean; data: string[] }> {
+      return this.request('/inventory/patterns');
+  }
+  async inventoryForecast(name: string): Promise<{ success: boolean; message?: string; data: { message: string } }> {
+      return this.request(`/inventory/forecast${this.invQs({ name })}`);
+  }
+  async inventoryPending(): Promise<{ success: boolean; data: { move_id: number; text: string; at: string }[] }> {
+      return this.request('/inventory/pending');
+  }
+  async inventoryConfirm(moveId: number, body: { unlock_method: 'biometric' | 'pin'; latitude?: number; longitude?: number }): Promise<{ success: boolean; message?: string }> {
+      return this.request(`/inventory/handover/${moveId}/confirm`, { method: 'POST', body: JSON.stringify(body) });
+  }
+
   // Admin: forget a person's registered check-in phone (they got a new one).
   async resetCheckInPhone(userId: number): Promise<{ success: boolean; message?: string }> {
       return this.request(`/attendance/devices/${userId}/reset`, { method: 'POST' });
@@ -3595,6 +3648,38 @@ export interface ApiAnalyticsOverview {
     role_options: { role: string; label: string }[];
 }
 export interface ApiAnalyticsParams { period: 'today' | 'yesterday' | '7d' | '30d' | 'custom'; from?: string; to?: string; operationId?: number; role?: string }
+
+// Inventory (the Guardian): what the force owns and who holds it. No prices or money anywhere.
+export interface ApiInventoryItem {
+    id: number; code: string; name: string; category: string; kind: 'counted' | 'tracked'; condition: string;
+    location_name?: string; on_hand: number; out: number; low: boolean; due_service: boolean; min_level: number; serial?: string;
+}
+export interface ApiInventoryMove { id: number; item_id: number; item_code: string; item_name: string; kind: string; quantity: number; holder_name?: string; can_undo: boolean }
+export interface ApiInventoryResult { moves: ApiInventoryMove[]; warnings: string[]; message: string }
+export interface ApiInventoryHolder { item_id: number; item_code: string; item_name: string; holder_type: string; holder_id: number; holder_name: string; quantity: number; since: string; due_at?: string; overdue: boolean; confirmed: boolean }
+export interface ApiInventoryLow { item_id: number; name: string; on_hand: number; min: number; reason: string }
+export interface ApiInventoryAttention { low: ApiInventoryLow[]; overdue: ApiInventoryHolder[]; service: ApiInventoryLow[]; damaged: ApiInventoryLow[]; requests_waiting: number }
+export interface ApiInventoryRequest { id: number; operation_id: number; operation_name: string; requester_name: string; status: string; note?: string; created_at: string; lines: { name: string; quantity: number; available: number }[] }
+export interface ApiInventoryReadiness { operation_name: string; people: number; ready: boolean; summary: string; service_due: string[]; lines: { name: string; need: number; out: number; to_issue: number; have: number; short: number; source: string; note: string }[] }
+export interface ApiInventoryChase { issued: number; back: number; out: number; notified: number; escalated: number; people: string[]; message: string }
+
+export const inventoryApi = {
+    items: (search?: string, category?: string) => apiClient.inventoryItems(search, category),
+    addStock: (b: Parameters<ApiClient['inventoryAddStock']>[0]) => apiClient.inventoryAddStock(b),
+    issue: (b: Parameters<ApiClient['inventoryIssue']>[0]) => apiClient.inventoryIssue(b),
+    giveBack: (b: Parameters<ApiClient['inventoryReturn']>[0]) => apiClient.inventoryReturn(b),
+    undo: (id: number) => apiClient.inventoryUndo(id),
+    holders: (name?: string, operationId?: number) => apiClient.inventoryHolders(name, operationId),
+    attention: () => apiClient.inventoryAttention(),
+    requests: (status?: string) => apiClient.inventoryRequests(status),
+    decide: (id: number, approve: boolean, note?: string) => apiClient.inventoryDecide(id, approve, note),
+    readiness: (operationId: number) => apiClient.inventoryReadiness(operationId),
+    collectBack: (operationId: number, chase: boolean) => apiClient.inventoryCollectBack(operationId, chase),
+    patterns: () => apiClient.inventoryPatterns(),
+    forecast: (name: string) => apiClient.inventoryForecast(name),
+    pending: () => apiClient.inventoryPending(),
+    confirm: (moveId: number, b: Parameters<ApiClient['inventoryConfirm']>[1]) => apiClient.inventoryConfirm(moveId, b),
+};
 
 export const checkInSecurityApi = {
     resetPhone: (userId: number) => apiClient.resetCheckInPhone(userId),

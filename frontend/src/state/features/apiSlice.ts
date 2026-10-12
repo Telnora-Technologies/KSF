@@ -114,6 +114,12 @@ import {
   AssistantRequest,
   AnalyticsOverview,
   AnalyticsParams,
+  InventoryItem,
+  InventoryResult,
+  InventoryAttention,
+  InventoryRequest,
+  InventoryHolder,
+  InventoryReadiness,
   AssistantResponse,
 } from '../../types';
 
@@ -739,6 +745,7 @@ export const apiSlice = createApi({
   refetchOnFocus: true,
   refetchOnReconnect: true,
   tagTypes: [
+    'Inventory',
     'Attendance',
     'RoutineCheck',
     'User',
@@ -2748,6 +2755,72 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: AnalyticsOverview }) => response.data,
     }),
 
+    // ---- Inventory (the Guardian). No money anywhere.
+    getInventoryItems: builder.query<InventoryItem[], string | void>({
+        query: (search) => (search ? `inventory/items?search=${encodeURIComponent(search)}` : 'inventory/items'),
+        transformResponse: (response: { data: InventoryItem[] }) => response.data || [],
+        providesTags: ['Inventory'],
+    }),
+    addInventoryStock: builder.mutation<{ message: string; move_ids: number[] }, { name: string; quantity: number; kind?: string; location?: string }>({
+        query: (body) => ({ url: 'inventory/stock', method: 'POST', body }),
+        transformResponse: (response: { data: { message: string; move_ids: number[] } }) => response.data,
+        invalidatesTags: ['Inventory'],
+    }),
+    issueInventory: builder.mutation<InventoryResult, { item_id: number; quantity: number; holder_type: 'user' | 'operation'; holder_id: number; due_at?: string }>({
+        query: (body) => ({ url: 'inventory/issue', method: 'POST', body }),
+        transformResponse: (response: { data: InventoryResult }) => response.data,
+        invalidatesTags: ['Inventory'],
+    }),
+    returnInventory: builder.mutation<InventoryResult, { item_id: number; quantity: number; holder_type: 'user' | 'operation'; holder_id: number; condition?: string }>({
+        query: (body) => ({ url: 'inventory/return', method: 'POST', body }),
+        transformResponse: (response: { data: InventoryResult }) => response.data,
+        invalidatesTags: ['Inventory'],
+    }),
+    undoInventory: builder.mutation<{ message: string }, number>({
+        query: (id) => ({ url: `inventory/moves/${id}/undo`, method: 'POST' }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Undone.' }),
+        invalidatesTags: ['Inventory'],
+    }),
+    getInventoryAttention: builder.query<InventoryAttention, void>({
+        query: () => 'inventory/attention',
+        transformResponse: (response: { data: InventoryAttention }) => response.data,
+        providesTags: ['Inventory'],
+    }),
+    getInventoryRequests: builder.query<InventoryRequest[], void>({
+        query: () => 'inventory/requests',
+        transformResponse: (response: { data: InventoryRequest[] }) => response.data || [],
+        providesTags: ['Inventory'],
+    }),
+    decideInventoryRequest: builder.mutation<{ message: string }, { id: number; approve: boolean }>({
+        query: ({ id, approve }) => ({ url: `inventory/requests/${id}/decide`, method: 'POST', body: { approve } }),
+        transformResponse: (response: { message?: string; data?: { message?: string } }) => ({ message: response.data?.message || response.message || 'Done.' }),
+        invalidatesTags: ['Inventory'],
+    }),
+    getInventoryHolders: builder.query<InventoryHolder[], void>({
+        query: () => 'inventory/holders',
+        transformResponse: (response: { data: InventoryHolder[] }) => response.data || [],
+        providesTags: ['Inventory'],
+    }),
+    getInventoryPatterns: builder.query<string[], void>({
+        query: () => 'inventory/patterns',
+        transformResponse: (response: { data: string[] }) => response.data || [],
+        providesTags: ['Inventory'],
+    }),
+    getInventoryReadiness: builder.query<InventoryReadiness, number>({
+        query: (operationId) => `inventory/readiness/${operationId}`,
+        transformResponse: (response: { data: InventoryReadiness }) => response.data,
+    }),
+    getPendingHandovers: builder.query<{ move_id: number; text: string; at: string }[], void>({
+        query: () => 'inventory/pending',
+        transformResponse: (response: { data: { move_id: number; text: string; at: string }[] }) => response.data || [],
+        providesTags: ['Inventory'],
+    }),
+    confirmHandover: builder.mutation<{ message: string }, { id: number; unlock_method: 'biometric' | 'pin' }>({
+        query: ({ id, unlock_method }) => ({ url: `inventory/handover/${id}/confirm`, method: 'POST', body: { unlock_method } }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Thank you. Your receipt is confirmed.' }),
+        invalidatesTags: ['Inventory'],
+    }),
+
     sendAssistantMessage: builder.mutation<AssistantResponse, AssistantRequest>({
         query: (body) => ({ url: 'assistant/message', method: 'POST', body }),
         transformResponse: (response: { data: AssistantResponse }) => response.data,
@@ -3776,6 +3849,19 @@ export const {
   useSaveGuideQuestionMutation,
   useSendAssistantMessageMutation,
   useGetAnalyticsOverviewQuery,
+  useGetInventoryItemsQuery,
+  useAddInventoryStockMutation,
+  useIssueInventoryMutation,
+  useReturnInventoryMutation,
+  useUndoInventoryMutation,
+  useGetInventoryAttentionQuery,
+  useGetInventoryRequestsQuery,
+  useDecideInventoryRequestMutation,
+  useGetInventoryHoldersQuery,
+  useGetInventoryPatternsQuery,
+  useGetInventoryReadinessQuery,
+  useGetPendingHandoversQuery,
+  useConfirmHandoverMutation,
   useGetRoutineCheckRequestsQuery,
   useCreateRoutineCheckRequestMutation,
   useSendHeartbeatMutation,

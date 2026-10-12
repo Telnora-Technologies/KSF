@@ -14,6 +14,7 @@ import CrowdControlLayout from './pages/crowd-control/CrowdControlLayout';
 import TrafficUnitLayout from './pages/traffic-unit/TrafficUnitLayout';
 import QuickResponseLayout from './pages/quick-response/QuickResponseLayout';
 import MonitoringEvaluationLayout from './pages/monitoring-evaluation/MonitoringEvaluationLayout';
+import InventoryLayout from './pages/inventory/InventoryLayout';
 import ConductorLayout from './pages/conductor/ConductorLayout';
 
 function App() {
@@ -121,6 +122,15 @@ function App() {
               element={
                 <ProtectedRoute requiredRole="monitoring_evaluation">
                   <MonitoringEvaluationLayout />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/inventory"
+              element={
+                <ProtectedRoute requiredRole="inventory">
+                  <InventoryLayout />
                 </ProtectedRoute>
               }
             />

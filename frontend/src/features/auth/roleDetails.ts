@@ -8,6 +8,7 @@ export const roleDetails: { [key in UserRole]?: { title: string; icon: keyof typ
   admin: { title: 'Admin Control', icon: 'shield-checkmark' },
   gideon: { title: 'Gideon Commander', icon: 'star' },
   monitoring_evaluation: { title: 'M & E', icon: 'analytics' },
+  inventory: { title: 'Inventory (Guardian)', icon: 'cube' },
   surveillance: { title: 'Surveillance', icon: 'videocam' },
   traffic_unit: { title: 'Traffic Unit', icon: 'car-sport' },
   crowd_control: { title: 'Crowd Control', icon: 'body' },

@@ -17,6 +17,7 @@ import { RootState } from '../../../state/store';
 import type { AttendanceCheckPayload, AttendanceRecord } from '../../../types';
 import { venueDistanceText } from '../../../utils/distance';
 import { confirmItIsYou, getDeviceId } from '../../../utils/secureCheckIn';
+import { PendingEquipmentCard } from './PendingEquipmentCard';
 import { askForBackgroundLocation, startBackgroundLocation, stopBackgroundLocation } from '../../../utils/backgroundLocation';
 
 // The morning Check In / evening Check Out card, shown on every working role's
@@ -377,6 +378,7 @@ export const AssistantCard: React.FC = () => {
 export const AttendanceCard: React.FC = () => (
   <>
     <GuideCard />
+    <PendingEquipmentCard />
     <AttendanceMain />
     <RoutineCheckCard />
     <OperationMapCard />

@@ -13,16 +13,17 @@ import (
 // Who a guide is for. A guide is shown to a person when it is for "everyone" or for any of the
 // audiences they belong to (their roles, their roster roles, team lead, Gideon).
 const (
-	AudienceEveryone = "everyone"
-	AudienceLead     = "team_lead"
-	AudienceTraffic  = "traffic_unit"
-	AudienceAccess   = "access_control"
-	AudienceSurv     = "surveillance"
-	AudienceCrowd    = "crowd_control"
-	AudienceQRF      = "quick_response"
-	AudienceGideon   = "gideon"
-	AudienceAdmin    = "admin"
-	AudienceME       = "monitoring_evaluation"
+	AudienceEveryone  = "everyone"
+	AudienceLead      = "team_lead"
+	AudienceTraffic   = "traffic_unit"
+	AudienceAccess    = "access_control"
+	AudienceSurv      = "surveillance"
+	AudienceCrowd     = "crowd_control"
+	AudienceQRF       = "quick_response"
+	AudienceGideon    = "gideon"
+	AudienceAdmin     = "admin"
+	AudienceME        = "monitoring_evaluation"
+	AudienceInventory = "inventory"
 )
 
 // Topic is one how-to guide.

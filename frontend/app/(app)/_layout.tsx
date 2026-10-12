@@ -445,6 +445,9 @@ export default function AppLayout() {
     vipVehicles: { title: 'VIP Vehicles', icon: 'star-outline' },
     guide: { title: 'KSF Guide', icon: 'help-circle-outline' },
     assistant: { title: 'KSF Assistant', icon: 'construct-outline' },
+    inventoryItems: { title: 'Items & stock', icon: 'cube-outline' },
+    inventoryRequests: { title: 'Requests', icon: 'clipboard-outline' },
+    inventoryReports: { title: 'Reports', icon: 'bar-chart-outline' },
   };
 
   const roleTabConfigs: Record<string, Record<string, { title?: string; icon?: string }>> = {
@@ -465,6 +468,14 @@ export default function AppLayout() {
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
       settings: { title: 'Settings', icon: 'settings-outline' },
       'blacklist/': { title: 'Blacklist', icon: 'close-circle-outline' },
+    },
+    inventory: {
+      dashboard: { title: 'Inventory', icon: 'grid-outline' },
+      inventoryItems: { title: 'Items', icon: 'cube-outline' },
+      inventoryRequests: { title: 'Requests', icon: 'clipboard-outline' },
+      inventoryReports: { title: 'Reports', icon: 'bar-chart-outline' },
+      chat: { title: 'Chats', icon: 'chatbubbles-outline' },
+      settings: { title: 'Settings', icon: 'settings-outline' },
     },
     monitoring_evaluation: {
       dashboard: { title: 'Dashboard', icon: 'grid-outline' },

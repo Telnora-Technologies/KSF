@@ -12,6 +12,7 @@ import { guideApi, ApiGuideMe, ApiGuideTopic, ApiGuideAskResult, ApiGuideTopicSu
 // exists for the person's role, so it never opens the wrong place.
 const LAYOUT_PAGES: Record<string, string[]> = {
   '/admin': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'user-management', 'operations', 'special-roles', 'assign-gideon', 'bulk-import', 'gps-tracking', 'daily-summary', 'emergency-push'],
+  '/inventory': ['dashboard', 'items', 'requests', 'reports', 'chat', 'settings', 'notifications'],
   '/m-and-e': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'reports', 'blacklist', 'analytics', 'compliance', 'operation-history', 'my-leadership'],
   '/gideon': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'broadcast', 'emergency-push', 'incidents', 'central-map'],
   '/access-control': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'vehicle-access-management', 'incident-tagging', 'emergency-push', 'vip-management', 'lost-found'],
@@ -25,7 +26,7 @@ const LAYOUT_PAGES: Record<string, string[]> = {
 
 // Which website page each guide is about. The first page that exists for the person's role wins;
 // `notOn` lists roles whose dashboard does not have what the guide describes (no check-in card).
-const NO_CHECK_IN = ['/admin', '/m-and-e', '/transport', '/conductor'];
+const NO_CHECK_IN = ['/admin', '/m-and-e', '/inventory', '/transport', '/conductor'];
 const GUIDE_PAGES: Record<string, { pages: string[]; notOn?: string[] }> = {
   'check-in': { pages: ['dashboard'], notOn: NO_CHECK_IN },
   'check-out': { pages: ['dashboard'], notOn: NO_CHECK_IN },

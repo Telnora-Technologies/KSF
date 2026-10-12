@@ -5,6 +5,7 @@ import { venueDistanceText } from '../../utils/distance';
 import { attendanceApi, routineCheckApi, guideApi, ApiAttendanceRecord, ApiAttendanceStatus } from '../../services/api';
 import GuidePanel from './GuidePanel';
 import AssistantPanel from './AssistantPanel';
+import PendingEquipment from './PendingEquipment';
 import { setGuideOpen, useGuideOpen } from './guideOpenState';
 import { useAuth } from '../../hooks/useAuth';
 import { confirmItIsYou, getDeviceId } from '../../utils/secureCheckIn';
@@ -297,6 +298,7 @@ export const GuideCard: React.FC<{ withAssistant?: boolean }> = ({ withAssistant
 const AttendanceCard: React.FC = () => (
   <div className="space-y-4">
     <GuideCard />
+    <PendingEquipment />
     <AttendanceMain />
     <RoutineCheckCard />
     <OperationMapCard />

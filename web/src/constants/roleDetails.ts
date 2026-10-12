@@ -5,6 +5,7 @@ export const roleDetails: Record<string, { title: string }> = {
   admin: { title: 'Admin Control' },
   gideon: { title: 'Gideon Commander' },
   monitoring_evaluation: { title: 'M & E' },
+  inventory: { title: 'Inventory' },
   surveillance: { title: 'Surveillance' },
   traffic_unit: { title: 'Traffic Unit' },
   crowd_control: { title: 'Crowd Control' },

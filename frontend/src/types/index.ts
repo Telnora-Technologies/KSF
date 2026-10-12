@@ -10,7 +10,8 @@ export type UserRole =
   | 'transport_coordinator'
   | 'transport_dispatcher'
   | 'transport_lead'
-  | 'transport_conductor';
+  | 'transport_conductor'
+  | 'inventory';
 
 export interface User {
   id: string;
@@ -1792,6 +1793,18 @@ export interface AnalyticsOverview {
   role_options: { role: string; label: string }[];
 }
 export interface AnalyticsParams { period: 'today' | 'yesterday' | '7d' | '30d'; operation_id?: number; role?: string }
+
+// Inventory (the Guardian): what the force owns and who holds it. No prices or money anywhere.
+export interface InventoryItem {
+  id: number; code: string; name: string; category: string; kind: 'counted' | 'tracked'; condition: string;
+  location_name?: string; on_hand: number; out: number; low: boolean; due_service: boolean; min_level: number;
+}
+export interface InventoryResult { moves: { id: number; item_code: string; quantity: number; can_undo: boolean }[]; warnings: string[]; message: string }
+export interface InventoryHolder { item_code: string; holder_name: string; quantity: number; since: string; due_at?: string; overdue: boolean; confirmed: boolean }
+export interface InventoryLow { item_id: number; name: string; on_hand: number; min: number; reason: string }
+export interface InventoryAttention { low: InventoryLow[]; overdue: InventoryHolder[]; service: InventoryLow[]; damaged: InventoryLow[]; requests_waiting: number }
+export interface InventoryRequest { id: number; operation_name: string; requester_name: string; status: string; note?: string; lines: { name: string; quantity: number; available: number }[] }
+export interface InventoryReadiness { operation_name: string; people: number; ready: boolean; summary: string; service_due: string[]; lines: { name: string; need: number; out: number; have: number; short: number; note: string }[] }
 
 export interface AssistantResponse {
   messages: string[];
