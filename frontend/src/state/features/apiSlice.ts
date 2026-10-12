@@ -123,6 +123,7 @@ import {
   SecBrief, SecHit, SecPerson, SecUser, SecPersonAttendance, SecOpAttSummary, SecOpAttendance, SecRollSummary, SecRollCallView, SecRollIn, SecAttStatus, SecMeeting, SecMeetingIn, SecClashResult, SecMinutesResult, SecMinute, SecMinuteView, SecAction,
   SecTemplate, SecDocument, SecDocIn, SecNotice, SecReaders, SecRegisterEntry, SecRegisterIn, SecLibraryItem, SecOperationFile, SecSummary,
   AssistantResponse,
+  Chart, InsightsMetric, InsightsQuery,
 } from '../../types';
 
 import { Alert } from 'react-native';
@@ -747,6 +748,7 @@ export const apiSlice = createApi({
   refetchOnFocus: true,
   refetchOnReconnect: true,
   tagTypes: [
+    'Insights',
     'Inventory',
     'Secretariat',
     'Attendance',
@@ -2748,6 +2750,21 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: { id: number; sent_to_people: number }; message?: string }) => ({ ...response.data, message: response.message }),
     }),
 
+    getInsightsMetrics: builder.query<InsightsMetric[], void>({
+        query: () => 'insights/metrics',
+        transformResponse: (response: { data: InsightsMetric[] }) => response.data || [],
+        providesTags: ['Insights'],
+    }),
+    getInsightsOverview: builder.query<Chart[], { period: string }>({
+        query: ({ period }) => `insights/overview?period=${encodeURIComponent(period)}`,
+        transformResponse: (response: { data: { charts: Chart[] } }) => response.data?.charts || [],
+        providesTags: ['Insights'],
+    }),
+    buildInsightsChart: builder.mutation<Chart, InsightsQuery>({
+        query: (body) => ({ url: 'insights/chart', method: 'POST', body }),
+        transformResponse: (response: { data: Chart }) => response.data,
+    }),
+
     getAnalyticsOverview: builder.query<AnalyticsOverview, AnalyticsParams>({
         query: (p) => {
             const q = new URLSearchParams({ period: p.period });
@@ -4178,6 +4195,9 @@ export const {
   useSaveGuideQuestionMutation,
   useSendAssistantMessageMutation,
   useGetAnalyticsOverviewQuery,
+  useGetInsightsMetricsQuery,
+  useGetInsightsOverviewQuery,
+  useBuildInsightsChartMutation,
   useGetSecBriefQuery,
   useSearchSecRecordsQuery,
   useGetSecPeopleQuery,

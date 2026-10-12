@@ -65,6 +65,10 @@ var (
 	intentList = []intentRule{
 		// prepare for a meeting
 		{re: regexp.MustCompile(`\b(prepare|brief)\b.*\bmeeting\b|\bmeeting brief\b|\bget me prepare\b.*\bmeeting\b|\bwhat (should|do) i (need to )?know\b.*\bmeeting\b|\bbrief me\b.*\bmeeting\b`), flows: []string{"sec-meeting-brief"}},
+		// the Admin's analytics: charts, trends, forecasts, why something changed, the overview
+		{re: insOverviewRe, flows: []string{"ins-overview"}},
+		{re: insWhyRe, flows: []string{"ins-why"}, not: regexp.MustCompile(`\b(check in|checkin|refused|password|login|log in)\b.*\b(refused|rejected)\b`)},
+		{re: insVisualRe, flows: []string{"ins-chart"}, not: regexp.MustCompile(`\b(pattern|patterns|keeps slipping|repeated delays|history of|trace)\b`)},
 		// attendance: close, mark, ask, take
 		{re: regexp.MustCompile(`\b(close|finish|end|submit|complete)\b.*\b(attendance|roll call)\b`), flows: []string{"sec-roll-close"}},
 		{re: regexp.MustCompile(`\bmark\b.*\b(present|absent|late|excused|here|missing)\b|^[a-z ,]+ (is|are|was|were) (all )?(present|absent|late|excused)\b`), flows: []string{"sec-roll-mark"}},
@@ -102,6 +106,12 @@ func intentFirst(db *gorm.DB, actor userModel.Users, text string) *flowDef {
 	c := canonIntent(text)
 	if c == "" {
 		return nil
+	}
+	// "compare check-ins this month versus before": a comparison of something we can chart
+	if compareRe.MatchString(c) && detectMetric(text) != "" {
+		if fl := findFlow("ins-chart"); fl != nil && allowedFor(db, actor, fl) {
+			return fl
+		}
 	}
 	for _, r := range intentList {
 		if !r.re.MatchString(c) || (r.not != nil && r.not.MatchString(c)) {

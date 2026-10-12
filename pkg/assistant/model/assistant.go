@@ -1,5 +1,7 @@
 package model
 
+import insightsModel "github.com/ksf-service/pkg/insights/model"
+
 // KSF Assistant (Admin only, rule-based, NOT AI): it does things for the Admin in steps. It asks one
 // question at a time, shows a summary, and only acts after the Admin taps "Yes". The conversation is
 // stateless on the server: the app sends back the answers collected so far with every message, and the
@@ -56,6 +58,8 @@ type Response struct {
 	// Extras are small helper buttons ("Why?", "Go back", "Start again"). Tapping one sends its Value as the
 	// typed answer, which the Assistant reads as a command.
 	Extras []Option `json:"extras,omitempty"`
+	// Charts are drawn under the messages (Admin Insights: pie, bar, line, forecast...).
+	Charts []insightsModel.Chart `json:"charts,omitempty"`
 }
 
 const (

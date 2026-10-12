@@ -18,6 +18,7 @@ import Schedules from './Schedules';
 import GPSTracking from './GPSTracking';
 import WorkforceManagement from './WorkforceManagement';
 import DailySummary from './DailySummary';
+import InsightsStudio from './InsightsStudio';
 import VerifyPersonnel from './VerifyPersonnel';
 import EmergencyPush from './EmergencyPush';
 import BulkImport from './BulkImport';
@@ -107,6 +108,8 @@ const AdminLayout: React.FC = () => {
         return <WorkforceManagement />;
       case 'daily-summary':
         return <DailySummary />;
+      case 'insights':
+        return <InsightsStudio />;
       case 'verify-personnel':
         return <VerifyPersonnel />;
       case 'emergency-push':

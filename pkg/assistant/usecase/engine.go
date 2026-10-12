@@ -18,6 +18,7 @@ import (
 	"github.com/ksf-service/pkg/assistant/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
+	insightsModel "github.com/ksf-service/pkg/insights/model"
 	secUsecase "github.com/ksf-service/pkg/secretariat/usecase"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/timeutil"
@@ -57,6 +58,7 @@ type result struct {
 	Messages []string
 	Secret   string
 	Follow   []model.Option
+	Charts   []insightsModel.Chart
 }
 
 // flowDef is one thing the Assistant can do or look up.
@@ -174,6 +176,10 @@ func menu(db *gorm.DB, actor userModel.Users) []model.Option {
 	for _, fl := range mine {
 		// The Admin keeps a short menu: the paperwork flows are reached by typing, except two entry points.
 		if admin && strings.HasPrefix(fl.ID, "sec-") && fl.ID != "sec-brief" && fl.ID != "sec-approve" && fl.ID != "sec-my-actions" {
+			continue
+		}
+		// The analytics have two entry points on the menu; "why did it change" is reached by typing or a follow-up.
+		if fl.ID == "ins-why" {
 			continue
 		}
 		// What is addressed to everyone is offered by the opening lines, not as extra buttons for every role.
@@ -562,6 +568,7 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 			resp.Messages = []string{"I could not look that up: " + err.Error()}
 		} else {
 			resp.Messages = res.Messages
+			resp.Charts = res.Charts
 		}
 		resp.Menu = append(res.Follow, menu(db, actor)...)
 		if nxt, ok := chainNext(db, actor, f, resp.Messages); ok && err == nil {

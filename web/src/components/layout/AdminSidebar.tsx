@@ -12,6 +12,7 @@ import {
   LogOut,
   Shield,
   ScrollText,
+  BarChart3,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
@@ -36,6 +37,7 @@ const MENU_ITEMS = [
   { id: 'training-center', title: 'Training Center', icon: GraduationCap },
   { id: 'settings', title: 'Settings', icon: Settings },
   { id: 'reports', title: 'Blacklist', icon: XCircle },
+  { id: 'insights', title: 'Analytics Studio', icon: BarChart3 },
   { id: 'sec-dashboard', title: 'Secretariat', icon: ScrollText },
 ];
 

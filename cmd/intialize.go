@@ -16,29 +16,30 @@ import (
 	TrainingInit "github.com/ksf-service/pkg/Training/init"
 	accessControlInit "github.com/ksf-service/pkg/access_control/init"
 	adminInit "github.com/ksf-service/pkg/admin/init"
+	analyticsInit "github.com/ksf-service/pkg/analytics/init"
+	assistantInit "github.com/ksf-service/pkg/assistant/init"
+	attendanceInit "github.com/ksf-service/pkg/attendance/init"
+	attendanceUsecase "github.com/ksf-service/pkg/attendance/usecase"
 	blacklistInit "github.com/ksf-service/pkg/blacklist/init"
 	bulkJobInit "github.com/ksf-service/pkg/bulkjob/init"
 	chatInit "github.com/ksf-service/pkg/chat/init"
 	crowdControlInit "github.com/ksf-service/pkg/crowd_control/init"
 	geofencingInit "github.com/ksf-service/pkg/geofencing/init"
+	guideInit "github.com/ksf-service/pkg/guide/init"
 	incidentInit "github.com/ksf-service/pkg/incident/init"
+	insightsInit "github.com/ksf-service/pkg/insights/init"
+	inventoryInit "github.com/ksf-service/pkg/inventory/init"
 	lostFoundInit "github.com/ksf-service/pkg/lost_and_found/init"
 	lostPassRequestInit "github.com/ksf-service/pkg/lost_pass_request/init"
 	notificationsInit "github.com/ksf-service/pkg/notifications/init"
+	operationMapInit "github.com/ksf-service/pkg/operation_map/init"
 	operationsInit "github.com/ksf-service/pkg/operations/init"
 	parkingInit "github.com/ksf-service/pkg/parking/init"
 	performanceInit "github.com/ksf-service/pkg/performance/init"
-	ruleEngineInit "github.com/ksf-service/pkg/rule_engine/init"
-	attendanceInit "github.com/ksf-service/pkg/attendance/init"
-	attendanceUsecase "github.com/ksf-service/pkg/attendance/usecase"
-	operationMapInit "github.com/ksf-service/pkg/operation_map/init"
 	presenceInit "github.com/ksf-service/pkg/presence/init"
-	analyticsInit "github.com/ksf-service/pkg/analytics/init"
-	assistantInit "github.com/ksf-service/pkg/assistant/init"
-	inventoryInit "github.com/ksf-service/pkg/inventory/init"
-	secretariatInit "github.com/ksf-service/pkg/secretariat/init"
-	guideInit "github.com/ksf-service/pkg/guide/init"
 	routineCheckInit "github.com/ksf-service/pkg/routine_check/init"
+	ruleEngineInit "github.com/ksf-service/pkg/rule_engine/init"
+	secretariatInit "github.com/ksf-service/pkg/secretariat/init"
 	shiftsInit "github.com/ksf-service/pkg/shifts/init"
 	specialRolesInit "github.com/ksf-service/pkg/special_roles/init"
 	systemSettingsInit "github.com/ksf-service/pkg/system_settings/init"
@@ -188,6 +189,7 @@ func RegisterServices(router *mux.Router) {
 	analyticsInit.InitAnalytics(router)
 	inventoryInit.InitInventory(router)
 	secretariatInit.InitSecretariat(router)
+	insightsInit.InitInsights(router)
 	blacklistInit.InitBlacklist(router)
 	ruleEngineInit.InitRuleEngine(router)
 	specialRolesInit.InitSpecialRoles(router)

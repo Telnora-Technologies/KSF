@@ -122,6 +122,13 @@ const AdminDashboardScreen = () => {
           subtitle="Reports & metrics"
           href="/(app)/analytics"
         />
+        <ActionRow
+          icon="stats-chart"
+          iconColor={theme.colors.info}
+          title="Insights"
+          subtitle="Charts, trends & forecasts"
+          href="/(app)/insights"
+        />
       </DashboardSection>
 
       <DashboardSection title="Communication & Safety">

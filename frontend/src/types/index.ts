@@ -1808,6 +1808,7 @@ export interface InventoryRequest { id: number; operation_name: string; requeste
 export interface InventoryReadiness { operation_name: string; people: number; ready: boolean; summary: string; service_due: string[]; lines: { name: string; need: number; out: number; have: number; short: number; note: string }[] }
 
 export interface AssistantResponse {
+  charts?: Chart[];
   messages: string[];
   flow: string;
   fields: Record<string, string>;
@@ -1896,3 +1897,28 @@ export interface SecRollCall { id: number; created_at: string; kind: 'operation'
 export interface SecRollSummary extends SecRollCall { counts: SecRollCounts }
 export interface SecRollCallView extends SecRollCall { taken_by_name: string; entries: SecRollEntry[]; counts: SecRollCounts }
 export interface SecRollIn { kind: 'operation' | 'meeting' | 'other'; title?: string; operation_id?: number; meeting_id?: number; day?: string; note?: string; people_ids?: number[]; guests?: string[] }
+
+// ---- Admin Insights (see INSIGHTS_CONTRACT.md) ----
+export type InsightsPeriod = '7d' | '30d' | '90d' | 'this_month' | 'last_month' | 'custom';
+export type InsightsChartType = 'line' | 'area' | 'bar' | 'hbar' | 'pie' | 'donut' | 'stat' | 'table';
+export interface InsightsMetric { id: string; title: string; description: string; groups: string[]; chart_types: string[]; supports_forecast: boolean; default_type: string }
+export interface InsightsQuery {
+  metric: string; period: InsightsPeriod; from?: string; to?: string;
+  bucket?: 'auto' | 'day' | 'week' | 'month';
+  group_by?: '' | 'operation' | 'severity' | 'status' | 'type' | 'team' | 'reason' | 'kind' | 'owner';
+  type?: 'auto' | 'line' | 'area' | 'bar' | 'hbar' | 'pie' | 'donut' | 'table';
+  operation_id?: number; top_n?: number; forecast?: boolean; compare?: boolean;
+}
+export interface ChartPoint { label: string; value: number; note?: string }
+export interface ChartSeries { name: string; points: ChartPoint[] }
+export interface ChartStat { label: string; value: string; hint?: string; tone?: 'good' | 'bad' | 'neutral' }
+export interface ChartForecast {
+  method: string; horizon: number; confidence: 'low' | 'medium' | 'high'; note: string;
+  points: { label: string; value: number; low: number; high: number }[];
+}
+export interface ChartAnomaly { label: string; value: number; reason: string }
+export interface Chart {
+  id: string; title: string; subtitle?: string; type: InsightsChartType; unit?: string; stacked?: boolean;
+  series: ChartSeries[]; columns?: string[]; rows?: string[][]; stats?: ChartStat[]; insights: string[];
+  forecast?: ChartForecast; anomalies?: ChartAnomaly[]; generated_at: string; cached: boolean;
+}

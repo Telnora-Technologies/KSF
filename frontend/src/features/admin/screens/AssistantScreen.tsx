@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, Keyboard } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useSendAssistantMessageMutation } from '../../../state/features/apiSlice'
-import type { AssistantRequest, AssistantResponse, AssistantOption } from '../../../types'
+import type { AssistantRequest, AssistantResponse, AssistantOption, Chart } from '../../../types'
+import ChartView from '../../shared/components/charts/ChartView'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import type { AppTheme } from '../../../theme/theme'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
@@ -13,7 +14,7 @@ import { useVoiceInput } from '../../../utils/voiceInput'
 // The server asks one question at a time, shows a summary, and acts only after "Yes, do it".
 // This screen only shows what the server says and sends the answers back.
 
-type Bubble = { from: 'bot' | 'me'; text: string }
+type Bubble = { from: 'bot' | 'me'; text: string; charts?: Chart[] }
 
 const errorText = (e: any) => e?.data?.message || e?.message || 'Something went wrong. Please try again.'
 
@@ -121,8 +122,13 @@ const AssistantScreen = () => {
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
         >
           {bubbles.map((b, i) => (
-            <View key={i} style={[styles.bubble, b.from === 'me' ? styles.mine : styles.theirs]}>
-              <Text style={[styles.bubbleText, b.from === 'me' && { color: theme.colors.white }]}>{b.text}</Text>
+            <View key={i} style={{ gap: 8 }}>
+              {b.text ? (
+                <View style={[styles.bubble, b.from === 'me' ? styles.mine : styles.theirs]}>
+                  <Text style={[styles.bubbleText, b.from === 'me' && { color: theme.colors.white }]}>{b.text}</Text>
+                </View>
+              ) : null}
+              {b.charts?.map((c) => <ChartView key={c.id} chart={c} compact />)}
             </View>
           ))}
           {busy ? <ActivityIndicator color={theme.colors.primary} style={{ alignSelf: 'flex-start' }} /> : null}

@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bot, X, Send, Loader2, Check, KeyRound, Mic, Square } from 'lucide-react';
 import { useVoiceInput } from '../../utils/voiceInput';
-import { assistantApi, ApiAssistantRequest, ApiAssistantResponse, ApiAssistantOption } from '../../services/api';
+import { ChartView } from '../charts/ChartView';
+import { assistantApi, ApiAssistantRequest, ApiAssistantResponse, ApiAssistantOption, ApiInsightsChart } from '../../services/api';
 
 // KSF Assistant (Admin only, rule-based, NOT AI): it does things for the Admin one step at a time.
 // The server asks one question at a time, shows a summary, and acts only after "Yes, do it".
 // This panel only shows what the server says and sends the answers back.
 
-type Bubble = { from: 'bot' | 'me'; text: string };
+type Bubble = { from: 'bot' | 'me'; text: string; charts?: ApiInsightsChart[] };
 
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Something went wrong. Please try again.');
 
@@ -31,6 +32,7 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
       if (!res.success) throw new Error('The Assistant could not answer.');
       const r = res.data;
       push((r.messages ?? []).map((m) => ({ from: 'bot' as const, text: m })));
+      if (r.charts?.length) push([{ from: 'bot', text: '', charts: r.charts }]);
       if (r.summary?.length) push([{ from: 'bot', text: r.summary.join('\n') }]);
       if (r.ask) push([{ from: 'bot', text: r.ask.prompt }]);
       if (r.secret) setSecret(r.secret);
@@ -106,7 +108,11 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {bubbles.map((b, i) => (
             <div key={i} className={b.from === 'me' ? 'flex justify-end' : 'flex justify-start'}>
-              <div className={`max-w-[85%] whitespace-pre-line text-sm rounded-2xl px-4 py-2.5 ${b.from === 'me' ? 'bg-emerald-600 text-white' : 'bg-white border border-gray-200 text-gray-900'}`}>{b.text}</div>
+              {b.charts?.length ? (
+                <div className="w-full min-w-0 space-y-3">{b.charts.map((c) => <ChartView key={c.id} chart={c} compact />)}</div>
+              ) : (
+                <div className={`max-w-[85%] whitespace-pre-line text-sm rounded-2xl px-4 py-2.5 ${b.from === 'me' ? 'bg-emerald-600 text-white' : 'bg-white border border-gray-200 text-gray-900'}`}>{b.text}</div>
+              )}
             </div>
           ))}
           {busy && <Loader2 className="w-5 h-5 animate-spin text-gray-400" />}

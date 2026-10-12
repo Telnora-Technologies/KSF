@@ -68,6 +68,7 @@ const AUDIT: Tile[] = [
   { Icon: FileText, color: '#A855F7', title: 'SOPs', subtitle: 'Procedures', page: 'sops' },
   { Icon: Search, color: '#64748B', title: 'Lost & Found', subtitle: 'Item Registry', page: 'lost-and-found' },
   { Icon: BarChart3, color: SUCCESS, title: 'Daily Analytics', subtitle: 'Attendance, incidents & trends', page: 'daily-summary' },
+  { Icon: BarChart3, color: INFO, title: 'Analytics Studio', subtitle: 'Charts, trends & estimates', page: 'insights' },
 ];
 
 const AdminDashboard: React.FC = () => {

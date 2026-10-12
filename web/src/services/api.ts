@@ -3120,6 +3120,19 @@ class ApiClient {
       return this.request('/assistant/message', { method: 'POST', body: JSON.stringify(payload) });
   }
 
+  // ---- Admin Insights (charts, trends, forecasts)
+  async getInsightsMetrics(): Promise<{ success: boolean; data: ApiInsightsMetric[] }> {
+      return this.request('/insights/metrics');
+  }
+
+  async getInsightsChart(query: ApiInsightsQuery): Promise<{ success: boolean; data: ApiInsightsChart; message?: string }> {
+      return this.request('/insights/chart', { method: 'POST', body: JSON.stringify(query) });
+  }
+
+  async getInsightsOverview(period = '30d'): Promise<{ success: boolean; data: { charts: ApiInsightsChart[] } }> {
+      return this.request(`/insights/overview?period=${encodeURIComponent(period)}`);
+  }
+
   async getRoutineCheckAskOptions(): Promise<{ success: boolean; data: ApiRoutineCheckAskOption[] }> {
       return this.request('/routine-checks/requests/options');
   }
@@ -3689,6 +3702,61 @@ export const analyticsApi = {
     overview: (params: ApiAnalyticsParams) => apiClient.getAnalyticsOverview(params),
 };
 
+// Admin Insights (see INSIGHTS_CONTRACT.md): one Chart shape drawn by components/charts/ChartView.
+export type ApiInsightsPeriod = '7d' | '30d' | '90d' | 'this_month' | 'last_month' | 'custom';
+export interface ApiInsightsQuery {
+    metric: string;
+    period: ApiInsightsPeriod;
+    from?: string;
+    to?: string;
+    bucket?: 'auto' | 'day' | 'week' | 'month';
+    group_by?: '' | 'operation' | 'severity' | 'status' | 'type' | 'team' | 'reason' | 'kind' | 'owner';
+    type?: 'auto' | 'line' | 'area' | 'bar' | 'hbar' | 'pie' | 'donut' | 'table';
+    operation_id?: number;
+    top_n?: number;
+    forecast?: boolean;
+    compare?: boolean;
+}
+export interface ApiInsightsMetric {
+    id: string;
+    title: string;
+    description: string;
+    groups: string[];
+    chart_types: string[];
+    supports_forecast: boolean;
+    default_type: string;
+}
+export interface ApiInsightsPoint { label: string; value: number; note?: string }
+export interface ApiInsightsChart {
+    id: string;
+    title: string;
+    subtitle?: string;
+    type: 'line' | 'area' | 'bar' | 'hbar' | 'pie' | 'donut' | 'stat' | 'table';
+    unit?: string;
+    stacked?: boolean;
+    series: { name: string; points: ApiInsightsPoint[] }[];
+    columns?: string[];
+    rows?: string[][];
+    stats?: { label: string; value: string; hint?: string; tone?: 'good' | 'bad' | 'neutral' }[];
+    insights: string[];
+    forecast?: {
+        method: string;
+        horizon: number;
+        confidence: 'low' | 'medium' | 'high';
+        note: string;
+        points: { label: string; value: number; low: number; high: number }[];
+    };
+    anomalies?: { label: string; value: number; reason: string }[];
+    generated_at: string;
+    cached: boolean;
+}
+
+export const insightsApi = {
+    metrics: () => apiClient.getInsightsMetrics(),
+    chart: (query: ApiInsightsQuery) => apiClient.getInsightsChart(query),
+    overview: (period = '30d') => apiClient.getInsightsOverview(period),
+};
+
 // KSF Assistant (Admin only, rule-based): does things for the Admin step by step.
 export interface ApiAssistantOption { value: string; label: string; flow?: string; fields?: Record<string, string> }
 export interface ApiAssistantAsk { field: string; kind: 'text' | 'date' | 'time' | 'choice' | 'person' | 'yesno'; prompt: string; options?: ApiAssistantOption[]; optional?: boolean }
@@ -3707,6 +3775,8 @@ export interface ApiAssistantResponse {
     understood?: ApiAssistantOption[];
     /** Helper buttons ("Why?", "Go back", "Start again"): tapping sends the value as typed text. */
     extras?: ApiAssistantOption[];
+    /** Charts to draw under the bot message (Admin Insights). */
+    charts?: ApiInsightsChart[];
 }
 
 export const assistantApi = {
