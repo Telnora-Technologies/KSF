@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { GuideCard } from '../../components/shared/AttendanceCard';
+import ForYouCard from '../../components/shared/ForYouCard';
 import AssistantPanel from '../../components/shared/AssistantPanel';
 
 interface Tile {
@@ -165,6 +166,7 @@ const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
+      <ForYouCard />
       <GuideCard withAssistant={false} />
 
       <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3 shadow-sm">

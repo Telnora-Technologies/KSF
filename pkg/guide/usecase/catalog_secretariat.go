@@ -1,0 +1,157 @@
+package usecase
+
+// Guides for the Secretary (Secretariat), for the Admin who approves the Secretary's letters, and for everyone
+// who is given actions, invited to meetings or sent notices. Written in the real words of the real screens, and
+// of the Assistant's sentences. The Secretary answers to the Admin, never to a Gideon.
+
+import "github.com/ksf-service/pkg/guide/model"
+
+const catSecretariat = "Secretariat"
+
+var forSecretariat = []string{model.AudienceSecretariat, model.AudienceAdmin}
+
+func init() {
+	catalog = append(catalog, secretariatGuides...)
+}
+
+var secretariatGuides = []guideTopic{
+	{Topic: model.Topic{
+		ID: "sec-minutes", Title: "How do I write the minutes of a meeting?", Category: catSecretariat, Audience: forSecretariat,
+		Keywords: []string{"minutes", "write minutes", "meeting minutes", "record the meeting", "decisions", "file the minutes", "notes of the meeting"},
+		Intro:    "Type what happened in plain lines. The system makes the numbered minutes, files the decisions and gives out the actions.",
+		Steps: []string{
+			"Open “Minutes” (or tell the Assistant: “write the minutes”).",
+			"Choose the meeting, or type a title.",
+			"Type one line for each thing: “present: Mia, Tom”, “discussed: the venue”, “decided: use the Lekki gate”, “action: Mia - confirm radios - Friday”.",
+			"Tap Preview to see the finished minutes and any name it could not match, then tap “File the minutes”.",
+		},
+		Tip:   "Everyone given an action is told at once. Names with a small typo are still matched. A name with no account is written in the minutes as a guest.",
+		Route: "/(app)/secMinutes", RouteLabel: "Open Minutes",
+	}},
+	{Topic: model.Topic{
+		ID: "sec-actions", Title: "How do actions chase themselves?", Category: catSecretariat, Audience: forSecretariat,
+		Keywords: []string{"action", "actions", "overdue", "chase", "who is doing", "open actions", "deadline", "remind"},
+		Steps: []string{
+			"Every action has an owner and a date. Open “Actions” to see what is still open, in red when late.",
+			"The owner is reminded the day before and on the day. If it is late they are chased every day.",
+			"After two days overdue the Admin is told. Nobody else is told: the Secretary answers to the Admin.",
+			"You can change the owner or the date, or withdraw an action with a reason. Nothing is ever erased.",
+		},
+		Tip:   "Ask the Assistant: “what is still open” or “what is overdue”.",
+		Route: "/(app)/secActions", RouteLabel: "Open Actions",
+	}},
+	{Topic: model.Topic{
+		ID: "sec-letter", Title: "How do I write and send a letter?", Category: catSecretariat, Audience: forSecretariat,
+		Keywords: []string{"letter", "memo", "write a letter", "draft", "approval", "template", "reference number", "seal"},
+		Steps: []string{
+			"Open “Letters” and tap New. Pick a kind (invitation, reminder, venue change, commendation, operation order...).",
+			"If it is about an operation, choose the operation: the name, venue, dates and Gideon are filled in for you.",
+			"Fill any blank shown in square brackets, then tap “Send for approval”.",
+			"The Admin approves it. Only then is it numbered (for example KSF/OUT/2026/0042), sealed and entered in the correspondence register.",
+		},
+		Tip:   "If the Admin sends it back, you see the note on the draft. A circular can go out straight away.",
+		Route: "/(app)/secLetters", RouteLabel: "Open Letters",
+	}},
+	{Topic: model.Topic{
+		ID: "sec-approve", Title: "How do I approve the Secretary's letters?", Category: catSecretariat, Audience: []string{model.AudienceAdmin},
+		Keywords: []string{"approve letter", "letters waiting", "approve", "send back a letter", "sign the letter"},
+		Steps: []string{
+			"Your Assistant tells you when letters wait for you. You can also open “Letters” and look under “Waiting for your approval”.",
+			"Read the letter, then tap Approve (it is numbered and sent) or “Send back” and write what should change.",
+			"Or tell the Assistant: “approve the letter”.",
+		},
+		Tip:   "Only the Admin can approve. A Gideon has no part in the Secretary's paperwork.",
+		Route: "/(app)/secLetters", RouteLabel: "Open Letters",
+	}},
+	{Topic: model.Topic{
+		ID: "sec-notice", Title: "How do I send a notice and see who read it?", Category: catSecretariat, Audience: forSecretariat,
+		Keywords: []string{"notice", "circular", "announce", "read receipts", "who read", "not read", "remind"},
+		Steps: []string{
+			"Open “Notices”, tap New, write the title and the notice, and choose who it is for: everyone, or the people on one operation.",
+			"After it is sent, open it to see “read by X of Y” and the names of the ones who have not read it.",
+			"Tap “Remind the ones who have not read” to remind only those people.",
+		},
+		Route: "/(app)/secNotices", RouteLabel: "Open Notices",
+	}},
+	{Topic: model.Topic{
+		ID: "sec-meeting", Title: "How do I plan a meeting?", Category: catSecretariat, Audience: forSecretariat,
+		Keywords: []string{"meeting", "plan a meeting", "schedule", "invite", "invitation", "clash", "agenda"},
+		Steps: []string{
+			"Open “Meetings” and tap Plan a meeting. Give the title, the day and time, the venue and who should come.",
+			"Before it is saved the system checks everyone against running operations and other meetings. If someone clashes you are told who and why, and the nearest free time is suggested.",
+			"Everyone invited taps Coming or Cannot come (with a reason). You see who is in.",
+			"When it is over, tap “Mark as held”, tick who was there, then write the minutes. A weekly or monthly meeting plans the next one by itself, with the open items already on its agenda.",
+		},
+		Route: "/(app)/secMeetings", RouteLabel: "Open Meetings",
+	}},
+	{Topic: model.Topic{
+		ID: "sec-register", Title: "How do I log a letter we received?", Category: catSecretariat, Audience: forSecretariat,
+		Keywords: []string{"register", "incoming letter", "received a letter", "correspondence", "log letter", "reply", "waiting for a reply"},
+		Steps: []string{
+			"Open “Register” and tap “Log a letter”. Give who it is from, what it is about, the date on it, and who should deal with it.",
+			"It gets the next incoming number (KSF/IN/...). Pass it to a person and they are told.",
+			"Set a reply date. If it passes with no answer you are told, and so is the person it is with.",
+			"Change its status to answered or closed when it is dealt with.",
+		},
+		Route: "/(app)/secRegister", RouteLabel: "Open Register",
+	}},
+	{Topic: model.Topic{
+		ID: "sec-find", Title: "How do I find something in the records?", Category: catSecretariat, Audience: []string{model.AudienceEveryone},
+		Keywords: []string{"find", "search", "what did we decide", "records", "look up", "decision", "minutes"},
+		Steps: []string{
+			"Use the search box on the Secretariat home screen, or tell the Assistant: “what did we decide about the Lekki gate”.",
+			"Type a few everyday words. Small typing mistakes are forgiven.",
+			"You only see what you are allowed to open: the Secretary sees all, everyone else sees their own actions, the notices sent to them, the minutes of meetings they were in, and the library.",
+		},
+	}},
+	{Topic: model.Topic{
+		ID: "sec-opfile", Title: "How do I get the file of an operation?", Category: catSecretariat, Audience: forSecretariat,
+		Keywords: []string{"operation file", "operation report", "pack", "file of the operation", "print the operation"},
+		Steps: []string{
+			"Open “Operation File” and choose the operation (it can be running or finished).",
+			"The system gathers what it already knows: dates and venue, the people, who checked in, incidents and how they closed, routine checks, equipment still out, and the letters tied to it.",
+			"Print it on the website, or share it from the phone.",
+		},
+		Route: "/(app)/secOperationFile", RouteLabel: "Open Operation File",
+	}},
+	{Topic: model.Topic{
+		ID: "sec-library", Title: "Where are the force's standing documents?", Category: catSecretariat, Audience: []string{model.AudienceEveryone},
+		Keywords: []string{"library", "constitution", "policy", "standing orders", "rules", "document"},
+		Steps: []string{
+			"Open the Library from the “For you” card on your home screen.",
+			"Anyone can read it. Only the Secretary and the Admin add or revise a document.",
+			"When a document is revised the old version stays in the history.",
+		},
+		Route: "/(app)/secLibrary", RouteLabel: "Open the Library",
+	}},
+	{Topic: model.Topic{
+		ID: "sec-my-actions", Title: "I was given an action. What do I do?", Category: catEveryone, Audience: []string{model.AudienceEveryone},
+		Keywords: []string{"action", "my action", "task", "i was given", "overdue", "done", "finish an action"},
+		Steps: []string{
+			"Open the “For you” card on your home screen: your actions are listed, late ones first.",
+			"When you have done it, tap Done (you can add a short note). The Secretary is told.",
+			"Or tell the Assistant: “I have finished an action”.",
+		},
+		Tip:   "If something is stopping you, tell the Secretary before the date, because after two days late the Admin is told.",
+		Route: "/(app)/secMyWork", RouteLabel: "Open For you",
+	}},
+	{Topic: model.Topic{
+		ID: "sec-my-invitation", Title: "I was invited to a meeting. How do I answer?", Category: catEveryone, Audience: []string{model.AudienceEveryone},
+		Keywords: []string{"meeting", "invitation", "invited", "coming", "cannot come", "reply", "apology"},
+		Steps: []string{
+			"Open the “For you” card on your home screen and look under Meetings.",
+			"Tap “Coming”, or “Cannot come” and give a short reason.",
+			"You are reminded about an hour before it starts.",
+		},
+		Route: "/(app)/secMyWork", RouteLabel: "Open For you",
+	}},
+	{Topic: model.Topic{
+		ID: "sec-my-notices", Title: "Where do I read a notice sent to me?", Category: catEveryone, Audience: []string{model.AudienceEveryone},
+		Keywords: []string{"notice", "circular", "announcement", "read a notice", "unread"},
+		Steps: []string{
+			"Open the “For you” card on your home screen: unread notices are shown first.",
+			"Open one to read it. That tells the Secretary you have read it.",
+		},
+		Route: "/(app)/secMyWork", RouteLabel: "Open For you",
+	}},
+}

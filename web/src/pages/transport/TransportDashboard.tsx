@@ -19,6 +19,7 @@ import {
   List as ListIcon,
 } from 'lucide-react';
 import { TileGrid, COLORS } from '../../components/dashboard/DashboardParts';
+import ForYouCard from '../../components/shared/ForYouCard';
 import { useAuth } from '../../hooks/useAuth';
 import { transportApi, chatApi } from '../../services/api';
 import {
@@ -431,6 +432,8 @@ const TransportDashboard: React.FC = () => {
       </div>
 
       <EmergencyAlertButton basePath="/transport" />
+
+      <div className="max-w-3xl"><ForYouCard /></div>
 
       {/* Quick Actions (Lead) / Quick Links (Dispatcher) - same tiles as the phone. */}
       <div className="space-y-3">

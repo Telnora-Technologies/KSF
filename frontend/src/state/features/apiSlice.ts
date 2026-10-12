@@ -120,6 +120,8 @@ import {
   InventoryRequest,
   InventoryHolder,
   InventoryReadiness,
+  SecBrief, SecHit, SecPerson, SecMeeting, SecMeetingIn, SecClashResult, SecMinutesResult, SecMinute, SecMinuteView, SecAction,
+  SecTemplate, SecDocument, SecDocIn, SecNotice, SecReaders, SecRegisterEntry, SecRegisterIn, SecLibraryItem, SecOperationFile, SecSummary,
   AssistantResponse,
 } from '../../types';
 
@@ -746,6 +748,7 @@ export const apiSlice = createApi({
   refetchOnReconnect: true,
   tagTypes: [
     'Inventory',
+    'Secretariat',
     'Attendance',
     'RoutineCheck',
     'User',
@@ -2821,6 +2824,257 @@ export const apiSlice = createApi({
         invalidatesTags: ['Inventory'],
     }),
 
+    // ---- Secretariat (the Secretary). Nothing is deleted - records are withdrawn with a reason. No money anywhere.
+    getSecBrief: builder.query<SecBrief, void>({
+        query: () => 'secretariat/brief',
+        // The server sends null for an empty list; the screens want [].
+        transformResponse: (response: { data: SecBrief }) => {
+            const d: any = response.data || {}
+            const keys = ['meetings_today', 'meetings_soon', 'actions_due', 'actions_overdue', 'actions_without_owner', 'letters_awaiting_approval', 'drafts', 'replies_awaited', 'notices_with_unread', 'operations_starting', 'things_noticed']
+            keys.forEach((k) => { d[k] = d[k] || [] })
+            return d as SecBrief
+        },
+        providesTags: ['Secretariat'],
+    }),
+    searchSecRecords: builder.query<SecHit[], string>({
+        query: (q) => `secretariat/search?q=${encodeURIComponent(q)}`,
+        transformResponse: (response: { data: SecHit[] }) => response.data || [],
+    }),
+    getSecPeople: builder.query<SecPerson[], string>({
+        query: (q) => `secretariat/people?q=${encodeURIComponent(q)}`,
+        transformResponse: (response: { data: SecPerson[] }) => response.data || [],
+    }),
+    getSecMeetings: builder.query<SecMeeting[], string | void>({
+        query: (scope) => `secretariat/meetings${scope ? `?scope=${scope}` : ''}`,
+        transformResponse: (response: { data: SecMeeting[] }) => response.data || [],
+        providesTags: ['Secretariat'],
+    }),
+    getSecMeeting: builder.query<SecMeeting, number>({
+        query: (id) => `secretariat/meetings/${id}`,
+        transformResponse: (response: { data: SecMeeting }) => response.data,
+        providesTags: ['Secretariat'],
+    }),
+    createSecMeeting: builder.mutation<{ meeting: SecMeeting; clash?: SecClashResult }, SecMeetingIn>({
+        query: (body) => ({ url: 'secretariat/meetings', method: 'POST', body }),
+        transformResponse: (response: { data: { meeting: SecMeeting; clash?: SecClashResult } }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    markSecMeetingHeld: builder.mutation<SecMeeting, { id: number; present_ids: number[] }>({
+        query: ({ id, present_ids }) => ({ url: `secretariat/meetings/${id}/held`, method: 'POST', body: { present_ids } }),
+        transformResponse: (response: { data: SecMeeting }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    cancelSecMeeting: builder.mutation<SecMeeting, { id: number; reason: string }>({
+        query: ({ id, reason }) => ({ url: `secretariat/meetings/${id}/cancel`, method: 'POST', body: { reason } }),
+        transformResponse: (response: { data: SecMeeting }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    getSecInvitations: builder.query<SecMeeting[], void>({
+        query: () => 'secretariat/my/invitations',
+        transformResponse: (response: { data: SecMeeting[] }) => response.data || [],
+        providesTags: ['Secretariat'],
+    }),
+    replySecMeeting: builder.mutation<SecMeeting, { id: number; reply: 'coming' | 'cannot'; reason?: string }>({
+        query: ({ id, ...body }) => ({ url: `secretariat/meetings/${id}/reply`, method: 'POST', body }),
+        transformResponse: (response: { data: SecMeeting }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    buildSecMinutes: builder.mutation<SecMinutesResult, { meeting_id?: number; title?: string; venue?: string; lines: string; preview?: boolean }>({
+        query: (body) => ({ url: 'secretariat/minutes', method: 'POST', body }),
+        transformResponse: (response: { data: SecMinutesResult }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    getSecMinutes: builder.query<SecMinute[], string | void>({
+        query: (search) => (search ? `secretariat/minutes?search=${encodeURIComponent(search)}` : 'secretariat/minutes'),
+        transformResponse: (response: { data: SecMinute[] }) => response.data || [],
+        providesTags: ['Secretariat'],
+    }),
+    getSecMinute: builder.query<SecMinuteView, number>({
+        query: (id) => `secretariat/minutes/${id}`,
+        transformResponse: (response: { data: SecMinuteView }) => response.data,
+        providesTags: ['Secretariat'],
+    }),
+    withdrawSecMinute: builder.mutation<{ message: string }, { id: number; reason: string }>({
+        query: ({ id, reason }) => ({ url: `secretariat/minutes/${id}/withdraw`, method: 'POST', body: { reason } }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Withdrawn.' }),
+        invalidatesTags: ['Secretariat'],
+    }),
+    getSecActions: builder.query<SecAction[], { status?: string; overdue?: boolean; no_owner?: boolean; meeting_id?: number } | void>({
+        query: (f) => {
+            const p = new URLSearchParams()
+            if (f?.status) p.set('status', f.status)
+            if (f?.overdue) p.set('overdue', '1')
+            if (f?.no_owner) p.set('no_owner', '1')
+            if (f?.meeting_id) p.set('meeting_id', String(f.meeting_id))
+            const qs = p.toString()
+            return `secretariat/actions${qs ? `?${qs}` : ''}`
+        },
+        transformResponse: (response: { data: SecAction[] }) => response.data || [],
+        providesTags: ['Secretariat'],
+    }),
+    getMySecActions: builder.query<SecAction[], void>({
+        query: () => 'secretariat/my/actions',
+        transformResponse: (response: { data: SecAction[] }) => response.data || [],
+        providesTags: ['Secretariat'],
+    }),
+    addSecAction: builder.mutation<SecAction, { text: string; owner_id?: number; owner_name?: string; due?: string; meeting_id?: number }>({
+        query: (body) => ({ url: 'secretariat/actions', method: 'POST', body }),
+        transformResponse: (response: { data: SecAction }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    doneSecAction: builder.mutation<SecAction, { id: number; note?: string }>({
+        query: ({ id, note }) => ({ url: `secretariat/actions/${id}/done`, method: 'POST', body: { note: note || '' } }),
+        transformResponse: (response: { data: SecAction }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    reassignSecAction: builder.mutation<SecAction, { id: number; owner_id: number; due?: string }>({
+        query: ({ id, ...body }) => ({ url: `secretariat/actions/${id}/reassign`, method: 'POST', body }),
+        transformResponse: (response: { data: SecAction }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    withdrawSecAction: builder.mutation<{ message: string }, { id: number; reason: string }>({
+        query: ({ id, reason }) => ({ url: `secretariat/actions/${id}/withdraw`, method: 'POST', body: { reason } }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Withdrawn.' }),
+        invalidatesTags: ['Secretariat'],
+    }),
+    getSecTemplates: builder.query<SecTemplate[], void>({
+        query: () => 'secretariat/templates',
+        transformResponse: (response: { data: SecTemplate[] }) => response.data || [],
+    }),
+    getSecDocuments: builder.query<SecDocument[], { status?: string; kind?: string } | void>({
+        query: (f) => {
+            const p = new URLSearchParams()
+            if (f?.status) p.set('status', f.status)
+            if (f?.kind) p.set('kind', f.kind)
+            const qs = p.toString()
+            return `secretariat/documents${qs ? `?${qs}` : ''}`
+        },
+        transformResponse: (response: { data: SecDocument[] }) => response.data || [],
+        providesTags: ['Secretariat'],
+    }),
+    getSecDocument: builder.query<SecDocument, number>({
+        query: (id) => `secretariat/documents/${id}`,
+        transformResponse: (response: { data: SecDocument }) => response.data,
+        providesTags: ['Secretariat'],
+    }),
+    draftSecDocument: builder.mutation<SecDocument, SecDocIn>({
+        query: (body) => ({ url: 'secretariat/documents', method: 'POST', body }),
+        transformResponse: (response: { data: SecDocument }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    updateSecDocument: builder.mutation<SecDocument, { id: number } & SecDocIn>({
+        query: ({ id, ...body }) => ({ url: `secretariat/documents/${id}`, method: 'PATCH', body }),
+        transformResponse: (response: { data: SecDocument }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    submitSecDocument: builder.mutation<{ document: SecDocument; message: string }, number>({
+        query: (id) => ({ url: `secretariat/documents/${id}/submit`, method: 'POST' }),
+        transformResponse: (response: { data: SecDocument; message?: string }) => ({ document: response.data, message: response.message || 'Done.' }),
+        invalidatesTags: ['Secretariat'],
+    }),
+    approveSecDocument: builder.mutation<{ document: SecDocument; message: string }, number>({
+        query: (id) => ({ url: `secretariat/documents/${id}/approve`, method: 'POST' }),
+        transformResponse: (response: { data: SecDocument; message?: string }) => ({ document: response.data, message: response.message || 'Approved and sent.' }),
+        invalidatesTags: ['Secretariat'],
+    }),
+    returnSecDocument: builder.mutation<{ message: string }, { id: number; note: string }>({
+        query: ({ id, note }) => ({ url: `secretariat/documents/${id}/return`, method: 'POST', body: { note } }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Sent back.' }),
+        invalidatesTags: ['Secretariat'],
+    }),
+    withdrawSecDocument: builder.mutation<{ message: string }, { id: number; reason: string }>({
+        query: ({ id, reason }) => ({ url: `secretariat/documents/${id}/withdraw`, method: 'POST', body: { reason } }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Withdrawn.' }),
+        invalidatesTags: ['Secretariat'],
+    }),
+    sendSecNotice: builder.mutation<SecNotice, { title: string; body: string; audience: string }>({
+        query: (body) => ({ url: 'secretariat/notices', method: 'POST', body }),
+        transformResponse: (response: { data: SecNotice }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    getSecNotices: builder.query<SecNotice[], void>({
+        query: () => 'secretariat/notices',
+        transformResponse: (response: { data: SecNotice[] }) => response.data || [],
+        providesTags: ['Secretariat'],
+    }),
+    getSecNoticeReaders: builder.query<SecReaders, number>({
+        query: (id) => `secretariat/notices/${id}/readers`,
+        transformResponse: (response: { data: SecReaders }) => response.data,
+        providesTags: ['Secretariat'],
+    }),
+    remindSecNotice: builder.mutation<{ message: string }, number>({
+        query: (id) => ({ url: `secretariat/notices/${id}/remind`, method: 'POST' }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Reminded.' }),
+        invalidatesTags: ['Secretariat'],
+    }),
+    getMySecNotices: builder.query<SecNotice[], void>({
+        query: () => 'secretariat/my/notices',
+        transformResponse: (response: { data: SecNotice[] }) => response.data || [],
+        providesTags: ['Secretariat'],
+    }),
+    readSecNotice: builder.mutation<{ message: string }, number>({
+        query: (id) => ({ url: `secretariat/notices/${id}/read`, method: 'POST' }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Marked as read.' }),
+        invalidatesTags: ['Secretariat'],
+    }),
+    getSecRegister: builder.query<SecRegisterEntry[], { direction?: string; status?: string; waiting?: boolean; search?: string } | void>({
+        query: (f) => {
+            const p = new URLSearchParams()
+            if (f?.direction) p.set('direction', f.direction)
+            if (f?.status) p.set('status', f.status)
+            if (f?.waiting) p.set('waiting', '1')
+            if (f?.search) p.set('search', f.search)
+            const qs = p.toString()
+            return `secretariat/register${qs ? `?${qs}` : ''}`
+        },
+        transformResponse: (response: { data: SecRegisterEntry[] }) => response.data || [],
+        providesTags: ['Secretariat'],
+    }),
+    logSecIncoming: builder.mutation<SecRegisterEntry, SecRegisterIn>({
+        query: (body) => ({ url: 'secretariat/register', method: 'POST', body }),
+        transformResponse: (response: { data: SecRegisterEntry }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    updateSecRegister: builder.mutation<SecRegisterEntry, { id: number; status?: string; with_user_id?: number; reply_due?: string; notes?: string }>({
+        query: ({ id, ...body }) => ({ url: `secretariat/register/${id}`, method: 'PATCH', body }),
+        transformResponse: (response: { data: SecRegisterEntry }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    remindSecRegister: builder.mutation<{ message: string }, number>({
+        query: (id) => ({ url: `secretariat/register/${id}/remind`, method: 'POST' }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Reminder sent.' }),
+        invalidatesTags: ['Secretariat'],
+    }),
+    withdrawSecRegister: builder.mutation<{ message: string }, { id: number; reason: string }>({
+        query: ({ id, reason }) => ({ url: `secretariat/register/${id}/withdraw`, method: 'POST', body: { reason } }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Withdrawn.' }),
+        invalidatesTags: ['Secretariat'],
+    }),
+    getSecLibrary: builder.query<SecLibraryItem[], string | void>({
+        query: (search) => (search ? `secretariat/library?search=${encodeURIComponent(search)}` : 'secretariat/library'),
+        transformResponse: (response: { data: SecLibraryItem[] }) => response.data || [],
+        providesTags: ['Secretariat'],
+    }),
+    addSecLibrary: builder.mutation<SecLibraryItem, { title: string; category: string; body: string }>({
+        query: (body) => ({ url: 'secretariat/library', method: 'POST', body }),
+        transformResponse: (response: { data: SecLibraryItem }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    reviseSecLibrary: builder.mutation<SecLibraryItem, { id: number; title: string; category: string; body: string }>({
+        query: ({ id, ...body }) => ({ url: `secretariat/library/${id}/revise`, method: 'POST', body }),
+        transformResponse: (response: { data: SecLibraryItem }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    getSecOperationFile: builder.query<SecOperationFile, number>({
+        query: (id) => `secretariat/operation-file/${id}`,
+        transformResponse: (response: { data: SecOperationFile }) => response.data,
+    }),
+    getMySecSummary: builder.query<SecSummary, void>({
+        query: () => 'secretariat/my/summary',
+        transformResponse: (response: { data: SecSummary }) => response.data,
+        providesTags: ['Secretariat'],
+    }),
+
     sendAssistantMessage: builder.mutation<AssistantResponse, AssistantRequest>({
         query: (body) => ({ url: 'assistant/message', method: 'POST', body }),
         transformResponse: (response: { data: AssistantResponse }) => response.data,
@@ -3849,6 +4103,51 @@ export const {
   useSaveGuideQuestionMutation,
   useSendAssistantMessageMutation,
   useGetAnalyticsOverviewQuery,
+  useGetSecBriefQuery,
+  useSearchSecRecordsQuery,
+  useGetSecPeopleQuery,
+  useGetSecMeetingsQuery,
+  useGetSecMeetingQuery,
+  useCreateSecMeetingMutation,
+  useMarkSecMeetingHeldMutation,
+  useCancelSecMeetingMutation,
+  useGetSecInvitationsQuery,
+  useReplySecMeetingMutation,
+  useBuildSecMinutesMutation,
+  useGetSecMinutesQuery,
+  useGetSecMinuteQuery,
+  useWithdrawSecMinuteMutation,
+  useGetSecActionsQuery,
+  useGetMySecActionsQuery,
+  useAddSecActionMutation,
+  useDoneSecActionMutation,
+  useReassignSecActionMutation,
+  useWithdrawSecActionMutation,
+  useGetSecTemplatesQuery,
+  useGetSecDocumentsQuery,
+  useGetSecDocumentQuery,
+  useDraftSecDocumentMutation,
+  useUpdateSecDocumentMutation,
+  useSubmitSecDocumentMutation,
+  useApproveSecDocumentMutation,
+  useReturnSecDocumentMutation,
+  useWithdrawSecDocumentMutation,
+  useSendSecNoticeMutation,
+  useGetSecNoticesQuery,
+  useGetSecNoticeReadersQuery,
+  useRemindSecNoticeMutation,
+  useGetMySecNoticesQuery,
+  useReadSecNoticeMutation,
+  useGetSecRegisterQuery,
+  useLogSecIncomingMutation,
+  useUpdateSecRegisterMutation,
+  useRemindSecRegisterMutation,
+  useWithdrawSecRegisterMutation,
+  useGetSecLibraryQuery,
+  useAddSecLibraryMutation,
+  useReviseSecLibraryMutation,
+  useGetSecOperationFileQuery,
+  useGetMySecSummaryQuery,
   useGetInventoryItemsQuery,
   useAddInventoryStockMutation,
   useIssueInventoryMutation,

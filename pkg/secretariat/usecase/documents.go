@@ -29,7 +29,7 @@ type Template struct {
 
 var templates = []Template{
 	{Key: "invitation", Name: "Invitation", Kind: model.KindLetter, Subject: "Invitation to {{event}}",
-		Body: "Dear {{name}},\n\nThe Koinonia Special Force is pleased to invite you to {{event}} on {{date}} at {{venue}}.\n\nPlease let us know if you will be able to attend.\n\nYours faithfully,"},
+		Body: "Dear {{name}},\n\nThe Koinonia Special Forces is pleased to invite you to {{event}} on {{date}} at {{venue}}.\n\nPlease let us know if you will be able to attend.\n\nYours faithfully,"},
 	{Key: "meeting_notice", Name: "Notice of meeting", Kind: model.KindCircular, Subject: "Notice of meeting: {{event}}", Audience: "all",
 		Body: "A meeting titled {{event}} will hold on {{date}} at {{venue}}.\n\nAll those concerned are asked to attend and to be punctual."},
 	{Key: "reminder", Name: "Reminder", Kind: model.KindLetter, Subject: "Reminder: {{subject}}",

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, ArrowRight, Crosshair, Users, Siren, Zap, ClipboardCheck, Info, KeyRound, Package } from 'lucide-react';
+import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, ArrowRight, Crosshair, Users, Siren, Zap, ClipboardCheck, Info, KeyRound, Package, ScrollText } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import Button from '../components/ui/Button';
 import ChangePasswordModal from '../components/modals/ChangePasswordModal';
@@ -127,6 +127,19 @@ const RoleSelector: React.FC = () => {
         'Items & Stock',
         'Issue & Return',
         'Equipment Requests',
+      ],
+    },
+    {
+      id: 'secretariat',
+      title: 'Secretariat',
+      description: 'Meetings, minutes, letters and the force records (the Secretary)',
+      icon: ScrollText,
+      color: 'bg-sky-700',
+      hoverColor: 'hover:bg-sky-800',
+      features: [
+        'Meetings & Minutes',
+        'Actions & Letters',
+        'Notices & Register',
       ],
     },
     {

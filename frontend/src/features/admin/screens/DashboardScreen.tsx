@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { useGetDashboardStatsQuery, useGetBroadcastsQuery, useGetUserCountsQuery } from '../../../state/features/apiSlice';
+import { useGetDashboardStatsQuery, useGetBroadcastsQuery, useGetUserCountsQuery, useGetSecDocumentsQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
 // Shared Components
@@ -16,6 +16,7 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ActionRow } from '../../shared/components/ActionRow'; // I'll create this one too
 import { GuideCard, AssistantCard } from '../../shared/components/AttendanceCard';
+import { SecretariatForYouCard } from '../../shared/components/SecretariatForYouCard';
 
 const AdminDashboardScreen = () => {
   const theme = useAppTheme();
@@ -33,6 +34,9 @@ const AdminDashboardScreen = () => {
     skip: !isAuthenticated
   });
   const { data: broadcastsData } = useGetBroadcastsQuery();
+  // The Secretariat entry: letters the Secretary has sent up for the Admin to approve.
+  const { data: awaitingLetters } = useGetSecDocumentsQuery({ status: 'awaiting' }, { skip: !isAuthenticated, pollingInterval: 120000, skipPollingIfUnfocused: true });
+  const lettersWaiting = awaitingLetters?.length ?? 0;
 
   const broadcastCount = broadcastsData?.length || 0;
   const totalUsers = stats?.total_users ?? userCounts?.total ?? 0;
@@ -53,6 +57,17 @@ const AdminDashboardScreen = () => {
 
       <GuideCard withAssistant={false} />
       <AssistantCard />
+      <SecretariatForYouCard />
+
+      <DashboardSection title="Secretariat">
+        <ActionRow
+          icon="documents"
+          iconColor={lettersWaiting > 0 ? theme.colors.warning : theme.colors.info}
+          title="Secretariat"
+          subtitle={lettersWaiting > 0 ? `${lettersWaiting} letter${lettersWaiting === 1 ? '' : 's'} waiting for your approval` : 'Meetings, minutes, actions, letters and notices'}
+          href="/(app)/secHome"
+        />
+      </DashboardSection>
 
       <DashboardSection title="Hierarchy Management">
         <ActionGrid items={[

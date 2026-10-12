@@ -19,6 +19,7 @@ import (
 	rcUsecase "github.com/ksf-service/pkg/routine_check/usecase"
 	trafficUsecase "github.com/ksf-service/pkg/traffic_control/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
+	secUsecase "github.com/ksf-service/pkg/secretariat/usecase"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/timeutil"
 	"gorm.io/gorm"
@@ -421,6 +422,16 @@ func roleOpening(db *gorm.DB, actor userModel.Users) model.Response {
 		lines, fix := inventoryOpening(actor)
 		attention = append(lines, attention...)
 		fixes = append(fix, fixes...)
+	}
+	// The Secretary sees the desk (meetings, overdue actions, letters waiting); everyone sees what is addressed to them.
+	if secUsecase.IsSecretary(actor) {
+		lines, fix := secretaryOpening(actor)
+		attention = append(lines, attention...)
+		fixes = append(fix, fixes...)
+	}
+	if lines, fix := personalOpening(actor); len(lines) > 0 {
+		attention = append(attention, lines...)
+		fixes = append(fixes, fix...)
 	}
 	if len(attention) > 0 {
 		msgs = append(msgs, "Needs your attention:")

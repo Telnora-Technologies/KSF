@@ -110,6 +110,8 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'blacklist/index', 'blacklist/add', 'blacklist/details', 'blacklist/edit', 'blacklist/items', 'blacklist/bulk',
       'lost_and_found/index', 'lost_and_found/add', 'lost_and_found/[id]',
       'centralMap', 'dailySummary',
+      // The Secretariat (the Admin approves the Secretary's letters, and can use every Secretariat screen).
+      'secHome', 'secMeetings', 'secMinutes', 'secActions', 'secLetters', 'secNotices', 'secRegister', 'secOperationFile',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,
@@ -432,6 +434,41 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   },
 
   // ═══════════════════════════════════════════════════
+  // SECRETARIAT - the Secretary: meetings, minutes, actions, letters, notices, register, library, operation
+  // files. Works with and answers to the Admin (never a Gideon). No money, no operation roster.
+  // Every new screen of this role MUST be listed here AND be reachable through canAccessScreen
+  // (the person-facing ones - secMyWork, secLibrary - are open to every role further down).
+  // ═══════════════════════════════════════════════════
+  secretariat: {
+    allowedScreens: [
+      'dashboard', 'secHome', 'secMeetings', 'secMinutes', 'secActions', 'secLetters', 'secNotices', 'secRegister',
+      'secOperationFile', 'secMyWork', 'secLibrary',
+      'notifications', 'settings', 'chat',
+    ],
+    features: {
+      incidentReporting: false, incidentManagement: false, incidentClose: false,
+      incidentEscalate: false, incidentReassign: false, incidentDelete: false,
+      incidentReopenClosed: false, viewOwnIncidents: false, viewAllIncidents: false,
+      viewAssignedIncidents: false,
+      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
+      cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
+      zoneControl: false,
+      liveGPS: false, gpsTrackOthers: false, gpsTrackSelf: false,
+      broadcastSend: false, broadcastReceive: true,
+      communication: true, commandChannel: false, qrfChannel: false, unitChat: false,
+      shiftManagement: false, shiftCreate: false, shiftView: false,
+      teamManagement: false, teamViewOwn: false, teamViewAll: false,
+      userManagement: false, roleManagement: false, systemConfig: false,
+      analytics: false, auditLogs: false, trainingSOPs: false,
+      emergencyAlerts: false, sosButton: false, alertQRF: false, alertGideon: false, alertAdmin: false,
+      badgeManagement: false, qrGeneration: false,
+      parkingManagement: false, transportFeatures: false,
+      operationManagement: false,
+      performanceMetrics: false, performanceOwnUnit: false, performanceGlobal: false,
+    },
+  },
+
+  // ═══════════════════════════════════════════════════
   // TRANSPORT ROLES - Keep everything
   // ═══════════════════════════════════════════════════
   transport_coordinator: {
@@ -603,6 +640,10 @@ export const canAccessScreen = (role: UserRole, screenName: string, extraScreens
   // KSF Assistant: every signed-in role. What each role is offered, and what it may do, is
   // decided by the server per role (the Admin-only actions stay Admin only there).
   if (screenName === 'assistant') return true;
+
+  // Secretariat, the person-facing screens: "my actions, invitations and notices" and the read-only
+  // Library are for every signed-in role (the server only shows each person what is theirs).
+  if (screenName === 'secMyWork' || screenName === 'secLibrary') return true;
 
   const allowed = extraScreens.length ? [...perms.allowedScreens, ...extraScreens] : perms.allowedScreens;
 

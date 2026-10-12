@@ -26,6 +26,7 @@ import { useAppTheme } from '../../../theme/useAppTheme'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton'
+import { SecretariatForYouCard } from '../../shared/components/SecretariatForYouCard'
 import { ActionGrid } from '../../shared/components/ActionGrid'
 import { TransportProgramStatus } from '../../../types'
 
@@ -168,6 +169,7 @@ const TransportLeadDashboardScreen = () => {
       />
 
       <EmergencyAlertButton />
+      <SecretariatForYouCard />
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Quick Actions</Text>

@@ -18,6 +18,7 @@ import DispatcherDashboardScreen from '../../src/features/transport/screens/Disp
 import ConductorDashboardScreen from '../../src/features/transport/screens/ConductorDashboardScreen'
 import TransportLeadDashboardScreen from '../../src/features/transport/screens/TransportLeadDashboardScreen';
 import InventoryDashboard from '../../src/features/inventory/screens/DashboardScreen';
+import SecretariatDashboard from '../../src/features/secretariat/screens/DashboardScreen';
 
 const AppDashboard = () => {
   // Get the currently selected role from the Redux store
@@ -49,6 +50,8 @@ const AppDashboard = () => {
       return <ConductorDashboardScreen />;
     case 'transport_lead':
       return <TransportLeadDashboardScreen />;
+    case 'secretariat':
+      return <SecretariatDashboard />;
     case 'inventory':
       return <InventoryDashboard />;
     default:

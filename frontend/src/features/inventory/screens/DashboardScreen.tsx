@@ -10,6 +10,7 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { GuideCard } from '../../shared/components/AttendanceCard'
 import { PendingEquipmentCard } from '../../shared/components/PendingEquipmentCard'
+import { SecretariatForYouCard } from '../../shared/components/SecretariatForYouCard'
 
 // The Guardian's home: what needs attention in the store, the Assistant (type "issue 10 vests to Mia",
 // "where is radio 14", "what is low"), and the way in to items, requests and reports.
@@ -44,6 +45,7 @@ const InventoryDashboard = () => {
         </View>
 
         <PendingEquipmentCard />
+        <SecretariatForYouCard />
         <GuideCard />
 
         {a && ((a.low?.length ?? 0) > 0 || (a.overdue?.length ?? 0) > 0 || (a.service?.length ?? 0) > 0) && (

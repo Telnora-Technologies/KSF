@@ -3,6 +3,7 @@ import { XCircle, Zap, ShieldCheck, BarChart3, Layers, Star, List, Download, Car
 import { useNavigate } from 'react-router-dom';
 import { PageHeader, StatBox, StatRow, Section, TileGrid, RowList, COLORS, STAT } from '../../components/dashboard/DashboardParts';
 import { GuideCard } from '../../components/shared/AttendanceCard';
+import ForYouCard from '../../components/shared/ForYouCard';
 import { blacklistApi, incidentApi, ruleEngineApi, ApiBlacklistEntry, ApiIncident, ApiTriggerLog } from '../../services/api';
 
 // Mirrors frontend/src/features/m_and_e/screens/DashboardScreen.tsx (phone):
@@ -40,6 +41,7 @@ const MEDashboard: React.FC = () => {
         <StatBox value={triggerLogs.length} label="Events" color={STAT.info} />
       </StatRow>
 
+      <ForYouCard />
       <GuideCard />
 
       <Section title="M&E Controls">

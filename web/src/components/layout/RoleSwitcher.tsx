@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, Check, ChevronDown, Crosshair, Users, Siren, Zap, ClipboardCheck, Package } from 'lucide-react';
+import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, Check, ChevronDown, Crosshair, Users, Siren, Zap, ClipboardCheck, Package, ScrollText } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { User } from '../../types';
 import { cn } from '../../utils/cn';
@@ -24,6 +24,7 @@ const ROLE_INFO: Record<Role, { label: string; icon: React.ComponentType<{ class
   quick_response: { label: 'Quick Response', icon: Zap },
   monitoring_evaluation: { label: 'M & E', icon: ClipboardCheck },
   inventory: { label: 'Inventory', icon: Package },
+  secretariat: { label: 'Secretariat', icon: ScrollText },
 };
 
 const RoleSwitcher: React.FC<RoleSwitcherProps> = ({ dark = false }) => {

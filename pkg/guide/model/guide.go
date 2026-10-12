@@ -24,6 +24,8 @@ const (
 	AudienceAdmin     = "admin"
 	AudienceME        = "monitoring_evaluation"
 	AudienceInventory = "inventory"
+	// AudienceSecretariat: the Secretary (role name "secretariat").
+	AudienceSecretariat = "secretariat"
 )
 
 // Topic is one how-to guide.

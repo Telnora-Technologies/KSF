@@ -22,7 +22,7 @@ const RoleAssignment: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   // Admin, M&E and the four Transport roles are permanent account roles.
-  const assignableRoles = roles.filter(r => ['admin', 'monitoring_evaluation', 'inventory', 'transport_lead', 'transport_dispatcher', 'transport_coordinator', 'transport_conductor'].includes(r.name));
+  const assignableRoles = roles.filter(r => ['admin', 'monitoring_evaluation', 'inventory', 'secretariat', 'transport_lead', 'transport_dispatcher', 'transport_coordinator', 'transport_conductor'].includes(r.name));
 
   const [selectedUser, setSelectedUser] = useState<ApiUser | null>(null);
   const [userRoleIds, setUserRoleIds] = useState<number[]>([]);

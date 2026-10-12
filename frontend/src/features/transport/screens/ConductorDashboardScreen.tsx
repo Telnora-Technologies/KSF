@@ -27,6 +27,7 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { DashboardSection } from '../../shared/components/DashboardSection'
 import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton'
+import { SecretariatForYouCard } from '../../shared/components/SecretariatForYouCard'
 import { StatusBadge } from '../../shared/components/StatusBadge'
 
 const STATUS_FLOW: VehicleStatus[] = [
@@ -134,6 +135,7 @@ const ConductorDashboardScreen = () => {
       <AppHeader title="My Vehicle" notificationCount={broadcastCount} userAvatar={user?.avatar} />
 
       <EmergencyAlertButton />
+      <SecretariatForYouCard />
 
       <DashboardSection title="My Route">
         {!myRoute ? (

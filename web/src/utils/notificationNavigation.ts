@@ -10,6 +10,7 @@ const PAGES: Record<string, string[]> = {
   '/admin': ['reports', 'incidents', 'operations', 'chat', 'operation-map', 'routine-checks', 'bulk-import', 'attendance', 'schedules', 'alerts'],
   '/gideon': ['incidents', 'shifts', 'chat', 'operation-map', 'routine-checks', 'attendance', 'alerts'],
   '/inventory': ['items', 'requests', 'reports', 'chat'],
+  '/secretariat': ['meetings', 'minutes', 'actions', 'letters', 'notices', 'register', 'library', 'chat'],
   '/m-and-e': ['reports', 'incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
   '/surveillance': ['incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
   '/access-control': ['incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
@@ -49,11 +50,30 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   broadcast: 'Broadcast',
 };
 
+// Secretariat notifications (meetings, actions, notices, letters, register). The Secretary opens the matching page;
+// the Admin opens the same page inside the Admin section (sec-<page>); every other working role has the "For you"
+// card on its dashboard, so the Open button goes to that dashboard.
+const SEC_PAGES: Record<string, string> = {
+  sec_meeting: 'meetings',
+  sec_action: 'actions',
+  sec_notice: 'notices',
+  sec_document: 'letters',
+  sec_register: 'register',
+};
+function secretariatOpenPath(referenceType: string, base: string): string | null {
+  const page = SEC_PAGES[referenceType];
+  if (!page) return null;
+  if (base === '/secretariat') return `/secretariat?page=${page}`;
+  if (base === '/admin') return `/admin?page=sec-${page}`;
+  return PAGES[base] ? base : null;
+}
+
 // `pathname` is the current address (the first part is the role's section, e.g. /m-and-e).
 // Returns the address to go to, or null when this role has no screen for the notification.
 export function notificationOpenPath(referenceType: string | undefined, pathname: string): string | null {
   if (!referenceType) return null;
   const base = '/' + (pathname.split('/')[1] || '');
+  if (referenceType.startsWith('sec_')) return secretariatOpenPath(referenceType, base);
   const available = PAGES[base];
   const target = TARGETS[referenceType];
   if (!available || !target) return null;

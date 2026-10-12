@@ -4353,3 +4353,156 @@ export const transportApi = {
 };
 
 export default apiClient;
+
+
+// ---------------------------------------------------------------------------------------------------------------
+// Secretariat (the Secretary): meetings, minutes, actions, letters, notices, register, library, Operation File.
+// The Secretary answers to the Admin. Nothing is deleted (records are "withdrawn" with a reason). No money.
+// All times shown are Nigerian time; a meeting's starts_at is sent as "YYYY-MM-DD HH:mm" (Nigerian time).
+// ---------------------------------------------------------------------------------------------------------------
+export interface SecResponse<T> { success: boolean; data: T; message?: string }
+
+export interface SecPerson { id: number; name: string; user_name: string }
+export interface SecMeetingPerson { id: number; meeting_id: number; user_id: number; guest_name?: string; reply: 'pending' | 'coming' | 'cannot'; reason?: string; present: boolean; apology: boolean; name: string }
+export interface SecMeeting {
+    id: number; title: string; venue?: string; agenda?: string; starts_at: string; ends_at?: string;
+    status: 'planned' | 'held' | 'cancelled'; recurrence?: string; cancel_reason?: string; created_by: number; confidentiality: string;
+    people: SecMeetingPerson[] | null; coming: number; cannot: number; pending: number; my_reply?: string; has_minutes: boolean;
+}
+export interface SecMeetingIn {
+    title: string; venue?: string; agenda?: string; starts_at: string; duration_minutes?: number; people_ids: number[]; guests: string[];
+    recurrence?: string; confidentiality?: string; force?: boolean;
+}
+export interface SecClash { person: string; why: string }
+export interface SecClashResult { clashes: SecClash[] | null; suggestion?: string }
+
+export interface SecAction {
+    id: number; created_at: string; meeting_id?: number; minute_id?: number; text: string; owner_id: number; owner_text?: string;
+    due_date?: string; status: 'open' | 'done' | 'withdrawn'; done_at?: string; done_note?: string; withdrawn_reason?: string; created_by: number;
+    operation_id?: number; owner_name: string; meeting_title?: string; overdue: boolean; days_overdue?: number; minute_ref?: string;
+}
+export interface SecActionIn { text: string; owner_id?: number; owner_name?: string; due?: string; meeting_id?: number; operation_id?: number }
+
+export interface SecParsedAction { owner_id: number; owner_name: string; matched: boolean; text: string; due?: string }
+export interface SecParsed {
+    title?: string; chair?: string; present_ids: number[] | null; present: string[] | null; guests: string[] | null; apologies: string[] | null;
+    discussed: string[] | null; decisions: string[] | null; actions: SecParsedAction[] | null; warnings: string[] | null;
+}
+export interface SecMinute {
+    id: number; created_at: string; meeting_id: number; ref_code: string; title: string; body: string; status: 'filed' | 'withdrawn';
+    withdrawn_reason?: string; confidentiality: string; created_by: number;
+    meeting_title?: string; decisions?: { id: number; text: string }[]; actions?: SecAction[];
+}
+export interface SecMinutesIn { meeting_id?: number; title?: string; venue?: string; lines: string; confidentiality?: string; preview: boolean }
+export interface SecMinutesResult { parsed: SecParsed; body: string; minute?: SecMinute; actions?: SecAction[]; message: string }
+
+export interface SecTemplate { key: string; name: string; kind: 'letter' | 'memo' | 'circular'; subject: string; body: string; needs_operation: boolean; audience?: string }
+export interface SecDocument {
+    id: number; created_at: string; updated_at: string; kind: 'letter' | 'memo' | 'circular'; template?: string; ref_code?: string; subject: string;
+    to?: string; body: string; audience?: string; status: 'draft' | 'awaiting' | 'sealed' | 'withdrawn'; return_note?: string; withdrawn_reason?: string;
+    confidentiality: string; operation_id?: number; created_by: number; approved_by?: number; sealed_at?: string; notice_id?: number;
+    creator_name: string; missing?: string[]; footer?: string;
+}
+export interface SecDocIn {
+    template?: string; kind?: string; subject?: string; to?: string; body?: string; audience?: string; operation_id?: number;
+    vars?: Record<string, string>; confidentiality?: string;
+}
+
+export interface SecNotice {
+    id: number; created_at: string; title: string; body: string; audience: string; ref_code?: string; document_id?: number; created_by: number;
+    withdrawn_reason?: string; creator_name: string; read: boolean; total?: number; read_count?: number;
+}
+export interface SecReaders { notice: SecNotice; total: number; read: string[] | null; unread: string[] | null; unread_ids: number[] | null }
+
+export interface SecRegisterEntry {
+    id: number; created_at: string; updated_at: string; direction: 'in' | 'out'; ref_code: string; party: string; subject: string; date_on: string;
+    status: 'received' | 'with' | 'answered' | 'closed'; with_user_id?: number; reply_due?: string; notes?: string; photo?: string; document_id?: number;
+    created_by: number; withdrawn_reason?: string; confidentiality: string; with_name?: string; waiting_days?: number; reply_late: boolean;
+}
+export interface SecRegisterIn { party: string; subject: string; date_on?: string; direction?: string; notes?: string; with_user_id?: number; reply_due?: string; confidentiality?: string }
+
+export interface SecLibraryItem { id: number; created_at: string; updated_at: string; title: string; category: string; body: string; version: number; active: boolean; added_by: number }
+export interface SecHit { kind: string; id: number; title: string; snippet: string; when?: string; ref?: string }
+
+export interface SecBrief {
+    greeting: string; meetings_today: SecMeeting[]; meetings_soon: SecMeeting[]; actions_due: SecAction[]; actions_overdue: SecAction[];
+    actions_without_owner: SecAction[]; letters_awaiting_approval: SecDocument[]; drafts: SecDocument[]; replies_awaited: SecRegisterEntry[];
+    notices_with_unread: SecNotice[]; operations_starting: string[]; things_noticed: string[];
+}
+export interface SecSummary { open_actions: number; overdue_actions: number; invitations: number; invitations_unanswered: number; unread_notices: number }
+
+export interface SecOperationFile {
+    name: string; venue: string; dates: string; times?: string; status: string; gideon?: string;
+    roster: { name: string; role: string }[]; attendance: { name: string; days: number; hours: number; first_check_in?: string }[];
+    incidents: { title: string; severity: string; status: string; when: string; outcome?: string }[];
+    checks_ok: number; checks_issue: number; issue_notes: string[]; equipment_still_out: { item: string; n: number }[];
+    paperwork: string[]; open_actions: string[]; body: string; built_at: string;
+}
+
+const secQs = (params: Record<string, string | number | boolean | undefined>): string => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '' && v !== 0 && v !== false) q.set(k, v === true ? '1' : String(v)); });
+    const s = q.toString();
+    return s ? `?${s}` : '';
+};
+const secCall = <T>(path: string, method: string, body?: unknown) =>
+    apiClient.request<SecResponse<T>>(`/secretariat${path}`, method === 'GET' ? {} : { method, body: JSON.stringify(body ?? {}) });
+
+export const secretariatApi = {
+    brief: () => secCall<SecBrief>('/brief', 'GET'),
+    search: (q: string) => secCall<SecHit[]>(`/search${secQs({ q })}`, 'GET'),
+    people: (q: string) => secCall<SecPerson[]>(`/people${secQs({ q })}`, 'GET'),
+    // meetings
+    meetings: (scope?: 'upcoming' | 'past' | 'all') => secCall<SecMeeting[]>(`/meetings${secQs({ scope })}`, 'GET'),
+    meeting: (id: number) => secCall<SecMeeting>(`/meetings/${id}`, 'GET'),
+    checkClash: (b: SecMeetingIn) => secCall<SecClashResult>('/meetings/check', 'POST', b),
+    createMeeting: (b: SecMeetingIn) => secCall<{ meeting: SecMeeting; clash?: SecClashResult }>('/meetings', 'POST', b),
+    markHeld: (id: number, presentIds: number[]) => secCall<SecMeeting>(`/meetings/${id}/held`, 'POST', { present_ids: presentIds }),
+    cancelMeeting: (id: number, reason: string) => secCall<SecMeeting>(`/meetings/${id}/cancel`, 'POST', { reason }),
+    replyToMeeting: (id: number, reply: 'coming' | 'cannot', reason?: string) => secCall<SecMeeting>(`/meetings/${id}/reply`, 'POST', { reply, reason }),
+    // minutes
+    buildMinutes: (b: SecMinutesIn) => secCall<SecMinutesResult>('/minutes', 'POST', b),
+    minutes: (search?: string) => secCall<SecMinute[]>(`/minutes${secQs({ search })}`, 'GET'),
+    minute: (id: number) => secCall<SecMinute>(`/minutes/${id}`, 'GET'),
+    withdrawMinute: (id: number, reason: string) => secCall<null>(`/minutes/${id}/withdraw`, 'POST', { reason }),
+    // actions
+    actions: (f: { status?: string; owner_id?: number; meeting_id?: number; overdue?: boolean; no_owner?: boolean }) => secCall<SecAction[]>(`/actions${secQs(f)}`, 'GET'),
+    addAction: (b: SecActionIn) => secCall<SecAction>('/actions', 'POST', b),
+    reassign: (id: number, ownerId: number, due?: string) => secCall<SecAction>(`/actions/${id}/reassign`, 'POST', { owner_id: ownerId, due }),
+    withdrawAction: (id: number, reason: string) => secCall<null>(`/actions/${id}/withdraw`, 'POST', { reason }),
+    done: (id: number, note?: string) => secCall<SecAction>(`/actions/${id}/done`, 'POST', { note }),
+    // documents
+    templates: () => secCall<SecTemplate[]>('/templates', 'GET'),
+    documents: (status?: string, kind?: string) => secCall<SecDocument[]>(`/documents${secQs({ status, kind })}`, 'GET'),
+    document: (id: number) => secCall<SecDocument>(`/documents/${id}`, 'GET'),
+    draftDocument: (b: SecDocIn) => secCall<SecDocument>('/documents', 'POST', b),
+    updateDocument: (id: number, b: SecDocIn) => secCall<SecDocument>(`/documents/${id}`, 'PATCH', b),
+    submitDocument: (id: number) => secCall<SecDocument>(`/documents/${id}/submit`, 'POST'),
+    approveDocument: (id: number) => secCall<SecDocument>(`/documents/${id}/approve`, 'POST'),
+    returnDocument: (id: number, note: string) => secCall<null>(`/documents/${id}/return`, 'POST', { note }),
+    withdrawDocument: (id: number, reason: string) => secCall<null>(`/documents/${id}/withdraw`, 'POST', { reason }),
+    // notices
+    sendNotice: (b: { title: string; body: string; audience: string }) => secCall<SecNotice>('/notices', 'POST', b),
+    notices: () => secCall<SecNotice[]>('/notices', 'GET'),
+    noticeReaders: (id: number) => secCall<SecReaders>(`/notices/${id}/readers`, 'GET'),
+    remindUnread: (id: number) => secCall<{ reminded: number }>(`/notices/${id}/remind`, 'POST'),
+    readNotice: (id: number) => secCall<null>(`/notices/${id}/read`, 'POST'),
+    // register
+    register: (f: { direction?: string; status?: string; waiting?: boolean; search?: string }) => secCall<SecRegisterEntry[]>(`/register${secQs(f)}`, 'GET'),
+    logIncoming: (b: SecRegisterIn) => secCall<SecRegisterEntry>('/register', 'POST', b),
+    updateRegister: (id: number, b: { status?: string; with_user_id?: number; reply_due?: string; notes?: string }) => secCall<SecRegisterEntry>(`/register/${id}`, 'PATCH', b),
+    remindRegister: (id: number) => secCall<null>(`/register/${id}/remind`, 'POST'),
+    withdrawRegister: (id: number, reason: string) => secCall<null>(`/register/${id}/withdraw`, 'POST', { reason }),
+    // library
+    library: (search?: string) => secCall<SecLibraryItem[]>(`/library${secQs({ search })}`, 'GET'),
+    libraryItem: (id: number) => secCall<SecLibraryItem>(`/library/${id}`, 'GET'),
+    addLibrary: (b: { title: string; category: string; body: string }) => secCall<SecLibraryItem>('/library', 'POST', b),
+    reviseLibrary: (id: number, b: { title: string; category: string; body: string }) => secCall<SecLibraryItem>(`/library/${id}/revise`, 'POST', b),
+    // operation file
+    operationFile: (id: number) => secCall<SecOperationFile>(`/operation-file/${id}`, 'GET'),
+    // for every working role
+    mySummary: () => secCall<SecSummary>('/my/summary', 'GET'),
+    myActions: () => secCall<SecAction[]>('/my/actions', 'GET'),
+    myInvitations: () => secCall<SecMeeting[]>('/my/invitations', 'GET'),
+    myNotices: () => secCall<SecNotice[]>('/my/notices', 'GET'),
+};

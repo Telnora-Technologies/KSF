@@ -330,6 +330,16 @@ func BuildMinutes(actor userModel.Users, in MinutesIn) (MinutesResult, error) {
 	if err := requireSecretary(actor); err != nil {
 		return MinutesResult{}, err
 	}
+	return buildMinutes(actor, in)
+}
+
+// PreviewMinutes is the read-only preview for the Assistant's summary (the action itself re-checks the role).
+func PreviewMinutes(actorID uint, in MinutesIn) (MinutesResult, error) {
+	in.Preview = true
+	return buildMinutes(userModel.Users{ID: actorID}, in)
+}
+
+func buildMinutes(actor userModel.Users, in MinutesIn) (MinutesResult, error) {
 	if strings.TrimSpace(in.Lines) == "" {
 		return MinutesResult{}, errors.New("type what happened: present, discussed, decided and action lines")
 	}

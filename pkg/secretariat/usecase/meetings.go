@@ -140,6 +140,11 @@ func CheckClash(actor userModel.Users, startsAt string, durationM int, peopleIDs
 	return previewClash(startsAt, durationM, peopleIDs, 0)
 }
 
+// PreviewClash is the read-only check for the Assistant's summary.
+func PreviewClash(startsAt string, durationM int, peopleIDs []uint) (ClashResult, error) {
+	return previewClash(startsAt, durationM, peopleIDs, 0)
+}
+
 func previewClash(startsAt string, durationM int, peopleIDs []uint, exceptMeeting uint) (ClashResult, error) {
 	start, err := parseWhen(startsAt)
 	if err != nil {

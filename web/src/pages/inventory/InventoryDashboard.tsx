@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { PageHeader, StatBox, StatRow, Section, TileGrid, COLORS, STAT } from '../../components/dashboard/DashboardParts';
 import { GuideCard } from '../../components/shared/AttendanceCard';
 import PendingEquipment from '../../components/shared/PendingEquipment';
+import ForYouCard from '../../components/shared/ForYouCard';
 import { inventoryApi, ApiInventoryAttention } from '../../services/api';
 
 // The Guardian's home: what needs attention in the store, the Assistant (type "issue 10 vests to Mia",
@@ -32,6 +33,7 @@ const InventoryDashboard: React.FC = () => {
       </StatRow>
 
       <PendingEquipment />
+      <ForYouCard />
       <GuideCard />
 
       {a && (low > 0 || overdue > 0 || (a.service?.length ?? 0) > 0) && (

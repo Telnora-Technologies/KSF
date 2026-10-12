@@ -27,6 +27,7 @@ import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton';
+import { SecretariatForYouCard } from '../../shared/components/SecretariatForYouCard'
 
 const ROUTE_STATUS_LABELS: Record<string, { label: string; type: 'success' | 'warning' | 'info' | 'neutral' }> = {
   planned: { label: 'Planned', type: 'neutral' },
@@ -147,6 +148,7 @@ const CoordinatorDashboardScreen = () => {
       />
 
       <EmergencyAlertButton />
+      <SecretariatForYouCard />
 
       {assignedRoute && (
         <View style={styles.primaryActionContainer}>

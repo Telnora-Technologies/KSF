@@ -11,7 +11,8 @@ export type UserRole =
   | 'transport_dispatcher'
   | 'transport_lead'
   | 'transport_conductor'
-  | 'inventory';
+  | 'inventory'
+  | 'secretariat';
 
 export interface User {
   id: string;
@@ -1816,4 +1817,61 @@ export interface AssistantResponse {
   done: boolean;
   menu?: AssistantOption[];
   secret?: string;
+}
+// Secretariat (the Secretary): meetings, minutes, actions, letters, notices, register, library. No money anywhere.
+// Nothing is deleted: a record is "withdrawn" with a reason and stays in the history.
+export interface SecPerson { id: number; name: string; user_name: string }
+export interface SecMeetingPerson { id: number; meeting_id: number; user_id: number; guest_name?: string; reply: 'pending' | 'coming' | 'cannot'; reason?: string; present: boolean; apology: boolean; name: string }
+export interface SecMeeting {
+  id: number; title: string; venue?: string; agenda?: string; starts_at: string; ends_at?: string; status: 'planned' | 'held' | 'cancelled';
+  recurrence?: string; cancel_reason?: string; created_by: number; confidentiality: string;
+  people: SecMeetingPerson[]; coming: number; cannot: number; pending: number; my_reply?: string; has_minutes: boolean;
+}
+export interface SecClash { person: string; why: string }
+export interface SecClashResult { clashes: SecClash[]; suggestion?: string }
+export interface SecMeetingIn {
+  title: string; venue?: string; agenda?: string; starts_at: string; duration_minutes?: number; people_ids: number[]; guests: string[];
+  recurrence?: string; force?: boolean;
+}
+export interface SecAction {
+  id: number; meeting_id?: number; minute_id?: number; text: string; owner_id: number; owner_text?: string; due_date?: string;
+  status: 'open' | 'done' | 'withdrawn'; done_at?: string; done_note?: string; withdrawn_reason?: string;
+  owner_name: string; meeting_title?: string; overdue: boolean; days_overdue?: number; minute_ref?: string; operation_id?: number;
+}
+export interface SecParsedAction { owner_id: number; owner_name: string; matched: boolean; text: string; due?: string }
+export interface SecParsed {
+  title?: string; chair?: string; present: string[]; guests: string[]; apologies: string[]; discussed: string[]; decisions: string[];
+  actions: SecParsedAction[]; warnings: string[];
+}
+export interface SecMinute { id: number; created_at: string; meeting_id: number; ref_code: string; title: string; body: string; status: string; withdrawn_reason?: string; confidentiality: string }
+export interface SecMinutesResult { parsed: SecParsed; body: string; minute?: SecMinute; actions?: SecAction[]; message: string }
+export interface SecMinuteView extends SecMinute { meeting_title?: string; decisions?: { id: number; text: string }[]; actions?: SecAction[] }
+export interface SecTemplate { key: string; name: string; kind: 'letter' | 'memo' | 'circular'; subject: string; body: string; needs_operation: boolean; audience?: string }
+export interface SecDocument {
+  id: number; created_at: string; updated_at: string; kind: 'letter' | 'memo' | 'circular'; template?: string; ref_code?: string; subject: string; to?: string;
+  body: string; audience?: string; status: 'draft' | 'awaiting' | 'sealed' | 'withdrawn'; return_note?: string; withdrawn_reason?: string;
+  operation_id?: number; sealed_at?: string; creator_name: string; missing?: string[]; footer?: string;
+}
+export interface SecDocIn { template?: string; kind?: string; subject?: string; to?: string; body?: string; audience?: string; operation_id?: number; vars?: Record<string, string> }
+export interface SecNotice { id: number; created_at: string; title: string; body: string; audience: string; ref_code?: string; creator_name: string; read: boolean; total?: number; read_count?: number }
+export interface SecReaders { notice: SecNotice; total: number; read: string[]; unread: string[]; unread_ids: number[] }
+export interface SecRegisterEntry {
+  id: number; created_at: string; direction: 'in' | 'out'; ref_code: string; party: string; subject: string; date_on: string;
+  status: 'received' | 'with' | 'answered' | 'closed'; with_user_id?: number; reply_due?: string; notes?: string; with_name?: string; waiting_days?: number; reply_late: boolean;
+}
+export interface SecRegisterIn { party: string; subject: string; date_on?: string; direction?: string; notes?: string; with_user_id?: number; reply_due?: string }
+export interface SecLibraryItem { id: number; title: string; category: string; body: string; version: number; updated_at: string }
+export interface SecHit { kind: string; id: number; title: string; snippet: string; when?: string; ref?: string }
+export interface SecBrief {
+  greeting: string; meetings_today: SecMeeting[]; meetings_soon: SecMeeting[]; actions_due: SecAction[]; actions_overdue: SecAction[];
+  actions_without_owner: SecAction[]; letters_awaiting_approval: SecDocument[]; drafts: SecDocument[]; replies_awaited: SecRegisterEntry[];
+  notices_with_unread: SecNotice[]; operations_starting: string[]; things_noticed: string[];
+}
+export interface SecSummary { open_actions: number; overdue_actions: number; invitations: number; invitations_unanswered: number; unread_notices: number }
+export interface SecOperationFile {
+  name: string; venue: string; dates: string; times?: string; status: string; gideon?: string;
+  roster: { name: string; role: string }[]; attendance: { name: string; days: number; hours: number; first_check_in?: string }[];
+  incidents: { title: string; severity: string; status: string; when: string; outcome?: string }[];
+  checks_ok: number; checks_issue: number; issue_notes: string[]; equipment_still_out: { item: string; n: number }[];
+  paperwork: string[]; open_actions: string[]; body: string; built_at: string;
 }

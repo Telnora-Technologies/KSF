@@ -18,6 +18,7 @@ import (
 	"github.com/ksf-service/pkg/assistant/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
+	secUsecase "github.com/ksf-service/pkg/secretariat/usecase"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	"github.com/ksf-service/utils/timeutil"
 	"gorm.io/gorm"
@@ -163,7 +164,16 @@ func menu(db *gorm.DB, actor userModel.Users) []model.Option {
 	mine := flowsFor(db, actor)
 	opts := make([]model.Option, 0, len(mine))
 	admin := isAdmin(actor)
+	secretary := secUsecase.IsSecretary(actor)
 	for _, fl := range mine {
+		// The Admin keeps a short menu: the paperwork flows are reached by typing, except two entry points.
+		if admin && strings.HasPrefix(fl.ID, "sec-") && fl.ID != "sec-brief" && fl.ID != "sec-approve" && fl.ID != "sec-my-actions" {
+			continue
+		}
+		// What is addressed to everyone is offered by the opening lines, not as extra buttons for every role.
+		if !secretary && (fl.ID == "sec-reply" || fl.ID == "sec-done" || fl.ID == "sec-my-invites" || fl.ID == "sec-find") {
+			continue
+		}
 		// The Admin can do everything the Guardian can by typing it, but the store's many flows are not all
 		// listed on the Admin's menu: two entry points are enough.
 		if admin && strings.HasPrefix(fl.ID, "inv-") && fl.ID != "inv-low" && fl.ID != "inv-stock" {
@@ -186,6 +196,9 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 	// A sentence about the store ("where is radio 14", "how many vests") belongs to the Guardian's flows, not
 	// to the person or incident look-ups that share its words.
 	fl := inventoryFirst(db, actor, text)
+	if fl == nil {
+		fl = secretaryFirst(db, actor, text)
+	}
 	if fl == nil {
 		fl = matchFlow(db, actor, text)
 	}

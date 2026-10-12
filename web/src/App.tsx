@@ -15,6 +15,7 @@ import TrafficUnitLayout from './pages/traffic-unit/TrafficUnitLayout';
 import QuickResponseLayout from './pages/quick-response/QuickResponseLayout';
 import MonitoringEvaluationLayout from './pages/monitoring-evaluation/MonitoringEvaluationLayout';
 import InventoryLayout from './pages/inventory/InventoryLayout';
+import SecretariatLayout from './pages/secretariat/SecretariatLayout';
 import ConductorLayout from './pages/conductor/ConductorLayout';
 
 function App() {
@@ -131,6 +132,16 @@ function App() {
               element={
                 <ProtectedRoute requiredRole="inventory">
                   <InventoryLayout />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Secretariat (the Secretary): meetings, minutes, actions, letters, notices, register, library */}
+            <Route
+              path="/secretariat/*"
+              element={
+                <ProtectedRoute requiredRole="secretariat">
+                  <SecretariatLayout />
                 </ProtectedRoute>
               }
             />

@@ -48,13 +48,15 @@ import ChangePasswordModal from '../../components/modals/ChangePasswordModal';
 import UnitSwitcher from '../../components/units/UnitSwitcher';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
 
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import SecretariatPages from '../secretariat/SecretariatPages';
 
 
 const AdminLayout: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const searchParams = new URLSearchParams(location.search);
   const pageParam = searchParams.get('page');
   const [currentPage, setCurrentPage] = useState(pageParam || 'dashboard');
@@ -152,6 +154,9 @@ const AdminLayout: React.FC = () => {
       case 'settings':
         return <Settings />;
       default:
+        // The Secretariat pages (sec-meetings, sec-letters, ...) open inside the Admin section, so the Admin can
+        // approve letters and see everything the Secretary sees.
+        if (currentPage.startsWith('sec-')) return <SecretariatPages page={currentPage.slice(4)} />;
         return <AdminDashboard />;
     }
   };
@@ -162,7 +167,7 @@ const AdminLayout: React.FC = () => {
         isOpen={sidebarOpen} 
         onClose={() => setSidebarOpen(false)}
         currentPage={currentPage}
-        onPageChange={setCurrentPage}
+        onPageChange={(p) => { if (p.startsWith('sec-')) navigate(`/admin?page=${p}`); else setCurrentPage(p); }}
       />
       
       <div className="flex-1 flex flex-col h-full min-w-0">

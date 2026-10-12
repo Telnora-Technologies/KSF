@@ -23,6 +23,7 @@ import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ActionRow } from '../../shared/components/ActionRow';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import { GuideCard } from '../../shared/components/AttendanceCard';
+import { SecretariatForYouCard } from '../../shared/components/SecretariatForYouCard';
 
 const MEDashboardScreen = () => {
     const theme = useAppTheme();
@@ -55,6 +56,7 @@ const MEDashboardScreen = () => {
             </View>
 
             <GuideCard />
+            <SecretariatForYouCard />
 
             <DashboardSection title="M&E Controls">
                 <ActionGrid items={[

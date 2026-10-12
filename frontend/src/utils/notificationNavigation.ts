@@ -48,6 +48,17 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
   if (!role) return '/(app)/dashboard';
 
   switch (referenceType) {
+    case 'sec_action':
+    case 'sec_meeting':
+    case 'sec_notice':
+      // Secretariat: an action given to the person, a meeting invitation, a notice. "For you" is open to every role.
+      return '/(app)/secMyWork';
+    case 'sec_document':
+      // A letter waiting for the Admin's approval, or the Secretary's own letter approved/sent back.
+      return canAccessScreen(role, 'secLetters') ? '/(app)/secLetters' : '/(app)/secMyWork';
+    case 'sec_register':
+      // A letter passed to the person (anyone), or a reminder to the Secretary.
+      return canAccessScreen(role, 'secRegister') ? '/(app)/secRegister' : '/(app)/secMyWork';
     case 'chat_message':
       // The chat screen is reachable by every role (see canAccessScreen).
       return '/(app)/chat';
