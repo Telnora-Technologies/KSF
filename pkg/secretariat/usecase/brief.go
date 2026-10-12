@@ -23,6 +23,8 @@ type Brief struct {
 	UnreadNotices  []NoticeView   `json:"notices_with_unread"`
 	Starting       []string       `json:"operations_starting"`
 	Notes          []string       `json:"things_noticed"`
+	Priorities     []Priority     `json:"priorities"`
+	Patterns       []Pattern      `json:"patterns"`
 }
 
 // MorningView is what the Secretary (and the Admin) sees first.
@@ -34,7 +36,7 @@ func MorningView(actor userModel.Users) (Brief, error) {
 	now := time.Now()
 	day := today()
 	b := Brief{MeetingsToday: []MeetingView{}, MeetingsSoon: []MeetingView{}, ActionsDue: []ActionView{}, ActionsOverdue: []ActionView{},
-		NoOwner: []ActionView{}, Awaiting: []DocView{}, Drafts: []DocView{}, Waiting: []RegisterView{}, UnreadNotices: []NoticeView{}, Starting: []string{}, Notes: []string{}}
+		NoOwner: []ActionView{}, Awaiting: []DocView{}, Drafts: []DocView{}, Waiting: []RegisterView{}, UnreadNotices: []NoticeView{}, Starting: []string{}, Notes: []string{}, Priorities: []Priority{}, Patterns: []Pattern{}}
 	hour := now.In(WAT).Hour()
 	part := "morning"
 	if hour >= 12 {
@@ -112,6 +114,19 @@ func MorningView(actor userModel.Users) (Brief, error) {
 	}
 	if len(b.ActionsOverdue) > 0 {
 		b.Notes = append(b.Notes, fmt.Sprintf("%d action(s) are overdue.", len(b.ActionsOverdue)))
+	}
+	// What matters most, ranked, and what keeps slipping.
+	b.Priorities = []Priority{}
+	if ps := priorities(actor, false); len(ps) > 5 {
+		b.Priorities = ps[:5]
+	} else if ps != nil {
+		b.Priorities = ps
+	}
+	b.Patterns = []Pattern{}
+	if pats := patterns(db); len(pats) > 5 {
+		b.Patterns = pats[:5]
+	} else if pats != nil {
+		b.Patterns = pats
 	}
 	return b, nil
 }

@@ -106,6 +106,7 @@ type Meeting struct {
 	CancelReason string `gorm:"type:varchar(255)" json:"cancel_reason,omitempty"`
 	CreatedBy    uint   `gorm:"index;not null" json:"created_by"`
 	Remindered   bool   `gorm:"default:false" json:"-"` // the one-hour reminder went out
+	MatterID     uint   `gorm:"index" json:"matter_id,omitempty"`
 	Confidential string `gorm:"type:varchar(12);default:'normal'" json:"confidentiality"`
 }
 
@@ -161,10 +162,17 @@ type Action struct {
 	Withdrawn string     `gorm:"type:varchar(255)" json:"withdrawn_reason,omitempty"`
 	CreatedBy uint       `gorm:"index" json:"created_by"`
 	// Chase memory so each step happens once.
-	NudgedDay   string `gorm:"type:varchar(10)" json:"-"` // the day the "due tomorrow" nudge went out
-	ChasedDay   string `gorm:"type:varchar(10)" json:"-"` // the last day the owner was chased for being overdue
-	AdminTold   bool   `gorm:"default:false" json:"-"`    // the Admin was told it is badly overdue
-	OperationID uint   `gorm:"index" json:"operation_id,omitempty"`
+	NudgedDay string `gorm:"type:varchar(10)" json:"-"` // the day the "due tomorrow" nudge went out
+	ChasedDay string `gorm:"type:varchar(10)" json:"-"` // the last day the owner was chased for being overdue
+	AdminTold bool   `gorm:"default:false" json:"-"`    // the Admin was told it is badly overdue
+	// MatterID ties it to a matter (the thread of everything about one subject).
+	MatterID uint `gorm:"index" json:"matter_id,omitempty"`
+	// BlockedByID: this action cannot start until that other action is done (0 = not blocked).
+	BlockedByID uint `gorm:"index" json:"blocked_by_id,omitempty"`
+	// Reschedules counts how many times the date was moved; CarriedCount how many meeting agendas it was carried to.
+	Reschedules  int  `gorm:"default:0" json:"reschedules,omitempty"`
+	CarriedCount int  `gorm:"default:0" json:"carried_count,omitempty"`
+	OperationID  uint `gorm:"index" json:"operation_id,omitempty"`
 }
 
 // Document is a letter, memo or circular. RefCode is empty until it is sealed.
@@ -188,6 +196,7 @@ type Document struct {
 	ApprovedBy   uint       `json:"approved_by,omitempty"`
 	SealedAt     *time.Time `json:"sealed_at,omitempty"`
 	NoticeID     uint       `gorm:"index" json:"notice_id,omitempty"` // the notice a sealed circular became
+	MatterID     uint       `gorm:"index" json:"matter_id,omitempty"`
 }
 
 // Notice is something sent to a group, with read receipts (who has not read it is a live list).
@@ -234,6 +243,29 @@ type RegisterEntry struct {
 	// Chase memory for "waiting for a reply".
 	ChasedDay    string `gorm:"type:varchar(10)" json:"-"`
 	Confidential string `gorm:"type:varchar(12);default:'normal'" json:"confidentiality"`
+	MatterID     uint   `gorm:"index" json:"matter_id,omitempty"`
+}
+
+func (Matter) TableName() string { return "sec_matters" }
+
+const (
+	MatterOpen   = "open"
+	MatterClosed = "closed"
+)
+
+// Matter is a thread: everything about one subject (meetings, decisions, actions, letters, notices) so its whole
+// history can be traced from the records. Records join a matter automatically when their words clearly match its
+// title, or by hand.
+type Matter struct {
+	ID          uint      `json:"id"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	Title       string    `gorm:"type:varchar(160);not null;index" json:"title"`
+	Keywords    string    `gorm:"type:varchar(255)" json:"keywords,omitempty"` // extra words that also belong to it
+	Status      string    `gorm:"type:varchar(10);index;not null;default:'open'" json:"status"`
+	OperationID uint      `gorm:"index" json:"operation_id,omitempty"`
+	ClosedNote  string    `gorm:"type:varchar(255)" json:"closed_note,omitempty"`
+	CreatedBy   uint      `gorm:"index" json:"created_by"`
 }
 
 // LibraryItem is a standing document everyone can read (constitution, policy, standing orders).
@@ -253,5 +285,5 @@ type LibraryItem struct {
 func Init() {
 	db := database.GetDB()
 	dbmigrate.Check(db.AutoMigrate(&Counter{}, &Meeting{}, &MeetingPerson{}, &Minute{}, &Decision{}, &Action{},
-		&Document{}, &Notice{}, &NoticeRecipient{}, &RegisterEntry{}, &LibraryItem{}))
+		&Document{}, &Notice{}, &NoticeRecipient{}, &RegisterEntry{}, &LibraryItem{}, &Matter{}))
 }

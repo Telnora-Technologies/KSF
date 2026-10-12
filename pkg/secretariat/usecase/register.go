@@ -83,6 +83,7 @@ func LogIncoming(actor userModel.Users, in RegisterIn) (RegisterView, error) {
 	if err := db.Create(&e).Error; err != nil {
 		return RegisterView{}, err
 	}
+	autoLink(db, "sec_register", e.ID, party+" "+subject)
 	if e.WithUserID != 0 {
 		notify(e.WithUserID, "A letter was passed to you", fmt.Sprintf("%s: %s (from %s). Please deal with it%s.", ref, subject, party, replyBy(due)), "sec_register", e.ID)
 	}

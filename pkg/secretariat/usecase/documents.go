@@ -187,6 +187,7 @@ func DraftDocument(actor userModel.Users, in DocIn) (DocView, error) {
 	if err := db.Create(&d).Error; err != nil {
 		return DocView{}, err
 	}
+	autoLink(db, "sec_documents", d.ID, d.Subject)
 	audit(actor, "drafted "+d.Kind+": "+d.Subject)
 	v := docView(db, d)
 	v.Missing = uniq(missing)

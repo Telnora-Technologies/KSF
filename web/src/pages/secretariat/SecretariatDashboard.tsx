@@ -195,6 +195,23 @@ const SecretariatDashboard: React.FC = () => {
             </Card>
           )}
 
+          {(b.priorities ?? []).length > 0 && (
+            <Card title="What matters most (in this order)" tone="red">
+              {(b.priorities ?? []).map((p, i) => (
+                <div key={i} className="text-sm text-gray-900 border-b border-gray-100 pb-2 last:border-0">
+                  <div className="font-extrabold">{i + 1}. {p.title}</div>
+                  <div className="text-gray-700">{p.why}</div>
+                </div>
+              ))}
+            </Card>
+          )}
+          {(b.patterns ?? []).length > 0 && (
+            <Card title="What keeps slipping" tone="amber">
+              {(b.patterns ?? []).map((p, i) => (
+                <div key={i} className="text-sm text-gray-900">• {p.text}</div>
+              ))}
+            </Card>
+          )}
           {b.things_noticed.length > 0 && (
             <Card title="Things I noticed" tone="green">
               {b.things_noticed.map((s, i) => (

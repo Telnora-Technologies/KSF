@@ -65,6 +65,12 @@ var (
 	intentList = []intentRule{
 		// prepare for a meeting
 		{re: regexp.MustCompile(`\b(prepare|brief)\b.*\bmeeting\b|\bmeeting brief\b|\bget me prepare\b.*\bmeeting\b|\bwhat (should|do) i (need to )?know\b.*\bmeeting\b|\bbrief me\b.*\bmeeting\b`), flows: []string{"sec-meeting-brief"}},
+		// what matters most, patterns, matters, dependencies
+		{re: regexp.MustCompile(`\b(what|which)\b.*\b(matters|most important|most urgent|urgent|priority|priorities)\b|\bwhat should i (do|deal with|look at|handle|tackle) first\b|\btop (things|priorities)\b|\bwhere (do|should) i start\b|\bwhat needs me\b|\bwhat is (most )?urgent\b`), flows: []string{"sec-priorities"}},
+		{re: regexp.MustCompile(`\bpatterns?\b|\bkeeps? (slipping|overdue|missing|being overdue)\b|\bkeep (slipping|missing|overdue)\b|\brepeated (delays?|lateness)\b|\balways overdue\b|\bagain and again\b`), flows: []string{"sec-patterns"}},
+		{re: regexp.MustCompile(`\b(history of|trace|everything (about|on)|what has happened (with|on|about)|full story|timeline (of|for)|background (on|to))\b`), flows: []string{"sec-matter-history"}},
+		{re: regexp.MustCompile(`\b(open|start|create|new)\b.*\b(matter|thread)\b`), flows: []string{"sec-matter-start"}},
+		{re: regexp.MustCompile(`\b(blocked by|depends on|cant start until|cannot start until|can not start until|only after)\b`), flows: []string{"sec-block"}},
 		// what was decided at the last meeting
 		{re: regexp.MustCompile(`\blast\b.*\bmeeting\b|\blast time\b|\bat the last\b|\bwhen we last met\b|\blast\b.*\b(decide|decided|discussed)\b|\b(decide|decided|discussed)\b.*\blast time\b`), flows: []string{"sec-last-meeting"}},
 		// remind / chase the people who have not answered or read

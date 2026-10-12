@@ -378,6 +378,8 @@ func buildMinutes(actor userModel.Users, in MinutesIn) (MinutesResult, error) {
 			if err := tx.Create(&m).Error; err != nil {
 				return err
 			}
+			autoLink(tx, "sec_meetings", m.ID, m.Title)
+			tx.First(&m, m.ID)
 		}
 		ref, err := nextRef(tx, model.RefMinutes)
 		if err != nil {
@@ -398,8 +400,14 @@ func buildMinutes(actor userModel.Users, in MinutesIn) (MinutesResult, error) {
 			if !a.Matched {
 				act.OwnerText = trim(a.OwnerName, 120)
 			}
+			if m.MatterID != 0 {
+				act.MatterID = m.MatterID
+			}
 			if err := tx.Create(&act).Error; err != nil {
 				return err
+			}
+			if act.MatterID == 0 {
+				autoLink(tx, "sec_actions", act.ID, act.Text)
 			}
 			res.Actions = append(res.Actions, act)
 		}

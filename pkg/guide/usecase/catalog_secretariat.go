@@ -97,6 +97,38 @@ var secretariatGuides = []guideTopic{
 		Route: "/(app)/secMeetings", RouteLabel: "Open Meetings",
 	}},
 	{Topic: model.Topic{
+		ID: "sec-priorities", Title: "How do I know what matters most today?", Category: catSecretariat, Audience: forSecretariat,
+		Keywords: []string{"priorities", "what matters most", "urgent", "first", "where do i start", "ranked", "patterns", "keeps slipping", "repeated delays"},
+		Steps: []string{
+			"Open the Secretariat home screen: “What matters most” lists the things to deal with, most important first, and says why each one ranks where it does.",
+			"Or tell the Assistant: “what matters most today” or “what should I do first”. Tap a button under the answer to deal with that item.",
+			"“What keeps slipping” shows repeated delays: a person who keeps missing deadlines, a date that keeps moving, an item carried from agenda to agenda, someone who never answers invitations.",
+			"Every Monday morning the Admin and the Secretary also get a short look-back as a notice.",
+		},
+		Tip: "The ranking uses fixed rules (how late, how many people it holds up, how soon a meeting starts), so it can always explain itself.",
+	}},
+	{Topic: model.Topic{
+		ID: "sec-matter", Title: "How do I see everything about one subject?", Category: catSecretariat, Audience: forSecretariat,
+		Keywords: []string{"matter", "history", "everything about", "trace", "thread", "timeline", "background", "full story"},
+		Steps: []string{
+			"A matter gathers every meeting, decision, action, letter and notice about one subject. Tell the Assistant: “open a matter called Lekki gate arrangements”.",
+			"Records already in the system that match its name are gathered at once. New ones join it by themselves when their words match.",
+			"Then ask: “what is the history of the Lekki gate” and you see it all in date order, with what is still open.",
+			"When the subject is finished, close the matter. It stays in the record.",
+		},
+	}},
+	{Topic: model.Topic{
+		ID: "sec-blocked", Title: "What if one action cannot start until another is done?", Category: catSecretariat, Audience: forSecretariat,
+		Keywords: []string{"blocked", "depends on", "waiting for", "cannot start until", "dependency", "prerequisite", "holding up"},
+		Steps: []string{
+			"Tell the Assistant: “the cable job is blocked by the radios”, then choose the two actions.",
+			"While the first waits, its owner is not chased. The owner of the one holding it up is told that someone is waiting.",
+			"When that one is finished, the waiting owner is told they can start.",
+			"If it stays late for two days, the Admin is told which action is holding things up.",
+			"When you ask “which tasks are open”, blocked ones say what they wait for and what to do next.",
+		},
+	}},
+	{Topic: model.Topic{
 		ID: "sec-register", Title: "How do I log a letter we received?", Category: catSecretariat, Audience: forSecretariat,
 		Keywords: []string{"register", "incoming letter", "received a letter", "correspondence", "log letter", "reply", "waiting for a reply"},
 		Steps: []string{

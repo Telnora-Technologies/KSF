@@ -109,6 +109,13 @@ const SecretariatDashboard = () => {
               b.notices_with_unread.map((n) => <Text key={n.id} style={s.line}>• {n.title} - read by {n.read_count ?? 0} of {n.total ?? 0}</Text>), () => go('secNotices'))}
             {block('Operations starting soon', undefined,
               b.operations_starting.map((t, i) => <Text key={i} style={s.line}>• {t}</Text>), () => go('secOperationFile'))}
+            {block('What matters most (in this order)', theme.colors.error, (b.priorities ?? []).map((p, i) => (
+              <View key={i} style={{ gap: 2 }}>
+                <Text style={[s.line, { fontWeight: '800' }]}>{i + 1}. {p.title}</Text>
+                <Text style={s.meta}>{p.why}</Text>
+              </View>
+            )))}
+            {block('What keeps slipping', theme.colors.warning, (b.patterns ?? []).map((p, i) => <Text key={i} style={s.line}>• {p.text}</Text>))}
             {block('Things I noticed', theme.colors.info, b.things_noticed.map((t, i) => <Text key={i} style={s.line}>• {t}</Text>))}
           </>
         )}

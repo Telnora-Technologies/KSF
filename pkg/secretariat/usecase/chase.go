@@ -7,4 +7,5 @@ func RunAll() {
 	RemindMeetings()
 	RunChase()
 	chaseRegister(time.Now())
+	weeklyDigest(time.Now())
 }

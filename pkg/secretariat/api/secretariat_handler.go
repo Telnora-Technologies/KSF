@@ -693,6 +693,122 @@ func RemindAllWaiting(w http.ResponseWriter, r *http.Request) {
 	ok(w, map[string]int{"reminded": n}, "Reminded "+strconv.Itoa(n)+" people about letters waiting")
 }
 
+// ---- priorities, patterns, approval brief, dependencies, matters
+
+func Priorities(w http.ResponseWriter, r *http.Request) {
+	v, err := usecase.Priorities(req.GetLoggedInUser(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "What matters most")
+}
+
+func Patterns(w http.ResponseWriter, r *http.Request) {
+	v, err := usecase.Patterns(req.GetLoggedInUser(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Patterns")
+}
+
+func ApprovalBrief(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	if !good {
+		return
+	}
+	v, err := usecase.ApprovalBrief(req.GetLoggedInUser(r), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Approval brief")
+}
+
+func SetDependency(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	var b struct {
+		BlockedByID uint `json:"blocked_by_id"`
+	}
+	if !good || !body(w, r, &b) {
+		return
+	}
+	v, err := usecase.SetDependency(req.GetLoggedInUser(r), id, b.BlockedByID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Saved")
+}
+
+func ListMatters(w http.ResponseWriter, r *http.Request) {
+	v, err := usecase.ListMatters(req.GetLoggedInUser(r), r.URL.Query().Get("status"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Matters retrieved")
+}
+
+func CreateMatter(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Title       string `json:"title"`
+		Keywords    string `json:"keywords"`
+		OperationID uint   `json:"operation_id"`
+	}
+	if !body(w, r, &b) {
+		return
+	}
+	v, msg, err := usecase.CreateMatter(req.GetLoggedInUser(r), b.Title, b.Keywords, b.OperationID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	created(w, v, msg)
+}
+
+func GetMatter(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	if !good {
+		return
+	}
+	v, err := usecase.GetMatter(req.GetLoggedInUser(r), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Matter retrieved")
+}
+
+func LinkToMatter(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	var b struct {
+		Kind string `json:"kind"`
+		ID   uint   `json:"id"`
+	}
+	if !good || !body(w, r, &b) {
+		return
+	}
+	if err := usecase.LinkRecord(req.GetLoggedInUser(r), id, b.Kind, b.ID); err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, nil, "Linked")
+}
+
+func CloseMatter(w http.ResponseWriter, r *http.Request) {
+	id, note, good := reasonBody(w, r)
+	if !good {
+		return
+	}
+	if err := usecase.CloseMatter(req.GetLoggedInUser(r), id, note); err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, nil, "Matter closed (it stays in the record)")
+}
+
 func Router(router *mux.Router) {
 	g := router.PathPrefix("/api/v1/secretariat").Subrouter()
 	g.Use(req.AuthMiddlewareAdminOrSecretariat)
@@ -704,6 +820,15 @@ func Router(router *mux.Router) {
 	g.HandleFunc("/meetings/{id:[0-9]+}/brief", MeetingBrief).Methods("GET")
 	g.HandleFunc("/meetings/{id:[0-9]+}/remind-pending", RemindPendingInvites).Methods("POST")
 	g.HandleFunc("/actions/behind", WhoIsBehind).Methods("GET")
+	g.HandleFunc("/actions/{id:[0-9]+}/depends", SetDependency).Methods("POST")
+	g.HandleFunc("/priorities", Priorities).Methods("GET")
+	g.HandleFunc("/patterns", Patterns).Methods("GET")
+	g.HandleFunc("/documents/{id:[0-9]+}/brief", ApprovalBrief).Methods("GET")
+	g.HandleFunc("/matters", ListMatters).Methods("GET")
+	g.HandleFunc("/matters", CreateMatter).Methods("POST")
+	g.HandleFunc("/matters/{id:[0-9]+}", GetMatter).Methods("GET")
+	g.HandleFunc("/matters/{id:[0-9]+}/link", LinkToMatter).Methods("POST")
+	g.HandleFunc("/matters/{id:[0-9]+}/close", CloseMatter).Methods("POST")
 	g.HandleFunc("/register/remind-waiting", RemindAllWaiting).Methods("POST")
 	g.HandleFunc("/meetings/{id:[0-9]+}/held", MarkHeld).Methods("POST")
 	g.HandleFunc("/meetings/{id:[0-9]+}/cancel", CancelMeeting).Methods("POST")

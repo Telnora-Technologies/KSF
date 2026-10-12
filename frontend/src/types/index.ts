@@ -1870,6 +1870,8 @@ export interface SecBrief {
   greeting: string; meetings_today: SecMeeting[]; meetings_soon: SecMeeting[]; actions_due: SecAction[]; actions_overdue: SecAction[];
   actions_without_owner: SecAction[]; letters_awaiting_approval: SecDocument[]; drafts: SecDocument[]; replies_awaited: SecRegisterEntry[];
   notices_with_unread: SecNotice[]; operations_starting: string[]; things_noticed: string[];
+  priorities?: { score: number; kind: string; title: string; why: string; flow?: string }[];
+  patterns?: { kind: string; text: string; who?: string; count: number }[];
 }
 export interface SecSummary { open_actions: number; overdue_actions: number; invitations: number; invitations_unanswered: number; unread_notices: number }
 export interface SecOperationFile {

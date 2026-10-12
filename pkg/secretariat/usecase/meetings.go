@@ -252,6 +252,7 @@ func CreateMeeting(actor userModel.Users, in MeetingIn) (MeetingView, ClashResul
 	if err := db.Create(&m).Error; err != nil {
 		return MeetingView{}, clash, err
 	}
+	autoLink(db, "sec_meetings", m.ID, m.Title+" "+m.Agenda)
 	for _, id := range people {
 		db.Create(&model.MeetingPerson{MeetingID: m.ID, UserID: id, Reply: model.ReplyPending})
 		notify(id, "You are invited: "+m.Title, fmt.Sprintf("%s, %s%s. Open the app to say if you are coming.", m.StartsAt.In(WAT).Format("Mon 2 Jan, 3:04 pm"), orDash(m.Venue), ""), "sec_meeting", m.ID)
@@ -432,6 +433,7 @@ func carryOverAgenda(db *gorm.DB, m model.Meeting) string {
 	var b strings.Builder
 	b.WriteString("Matters arising (still open from the last meeting):\n")
 	for _, a := range open {
+		db.Model(&model.Action{}).Where("id = ?", a.ID).Update("carried_count", gorm.Expr("carried_count + 1"))
 		who := a.OwnerText
 		if a.OwnerID != 0 {
 			who = personName(db, a.OwnerID)
