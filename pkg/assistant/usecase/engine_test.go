@@ -51,6 +51,7 @@ func asstDB(t *testing.T) *gorm.DB {
 	memoryStore.byUser = map[uint]*convoMemory{}
 	memoryStore.Unlock()
 	resetGuards()
+	resetPlans()
 	return db
 }
 

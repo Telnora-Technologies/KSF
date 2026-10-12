@@ -222,12 +222,20 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 	mem, haveMem := recall(actor.ID)
 	// Several tasks in one sentence ("plan a meeting and send a notice"): do them one at a time, each confirmed.
 	var planRest, planIntro []string
-	if parts := splitPlan(db, actor, text); len(parts) >= 2 {
-		planRest, text = parts[1:], parts[0]
-		planIntro = []string{fmt.Sprintf("I can do these %d things, one after the other. I will ask you to confirm each one:", len(parts))}
-		for i, p := range parts {
-			if pf := pickFlow(db, actor, p); pf != nil {
-				planIntro = append(planIntro, fmt.Sprintf("%d. %s", i+1, strings.TrimRight(pf.Title, "?.")))
+	batch := false
+	if in.Fields["plan_mode"] != "batch" { // a step of a plan already under way is one task, not a new plan
+		if parts := splitPlan(db, actor, text); len(parts) >= 2 {
+			planRest, text = parts[1:], parts[0]
+			batch = batchable(db, actor, parts)
+			if batch {
+				planIntro = []string{fmt.Sprintf("I can do these %d things. I will ask what I still need for each, then you check them all and say Yes once:", len(parts))}
+			} else {
+				planIntro = []string{fmt.Sprintf("I can do these %d things, one after the other. I will ask you to confirm each one:", len(parts))}
+			}
+			for i, p := range parts {
+				if pf := pickFlow(db, actor, p); pf != nil {
+					planIntro = append(planIntro, fmt.Sprintf("%d. %s", i+1, strings.TrimRight(pf.Title, "?.")))
+				}
 			}
 		}
 	}
@@ -277,6 +285,15 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 		withActor(f, actor)
 		if len(planRest) > 0 {
 			f["plan_next"] = encodePlan(planRest)
+			if batch {
+				f["plan_mode"] = "batch"
+			}
+		}
+		// A later step of a batched plan carries the plan along (set before its questions, so it is banked, not confirmed).
+		for _, k := range planKeys {
+			if v := in.Fields[k]; v != "" && len(v) <= model.MaxValueBytes {
+				f[k] = v
+			}
 		}
 		pre := append(planIntro, "OK: "+strings.TrimRight(fl.Title, "?.")+".")
 		// Nothing here ever deletes. Offer the safe, undoable alternative instead.
@@ -543,6 +560,7 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 		armConfirm(actor.ID, fl.ID, f)
 		return resp
 	}
+	// (for a batched plan the summary at this point lists every step: see planSummary)
 
 	pending := pendingField(fl, f)
 	if pending != nil && (in.Answer != "" || in.Choice != "") {
@@ -599,6 +617,9 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 	}
 
 	if !in.Confirm {
+		if r, ok := planSummary(db, actor, fl, f, resp); ok {
+			return r
+		}
 		resp.Messages = []string{"Please check this before I go ahead:"}
 		resp.Summary = append(fl.Summary(db, f), warningLines(db, fl.ID, f)...)
 		resp.NeedsConfirm = true
@@ -621,6 +642,9 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 			return resp
 		}
 		// No summary was shown for these answers: show it now instead of acting.
+		if r, ok := planSummary(db, actor, fl, f, resp); ok {
+			return r
+		}
 		resp.Messages = []string{"Please check this before I go ahead:"}
 		resp.Summary = append(fl.Summary(db, f), warningLines(db, fl.ID, f)...)
 		resp.NeedsConfirm = true
@@ -629,53 +653,21 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 		return resp
 	}
 
+	// A batched plan: one Yes carries out every step (each step is checked again first).
+	if f["plan_id"] != "" && f["plan_mode"] == "batch" {
+		return executePlan(db, actor, fl, f, hash, resp)
+	}
+
 	// Check every answer again (never trust the app), then act.
-	for _, fd := range fl.Fields {
-		if !applies(fd, f) {
-			continue
-		}
-		v := f[fd.Key]
-		// A question that must be answered cannot reach the action empty or skipped.
-		if (v == "" || v == model.Skip) && !fd.Optional && !fd.Silent && fd.Default == "" {
-			delete(f, fd.Key)
-			resp.Messages = []string{"One answer is missing: " + fd.Prompt}
-			resp.Ask = askFor(db, fd, f)
-			return resp
-		}
-		if v == "" || v == model.Skip {
-			continue
-		}
-		var err error
-		switch fd.Kind {
-		case model.KindChoice:
-			found := false
-			for _, o := range fd.Options(db, f) {
-				if o.Value == v {
-					found = true
-				}
-			}
-			if !found {
-				err = errors.New("that choice is not available")
-			}
-		case model.KindPerson:
-			if _, found := personLabel(db, v); !found {
-				err = errors.New("I could not find that person")
-			}
-		case model.KindYesNo:
-			if v != "yes" && v != "no" {
-				err = errors.New("please answer yes or no")
-			}
-		default:
-			if fd.Check != nil {
-				_, err = fd.Check(db, v, f)
-			}
-		}
-		if err != nil {
-			delete(f, fd.Key)
+	if fd, missing, err := recheckFields(db, fl, f); err != nil {
+		delete(f, fd.Key)
+		if missing {
+			resp.Messages = []string{err.Error()}
+		} else {
 			resp.Messages = []string{"One answer needs to change: " + err.Error()}
-			resp.Ask = askFor(db, fd, f)
-			return resp
 		}
+		resp.Ask = askFor(db, *fd, f)
+		return resp
 	}
 	summaryLines := fl.Summary(db, f)
 	res, err := fl.Execute(db, actor, f)

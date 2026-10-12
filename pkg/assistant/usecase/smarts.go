@@ -540,7 +540,7 @@ func decorate(db *gorm.DB, fl *flowDef, f fields, resp *model.Response) {
 var (
 	planAlways = regexp.MustCompile(`(?i)\s+(?:and then|and also|and after that|after that|afterwards|then|also)\s+`)
 	planAnd    = regexp.MustCompile(`(?i)\s+and\s+`)
-	planVerb   = regexp.MustCompile(`(?i)^(?:please\s+)?(?:issue|give|send|write|plan|draft|log|note|remind|add|assign|create|ask|approve|show|find|reset|take|return|schedule|set|put|record|file|notify|announce|call|book|tell|list|check)\b`)
+	planVerb   = regexp.MustCompile(`(?i)^(?:please\s+)?(?:issue|give|send|write|plan|draft|log|note|remind|add|assign|create|ask|approve|show|find|reset|take|return|schedule|set|put|record|file|notify|announce|call|book|tell|list|check|archive|cancel|reactivate|start|end|recall|suspend|edit|change|mark|close|reopen|withdraw|move|remove|promote|reassign)\b`)
 )
 
 // splitPlan cuts a sentence into the tasks it asks for. Each part must be a task the person is allowed to do;
