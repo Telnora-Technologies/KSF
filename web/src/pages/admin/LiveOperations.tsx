@@ -219,7 +219,17 @@ const LiveOperations: React.FC = () => {
 
       const allOperationsData = (operationsResponse.success && Array.isArray(operationsResponse.data)) ? operationsResponse.data : [];
       const liveOpsCount = allOperationsData.filter((op: any) => (op.status || '').toLowerCase() === 'active').length;
-      const activeAlertsCount = incidentsResponse.success && Array.isArray(incidentsResponse.data) ? incidentsResponse.data.length : 0;
+      // An alert is an incident still open or in progress, on a RUNNING operation (or on none). Resolved
+      // ones, and everything left over from an operation that has ended, are history, not alerts.
+      const runningOpIds = new Set(allOperationsData.filter((op: any) => (op.status || '').toLowerCase() === 'active').map((op: any) => op.id));
+      const activeAlertsCount = incidentsResponse.success && Array.isArray(incidentsResponse.data)
+        ? incidentsResponse.data.filter((i: any) => {
+            const st = String(i.status || '').toLowerCase();
+            if (i.archived || (st !== 'open' && st !== 'in progress')) return false;
+            const opId = i.operation_id ?? i.operation?.id;
+            return !opId || runningOpIds.has(opId);
+          }).length
+        : 0;
 
       setOperations(allOperationsData.map((op: any) => ({
         id: op.id,
@@ -645,12 +655,22 @@ const LiveOperations: React.FC = () => {
     } catch { setError('Failed to export incidents.'); }
   };
 
-  const statBox = (value: string, label: string, color: string) => (
-    <div className="rounded-xl text-white p-5 text-center shadow-sm" style={{ backgroundColor: color }}>
-      <div className="text-4xl font-extrabold">{value}</div>
-      <div className="text-sm font-bold mt-1">{label}</div>
-    </div>
-  );
+  const statBox = (value: string, label: string, color: string, onClick?: () => void) => {
+    const inner = (
+      <>
+        <div className="text-4xl font-extrabold">{value}</div>
+        <div className="text-sm font-bold mt-1">{label}</div>
+      </>
+    );
+    return onClick ? (
+      <button onClick={onClick} aria-label={`${label}: ${value}. Open the list`}
+        className="rounded-xl text-white p-5 text-center shadow-sm hover:opacity-90 transition focus:outline-none focus:ring-2 focus:ring-offset-2" style={{ backgroundColor: color }}>
+        {inner}
+      </button>
+    ) : (
+      <div className="rounded-xl text-white p-5 text-center shadow-sm" style={{ backgroundColor: color }}>{inner}</div>
+    );
+  };
   const tile = (Icon: React.ElementType, color: string, title: string, subtitle: string, onClick: () => void) => (
     <button key={title} onClick={onClick} aria-label={`${title} - ${subtitle}`}
       className="text-left bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition">
@@ -698,7 +718,7 @@ const LiveOperations: React.FC = () => {
       <div className="grid grid-cols-3 gap-3">
         {statBox(stats[0].value, 'Live Ops', '#0C7A52')}
         {statBox(stats[1].value, 'Total Ops', '#2563EB')}
-        {statBox(stats[2].value, 'Active Alerts', '#9B2C2C')}
+        {statBox(stats[2].value, 'Active Alerts', '#9B2C2C', () => go('incidents'))}
       </div>
 
       {section('Core Command', (

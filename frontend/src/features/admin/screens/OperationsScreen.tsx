@@ -1,4 +1,5 @@
 import React, { useState, useEffect} from 'react';
+import { router } from 'expo-router';
 import { 
   View, 
   Text, 
@@ -312,7 +313,19 @@ const OperationsScreen = () => {
       <View style={styles.statsContainer}>
           <StatCard count={activeOperations.length} label="Live Ops" color={theme.colors.success} />
           <StatCard count={operations.length} label="Total Ops" color={theme.colors.info} />
-          <StatCard count={(incidents || []).filter((i: any) => i.status === 'Open' || i.status === 'In Progress').length} label="Active Alerts" color={theme.colors.error} />
+          {/* An alert is an incident still open or in progress on a RUNNING operation (or on none): what is left
+              over from an operation that has ended is history, not an alert. Tap it to open the list. */}
+          <StatCard
+            count={(incidents || []).filter((i: any) => {
+              const st = String(i.status || '').toLowerCase();
+              if (i.archived || (st !== 'open' && st !== 'in progress')) return false;
+              const opId = i.operation_id ?? i.operation?.id;
+              return !opId || activeOperations.some((op: any) => op.id === opId);
+            }).length}
+            label="Active Alerts"
+            color={theme.colors.error}
+            onPress={() => router.push('/(app)/incidentHistory' as any)}
+          />
       </View>
 
       <DashboardSection title="Core Command">

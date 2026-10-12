@@ -1,18 +1,20 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
 interface StatCardProps {
   count: number | string;
   label: string;
   color: string;
+  // When given, the card is tappable (e.g. open the list the number counts).
+  onPress?: () => void;
 }
 
-export const StatCard: React.FC<StatCardProps> = ({ count, label, color }) => {
+export const StatCard: React.FC<StatCardProps> = ({ count, label, color, onPress }) => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
 
-  return (
+  const card = (
     <View style={[styles.statCard, { backgroundColor: color }]}>
       {/* A plain color fill behind white text doesn't reliably give enough
           contrast on its own (some of the colors used here, e.g. green,
@@ -23,6 +25,13 @@ export const StatCard: React.FC<StatCardProps> = ({ count, label, color }) => {
       <Text style={styles.statCount} numberOfLines={1} adjustsFontSizeToFit>{count}</Text>
       <Text style={styles.statLabel} numberOfLines={2}>{label}</Text>
     </View>
+  );
+
+  if (!onPress) return card;
+  return (
+    <TouchableOpacity style={{ flex: 1 }} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${count}. Open the list`}>
+      {card}
+    </TouchableOpacity>
   );
 };
 
