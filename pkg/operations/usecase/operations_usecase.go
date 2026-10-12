@@ -11,6 +11,7 @@ import (
 	broadcastUsecase "github.com/ksf-service/pkg/Broadcast/usecase"
 	incidentModel "github.com/ksf-service/pkg/incident/model"
 	incidentUsecase "github.com/ksf-service/pkg/incident/usecase"
+	inventoryUsecase "github.com/ksf-service/pkg/inventory/usecase"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	"github.com/ksf-service/pkg/operations/model"
@@ -779,6 +780,8 @@ func EndOperationNow(operationId uint, actor userModel.Users) (model.Operations,
 			"Operation ended", "Operation \""+operation.Name+"\" has been ended", "operation", &opId)
 		syncGideonRoleRevoke(operation.GideonId)
 	}
+	// the Guardian is told what equipment is still out
+	inventoryUsecase.OperationEnded(operation.ID)
 	return operation, nil
 }
 
@@ -934,6 +937,8 @@ func CompleteExpiredOperations() ([]model.Operations, error) {
 				"system marked operation completed (event date passed): "+operation.Name)
 		}
 		archiveChatConversationsForOperation(operation.ID)
+		// the Guardian is told what equipment is still out
+		inventoryUsecase.OperationEnded(operation.ID)
 		if operation.GideonId != 0 {
 			opId := operation.ID
 			notificationsUsecase.CreateNotification(operation.GideonId, notificationsModel.NotifOperationalUpdate,

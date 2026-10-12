@@ -269,3 +269,15 @@ func TestOnlyTheReceiverConfirmsAHandover(t *testing.T) {
 	require.Len(t, p, 0)
 	require.EqualValues(t, 1, notifCount(w, w.g), "the Guardian is told it was confirmed")
 }
+
+func TestGuardianIsToldWhenAnOperationEndsWithEquipmentStillOut(t *testing.T) {
+	w := newInvWorld(t)
+	_, err := AddStock(w.g, AddStockRequest{Name: "Vest", Quantity: 10, Kind: "counted"})
+	require.NoError(t, err)
+	OperationEnded(w.op.ID)
+	require.EqualValues(t, 0, notifCount(w, w.g), "nothing is out, so nothing to say")
+	_, err = Issue(w.g, IssueRequest{Name: "Vest", Quantity: 3, HolderType: "operation", HolderID: w.op.ID, OperationID: w.op.ID})
+	require.NoError(t, err)
+	OperationEnded(w.op.ID)
+	require.EqualValues(t, 1, notifCount(w, w.g))
+}
