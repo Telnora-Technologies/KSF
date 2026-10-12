@@ -50,6 +50,7 @@ func asstDB(t *testing.T) *gorm.DB {
 	memoryStore.Lock()
 	memoryStore.byUser = map[uint]*convoMemory{}
 	memoryStore.Unlock()
+	resetGuards()
 	return db
 }
 
@@ -280,6 +281,12 @@ func TestATamperedConfirmationIsCaught(t *testing.T) {
 	// The app claims an archived operation was chosen for "end it now": only running ones are allowed.
 	resp, err := Message(admin, model.Request{Flow: "change-operation",
 		Fields: map[string]string{"action": "end", "operation": numStr(old.ID)}, Confirm: true})
+	require.NoError(t, err)
+	// A Yes that skipped the summary is not trusted: the summary is shown first, nothing is done.
+	require.False(t, resp.Done, "it must not act")
+	require.True(t, resp.NeedsConfirm, "a Yes without a shown summary only brings the summary")
+	// Even after the summary, the answers are checked again and the false choice is refused.
+	resp, err = Message(admin, model.Request{Flow: "change-operation", Fields: resp.Fields, Confirm: true})
 	require.NoError(t, err)
 	require.False(t, resp.Done, "it must not act")
 	require.Contains(t, said(resp), "One answer needs to change")

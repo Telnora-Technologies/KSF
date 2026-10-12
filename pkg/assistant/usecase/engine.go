@@ -81,6 +81,11 @@ type flowDef struct {
 	Who func(db *gorm.DB, actor userModel.Users) bool
 	// Explain, if set, gives the reasons behind the summary (the facts and rules used), for "Why?".
 	Explain func(db *gorm.DB, f fields) []string
+	// Verify, if set, reads the record again after the action and returns what is really saved (lines
+	// starting "Problem:" mean the saved record does not match what was asked). Actions only.
+	Verify func(db *gorm.DB, actor userModel.Users, f fields) []string
+	// Sensitive look-ups (where someone is, who someone is) are written to the audit log when used.
+	Sensitive bool
 }
 
 var flows []flowDef
@@ -122,6 +127,10 @@ func flowsFor(db *gorm.DB, actor userModel.Users) []flowDef {
 // lets them do, depends on their role (see flowDef.Who).
 func Message(actor userModel.Users, in model.Request) (model.Response, error) {
 	db := database.GetDB()
+	in = tidyRequest(in)
+	if tooFast(actor.ID) {
+		return model.Response{}, errors.New("you are sending messages very fast: please wait a moment and try again")
+	}
 	f := cleanFields(in.Fields)
 	withActor(f, actor)
 	// Spoken or hurried words are tidied first (fillers, "comma", number words), so typing and speech behave alike.
@@ -134,6 +143,8 @@ func Message(actor userModel.Users, in model.Request) (model.Response, error) {
 		return model.Response{}, errors.New("I do not know that action")
 	}
 	if !allowedFor(db, actor, fl) {
+		// A refused try is written down: someone asked for something their role cannot do.
+		userrepo.UpdateAuditLog(actor, "assistant_refused", "asked the KSF Assistant for something their role cannot do: "+fl.Title)
 		return model.Response{}, errors.New("that is not something your role can do")
 	}
 	return advance(db, actor, fl, f, in), nil
@@ -246,7 +257,8 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 	// "and traffic only?", "what about yesterday?": a short follow-up to the last look-up.
 	followUp := false
 	if fl == nil && haveMem {
-		if cand := followUpFlow(db, mem, text); cand != nil {
+		// The role is checked again: what someone could do 20 minutes ago is not proof of what they may do now.
+		if cand := followUpFlow(db, mem, text); cand != nil && allowedFor(db, actor, cand) {
 			fl, followUp = cand, true
 		}
 	}
@@ -524,6 +536,7 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 		resp.Summary = append(fl.Summary(db, f), warningLines(db, fl.ID, f)...)
 		resp.NeedsConfirm = true
 		decorate(db, fl, f, &resp)
+		armConfirm(actor.ID, fl.ID, f)
 		return resp
 	}
 
@@ -569,6 +582,9 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 		} else {
 			resp.Messages = res.Messages
 			resp.Charts = res.Charts
+			if fl.Sensitive {
+				userrepo.UpdateAuditLog(actor, "assistant_lookup", "looked up through the KSF Assistant: "+fl.Title)
+			}
 		}
 		resp.Menu = append(res.Follow, menu(db, actor)...)
 		if nxt, ok := chainNext(db, actor, f, resp.Messages); ok && err == nil {
@@ -583,15 +599,45 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 		resp.Summary = append(fl.Summary(db, f), warningLines(db, fl.ID, f)...)
 		resp.NeedsConfirm = true
 		decorate(db, fl, f, &resp)
+		armConfirm(actor.ID, fl.ID, f)
 		return resp
 	}
 
-	// Confirmed: check every answer again (never trust the app), then act.
+	// Confirmed. This person's actions run one at a time, and a Yes only counts for a summary this server showed.
+	unlock := lockActor(actor.ID)
+	defer unlock()
+	hash := confirmHash(fl.ID, f)
+	if !takeTicket(actor.ID, hash) {
+		if rec := recentDone(actor.ID, hash); rec != nil {
+			// The same Yes again (a double tap or a replay): do not do it twice.
+			resp.Done = true
+			resp.Fields = fields{}
+			resp.Messages = alreadyDoneResponse(rec)
+			resp.Menu = []model.Option{{Value: "menu", Label: "Something else", Flow: ""}}
+			return resp
+		}
+		// No summary was shown for these answers: show it now instead of acting.
+		resp.Messages = []string{"Please check this before I go ahead:"}
+		resp.Summary = append(fl.Summary(db, f), warningLines(db, fl.ID, f)...)
+		resp.NeedsConfirm = true
+		decorate(db, fl, f, &resp)
+		armConfirm(actor.ID, fl.ID, f)
+		return resp
+	}
+
+	// Check every answer again (never trust the app), then act.
 	for _, fd := range fl.Fields {
 		if !applies(fd, f) {
 			continue
 		}
 		v := f[fd.Key]
+		// A question that must be answered cannot reach the action empty or skipped.
+		if (v == "" || v == model.Skip) && !fd.Optional && !fd.Silent && fd.Default == "" {
+			delete(f, fd.Key)
+			resp.Messages = []string{"One answer is missing: " + fd.Prompt}
+			resp.Ask = askFor(db, fd, f)
+			return resp
+		}
 		if v == "" || v == model.Skip {
 			continue
 		}
@@ -627,15 +673,20 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 			return resp
 		}
 	}
+	summaryLines := fl.Summary(db, f)
 	res, err := fl.Execute(db, actor, f)
 	resp.Done = true
 	resp.Fields = fields{}
 	if err != nil {
-		resp.Messages = []string{"I could not do that: " + err.Error(), "Nothing was changed by this step."}
+		resp.Messages = failureMessages(err)
 		resp.Menu = menu(db, actor)
+		// A failed try is written down too, with what was asked.
+		userrepo.UpdateAuditLog(actor, "assistant_failed", "the KSF Assistant could not finish: "+fl.Title+". Asked: "+summaryForAudit(summaryLines)+". Reason: "+err.Error())
 		return resp
 	}
-	userrepo.UpdateAuditLog(actor, "assistant", "used the KSF Assistant: "+fl.Title)
+	userrepo.UpdateAuditLog(actor, "assistant", "used the KSF Assistant: "+fl.Title+". "+summaryForAudit(summaryLines))
+	res.Messages = append(res.Messages, readBack(db, actor, fl, f)...)
+	rememberDone(actor.ID, hash, res.Messages)
 	resp.Messages = res.Messages
 	resp.Secret = res.Secret
 	resp.Menu = append(res.Follow, model.Option{Value: "menu", Label: "Something else", Flow: ""})

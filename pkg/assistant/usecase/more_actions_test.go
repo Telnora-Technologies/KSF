@@ -192,7 +192,9 @@ func TestPutOnePersonOnSeveralTeamsAtOnce(t *testing.T) {
 	require.Len(t, rows, 2)
 
 	// a second run says what was already there, not a crash
-	r = send(t, w.admin, model.Response{Flow: "add-to-teams", Fields: map[string]string{"operation": numStr(w.michael.ID), "person": numStr(dante.ID), "roles": "traffic_unit,crowd_control"}}, "", "", true)
+	r = send(t, w.admin, model.Response{Flow: "add-to-teams", Fields: map[string]string{"operation": numStr(w.michael.ID), "person": numStr(dante.ID), "roles": "traffic_unit,crowd_control"}}, "", "", false)
+	require.True(t, r.NeedsConfirm, said(r))
+	r = send(t, w.admin, r, "", "", true)
 	require.True(t, r.Done, said(r))
 	require.Contains(t, said(r), "Crowd Control")
 	require.Contains(t, said(r), "Not added: Traffic Unit")
