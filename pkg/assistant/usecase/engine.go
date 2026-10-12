@@ -190,7 +190,7 @@ func menu(db *gorm.DB, actor userModel.Users) []model.Option {
 			continue
 		}
 		// The analytics have two entry points on the menu; "why did it change" is reached by typing or a follow-up.
-		if fl.ID == "ins-why" {
+		if fl.ID == "ins-why" || strings.HasPrefix(fl.ID, "adm-") {
 			continue
 		}
 		// The agent-style flows (adm-, sec2-, inv2-) are reached by saying what is wanted, never as extra menu buttons.
