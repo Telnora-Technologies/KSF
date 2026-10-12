@@ -12,7 +12,7 @@ func init() {
 		// ---- Secretariat
 		{re: re(`\b(cancel|cancelled|call off|scrap)\b.*\bmeeting\b`), flows: []string{"sec2-cancel-meeting"}, not: re(`\b(operation|incident)\b`)},
 		{re: re(`\bmark\b.*\bmeeting\b.*\bheld\b|\bmeeting\b.*\b(was held|has been held|took place)\b|\bmeeting took place\b`), flows: []string{"sec2-mark-held"}, not: re(`^(when|what|where|who|which|how)\b`)},
-		{re: re(`\breassign\b|\b(move|transfer)\b.*\bactions?\b.*\bto\b|\bchange (the )?owner\b`), flows: []string{"sec2-reassign-action"}},
+		{re: re(`\breassign\b|\b(move|transfer)\b.*\bactions?\b.*\bto\b|\bchange (the )?owner\b`), flows: []string{"sec2-reassign-action"}, not: re(`\b(shift|shifts|incident|incidents|roster|gideon|operation|vehicle|zone)\b`)},
 		{re: re(`\b(withdraw|retract|void)\b.*\b(minutes?)\b|\b(cancel|scrap)\b.*\bminutes\b`), flows: []string{"sec2-withdraw-minute"}},
 		{re: re(`\b(withdraw|retract|void|scrap|drop)\b.*\b(actions?)\b`), flows: []string{"sec2-withdraw-action"}, not: re(`\b(minutes?|letter|register|meeting)\b`)},
 		{re: re(`\b(withdraw|retract|void|scrap)\b.*\b(register|logged|incoming|received|log)\b`), flows: []string{"sec2-withdraw-register"}},
