@@ -24,6 +24,17 @@ Nothing here is built yet. Owner said "your defaults", so every decision below i
 - **Morning view** when the Assistant opens: low stock, overdue returns, requests waiting, items back damaged, each with a button.
 - **One plain screen** beside it: item list with search, big Issue and Return buttons. Nothing else to learn.
 
+## The smart features (owner: "your defaults, include, build all", 2026-10-12)
+All rule-based on real data (no AI). All are part of the build.
+1. **Operation Readiness Check.** Before a scheduled or running operation, the Assistant works out what it needs from the roster size and from past operations of the same kind, and says what is short, what is due for service and what to do (request, borrow from another operation, tell the Admin), each with a button.
+2. **Kits that size themselves.** The Guardian defines a kit once ("Access Control kit: vest, radio, torch"). "Issue the Access Control kit to everyone on the roster" gives each person the kit in one tap, with a count and a warning if stock is short.
+3. **Handover the receiver confirms.** The receiver confirms in their own app with fingerprint or PIN (same unlock as secure check-in). The record holds who took what, when and where; nobody can confirm for someone else.
+4. **Collect-back chase.** When an operation ends, the Assistant lists who still holds what, messages each person, follows up on overdue items, escalates to the team lead, and shows live progress ("42 of 60 vests back").
+5. **Guided stock-take.** Monthly, the Assistant walks the Guardian through one storage area at a time, compares the count with the records, and flags differences with the likely cause ("5 vests are still out with Rising Sun").
+6. **Forecast from real use.** It learns how fast items are used across operations: "vests run out after about 2 more operations at this rate"; it also flags patterns (a team returning items damaged again and again, one person holding a lot for a long time).
+7. **Find it through the person.** A tracked item is with a person, and the app knows where checked-in people are: "Where is radio 14?" answers "With Mia Obi, at the venue, last seen 3 minutes ago."
+8. **Search the way people talk.** "Something to light the venue" finds torches and generators; "things for crowd control" finds barriers and whistles (synonym and category rules the Guardian can extend).
+
 ## What gets built
 
 ### Data (new tables, additive)
@@ -53,6 +64,7 @@ Nothing here is built yet. Owner said "your defaults", so every decision below i
 - Admin can assign and remove the role, see all inventory data, correct mistakes (adjustments are recorded, never silent edits), and read the Guardian's reports. Daily Analytics gets an "Equipment" card later (not in version 1).
 
 ## Build order (each stage tested, committed, not deployed until you say)
+Stages 1 to 7 as below, then an extra stage 6b for the smart features 1 to 8 above (kits and readiness first; handover confirmation, collect-back chase, stock-take, forecast, find-it-through-the-person and the search rules after).
 1. **Role foundation:** the role itself, assignable by Admin, with its login, role selector, layouts and route guards; empty Inventory home on website and phone; tests that no other role gets in.
 2. **Items and stock:** items, locations, receive and adjust, the ledger, search, low-stock level.
 3. **Issue and return, undo:** issue to a person or an operation, returns with condition, one holder rule for tracked items, 10-minute undo, overdue.
