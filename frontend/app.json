@@ -44,6 +44,14 @@
       "@react-native-community/datetimepicker",
       "expo-secure-store",
       [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "KSF uses the microphone so you can speak to the Assistant instead of typing.",
+          "speechRecognitionPermission": "KSF turns what you say into typed words for the Assistant.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+        }
+      ],
+      [
         "expo-location",
         {
           "locationAlwaysAndWhenInUsePermission": "KSF shares your location with your team while you are checked in, even when the app is closed.",

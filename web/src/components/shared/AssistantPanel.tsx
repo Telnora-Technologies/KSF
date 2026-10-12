@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, X, Send, Loader2, Check, KeyRound } from 'lucide-react';
+import { Bot, X, Send, Loader2, Check, KeyRound, Mic, Square } from 'lucide-react';
+import { useVoiceInput } from '../../utils/voiceInput';
 import { assistantApi, ApiAssistantRequest, ApiAssistantResponse, ApiAssistantOption } from '../../services/api';
 
 // KSF Assistant (Admin only, rule-based, NOT AI): it does things for the Admin one step at a time.
@@ -17,6 +18,8 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
   const [busy, setBusy] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  // Voice typing: the spoken words appear in the box, to be read and fixed before sending.
+  const voice = useVoiceInput((t) => setText(t.slice(0, 300)));
 
   const push = (items: Bubble[]) => setBubbles((b) => [...b, ...items]);
 
@@ -137,6 +140,7 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
           <div ref={endRef} />
         </div>
 
+        {voice.error && <p className="px-4 pt-2 text-xs text-amber-700 bg-white">{voice.error}</p>}
         {(typing || idle) && (
           <form onSubmit={submit} className="p-3 bg-white border-t border-gray-200 flex gap-2">
             <input
@@ -144,11 +148,17 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
               value={text}
               onChange={(e) => setText(e.target.value)}
               maxLength={300}
-              placeholder={idle ? 'Tell me what to do, e.g. create an operation' : ask?.kind === 'person' ? 'Type a name' : 'Type your answer'}
+              placeholder={voice.listening ? 'Listening… speak now' : idle ? 'Tell me what to do, e.g. create an operation' : ask?.kind === 'person' ? 'Type a name' : 'Type your answer'}
               aria-label="Your answer"
               className="flex-1 h-12 rounded-xl border border-gray-300 px-4 text-sm bg-white"
             />
             {ask?.optional && <button type="button" onClick={skip} className="px-4 h-12 rounded-xl border border-gray-300 text-sm font-bold text-gray-700">Skip</button>}
+            {voice.supported && inputType === 'text' && (
+              <button type="button" onClick={voice.toggle} disabled={busy} aria-label={voice.listening ? 'Stop voice typing' : 'Speak instead of typing'}
+                className={`w-12 h-12 rounded-xl border-2 flex items-center justify-center ${voice.listening ? 'bg-red-600 border-red-600 text-white animate-pulse' : 'border-emerald-600 text-emerald-700 bg-white hover:bg-emerald-50'}`}>
+                {voice.listening ? <Square className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+              </button>
+            )}
             <button type="submit" disabled={busy} aria-label="Send" className="w-12 h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white flex items-center justify-center"><Send className="w-5 h-5" /></button>
           </form>
         )}

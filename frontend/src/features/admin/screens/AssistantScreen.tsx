@@ -7,6 +7,7 @@ import { useAppTheme } from '../../../theme/useAppTheme'
 import type { AppTheme } from '../../../theme/theme'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
+import { useVoiceInput } from '../../../utils/voiceInput'
 
 // KSF Assistant (Admin only, rule-based, NOT AI): it does things for the Admin one step at a time.
 // The server asks one question at a time, shows a summary, and acts only after "Yes, do it".
@@ -25,6 +26,8 @@ const AssistantScreen = () => {
   const [text, setText] = useState('')
   const [secret, setSecret] = useState<string | null>(null)
   const scrollRef = useRef<ScrollView>(null)
+  // Voice typing: the spoken words appear in the box, to be read and fixed before sending.
+  const voice = useVoiceInput((t) => setText(t.slice(0, 300)))
 
   const push = (items: Bubble[]) => setBubbles((b) => [...b, ...items])
 
@@ -137,13 +140,14 @@ const AssistantScreen = () => {
           {!busy && !ask && !state?.needs_confirm && state?.menu?.length ? <View style={styles.chips}>{state.menu.map(chip)}</View> : null}
         </ScrollView>
 
+        {voice.error ? <Text style={styles.voiceError}>{voice.error}</Text> : null}
         {typing || idle ? (
           <View style={styles.inputRow}>
             <TextInput
               style={styles.input}
               value={text}
               onChangeText={setText}
-              placeholder={hint}
+              placeholder={voice.listening ? 'Listening… speak now' : hint}
               placeholderTextColor={theme.colors.textSecondary}
               returnKeyType="send"
               onSubmitEditing={submit}
@@ -153,6 +157,17 @@ const AssistantScreen = () => {
             {ask?.optional ? (
               <TouchableOpacity style={styles.skipBtn} onPress={() => send({ flow, fields, choice: '-' }, 'Skip')} disabled={busy} accessibilityRole="button" accessibilityLabel="Skip">
                 <Text style={styles.skipText}>Skip</Text>
+              </TouchableOpacity>
+            ) : null}
+            {voice.supported ? (
+              <TouchableOpacity
+                style={[styles.micBtn, voice.listening && styles.micBtnOn]}
+                onPress={voice.toggle}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel={voice.listening ? 'Stop voice typing' : 'Speak instead of typing'}
+              >
+                <Ionicons name={voice.listening ? 'stop' : 'mic'} size={22} color={voice.listening ? theme.colors.white : theme.colors.primary} />
               </TouchableOpacity>
             ) : null}
             <TouchableOpacity style={styles.sendBtn} onPress={submit} disabled={busy} accessibilityRole="button" accessibilityLabel="Send">
@@ -187,6 +202,9 @@ const createStyles = (theme: AppTheme) =>
     input: { flex: 1, height: 48, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.background, color: theme.colors.text, paddingHorizontal: 14, fontSize: 15 },
     skipBtn: { height: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center', justifyContent: 'center' },
     skipText: { color: theme.colors.text, fontWeight: '700' },
+    micBtn: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: theme.colors.primary, backgroundColor: theme.colors.card },
+    micBtnOn: { backgroundColor: theme.colors.error ?? '#DC2626', borderColor: theme.colors.error ?? '#DC2626' },
+    voiceError: { paddingHorizontal: 16, paddingTop: 8, color: theme.colors.warning, fontSize: 13 },
     sendBtn: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.primary },
   })
 
