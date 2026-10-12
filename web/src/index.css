@@ -22,6 +22,9 @@
     color: #111827;
     background-color: #ffffff;
   }
+  .bg-white, .bg-gray-50, .bg-gray-100, .bg-gray-200 {
+    color: #111827;
+  }
   input.bg-white, select.bg-white, textarea.bg-white {
     color: #111827;
   }
