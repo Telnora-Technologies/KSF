@@ -63,6 +63,23 @@ deliberately NOT part of this: the safety is built inside the Assistant, so the 
   dies no alarm can be raised (the summary screen shows it as stale); NOT run on real MySQL.
 - Web + phone Problems screens: being built (helpers), phone needs APK 1.0.11 (not built).
 
+
+### Later on 2026-10-12/13 (committed and pushed, NOT deployed)
+- Several actions from one sentence with ONE Yes (plan.go): each ready action is put aside (server memory, 30 min), one combined
+  summary, every step re-checked first, honest report if one fails. Only all-action plans; plans that create what a later step
+  needs (create-operation, add-user) and plans with a look-up keep the old confirm-each way. New splitter verbs (archive, cancel, ...).
+- Remove a Gideon: backend `RemoveGideon` (pkg/operations/usecase/gideon_remove.go, Admin only, notifies, takes back the powers) +
+  Assistant flow adm-remove-gideon.
+- Noise control on the live alerts (migration adds attendances.left_alerted_at, attendances.quiet_alerted_at, trigger_logs.subject_ref):
+  left-the-area cooldown 20 min, gone-quiet cooldown 30 min and only check-ins of the last 24 h, GPS anomaly never reports the same pair
+  twice + 6 h cooldown, blacklist-match and incident-frequency silent for 60 min per subject. Who is notified is unchanged.
+- Problems screens: web (pages/admin/Problems.tsx, ProblemsCard) and phone (ProblemsScreen, route guard `findings` added). Phone needs APK 1.0.11.
+- REAL PASS 2026-10-13 on the local MySQL (test Admin created and deleted afterwards): tables and new columns migrate; 13 detectors run
+  clean; second run opens nothing and notifies nobody (idempotent); acknowledge, resolve, reopen (occurrences 2) work; heartbeats flow;
+  18 look-up sentences answer correctly; forged Yes and double Yes behave; the web Problems page loads real data and "I have seen it" works.
+  Found and fixed: internal detector heartbeats cluttered the job list; a reopened problem kept the old closing note.
+- Not verified: real phone (APK), push delivery of a finding, screenshots by eye (pane only captured a corner), Redis-based gone-quiet.
+
 ## Next (not started, awaiting the owner's go)
 1. (DONE, see above) Proactive watching.
 2. Noise control for left-area, gone-quiet, GPS anomaly, blacklist/incident-frequency alerts.
