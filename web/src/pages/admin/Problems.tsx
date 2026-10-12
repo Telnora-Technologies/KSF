@@ -254,7 +254,8 @@ const Problems: React.FC = () => {
   );
 
   const tabInfo = TABS.find((t) => t.id === tab)!;
-  const jobs = summary?.jobs ?? [];
+  // The internal "detector:..." heartbeats are shown only when one of them has a problem.
+  const jobs = (summary?.jobs ?? []).filter((j) => !j.name.startsWith('detector:') || j.status !== 'ok');
 
   return (
     <div className="p-4 sm:p-6 space-y-5 max-w-3xl">

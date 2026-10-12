@@ -113,6 +113,8 @@ const ProblemsScreen = () => {
   }, [targetQ.data])
 
   const summary = summaryQ.data
+  // The internal "detector:..." heartbeats are shown only when one of them has a problem.
+  const shownJobs = (summary?.jobs ?? []).filter((j) => !j.name.startsWith('detector:') || j.status !== 'ok')
   const list = listQ.data?.findings ?? []
   // Make sure the problem from the notification shows even if it is not in the list yet.
   const target = targetQ.data
@@ -299,10 +301,10 @@ const ProblemsScreen = () => {
           <ActivityIndicator color={theme.colors.primary} />
         ) : summaryQ.isError ? (
           <Text style={styles.body}>Could not load the job status. Pull down to try again.</Text>
-        ) : (summary?.jobs ?? []).length === 0 ? (
+        ) : shownJobs.length === 0 ? (
           <Text style={styles.body}>No jobs reported yet.</Text>
         ) : (
-          (summary?.jobs ?? []).map((j) => {
+          shownJobs.map((j) => {
             const ok = j.status === 'ok'
             const waiting = j.status === 'waiting'
             const color = ok ? theme.colors.success : waiting ? theme.colors.textSecondary : theme.colors.error

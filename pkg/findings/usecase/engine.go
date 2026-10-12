@@ -148,6 +148,7 @@ func upsertAt(db *gorm.DB, kind string, detected []Detected, now time.Time) (Res
 			vals["occurrences"] = gorm.Expr("occurrences + 1")
 			vals["acknowledged_by_id"] = nil
 			vals["acknowledged_at"] = nil
+			vals["note"] = "" // a new episode starts without the old closing note
 			vals["escalated_at"] = nil
 			vals["notified_at"] = nil
 			// only the run that really reopens it tells the Admins
