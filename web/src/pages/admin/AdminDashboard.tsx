@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import {
   UserPlus, CreditCard, BarChart3, Award, Flag, Gem, Navigation, Building2, BadgeCheck, Rocket, Calendar,
   Map, Car, MessagesSquare, AlertTriangle, Bell, Server, GraduationCap, Clock, FileText, Search,
-  ShieldCheck, ChevronRight, Bot, type LucideIcon,
+  ShieldCheck, ChevronRight, Bot, ShieldAlert, type LucideIcon,
 } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { GuideCard } from '../../components/shared/AttendanceCard';
 import ForYouCard from '../../components/shared/ForYouCard';
 import AssistantPanel from '../../components/shared/AssistantPanel';
+import ProblemsCard from '../../components/shared/ProblemsCard';
+import { findingsApi } from '../../services/findingsApi';
 
 interface Tile {
   Icon: LucideIcon;
@@ -69,12 +71,14 @@ const AUDIT: Tile[] = [
   { Icon: Search, color: '#64748B', title: 'Lost & Found', subtitle: 'Item Registry', page: 'lost-and-found' },
   { Icon: BarChart3, color: SUCCESS, title: 'Daily Analytics', subtitle: 'Attendance, incidents & trends', page: 'daily-summary' },
   { Icon: BarChart3, color: INFO, title: 'Analytics Studio', subtitle: 'Charts, trends & estimates', page: 'insights' },
+  { Icon: ShieldAlert, color: ERROR, title: 'Problems', subtitle: 'What the system found by itself', page: 'findings' },
 ];
 
 const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [totalUsers, setTotalUsers] = useState(0);
+  const [problems, setProblems] = useState<{ open: number; critical: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,8 +97,12 @@ const AdminDashboard: React.FC = () => {
       }
     };
     load();
+    const loadProblems = () => findingsApi.summary()
+      .then((r) => { if (!cancelled && r.success && r.data) setProblems({ open: r.data.open, critical: r.data.critical }); })
+      .catch(() => { /* no badge */ });
+    loadProblems();
     // The phone re-reads these every 60 seconds while the screen is open.
-    const timer = setInterval(load, 60000);
+    const timer = setInterval(() => { load(); loadProblems(); }, 60000);
     return () => { cancelled = true; clearInterval(timer); };
   }, []);
 
@@ -109,8 +117,16 @@ const AdminDashboard: React.FC = () => {
           aria-label={`${t.title} - ${t.subtitle}`}
           className="text-left bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition"
         >
-          <span className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: t.color }}>
+          <span className="relative w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: t.color }}>
             <t.Icon className="w-6 h-6 text-white" />
+            {t.page === 'findings' && problems && problems.open > 0 && (
+              <span
+                className={`absolute -top-2 -right-2 min-w-[1.5rem] h-6 px-1.5 rounded-full text-xs font-extrabold text-white flex items-center justify-center ${problems.critical > 0 ? 'bg-red-600' : 'bg-amber-500'}`}
+                aria-label={`${problems.open} need attention`}
+              >
+                {problems.open}
+              </span>
+            )}
           </span>
           <span className="block text-base font-bold text-gray-900">{t.title}</span>
           <span className="block text-sm text-gray-500 mt-0.5">{t.subtitle}</span>
@@ -167,6 +183,7 @@ const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
+      <ProblemsCard />
       <ForYouCard />
       <GuideCard withAssistant={false} />
 

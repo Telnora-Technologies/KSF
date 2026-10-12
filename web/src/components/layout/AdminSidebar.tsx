@@ -55,6 +55,7 @@ const PARENT_TAB: Record<string, string> = {
   'verify-personnel': 'operations',
   'emergency-push': 'operations',
   notifications: 'dashboard',
+  findings: 'dashboard',
 };
 
 const AdminSidebar: React.FC<AdminSidebarProps> = ({ isOpen, onClose, currentPage, onPageChange }) => {

@@ -7,7 +7,7 @@
 
 // Page ids each role section understands (taken from the *Layout.tsx switch cases).
 const PAGES: Record<string, string[]> = {
-  '/admin': ['reports', 'incidents', 'operations', 'chat', 'operation-map', 'routine-checks', 'bulk-import', 'attendance', 'schedules', 'alerts'],
+  '/admin': ['reports', 'incidents', 'operations', 'chat', 'operation-map', 'routine-checks', 'bulk-import', 'attendance', 'schedules', 'alerts', 'findings'],
   '/gideon': ['incidents', 'shifts', 'chat', 'operation-map', 'routine-checks', 'attendance', 'alerts'],
   '/inventory': ['items', 'requests', 'reports', 'chat'],
   '/secretariat': ['meetings', 'minutes', 'actions', 'letters', 'notices', 'register', 'library', 'chat'],
@@ -39,6 +39,8 @@ const TARGETS: Record<string, { pages: string[]; bases?: string[] }> = {
   special_role_assignment: { pages: ['my-leadership'] },
   parking_zone_full: { pages: ['parking-zones'], bases: ['/traffic-unit'] },
   parking_zone: { pages: ['parking-zones'], bases: ['/traffic-unit'] },
+  // A problem the system found by itself (Admin only): opens the Problems page on that one finding.
+  finding: { pages: ['findings'], bases: ['/admin'] },
 };
 
 export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
@@ -70,7 +72,7 @@ function secretariatOpenPath(referenceType: string, base: string): string | null
 
 // `pathname` is the current address (the first part is the role's section, e.g. /m-and-e).
 // Returns the address to go to, or null when this role has no screen for the notification.
-export function notificationOpenPath(referenceType: string | undefined, pathname: string): string | null {
+export function notificationOpenPath(referenceType: string | undefined, pathname: string, referenceId?: number): string | null {
   if (!referenceType) return null;
   const base = '/' + (pathname.split('/')[1] || '');
   if (referenceType.startsWith('sec_')) return secretariatOpenPath(referenceType, base);
@@ -79,5 +81,7 @@ export function notificationOpenPath(referenceType: string | undefined, pathname
   if (!available || !target) return null;
   if (target.bases && !target.bases.includes(base)) return null;
   const page = target.pages.find((p) => available.includes(p));
-  return page ? `${base}?page=${page}` : null;
+  if (!page) return null;
+  if (referenceType === 'finding' && referenceId) return `${base}?page=${page}&id=${referenceId}`;
+  return `${base}?page=${page}`;
 }
