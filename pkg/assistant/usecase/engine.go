@@ -48,6 +48,8 @@ type fieldDef struct {
 	// Silent questions are never asked: they are filled only from the sentence or from what the
 	// conversation already settled (a team filter, for example).
 	Silent bool
+	// Why says, in plain words, why this question is asked (shown when the person taps "Why?").
+	Why string
 }
 
 // result is what an action reports when it has been carried out.
@@ -75,6 +77,8 @@ type flowDef struct {
 	// Who says which people may use this. Left empty it is Admin only, so a flow written for the
 	// Admin can never be reached by anyone else by accident. The server checks it on every message.
 	Who func(db *gorm.DB, actor userModel.Users) bool
+	// Explain, if set, gives the reasons behind the summary (the facts and rules used), for "Why?".
+	Explain func(db *gorm.DB, f fields) []string
 }
 
 var flows []flowDef
@@ -118,6 +122,8 @@ func Message(actor userModel.Users, in model.Request) (model.Response, error) {
 	db := database.GetDB()
 	f := cleanFields(in.Fields)
 	withActor(f, actor)
+	// Spoken or hurried words are tidied first (fillers, "comma", number words), so typing and speech behave alike.
+	in.Answer = cleanSpoken(db, in.Flow, in.Answer)
 	if in.Flow == "" {
 		return start(db, actor, in), nil
 	}
@@ -193,6 +199,17 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 		return opening(db, actor)
 	}
 	mem, haveMem := recall(actor.ID)
+	// Several tasks in one sentence ("plan a meeting and send a notice"): do them one at a time, each confirmed.
+	var planRest, planIntro []string
+	if parts := splitPlan(db, actor, text); len(parts) >= 2 {
+		planRest, text = parts[1:], parts[0]
+		planIntro = []string{fmt.Sprintf("I can do these %d things, one after the other. I will ask you to confirm each one:", len(parts))}
+		for i, p := range parts {
+			if pf := pickFlow(db, actor, p); pf != nil {
+				planIntro = append(planIntro, fmt.Sprintf("%d. %s", i+1, strings.TrimRight(pf.Title, "?.")))
+			}
+		}
+	}
 	// A sentence about the store ("where is radio 14", "how many vests") belongs to the Guardian's flows, not
 	// to the person or incident look-ups that share its words.
 	fl := inventoryFirst(db, actor, text)
@@ -234,7 +251,10 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 	if fl != nil {
 		f := fields{}
 		withActor(f, actor)
-		pre := []string{"OK: " + strings.TrimRight(fl.Title, "?.") + "."}
+		if len(planRest) > 0 {
+			f["plan_next"] = encodePlan(planRest)
+		}
+		pre := append(planIntro, "OK: "+strings.TrimRight(fl.Title, "?.")+".")
 		// Nothing here ever deletes. Offer the safe, undoable alternative instead.
 		if fl.ID == "change-operation" && strings.Contains(normalise(text), "delete") {
 			pre = []string{"I do not delete operations, because that cannot be undone. I can archive it instead: it is hidden and keeps all its records."}
@@ -484,6 +504,21 @@ func apply(db *gorm.DB, fd fieldDef, f fields, answer, choice string) (ok bool, 
 func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model.Request) model.Response {
 	resp := model.Response{Messages: []string{}, Flow: fl.ID, Fields: f}
 
+	// Corrections and commands in the middle of a task ("make it 20", "go back", "start again", "why?").
+	if !in.Confirm {
+		if r, handled := smartCommand(db, actor, fl, f, in); handled {
+			return r
+		}
+	}
+	// Typed something at the summary that is not a command: say what can be done instead of ignoring it.
+	if in.Answer != "" && !in.Confirm && fl.Lookup == nil && pendingField(fl, f) == nil && in.Choice == "" {
+		resp.Messages = []string{"I did not understand that as a change. Tap Yes to go ahead, or tell me what to change, for example “change the date to Friday”."}
+		resp.Summary = append(fl.Summary(db, f), warningLines(db, fl.ID, f)...)
+		resp.NeedsConfirm = true
+		decorate(db, fl, f, &resp)
+		return resp
+	}
+
 	pending := pendingField(fl, f)
 	if pending != nil && (in.Answer != "" || in.Choice != "") {
 		ok, msg, ask := apply(db, *pending, f, strings.TrimSpace(in.Answer), in.Choice)
@@ -512,6 +547,7 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 
 	if pending = pendingField(fl, f); pending != nil {
 		resp.Ask = askFor(db, *pending, f)
+		decorate(db, fl, f, &resp)
 		return resp
 	}
 
@@ -526,6 +562,9 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 			resp.Messages = res.Messages
 		}
 		resp.Menu = append(res.Follow, menu(db, actor)...)
+		if nxt, ok := chainNext(db, actor, f, resp.Messages); ok && err == nil {
+			return nxt
+		}
 		resp.Fields = fields{}
 		return resp
 	}
@@ -534,6 +573,7 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 		resp.Messages = []string{"Please check this before I go ahead:"}
 		resp.Summary = append(fl.Summary(db, f), warningLines(db, fl.ID, f)...)
 		resp.NeedsConfirm = true
+		decorate(db, fl, f, &resp)
 		return resp
 	}
 
@@ -590,6 +630,10 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 	resp.Messages = res.Messages
 	resp.Secret = res.Secret
 	resp.Menu = append(res.Follow, model.Option{Value: "menu", Label: "Something else", Flow: ""})
+	if nxt, ok := chainNext(db, actor, f, resp.Messages); ok {
+		nxt.Secret = res.Secret
+		return nxt
+	}
 	return resp
 }
 
@@ -655,7 +699,11 @@ func parseDate(v string) (string, error) {
 			return d.Format("2006-01-02"), nil
 		}
 	}
-	return "", errors.New("I could not read that date. Type it like 2026-10-12 or 12/10/2026, or tap Today or Tomorrow.")
+	// "friday", "next monday", "20 oct", "in 3 days"
+	if d, ok := secUsecase.ParseDue(v, now); ok {
+		return d, nil
+	}
+	return "", errors.New("I could not read that date. Type it like 2026-10-12 or 12/10/2026, or say Friday, or tap Today or Tomorrow.")
 }
 
 func dateOptions() []model.Option {

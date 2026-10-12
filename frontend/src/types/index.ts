@@ -1817,6 +1817,10 @@ export interface AssistantResponse {
   done: boolean;
   menu?: AssistantOption[];
   secret?: string;
+  // What the Assistant understood so far, as tappable chips (value "edit:<field>").
+  understood?: AssistantOption[];
+  // Helper buttons ("Why?", "Go back", "Start again"): tapping sends the value as typed text.
+  extras?: AssistantOption[];
 }
 // Secretariat (the Secretary): meetings, minutes, actions, letters, notices, register, library. No money anywhere.
 // Nothing is deleted: a record is "withdrawn" with a reason and stays in the history.

@@ -84,8 +84,19 @@ const AssistantScreen = () => {
     send({ flow: '', fields: {} })
   }
 
+  // Tap a chip to change just that answer; tap a helper to ask Why, go back or start again.
+  const tapUnderstood = (o: AssistantOption) => {
+    setSecret(null)
+    send({ flow, fields, choice: o.value }, `Change: ${o.label}`)
+  }
+  const tapExtra = (o: AssistantOption) => {
+    setSecret(null)
+    send({ flow, fields, answer: o.value }, o.label)
+  }
+
   const hint =
-    idle ? 'Tell me what to do, e.g. create an operation'
+    state?.needs_confirm ? 'Change something? e.g. make it 20'
+    : idle ? 'Tell me what to do, e.g. create an operation'
     : ask?.kind === 'person' ? 'Type a name'
     : ask?.kind === 'date' ? 'Type a date, e.g. 2026-10-20'
     : ask?.kind === 'time' ? 'Type a time, e.g. 8:30 am'
@@ -136,12 +147,33 @@ const AssistantScreen = () => {
             </View>
           ) : null}
 
+          {!busy && (ask || state?.needs_confirm) && state?.understood?.length ? (
+            <View style={{ gap: 6 }}>
+              <Text style={styles.understoodTitle}>I understood (tap one to change it):</Text>
+              <View style={styles.chips}>
+                {state.understood.map((o) => (
+                  <TouchableOpacity key={o.value} style={styles.understoodChip} onPress={() => tapUnderstood(o)} accessibilityRole="button" accessibilityLabel={`Change ${o.label}`}>
+                    <Text style={styles.understoodText}>{o.label}  ✎</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          ) : null}
+          {!busy && (ask || state?.needs_confirm) && state?.extras?.length ? (
+            <View style={styles.chips}>
+              {state.extras.map((o) => (
+                <TouchableOpacity key={o.value} style={styles.extraChip} onPress={() => tapExtra(o)} accessibilityRole="button" accessibilityLabel={o.label}>
+                  <Text style={styles.extraText}>{o.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
           {!busy && ask?.options?.length ? <View style={styles.chips}>{ask.options.map(chip)}</View> : null}
           {!busy && !ask && !state?.needs_confirm && state?.menu?.length ? <View style={styles.chips}>{state.menu.map(chip)}</View> : null}
         </ScrollView>
 
         {voice.error ? <Text style={styles.voiceError}>{voice.error}</Text> : null}
-        {typing || idle ? (
+        {typing || idle || state?.needs_confirm ? (
           <View style={styles.inputRow}>
             <TextInput
               style={styles.input}
@@ -202,6 +234,11 @@ const createStyles = (theme: AppTheme) =>
     input: { flex: 1, height: 48, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.background, color: theme.colors.text, paddingHorizontal: 14, fontSize: 15 },
     skipBtn: { height: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center', justifyContent: 'center' },
     skipText: { color: theme.colors.text, fontWeight: '700' },
+    understoodTitle: { fontSize: 12, fontWeight: '700', color: theme.colors.textSecondary },
+    understoodChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.card },
+    understoodText: { fontSize: 13, fontWeight: '600', color: theme.colors.text },
+    extraChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border },
+    extraText: { fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary },
     micBtn: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: theme.colors.primary, backgroundColor: theme.colors.card },
     micBtnOn: { backgroundColor: theme.colors.error ?? '#DC2626', borderColor: theme.colors.error ?? '#DC2626' },
     voiceError: { paddingHorizontal: 16, paddingTop: 8, color: theme.colors.warning, fontSize: 13 },

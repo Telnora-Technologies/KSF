@@ -76,6 +76,10 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
     send({ flow, fields, answer: t }, t);
   };
 
+  // Tap a chip to change just that answer; tap a helper to ask Why, go back or start again.
+  const tapUnderstood = (o: ApiAssistantOption) => { setSecret(null); send({ flow, fields, choice: o.value }, `Change: ${o.label}`); };
+  const tapExtra = (o: ApiAssistantOption) => { setSecret(null); send({ flow, fields, answer: o.value }, o.label); };
+
   const skip = () => send({ flow, fields, choice: '-' }, 'Skip');
   const confirm = () => send({ flow, fields, confirm: true }, 'Yes, do it');
   const cancel = () => { setSecret(null); push([{ from: 'me', text: 'No, cancel' }]); send({ flow: '', fields: {} }); };
@@ -122,6 +126,24 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
             </div>
           )}
 
+          {!busy && (ask || state?.needs_confirm) && state?.understood && state.understood.length > 0 && (
+            <div>
+              <div className="text-xs font-bold text-gray-500 mb-1">I understood (tap one to change it):</div>
+              <div className="flex flex-wrap gap-2">
+                {state.understood.map((o) => (
+                  <button key={o.value} onClick={() => tapUnderstood(o)} className="px-3 py-1.5 rounded-full bg-gray-100 border border-gray-300 text-gray-800 text-xs font-semibold hover:bg-gray-200">{o.label} ✎</button>
+                ))}
+              </div>
+            </div>
+          )}
+          {!busy && (ask || state?.needs_confirm) && state?.extras && state.extras.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {state.extras.map((o) => (
+                <button key={o.value} onClick={() => tapExtra(o)} className="px-3 py-1.5 rounded-full border border-gray-300 text-gray-600 text-xs font-semibold hover:bg-gray-100">{o.label}</button>
+              ))}
+            </div>
+          )}
+
           {!busy && ask?.options && ask.options.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {ask.options.map((o) => (
@@ -141,14 +163,14 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
         </div>
 
         {voice.error && <p className="px-4 pt-2 text-xs text-amber-700 bg-white">{voice.error}</p>}
-        {(typing || idle) && (
+        {(typing || idle || state?.needs_confirm) && (
           <form onSubmit={submit} className="p-3 bg-white border-t border-gray-200 flex gap-2">
             <input
               type={inputType}
               value={text}
               onChange={(e) => setText(e.target.value)}
               maxLength={300}
-              placeholder={voice.listening ? 'Listening… speak now' : idle ? 'Tell me what to do, e.g. create an operation' : ask?.kind === 'person' ? 'Type a name' : 'Type your answer'}
+              placeholder={voice.listening ? 'Listening… speak now' : state?.needs_confirm ? 'Change something? e.g. make it 20' : idle ? 'Tell me what to do, e.g. create an operation' : ask?.kind === 'person' ? 'Type a name' : 'Type your answer'}
               aria-label="Your answer"
               className="flex-1 h-12 rounded-xl border border-gray-300 px-4 text-sm bg-white"
             />

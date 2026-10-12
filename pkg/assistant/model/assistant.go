@@ -50,6 +50,12 @@ type Response struct {
 	Menu []Option `json:"menu,omitempty"`
 	// Secret is a temporary password, shown once on screen and never repeated.
 	Secret string `json:"secret,omitempty"`
+	// Understood lists, as tappable chips, what the Assistant took from the person so far ("Item: 10 Vest").
+	// Tapping one sends Choice "edit:<field>" to change just that answer.
+	Understood []Option `json:"understood,omitempty"`
+	// Extras are small helper buttons ("Why?", "Go back", "Start again"). Tapping one sends its Value as the
+	// typed answer, which the Assistant reads as a command.
+	Extras []Option `json:"extras,omitempty"`
 }
 
 const (

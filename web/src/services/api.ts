@@ -3703,6 +3703,10 @@ export interface ApiAssistantResponse {
     done: boolean;
     menu?: ApiAssistantOption[];
     secret?: string;
+    /** What the Assistant understood so far, as tappable chips (value "edit:<field>"). */
+    understood?: ApiAssistantOption[];
+    /** Helper buttons ("Why?", "Go back", "Start again"): tapping sends the value as typed text. */
+    extras?: ApiAssistantOption[];
 }
 
 export const assistantApi = {
