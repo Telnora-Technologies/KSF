@@ -73,7 +73,6 @@ const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [totalUsers, setTotalUsers] = useState(0);
-  const [recentActivity, setRecentActivity] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,7 +86,6 @@ const AdminDashboard: React.FC = () => {
         const a = analytics.status === 'fulfilled' && analytics.value.success ? analytics.value.data : null;
         const c = counts.status === 'fulfilled' && counts.value.success ? counts.value.data : null;
         setTotalUsers(a?.total_users ?? c?.total ?? 0);
-        setRecentActivity(a?.audits_last_7_days ?? 0);
       } catch {
         // keep the last numbers shown
       }
@@ -160,14 +158,10 @@ const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3">
         <div className="rounded-xl text-white p-5 text-center shadow-sm" style={{ backgroundColor: '#0C7A52' }}>
           <div className="text-4xl font-extrabold">{totalUsers}</div>
           <div className="text-sm font-bold mt-1">Total Users</div>
-        </div>
-        <div className="rounded-xl text-white p-5 text-center shadow-sm" style={{ backgroundColor: '#9B2C2C' }}>
-          <div className="text-4xl font-extrabold">{recentActivity}</div>
-          <div className="text-sm font-bold mt-1">Recent Activity</div>
         </div>
       </div>
 

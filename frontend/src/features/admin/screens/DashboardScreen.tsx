@@ -49,7 +49,6 @@ const AdminDashboardScreen = () => {
 
       <View style={styles.statsContainer}>
           <StatCard count={totalUsers} label="Total Users" color={theme.colors.success} />
-          <StatCard count={stats?.audits_last_7_days || 0} label="Recent Activity" color={theme.colors.error} />
       </View>
 
       <GuideCard withAssistant={false} />
