@@ -38,18 +38,33 @@ deliberately NOT part of this: the safety is built inside the Assistant, so the 
   bytes; 60 messages/minute per person.
 - Tests: pkg/assistant/usecase/guard_test.go (10), existing suite green.
 
-## In progress (3 parallel slices, each in its own worktree, merged after review)
-- Slice A (adm-*): edit operation, remove from roster, team lead, edit user/suspend, account roles (not Admin),
-  reset check-in phone, shifts, roster look-up.
-- Slice B (adm-*): incident look-ups + note/close/reassign, recall broadcast + receipts, blacklist look-up/add/
-  deactivate, rule triggers list/toggle, Admin zone-status, audit trail, lost-and-found look-ups.
-- Slice C (sec2-*, inv2-*): Secretariat and Inventory gaps (cancel/hold meeting, reassign/withdraw action,
-  withdraw minutes/register/document, matters, library, roll-call reopen/remove/mark-all, item edit/count, requests,
-  kits, Admin desk).
+### Item 2 - more abilities (merged 2026-10-12, all committed and pushed, NOT deployed)
+- Slice A `adm-*` (sliceA_*.go): edit operation (name/venue/date/times/last day), remove from roster, team lead, edit user
+  (phone/email/suspend/activate), account roles (never Admin), reset check-in phone, shift create/reassign/complete,
+  who is on the roster. Gap: no way to clear a Gideon (needs a backend function).
+- Slice B `adm-*` (sliceB_*.go): open incidents / detail / note / close / reassign (reopen answers "not possible"), recall
+  broadcast + receipts, blacklist look-up / add / lift, rules list / toggle, Admin zone status, audit trail, lost and found.
+  Skipped: escalate (pointless for the Admin), accept (backend refuses the Admin by design), emergency push, uploads.
+- Slice C `sec2-*`, `inv2-*` (sliceC_*.go): cancel/hold meeting, reassign/withdraw action, withdraw minutes/register/document,
+  update register, matters link/close, library add/revise, submit draft, roll call reopen/remove/mark-all, Admin desk;
+  item edit, single count, undo any, equipment requests, kits. Note: roll-call "remove entry" really deletes the row of an
+  OPEN roll call (existing backend behaviour, the screens already do it); say if it should go.
+- Menu: `adm-`, `sec2-`, `inv2-` flows never appear on the short menu (reached by saying what is wanted).
+
+### Proactive watching (pkg/findings, merged, NOT deployed; creates tables `findings` and `job_runs`)
+- 13 detectors every 5 min (first run 2 min after start-up): op_no_gideon, op_thin_roster, open_checkin_old,
+  incident_unassigned, incident_stale, equipment_overdue, letters_no_owner, actions_no_owner, checkin_refusals,
+  routine_unanswered, op_stuck, job_stale, no_push_token_admin. One notification per Admin when a finding opens, one
+  escalation after 24 h if a critical one is still unseen. Auto-resolve, reopen, ack/resolve by the Admin, ranking with a
+  stated reason. Heartbeats (`job_runs`) written by 9 existing schedulers (Beat lines only). API /api/v1/findings (Admin).
+  Contract for the UIs: FINDINGS_CONTRACT.md. Assistant: adm-attention ("any problems?"), adm-finding-ack,
+  adm-finding-resolve, adm-run-checks (sliceD_*.go). Guide: admin-problems, admin-assistant-agent (81 topics).
+- Limits: incident severities in the app are only minor/moderate/critical (so "high" never occurs); if the findings job itself
+  dies no alarm can be raised (the summary screen shows it as stale); NOT run on real MySQL.
+- Web + phone Problems screens: being built (helpers), phone needs APK 1.0.11 (not built).
 
 ## Next (not started, awaiting the owner's go)
-1. Proactive watching: a `findings` table (kind, subject, severity, first/last seen, status open/acknowledged/
-   resolved, why), idempotent detectors on a scheduler with heartbeat, one summary notification per finding.
+1. (DONE, see above) Proactive watching.
 2. Noise control for left-area, gone-quiet, GPS anomaly, blacklist/incident-frequency alerts.
 3. "What needs attention and why" + multi-step plans with one confirm; web + phone findings list; guide topics.
 4. Real passes: browser + emulator on a local copy (never create accounts or type passwords on the live system).
