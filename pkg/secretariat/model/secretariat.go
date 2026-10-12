@@ -1,0 +1,257 @@
+package model
+
+// Secretariat (the Secretary's role): the force's paperwork and memory. Meetings and invitations, minutes with
+// decisions and actions, letters and circulars with reference numbers, notices with read receipts, the
+// correspondence register, the document library, and the Operation File.
+//
+// The Secretary works with, and answers to, the Admin (owner decision 2026-10-12): letters are approved by the
+// Admin only, and overdue actions are escalated to the Admin, never to a Gideon. Nothing is ever deleted: a
+// record is withdrawn with a reason and stays in the history. No money anywhere. No AI.
+
+import (
+	"time"
+
+	"github.com/ksf-service/config/database"
+	"github.com/ksf-service/utils/dbmigrate"
+)
+
+const (
+	// Meeting status.
+	MeetPlanned   = "planned"
+	MeetHeld      = "held"
+	MeetCancelled = "cancelled"
+
+	// Replies to an invitation.
+	ReplyPending = "pending"
+	ReplyComing  = "coming"
+	ReplyCannot  = "cannot"
+
+	// Records: filed or withdrawn (never deleted).
+	StatusFiled     = "filed"
+	StatusWithdrawn = "withdrawn"
+
+	// Action status.
+	ActionOpen      = "open"
+	ActionDone      = "done"
+	ActionWithdrawn = "withdrawn"
+
+	// Document kinds.
+	KindLetter   = "letter"
+	KindMemo     = "memo"
+	KindCircular = "circular"
+
+	// Document status. A letter or memo is drafted by the Secretary, sent for approval, and sealed (numbered and
+	// sent) only when the Admin approves. A circular may be sealed directly by the Secretary.
+	DocDraft     = "draft"
+	DocAwaiting  = "awaiting"
+	DocSealed    = "sealed"
+	DocWithdrawn = "withdrawn"
+
+	// Who may open a record.
+	ConfNormal     = "normal"
+	ConfRestricted = "restricted" // only the named people (meeting people / addressee) and the Secretary and Admin
+	ConfAdminOnly  = "admin"      // the Admin (and the Secretary who wrote it)
+
+	// Reference kinds: KSF/MIN/2026/0007.
+	RefMinutes  = "MIN"
+	RefOutgoing = "OUT"
+	RefIncoming = "IN"
+	RefCircular = "CIR"
+	RefMemo     = "MEM"
+
+	// Register.
+	DirIn  = "in"
+	DirOut = "out"
+
+	RegReceived = "received"
+	RegWith     = "with"
+	RegAnswered = "answered"
+	RegClosed   = "closed"
+)
+
+func (Meeting) TableName() string         { return "sec_meetings" }
+func (MeetingPerson) TableName() string   { return "sec_meeting_people" }
+func (Minute) TableName() string          { return "sec_minutes" }
+func (Decision) TableName() string        { return "sec_decisions" }
+func (Action) TableName() string          { return "sec_actions" }
+func (Document) TableName() string        { return "sec_documents" }
+func (Notice) TableName() string          { return "sec_notices" }
+func (NoticeRecipient) TableName() string { return "sec_notice_recipients" }
+func (RegisterEntry) TableName() string   { return "sec_register" }
+func (LibraryItem) TableName() string     { return "sec_library" }
+func (Counter) TableName() string         { return "sec_counters" }
+
+// Counter hands out the next reference number per kind and year.
+type Counter struct {
+	ID   uint   `json:"id"`
+	Kind string `gorm:"type:varchar(8);uniqueIndex:idx_sec_counter;not null" json:"kind"`
+	Year int    `gorm:"uniqueIndex:idx_sec_counter;not null" json:"year"`
+	N    int    `gorm:"not null;default:0" json:"n"`
+}
+
+// Meeting is a planned or held meeting. StartsAt is stored as a real moment; the screens show Nigerian time.
+type Meeting struct {
+	ID        uint       `json:"id"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+	Title     string     `gorm:"type:varchar(160);not null" json:"title"`
+	Venue     string     `gorm:"type:varchar(160)" json:"venue,omitempty"`
+	Agenda    string     `gorm:"type:text" json:"agenda,omitempty"`
+	StartsAt  time.Time  `gorm:"index;not null" json:"starts_at"`
+	EndsAt    *time.Time `json:"ends_at,omitempty"`
+	Status    string     `gorm:"type:varchar(12);index;not null;default:'planned'" json:"status"`
+	// Recurrence: "", "weekly" or "monthly". The next one is created when this one is marked held.
+	Recurrence string `gorm:"type:varchar(10)" json:"recurrence,omitempty"`
+	// CancelReason is filled when a meeting is cancelled.
+	CancelReason string `gorm:"type:varchar(255)" json:"cancel_reason,omitempty"`
+	CreatedBy    uint   `gorm:"index;not null" json:"created_by"`
+	Remindered   bool   `gorm:"default:false" json:"-"` // the one-hour reminder went out
+	Confidential string `gorm:"type:varchar(12);default:'normal'" json:"confidentiality"`
+}
+
+// MeetingPerson is one invited person (an account) or guest (a typed name, no account).
+type MeetingPerson struct {
+	ID        uint   `json:"id"`
+	MeetingID uint   `gorm:"index;not null" json:"meeting_id"`
+	UserID    uint   `gorm:"index" json:"user_id"` // 0 for a guest
+	GuestName string `gorm:"type:varchar(120)" json:"guest_name,omitempty"`
+	Reply     string `gorm:"type:varchar(10);not null;default:'pending'" json:"reply"`
+	Reason    string `gorm:"type:varchar(255)" json:"reason,omitempty"`
+	Present   bool   `gorm:"default:false" json:"present"`
+	Apology   bool   `gorm:"default:false" json:"apology"`
+}
+
+// Minute is the formatted minutes of one meeting (a meeting may have a later correction as a new minute).
+type Minute struct {
+	ID           uint      `json:"id"`
+	CreatedAt    time.Time `gorm:"index" json:"created_at"`
+	MeetingID    uint      `gorm:"index" json:"meeting_id"`
+	RefCode      string    `gorm:"type:varchar(30);uniqueIndex;not null" json:"ref_code"`
+	Title        string    `gorm:"type:varchar(160)" json:"title"`
+	Body         string    `gorm:"type:text" json:"body"` // the finished, formatted minutes
+	Status       string    `gorm:"type:varchar(12);index;not null;default:'filed'" json:"status"`
+	Withdrawn    string    `gorm:"type:varchar(255)" json:"withdrawn_reason,omitempty"`
+	Confidential string    `gorm:"type:varchar(12);default:'normal'" json:"confidentiality"`
+	CreatedBy    uint      `gorm:"index;not null" json:"created_by"`
+}
+
+// Decision is one decision recorded in a minute.
+type Decision struct {
+	ID        uint      `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	MinuteID  uint      `gorm:"index;not null" json:"minute_id"`
+	MeetingID uint      `gorm:"index" json:"meeting_id"`
+	Text      string    `gorm:"type:text;not null" json:"text"`
+}
+
+// Action is something a person must do by a day. It chases itself (see chase.go); escalation goes to the Admin.
+type Action struct {
+	ID        uint       `json:"id"`
+	CreatedAt time.Time  `gorm:"index" json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+	MeetingID uint       `gorm:"index" json:"meeting_id,omitempty"`
+	MinuteID  uint       `gorm:"index" json:"minute_id,omitempty"`
+	Text      string     `gorm:"type:varchar(500);not null" json:"text"`
+	OwnerID   uint       `gorm:"index" json:"owner_id"`                            // 0 = nobody yet (the morning view flags it)
+	OwnerText string     `gorm:"type:varchar(120)" json:"owner_text,omitempty"`    // the name as typed, when no account matched
+	DueDate   string     `gorm:"type:varchar(10);index" json:"due_date,omitempty"` // YYYY-MM-DD, Nigerian time
+	Status    string     `gorm:"type:varchar(12);index;not null;default:'open'" json:"status"`
+	DoneAt    *time.Time `json:"done_at,omitempty"`
+	DoneNote  string     `gorm:"type:varchar(255)" json:"done_note,omitempty"`
+	Withdrawn string     `gorm:"type:varchar(255)" json:"withdrawn_reason,omitempty"`
+	CreatedBy uint       `gorm:"index" json:"created_by"`
+	// Chase memory so each step happens once.
+	NudgedDay   string `gorm:"type:varchar(10)" json:"-"` // the day the "due tomorrow" nudge went out
+	ChasedDay   string `gorm:"type:varchar(10)" json:"-"` // the last day the owner was chased for being overdue
+	AdminTold   bool   `gorm:"default:false" json:"-"`    // the Admin was told it is badly overdue
+	OperationID uint   `gorm:"index" json:"operation_id,omitempty"`
+}
+
+// Document is a letter, memo or circular. RefCode is empty until it is sealed.
+type Document struct {
+	ID           uint       `json:"id"`
+	CreatedAt    time.Time  `gorm:"index" json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+	Kind         string     `gorm:"type:varchar(10);index;not null" json:"kind"`
+	Template     string     `gorm:"type:varchar(40)" json:"template,omitempty"`
+	RefCode      string     `gorm:"type:varchar(30);index" json:"ref_code,omitempty"`
+	Subject      string     `gorm:"type:varchar(200);not null" json:"subject"`
+	To           string     `gorm:"column:addressee;type:varchar(200)" json:"to,omitempty"` // addressee as written on the letter
+	Body         string     `gorm:"type:text" json:"body"`
+	Audience     string     `gorm:"type:varchar(60)" json:"audience,omitempty"` // circular: "all", "role:<name>", "operation:<id>"
+	Status       string     `gorm:"type:varchar(12);index;not null;default:'draft'" json:"status"`
+	ReturnNote   string     `gorm:"type:varchar(255)" json:"return_note,omitempty"` // why the Admin sent it back
+	Withdrawn    string     `gorm:"type:varchar(255)" json:"withdrawn_reason,omitempty"`
+	Confidential string     `gorm:"type:varchar(12);default:'normal'" json:"confidentiality"`
+	OperationID  uint       `gorm:"index" json:"operation_id,omitempty"`
+	CreatedBy    uint       `gorm:"index;not null" json:"created_by"`
+	ApprovedBy   uint       `json:"approved_by,omitempty"`
+	SealedAt     *time.Time `json:"sealed_at,omitempty"`
+	NoticeID     uint       `gorm:"index" json:"notice_id,omitempty"` // the notice a sealed circular became
+}
+
+// Notice is something sent to a group, with read receipts (who has not read it is a live list).
+type Notice struct {
+	ID         uint      `json:"id"`
+	CreatedAt  time.Time `gorm:"index" json:"created_at"`
+	Title      string    `gorm:"type:varchar(200);not null" json:"title"`
+	Body       string    `gorm:"type:text" json:"body"`
+	Audience   string    `gorm:"type:varchar(60)" json:"audience"`
+	RefCode    string    `gorm:"type:varchar(30)" json:"ref_code,omitempty"`
+	DocumentID uint      `gorm:"index" json:"document_id,omitempty"`
+	CreatedBy  uint      `gorm:"index;not null" json:"created_by"`
+	Withdrawn  string    `gorm:"type:varchar(255)" json:"withdrawn_reason,omitempty"`
+}
+
+// NoticeRecipient is one person the notice was sent to; ReadAt is set when they open it.
+type NoticeRecipient struct {
+	ID       uint       `json:"id"`
+	NoticeID uint       `gorm:"uniqueIndex:idx_sec_notice_user;index;not null" json:"notice_id"`
+	UserID   uint       `gorm:"uniqueIndex:idx_sec_notice_user;index;not null" json:"user_id"`
+	ReadAt   *time.Time `json:"read_at,omitempty"`
+	// RemindedAt: the last time this person was reminded to read it.
+	RemindedAt *time.Time `json:"-"`
+}
+
+// RegisterEntry is one line of the correspondence book (letters in and out).
+type RegisterEntry struct {
+	ID         uint      `json:"id"`
+	CreatedAt  time.Time `gorm:"index" json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+	Direction  string    `gorm:"type:varchar(4);index;not null" json:"direction"`
+	RefCode    string    `gorm:"type:varchar(30);uniqueIndex;not null" json:"ref_code"`
+	Party      string    `gorm:"type:varchar(160);not null" json:"party"` // from (in) or to (out)
+	Subject    string    `gorm:"type:varchar(200);not null" json:"subject"`
+	DateOn     string    `gorm:"type:varchar(10);index" json:"date_on"` // the date on the letter, YYYY-MM-DD
+	Status     string    `gorm:"type:varchar(10);index;not null;default:'received'" json:"status"`
+	WithUserID uint      `gorm:"index" json:"with_user_id,omitempty"` // who is dealing with it
+	ReplyDue   string    `gorm:"type:varchar(10)" json:"reply_due,omitempty"`
+	Notes      string    `gorm:"type:varchar(500)" json:"notes,omitempty"`
+	Photo      string    `gorm:"type:text" json:"photo,omitempty"` // a photo of the letter
+	DocumentID uint      `gorm:"index" json:"document_id,omitempty"`
+	CreatedBy  uint      `gorm:"index;not null" json:"created_by"`
+	Withdrawn  string    `gorm:"type:varchar(255)" json:"withdrawn_reason,omitempty"`
+	// Chase memory for "waiting for a reply".
+	ChasedDay    string `gorm:"type:varchar(10)" json:"-"`
+	Confidential string `gorm:"type:varchar(12);default:'normal'" json:"confidentiality"`
+}
+
+// LibraryItem is a standing document everyone can read (constitution, policy, standing orders).
+type LibraryItem struct {
+	ID        uint      `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Title     string    `gorm:"type:varchar(200);not null;index" json:"title"`
+	Category  string    `gorm:"type:varchar(60);index" json:"category"`
+	Body      string    `gorm:"type:text" json:"body"`
+	Version   int       `gorm:"default:1" json:"version"`
+	Active    bool      `gorm:"default:true;index" json:"active"`
+	AddedBy   uint      `json:"added_by"`
+}
+
+// Init creates the tables (additive, safe to repeat).
+func Init() {
+	db := database.GetDB()
+	dbmigrate.Check(db.AutoMigrate(&Counter{}, &Meeting{}, &MeetingPerson{}, &Minute{}, &Decision{}, &Action{},
+		&Document{}, &Notice{}, &NoticeRecipient{}, &RegisterEntry{}, &LibraryItem{}))
+}

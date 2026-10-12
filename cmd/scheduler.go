@@ -10,6 +10,7 @@ import (
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	operationsUsecase "github.com/ksf-service/pkg/operations/usecase"
+	secretariatUsecase "github.com/ksf-service/pkg/secretariat/usecase"
 	ruleEngineUsecase "github.com/ksf-service/pkg/rule_engine/usecase"
 	shiftsUsecase "github.com/ksf-service/pkg/shifts/usecase"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
@@ -298,6 +299,19 @@ func StartOperationStartScheduler() {
 		defer ticker.Stop()
 		for range ticker.C {
 			safego.Run("operation start check", runOperationStartCheck)
+		}
+	}()
+}
+
+// StartSecretariatScheduler runs every ten minutes: meeting reminders (one hour ahead), the action chase
+// (nudge, overdue, then the Admin) and overdue replies in the correspondence register.
+func StartSecretariatScheduler() {
+	go func() {
+		defer safego.Recover("cmd.StartSecretariatScheduler")
+		ticker := time.NewTicker(10 * time.Minute)
+		defer ticker.Stop()
+		for range ticker.C {
+			safego.Run("secretariat chase", secretariatUsecase.RunAll)
 		}
 	}()
 }

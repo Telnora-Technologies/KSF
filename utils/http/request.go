@@ -855,6 +855,38 @@ func AuthMiddlewareAdminOrInventory(next http.Handler) http.Handler {
 	})
 }
 
+// AuthMiddlewareAdminOrSecretariat lets in the Admin and the Secretary (the Secretariat role): the tier that
+// keeps the force's minutes, letters, register and library. Everyone else reaches only the few secretariat
+// routes open to every signed-in person (their own actions, invitations and notices).
+func AuthMiddlewareAdminOrSecretariat(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _, err := fetchUserFromToken(r)
+		if err != nil {
+			log.Println("error fetching user from token:", err)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
+			return
+		}
+		if err = user.GetRoles(); err != nil {
+			log.Println("error getting user roles", err)
+			SendSuccessResponse(w, false, nil, "Invalid user", 405)
+			return
+		}
+		isAuthorized := false
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_SECRETARIAT) {
+				isAuthorized = true
+				break
+			}
+		}
+		if !isAuthorized {
+			log.Println("user does not have admin or secretariat role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, withLoggedInUser(r, user))
+	})
+}
+
 func AuthMiddlewareGideon(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, _, err := fetchUserFromToken(r)
