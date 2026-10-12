@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useGetAttendanceQuery } from '../../../state/features/apiSlice';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../../state/store';
+import { useGetAttendanceQuery, useGetOperationsQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 import type { AttendanceRecord } from '../../../types';
@@ -46,7 +48,17 @@ const AttendanceScreen = () => {
   const today = dayKey(new Date());
   // null = by operation (the running operations, whichever day each check-in was made); a date = that day.
   const [day, setDay] = useState<string | null>(null);
-  const { data: records = [], isLoading, isError, refetch } = useGetAttendanceQuery(day ? { day } : undefined);
+  // 0 = every operation the person may see; otherwise one operation, running or finished, with all its check-ins.
+  const [operationId, setOperationId] = useState(0);
+  const { selectedRole } = useSelector((state: RootState) => state.auth);
+  const { data: records = [], isLoading, isError, refetch } = useGetAttendanceQuery(
+    day || operationId ? { ...(day ? { day } : {}), ...(operationId ? { operationId } : {}) } : undefined,
+  );
+  // Admin and M&E can pick any operation; for the others the choices are the operations in what they can see.
+  const { data: allOperations = [] } = useGetOperationsQuery(undefined, { skip: selectedRole !== 'admin' && selectedRole !== 'monitoring_evaluation' });
+  const operationChoices: { id: number; name: string }[] = allOperations.length > 0
+    ? [...allOperations].map((o: any) => ({ id: Number(o.id), name: o.title || o.name })).sort((a, b) => b.id - a.id)
+    : Array.from(new Map(records.filter((r) => r.operation_id).map((r) => [r.operation_id, { id: r.operation_id, name: r.operation_name || `Operation #${r.operation_id}` }])).values());
 
   const groups = new Map<string, AttendanceRecord[]>();
   records.forEach((r) => {
@@ -66,6 +78,19 @@ const AttendanceScreen = () => {
           <Text style={[styles.modeChipText, day !== null && styles.modeChipTextOn]}>By date</Text>
         </TouchableOpacity>
       </View>
+
+      {operationChoices.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.opChips} style={{ flexGrow: 0 }}>
+          <TouchableOpacity onPress={() => setOperationId(0)} accessibilityRole="button" accessibilityLabel="All operations" style={[styles.modeChip, operationId === 0 && styles.modeChipOn]}>
+            <Text style={[styles.modeChipText, operationId === 0 && styles.modeChipTextOn]}>{day === null ? 'All running' : 'All operations'}</Text>
+          </TouchableOpacity>
+          {operationChoices.map((o) => (
+            <TouchableOpacity key={o.id} onPress={() => setOperationId(o.id)} accessibilityRole="button" accessibilityLabel={`Show ${o.name}`} style={[styles.modeChip, operationId === o.id && styles.modeChipOn]}>
+              <Text style={[styles.modeChipText, operationId === o.id && styles.modeChipTextOn]}>{o.name}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      )}
 
       {day !== null && (
       <View style={styles.dayRow}>
@@ -156,6 +181,7 @@ const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     dayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20, paddingVertical: 12 },
     dayText: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
+    opChips: { gap: 8, paddingHorizontal: 20, paddingBottom: 8 },
     modeChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.card },
     modeChipOn: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
     modeChipText: { fontSize: 13, fontWeight: '700', color: theme.colors.text },

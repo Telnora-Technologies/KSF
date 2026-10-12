@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Loader2, LogIn, LogOut, MapPin, Users } from 'lucide-react';
 import { venueDistanceText } from '../../utils/distance';
-import { attendanceApi, ApiAttendanceRecord } from '../../services/api';
+import { attendanceApi, operationsApi, ApiAttendanceRecord } from '../../services/api';
 import { OnlineDot } from '../../components/shared/OnlineDot';
 
 // Twin of the phone's AttendanceScreen: who has checked in, BY OPERATION (one check-in and one check-out
@@ -32,6 +32,20 @@ const AttendancePage: React.FC = () => {
   const [records, setRecords] = useState<ApiAttendanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // 0 = every operation the person may see (the running ones in "By operation"); otherwise one operation,
+  // running or finished, with all of its check-ins.
+  const [operationId, setOperationId] = useState(0);
+  const [allOperations, setAllOperations] = useState<{ id: number; name: string }[]>([]);
+
+  // Admin and M&E may list every operation; for the others the picker falls back to the operations that
+  // appear in what they can see (below).
+  useEffect(() => {
+    operationsApi.getAllOperations().then((res) => {
+      if (res.success && Array.isArray(res.data)) {
+        setAllOperations(res.data.map((o: any) => ({ id: o.id, name: o.name })).sort((a: any, b: any) => b.id - a.id));
+      }
+    }).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,7 +53,7 @@ const AttendancePage: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        const res = await attendanceApi.list(day ? { day } : {});
+        const res = await attendanceApi.list({ ...(day ? { day } : {}), ...(operationId ? { operationId } : {}) });
         if (!cancelled) setRecords(res.success && Array.isArray(res.data) ? res.data : []);
       } catch (e: any) {
         if (!cancelled) setError(e?.message || 'Could not load attendance.');
@@ -48,7 +62,11 @@ const AttendancePage: React.FC = () => {
       }
     })();
     return () => { cancelled = true; };
-  }, [day]);
+  }, [day, operationId]);
+
+  const pickerOptions = allOperations.length > 0
+    ? allOperations
+    : Array.from(new Map(records.filter((r) => r.operation_id).map((r) => [r.operation_id, { id: r.operation_id, name: r.operation_name || `Operation #${r.operation_id}` }])).values());
 
   const groups = new Map<string, ApiAttendanceRecord[]>();
   records.forEach((r) => {
@@ -57,7 +75,9 @@ const AttendancePage: React.FC = () => {
   });
 
   return (
-    <div className="p-6 space-y-5 max-w-3xl">
+    // The page scrolls on its own (whatever layout holds it), with room under the last person.
+    <div className="h-full overflow-y-auto">
+    <div className="p-6 pb-24 space-y-5 max-w-3xl">
       <div className="flex items-center gap-3">
         <span className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center"><Users className="w-5 h-5 text-gray-700" /></span>
         <div>
@@ -71,6 +91,14 @@ const AttendancePage: React.FC = () => {
           className={`px-4 py-2 rounded-full text-sm font-bold border ${day === null ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'}`}>By operation</button>
         <button onClick={() => setDay(today)} aria-pressed={day !== null}
           className={`px-4 py-2 rounded-full text-sm font-bold border ${day !== null ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'}`}>By date</button>
+      </div>
+
+      <div className="flex justify-center">
+        <select value={operationId} onChange={(e) => setOperationId(Number(e.target.value))} aria-label="Operation"
+          className="h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-700 max-w-full">
+          <option value={0}>{day === null ? 'All running operations' : 'All operations'}</option>
+          {pickerOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
       </div>
 
       {day !== null && (
@@ -121,6 +149,7 @@ const AttendancePage: React.FC = () => {
           </div>
         ))
       )}
+    </div>
     </div>
   );
 };
