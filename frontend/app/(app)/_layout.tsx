@@ -458,6 +458,7 @@ export default function AppLayout() {
     secLibrary: { title: 'Library', icon: 'library-outline' },
     secOperationFile: { title: 'Operation file', icon: 'folder-open-outline' },
     secMyWork: { title: 'For you', icon: 'person-circle-outline' },
+    secAttendance: { title: 'Attendance', icon: 'checkmark-done-outline' },
   };
 
   const roleTabConfigs: Record<string, Record<string, { title?: string; icon?: string }>> = {
@@ -497,6 +498,7 @@ export default function AppLayout() {
       secRegister: { title: 'Letter book', icon: 'journal-outline' },
       secLibrary: { title: 'Library', icon: 'library-outline' },
       secOperationFile: { title: 'Operation file', icon: 'folder-open-outline' },
+      secAttendance: { title: 'Attendance', icon: 'checkmark-done-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
       settings: { title: 'Settings', icon: 'settings-outline' },
     },

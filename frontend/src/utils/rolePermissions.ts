@@ -111,7 +111,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'lost_and_found/index', 'lost_and_found/add', 'lost_and_found/[id]',
       'centralMap', 'dailySummary',
       // The Secretariat (the Admin approves the Secretary's letters, and can use every Secretariat screen).
-      'secHome', 'secMeetings', 'secMinutes', 'secActions', 'secLetters', 'secNotices', 'secRegister', 'secOperationFile',
+      'secHome', 'secMeetings', 'secMinutes', 'secActions', 'secLetters', 'secNotices', 'secRegister', 'secOperationFile', 'secAttendance',
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,
@@ -442,7 +442,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   secretariat: {
     allowedScreens: [
       'dashboard', 'secHome', 'secMeetings', 'secMinutes', 'secActions', 'secLetters', 'secNotices', 'secRegister',
-      'secOperationFile', 'secMyWork', 'secLibrary',
+      'secOperationFile', 'secAttendance', 'secMyWork', 'secLibrary',
       'notifications', 'settings', 'chat',
     ],
     features: {

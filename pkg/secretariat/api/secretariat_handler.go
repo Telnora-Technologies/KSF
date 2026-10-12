@@ -809,6 +809,183 @@ func CloseMatter(w http.ResponseWriter, r *http.Request) {
 	ok(w, nil, "Matter closed (it stays in the record)")
 }
 
+// ---- attendance: users, operations, roll calls
+
+func ListUsers(w http.ResponseWriter, r *http.Request) {
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	v, total, err := usecase.ListUsers(req.GetLoggedInUser(r), r.URL.Query().Get("search"), limit)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, map[string]interface{}{"people": v, "total": total}, "Users retrieved")
+}
+
+func AttendanceOf(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	if !good {
+		return
+	}
+	v, err := usecase.AttendanceOf(req.GetLoggedInUser(r), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Attendance retrieved")
+}
+
+func OperationsAttendance(w http.ResponseWriter, r *http.Request) {
+	v, err := usecase.AllOperationsAttendance(req.GetLoggedInUser(r), r.URL.Query().Get("scope"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Operations retrieved")
+}
+
+func OperationAttendance(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	if !good {
+		return
+	}
+	v, err := usecase.OperationAttendance(req.GetLoggedInUser(r), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Operation attendance")
+}
+
+func ListRollCalls(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	v, err := usecase.ListRollCalls(req.GetLoggedInUser(r), q.Get("kind"), qint(r, "operation_id"), q.Get("status"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Roll calls retrieved")
+}
+
+func StartRollCall(w http.ResponseWriter, r *http.Request) {
+	var b usecase.RollIn
+	if !body(w, r, &b) {
+		return
+	}
+	v, err := usecase.StartRollCall(req.GetLoggedInUser(r), b)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	created(w, v, "Roll call opened")
+}
+
+func GetRollCall(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	if !good {
+		return
+	}
+	v, err := usecase.GetRollCall(req.GetLoggedInUser(r), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Roll call retrieved")
+}
+
+func MarkEntries(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	var b struct {
+		UserIDs []uint `json:"user_ids"`
+		Status  string `json:"status"`
+		Note    string `json:"note"`
+	}
+	if !good || !body(w, r, &b) {
+		return
+	}
+	v, err := usecase.MarkEntries(req.GetLoggedInUser(r), id, b.UserIDs, b.Status, b.Note)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Saved")
+}
+
+func MarkGuest(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	var b struct {
+		Name   string `json:"name"`
+		Status string `json:"status"`
+	}
+	if !good || !body(w, r, &b) {
+		return
+	}
+	v, err := usecase.MarkGuest(req.GetLoggedInUser(r), id, b.Name, b.Status)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Saved")
+}
+
+func MarkAll(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	var b struct {
+		Status       string `json:"status"`
+		OnlyUnmarked bool   `json:"only_unmarked"`
+	}
+	if !good || !body(w, r, &b) {
+		return
+	}
+	v, err := usecase.MarkAll(req.GetLoggedInUser(r), id, b.Status, b.OnlyUnmarked)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Saved")
+}
+
+func RemoveEntry(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	var b struct {
+		EntryID uint `json:"entry_id"`
+	}
+	if !good || !body(w, r, &b) {
+		return
+	}
+	v, err := usecase.RemoveEntry(req.GetLoggedInUser(r), id, b.EntryID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Removed")
+}
+
+func CloseRollCall(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	if !good {
+		return
+	}
+	v, err := usecase.CloseRollCall(req.GetLoggedInUser(r), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Roll call closed: anyone not marked was recorded as absent")
+}
+
+func ReopenRollCall(w http.ResponseWriter, r *http.Request) {
+	id, reason, good := reasonBody(w, r)
+	if !good {
+		return
+	}
+	v, err := usecase.ReopenRollCall(req.GetLoggedInUser(r), id, reason)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Reopened (the reason is kept in the audit log)")
+}
+
 func Router(router *mux.Router) {
 	g := router.PathPrefix("/api/v1/secretariat").Subrouter()
 	g.Use(req.AuthMiddlewareAdminOrSecretariat)
@@ -821,6 +998,19 @@ func Router(router *mux.Router) {
 	g.HandleFunc("/meetings/{id:[0-9]+}/remind-pending", RemindPendingInvites).Methods("POST")
 	g.HandleFunc("/actions/behind", WhoIsBehind).Methods("GET")
 	g.HandleFunc("/actions/{id:[0-9]+}/depends", SetDependency).Methods("POST")
+	g.HandleFunc("/people/all", ListUsers).Methods("GET")
+	g.HandleFunc("/people/{id:[0-9]+}/attendance", AttendanceOf).Methods("GET")
+	g.HandleFunc("/attendance/operations", OperationsAttendance).Methods("GET")
+	g.HandleFunc("/attendance/operations/{id:[0-9]+}", OperationAttendance).Methods("GET")
+	g.HandleFunc("/roll-calls", ListRollCalls).Methods("GET")
+	g.HandleFunc("/roll-calls", StartRollCall).Methods("POST")
+	g.HandleFunc("/roll-calls/{id:[0-9]+}", GetRollCall).Methods("GET")
+	g.HandleFunc("/roll-calls/{id:[0-9]+}/mark", MarkEntries).Methods("POST")
+	g.HandleFunc("/roll-calls/{id:[0-9]+}/mark-guest", MarkGuest).Methods("POST")
+	g.HandleFunc("/roll-calls/{id:[0-9]+}/mark-all", MarkAll).Methods("POST")
+	g.HandleFunc("/roll-calls/{id:[0-9]+}/remove", RemoveEntry).Methods("POST")
+	g.HandleFunc("/roll-calls/{id:[0-9]+}/close", CloseRollCall).Methods("POST")
+	g.HandleFunc("/roll-calls/{id:[0-9]+}/reopen", ReopenRollCall).Methods("POST")
 	g.HandleFunc("/priorities", Priorities).Methods("GET")
 	g.HandleFunc("/patterns", Patterns).Methods("GET")
 	g.HandleFunc("/documents/{id:[0-9]+}/brief", ApprovalBrief).Methods("GET")

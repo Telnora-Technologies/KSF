@@ -43,7 +43,7 @@ func asstDB(t *testing.T) *gorm.DB {
 		&invModel.Location{}, &invModel.Item{}, &invModel.Move{}, &invModel.Request{}, &invModel.RequestLine{}, &invModel.Kit{}, &invModel.KitLine{},
 		&invModel.NeedRule{}, &invModel.StockTake{},
 		&secModel.Counter{}, &secModel.Meeting{}, &secModel.MeetingPerson{}, &secModel.Minute{}, &secModel.Decision{}, &secModel.Action{},
-		&secModel.Document{}, &secModel.Notice{}, &secModel.NoticeRecipient{}, &secModel.RegisterEntry{}, &secModel.LibraryItem{}, &secModel.Matter{},
+		&secModel.Document{}, &secModel.Notice{}, &secModel.NoticeRecipient{}, &secModel.RegisterEntry{}, &secModel.LibraryItem{}, &secModel.Matter{}, &secModel.RollCall{}, &secModel.RollCallEntry{},
 	))
 	database.SetTestDB(db)
 	// every test starts a fresh conversation

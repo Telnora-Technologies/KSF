@@ -1881,3 +1881,18 @@ export interface SecOperationFile {
   checks_ok: number; checks_issue: number; issue_notes: string[]; equipment_still_out: { item: string; n: number }[];
   paperwork: string[]; open_actions: string[]; body: string; built_at: string;
 }
+
+// Secretariat attendance (people, operations, roll calls)
+export interface SecUser { id: number; name: string; user_name: string; rank?: string; status: string; roles: string[]; teams: string[] }
+export interface SecRollCounts { present: number; late: number; absent: number; excused: number; unmarked: number; total: number }
+export interface SecPersonEvent { day: string; kind: string; title: string; status: string }
+export interface SecPersonAttendance { name: string; roll_calls: SecRollCounts; meetings: SecRollCounts; operation_check_ins: number; recent: SecPersonEvent[] }
+export interface SecOpAttSummary { id: number; name: string; status: string; dates: string; roster: number; checked_in: number; still_in: number }
+export interface SecOpAttRow { user_id: number; name: string; role: string; is_lead?: boolean; on_roster: boolean; checked_in_at?: string; checked_out_at?: string; hours?: number; outside_venue?: boolean }
+export interface SecOpAttendance extends SecOpAttSummary { rows: SecOpAttRow[]; not_checked_in: string[]; lines: string[] }
+export type SecAttStatus = 'present' | 'late' | 'absent' | 'excused' | 'unmarked'
+export interface SecRollEntry { id: number; roll_call_id: number; user_id: number; guest_name?: string; status: SecAttStatus; source: string; arrived_at?: string; note?: string; name: string; label?: string }
+export interface SecRollCall { id: number; created_at: string; kind: 'operation' | 'meeting' | 'other'; title: string; operation_id?: number; meeting_id?: number; day: string; status: 'open' | 'closed'; note?: string; taken_by: number; closed_at?: string }
+export interface SecRollSummary extends SecRollCall { counts: SecRollCounts }
+export interface SecRollCallView extends SecRollCall { taken_by_name: string; entries: SecRollEntry[]; counts: SecRollCounts }
+export interface SecRollIn { kind: 'operation' | 'meeting' | 'other'; title?: string; operation_id?: number; meeting_id?: number; day?: string; note?: string; people_ids?: number[]; guests?: string[] }

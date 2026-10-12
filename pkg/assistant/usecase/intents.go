@@ -65,6 +65,11 @@ var (
 	intentList = []intentRule{
 		// prepare for a meeting
 		{re: regexp.MustCompile(`\b(prepare|brief)\b.*\bmeeting\b|\bmeeting brief\b|\bget me prepare\b.*\bmeeting\b|\bwhat (should|do) i (need to )?know\b.*\bmeeting\b|\bbrief me\b.*\bmeeting\b`), flows: []string{"sec-meeting-brief"}},
+		// attendance: close, mark, ask, take
+		{re: regexp.MustCompile(`\b(close|finish|end|submit|complete)\b.*\b(attendance|roll call)\b`), flows: []string{"sec-roll-close"}},
+		{re: regexp.MustCompile(`\bmark\b.*\b(present|absent|late|excused|here|missing)\b|^[a-z ,]+ (is|are|was|were) (all )?(present|absent|late|excused)\b`), flows: []string{"sec-roll-mark"}},
+		{re: regexp.MustCompile(`\b(take|start|begin|open|do|run)\b.*\b(attendance|roll call)\b|\broll call\b|\btake the roll\b`), flows: []string{"sec-roll-start"}},
+		{re: regexp.MustCompile(`\battendance (of|for|at|record)\b|\bwho (attended|came to|was at|were at)\b|\bhow many (attended|came)\b`), flows: []string{"sec-attendance-of"}},
 		// what matters most, patterns, matters, dependencies
 		{re: regexp.MustCompile(`\b(what|which)\b.*\b(matters|most important|most urgent|urgent|priority|priorities)\b|\bwhat should i (do|deal with|look at|handle|tackle) first\b|\btop (things|priorities)\b|\bwhere (do|should) i start\b|\bwhat needs me\b|\bwhat is (most )?urgent\b`), flows: []string{"sec-priorities"}},
 		{re: regexp.MustCompile(`\bpatterns?\b|\bkeeps? (slipping|overdue|missing|being overdue)\b|\bkeep (slipping|missing|overdue)\b|\brepeated (delays?|lateness)\b|\balways overdue\b|\bagain and again\b`), flows: []string{"sec-patterns"}},

@@ -246,7 +246,56 @@ type RegisterEntry struct {
 	MatterID     uint   `gorm:"index" json:"matter_id,omitempty"`
 }
 
-func (Matter) TableName() string { return "sec_matters" }
+func (Matter) TableName() string        { return "sec_matters" }
+func (RollCall) TableName() string      { return "sec_roll_calls" }
+func (RollCallEntry) TableName() string { return "sec_roll_call_entries" }
+
+const (
+	// Roll call kinds. A meeting is NOT an operation: its roll call is kept apart from operation check-ins.
+	RollOperation = "operation"
+	RollMeeting   = "meeting"
+	RollOther     = "other" // a parade, a training, a service: anything that is neither
+
+	RollOpen   = "open"
+	RollClosed = "closed"
+
+	AttPresent  = "present"
+	AttLate     = "late"
+	AttAbsent   = "absent"
+	AttExcused  = "excused"
+	AttUnmarked = "unmarked"
+)
+
+// RollCall is one taking of attendance: for an operation (pre-filled from the roster and the check-ins), for a
+// meeting (pre-filled from the invitations) or for any other gathering (people added by hand). It never changes
+// the operation's own check-in records: those stay exactly as the phones made them.
+type RollCall struct {
+	ID          uint       `json:"id"`
+	CreatedAt   time.Time  `gorm:"index" json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	Kind        string     `gorm:"type:varchar(10);index;not null" json:"kind"`
+	Title       string     `gorm:"type:varchar(160);not null" json:"title"`
+	OperationID uint       `gorm:"index" json:"operation_id,omitempty"`
+	MeetingID   uint       `gorm:"index" json:"meeting_id,omitempty"`
+	Day         string     `gorm:"type:varchar(10);index;not null" json:"day"` // Nigerian date it was taken for
+	Status      string     `gorm:"type:varchar(8);index;not null;default:'open'" json:"status"`
+	Note        string     `gorm:"type:varchar(255)" json:"note,omitempty"`
+	TakenBy     uint       `gorm:"index;not null" json:"taken_by"`
+	ClosedAt    *time.Time `json:"closed_at,omitempty"`
+}
+
+// RollCallEntry is one person (an account, or a guest typed by name) on a roll call.
+type RollCallEntry struct {
+	ID         uint       `json:"id"`
+	RollCallID uint       `gorm:"uniqueIndex:idx_sec_roll_user;index;not null" json:"roll_call_id"`
+	UserID     uint       `gorm:"uniqueIndex:idx_sec_roll_user;index" json:"user_id"` // 0 for a guest
+	GuestName  string     `gorm:"type:varchar(120)" json:"guest_name,omitempty"`
+	Status     string     `gorm:"type:varchar(10);not null;default:'unmarked'" json:"status"`
+	Source     string     `gorm:"type:varchar(10)" json:"source"` // "checkin" (from the phone) or "secretary"
+	ArrivedAt  *time.Time `json:"arrived_at,omitempty"`
+	Note       string     `gorm:"type:varchar(255)" json:"note,omitempty"`
+	MarkedBy   uint       `json:"marked_by,omitempty"`
+}
 
 const (
 	MatterOpen   = "open"
@@ -285,5 +334,5 @@ type LibraryItem struct {
 func Init() {
 	db := database.GetDB()
 	dbmigrate.Check(db.AutoMigrate(&Counter{}, &Meeting{}, &MeetingPerson{}, &Minute{}, &Decision{}, &Action{},
-		&Document{}, &Notice{}, &NoticeRecipient{}, &RegisterEntry{}, &LibraryItem{}, &Matter{}))
+		&Document{}, &Notice{}, &NoticeRecipient{}, &RegisterEntry{}, &LibraryItem{}, &Matter{}, &RollCall{}, &RollCallEntry{}))
 }

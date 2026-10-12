@@ -129,6 +129,20 @@ var secretariatGuides = []guideTopic{
 		},
 	}},
 	{Topic: model.Topic{
+		ID: "sec-attendance", Title: "How do I take attendance?", Category: catSecretariat, Audience: forSecretariat,
+		Keywords: []string{"attendance", "roll call", "take attendance", "register", "who came", "who attended", "present", "absent", "late", "excused"},
+		Intro:    "You can take attendance for an operation, for a meeting, or for any other gathering. A meeting is not an operation, so its attendance is kept apart.",
+		Steps: []string{
+			"Open “Attendance”. “People” is the list of everyone with an account. “Operations” shows, for every operation, who is on the roster and who has checked in on their phone.",
+			"Tap “Roll calls”, then “Start a roll call”. Choose an operation, a meeting, or another gathering such as a service or training.",
+			"An operation roll call starts from the roster, with everyone who checked in already marked present. A meeting roll call starts from the people invited. Tap Present, Late, Absent or Excused for each person. “Mark everyone present” saves time, then fix the exceptions.",
+			"Add anyone who came without being listed, or a guest by name. When you are done, tap “Close the roll call”. Anyone not marked is recorded as absent.",
+			"You can also tell the Assistant: “take attendance for Rising Sun”, “mark Mia and Tom present”, “close the roll call” or “who attended Rising Sun”.",
+		},
+		Tip:   "Your roll call never changes the operation's own check-in records. If a closed roll call needs a correction, reopen it with a reason: nothing is deleted.",
+		Route: "/(app)/secAttendance", RouteLabel: "Open Attendance",
+	}},
+	{Topic: model.Topic{
 		ID: "sec-register", Title: "How do I log a letter we received?", Category: catSecretariat, Audience: forSecretariat,
 		Keywords: []string{"register", "incoming letter", "received a letter", "correspondence", "log letter", "reply", "waiting for a reply"},
 		Steps: []string{

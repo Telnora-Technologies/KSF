@@ -115,6 +115,7 @@ const MeetingDetail: React.FC<{ m: SecMeeting; canAct: boolean; onClose: () => v
           {canAct && m.status !== 'cancelled' && (
             <>
               {m.status === 'planned' && <Btn label="Prepare me for this meeting" tone="success" onPress={() => { getBrief(m.id); setStep('brief') }} />}
+              <Btn label="Take attendance" tone="success" onPress={() => { onClose(); router.push({ pathname: '/(app)/secAttendance', params: { meetingId: String(m.id), title: m.title } } as any) }} />
               <Btn label="Write the minutes" tone="primary" onPress={() => { onClose(); router.push({ pathname: '/(app)/secMinutes', params: { meetingId: String(m.id), title: m.title } } as any) }} />
               {m.status === 'planned' && <Btn label="Mark as held" tone="success" onPress={() => setStep('held')} />}
               {m.status === 'planned' && <Btn label="Cancel the meeting" tone="danger" onPress={() => setStep('cancel')} />}

@@ -129,6 +129,7 @@ const SecretariatDashboard = () => {
           {tile('megaphone-outline', '#EC4899', 'Notices', 'Who has read them', 'secNotices')}
           {tile('journal-outline', '#8B5CF6', 'Letter book', 'Letters in and out', 'secRegister')}
           {tile('library-outline', '#0EA5E9', 'Library', 'Policies and orders', 'secLibrary')}
+          {tile('checkmark-done-outline', '#14B8A6', 'Attendance', 'People, operations, roll calls', 'secAttendance')}
           {tile('folder-open-outline', '#64748B', 'Operation file', 'The pack for an operation', 'secOperationFile')}
         </View>
 

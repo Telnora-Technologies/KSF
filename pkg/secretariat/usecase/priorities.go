@@ -375,6 +375,31 @@ func patterns(db *gorm.DB) []Pattern {
 		}
 	}
 
+	// 4b. absent from the last meetings (closed roll calls of meetings, not operations)
+	var ab []struct {
+		UserID uint
+		Status string
+	}
+	db.Raw(`SELECT e.user_id AS user_id, e.status AS status FROM sec_roll_call_entries e
+		JOIN sec_roll_calls c ON c.id = e.roll_call_id WHERE c.kind = ? AND c.status = ? AND e.user_id <> 0 AND c.day > ?
+		ORDER BY c.day DESC, c.id DESC`, model.RollMeeting, model.RollClosed, time.Now().AddDate(0, 0, -150).In(WAT).Format("2006-01-02")).Scan(&ab)
+	seenM, absentM := map[uint]int{}, map[uint]int{}
+	for _, r := range ab {
+		if seenM[r.UserID] >= 5 {
+			continue
+		}
+		seenM[r.UserID]++
+		if r.Status == model.AttAbsent {
+			absentM[r.UserID]++
+		}
+	}
+	for uid, n := range absentM {
+		if n >= 3 {
+			name := personName(db, uid)
+			out = append(out, Pattern{Kind: "absent", Who: name, Count: n, Text: fmt.Sprintf("%s was absent from %d of the last %d meetings.", name, n, seenM[uid])})
+		}
+	}
+
 	// 5. letters piling up with one person
 	var es []model.RegisterEntry
 	db.Where("withdrawn = '' AND with_user_id <> 0 AND status IN ? AND created_at < ?", []string{model.RegReceived, model.RegWith}, time.Now().AddDate(0, 0, -7)).Find(&es)
