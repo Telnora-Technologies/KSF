@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { BarChart3, Loader2, Send, FileText } from 'lucide-react';
-import { incidentApi, broadcastApi, ApiIncident } from '../../services/api';
+import { incidentApi, broadcastApi, operationsApi, ApiIncident } from '../../services/api';
 import { exportToCsv } from '../../utils/exportCsv';
 
 interface RiskReport {
@@ -8,8 +8,21 @@ interface RiskReport {
   repeat_subjects: { subject: string; subject_type: string; count: number; incident_ids: number[] }[];
 }
 
+type Span = 'all' | '7' | '30';
+const SPANS: { key: Span; label: string }[] = [
+  { key: 'all', label: 'All time' },
+  { key: '30', label: 'Last 30 days' },
+  { key: '7', label: 'Last 7 days' },
+];
+
 const MEAnalytics: React.FC = () => {
-  const [incidents, setIncidents] = useState<ApiIncident[]>([]);
+  // This page is shared: M&E uses it to judge performance and send a written assessment to the Admin;
+  // the Admin is the one who receives that, so the "send to Admin" box is not shown to the Admin.
+  const isAdminView = window.location.pathname.startsWith('/admin');
+  const [allIncidents, setIncidents] = useState<ApiIncident[]>([]);
+  const [span, setSpan] = useState<Span>('all');
+  const [operationId, setOperationId] = useState(0);
+  const [operationList, setOperationList] = useState<{ id: number; name: string }[]>([]);
   const [riskReport, setRiskReport] = useState<RiskReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingRisk, setLoadingRisk] = useState(true);
@@ -38,11 +51,29 @@ const MEAnalytics: React.FC = () => {
     };
     fetchData();
     fetchRisk();
+    operationsApi.getAllOperations().then((res) => {
+      if (res.success && Array.isArray(res.data)) {
+        setOperationList(res.data.map((o: any) => ({ id: o.id, name: o.name })).sort((a: any, b: any) => b.id - a.id));
+      }
+    }).catch(() => undefined);
   }, []);
+
+  // The period and operation chosen above narrow every number and the hotspot list on this page.
+  const incidents = useMemo(() => {
+    const cutoff = span === 'all' ? 0 : Date.now() - Number(span) * 24 * 60 * 60 * 1000;
+    return allIncidents.filter((i) => {
+      if (cutoff && new Date(i.created_at).getTime() < cutoff) return false;
+      if (operationId && i.operation_id !== operationId) return false;
+      return true;
+    });
+  }, [allIncidents, span, operationId]);
+
+  const scopeText = `${SPANS.find((s) => s.key === span)?.label.toLowerCase()}, ${operationId ? (operationList.find((o) => o.id === operationId)?.name || 'one operation') : 'all operations'}`;
 
   const stats = useMemo(() => {
     if (incidents.length === 0) return { rate: '0%', avg: 'N/A', total: 0, escalationRate: '0%' };
-    const resolved = incidents.filter((i) => i.status === 'Closed').length;
+    // "Resolved" and "Closed" both mean the incident is dealt with.
+    const resolved = incidents.filter((i) => ['closed', 'resolved'].includes(String(i.status).toLowerCase())).length;
     const escalated = incidents.filter((i) => i.severity === 'critical').length;
     // Matches AnalyticsScreen.tsx (phone): real average response time from
     // time_accepted - created_at, not a placeholder - this used to always
@@ -76,7 +107,7 @@ const MEAnalytics: React.FC = () => {
   }, [incidents]);
 
   const buildStatsSummary = () =>
-    `Resolution Rate: ${stats.rate}\nAvg Response Time: ${stats.avg}\nTotal Incidents: ${stats.total}\nEscalation Rate: ${stats.escalationRate}\n\n` +
+    `Showing: ${scopeText}\nResolved: ${stats.rate}\nAvg Response Time: ${stats.avg}\nTotal Incidents: ${stats.total}\nCritical Incidents: ${stats.escalationRate}\n\n` +
     `Top Zones:\n${zoneFrequency.map((z) => `- ${z.zone}: ${z.count}`).join('\n') || 'No zone data available'}\n\n` +
     `Rising Zones (14 days):\n${(riskReport?.rising_zones || [])
       .map((z) => `- ${z.region}: ${z.current_week_count} this week vs ${z.previous_week_count} last week`)
@@ -167,16 +198,37 @@ const MEAnalytics: React.FC = () => {
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex max-w-full overflow-x-auto rounded-xl bg-gray-100 p-1" role="tablist" aria-label="Period">
+            {SPANS.map((s) => (
+              <button key={s.key} role="tab" aria-selected={span === s.key} onClick={() => setSpan(s.key)}
+                className={`px-3.5 py-1.5 rounded-lg text-sm font-bold whitespace-nowrap transition ${span === s.key ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <select value={operationId} onChange={(e) => setOperationId(Number(e.target.value))} aria-label="Operation"
+            className="h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-700 max-w-full">
+            <option value={0}>All operations</option>
+            {operationList.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        </div>
+
         {loading ? (
           <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-gray-500" /></div>
         ) : (
           <>
+            <p className="text-xs text-gray-500 -mb-2">Showing {scopeText}: {stats.total} incident{stats.total === 1 ? '' : 's'}.</p>
             <div className="grid grid-cols-2 gap-3">
-              {statBox(stats.rate, 'Resolution', '#0C7A52')}
-              {statBox(stats.avg, 'Avg Response', '#2563EB')}
+              {statBox(stats.rate, 'Resolved or closed', '#0C7A52')}
+              {statBox(stats.avg, 'Avg time to accept', '#2563EB')}
               {statBox(stats.total, 'Total Incidents', '#B45309')}
-              {statBox(stats.escalationRate, 'Escalation Rate', '#9B2C2C')}
+              {statBox(stats.escalationRate, 'Critical incidents', '#9B2C2C')}
             </div>
+            <p className="text-[11px] text-gray-500 leading-4 -mt-2">
+              Resolved or closed = share of incidents marked Resolved or Closed. Avg time to accept = from an incident being filed to someone accepting it
+              {stats.avg === 'N/A' ? ' (N/A: none in this view has been accepted yet)' : ''}. Critical incidents = share marked critical.
+            </p>
 
             <section>
               <h2 className={sectionTitle}>Zone-Based Incident Frequency</h2>
@@ -253,6 +305,7 @@ const MEAnalytics: React.FC = () => {
               </div>
             </section>
 
+            {!isAdminView && (
             <section>
               <h2 className={sectionTitle}>Send Intelligence Report to Admin</h2>
               <div className={card}>
@@ -279,6 +332,7 @@ const MEAnalytics: React.FC = () => {
                 </button>
               </div>
             </section>
+            )}
 
             <section>
               <h2 className={sectionTitle}>Export Insights</h2>

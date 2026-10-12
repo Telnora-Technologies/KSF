@@ -31,7 +31,9 @@ import { StatusBadge } from '../../shared/components/StatusBadge';
 const MEAnalyticsScreen = () => {
     const theme = useAppTheme();
     const styles = createStyles(theme);
-    const { user } = useSelector((state: RootState) => state.auth);
+    const { user, selectedRole } = useSelector((state: RootState) => state.auth);
+    // M&E sends their written assessment TO the Admin, so the Admin does not see that box.
+    const isAdminView = selectedRole === 'admin';
     const { data: broadcasts } = useGetBroadcastsQuery();
     const { data: incidents } = useGetIncidentsQuery();
     const { data: riskPatterns, isLoading: riskLoading } = useGetRecurringRiskPatternsQuery();
@@ -40,7 +42,7 @@ const MEAnalyticsScreen = () => {
 
     const stats = React.useMemo(() => {
         if (!incidents) return { rate: '0%', avg: 'N/A', total: 0, escalationRate: '0%' };
-        const resolved = incidents.filter(i => i.status === 'Closed').length;
+        const resolved = incidents.filter(i => ['closed', 'resolved'].includes(String(i.status).toLowerCase())).length;
         const escalated = incidents.filter(i => i.severity === 'critical').length;
         const responseTimes = incidents
             .filter(i => i.time_accepted)
@@ -142,12 +144,12 @@ const MEAnalyticsScreen = () => {
 
             <View style={styles.statsContainer}>
                 <View style={styles.statsRow}>
-                    <StatCard count={stats.rate} label="Resolution" color={theme.colors.success} />
-                    <StatCard count={stats.avg} label="Avg Response" color={theme.colors.info} />
+                    <StatCard count={stats.rate} label="Resolved or closed" color={theme.colors.success} />
+                    <StatCard count={stats.avg} label="Avg time to accept" color={theme.colors.info} />
                 </View>
                 <View style={styles.statsRow}>
                     <StatCard count={stats.total} label="Total Incidents" color={theme.colors.warning} />
-                    <StatCard count={stats.escalationRate} label="Escalation Rate" color={theme.colors.error} />
+                    <StatCard count={stats.escalationRate} label="Critical incidents" color={theme.colors.error} />
                 </View>
             </View>
 
@@ -225,6 +227,7 @@ const MEAnalyticsScreen = () => {
                 </View>
             </DashboardSection>
 
+            {!isAdminView && (
             <DashboardSection title="Send Intelligence Report to Admin">
                 <View style={styles.chartCard}>
                     <Text style={styles.riskHint}>
@@ -256,6 +259,7 @@ const MEAnalyticsScreen = () => {
                     </TouchableOpacity>
                 </View>
             </DashboardSection>
+            )}
 
             <DashboardSection title="Export Insights">
                 <View style={styles.exportGrid}>

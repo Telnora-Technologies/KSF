@@ -314,6 +314,7 @@ export interface ApiIncident {
   updated_at: string;
   creator: Partial<ApiUser>;
   creator_id: number;
+  operation_id?: number | null;
   reviewed_by?: Partial<ApiUser>;
   reviewed_by_id?: number;
   remarks?: string;
