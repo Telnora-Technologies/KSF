@@ -2859,6 +2859,16 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: { meeting: SecMeeting; clash?: SecClashResult } }) => response.data,
         invalidatesTags: ['Secretariat'],
     }),
+    getSecMeetingBrief: builder.query<{ lines: string[]; to_prepare: string[] }, number>({
+        query: (id) => `secretariat/meetings/${id}/brief`,
+        transformResponse: (response: { data: { lines?: string[]; to_prepare?: string[] } }) => ({ lines: response.data?.lines ?? [], to_prepare: response.data?.to_prepare ?? [] }),
+        providesTags: ['Secretariat'],
+    }),
+    remindSecPending: builder.mutation<{ reminded: number }, number>({
+        query: (id) => ({ url: `secretariat/meetings/${id}/remind-pending`, method: 'POST', body: {} }),
+        transformResponse: (response: { data: { reminded: number } }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
     markSecMeetingHeld: builder.mutation<SecMeeting, { id: number; present_ids: number[] }>({
         query: ({ id, present_ids }) => ({ url: `secretariat/meetings/${id}/held`, method: 'POST', body: { present_ids } }),
         transformResponse: (response: { data: SecMeeting }) => response.data,
@@ -4110,6 +4120,8 @@ export const {
   useGetSecMeetingQuery,
   useCreateSecMeetingMutation,
   useMarkSecMeetingHeldMutation,
+  useLazyGetSecMeetingBriefQuery,
+  useRemindSecPendingMutation,
   useCancelSecMeetingMutation,
   useGetSecInvitationsQuery,
   useReplySecMeetingMutation,

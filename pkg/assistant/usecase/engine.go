@@ -214,7 +214,9 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 	// to the person or incident look-ups that share its words.
 	fl := inventoryFirst(db, actor, text)
 	if fl == nil {
-		fl = secretaryFirst(db, actor, text)
+		if fl = intentFirst(db, actor, text); fl == nil {
+			fl = secretaryFirst(db, actor, text)
+		}
 	}
 	if fl == nil {
 		fl = matchFlow(db, actor, text)

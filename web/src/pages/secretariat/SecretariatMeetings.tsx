@@ -137,6 +137,7 @@ const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
   }, [id]);
   const [held, setHeld] = useState(false);
   const [cancel, setCancel] = useState(false);
+  const [brief, setBrief] = useState<string[] | null>(null);
   const [present, setPresent] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -148,6 +149,16 @@ const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
   const openHeld = () => {
     setPresent(people.filter((p) => p.user_id !== 0 && p.reply !== 'cannot').map((p) => p.user_id));
     setHeld(true);
+  };
+  const openBrief = async () => {
+    setBusy(true); setErr('');
+    try { const r = await secretariatApi.meetingBrief(id); if (!r.success) throw new Error(r.message || 'Could not build the brief.'); setBrief(r.data.lines); }
+    catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
+  };
+  const remindPending = async () => {
+    setBusy(true); setErr('');
+    try { const r = await secretariatApi.remindPending(id); setMsg(r.message || 'Reminded.'); setBrief(null); reload(); }
+    catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
   };
   const markHeld = async () => {
     setBusy(true); setErr('');
@@ -195,6 +206,7 @@ const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
           </Card>
 
           <div className="space-y-2">
+            {m.status === 'planned' && <Btn full kind="green" busy={busy} onClick={openBrief}>Prepare me for this meeting</Btn>}
             {m.status !== 'cancelled' && <Btn full onClick={() => nav.go('minutes', { new: 1, meeting: m.id })}>Write the minutes</Btn>}
             {m.status === 'planned' && <Btn kind="green" full onClick={openHeld}>Mark as held</Btn>}
             {m.status === 'planned' && <Btn kind="plain" full onClick={() => setCancel(true)}>Cancel the meeting (with a reason)</Btn>}
@@ -203,6 +215,20 @@ const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
         </>
       )}
 
+      {brief && m && (
+        <Modal title="Meeting brief" onClose={() => setBrief(null)}>
+          <div className="space-y-1 text-sm text-gray-900">
+            {brief.map((l, i) => (
+              <p key={i} className={/^(Last time|Invited|Related letters|Open actions|Operation|To prepare)/.test(l) ? 'font-extrabold pt-2' : ''}>{l}</p>
+            ))}
+          </div>
+          {err && <ErrorBox>{err}</ErrorBox>}
+          <div className="flex gap-2">
+            {m.pending > 0 && <Btn kind="green" busy={busy} onClick={remindPending} className="flex-1">Remind the ones who have not answered</Btn>}
+            <Btn kind="plain" onClick={() => setBrief(null)}>Close</Btn>
+          </div>
+        </Modal>
+      )}
       {held && m && (
         <Modal title="Who was there?" onClose={() => setHeld(false)}>
           <Muted>Tick the people who came. This is written into the record.</Muted>

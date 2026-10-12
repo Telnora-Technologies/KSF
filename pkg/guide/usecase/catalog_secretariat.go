@@ -85,6 +85,18 @@ var secretariatGuides = []guideTopic{
 		Route: "/(app)/secMeetings", RouteLabel: "Open Meetings",
 	}},
 	{Topic: model.Topic{
+		ID: "sec-brief", Title: "How do I get ready for a meeting?", Category: catSecretariat, Audience: forSecretariat,
+		Keywords: []string{"prepare", "brief", "meeting brief", "get ready", "before the meeting", "last time", "who has not replied", "who is behind"},
+		Intro:    "The system reads the records and tells you what to deal with before the meeting starts.",
+		Steps: []string{
+			"Open “Meetings”, tap the meeting, then tap “Prepare me for this meeting”. Or tell the Assistant: “prepare me for tomorrow’s meeting”.",
+			"You see what was decided last time and what is still open from it, who is coming, who cannot, who has not answered, anyone who now clashes, the actions the invitees still owe, and related letters.",
+			"The “To prepare” list at the end says what to deal with first. Tap “Remind the ones who have not answered” to remind only those people.",
+			"You can also ask: “what did we decide last time”, “who hasn’t completed their work” or “remind those who haven’t replied”.",
+		},
+		Route: "/(app)/secMeetings", RouteLabel: "Open Meetings",
+	}},
+	{Topic: model.Topic{
 		ID: "sec-register", Title: "How do I log a letter we received?", Category: catSecretariat, Audience: forSecretariat,
 		Keywords: []string{"register", "incoming letter", "received a letter", "correspondence", "log letter", "reply", "waiting for a reply"},
 		Steps: []string{

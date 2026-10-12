@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
 import {
   useGetSecMeetingsQuery, useMarkSecMeetingHeldMutation, useCancelSecMeetingMutation,
+  useLazyGetSecMeetingBriefQuery, useRemindSecPendingMutation,
 } from '../../../state/features/apiSlice'
 import type { SecMeeting } from '../../../types'
 import { Banner, Btn, Chips, Empty, Loading, ReasonSheet, SecPage, Sheet, useSecRole, useSecStyles } from '../components/ui'
@@ -20,7 +21,9 @@ const MeetingDetail: React.FC<{ m: SecMeeting; canAct: boolean; onClose: () => v
   const [held, { isLoading: marking }] = useMarkSecMeetingHeldMutation()
   const [cancel, { isLoading: cancelling }] = useCancelSecMeetingMutation()
   const people = m.people ?? []
-  const [step, setStep] = useState<'view' | 'held' | 'cancel'>('view')
+  const [getBrief, { data: brief, isFetching: briefing }] = useLazyGetSecMeetingBriefQuery()
+  const [remind, { isLoading: reminding }] = useRemindSecPendingMutation()
+  const [step, setStep] = useState<'view' | 'held' | 'cancel' | 'brief'>('view')
   const [present, setPresent] = useState<Set<number>>(new Set(people.filter((p) => p.user_id && p.reply === 'coming').map((p) => p.user_id)))
 
   const group = (label: string, reply: string, color: string) => {
@@ -42,6 +45,29 @@ const MeetingDetail: React.FC<{ m: SecMeeting; canAct: boolean; onClose: () => v
       onMessage('Marked as held. You can now write the minutes.')
       onClose()
     } catch (e) { onMessage(errText(e), true); onClose() }
+  }
+
+  if (step === 'brief') {
+    return (
+      <Sheet title="Meeting brief" onClose={() => setStep('view')}>
+        {briefing || !brief ? <Loading /> : (
+          <>
+            {brief.lines.map((l, i) => (
+              <Text key={i} style={/^(Last time|Invited|Related letters|Open actions|Operation|To prepare)/.test(l) ? s.title : s.line}>{l}</Text>
+            ))}
+            {m.pending > 0 && (
+              <Btn label="Remind the ones who have not answered" tone="success" busy={reminding}
+                onPress={async () => {
+                  try { const r = await remind(m.id).unwrap(); onMessage(`Reminded ${r.reminded} people who had not answered.`) }
+                  catch (e) { onMessage(errText(e), true) }
+                  onClose()
+                }} />
+            )}
+          </>
+        )}
+        <Btn label="Back" tone="plain" onPress={() => setStep('view')} />
+      </Sheet>
+    )
   }
 
   if (step === 'cancel') {
@@ -88,6 +114,7 @@ const MeetingDetail: React.FC<{ m: SecMeeting; canAct: boolean; onClose: () => v
           {group('Not answered yet', 'pending', theme.colors.warning)}
           {canAct && m.status !== 'cancelled' && (
             <>
+              {m.status === 'planned' && <Btn label="Prepare me for this meeting" tone="success" onPress={() => { getBrief(m.id); setStep('brief') }} />}
               <Btn label="Write the minutes" tone="primary" onPress={() => { onClose(); router.push({ pathname: '/(app)/secMinutes', params: { meetingId: String(m.id), title: m.title } } as any) }} />
               {m.status === 'planned' && <Btn label="Mark as held" tone="success" onPress={() => setStep('held')} />}
               {m.status === 'planned' && <Btn label="Cancel the meeting" tone="danger" onPress={() => setStep('cancel')} />}

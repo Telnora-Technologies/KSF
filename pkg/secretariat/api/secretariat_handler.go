@@ -643,6 +643,56 @@ func People(w http.ResponseWriter, r *http.Request) {
 	ok(w, out, "People")
 }
 
+// ---- intelligence: brief, last meeting, who is behind, chase replies
+
+func MeetingBrief(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	if !good {
+		return
+	}
+	v, err := usecase.MeetingBrief(req.GetLoggedInUser(r), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Meeting brief")
+}
+
+func LastMeeting(w http.ResponseWriter, r *http.Request) {
+	ok(w, usecase.LastMeeting(req.GetLoggedInUser(r), r.URL.Query().Get("topic")), "Last meeting")
+}
+
+func WhoIsBehind(w http.ResponseWriter, r *http.Request) {
+	people, noOwner, err := usecase.WhoIsBehind(req.GetLoggedInUser(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, map[string]interface{}{"people": people, "no_owner": noOwner}, "Who is behind")
+}
+
+func RemindPendingInvites(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	if !good {
+		return
+	}
+	n, err := usecase.RemindPendingInvites(req.GetLoggedInUser(r), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, map[string]int{"reminded": n}, "Reminded "+strconv.Itoa(n)+" people who had not answered")
+}
+
+func RemindAllWaiting(w http.ResponseWriter, r *http.Request) {
+	n, err := usecase.RemindAllWaiting(req.GetLoggedInUser(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, map[string]int{"reminded": n}, "Reminded "+strconv.Itoa(n)+" people about letters waiting")
+}
+
 func Router(router *mux.Router) {
 	g := router.PathPrefix("/api/v1/secretariat").Subrouter()
 	g.Use(req.AuthMiddlewareAdminOrSecretariat)
@@ -651,6 +701,10 @@ func Router(router *mux.Router) {
 	g.HandleFunc("/meetings", ListMeetings).Methods("GET")
 	g.HandleFunc("/meetings", CreateMeeting).Methods("POST")
 	g.HandleFunc("/meetings/check", CheckClash).Methods("POST")
+	g.HandleFunc("/meetings/{id:[0-9]+}/brief", MeetingBrief).Methods("GET")
+	g.HandleFunc("/meetings/{id:[0-9]+}/remind-pending", RemindPendingInvites).Methods("POST")
+	g.HandleFunc("/actions/behind", WhoIsBehind).Methods("GET")
+	g.HandleFunc("/register/remind-waiting", RemindAllWaiting).Methods("POST")
 	g.HandleFunc("/meetings/{id:[0-9]+}/held", MarkHeld).Methods("POST")
 	g.HandleFunc("/meetings/{id:[0-9]+}/cancel", CancelMeeting).Methods("POST")
 	g.HandleFunc("/minutes", BuildMinutes).Methods("POST")
@@ -696,4 +750,5 @@ func Router(router *mux.Router) {
 	open.HandleFunc("/library", ListLibrary).Methods("GET")
 	open.HandleFunc("/library/{id:[0-9]+}", GetLibrary).Methods("GET")
 	open.HandleFunc("/search", Search).Methods("GET")
+	open.HandleFunc("/last-meeting", LastMeeting).Methods("GET")
 }

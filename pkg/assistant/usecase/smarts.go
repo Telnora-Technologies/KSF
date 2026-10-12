@@ -584,6 +584,9 @@ func pickFlow(db *gorm.DB, actor userModel.Users, text string) *flowDef {
 	if fl := inventoryFirst(db, actor, text); fl != nil {
 		return fl
 	}
+	if fl := intentFirst(db, actor, text); fl != nil {
+		return fl
+	}
 	if fl := secretaryFirst(db, actor, text); fl != nil {
 		return fl
 	}
