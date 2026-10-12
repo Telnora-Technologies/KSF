@@ -321,10 +321,13 @@ const TeamChat: React.FC = () => {
     }
   };
 
-  const filteredChatUsers = chatUsers.filter((u) =>
-    (u.name || '').toLowerCase().includes(userSearch.toLowerCase()) ||
-    (u.user_name || '').toLowerCase().includes(userSearch.toLowerCase())
-  );
+  // Every typed word must appear in the name or username (any order, capitals ignored): "obi mia" finds "Mia Obi".
+  const searchWords = userSearch.toLowerCase().split(/\s+/).filter(Boolean);
+  const filteredChatUsers = chatUsers.filter((u) => {
+    if (searchWords.length === 0) return true;
+    const hay = `${u.name || ''} ${u.user_name || ''}`.toLowerCase();
+    return searchWords.every((w) => hay.includes(w));
+  });
 
   const totalUnread = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
 

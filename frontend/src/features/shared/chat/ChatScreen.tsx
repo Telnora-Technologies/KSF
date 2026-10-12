@@ -103,6 +103,7 @@ export default function ChatScreen() {
   const [composerText, setComposerText] = useState('');
   const [createModalVisible, setCreateModalVisible] = useState(false);
   const [groupMode, setGroupMode] = useState(false);
+  const [userSearch, setUserSearch] = useState('');
   const [groupName, setGroupName] = useState('');
   const [selectedUsers, setSelectedUsers] = useState<number[]>([]);
   // E5b: optional - links a new group chat to one of the creator's own
@@ -219,7 +220,17 @@ export default function ChatScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedConversationId, openMessageCount]);
 
+  // Typing in the "Start chat" box narrows the people list: every typed word must appear in the person's
+  // name or username (any order, capitals ignored), so "mia ob" finds "Mia Obi".
+  const matchesUserSearch = (user: { name?: string; user_name?: string }) => {
+    const words = userSearch.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return true;
+    const hay = `${user.name || ''} ${user.user_name || ''}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  };
+
   const resetModalState = () => {
+    setUserSearch('');
     setCreateModalVisible(false);
     setGroupMode(false);
     setGroupName('');
@@ -541,13 +552,25 @@ export default function ChatScreen() {
                   </View>
                 )}
 
+                <TextInput
+                  value={userSearch}
+                  onChangeText={setUserSearch}
+                  placeholder="Search people by name or username"
+                  placeholderTextColor={theme.colors.textSecondary}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="search"
+                  accessibilityLabel="Search people"
+                  style={styles.groupNameInput}
+                />
                 {usersLoading ? (
                   <View style={{ padding: 20, alignItems: 'center' }}>
                     <ActivityIndicator color={theme.colors.primary} />
                   </View>
                 ) : (
                   <FlatList
-                    data={chatUsers.filter((user) => groupMode || user.id !== currentUserId)}
+                    data={chatUsers.filter((user) => (groupMode || user.id !== currentUserId) && matchesUserSearch(user))}
+                    ListEmptyComponent={<Text style={styles.userMeta}>{userSearch.trim() ? 'Nobody matches that search.' : 'No people to show.'}</Text>}
                     keyExtractor={(item) => item.id.toString()}
                     renderItem={({ item: user }) => (
                       <Pressable
@@ -863,11 +886,23 @@ export default function ChatScreen() {
                 </View>
               )}
 
+              <TextInput
+                value={userSearch}
+                onChangeText={setUserSearch}
+                placeholder="Search people by name or username"
+                placeholderTextColor={theme.colors.textSecondary}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
+                accessibilityLabel="Search people"
+                style={styles.groupNameInput}
+              />
               {usersLoading ? (
                 <ActivityIndicator color={theme.colors.primary} style={{ marginVertical: 24 }} />
               ) : (
                 <FlatList
-                  data={chatUsers}
+                  data={chatUsers.filter(matchesUserSearch)}
+                  ListEmptyComponent={<Text style={styles.userMeta}>{userSearch.trim() ? 'Nobody matches that search.' : 'No people to show.'}</Text>}
                   keyExtractor={(item) => item.id.toString()}
                   contentContainerStyle={styles.userList}
                   renderItem={({ item }) => {
