@@ -581,6 +581,9 @@ func splitPlan(db *gorm.DB, actor userModel.Users, text string) []string {
 
 // pickFlow chooses the task a sentence is about, the same way start does.
 func pickFlow(db *gorm.DB, actor userModel.Users, text string) *flowDef {
+	if fl := phraseFirst(db, actor, text); fl != nil {
+		return fl
+	}
 	if fl := inventoryFirst(db, actor, text); fl != nil {
 		return fl
 	}

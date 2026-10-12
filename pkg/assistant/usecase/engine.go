@@ -241,7 +241,17 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 	}
 	// A sentence about the store ("where is radio 14", "how many vests") belongs to the Guardian's flows, not
 	// to the person or incident look-ups that share its words.
-	fl := inventoryFirst(db, actor, text)
+	// "delete ..." is answered at once: the Assistant never deletes (see deleteGuard).
+	if msg, guarded := deleteGuard(db, actor, text); guarded {
+		resp.Messages = []string{msg}
+		resp.Menu = menu(db, actor)
+		return resp
+	}
+	// Everyday phrasing first (see routing.go), then the older routers.
+	fl := phraseFirst(db, actor, text)
+	if fl == nil {
+		fl = inventoryFirst(db, actor, text)
+	}
 	if fl == nil {
 		if fl = intentFirst(db, actor, text); fl == nil {
 			fl = secretaryFirst(db, actor, text)

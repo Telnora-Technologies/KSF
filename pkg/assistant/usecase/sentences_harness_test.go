@@ -104,7 +104,7 @@ func newSentenceWorld(t *testing.T) sentenceWorld {
 }
 
 // runSentences feeds every row to the Assistant and returns the report lines for the misses.
-func runSentences(t *testing.T, w sentenceWorld, cases []sentenceCase) (misses []string, todo []string) {
+func runSentences(t *testing.T, w sentenceWorld, cases []sentenceCase) (misses []string, todo []string, fixed []string) {
 	t.Helper()
 	for _, c := range cases {
 		actor, ok := w.actors[c.Role]
@@ -131,6 +131,9 @@ func runSentences(t *testing.T, w sentenceWorld, cases []sentenceCase) (misses [
 			}
 		}
 		if okMatch {
+			if c.Todo != "" {
+				fixed = append(fixed, "FIXED|"+c.Role+"|"+c.Text)
+			}
 			continue
 		}
 		line := fmt.Sprintf("[%s] %q  wanted %q  got %q", c.Role, c.Text, c.Want, got)
@@ -141,14 +144,17 @@ func runSentences(t *testing.T, w sentenceWorld, cases []sentenceCase) (misses [
 		}
 	}
 	sort.Strings(misses)
-	return misses, todo
+	return misses, todo, fixed
 }
 
 // checkSentences runs a table and fails on every miss that is not marked Todo.
 func checkSentences(t *testing.T, cases []sentenceCase) {
 	t.Helper()
 	w := newSentenceWorld(t)
-	misses, todo := runSentences(t, w, cases)
+	misses, todo, fixed := runSentences(t, w, cases)
+	if len(fixed) > 0 {
+		t.Logf("%d known misroutes now pass; flip them with flip_sentence_todos.py:\n  %s", len(fixed), strings.Join(fixed, "\n  "))
+	}
 	if len(todo) > 0 {
 		t.Logf("%d known misroutes (marked todo):\n  %s", len(todo), strings.Join(todo, "\n  "))
 	}
