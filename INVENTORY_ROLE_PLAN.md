@@ -10,7 +10,7 @@ Nothing here is built yet. Owner said "your defaults", so every decision below i
 ## Decisions taken (defaults)
 1. **More than one person may hold the role.** Every action is recorded under the name of the person who did it.
 2. **Who can ask for equipment:** the Gideon and team leads of a running operation (for it); the Admin always. The Guardian approves and issues.
-3. **No money.** Only what exists, where it is, and who holds it. (No prices or suppliers in version 1.)
+3. **No money, ever** (owner, 2026-10-12: "he doesn't handle money"). Only what exists, where it is, and who holds it. There are no prices, costs, values, budgets or suppliers anywhere in this role: not in the data, not on the screens, not in reports, not in the Assistant.
 4. **No operation check-in** for the Guardian (office role, exempt like M&E).
 5. **Phone and website both.** Assistant on both.
 6. **Undo:** every Assistant action can be undone for 10 minutes.
@@ -67,7 +67,7 @@ Nothing here is built yet. Owner said "your defaults", so every decision below i
 - Tested locally with throwaway accounts only, never on the live system. New database tables are additive.
 
 ## Not in version 1 (for later, if wanted)
-QR stickers and scanning, prices and suppliers, maintenance schedules, photos of damage on return, barcode import of existing stock, equipment cost in Daily Analytics.
+QR stickers and scanning, maintenance schedules, photos of damage on return, barcode import of existing stock. (Prices, costs and suppliers are not on this list: the Guardian does not handle money, so they are out for good.)
 
 ## Open questions (small; defaults above if you do not answer)
 1. Is "Guardian" shown only as the title, or should the role also appear as "Guardian" in the role picker? (Default: the picker says "Inventory", the person's title says "Guardian".)
