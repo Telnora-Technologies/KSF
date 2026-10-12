@@ -8,6 +8,7 @@ package usecase
 // shows as "stale" there; it just cannot send a notification about itself.
 
 import (
+	"github.com/ksf-service/utils/safego"
 	"fmt"
 	"time"
 
@@ -31,7 +32,7 @@ var processStart = time.Now()
 func Beat(name string, expectedEverySeconds int) {
 	defer func() { _ = recover() }()
 	go func() {
-		defer func() { _ = recover() }()
+		defer safego.Recover("findings heartbeat")
 		BeatNow(name, expectedEverySeconds)
 	}()
 }

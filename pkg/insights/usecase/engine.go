@@ -4,6 +4,7 @@ package usecase
 // about 90 seconds, and the dashboard builds its charts in parallel, so it stays fast.
 
 import (
+	"github.com/ksf-service/utils/safego"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -920,6 +921,7 @@ func Overview(actor userModel.Users, period string) ([]model.Chart, error) {
 		wg.Add(1)
 		go func(i int, q model.Query) {
 			defer wg.Done()
+			defer safego.Recover("insights overview chart")
 			out[i], errs[i] = build(q)
 		}(i, q)
 	}
