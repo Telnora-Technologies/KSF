@@ -4445,6 +4445,20 @@ export interface SecOperationFile {
     paperwork: string[]; open_actions: string[]; body: string; built_at: string;
 }
 
+// ---- attendance: users, operations, roll calls
+export interface SecPersonRow { id: number; name: string; user_name: string; rank?: string; status: string; roles: string[]; teams: string[] }
+export interface SecOpAttRow { user_id: number; name: string; role: string; is_lead?: boolean; on_roster: boolean; checked_in_at?: string; checked_out_at?: string; hours?: number; outside_venue?: boolean }
+export interface SecOpAttendance { id: number; name: string; status: string; dates: string; rows: SecOpAttRow[]; roster: number; checked_in: number; still_in: number; not_checked_in: string[]; lines: string[] }
+export interface SecOpAttSummary { id: number; name: string; status: string; dates: string; roster: number; checked_in: number; still_in: number }
+export type SecRollKind = 'operation' | 'meeting' | 'other';
+export type SecAttStatus = 'present' | 'late' | 'absent' | 'excused' | 'unmarked';
+export interface SecRollCounts { present: number; late: number; absent: number; excused: number; unmarked: number; total: number }
+export interface SecRollEntry { id: number; roll_call_id: number; user_id: number; guest_name?: string; status: SecAttStatus; source: string; arrived_at?: string; note?: string; marked_by?: number; name: string; label?: string }
+export interface SecRollSummary { id: number; created_at: string; updated_at: string; kind: SecRollKind; title: string; operation_id?: number; meeting_id?: number; day: string; status: 'open' | 'closed'; note?: string; taken_by: number; closed_at?: string; counts: SecRollCounts }
+export interface SecRollCall extends Omit<SecRollSummary, 'counts'> { taken_by_name: string; entries: SecRollEntry[]; counts: SecRollCounts }
+export interface SecRollIn { kind: SecRollKind; title?: string; operation_id?: number; meeting_id?: number; day?: string; note?: string; people_ids?: number[]; guests?: string[] }
+export interface SecPersonAttendance { name: string; roll_calls: SecRollCounts; meetings: SecRollCounts; operation_check_ins: number; recent: { day: string; kind: string; title: string; status: string }[] }
+
 const secQs = (params: Record<string, string | number | boolean | undefined>): string => {
     const q = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '' && v !== 0 && v !== false) q.set(k, v === true ? '1' : String(v)); });
@@ -4508,6 +4522,20 @@ export const secretariatApi = {
     reviseLibrary: (id: number, b: { title: string; category: string; body: string }) => secCall<SecLibraryItem>(`/library/${id}/revise`, 'POST', b),
     // operation file
     operationFile: (id: number) => secCall<SecOperationFile>(`/operation-file/${id}`, 'GET'),
+    // attendance
+    allPeople: (search?: string) => secCall<{ people: SecPersonRow[]; total: number }>(`/people/all${secQs({ search })}`, 'GET'),
+    personAttendance: (id: number) => secCall<SecPersonAttendance>(`/people/${id}/attendance`, 'GET'),
+    opsAttendance: (scope: 'running' | 'all') => secCall<SecOpAttSummary[]>(`/attendance/operations${secQs({ scope })}`, 'GET'),
+    opAttendance: (id: number) => secCall<SecOpAttendance>(`/attendance/operations/${id}`, 'GET'),
+    rollCalls: (kind?: string, status?: string) => secCall<SecRollSummary[]>(`/roll-calls${secQs({ kind, status })}`, 'GET'),
+    startRollCall: (b: SecRollIn) => secCall<SecRollCall>('/roll-calls', 'POST', b),
+    rollCall: (id: number) => secCall<SecRollCall>(`/roll-calls/${id}`, 'GET'),
+    markRoll: (id: number, userIds: number[], status: SecAttStatus, note?: string) => secCall<SecRollCall>(`/roll-calls/${id}/mark`, 'POST', { user_ids: userIds, status, note }),
+    markRollGuest: (id: number, name: string, status: SecAttStatus) => secCall<SecRollCall>(`/roll-calls/${id}/mark-guest`, 'POST', { name, status }),
+    markRollAll: (id: number, status: SecAttStatus, onlyUnmarked: boolean) => secCall<SecRollCall>(`/roll-calls/${id}/mark-all`, 'POST', { status, only_unmarked: onlyUnmarked }),
+    removeRollEntry: (id: number, entryId: number) => secCall<SecRollCall>(`/roll-calls/${id}/remove`, 'POST', { entry_id: entryId }),
+    closeRollCall: (id: number) => secCall<SecRollCall>(`/roll-calls/${id}/close`, 'POST'),
+    reopenRollCall: (id: number, reason: string) => secCall<SecRollCall>(`/roll-calls/${id}/reopen`, 'POST', { reason }),
     // for every working role
     mySummary: () => secCall<SecSummary>('/my/summary', 'GET'),
     myActions: () => secCall<SecAction[]>('/my/actions', 'GET'),

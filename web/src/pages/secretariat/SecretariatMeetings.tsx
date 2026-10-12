@@ -160,6 +160,14 @@ const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
     try { const r = await secretariatApi.remindPending(id); setMsg(r.message || 'Reminded.'); setBrief(null); reload(); }
     catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
   };
+  const takeAttendance = async () => {
+    setBusy(true); setErr('');
+    try {
+      const r = await secretariatApi.startRollCall({ kind: 'meeting', meeting_id: id });
+      if (!r.success) throw new Error(r.message || 'Could not start the roll call.');
+      nav.go('attendance', { roll: r.data.id });
+    } catch (e) { setErr(errMsg(e)); setBusy(false); }
+  };
   const markHeld = async () => {
     setBusy(true); setErr('');
     try { const r = await secretariatApi.markHeld(id, present); setMsg(r.message || 'Marked as held.'); setHeld(false); reload(); }
@@ -171,6 +179,7 @@ const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
       {loading && <Spinner />}
       {error && <ErrorBox onRetry={reload}>{error}</ErrorBox>}
       {msg && <Good>{msg}</Good>}
+      {err && !brief && !held && <ErrorBox>{err}</ErrorBox>}
       {m && (
         <>
           <Card>
@@ -207,6 +216,7 @@ const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
 
           <div className="space-y-2">
             {m.status === 'planned' && <Btn full kind="green" busy={busy} onClick={openBrief}>Prepare me for this meeting</Btn>}
+            {m.status !== 'cancelled' && <Btn full kind="plain" busy={busy} onClick={takeAttendance}>Take attendance</Btn>}
             {m.status !== 'cancelled' && <Btn full onClick={() => nav.go('minutes', { new: 1, meeting: m.id })}>Write the minutes</Btn>}
             {m.status === 'planned' && <Btn kind="green" full onClick={openHeld}>Mark as held</Btn>}
             {m.status === 'planned' && <Btn kind="plain" full onClick={() => setCancel(true)}>Cancel the meeting (with a reason)</Btn>}
