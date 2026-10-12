@@ -823,6 +823,38 @@ func AuthMiddlewareAdminOrMonitoring(next http.Handler) http.Handler {
 	})
 }
 
+// AuthMiddlewareAdminOrInventory lets in the Admin and the Guardian (the Inventory role): the tier that
+// keeps and issues what the force owns. Others reach only the few inventory routes that are open to every
+// signed-in person (confirming a handover addressed to them) or to a Gideon / team lead (a request).
+func AuthMiddlewareAdminOrInventory(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _, err := fetchUserFromToken(r)
+		if err != nil {
+			log.Println("error fetching user from token:", err)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
+			return
+		}
+		if err = user.GetRoles(); err != nil {
+			log.Println("error getting user roles", err)
+			SendSuccessResponse(w, false, nil, "Invalid user", 405)
+			return
+		}
+		isAuthorized := false
+		for _, role := range user.Roles {
+			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_INVENTORY) {
+				isAuthorized = true
+				break
+			}
+		}
+		if !isAuthorized {
+			log.Println("user does not have admin or inventory role")
+			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, withLoggedInUser(r, user))
+	})
+}
+
 func AuthMiddlewareGideon(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, _, err := fetchUserFromToken(r)
