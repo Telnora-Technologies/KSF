@@ -52,6 +52,10 @@ type Location struct {
 	Name      string    `gorm:"type:varchar(80);uniqueIndex;not null" json:"name"`
 }
 
+func (Location) TableName() string { return "inventory_locations" }
+func (Item) TableName() string     { return "inventory_items" }
+func (Move) TableName() string     { return "inventory_moves" }
+
 // Item is one kind of thing (counted) or one single thing (tracked).
 // Name is what people call it ("Vest", "Radio"); Code is unique ("Vest", "Radio 14").
 type Item struct {

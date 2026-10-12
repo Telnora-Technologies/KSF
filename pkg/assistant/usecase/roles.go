@@ -15,6 +15,7 @@ import (
 	attendanceUsecase "github.com/ksf-service/pkg/attendance/usecase"
 	guideUsecase "github.com/ksf-service/pkg/guide/usecase"
 	incidentUsecase "github.com/ksf-service/pkg/incident/usecase"
+	invUsecase "github.com/ksf-service/pkg/inventory/usecase"
 	rcUsecase "github.com/ksf-service/pkg/routine_check/usecase"
 	trafficUsecase "github.com/ksf-service/pkg/traffic_control/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
@@ -415,6 +416,12 @@ func roleOpening(db *gorm.DB, actor userModel.Users) model.Response {
 		}
 	}
 	attention, fixes := roleAttention(db, actor)
+	// The Guardian also sees the morning view of the store: requests, overdue returns, low stock, service due.
+	if invUsecase.IsGuardian(actor) {
+		lines, fix := inventoryOpening(actor)
+		attention = append(lines, attention...)
+		fixes = append(fix, fixes...)
+	}
 	if len(attention) > 0 {
 		msgs = append(msgs, "Needs your attention:")
 		msgs = append(msgs, attention...)

@@ -722,7 +722,8 @@ func Return(actor userModel.Users, req ReturnRequest) (IssueResult, error) {
 				return fmt.Errorf("%s holds only %d %s", holderName(tx, req.HolderType, req.HolderID), held, it.Code)
 			}
 			m := model.Move{ItemID: it.ID, Kind: model.MoveReturn, Quantity: q, StoreDelta: q, HolderDelta: -q,
-				HolderType: req.HolderType, HolderID: req.HolderID, ActorID: actor.ID, Condition: cond, Note: trim(req.Note, 255), GroupID: group}
+				HolderType: req.HolderType, HolderID: req.HolderID, OperationID: lastIssueOperation(tx, it.ID, req.HolderType, req.HolderID),
+				ActorID: actor.ID, Condition: cond, Note: trim(req.Note, 255), GroupID: group}
 			if err := writeMove(tx, &m); err != nil {
 				return err
 			}
@@ -743,6 +744,16 @@ func Return(actor userModel.Users, req ReturnRequest) (IssueResult, error) {
 	}
 	audit(actor, "inventory: "+msg)
 	return IssueResult{Moves: moveViews(db, moves), Warnings: warns, Message: msg}, nil
+}
+
+// lastIssueOperation is the operation the holder's latest issue of this item was for (so a return is tied to
+// the same operation, which the patterns and the collect-back count rely on).
+func lastIssueOperation(db *gorm.DB, itemID uint, holderType string, holderID uint) uint {
+	var op uint
+	db.Model(&model.Move{}).Select("operation_id").
+		Where("item_id = ? AND holder_type = ? AND holder_id = ? AND kind = ? AND undone_by IS NULL", itemID, holderType, holderID, model.MoveIssue).
+		Order("id DESC").Limit(1).Scan(&op)
+	return op
 }
 
 // heldItems finds the items a holder has out that match "vest" or "radio 14" (a tracked name returns the
@@ -960,6 +971,35 @@ func Undo(actor userModel.Users, moveID uint) (IssueResult, error) {
 	}
 	audit(actor, fmt.Sprintf("inventory: undid action #%d", orig.ID))
 	return IssueResult{Moves: moveViews(db, []model.Move{undo}), Message: "Done. That action was undone."}, nil
+}
+
+// UndoLast reverses the most recent action this person made, if it is still inside the undo window.
+func UndoLast(actor userModel.Users) (IssueResult, error) {
+	if err := requireGuardian(actor); err != nil {
+		return IssueResult{}, err
+	}
+	var m model.Move
+	err := dbh().Where("actor_id = ? AND undo_of IS NULL AND undone_by IS NULL AND kind <> ? AND created_at >= ?",
+		actor.ID, model.MoveUndo, time.Now().Add(-model.UndoWindowMinutes*time.Minute)).Order("id DESC").First(&m).Error
+	if err != nil {
+		return IssueResult{}, fmt.Errorf("there is nothing of yours from the last %d minutes to undo", model.UndoWindowMinutes)
+	}
+	return Undo(actor, m.ID)
+}
+
+// HeldByUser is what a person has out right now (any signed-in person may ask about themselves).
+func HeldByUser(userID uint) ([]Holder, error) {
+	hs, err := holdersFor(dbh(), "", 0)
+	if err != nil {
+		return nil, err
+	}
+	out := []Holder{}
+	for _, h := range hs {
+		if h.HolderType == model.HolderUser && h.HolderID == userID {
+			out = append(out, h)
+		}
+	}
+	return out, nil
 }
 
 // ---------------------------------------------------------------- history, holders, low and overdue

@@ -10,6 +10,7 @@ import (
 	"github.com/ksf-service/pkg/assistant/model"
 	attendanceModel "github.com/ksf-service/pkg/attendance/model"
 	guideModel "github.com/ksf-service/pkg/guide/model"
+	invModel "github.com/ksf-service/pkg/inventory/model"
 	incidentModel "github.com/ksf-service/pkg/incident/model"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	opModel "github.com/ksf-service/pkg/operations/model"
@@ -38,6 +39,8 @@ func asstDB(t *testing.T) *gorm.DB {
 		&incidentModel.IncidentLocation{}, &incidentModel.Incident{},
 		&broadcastModel.Broadcast{}, &broadcastModel.BroadcastTarget{},
 		&tcModel.ParkingZone{}, &tcModel.ZoneOfficerAssignment{}, &guideModel.Question{},
+		&invModel.Location{}, &invModel.Item{}, &invModel.Move{}, &invModel.Request{}, &invModel.RequestLine{}, &invModel.Kit{}, &invModel.KitLine{},
+		&invModel.NeedRule{}, &invModel.StockTake{},
 	))
 	database.SetTestDB(db)
 	// every test starts a fresh conversation
@@ -94,7 +97,7 @@ func TestStartRecognisesWhatTheAdminWantsOrOffersTheMenu(t *testing.T) {
 
 	r := send(t, admin, model.Response{}, "", "", false)
 	require.True(t, r.Done)
-	require.Len(t, r.Menu, 25, "11 actions and 14 look-ups are offered to the Admin")
+	require.Len(t, r.Menu, 27, "11 actions and 14 look-ups, plus two entry points to the store, are offered to the Admin")
 	require.Regexp(t, `Good|Hello`, said(r))
 
 	cases := map[string]string{

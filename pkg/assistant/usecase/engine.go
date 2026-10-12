@@ -68,6 +68,9 @@ type flowDef struct {
 	Execute func(db *gorm.DB, actor userModel.Users, f fields) (result, error)
 	// Lookup answers a question without changing anything (look-ups only).
 	Lookup func(db *gorm.DB, actor userModel.Users, f fields) (result, error)
+	// Pre, if set, reads the typed sentence for answers the general reader does not know (a quantity and a
+	// thing's name, for example) and fills them into f; it returns what it understood, to be shown.
+	Pre func(db *gorm.DB, text string, f fields) []string
 	// Who says which people may use this. Left empty it is Admin only, so a flow written for the
 	// Admin can never be reached by anyone else by accident. The server checks it on every message.
 	Who func(db *gorm.DB, actor userModel.Users) bool
@@ -159,7 +162,13 @@ func cleanFields(in map[string]string) fields {
 func menu(db *gorm.DB, actor userModel.Users) []model.Option {
 	mine := flowsFor(db, actor)
 	opts := make([]model.Option, 0, len(mine))
+	admin := isAdmin(actor)
 	for _, fl := range mine {
+		// The Admin can do everything the Guardian can by typing it, but the store's many flows are not all
+		// listed on the Admin's menu: two entry points are enough.
+		if admin && strings.HasPrefix(fl.ID, "inv-") && fl.ID != "inv-low" && fl.ID != "inv-stock" {
+			continue
+		}
 		opts = append(opts, model.Option{Value: fl.ID, Label: fl.Title, Flow: fl.ID})
 	}
 	return opts
@@ -174,7 +183,12 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 		return opening(db, actor)
 	}
 	mem, haveMem := recall(actor.ID)
-	fl := matchFlow(db, actor, text)
+	// A sentence about the store ("where is radio 14", "how many vests") belongs to the Guardian's flows, not
+	// to the person or incident look-ups that share its words.
+	fl := inventoryFirst(db, actor, text)
+	if fl == nil {
+		fl = matchFlow(db, actor, text)
+	}
 	if fl == nil {
 		fl = inferFlow(db, text)
 	}
@@ -218,6 +232,9 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 		u := understand(db, fl, text, f)
 		if line := u.describe(); line != "" {
 			pre = append(pre, line)
+		}
+		if fl.Pre != nil {
+			pre = append(pre, fl.Pre(db, text, f)...)
 		}
 		// What the conversation already settled (the operation, the person, the team, the period)
 		// fills what the sentence left out when it says "them", "his", "again", "and traffic only".
