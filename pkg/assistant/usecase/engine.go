@@ -243,6 +243,15 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 		first.Messages = append(pre, first.Messages...)
 		return first
 	}
+	// Not an Assistant thing: hand over to the Guide, which knows the how-to steps. If nobody knows,
+	// the question is saved (for the Admin to see what people ask) instead of a dead end.
+	if !isAdmin(actor) {
+		if msgs, handled := handOverToGuide(actor, text); handled {
+			resp.Messages = msgs
+			resp.Menu = menu(db, actor)
+			return resp
+		}
+	}
 	resp.Messages = []string{"I did not quite understand that. Here is what I can do:"}
 	resp.Menu = menu(db, actor)
 	return resp

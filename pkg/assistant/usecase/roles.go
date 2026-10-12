@@ -68,7 +68,7 @@ func roleFlows() []flowDef {
 	return []flowDef{
 		{
 			ID: "my-day", Title: "What is my day?", Who: notAdmin,
-			Keywords: []string{"my day", "my duty", "my shift", "where am i posted", "what should i do", "my status", "am i checked in", "my operation"},
+			Keywords: []string{"my day", "supposed to do", "what do i do today", "what am i doing today", "my duty", "my shift", "where am i posted", "what should i do", "my status", "am i checked in", "my operation"},
 			Lookup:   lookupMyDay,
 		},
 		{

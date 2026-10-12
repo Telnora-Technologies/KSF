@@ -94,7 +94,7 @@ func TestStartRecognisesWhatTheAdminWantsOrOffersTheMenu(t *testing.T) {
 
 	r := send(t, admin, model.Response{}, "", "", false)
 	require.True(t, r.Done)
-	require.Len(t, r.Menu, 23, "11 actions and 12 look-ups are offered")
+	require.Len(t, r.Menu, 25, "11 actions and 14 look-ups are offered to the Admin")
 	require.Regexp(t, `Good|Hello`, said(r))
 
 	cases := map[string]string{

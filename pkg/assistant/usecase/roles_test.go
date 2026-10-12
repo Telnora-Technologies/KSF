@@ -5,8 +5,10 @@ import (
 	"testing"
 	"time"
 
+	acModel "github.com/ksf-service/pkg/access_control/model"
 	"github.com/ksf-service/pkg/assistant/model"
 	attendanceModel "github.com/ksf-service/pkg/attendance/model"
+	guideModel "github.com/ksf-service/pkg/guide/model"
 	opModel "github.com/ksf-service/pkg/operations/model"
 	rcModel "github.com/ksf-service/pkg/routine_check/model"
 	srModel "github.com/ksf-service/pkg/special_roles/model"
@@ -245,4 +247,96 @@ func TestOpeningShowsWhatNeedsAttention(t *testing.T) {
 	require.Contains(t, said(l), "1 people you can see have checked in today")
 	// a fix button comes first
 	require.Equal(t, "team-checkins", l.Menu[0].Flow)
+}
+
+func TestLeadAndGideonMessageTheirOwnPeopleOnly(t *testing.T) {
+	w := newRoleWorld(t)
+	_, err := Message(w.member, model.Request{Flow: "message-my-people"})
+	require.Error(t, err, "a plain member cannot broadcast")
+
+	// the lead's people are only Mia (same team); not Tom (traffic) and not the Gideon
+	require.Equal(t, []uint{w.member.ID}, myPeopleIDs(w.db, w.lead, w.op.ID))
+	// the Gideon reaches everybody on the roster
+	require.ElementsMatch(t, []uint{w.lead.ID, w.member.ID, w.other.ID}, myPeopleIDs(w.db, w.gideon, w.op.ID))
+
+	r := runFlow(t, w.lead, "tell my team", "Ops Alpha", "Briefing at 9")
+	require.True(t, r.NeedsConfirm, said(r))
+	require.Contains(t, strings.Join(r.Summary, " "), "1 person")
+	// The send itself runs inside the app's broadcast transaction, which needs a second database
+	// connection; these tests use one connection, so the real send is checked on MySQL instead.
+}
+
+func TestVipOnSiteAndAdminReports(t *testing.T) {
+	w := newRoleWorld(t)
+	require.NoError(t, w.db.AutoMigrate(&acModel.VipMember{}, &acModel.VipVisit{}, &attendanceModel.CheckAttempt{}))
+	vip := acModel.VipMember{FirstName: "Vera", LastName: "Important", Title: "Chief", CreatedById: w.admin.ID}
+	require.NoError(t, w.db.Create(&vip).Error)
+	require.NoError(t, w.db.Create(&acModel.VipVisit{VipMemberId: vip.ID, CheckInTime: time.Now().Add(-time.Hour), CheckedInById: w.member.ID}).Error)
+	require.Contains(t, said(ask(t, w.member, "vips on site")), "Vera Important (Chief)")
+	require.NotContains(t, said(ask(t, w.other, "vips on site")), "Vera", "a Traffic officer is not offered the VIP list")
+
+	require.NoError(t, w.db.Create(&attendanceModel.CheckAttempt{UserId: w.member.ID, OperationId: w.op.ID, Kind: "in", Reason: "wrong_phone", Message: "m"}).Error)
+	r := said(ask(t, w.admin, "who was refused"))
+	require.Contains(t, r, "Mia Member")
+	require.Contains(t, r, "phone reset")
+	// the admin look-ups are Admin only
+	require.Contains(t, said(ask(t, w.member, "who was refused")), "cannot do that one for your role")
+	require.Contains(t, said(ask(t, w.lead, "what did people ask")), "cannot do that one for your role")
+}
+
+func TestEverydaySentencesFindTheRightThing(t *testing.T) {
+	w := newRoleWorld(t)
+	cases := []struct {
+		who  userModel.Users
+		text string
+		flow string
+	}{
+		{w.member, "what am i supposed to do today", "my-day"},
+		{w.member, "am i checked in?", "my-day"},
+		{w.member, "how many hours did i work this week", "my-hours"},
+		{w.member, "my hours pls", "my-hours"},
+		{w.member, "where is the venue", "my-venue"},
+		{w.member, "what time does it end", "my-venue"},
+		{w.member, "who is my team lead", "my-team"},
+		{w.member, "who do i report to", "my-team"},
+		{w.member, "my check in is not working", "why-refused"},
+		{w.member, "why cant i check in", "why-refused"},
+		{w.member, "any incidents", "my-incidents"},
+		{w.member, "i want to send my report", "send-routine-check"},
+		{w.member, "report a problem", "send-routine-check"},
+		{w.member, "i have a question for the admin", "ask-a-person-in-charge"},
+		{w.member, "ask my lead something", "ask-a-person-in-charge"},
+		{w.lead, "who is in", "team-checkins"},
+		{w.lead, "who has checked in today", "team-checkins"},
+		{w.lead, "ask my team for an update", "ask-team-routine"},
+		{w.lead, "tell my team there is a briefing", "message-my-people"},
+		{w.gideon, "announce something to everyone", "message-my-people"},
+		{w.other, "which zones have room", "zone-status"},
+		{w.other, "is the zone full", "zone-status"},
+		{w.admin, "what are people asking", "what-people-asked"},
+		{w.admin, "who needs a phone reset", "refused-checkins"},
+	}
+	for _, c := range cases {
+		got := matchFlow(w.db, c.who, c.text)
+		name := ""
+		if got != nil {
+			name = got.ID
+		}
+		if name != c.flow {
+			t.Errorf("%s: %q -> %q, wanted %q", c.who.Firstname, c.text, name, c.flow)
+		}
+	}
+}
+
+func TestUnknownSentenceGoesToTheGuideOrIsSaved(t *testing.T) {
+	w := newRoleWorld(t)
+	r := ask(t, w.member, "purple elephants dancing quietly")
+	require.Contains(t, said(r), "I do not know that one yet")
+	var n int64
+	w.db.Model(&guideModel.Question{}).Where("user_id = ?", w.member.ID).Count(&n)
+	require.EqualValues(t, 1, n, "the unanswered question is saved for the Admin")
+	// the Admin sees it
+	require.Contains(t, said(ask(t, w.admin, "what are people asking")), "purple elephants")
+	// the menu is still offered
+	require.NotEmpty(t, r.Menu)
 }
