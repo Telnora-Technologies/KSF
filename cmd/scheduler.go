@@ -10,6 +10,7 @@ import (
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	operationsUsecase "github.com/ksf-service/pkg/operations/usecase"
+	findingsUsecase "github.com/ksf-service/pkg/findings/usecase"
 	secretariatUsecase "github.com/ksf-service/pkg/secretariat/usecase"
 	ruleEngineUsecase "github.com/ksf-service/pkg/rule_engine/usecase"
 	shiftsUsecase "github.com/ksf-service/pkg/shifts/usecase"
@@ -18,6 +19,10 @@ import (
 )
 
 const (
+	// The findings watcher (see StartFindingsScheduler).
+	findingsCheckInterval = 5 * time.Minute
+	findingsFirstRunDelay = 2 * time.Minute
+
 	shiftReminderCheckInterval = 5 * time.Minute
 	shiftReminderWindow        = 30 * time.Minute
 
@@ -66,6 +71,7 @@ func StartShiftReminderScheduler() {
 		for range ticker.C {
 			// one bad round must not stop the next ones
 			safego.Run("shift reminder check", runShiftReminderCheck)
+			findingsUsecase.Beat("shift_reminder", 300)
 		}
 	}()
 }
@@ -116,6 +122,7 @@ func StartRuleEngineScheduler() {
 		defer ticker.Stop()
 		for range ticker.C {
 			safego.Run("rule engine time-based check", ruleEngineUsecase.ProcessTimeBasedRules)
+			findingsUsecase.Beat("rule_engine", 300)
 		}
 	}()
 }
@@ -137,6 +144,7 @@ func StartOperationCompletionScheduler() {
 		for range ticker.C {
 			// one bad round must not stop the next ones
 			safego.Run("operation completion check", runOperationCompletionCheck)
+			findingsUsecase.Beat("operation_completion", 3600)
 		}
 	}()
 }
@@ -177,6 +185,7 @@ func StartLocationHistoryScheduler() {
 		defer ticker.Stop()
 		for range ticker.C {
 			safego.Run("location history prune", runLocationHistoryPrune)
+			findingsUsecase.Beat("location_history_prune", 86400)
 		}
 	}()
 }
@@ -204,6 +213,7 @@ func StartNotificationRetentionScheduler() {
 		defer ticker.Stop()
 		for range ticker.C {
 			safego.Run("notification prune", runNotificationPrune)
+			findingsUsecase.Beat("notification_prune", 86400)
 		}
 	}()
 }
@@ -232,6 +242,7 @@ func StartIncidentArchiveScheduler() {
 		defer ticker.Stop()
 		for range ticker.C {
 			safego.Run("incident archive", runIncidentArchive)
+			findingsUsecase.Beat("incident_archive", 86400)
 		}
 	}()
 }
@@ -284,6 +295,7 @@ func StartGoneQuietScheduler() {
 		defer ticker.Stop()
 		for range ticker.C {
 			safego.Run("gone quiet check", attendanceUsecase.CheckGoneQuiet)
+			findingsUsecase.Beat("gone_quiet", 60)
 		}
 	}()
 }
@@ -299,6 +311,7 @@ func StartOperationStartScheduler() {
 		defer ticker.Stop()
 		for range ticker.C {
 			safego.Run("operation start check", runOperationStartCheck)
+			findingsUsecase.Beat("operation_start", 60)
 		}
 	}()
 }
@@ -312,6 +325,25 @@ func StartSecretariatScheduler() {
 		defer ticker.Stop()
 		for range ticker.C {
 			safego.Run("secretariat chase", secretariatUsecase.RunAll)
+			findingsUsecase.Beat("secretariat", 600)
+		}
+	}()
+}
+
+// StartFindingsScheduler runs every five minutes (and once shortly after start-up, so the watch begins at once but
+// after the other jobs have had their first round): it looks for problems the Admin should know about and tells
+// them once (see pkg/findings). Read-only on everything except its own tables and the notifications.
+func StartFindingsScheduler() {
+	go func() {
+		defer safego.Recover("cmd.StartFindingsScheduler")
+		first := time.NewTimer(findingsFirstRunDelay)
+		defer first.Stop()
+		<-first.C
+		safego.Run("findings check (start-up)", findingsUsecase.RunScheduled)
+		ticker := time.NewTicker(findingsCheckInterval)
+		defer ticker.Stop()
+		for range ticker.C {
+			safego.Run("findings check", findingsUsecase.RunScheduled)
 		}
 	}()
 }

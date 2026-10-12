@@ -56,6 +56,8 @@ func main() {
 	cmd.StartLocationHistoryScheduler()
 	cmd.StartGoneQuietScheduler()
 	cmd.StartSecretariatScheduler()
+	//start the in-process findings watcher (problems the Admin should know about, told once)
+	cmd.StartFindingsScheduler()
 	//start the in-process notification retention scheduler (E5)
 	cmd.StartNotificationRetentionScheduler()
 	//start the in-process incident archiving scheduler (E5) - archives, never deletes
