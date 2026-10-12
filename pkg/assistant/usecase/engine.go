@@ -193,6 +193,10 @@ func menu(db *gorm.DB, actor userModel.Users) []model.Option {
 		if fl.ID == "ins-why" {
 			continue
 		}
+		// The agent-style flows (adm-, sec2-, inv2-) are reached by saying what is wanted, never as extra menu buttons.
+		if strings.HasPrefix(fl.ID, "sec2-") || strings.HasPrefix(fl.ID, "inv2-") || (admin && strings.HasPrefix(fl.ID, "adm-")) {
+			continue
+		}
 		// What is addressed to everyone is offered by the opening lines, not as extra buttons for every role.
 		if !secretary && (fl.ID == "sec-reply" || fl.ID == "sec-done" || fl.ID == "sec-my-invites" || fl.ID == "sec-find") {
 			continue
