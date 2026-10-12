@@ -97,7 +97,7 @@ func Resolve(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, v, "Marked resolved. If the problem is still there, the next check may open it again.", http.StatusOK)
 }
 
-func Run(w http.ResponseWriter, r *http.Request) {
+func RunChecksNow(w http.ResponseWriter, r *http.Request) {
 	v, err := usecase.RunNow(req.GetLoggedInUser(r))
 	if err != nil {
 		fail(w, err)
@@ -112,7 +112,7 @@ func Router(router *mux.Router) {
 	g.Use(req.AuthMiddlewareAdmin)
 	g.HandleFunc("", List).Methods("GET")
 	g.HandleFunc("/summary", Summary).Methods("GET")
-	g.HandleFunc("/run", Run).Methods("POST")
+	g.HandleFunc("/run", RunChecksNow).Methods("POST")
 	g.HandleFunc("/{id}", Get).Methods("GET")
 	g.HandleFunc("/{id}/acknowledge", Acknowledge).Methods("POST")
 	g.HandleFunc("/{id}/resolve", Resolve).Methods("POST")

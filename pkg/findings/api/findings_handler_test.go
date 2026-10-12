@@ -55,7 +55,7 @@ func call(t *testing.T, user userModel.Users, method, path, body string) (int, e
 	g := router.PathPrefix("/api/v1/findings").Subrouter()
 	g.HandleFunc("", List).Methods("GET")
 	g.HandleFunc("/summary", Summary).Methods("GET")
-	g.HandleFunc("/run", Run).Methods("POST")
+	g.HandleFunc("/run", RunChecksNow).Methods("POST")
 	g.HandleFunc("/{id}", Get).Methods("GET")
 	g.HandleFunc("/{id}/acknowledge", Acknowledge).Methods("POST")
 	g.HandleFunc("/{id}/resolve", Resolve).Methods("POST")

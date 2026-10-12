@@ -229,7 +229,11 @@ func TestCircularGoesStraightOutWithReadReceipts(t *testing.T) {
 
 func TestMeetingClashCheckAndReplies(t *testing.T) {
 	w := newSecWorld(t)
-	when := time.Now().In(WAT).Add(2 * time.Hour).Format("2006-01-02 15:04")
+	start := time.Now().In(WAT).Add(2 * time.Hour)
+	when := start.Format("2006-01-02 15:04")
+	// Rising Sun runs the whole day of its event date. Late in the evening "two hours from now" falls on the next day,
+	// so the operation is moved to the meeting's own day: the test no longer depends on the time it is run.
+	require.NoError(t, w.db.Model(&opModel.Operations{}).Where("id = ?", w.op.ID).Update("event_date", start.Format("2006-01-02")).Error)
 	res, err := CheckClash(w.sec, when, 60, []uint{w.mia.ID, w.tom.ID})
 	require.NoError(t, err)
 	require.Len(t, res.Clashes, 1, "Mia is on Rising Sun")

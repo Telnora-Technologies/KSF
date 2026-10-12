@@ -44,7 +44,12 @@ func setupUpdateUserRoleTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&userModel.Users{}, &userModel.Roles{}, &userModel.UserRoles{}))
+	// One connection only: a second one would open a separate, empty in-memory database (the audit and notification
+	// writes that run in the background used to land there, which made this test fail "no such table" at random).
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	sqlDB.SetMaxOpenConns(1)
+	require.NoError(t, db.AutoMigrate(&userModel.Users{}, &userModel.Roles{}, &userModel.UserRoles{}, &userModel.Audit{}))
 	database.SetTestDB(db)
 	return db
 }

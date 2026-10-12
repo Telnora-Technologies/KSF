@@ -19,6 +19,7 @@ import (
 	"github.com/ksf-service/utils/exception"
 	"github.com/ksf-service/utils/geo"
 	"github.com/ksf-service/utils/safego"
+	"gorm.io/gorm"
 )
 
 // auditTrigger writes a single audit-trail line for something that happened
@@ -244,7 +245,7 @@ func evaluateBlacklistMatch(trigger model.Trigger, incident incidentModel.Incide
 			db.Table("blacklist_entries").
 				Joins("LEFT JOIN other_users ON blacklist_entries.other_user_id = other_users.id").
 				Joins("LEFT JOIN users ON blacklist_entries.user_id = users.id").
-				Where("other_users.name LIKE ? ESCAPE '\\\\' OR users.firstname LIKE ? ESCAPE '\\\\' OR users.lastname LIKE ? ESCAPE '\\\\'", namePattern, namePattern, namePattern).
+				Where(strings.ReplaceAll("other_users.name LIKE ? ESCAPE @E OR users.firstname LIKE ? ESCAPE @E OR users.lastname LIKE ? ESCAPE @E", "@E", likeEscapeClause(db)), namePattern, namePattern, namePattern).
 				Count(&count)
 			if count > 0 {
 				isBlacklisted = true
@@ -559,4 +560,13 @@ var escalationTargetRoleNames = map[string]string{
 	"QRF":    string(userModel.ROLE_QUICK_RESPONSE),
 	"Gideon": string(userModel.ROLE_GIDEON),
 	"Admin":  string(userModel.ROLE_ADMIN),
+}
+
+// likeEscapeClause is the text after ESCAPE for a LIKE search whose wildcards were escaped with a backslash. MySQL reads a
+// backslash inside a string as an escape itself, so it needs two; SQLite (used by the tests) needs exactly one character.
+func likeEscapeClause(db *gorm.DB) string {
+	if db != nil && db.Dialector != nil && db.Dialector.Name() == "sqlite" {
+		return `'\'`
+	}
+	return `'\\'`
 }

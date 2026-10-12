@@ -56,6 +56,11 @@ func anIncident(t *testing.T, db *gorm.DB, op uint, sev, status string, ago time
 		Title: "Gate " + sev, Type: "access", Severity: sev, Status: status, CreatorId: by, OperationId: &oid}
 	require.NoError(t, db.Create(&in).Error)
 	created := time.Now().Add(-ago)
+	// "Today" starts at midnight Nigerian time. Shortly after midnight "three hours ago" is yesterday, so an incident that
+	// is meant to be today's is kept inside today: the test no longer depends on the hour it is run.
+	if floor := watToday().Add(time.Minute); created.Before(floor) {
+		created = floor
+	}
 	upd := map[string]interface{}{"created_at": created}
 	if acceptedAfter > 0 {
 		upd["time_accepted"] = created.Add(acceptedAfter)
@@ -211,7 +216,12 @@ func TestIncidentFiguresAndInsights(t *testing.T) {
 	require.Equal(t, 1, in.ResponseBuckets[1].Count)
 	require.Len(t, in.OpenList, 1)
 	require.Equal(t, "critical", in.OpenList[0].Severity)
-	require.GreaterOrEqual(t, in.OpenList[0].MinutesOpen, 59)
+	// the open critical incident is an hour old, unless the test runs shortly after midnight and it was kept inside today
+	wantMinutes := int(time.Since(watToday().Add(time.Minute)).Minutes())
+	if wantMinutes > 59 {
+		wantMinutes = 59
+	}
+	require.GreaterOrEqual(t, in.OpenList[0].MinutesOpen, wantMinutes)
 	require.Equal(t, "critical", in.BySeverity[0].Label)
 
 	var texts []string
