@@ -54,6 +54,11 @@ type Attendance struct {
 	// QuietAlerted: the "gone quiet" alert (no signal from the phone for a while)
 	// went out for the current stretch; cleared when the signal returns.
 	QuietAlerted bool `gorm:"default:false" json:"-"`
+	// When the last "left the area" / "gone quiet" alert was sent for this check-in.
+	// Used only as a cooldown so a flapping GPS or network does not repeat the same
+	// alert over and over. Nullable: older rows simply have none.
+	LeftAlertedAt  *time.Time `json:"-"`
+	QuietAlertedAt *time.Time `json:"-"`
 
 	HoursWorked float64 `json:"hours_worked"`
 	// The phone says the position came from a mock-location app.

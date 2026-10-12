@@ -20,6 +20,18 @@ import (
 // readings in a row.
 const leftAreaAfter = 2 * time.Minute
 
+// leftAreaCooldown: once "left the area" has been sent for a check-in, no second one
+// goes out for the same check-in within this time (and no matching "back"), so a
+// phone whose GPS flaps at the edge of the circle does not flood the chain.
+const leftAreaCooldown = 20 * time.Minute
+
+// goneQuietCooldown is the same idea for "gone quiet" / "back online".
+const goneQuietCooldown = 30 * time.Minute
+
+// goneQuietMaxAge: only check-ins from the last 24 hours are watched for going quiet,
+// so a check-in somebody forgot to close days ago never alerts.
+const goneQuietMaxAge = 24 * time.Hour
+
 // CheckVenueExit runs on every location ping. For each operation the person is
 // checked in to (today, not checked out, running, with a venue pin) it tells the
 // operation's Gideon and the person's team lead once when they have been outside
@@ -27,6 +39,10 @@ const leftAreaAfter = 2 * time.Minute
 // blocked; it only informs. Errors are logged, never returned: a ping must never
 // fail because of this.
 func CheckVenueExit(userID uint, lat, lng float64) {
+	checkVenueExitAt(userID, lat, lng, time.Now())
+}
+
+func checkVenueExitAt(userID uint, lat, lng float64, now time.Time) {
 	db := database.GetDB()
 	var open []model.Attendance
 	if err := db.Table("attendances").
@@ -38,7 +54,6 @@ func CheckVenueExit(userID uint, lat, lng float64) {
 		log.Println("CheckVenueExit: could not load check-ins:", err)
 		return
 	}
-	now := time.Now()
 	for _, rec := range open {
 		_, outside, ok := venueDistance(db, rec.OperationId, lat, lng)
 		if !ok {
@@ -48,8 +63,14 @@ func CheckVenueExit(userID uint, lat, lng float64) {
 		case outside && rec.OutsideSince == nil:
 			db.Model(&model.Attendance{}).Where("id = ?", rec.ID).Update("outside_since", now)
 		case outside && !rec.LeftAlerted && now.Sub(*rec.OutsideSince) >= leftAreaAfter:
+			// Flapping GPS: a "left" went out recently for this check-in, so stay silent
+			// (left_alerted stays false, so the matching "back" is silent too).
+			if rec.LeftAlertedAt != nil && now.Sub(*rec.LeftAlertedAt) < leftAreaCooldown {
+				continue
+			}
 			// The conditional update is what makes this once-only when two pings race.
-			res := db.Model(&model.Attendance{}).Where("id = ? AND left_alerted = ?", rec.ID, false).Update("left_alerted", true)
+			res := db.Model(&model.Attendance{}).Where("id = ? AND left_alerted = ?", rec.ID, false).
+				Updates(map[string]interface{}{"left_alerted": true, "left_alerted_at": now})
 			if res.Error == nil && res.RowsAffected > 0 {
 				notifyAreaChange(rec, true, *rec.OutsideSince)
 			}
@@ -132,6 +153,17 @@ const goneQuietAfter = 15 * time.Minute
 // Admin and M&E are told once, and once more when the signal returns. It only
 // informs - a flat battery or no network looks the same as walking away.
 func CheckGoneQuiet() {
+	// If the online list could not be read (Redis down), skip this round: treating
+	// everybody as offline would send a false Gone quiet to the whole chain.
+	online, onlineOK := presenceUsecase.OnlineSetChecked()
+	if !onlineOK {
+		log.Println("CheckGoneQuiet: online list unavailable, skipping this round")
+		return
+	}
+	checkGoneQuietAt(time.Now(), online)
+}
+
+func checkGoneQuietAt(now time.Time, online map[uint]bool) {
 	db := database.GetDB()
 	type row struct {
 		model.Attendance
@@ -143,19 +175,11 @@ func CheckGoneQuiet() {
 		Joins("JOIN operations ON operations.id = attendances.operation_id AND operations.status = ?", operationActive).
 		Joins("JOIN users ON users.id = attendances.user_id").
 		Joins("LEFT JOIN current_locations ON current_locations.id = users.current_location_id").
-		Where("attendances.checked_out_at IS NULL").
+		Where("attendances.checked_out_at IS NULL AND attendances.checked_in_at > ?", now.Add(-goneQuietMaxAge)).
 		Scan(&rows).Error; err != nil {
 		log.Println("CheckGoneQuiet: could not load check-ins:", err)
 		return
 	}
-	// If the online list could not be read (Redis down), skip this round: treating
-	// everybody as offline would send a false Gone quiet to the whole chain.
-	online, onlineOK := presenceUsecase.OnlineSetChecked()
-	if !onlineOK {
-		log.Println("CheckGoneQuiet: online list unavailable, skipping this round")
-		return
-	}
-	now := time.Now()
 	for _, r := range rows {
 		lastSignal := r.CheckedInAt
 		if r.LastSeen != nil && r.LastSeen.After(lastSignal) {
@@ -164,7 +188,13 @@ func CheckGoneQuiet() {
 		quiet := !online[r.UserId] && now.Sub(lastSignal) >= goneQuietAfter
 		switch {
 		case quiet && !r.QuietAlerted:
-			res := db.Model(&model.Attendance{}).Where("id = ? AND quiet_alerted = ?", r.ID, false).Update("quiet_alerted", true)
+			// Flapping network: a "gone quiet" went out recently for this check-in, so
+			// stay silent (quiet_alerted stays false, so the matching "back online" is silent too).
+			if r.QuietAlertedAt != nil && now.Sub(*r.QuietAlertedAt) < goneQuietCooldown {
+				continue
+			}
+			res := db.Model(&model.Attendance{}).Where("id = ? AND quiet_alerted = ?", r.ID, false).
+				Updates(map[string]interface{}{"quiet_alerted": true, "quiet_alerted_at": now})
 			if res.Error == nil && res.RowsAffected > 0 {
 				who, opName := personAndOperation(r.Attendance)
 				notifyRecipients(r.Attendance, "Gone quiet",

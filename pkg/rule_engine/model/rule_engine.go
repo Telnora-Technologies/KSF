@@ -48,6 +48,10 @@ type TriggerLog struct {
 	RelatedIncidentID *uint     `json:"related_incident_id,omitempty"`
 	RelatedUserID     *uint     `json:"related_user_id,omitempty"`
 	Details           string    `gorm:"type:text" json:"details"`
+	// SubjectRef names what the alert was about (e.g. the GPS ping pair or the
+	// blacklisted person) so the same thing is not reported twice. Nullable: older
+	// rows have none.
+	SubjectRef *string `gorm:"type:varchar(120)" json:"-"`
 }
 
 type CreateTriggerRequest struct {

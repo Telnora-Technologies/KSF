@@ -218,7 +218,7 @@ func escapeLikeWildcards(s string) string {
 
 func evaluateBlacklistMatch(trigger model.Trigger, incident incidentModel.Incident) {
 	isBlacklisted := false
-	var reason string
+	var reason, subject string
 
 	// Check by IDs if available
 	if incident.SuspectID != nil || incident.OtherSuspectID != nil {
@@ -226,6 +226,7 @@ func evaluateBlacklistMatch(trigger model.Trigger, incident incidentModel.Incide
 		if found {
 			isBlacklisted = true
 			reason = "Matched by ID in blacklist"
+			subject = fmt.Sprintf("bl:id:%s:%s", uintPtrStr(incident.SuspectID), uintPtrStr(incident.OtherSuspectID))
 		}
 	}
 
@@ -248,6 +249,7 @@ func evaluateBlacklistMatch(trigger model.Trigger, incident incidentModel.Incide
 			if count > 0 {
 				isBlacklisted = true
 				reason = "Matched suspect name: " + incident.SuspectName
+				subject = "bl:name:" + strings.ToLower(strings.TrimSpace(incident.SuspectName))
 			}
 		}
 
@@ -259,12 +261,16 @@ func evaluateBlacklistMatch(trigger model.Trigger, incident incidentModel.Incide
 			if count > 0 {
 				isBlacklisted = true
 				reason = "Matched vehicle plate: " + incident.VehiclePlate
+				subject = "bl:plate:" + strings.ToLower(strings.TrimSpace(incident.VehiclePlate))
 			}
 		}
 	}
 
 	if isBlacklisted {
-		fireTrigger(trigger, &incident.ID, incident.SuspectID, reason)
+		if firedRecently(trigger.ID, subject, repeatAlertWindow) {
+			return // the same person/plate already raised this alert within the last hour
+		}
+		fireTriggerRef(trigger, &incident.ID, incident.SuspectID, reason, subject)
 	}
 }
 
@@ -314,7 +320,11 @@ func evaluateIncidentFrequency(trigger model.Trigger, incident incidentModel.Inc
 		Count(&count)
 
 	if int(count) >= threshold {
-		fireTrigger(trigger, &incident.ID, nil, fmt.Sprintf("High frequency: %d incidents in this zone within 15 mins", count))
+		subject := "freq:" + strings.ToLower(incident.Type) + ":" + strings.ToLower(region)
+		if firedRecently(trigger.ID, subject, repeatAlertWindow) {
+			return // the same kind of incident in the same zone already raised this within the last hour
+		}
+		fireTriggerRef(trigger, &incident.ID, nil, fmt.Sprintf("High frequency: %d incidents in this zone within 15 mins", count), subject)
 	}
 }
 
@@ -375,7 +385,7 @@ func evaluateGPSAnomaly(trigger model.Trigger) {
 		return
 	}
 
-	cooldown := time.Now().Add(-30 * time.Minute)
+	cooldown := time.Now().Add(-gpsAnomalyCooldown)
 
 	for _, shift := range activeShifts {
 		if shift.AssignedPersonnelId == nil {
@@ -405,12 +415,56 @@ func evaluateGPSAnomaly(trigger model.Trigger) {
 			continue // already alerted on this anomaly within the cooldown window
 		}
 
+		// Never report the same pair of pings twice (identified by the newest ping's id).
+		subject := fmt.Sprintf("gps:%d", latest.ID)
+		if firedRecently(trigger.ID, subject, 0) {
+			continue
+		}
+
 		details := fmt.Sprintf("GPS anomaly: implied speed %.0f km/h (%.1f km in %.0fs) between consecutive pings", speedKmh, distanceKm, seconds)
-		fireTrigger(trigger, nil, &userId, details)
+		fireTriggerRef(trigger, nil, &userId, details, subject)
 	}
 }
 
+// How long an identical blacklist / incident-frequency alert is held back, and the
+// per-person cooldown for GPS anomalies.
+const (
+	repeatAlertWindow  = 60 * time.Minute
+	gpsAnomalyCooldown = 6 * time.Hour
+)
+
+func uintPtrStr(v *uint) string {
+	if v == nil {
+		return "0"
+	}
+	return strconv.FormatUint(uint64(*v), 10)
+}
+
+// firedRecently says whether this trigger already logged an alert about the same
+// subject. window 0 means "ever".
+func firedRecently(triggerID uint, subject string, window time.Duration) bool {
+	if subject == "" {
+		return false
+	}
+	if len(subject) > 120 {
+		subject = subject[:120]
+	}
+	q := database.GetDB().Model(&model.TriggerLog{}).Where("trigger_id = ? AND subject_ref = ?", triggerID, subject)
+	if window > 0 {
+		q = q.Where("created_at > ?", time.Now().Add(-window))
+	}
+	var n int64
+	if err := q.Count(&n).Error; err != nil {
+		return false // cannot tell: alert as before rather than stay silent
+	}
+	return n > 0
+}
+
 func fireTrigger(trigger model.Trigger, incidentID *int, userID *uint, details string) {
+	fireTriggerRef(trigger, incidentID, userID, details, "")
+}
+
+func fireTriggerRef(trigger model.Trigger, incidentID *int, userID *uint, details, subject string) {
 	db := database.GetDB()
 	var iID *uint
 	if incidentID != nil {
@@ -423,6 +477,12 @@ func fireTrigger(trigger model.Trigger, incidentID *int, userID *uint, details s
 		RelatedIncidentID: iID,
 		RelatedUserID:     userID,
 		Details:           details,
+	}
+	if subject != "" {
+		if len(subject) > 120 {
+			subject = subject[:120]
+		}
+		logEntry.SubjectRef = &subject
 	}
 	if err := db.Create(&logEntry).Error; err != nil {
 		log.Printf("TRIGGER FIRED but failed to persist its TriggerLog: [%s] %s -> %v", trigger.Name, details, err)
