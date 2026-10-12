@@ -16,6 +16,19 @@
     @apply bg-gray-900 text-gray-100 font-sans;
   }
 
+  /* The page text is light (dark theme). Form boxes that are drawn white inherited that light text and showed
+     nothing (white on white), and the pop-up list of a drop-down is always white. Give them dark text. */
+  select, option, optgroup {
+    color: #111827;
+    background-color: #ffffff;
+  }
+  input.bg-white, select.bg-white, textarea.bg-white {
+    color: #111827;
+  }
+  input.bg-white::placeholder, textarea.bg-white::placeholder {
+    color: #6b7280;
+  }
+
   button, a, [role="button"] {
     touch-action: manipulation;
   }
