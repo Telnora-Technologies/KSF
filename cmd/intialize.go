@@ -24,6 +24,7 @@ import (
 	bulkJobInit "github.com/ksf-service/pkg/bulkjob/init"
 	chatInit "github.com/ksf-service/pkg/chat/init"
 	crowdControlInit "github.com/ksf-service/pkg/crowd_control/init"
+	financeInit "github.com/ksf-service/pkg/finance/init"
 	findingsInit "github.com/ksf-service/pkg/findings/init"
 	geofencingInit "github.com/ksf-service/pkg/geofencing/init"
 	guideInit "github.com/ksf-service/pkg/guide/init"
@@ -190,6 +191,7 @@ func RegisterServices(router *mux.Router) {
 	assistantInit.InitAssistant(router)
 	analyticsInit.InitAnalytics(router)
 	inventoryInit.InitInventory(router)
+	financeInit.InitFinance(router)
 	secretariatInit.InitSecretariat(router)
 	insightsInit.InitInsights(router)
 	findingsInit.InitFindings(router)

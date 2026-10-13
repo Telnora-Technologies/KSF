@@ -357,7 +357,7 @@ func TestGiveAndTakeAwayAPermanentRoleKeepsTheOthers(t *testing.T) {
 	// the options never include Admin
 	r := send(t, w.admin, model.Response{Flow: "adm-user-roles", Fields: map[string]string{"role_action": "grant", "person": numStr(boss.ID)}}, "", "", false)
 	require.Equal(t, "role", r.Ask.Field)
-	require.Len(t, r.Ask.Options, 7)
+	require.Len(t, r.Ask.Options, 8) // M&E, Inventory, Finance, Secretariat and the four Transport roles
 	for _, o := range r.Ask.Options {
 		require.NotEqual(t, "admin", o.Value)
 	}

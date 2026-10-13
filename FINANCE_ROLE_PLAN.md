@@ -153,3 +153,8 @@ Defaults accepted, with these changes: NO approval limit and NO Admin approval (
 ## Owner decision #3 (2026-10-13): NO REQUESTS
 
 **No one can request money. Finance operates on its own.** The whole funds-request feature (section 4, the Ask-for-money screens, request notifications, request-options, the requester permission matrix) is REMOVED. The Steward alone decides and records what to pay, give as an advance, or move. Nobody else can create anything in Finance, and nobody else (not even the Admin) can see anything. Budgets remain; 'committed' stays empty until a later stage adds planned commitments. The older text in this file about requests, requesters and FYI notices is superseded by this decision.
+
+
+## Stage 0-2 built (server, 2026-10-13)
+
+Built in `pkg/finance` (model, usecase, api, init), under the three owner overrides: Finance holders ONLY (the Admin sees nothing, not even read-only; the Admin only grants or takes the role), NO requests at all, and at most TWO holders (enforced on every grant path). Role constant `finance`, middleware `AuthMiddlewareFinance`, tables `fin_*`, own audit table `fin_audit` (nothing about money goes into the shared audit log), no notifications. Done: accounts, categories, projects, append-only ledger with reversals, balances from sums, negative balance blocked, month close and lock, income with receipt numbers, payments with receipt photos and chasing, transfers, budgets with change history, church allocations, statement, by-category and audit-pack (JSON and CSV) reports, settings. Not built yet: advances, cash count and bank check, Koinonia Global printable report, Findings checks, Assistant flows, web and phone screens. The full endpoint list and exact bodies are in `FINANCE_CONTRACT.md`.

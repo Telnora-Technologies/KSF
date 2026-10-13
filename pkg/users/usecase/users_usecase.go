@@ -601,6 +601,9 @@ func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err
 			log.Println("Error saving user:", err)
 			return err
 		}
+		if err := EnforceFinanceCap(tx, 0, role); err != nil {
+			return err
+		}
 		var userroles []userModel.UserRoles
 		for _, roleID := range role {
 			item := userModel.UserRoles{
@@ -618,6 +621,9 @@ func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err
 		}
 		return nil
 	})
+	if errors.Is(txErr, ErrFinanceCap) {
+		return userModel.Users{}, ErrFinanceCap
+	}
 	if txErr != nil {
 		return userModel.Users{}, exception.HandleDBError(txErr)
 	}
@@ -1188,6 +1194,9 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 				return fmt.Errorf("can't remove the last Admin — make someone else an Admin first")
 			}
 		}
+		if err := EnforceFinanceCap(tx, userID, requested); err != nil {
+			return err
+		}
 		return userrepo.UpdateManagedRoles(tx, userID, managedIDs, requested)
 	})
 	if err != nil {
@@ -1215,6 +1224,62 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 		}
 	}
 
+	return nil
+}
+
+// FinanceCapMessage is the plain sentence shown when a third person is given the Finance role.
+const FinanceCapMessage = "Only two people can hold the Finance role. Take it from one of them first."
+
+// MaxFinanceHolders is how many people may hold the Finance role at once (owner decision).
+const MaxFinanceHolders = 2
+
+// ErrFinanceCap is returned when the two-holder limit would be broken.
+var ErrFinanceCap = errors.New(FinanceCapMessage)
+
+// EnforceFinanceCap refuses to give the Finance role to a third active person. userID is the person receiving
+// the roles (0 for a brand-new account); roleIDs are the roles they are about to hold. A person who already
+// holds Finance is never refused (they are not a new holder). Run inside the caller's transaction: the current
+// holders are row-locked so two simultaneous grants cannot both pass.
+func EnforceFinanceCap(tx *gorm.DB, userID uint, roleIDs []uint) error {
+	if len(roleIDs) == 0 {
+		return nil
+	}
+	var fin userModel.Roles
+	if err := tx.Where("name = ?", userModel.ROLE_FINANCE).First(&fin).Error; err != nil {
+		return nil // the role is not set up yet, so nobody can be given it
+	}
+	wants := false
+	for _, id := range roleIDs {
+		if id == fin.ID {
+			wants = true
+		}
+	}
+	if !wants {
+		return nil
+	}
+	var holderIDs []uint
+	if err := tx.Table("user_roles").Where("role_id = ?", fin.ID).Distinct().Pluck("user_id", &holderIDs).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	if len(holderIDs) == 0 {
+		return nil
+	}
+	var active []userModel.Users
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("id IN ? AND deleted_at IS NULL AND (status = ? OR status = '' OR status IS NULL)", holderIDs, userModel.USER_STATUS_ACTIVE).
+		Find(&active).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
+	count := 0
+	for _, u := range active {
+		if userID != 0 && u.ID == userID {
+			return nil // already a holder
+		}
+		count++
+	}
+	if count >= MaxFinanceHolders {
+		return ErrFinanceCap
+	}
 	return nil
 }
 

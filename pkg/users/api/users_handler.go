@@ -406,6 +406,10 @@ func UpdateUserRoleHandler(w http.ResponseWriter, r *http.Request) {
 
 	// Update user roles
 	err = usecase.UpdateUserRole(uint(userID), request.Roles, admin)
+	if errors.Is(err, usecase.ErrFinanceCap) {
+		req.SendSuccessResponse(w, false, nil, usecase.FinanceCapMessage, http.StatusBadRequest)
+		return
+	}
 	if err != nil {
 		log.Println("internal server error:", err)
 		req.SendErrorResponse(w, "something went wrong, please try again", http.StatusInternalServerError)

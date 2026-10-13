@@ -855,6 +855,34 @@ func AuthMiddlewareAdminOrInventory(next http.Handler) http.Handler {
 	})
 }
 
+// FinanceOnlyMessage is the plain sentence every non-holder gets on a Finance route (the Admin included).
+const FinanceOnlyMessage = "Only the Finance role can see this."
+
+// AuthMiddlewareFinance lets in ONLY people who hold the Finance role (the Faithful Steward, at most two). The
+// Admin is deliberately not let in: money is private to Finance.
+func AuthMiddlewareFinance(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _, err := fetchUserFromToken(r)
+		if err != nil {
+			log.Println("error fetching user from token:", err)
+			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
+			return
+		}
+		if err = user.GetRoles(); err != nil {
+			log.Println("error getting user roles", err)
+			SendSuccessResponse(w, false, nil, "Invalid user", 405)
+			return
+		}
+		for _, role := range user.Roles {
+			if role.Role != nil && role.Role.Name == userModel.ROLE_FINANCE {
+				next.ServeHTTP(w, withLoggedInUser(r, user))
+				return
+			}
+		}
+		SendSuccessResponse(w, false, nil, FinanceOnlyMessage, http.StatusForbidden)
+	})
+}
+
 // AuthMiddlewareAdminOrSecretariat lets in the Admin and the Secretary (the Secretariat role): the tier that
 // keeps the force's minutes, letters, register and library. Everyone else reaches only the few secretariat
 // routes open to every signed-in person (their own actions, invitations and notices).

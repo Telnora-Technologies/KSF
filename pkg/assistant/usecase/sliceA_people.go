@@ -285,6 +285,7 @@ var admRoleInfo = []struct {
 }{
 	{userModel.ROLE_MONITORING, "M&E (monitoring)", "see the M&E team and every running operation's teams, read-only, to monitor and evaluate."},
 	{userModel.ROLE_INVENTORY, "Inventory (the Guardian)", "run the store: stock, kits, locations and the requests for equipment."},
+	{userModel.ROLE_FINANCE, "Finance (the Faithful Steward)", "keep the department's money. Only two people can hold this role."},
 	{userModel.ROLE_SECRETARIAT, "Secretariat (the Secretary)", "run the force's paperwork: meetings, notices, letters, minutes and tracking actions."},
 	{userModel.ROLE_TRANSPORT_LEAD, "Transport Lead", "lead transport programs they are on: vehicles, routes and the transport team."},
 	{userModel.ROLE_TRANSPORT_DISPATCHER, "Transport Dispatcher", "send vehicles out and track trips on the transport programs they are on."},

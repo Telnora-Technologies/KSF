@@ -44,6 +44,9 @@ const (
 	// ROLE_SECRETARIAT: the Secretary. A permanent account role (given by the Admin) for the force's paperwork
 	// and memory. The Secretary works with, and answers to, the Admin (never to a Gideon).
 	ROLE_SECRETARIAT Role = "secretariat"
+	// ROLE_FINANCE: the Faithful Steward. A permanent account role (given by the Admin) for the department's
+	// money. Only TWO people may hold it at once. The Admin can give and take it but sees nothing about money.
+	ROLE_FINANCE Role = "finance"
 )
 
 type CurrentLocation struct {
@@ -321,7 +324,7 @@ func IsTransportRole(name Role) bool {
 // account: Admin, M&E, Inventory (the Guardian) and the four Transport roles. Every other operational
 // role comes only from an operation's roster (and Gideon from commanding one).
 func AccountGrantableRoles() []Role {
-	return append([]Role{ROLE_ADMIN, ROLE_MONITORING, ROLE_INVENTORY, ROLE_SECRETARIAT}, TransportRoles...)
+	return append([]Role{ROLE_ADMIN, ROLE_MONITORING, ROLE_INVENTORY, ROLE_SECRETARIAT, ROLE_FINANCE}, TransportRoles...)
 }
 
 func IsAccountGrantableRole(name Role) bool {
@@ -583,7 +586,7 @@ func Init() {
 			ROLE_MONITORING, ROLE_SURVEILLANCE, ROLE_ACCESS_CONTROL,
 			ROLE_TRAFFIC_UNIT, ROLE_CROWD_CONTROL, ROLE_QUICK_RESPONSE,
 			ROLE_TRANSPORT_LEAD, ROLE_TRANSPORT_DISPATCHER, ROLE_TRANSPORT_COORDINATOR,
-			ROLE_TRANSPORT_CONDUCTOR, ROLE_INVENTORY, ROLE_SECRETARIAT,
+			ROLE_TRANSPORT_CONDUCTOR, ROLE_INVENTORY, ROLE_SECRETARIAT, ROLE_FINANCE,
 		}
 		for _, name := range allRoleNames {
 			var existing Roles
