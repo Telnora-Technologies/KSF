@@ -65,6 +65,9 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
         return `/(app)/findings?id=${referenceId}`;
       }
       return canAccessScreen(role, 'findings') ? '/(app)/findings' : '/(app)/dashboard';
+    case 'morning_summary':
+      // The daily morning summary (Admin only): opens the Problems screen, which has the "Today" section at the top.
+      return canAccessScreen(role, 'findings') ? '/(app)/findings' : '/(app)/dashboard';
     case 'chat_message':
       // The chat screen is reachable by every role (see canAccessScreen).
       return '/(app)/chat';

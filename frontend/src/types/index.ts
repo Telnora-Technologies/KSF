@@ -1924,6 +1924,27 @@ export interface FindingsRunResult {
   resolved: number; notified: number; escalated: number; failed_detectors: string[];
 }
 
+// ---- Problem check settings + morning summary (see FINDINGS_SETTINGS_CONTRACT.md) ----
+export interface CheckParam { key: string; label: string; unit: string; default: number; min: number; max: number }
+export interface CheckState {
+  kind: string; title: string; description: string; params: CheckParam[]; enabled: boolean;
+  values: Record<string, number>; customised: boolean; open_count: number;
+}
+export interface CheckSetBody { enabled?: boolean; params?: Record<string, number> }
+export interface MorningOperation {
+  id: number; name: string; venue: string; start_time: string; status: string;
+  gideon: string; roster_count: number; needs: string;
+}
+export interface MorningSummary {
+  date: string; greeting_time_of_day: string;
+  problems: { total: number; critical: number; warning: number; info: number; top: Finding[] };
+  starting_today: MorningOperation[];
+  overdue: { equipment_holders: number; secretariat_actions: number; letters_waiting: number; routine_unanswered: number; lines: string[] };
+  yesterday: { incidents: number; critical_incidents: number; check_ins: number; refused_check_ins: number };
+  lines: string[];
+}
+export interface DigestState { enabled: boolean; hour: number; sent_today: boolean }
+
 // ---- Admin Insights (see INSIGHTS_CONTRACT.md) ----
 export type InsightsPeriod = '7d' | '30d' | '90d' | 'this_month' | 'last_month' | 'custom';
 export type InsightsChartType = 'line' | 'area' | 'bar' | 'hbar' | 'pie' | 'donut' | 'stat' | 'table';

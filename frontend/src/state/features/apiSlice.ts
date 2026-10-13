@@ -125,6 +125,7 @@ import {
   AssistantResponse,
   Chart, InsightsMetric, InsightsQuery,
   Finding, FindingsList, FindingsSummary, FindingsRunResult,
+  CheckState, CheckSetBody, MorningSummary, DigestState,
 } from '../../types';
 
 import { Alert } from 'react-native';
@@ -2800,6 +2801,36 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: Finding }) => response.data,
         invalidatesTags: ['Findings'],
     }),
+    getFindingChecks: builder.query<CheckState[], void>({
+        query: () => 'findings/checks',
+        transformResponse: (response: { data: { checks: CheckState[] } }) => response.data?.checks || [],
+        providesTags: ['Findings'],
+    }),
+    setFindingCheck: builder.mutation<CheckState, { kind: string; body: CheckSetBody }>({
+        query: ({ kind, body }) => ({ url: `findings/checks/${kind}`, method: 'PUT', body }),
+        transformResponse: (response: { data: CheckState }) => response.data,
+        invalidatesTags: ['Findings'],
+    }),
+    resetFindingCheck: builder.mutation<CheckState, string>({
+        query: (kind) => ({ url: `findings/checks/${kind}/reset`, method: 'POST' }),
+        transformResponse: (response: { data: CheckState }) => response.data,
+        invalidatesTags: ['Findings'],
+    }),
+    getFindingsMorning: builder.query<MorningSummary, void>({
+        query: () => 'findings/morning',
+        transformResponse: (response: { data: MorningSummary }) => response.data,
+        providesTags: ['Findings'],
+    }),
+    getFindingsDigest: builder.query<DigestState, void>({
+        query: () => 'findings/digest',
+        transformResponse: (response: { data: DigestState }) => response.data,
+        providesTags: ['Findings'],
+    }),
+    setFindingsDigest: builder.mutation<DigestState, { enabled?: boolean; hour?: number }>({
+        query: (body) => ({ url: 'findings/digest', method: 'PUT', body }),
+        transformResponse: (response: { data: DigestState }) => response.data,
+        invalidatesTags: ['Findings'],
+    }),
     runFindingsNow: builder.mutation<FindingsRunResult, void>({
         query: () => ({ url: 'findings/run', method: 'POST' }),
         transformResponse: (response: { data: FindingsRunResult }) => response.data,
@@ -4242,6 +4273,12 @@ export const {
   useAcknowledgeFindingMutation,
   useResolveFindingMutation,
   useRunFindingsNowMutation,
+  useGetFindingChecksQuery,
+  useSetFindingCheckMutation,
+  useResetFindingCheckMutation,
+  useGetFindingsMorningQuery,
+  useGetFindingsDigestQuery,
+  useSetFindingsDigestMutation,
   useGetInsightsMetricsQuery,
   useGetInsightsOverviewQuery,
   useBuildInsightsChartMutation,
