@@ -26,7 +26,7 @@ def repl(m):
         count += 1
         return 'sc("%s", "%s", "%s")' % (role, text, want)
     return m.group(0)
-pat = re.compile(r'td\("([^"]*)",\s*"((?:[^"\]|\.)*)",\s*"((?:[^"\]|\.)*)",\s*"(?:[^"\]|\.)*"\)')
+pat = re.compile(r'td\("([^"]*)",\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)",\s*"(?:[^"\\]|\\.)*"\)')
 src = pat.sub(repl, src)
 open(table, "w", encoding="utf-8", newline="").write(src)
 print("flipped", count, "rows")
