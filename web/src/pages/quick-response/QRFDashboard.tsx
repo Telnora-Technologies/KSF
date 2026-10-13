@@ -112,10 +112,10 @@ const QRFDashboard: React.FC<QRFDashboardProps> = ({ onOpenIncident }) => {
     </div>
   );
   const links = [
-    { title: 'Report', subtitle: 'Field Entry', Icon: FileText, color: '#10B981', page: 'report' },
+    { title: 'Report', subtitle: 'Field Entry', Icon: FileText, color: '#10B981', page: 'report', tour: 'incident.report_button' },
     { title: 'Broadcasts', subtitle: 'Alerts Feed', Icon: Bell, color: '#F59E0B', page: 'notifications' },
     { title: 'Config', subtitle: 'App settings', Icon: SettingsIcon, color: '#6B7280', page: 'settings' },
-    { title: 'My Team', subtitle: 'Lead duties', Icon: Star, color: '#F59E0B', page: 'my-leadership' },
+    { title: 'My Team', subtitle: 'Lead duties', Icon: Star, color: '#F59E0B', page: 'my-leadership', tour: 'team.my_team' },
     { title: 'Central Map', subtitle: 'Live operations map', Icon: MapIcon, color: '#8B5CF6', page: 'central-map' },
     { title: 'Incident History', subtitle: 'Past Incidents', Icon: History, color: '#EF4444', page: 'assigned-incidents' },
   ];
@@ -221,8 +221,8 @@ const QRFDashboard: React.FC<QRFDashboardProps> = ({ onOpenIncident }) => {
 
       {section('Quick Links', (
         <div className="grid grid-cols-2 gap-4">
-          {links.map(({ title, subtitle, Icon, color, page }) => (
-            <button key={title} onClick={() => navigate(`/quick-response?page=${page}`)} aria-label={`${title} - ${subtitle}`}
+          {links.map(({ title, subtitle, Icon, color, page, tour }) => (
+            <button key={title} data-tour={tour} onClick={() => navigate(`/quick-response?page=${page}`)} aria-label={`${title} - ${subtitle}`}
               className="text-left bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition">
               <span className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: color }}><Icon className="w-6 h-6 text-white" /></span>
               <span className="block text-base font-bold text-gray-900">{title}</span>

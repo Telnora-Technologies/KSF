@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import {
   useGetInventoryItemsQuery, useIssueInventoryMutation, useReturnInventoryMutation, useAddInventoryStockMutation,
-  useUndoInventoryMutation, useGetChatUsersQuery,
+  useUndoInventoryMutation, useGetChatUsersQuery, useRenameInventoryItemMutation,
 } from '../../../state/features/apiSlice'
 import type { InventoryItem } from '../../../types'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
@@ -18,7 +18,7 @@ const MaybeTour = ({ id, children }: { id?: string; children: React.ReactElement
 // venue"), and big Issue / Take back buttons. The Assistant does the same by typing a sentence. Every action
 // can be undone for 10 minutes. There is no money anywhere.
 
-type Dialog = { kind: 'issue' | 'return'; item: InventoryItem } | { kind: 'add' } | null
+type Dialog = { kind: 'issue' | 'return' | 'rename'; item: InventoryItem } | { kind: 'add' } | null
 
 const errText = (e: any) => e?.data?.message || e?.message || 'Could not do that.'
 
@@ -91,6 +91,9 @@ const ItemsScreen = () => {
                   <Text style={styles.btnOutlineText}>Back</Text>
                 </TouchableOpacity>
                 </MaybeTour>
+                <TouchableOpacity style={styles.btnIcon} onPress={() => setDialog({ kind: 'rename', item: i })} accessibilityRole="button" accessibilityLabel={`Rename ${i.code}`}>
+                  <Ionicons name="create-outline" size={20} color={theme.colors.primary} />
+                </TouchableOpacity>
               </View>
             ))}
           </View>
@@ -109,8 +112,9 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
   const [issue, { isLoading: issuing }] = useIssueInventoryMutation()
   const [giveBack, { isLoading: returning }] = useReturnInventoryMutation()
   const [addStock, { isLoading: adding }] = useAddInventoryStockMutation()
+  const [renameItem, { isLoading: renaming }] = useRenameInventoryItemMutation()
   const [qty, setQty] = useState('1')
-  const [name, setName] = useState('')
+  const [name, setName] = useState(dialog.kind === 'rename' ? dialog.item.name : '')
   const [kind, setKind] = useState('counted')
   const [place, setPlace] = useState('')
   const [personSearch, setPersonSearch] = useState('')
@@ -118,19 +122,24 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
   const [condition, setCondition] = useState('')
   const [error, setError] = useState<string | null>(null)
 
-  const single = dialog.kind !== 'add' && dialog.item.kind === 'tracked'
+  const single = dialog.kind !== 'add' && dialog.kind !== 'rename' && dialog.item.kind === 'tracked'
   const matches = useMemo(() => {
     const words = personSearch.toLowerCase().split(/\s+/).filter(Boolean)
     const list = words.length === 0 ? people : people.filter((p: any) => words.every((w) => `${p.name} ${p.user_name}`.toLowerCase().includes(w)))
     return list.slice(0, 5)
   }, [people, personSearch])
-  const title = dialog.kind === 'add' ? 'Add stock' : dialog.kind === 'issue' ? `Issue ${dialog.item.code}` : `Take back ${dialog.item.code}`
-  const busy = issuing || returning || adding
+  const title = dialog.kind === 'add' ? 'Add stock' : dialog.kind === 'rename' ? `Rename ${dialog.item.code}` : dialog.kind === 'issue' ? `Issue ${dialog.item.code}` : `Take back ${dialog.item.code}`
+  const busy = issuing || returning || adding || renaming
 
   const go = async () => {
     setError(null)
     try {
-      if (dialog.kind === 'add') {
+      if (dialog.kind === 'rename') {
+        const newName = name.trim()
+        if (!newName) { setError('Please type the new name.'); return }
+        await renameItem({ id: dialog.item.id, name: newName }).unwrap()
+        onDone(`Renamed to ${newName}. Its code, count and history are unchanged.`)
+      } else if (dialog.kind === 'add') {
         const r = await addStock({ name, quantity: Number(qty), kind, location: place || undefined }).unwrap()
         onDone(r.message, r.move_ids?.length === 1 ? r.move_ids[0] : undefined)
       } else if (dialog.kind === 'issue') {
@@ -172,8 +181,14 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
                 <TextInput style={input} value={place} onChangeText={setPlace} placeholder="Where is it kept? (optional)" placeholderTextColor={theme.colors.textSecondary} accessibilityLabel="Storage place" />
               </>
             )}
-            {!single && <TextInput style={input} value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="How many?" placeholderTextColor={theme.colors.textSecondary} accessibilityLabel="Quantity" />}
-            {dialog.kind !== 'add' && (
+            {dialog.kind === 'rename' && (
+              <>
+                <TextInput style={input} value={name} onChangeText={setName} placeholder="The new name" placeholderTextColor={theme.colors.textSecondary} maxLength={80} accessibilityLabel="New name" />
+                <Text style={styles.meta}>Only the name changes. The code, the count and the whole history stay as they are.</Text>
+              </>
+            )}
+            {dialog.kind !== 'rename' && !single && <TextInput style={input} value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="How many?" placeholderTextColor={theme.colors.textSecondary} accessibilityLabel="Quantity" />}
+            {dialog.kind !== 'add' && dialog.kind !== 'rename' && (
               <>
                 <TextInput style={input} value={personSearch} onChangeText={setPersonSearch} placeholder="Search a person by name" placeholderTextColor={theme.colors.textSecondary} autoCapitalize="none" accessibilityLabel="Search people" />
                 {matches.map((p: any) => (
@@ -195,7 +210,7 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
             {error && <Text style={styles.error}>{error}</Text>}
             <TourModalScope><TourTarget id={dialog.kind === 'add' ? 'inv.add_confirm' : dialog.kind === 'issue' ? 'inv.issue_confirm' : 'inv.return_confirm'}>
             <TouchableOpacity style={[styles.go, busy && { opacity: 0.6 }]} onPress={go} disabled={busy} accessibilityRole="button" accessibilityLabel={title}>
-              {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.goText}>{dialog.kind === 'add' ? 'Add' : dialog.kind === 'issue' ? 'Issue it' : 'Take it back'}</Text>}
+              {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.goText}>{dialog.kind === 'add' ? 'Add' : dialog.kind === 'rename' ? 'Save' : dialog.kind === 'issue' ? 'Issue it' : 'Take it back'}</Text>}
             </TouchableOpacity>
             </TourTarget></TourModalScope>
           </ScrollView>
@@ -217,6 +232,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   btn: { backgroundColor: theme.colors.primary, borderRadius: 10, paddingHorizontal: 14, height: 38, alignItems: 'center', justifyContent: 'center' },
   btnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
   btnOutline: { borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 12, height: 38, alignItems: 'center', justifyContent: 'center' },
+  btnIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
   btnOutlineText: { color: theme.colors.text, fontWeight: '800', fontSize: 13 },
   empty: { textAlign: 'center', color: theme.colors.textSecondary, marginTop: 40, paddingHorizontal: 24 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#ECFDF5', borderRadius: 12, borderWidth: 1, borderColor: '#A7F3D0', padding: 12 },

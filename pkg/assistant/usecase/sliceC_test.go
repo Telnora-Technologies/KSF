@@ -480,9 +480,16 @@ func TestRollCallReopenRemoveAndMarkEveryone(t *testing.T) {
 	}
 	require.Len(t, r.Ask.Options, 2)
 	r = send(t, w.sec, r, "", idText(e2.ID), false)
+	require.Equal(t, "reason", r.Ask.Field)
+	r = send(t, w.sec, r, "he was added by mistake", "", false)
 	require.Contains(t, strings.Join(r.Summary, " "), "Tom Ade")
+	require.Contains(t, strings.Join(r.Summary, " "), "withdrawn, not deleted")
 	r = send(t, w.sec, r, "", "", true)
-	require.Contains(t, said(r), "Checked: They are off the list; 2 people remain")
+	require.Contains(t, said(r), "Checked: They are marked as removed")
+	require.Contains(t, said(r), "2 people remain")
+	var kept secModel.RollCallEntry
+	require.NoError(t, w.db.First(&kept, e2.ID).Error, "the row is still there: nothing is deleted")
+	require.NotNil(t, kept.RemovedAt)
 
 	// close it, then reopen with a reason
 	scGo(t, w.sec, "sec-roll-close", idText(rc.ID))

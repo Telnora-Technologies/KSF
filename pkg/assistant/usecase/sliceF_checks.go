@@ -55,6 +55,8 @@ func amountWords(p findings.ParamInfo, v float64) string {
 		return plural(n, "minute", "minutes")
 	case "hours":
 		return plural(n, "hour", "hours")
+	case "times":
+		return plural(n, "time", "times")
 	}
 	return strconv.Itoa(n)
 }
@@ -79,6 +81,8 @@ func limitSentence(kind string, p findings.ParamInfo, v float64) string {
 		return "warns when it has not started " + a + " after its start time"
 	case "multiplier":
 		return "calls a job stopped after " + a + " times its normal interval"
+	case "moderate_factor":
+		return "also watches moderate incidents, after " + a + " the limits above (never more than a warning)"
 	case "hours":
 		switch kind {
 		case "open_checkin_old":
@@ -115,6 +119,8 @@ func limitShort(kind string, p findings.ParamInfo) string {
 		return "Warn this many minutes after its start time"
 	case "multiplier":
 		return "Times its normal interval before a job counts as stopped"
+	case "moderate_factor":
+		return "Moderate incidents: times the limits"
 	}
 	return "Warn after (hours)"
 }
@@ -158,7 +164,7 @@ func readAmount(s string, p findings.ParamInfo, label string) (float64, error) {
 	}
 	if unit != "" {
 		switch p.Unit {
-		case "count":
+		case "count", "times":
 			return 0, fmt.Errorf("This limit is a plain number of times, not minutes or hours. Please type just the number.")
 		case "minutes":
 			switch unit {
@@ -285,8 +291,17 @@ func lastNumber(text string) string {
 }
 
 func guessParam(kind, n, amount string) string {
+	moderateRe := regexp.MustCompile(`\b(moderate|medium|times|multiplied|factor)\b`)
 	switch kind {
+	case "incident_stale":
+		if moderateRe.MatchString(n) || strings.Contains(amount, "time") {
+			return "moderate_factor"
+		}
+		return "hours"
 	case "incident_unassigned":
+		if moderateRe.MatchString(n) || strings.Contains(amount, "time") {
+			return "moderate_factor"
+		}
 		if urgentRe.MatchString(n) {
 			return "minutes_critical"
 		}
@@ -662,6 +677,8 @@ func verifyCheckSet(db *gorm.DB, actor userModel.Users, f fields) []string {
 	return nil
 }
 
+var moderateIncidentsRe = regexp.MustCompile(`\bmoderate\b.*\bincidents?\b|\bincidents?\b.*\bmoderate\b`)
+
 // checkSetPre reads the sentence: which check, what to do with it, which limit and what number.
 func checkSetPre(db *gorm.DB, text string, f fields) []string {
 	for _, k := range []string{"check", "what", "param", "value"} { // the general reader may have guessed; this one knows better
@@ -691,6 +708,11 @@ func checkSetPre(db *gorm.DB, text string, f fields) []string {
 	}
 	if what != "" {
 		f["what"] = what
+	}
+	if what == "limit" && kind == "" && amount != "" && moderateIncidentsRe.MatchString(n) {
+		// "watch moderate incidents after 4 times the limit": both incident checks have this limit, so the person is asked which check.
+		f["param"] = "moderate_factor"
+		f["value"] = amount
 	}
 	if what == "limit" && kind != "" {
 		ps := checkParams(kind)

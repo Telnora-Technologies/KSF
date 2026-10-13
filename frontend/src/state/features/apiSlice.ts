@@ -113,6 +113,7 @@ import {
   TutorActiveView,
   TutorAnswerResult,
   TutorNext,
+  TutorHistoryItem,
   TutorAdvanceAction,
   GuideTopic,
   GuideAskResult,
@@ -126,7 +127,7 @@ import {
   InventoryRequest,
   InventoryHolder,
   InventoryReadiness,
-  SecBrief, SecHit, SecPerson, SecUser, SecPersonAttendance, SecOpAttSummary, SecOpAttendance, SecRollSummary, SecRollCallView, SecRollIn, SecAttStatus, SecMeeting, SecMeetingIn, SecClashResult, SecMinutesResult, SecMinute, SecMinuteView, SecAction,
+  SecBrief, SecHit, SecPerson, SecUser, SecPersonAttendance, SecOpAttSummary, SecOpAttendance, SecRollSummary, SecRollCallView, SecRollIn, SecAttStatus, SecMeeting, SecMeetingIn, SecMeetingEdit, SecMeetingEditResult, SecClashResult, SecMinutesResult, SecMinute, SecMinuteView, SecAction, SecMatter, SecMatterView,
   SecTemplate, SecDocument, SecDocIn, SecNotice, SecReaders, SecRegisterEntry, SecRegisterIn, SecLibraryItem, SecOperationFile, SecSummary,
   AssistantResponse,
   Chart, InsightsMetric, InsightsQuery,
@@ -2802,6 +2803,11 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: TutorNext }) => response.data,
         providesTags: ['Tutor'],
     }),
+    getTutorHistory: builder.query<TutorHistoryItem[], void>({
+        query: () => 'tutor/history',
+        transformResponse: (response: { data?: TutorHistoryItem[] | null }) => response?.data ?? [],
+        providesTags: ['Tutor'],
+    }),
     tutorFirstDayOffered: builder.mutation<null, void>({
         query: () => ({ url: 'tutor/first-day/offered', method: 'POST' }),
         transformResponse: () => null,
@@ -2891,6 +2897,11 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: DigestState }) => response.data,
         invalidatesTags: ['Findings'],
     }),
+    // sends the calling Admin a test of the morning summary notification (not the day's real one)
+    sendFindingsDigestTest: builder.mutation<{ sent: boolean; lines: string[] }, void>({
+        query: () => ({ url: 'findings/digest/test', method: 'POST' }),
+        transformResponse: (response: { data: { sent: boolean; lines: string[] } }) => response.data,
+    }),
     runFindingsNow: builder.mutation<FindingsRunResult, void>({
         query: () => ({ url: 'findings/run', method: 'POST' }),
         transformResponse: (response: { data: FindingsRunResult }) => response.data,
@@ -2931,6 +2942,12 @@ export const apiSlice = createApi({
     undoInventory: builder.mutation<{ message: string }, number>({
         query: (id) => ({ url: `inventory/moves/${id}/undo`, method: 'POST' }),
         transformResponse: (response: { message?: string }) => ({ message: response.message || 'Undone.' }),
+        invalidatesTags: ['Inventory'],
+    }),
+    // renames one item (only the name changes: its code, count and history stay)
+    renameInventoryItem: builder.mutation<{ message: string }, { id: number; name: string }>({
+        query: ({ id, name }) => ({ url: `inventory/items/${id}`, method: 'PATCH', body: { name } }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Renamed.' }),
         invalidatesTags: ['Inventory'],
     }),
     getInventoryAttention: builder.query<InventoryAttention, void>({
@@ -3043,7 +3060,7 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: SecRollCallView }) => response.data,
         invalidatesTags: ['Secretariat'],
     }),
-    removeSecRollEntry: builder.mutation<SecRollCallView, { id: number; entry_id: number }>({
+    removeSecRollEntry: builder.mutation<SecRollCallView, { id: number; entry_id: number; reason: string }>({
         query: ({ id, ...body }) => ({ url: `secretariat/roll-calls/${id}/remove`, method: 'POST', body }),
         transformResponse: (response: { data: SecRollCallView }) => response.data,
         invalidatesTags: ['Secretariat'],
@@ -3071,6 +3088,11 @@ export const apiSlice = createApi({
     createSecMeeting: builder.mutation<{ meeting: SecMeeting; clash?: SecClashResult }, SecMeetingIn>({
         query: (body) => ({ url: 'secretariat/meetings', method: 'POST', body }),
         transformResponse: (response: { data: { meeting: SecMeeting; clash?: SecClashResult } }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    editSecMeeting: builder.mutation<SecMeetingEditResult, { id: number } & SecMeetingEdit>({
+        query: ({ id, ...body }) => ({ url: `secretariat/meetings/${id}`, method: 'PATCH', body }),
+        transformResponse: (response: { data: SecMeetingEditResult }) => response.data,
         invalidatesTags: ['Secretariat'],
     }),
     getSecMeetingBrief: builder.query<{ lines: string[]; to_prepare: string[] }, number>({
@@ -3135,6 +3157,36 @@ export const apiSlice = createApi({
         },
         transformResponse: (response: { data: SecAction[] }) => response.data || [],
         providesTags: ['Secretariat'],
+    }),
+    setSecDependency: builder.mutation<SecAction, { id: number; blocked_by_id: number }>({
+        query: ({ id, blocked_by_id }) => ({ url: `secretariat/actions/${id}/depends`, method: 'POST', body: { blocked_by_id } }),
+        transformResponse: (response: { data: SecAction }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    getSecMatters: builder.query<SecMatter[], void>({
+        query: () => 'secretariat/matters',
+        transformResponse: (response: { data: SecMatter[] }) => response.data || [],
+        providesTags: ['Secretariat'],
+    }),
+    getSecMatter: builder.query<SecMatterView, number>({
+        query: (id) => `secretariat/matters/${id}`,
+        transformResponse: (response: { data: SecMatterView }) => response.data,
+        providesTags: ['Secretariat'],
+    }),
+    openSecMatter: builder.mutation<SecMatterView, { title: string; keywords?: string }>({
+        query: (body) => ({ url: 'secretariat/matters', method: 'POST', body }),
+        transformResponse: (response: { data: SecMatterView }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    linkSecMatter: builder.mutation<{ message: string }, { id: number; kind: 'meeting' | 'action' | 'document' | 'register'; record_id: number }>({
+        query: ({ id, kind, record_id }) => ({ url: `secretariat/matters/${id}/link`, method: 'POST', body: { kind, id: record_id } }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Linked.' }),
+        invalidatesTags: ['Secretariat'],
+    }),
+    closeSecMatter: builder.mutation<{ message: string }, { id: number; note?: string }>({
+        query: ({ id, note }) => ({ url: `secretariat/matters/${id}/close`, method: 'POST', body: { note: note || '' } }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Closed.' }),
+        invalidatesTags: ['Secretariat'],
     }),
     getMySecActions: builder.query<SecAction[], void>({
         query: () => 'secretariat/my/actions',
@@ -3261,6 +3313,11 @@ export const apiSlice = createApi({
     }),
     updateSecRegister: builder.mutation<SecRegisterEntry, { id: number; status?: string; with_user_id?: number; reply_due?: string; notes?: string }>({
         query: ({ id, ...body }) => ({ url: `secretariat/register/${id}`, method: 'PATCH', body }),
+        transformResponse: (response: { data: SecRegisterEntry }) => response.data,
+        invalidatesTags: ['Secretariat'],
+    }),
+    setSecRegisterPhoto: builder.mutation<SecRegisterEntry, { id: number; photo: string }>({
+        query: ({ id, photo }) => ({ url: `secretariat/register/${id}/photo`, method: 'POST', body: { photo } }),
         transformResponse: (response: { data: SecRegisterEntry }) => response.data,
         invalidatesTags: ['Secretariat'],
     }),
@@ -4333,6 +4390,7 @@ export const {
   useAnswerTutorMutation,
   useStopTutorMutation,
   useGetTutorNextQuery,
+  useGetTutorHistoryQuery,
   useTutorFirstDayOfferedMutation,
   useTutorFirstDayDismissMutation,
   useSendAssistantMessageMutation,
@@ -4349,6 +4407,7 @@ export const {
   useGetFindingsMorningQuery,
   useGetFindingsDigestQuery,
   useSetFindingsDigestMutation,
+  useSendFindingsDigestTestMutation,
   useGetInsightsMetricsQuery,
   useGetInsightsOverviewQuery,
   useBuildInsightsChartMutation,
@@ -4371,6 +4430,7 @@ export const {
   useGetSecMeetingsQuery,
   useGetSecMeetingQuery,
   useCreateSecMeetingMutation,
+  useEditSecMeetingMutation,
   useMarkSecMeetingHeldMutation,
   useLazyGetSecMeetingBriefQuery,
   useRemindSecPendingMutation,
@@ -4382,6 +4442,13 @@ export const {
   useGetSecMinuteQuery,
   useWithdrawSecMinuteMutation,
   useGetSecActionsQuery,
+  useSetSecDependencyMutation,
+  useGetSecMattersQuery,
+  useGetSecMatterQuery,
+  useLazyGetSecMatterQuery,
+  useOpenSecMatterMutation,
+  useLinkSecMatterMutation,
+  useCloseSecMatterMutation,
   useGetMySecActionsQuery,
   useAddSecActionMutation,
   useDoneSecActionMutation,
@@ -4404,6 +4471,7 @@ export const {
   useReadSecNoticeMutation,
   useGetSecRegisterQuery,
   useLogSecIncomingMutation,
+  useSetSecRegisterPhotoMutation,
   useUpdateSecRegisterMutation,
   useRemindSecRegisterMutation,
   useWithdrawSecRegisterMutation,
@@ -4417,6 +4485,7 @@ export const {
   useIssueInventoryMutation,
   useReturnInventoryMutation,
   useUndoInventoryMutation,
+  useRenameInventoryItemMutation,
   useGetInventoryAttentionQuery,
   useGetInventoryRequestsQuery,
   useDecideInventoryRequestMutation,

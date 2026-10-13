@@ -947,17 +947,25 @@ func MarkAll(w http.ResponseWriter, r *http.Request) {
 func RemoveEntry(w http.ResponseWriter, r *http.Request) {
 	id, good := idParam(w, r)
 	var b struct {
-		EntryID uint `json:"entry_id"`
+		EntryID uint   `json:"entry_id"`
+		UserID  uint   `json:"user_id"`
+		Reason  string `json:"reason"`
 	}
 	if !good || !body(w, r, &b) {
 		return
 	}
-	v, err := usecase.RemoveEntry(req.GetLoggedInUser(r), id, b.EntryID)
+	var v usecase.RollCallView
+	var err error
+	if b.EntryID == 0 && b.UserID != 0 {
+		v, err = usecase.RemovePerson(req.GetLoggedInUser(r), id, b.UserID, b.Reason)
+	} else {
+		v, err = usecase.RemoveEntry(req.GetLoggedInUser(r), id, b.EntryID, b.Reason)
+	}
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	ok(w, v, "Removed")
+	ok(w, v, "Taken off the roll call (kept on record with the reason, not deleted)")
 }
 
 func CloseRollCall(w http.ResponseWriter, r *http.Request) {
@@ -994,6 +1002,7 @@ func Router(router *mux.Router) {
 	g.HandleFunc("/meetings", ListMeetings).Methods("GET")
 	g.HandleFunc("/meetings", CreateMeeting).Methods("POST")
 	g.HandleFunc("/meetings/check", CheckClash).Methods("POST")
+	g.HandleFunc("/meetings/{id:[0-9]+}", EditMeeting).Methods("PATCH")
 	g.HandleFunc("/meetings/{id:[0-9]+}/brief", MeetingBrief).Methods("GET")
 	g.HandleFunc("/meetings/{id:[0-9]+}/remind-pending", RemindPendingInvites).Methods("POST")
 	g.HandleFunc("/actions/behind", WhoIsBehind).Methods("GET")
@@ -1043,8 +1052,10 @@ func Router(router *mux.Router) {
 	g.HandleFunc("/notices/{id:[0-9]+}/remind", RemindUnread).Methods("POST")
 	g.HandleFunc("/register", ListRegister).Methods("GET")
 	g.HandleFunc("/register", LogIncoming).Methods("POST")
+	g.HandleFunc("/register/{id:[0-9]+}", GetRegisterEntry).Methods("GET")
 	g.HandleFunc("/register/{id:[0-9]+}", UpdateRegister).Methods("PATCH")
 	g.HandleFunc("/register/{id:[0-9]+}/remind", RemindWith).Methods("POST")
+	g.HandleFunc("/register/{id:[0-9]+}/photo", SetRegisterPhoto).Methods("POST")
 	g.HandleFunc("/register/{id:[0-9]+}/withdraw", WithdrawRegister).Methods("POST")
 	g.HandleFunc("/library", AddLibrary).Methods("POST")
 	g.HandleFunc("/library/{id:[0-9]+}/revise", ReviseLibrary).Methods("POST")

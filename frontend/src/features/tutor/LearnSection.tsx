@@ -5,13 +5,14 @@ import { router } from 'expo-router'
 import { useSelector } from 'react-redux'
 import type { RootState } from '../../state/store'
 import {
+  useGetTutorHistoryQuery,
   useGetTutorLessonsQuery,
   useGetTutorNextQuery,
   useStartTutorLessonMutation,
   useTutorFirstDayDismissMutation,
   useTutorFirstDayOfferedMutation,
 } from '../../state/features/apiSlice'
-import type { TutorLessonSummary } from '../../types'
+import type { TutorHistoryItem, TutorLessonSummary } from '../../types'
 import { useAppTheme } from '../../theme/useAppTheme'
 import type { AppTheme } from '../../theme/theme'
 import { emitTutorRefresh } from './tutorEvents'
@@ -27,12 +28,34 @@ const statusText = (l: TutorLessonSummary) =>
 
 const buttonText = (l: TutorLessonSummary) => (l.status === 'done' ? 'Do again' : l.status === 'in_progress' ? 'Continue' : 'Start')
 
+// Dates are shown in Nigerian time, such as 13 Oct 2026.
+const niceDate = (iso?: string | null): string => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  try {
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' })
+  } catch {
+    return d.toDateString()
+  }
+}
+
+const historyLine = (h: TutorHistoryItem): string => {
+  if (h.status === 'done') {
+    const score = h.quiz_answered > 0 ? ` · got ${h.quiz_correct} of ${h.quiz_answered}` : ''
+    return `Finished ${niceDate(h.finished_at)}${score}`.replace('Finished  ', 'Finished ').trim()
+  }
+  const last = h.finished_at ? ` · last finished ${niceDate(h.finished_at)}` : ''
+  return `In progress ${h.steps_done} of ${h.steps_total} steps${last}`
+}
+
 export const LearnSection: React.FC = () => {
   const theme = useAppTheme()
   const styles = useMemo(() => createStyles(theme), [theme])
   const role = useSelector((s: RootState) => s.auth.selectedRole)
   const nextQ = useGetTutorNextQuery()
   const lessonsQ = useGetTutorLessonsQuery()
+  const historyQ = useGetTutorHistoryQuery()
   const [startLesson] = useStartTutorLessonMutation()
   const [markOffered] = useTutorFirstDayOfferedMutation()
   const [dismiss] = useTutorFirstDayDismissMutation()
@@ -70,6 +93,7 @@ export const LearnSection: React.FC = () => {
 
   const offer = nextQ.data?.offer_first_day === true
   const lessons = lessonsQ.data ?? []
+  const history = historyQ.data ?? []
 
   return (
     <View style={styles.wrap}>
@@ -136,6 +160,22 @@ export const LearnSection: React.FC = () => {
           </View>
         ))
       )}
+
+      {!lessonsQ.isLoading && !lessonsQ.isError ? (
+        <View style={styles.card}>
+          <Text style={styles.historyHeading}>Your history</Text>
+          {history.length === 0 ? (
+            <Text style={styles.body}>You have not started a lesson yet.</Text>
+          ) : (
+            history.map((h) => (
+              <View key={h.lesson_id} style={styles.historyRow}>
+                <Text style={styles.historyTitle}>{h.title}</Text>
+                <Text style={styles.body}>{historyLine(h)}</Text>
+              </View>
+            ))
+          )}
+        </View>
+      ) : null}
     </View>
   )
 }
@@ -149,6 +189,9 @@ const createStyles = (theme: AppTheme) =>
     iconBox: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.primary },
     title: { fontSize: 16, fontWeight: '800', color: theme.colors.text },
     body: { fontSize: 14, lineHeight: 20, color: theme.colors.text },
+    historyHeading: { fontSize: 13, fontWeight: '800', color: theme.colors.text, textTransform: 'uppercase', letterSpacing: 0.5 },
+    historyRow: { gap: 2 },
+    historyTitle: { fontSize: 15, fontWeight: '800', color: theme.colors.text },
     error: { fontSize: 13, fontWeight: '600', color: theme.colors.warning },
     badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
     badge: { borderWidth: 1.5, borderColor: theme.colors.border, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3 },

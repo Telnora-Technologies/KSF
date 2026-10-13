@@ -160,7 +160,7 @@ func scClosedRollOptions(db *gorm.DB, f fields) []model.Option {
 // (a phone check-in cannot be taken off, only marked absent).
 func scRemovableEntryOptions(db *gorm.DB, f fields) []model.Option {
 	var es []secModel.RollCallEntry
-	db.Where("roll_call_id = ? AND source <> ?", secIDOf(f, "call"), "checkin").Order("id").Limit(30).Find(&es)
+	db.Scopes(secModel.NotRemoved).Where("roll_call_id = ? AND source <> ?", secIDOf(f, "call"), "checkin").Order("id").Limit(30).Find(&es)
 	out := make([]model.Option, 0, len(es))
 	for _, e := range es {
 		out = append(out, model.Option{Value: idText(e.ID), Label: fmt.Sprintf("%s (%s)", scEntryName(db, e), e.Status)})

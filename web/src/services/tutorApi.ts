@@ -65,6 +65,21 @@ export interface TutorLessonSummary {
   recommended: boolean;
 }
 
+// One lesson the person has started (GET /tutor/history), newest activity first.
+export interface TutorHistoryItem {
+  lesson_id: string;
+  title: string;
+  category: string;
+  status: 'in_progress' | 'done';
+  started_at: string;
+  finished_at: string | null; // for a lesson restarted after being done this is the LAST finish
+  steps_done: number;
+  steps_total: number;
+  quiz_correct: number;
+  quiz_answered: number;
+  minutes: number;
+}
+
 export interface TutorNext {
   suggested: TutorLessonSummary | null;
   offer_first_day: boolean;
@@ -108,6 +123,25 @@ const normaliseSummary = (raw: unknown): TutorLessonSummary | null => {
     steps_done: Number(r.steps_done) || 0,
     steps_total: Number(r.steps_total) || 0,
     recommended: !!r.recommended,
+  };
+};
+
+const normaliseHistory = (raw: unknown): TutorHistoryItem | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Partial<TutorHistoryItem>;
+  if (!r.lesson_id) return null;
+  return {
+    lesson_id: String(r.lesson_id),
+    title: r.title || 'Lesson',
+    category: r.category || '',
+    status: r.status === 'done' ? 'done' : 'in_progress',
+    started_at: r.started_at || '',
+    finished_at: r.finished_at || null,
+    steps_done: Number(r.steps_done) || 0,
+    steps_total: Number(r.steps_total) || 0,
+    quiz_correct: Number(r.quiz_correct) || 0,
+    quiz_answered: Number(r.quiz_answered) || 0,
+    minutes: Number(r.minutes) || 0,
   };
 };
 
@@ -196,5 +230,16 @@ export const tutorApi = {
     const res = await apiClient.request<Envelope<unknown[]>>('/tutor/lessons');
     if (!res.success || !Array.isArray(res.data)) return [];
     return res.data.map(normaliseSummary).filter((l): l is TutorLessonSummary => !!l);
+  },
+
+  // Every lesson this person has started, newest first. Never throws: an older server just gives an empty list.
+  history: async (): Promise<TutorHistoryItem[]> => {
+    try {
+      const res = await apiClient.request<Envelope<unknown[]>>('/tutor/history');
+      if (!res.success || !Array.isArray(res.data)) return [];
+      return res.data.map(normaliseHistory).filter((h): h is TutorHistoryItem => !!h);
+    } catch {
+      return [];
+    }
   },
 };

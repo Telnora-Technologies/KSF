@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"time"
 	"fmt"
 	"strings"
 	"testing"
@@ -535,4 +536,54 @@ func TestAdminSummary(t *testing.T) {
 	require.Equal(t, 1, fd.Done)
 	require.Equal(t, 1, fd.InProgress)
 	require.Equal(t, []string{"Pat Tester"}, fd.Finished)
+}
+
+func TestHistoryListsOwnStartedLessonsNewestFirst(t *testing.T) {
+	db := tutorDB(t)
+	withLessons(t, allKinds)
+	pat := mkUser(t, db, "Pat")
+	sam := mkUser(t, db, "Sam")
+
+	h, err := History(pat)
+	require.NoError(t, err)
+	require.Empty(t, h)
+	require.NotNil(t, h, "an empty history is an empty list, not null")
+
+	_, _ = Start(pat, "t-all")
+	_, _ = Start(sam, "t-all")
+	h, _ = History(pat)
+	require.Len(t, h, 1)
+	require.Equal(t, "t-all", h[0].LessonID)
+	require.Equal(t, model.StatusInProgress, h[0].Status)
+	require.Nil(t, h[0].FinishedAt)
+	require.Equal(t, 4, h[0].StepsTotal)
+
+	for i := 0; i < 4; i++ {
+		_, _ = Advance(pat, "next")
+	}
+	_, _ = Answer(pat, 0, 1)
+	_, _ = Answer(pat, 1, 1)
+	h, _ = History(pat)
+	require.Equal(t, model.StatusDone, h[0].Status)
+	require.NotNil(t, h[0].FinishedAt)
+	require.Equal(t, 4, h[0].StepsDone)
+	require.Equal(t, 2, h[0].QuizAnswered)
+	require.Equal(t, 1, h[0].QuizCorrect, "one right answer in the helper lesson")
+
+	// Sam's own history is untouched
+	hs, _ := History(sam)
+	require.Len(t, hs, 1)
+	require.Equal(t, model.StatusInProgress, hs[0].Status)
+
+	// restarted: in progress again, last finish kept
+	_, _ = Start(pat, "t-all")
+	h, _ = History(pat)
+	require.Equal(t, model.StatusInProgress, h[0].Status)
+	require.NotNil(t, h[0].FinishedAt)
+	require.Equal(t, 0, h[0].StepsDone)
+
+	// a lesson that is no longer in the catalog is skipped
+	require.NoError(t, db.Exec("INSERT INTO tutor_progress (user_id, lesson_id, status, started_at, updated_at) VALUES (?, 'gone-lesson', 'done', ?, ?)", pat.ID, time.Now(), time.Now()).Error)
+	h, _ = History(pat)
+	require.Len(t, h, 1)
 }

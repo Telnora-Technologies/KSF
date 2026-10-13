@@ -42,7 +42,7 @@ func TestCatalogCoversEveryDetectorWithTheOldDefaults(t *testing.T) {
 		require.NotNil(t, c.Params)
 		for _, p := range c.Params {
 			require.NotEmpty(t, p.Label)
-			require.Contains(t, []string{"minutes", "hours", "count"}, p.Unit)
+			require.Contains(t, []string{"minutes", "hours", "count", "times"}, p.Unit)
 			require.LessOrEqual(t, p.Min, p.Default, c.Kind+"."+p.Key)
 			require.LessOrEqual(t, p.Default, p.Max, c.Kind+"."+p.Key)
 		}
@@ -56,8 +56,8 @@ func TestCatalogCoversEveryDetectorWithTheOldDefaults(t *testing.T) {
 		KindOpNoGideon:         {"hours_ahead": 24},
 		KindOpThinRoster:       {"hours_ahead": 24},
 		KindOpenCheckinOld:     {"hours": 24},
-		KindIncidentUnassigned: {"minutes_warning": 15, "minutes_critical": 60},
-		KindIncidentStale:      {"hours": 6},
+		KindIncidentUnassigned: {"minutes_warning": 15, "minutes_critical": 60, "moderate_factor": 2},
+		KindIncidentStale:      {"hours": 6, "moderate_factor": 2},
 		KindEquipmentOverdue:   {},
 		KindLettersNoOwner:     {"hours": 24},
 		KindActionsNoOwner:     {"hours": 24},
@@ -385,4 +385,62 @@ func TestUnknownStoredValuesFallBackToTheDefault(t *testing.T) {
 	require.Equal(t, 6.0, cfg.Num(KindIncidentStale, "hours"))
 	require.Equal(t, 24.0, cfg.Num(KindLettersNoOwner, "hours"))
 	require.Equal(t, 0.0, cfg.Num("unknown", "x"))
+}
+
+func modInc(t *testing.T, db *gorm.DB, code, sev, status string, created time.Time) incModel.Incident {
+	t.Helper()
+	inc := incModel.Incident{IncidentCode: code, Title: "T " + code, Type: "x", Severity: sev, Status: status, CreatorId: 1, CreatedAt: created}
+	require.NoError(t, db.Create(&inc).Error)
+	return inc
+}
+
+func TestModerateIncidentsAreWatchedWithLongerLimits(t *testing.T) {
+	db, admin, now := baseTest(t)
+	modInc(t, db, "INC-M1", "moderate", "Open", now.Add(-20*time.Minute))
+	require.Empty(t, detect(t, db, KindIncidentUnassigned, now), "20 minutes is under the moderate limit of 30")
+	found := detect(t, db, KindIncidentUnassigned, now.Add(15*time.Minute)) // 35 minutes old
+	require.Len(t, found, 1)
+	require.Equal(t, "warning", found[0].Severity)
+	// even long after twice the urgent limit, a moderate one stays a warning
+	found = detect(t, db, KindIncidentUnassigned, now.Add(5*time.Hour))
+	require.Len(t, found, 1)
+	require.Equal(t, "warning", found[0].Severity)
+	// factor 1 = the same limits as a serious incident, but still never above a warning
+	params(t, admin, KindIncidentUnassigned, map[string]float64{"moderate_factor": 1})
+	found = detect(t, db, KindIncidentUnassigned, now)
+	require.Len(t, found, 1)
+	require.Equal(t, "warning", found[0].Severity)
+	// a change through SetCheck is used
+	params(t, admin, KindIncidentUnassigned, map[string]float64{"moderate_factor": 4})
+	require.Empty(t, detect(t, db, KindIncidentUnassigned, now.Add(15*time.Minute)), "35 minutes is under 4 x 15")
+	require.Len(t, detect(t, db, KindIncidentUnassigned, now.Add(45*time.Minute)), 1)
+}
+
+func TestMinorIncidentsAreNeverWatchedAndCriticalIsUnchanged(t *testing.T) {
+	db, _, now := baseTest(t)
+	modInc(t, db, "INC-L1", "minor", "Open", now.Add(-48*time.Hour))
+	modInc(t, db, "INC-L2", "Minor", "In Progress", now.Add(-48*time.Hour))
+	require.Empty(t, detect(t, db, KindIncidentUnassigned, now))
+	require.Empty(t, detect(t, db, KindIncidentStale, now))
+	c := modInc(t, db, "INC-C1", "critical", "Open", now.Add(-20*time.Minute))
+	found := detect(t, db, KindIncidentUnassigned, now)
+	require.Len(t, found, 1)
+	require.Equal(t, uint(c.ID), found[0].SubjectID)
+	require.Equal(t, "warning", found[0].Severity)
+	db.Model(&c).Update("created_at", now.Add(-2*time.Hour))
+	require.Equal(t, "critical", detect(t, db, KindIncidentUnassigned, now)[0].Severity)
+}
+
+func TestModerateStaleIncidentUsesTheFactor(t *testing.T) {
+	db, admin, now := baseTest(t)
+	inc := modInc(t, db, "INC-M2", "moderate", "In Progress", now.Add(-48*time.Hour))
+	db.Model(&inc).UpdateColumn("updated_at", now.Add(-8*time.Hour))
+	require.Empty(t, detect(t, db, KindIncidentStale, now), "8 hours is under 2 x 6")
+	db.Model(&inc).UpdateColumn("updated_at", now.Add(-13*time.Hour))
+	found := detect(t, db, KindIncidentStale, now)
+	require.Len(t, found, 1)
+	require.Equal(t, "warning", found[0].Severity)
+	params(t, admin, KindIncidentStale, map[string]float64{"moderate_factor": 1})
+	db.Model(&inc).UpdateColumn("updated_at", now.Add(-8*time.Hour))
+	require.Len(t, detect(t, db, KindIncidentStale, now), 1, "factor 1 = the same 6 hours")
 }

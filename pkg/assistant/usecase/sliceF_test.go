@@ -104,7 +104,7 @@ func TestListOfChecksShowsStateLimitsAndOpenProblems(t *testing.T) {
 	require.Equal(t, "adm-checks-list", r.Flow, said(r))
 	out := said(r)
 	require.Contains(t, out, "There are 13 problem checks: 12 on, 1 off.")
-	require.Contains(t, out, "Incident nobody has taken: on, warns after 20 minutes, urgent after 60 minutes.")
+	require.Contains(t, out, "Incident nobody has taken: on, warns after 20 minutes, urgent after 60 minutes,")
 	require.Contains(t, out, "Equipment overdue: OFF (no limits to change).")
 	require.Contains(t, out, "Changed from the standard.")
 	require.Contains(t, out, "1 problem is open now.")
@@ -214,7 +214,7 @@ func TestPuttingACheckBackToStandard(t *testing.T) {
 
 	summary, final := sayAndConfirm(t, admin, "reset the stale incident check")
 	require.Contains(t, strings.Join(summary.Summary, " "), "back to its standard limits")
-	require.Contains(t, strings.Join(summary.Summary, " "), "Standard: warns after 6 hours without an update.")
+	require.Contains(t, strings.Join(summary.Summary, " "), "Standard: warns after 6 hours without an update,")
 	require.Contains(t, said(final), "Checked: the check shows its standard limits and is on.")
 	st := checkNow(t, admin, "incident_stale")
 	require.True(t, st.Enabled)
@@ -319,7 +319,7 @@ func TestARefusedAnswerOrAFailedSaveIsShownPlainly(t *testing.T) {
 	db, admin := settingsDB(t)
 
 	// an answer that was never valid is refused at Yes, in plain words, and nothing changes
-	r := send(t, admin, model.Response{Flow: "adm-check-set", Fields: map[string]string{"check": "incident_stale", "what": "limit", "value": "500"}}, "", "", false)
+	r := send(t, admin, model.Response{Flow: "adm-check-set", Fields: map[string]string{"check": "incident_stale", "what": "limit", "param": "hours", "value": "500"}}, "", "", false)
 	require.True(t, r.NeedsConfirm, said(r))
 	r = send(t, admin, r, "", "", true)
 	require.False(t, r.Done && strings.Contains(said(r), "Done."), said(r))

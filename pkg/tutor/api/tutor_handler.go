@@ -139,6 +139,15 @@ func Summary(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, s, "Summary retrieved", http.StatusOK)
 }
 
+func History(w http.ResponseWriter, r *http.Request) {
+	rows, err := usecase.History(req.GetLoggedInUser(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	req.SendSuccessResponse(w, true, rows, "History retrieved", http.StatusOK)
+}
+
 func registerRoutes(base *mux.Router) {
 	base.HandleFunc("/lessons", ListLessons).Methods("GET")
 	base.HandleFunc("/lessons/{id}", GetLesson).Methods("GET")
@@ -150,6 +159,7 @@ func registerRoutes(base *mux.Router) {
 	base.HandleFunc("/next", GetNext).Methods("GET")
 	base.HandleFunc("/first-day/offered", FirstDayOffered).Methods("POST")
 	base.HandleFunc("/first-day/dismiss", DismissFirstDay).Methods("POST")
+	base.HandleFunc("/history", History).Methods("GET")
 	base.HandleFunc("/summary", Summary).Methods("GET")
 }
 

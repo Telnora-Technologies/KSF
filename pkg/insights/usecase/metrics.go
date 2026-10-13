@@ -281,7 +281,7 @@ var catalog = []metricDef{
 			case "kind":
 				key = "c.kind"
 			}
-			return scan(db, "SELECT c.created_at AS t, "+key+" AS k, 1 AS v FROM sec_roll_call_entries e JOIN sec_roll_calls c ON c.id = e.roll_call_id WHERE c.status = 'closed' AND c.created_at >= ? AND c.created_at < ?", from, to)
+			return scan(db, "SELECT c.created_at AS t, "+key+" AS k, 1 AS v FROM sec_roll_call_entries e JOIN sec_roll_calls c ON c.id = e.roll_call_id WHERE e.removed_at IS NULL AND c.status = 'closed' AND c.created_at >= ? AND c.created_at < ?", from, to)
 		},
 	},
 }

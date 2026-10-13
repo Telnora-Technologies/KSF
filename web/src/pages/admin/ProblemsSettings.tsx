@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Loader2, CloudOff, RefreshCw, Save, RotateCcw, CheckCircle2, Mail, Eye } from 'lucide-react';
+import { Loader2, CloudOff, RefreshCw, Save, RotateCcw, CheckCircle2, Mail, Eye, Send } from 'lucide-react';
 import { findingsApi, ApiCheckState, ApiDigestState } from '../../services/findingsApi';
 
 const errMsg = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Something went wrong. Please try again.');
@@ -199,6 +199,9 @@ const DigestCard: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [saved, setSaved] = useState('');
+  const [testing, setTesting] = useState(false);
+  const [testNote, setTestNote] = useState('');
+  const [testProblem, setTestProblem] = useState('');
 
   const apply = (d: ApiDigestState) => { setState(d); setEnabled(d.enabled); setHour(d.hour); };
 
@@ -233,6 +236,19 @@ const DigestCard: React.FC = () => {
       setProblem(errMsg(e));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const sendTest = async () => {
+    setTesting(true); setTestNote(''); setTestProblem('');
+    try {
+      const r = await findingsApi.sendDigestTest();
+      if (!r.success) throw new Error(r.message || 'That did not work.');
+      setTestNote('Sent. Look at your notifications.');
+    } catch (e) {
+      setTestProblem(errMsg(e));
+    } finally {
+      setTesting(false);
     }
   };
 
@@ -277,6 +293,18 @@ const DigestCard: React.FC = () => {
           </button>
           {problem && <p role="alert" className="text-sm font-semibold text-red-700">{problem}</p>}
           {saved && !problem && <p role="status" className="text-sm font-semibold text-emerald-800 flex items-start gap-1.5"><CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" /> {saved}</p>}
+          <div className="border-t border-gray-200 pt-3 space-y-2">
+            <p className="text-sm text-gray-800">Want to see what it looks like? I will send you one now. It goes only to you, and today's real one is not used up.</p>
+            <button
+              onClick={sendTest}
+              disabled={testing}
+              className="min-h-[44px] px-4 rounded-xl bg-white hover:bg-gray-50 border border-indigo-600 text-indigo-700 text-sm font-bold flex items-center gap-2 disabled:opacity-50"
+            >
+              {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Send me a test now
+            </button>
+            {testProblem && <p role="alert" className="text-sm font-semibold text-red-700">{testProblem}</p>}
+            {testNote && !testProblem && <p role="status" className="text-sm font-semibold text-emerald-800 flex items-start gap-1.5"><CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" /> {testNote}</p>}
+          </div>
         </>
       )}
     </div>

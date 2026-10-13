@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { GraduationCap, Check, Loader2 } from 'lucide-react';
-import { tutorApi, TutorLessonSummary, TutorNext } from '../../services/tutorApi';
+import { tutorApi, TutorHistoryItem, TutorLessonSummary, TutorNext } from '../../services/tutorApi';
 
 // "Learn step by step": the entry point to the interactive tutor, shown at the top of the Guide.
 // It only lists lessons and starts one; the overlay (TutorOverlay) then takes over the real screens.
@@ -14,17 +14,40 @@ const StatusBadge: React.FC<{ l: TutorLessonSummary }> = ({ l }) => {
   return <span className={`${badge} bg-indigo-50 border-indigo-300 text-indigo-800`}>New</span>;
 };
 
+// Dates are shown in Nigerian time, such as 13 Oct 2026.
+const niceDate = (iso: string | null): string => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  try {
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' });
+  } catch {
+    return d.toDateString();
+  }
+};
+
+const historyLine = (h: TutorHistoryItem): string => {
+  if (h.status === 'done') {
+    const when = niceDate(h.finished_at);
+    const score = h.quiz_answered > 0 ? ` · got ${h.quiz_correct} of ${h.quiz_answered}` : '';
+    return `Finished ${when}${score}`.replace('Finished  ', 'Finished ').trim();
+  }
+  const last = h.finished_at ? ` · last finished ${niceDate(h.finished_at)}` : '';
+  return `In progress ${h.steps_done} of ${h.steps_total} steps${last}`;
+};
+
 const LearnSection: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [next, setNext] = useState<TutorNext | null>(null);
   const [lessons, setLessons] = useState<TutorLessonSummary[]>([]);
+  const [history, setHistory] = useState<TutorHistoryItem[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [busyId, setBusyId] = useState('');
   const [problem, setProblem] = useState('');
 
   const load = useCallback(() => {
     setState('loading');
-    Promise.all([tutorApi.next(), tutorApi.lessons()])
-      .then(([n, l]) => { setNext(n); setLessons(l); setState('ready'); })
+    Promise.all([tutorApi.next(), tutorApi.lessons(), tutorApi.history()])
+      .then(([n, l, h]) => { setNext(n); setLessons(l); setHistory(h); setState('ready'); })
       .catch(() => setState('failed'));
   }, []);
   useEffect(load, [load]);
@@ -117,6 +140,21 @@ const LearnSection: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               ))}
             </div>
           )}
+          <div className="rounded-xl border border-gray-200 bg-white p-3 space-y-2" aria-label="Your history">
+            <h3 className="text-xs font-extrabold uppercase tracking-wide text-gray-900">Your history</h3>
+            {history.length === 0 ? (
+              <p className="text-sm text-gray-700">You have not started a lesson yet.</p>
+            ) : (
+              <ul className="space-y-1">
+                {history.map((h) => (
+                  <li key={h.lesson_id} className="text-sm text-gray-800">
+                    <span className="font-bold text-gray-900">{h.title}</span>
+                    <span className="block text-gray-700">{historyLine(h)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </>
       )}
 

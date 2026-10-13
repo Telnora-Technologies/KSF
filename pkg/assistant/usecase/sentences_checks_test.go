@@ -89,6 +89,9 @@ func TestSentencesChecks(t *testing.T) {
 		a("set the stale job limit to 5", "adm-check-set"),
 		a("set d unassigned incident limit to 20 minutes", "adm-check-set"),
 		a("lower the unassigned incident warning to 10", "adm-check-set"),
+		a("watch moderate incidents after 4 times the limit", "adm-check-set"),
+		a("set the unassigned incident moderate factor to 3 times", "adm-check-set"),
+		a("make the stale incident check wait 3 times longer for moderate incidents", "adm-check-set"),
 
 		// ---- put one back
 		a("reset the stale incident check", "adm-check-set"),

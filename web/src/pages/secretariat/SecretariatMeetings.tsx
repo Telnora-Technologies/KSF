@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Plus, MapPin, Users, Clock, AlertTriangle } from 'lucide-react';
-import { secretariatApi, SecMeeting, SecMeetingIn, SecClashResult, SecPerson } from '../../services/api';
+import { secretariatApi, SecClashError, SecMeeting, SecMeetingEdit, SecMeetingEditResult, SecMeetingIn, SecClashResult, SecPerson } from '../../services/api';
 import {
   Badge, Btn, Card, Empty, ErrorBox, Field, Good, Modal, Muted, Page, PersonPicker, ReasonDialog, Spinner,
-  errMsg, inputCls, textareaCls, todayWat, useLoad, useSecNav, watDay, watTime, watWhen,
+  dayWat, errMsg, inputCls, textareaCls, todayWat, useLoad, useSecNav, watDay, watTime, watWhen,
 } from './ui';
 
 const DURATIONS: [number, string][] = [[30, '30 minutes'], [60, '1 hour'], [90, '1 hour 30 minutes'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']];
@@ -127,6 +127,149 @@ const PlanMeeting: React.FC<{ onClose: () => void; onDone: (m: SecMeeting) => vo
   );
 };
 
+// ---------------------------------------------------------------- change a planned meeting
+const clock = (iso: string): string =>
+  new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit', hour12: false }).replace(/^24:/, '00:');
+
+const EditMeeting: React.FC<{ m: SecMeeting; onClose: () => void; onDone: (r: SecMeetingEditResult) => void }> = ({ m, onClose, onDone }) => {
+  const origDate = dayWat(m.starts_at);
+  const origTime = clock(m.starts_at);
+  const origMinutes = m.ends_at ? Math.max(0, Math.round((new Date(m.ends_at).getTime() - new Date(m.starts_at).getTime()) / 60000)) : 60;
+  const durations: [number, string][] = DURATIONS.some(([x]) => x === origMinutes) || !origMinutes
+    ? DURATIONS
+    : [...DURATIONS, [origMinutes, `${origMinutes} minutes`] as [number, string]].sort((a, b) => a[0] - b[0]);
+  const invited = m.people ?? [];
+
+  const [title, setTitle] = useState(m.title);
+  const [venue, setVenue] = useState(m.venue ?? '');
+  const [agenda, setAgenda] = useState(m.agenda ?? '');
+  const [date, setDate] = useState(origDate);
+  const [time, setTime] = useState(origTime);
+  const [duration, setDuration] = useState(origMinutes || 60);
+  const [recurrence, setRecurrence] = useState(m.recurrence ?? '');
+  const [removed, setRemoved] = useState<number[]>([]); // ids of invitation lines to take off
+  const [added, setAdded] = useState<SecPerson[]>([]);
+  const [guestText, setGuestText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [clash, setClash] = useState<SecClashResult | null>(null);
+
+  // only what really changed is sent
+  const build = (startsAt: string, force: boolean): SecMeetingEdit => {
+    const b: SecMeetingEdit = {};
+    if (title.trim() !== m.title) b.title = title.trim();
+    if (venue.trim() !== (m.venue ?? '')) b.venue = venue.trim();
+    if (agenda.trim() !== (m.agenda ?? '').trim()) b.agenda = agenda.trim();
+    if (startsAt !== `${origDate} ${origTime}`) b.starts_at = startsAt;
+    if (duration !== origMinutes) b.duration_minutes = duration;
+    if (recurrence !== (m.recurrence ?? '')) b.recurrence = recurrence;
+    const addG = guestText.split(/[,;\n]/).map((g) => g.trim()).filter(Boolean);
+    const gone = invited.filter((p) => removed.includes(p.id));
+    if (added.length) b.add_people_ids = added.map((p) => p.id);
+    if (addG.length) b.add_guests = addG;
+    const rp = gone.filter((p) => p.user_id !== 0).map((p) => p.user_id);
+    const rg = gone.filter((p) => p.user_id === 0).map((p) => p.guest_name || p.name);
+    if (rp.length) b.remove_people_ids = rp;
+    if (rg.length) b.remove_guests = rg;
+    if (force) b.force = true;
+    return b;
+  };
+
+  const send = async (startsAt: string, force: boolean) => {
+    if (busy) return;
+    const body = build(startsAt, force);
+    if (Object.keys(body).filter((k) => k !== 'force').length === 0) { setError('You have not changed anything yet.'); return; }
+    if (!title.trim()) { setError('Please give the meeting a title.'); return; }
+    if (!date || !time) { setError('Please choose the day and the time.'); return; }
+    setBusy(true); setError(''); setClash(null);
+    try {
+      const r = await secretariatApi.editMeeting(m.id, body);
+      if (!r.success) throw new Error(r.message || 'The meeting could not be changed.');
+      onDone(r.data);
+    } catch (e) {
+      if (e instanceof SecClashError) setClash(e.clash); else setError(errMsg(e));
+      setBusy(false);
+    }
+  };
+
+  const useSuggestion = () => {
+    if (!clash?.suggestion) return;
+    const [d, t] = clash.suggestion.split(' ');
+    setDate(d); setTime(t);
+    send(clash.suggestion, false);
+  };
+
+  return (
+    <Modal title="Change this meeting" onClose={onClose} wide>
+      <Field label="Title"><input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} /></Field>
+      <Field label="Where"><input value={venue} onChange={(e) => setVenue(e.target.value)} className={inputCls} placeholder="Venue" /></Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Day"><input type="date" value={date} onChange={(e) => { setDate(e.target.value); setClash(null); }} className={inputCls} /></Field>
+        <Field label="Time (Nigerian time)"><input type="time" value={time} onChange={(e) => { setTime(e.target.value); setClash(null); }} className={inputCls} /></Field>
+      </div>
+      <Field label="How long">
+        <select value={duration} onChange={(e) => { setDuration(Number(e.target.value)); setClash(null); }} className={inputCls}>
+          {durations.map(([x, l]) => <option key={x} value={x}>{l}</option>)}
+        </select>
+      </Field>
+      <Field label="Does it repeat?">
+        <select value={recurrence} onChange={(e) => setRecurrence(e.target.value)} className={inputCls}>
+          <option value="">No, just once</option>
+          <option value="weekly">Every week</option>
+          <option value="monthly">Every month</option>
+        </select>
+      </Field>
+      <Field label="What will be talked about"><textarea value={agenda} onChange={(e) => setAgenda(e.target.value)} rows={3} className={textareaCls} /></Field>
+
+      <div className="space-y-2">
+        <div className="text-sm font-bold text-gray-800">People invited</div>
+        {invited.length === 0 && <Muted>Nobody was invited.</Muted>}
+        {invited.map((p) => {
+          const off = removed.includes(p.id);
+          return (
+            <div key={p.id} className="flex items-center justify-between gap-2 border-b border-gray-100 min-h-[44px]">
+              <span className={`text-sm text-gray-900 ${off ? 'line-through opacity-60' : ''}`}><b>{p.name}</b>{p.user_id === 0 ? ' (guest)' : ''}</span>
+              <button type="button" onClick={() => { setRemoved(off ? removed.filter((x) => x !== p.id) : [...removed, p.id]); setClash(null); }}
+                className="min-h-[44px] px-3 text-sm font-extrabold text-indigo-700">{off ? 'Keep them' : 'Take off'}</button>
+            </div>
+          );
+        })}
+        {removed.length > 0 && <Muted>The people you take off are told they are no longer invited. Only their invitation is removed.</Muted>}
+      </div>
+      <Field label="Invite more people" hint="Type a name and tap the person. They are told in the app straight away.">
+        <PersonPicker selected={added} onChange={(p) => { setAdded(p); setClash(null); }} placeholder="Type a name" />
+      </Field>
+      <Field label="More guests with no account" hint="Type their names, with a comma between them.">
+        <input value={guestText} onChange={(e) => setGuestText(e.target.value)} className={inputCls} placeholder="For example: Mr Bello, Mrs Eze" />
+      </Field>
+
+      {clash && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2 text-gray-900">
+          <div className="flex items-center gap-2 font-extrabold"><AlertTriangle className="w-5 h-5 text-amber-700" /> Some people are busy at that time</div>
+          <ul className="text-sm space-y-1">
+            {(clash.clashes ?? []).map((c, i) => <li key={i}>• <b>{c.person}</b>: {c.why}</li>)}
+          </ul>
+          {clash.suggestion
+            ? <div className="text-sm">A time when everybody is free: <b>{watWhen(new Date(`${clash.suggestion.replace(' ', 'T')}:00+01:00`).toISOString())}</b></div>
+            : <div className="text-sm">I could not find a free time in the next two weeks.</div>}
+          <div className="flex flex-col sm:flex-row gap-2">
+            {clash.suggestion && <Btn kind="green" busy={busy} onClick={useSuggestion} className="flex-1">Use the suggested time</Btn>}
+            <Btn kind="plain" busy={busy} onClick={() => send(`${date} ${time}`, true)} className="flex-1">Keep my time anyway</Btn>
+            <Btn kind="plain" disabled={busy} onClick={onClose}>Cancel</Btn>
+          </div>
+        </div>
+      )}
+      {error && <ErrorBox>{error}</ErrorBox>}
+      {!clash && (
+        <div className="flex gap-2">
+          <Btn busy={busy} onClick={() => send(`${date} ${time}`, false)} className="flex-1">Save the changes</Btn>
+          <Btn kind="plain" disabled={busy} onClick={onClose}>Not now</Btn>
+        </div>
+      )}
+    </Modal>
+  );
+};
+
 // ---------------------------------------------------------------- one meeting
 const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
   const nav = useSecNav();
@@ -137,6 +280,8 @@ const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
   }, [id]);
   const [held, setHeld] = useState(false);
   const [cancel, setCancel] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editNote, setEditNote] = useState<string[]>([]);
   const [brief, setBrief] = useState<string[] | null>(null);
   const [present, setPresent] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
@@ -179,6 +324,7 @@ const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
       {loading && <Spinner />}
       {error && <ErrorBox onRetry={reload}>{error}</ErrorBox>}
       {msg && <Good>{msg}</Good>}
+      {editNote.length > 0 && <Good>{editNote.map((l, i) => <div key={i}>{l}</div>)}</Good>}
       {err && !brief && !held && <ErrorBox>{err}</ErrorBox>}
       {m && (
         <>
@@ -218,6 +364,7 @@ const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
             {m.status === 'planned' && <Btn full kind="green" busy={busy} onClick={openBrief} data-tour="sec.meeting_brief_button">Prepare me for this meeting</Btn>}
             {m.status !== 'cancelled' && <Btn full kind="plain" busy={busy} onClick={takeAttendance}>Take attendance</Btn>}
             {m.status !== 'cancelled' && <Btn full onClick={() => nav.go('minutes', { new: 1, meeting: m.id })}>Write the minutes</Btn>}
+            {m.status === 'planned' && <Btn kind="plain" full onClick={() => setEditing(true)}>Change this meeting</Btn>}
             {m.status === 'planned' && <Btn kind="green" full onClick={openHeld}>Mark as held</Btn>}
             {m.status === 'planned' && <Btn kind="plain" full onClick={() => setCancel(true)}>Cancel the meeting (with a reason)</Btn>}
             {m.has_minutes && <Btn kind="plain" full onClick={() => nav.go('minutes')}>See the filed minutes</Btn>}
@@ -258,6 +405,17 @@ const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
             <Btn kind="plain" onClick={() => setHeld(false)}>Not now</Btn>
           </div>
         </Modal>
+      )}
+      {editing && m && (
+        <EditMeeting m={m} onClose={() => setEditing(false)}
+          onDone={(r) => {
+            const lines: string[] = ['Saved.'];
+            (r.changes ?? []).forEach((c) => lines.push(`• ${c}`));
+            if (r.moved) lines.push(r.notified > 0 ? `${r.notified} ${r.notified === 1 ? 'person has' : 'people have'} been told the meeting moved and must answer again.` : 'The meeting moved. Nobody with an account is invited, so nobody needed telling.');
+            const busyList = r.clash?.clashes ?? [];
+            if (busyList.length > 0) lines.push(`Kept at your time although ${busyList.map((c) => c.person).join(', ')} ${busyList.length === 1 ? 'is' : 'are'} busy then.`);
+            setEditNote(lines); setMsg(''); setEditing(false); reload();
+          }} />
       )}
       {cancel && m && (
         <ReasonDialog title="Cancel the meeting" label="Why is it cancelled?" confirm="Cancel the meeting"

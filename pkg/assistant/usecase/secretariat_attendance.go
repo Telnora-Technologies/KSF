@@ -50,8 +50,8 @@ func secOpenRollOptions(db *gorm.DB, f fields) []model.Option {
 	out := make([]model.Option, 0, len(rcs))
 	for _, rc := range rcs {
 		var n, marked int64
-		db.Model(&secModel.RollCallEntry{}).Where("roll_call_id = ?", rc.ID).Count(&n)
-		db.Model(&secModel.RollCallEntry{}).Where("roll_call_id = ? AND status <> ?", rc.ID, secModel.AttUnmarked).Count(&marked)
+		db.Model(&secModel.RollCallEntry{}).Scopes(secModel.NotRemoved).Where("roll_call_id = ?", rc.ID).Count(&n)
+		db.Model(&secModel.RollCallEntry{}).Scopes(secModel.NotRemoved).Where("roll_call_id = ? AND status <> ?", rc.ID, secModel.AttUnmarked).Count(&marked)
 		out = append(out, model.Option{Value: idText(rc.ID), Label: fmt.Sprintf("%s (%s, %d of %d marked)", rc.Title, prettyDate(rc.Day), marked, n)})
 	}
 	return out
@@ -217,7 +217,7 @@ func secretariatAttendanceFlows() []flowDef {
 				var rc secModel.RollCall
 				var un int64
 				db.First(&rc, secIDOf(f, "call"))
-				db.Model(&secModel.RollCallEntry{}).Where("roll_call_id = ? AND status = ?", rc.ID, secModel.AttUnmarked).Count(&un)
+				db.Model(&secModel.RollCallEntry{}).Scopes(secModel.NotRemoved).Where("roll_call_id = ? AND status = ?", rc.ID, secModel.AttUnmarked).Count(&un)
 				l := []string{fmt.Sprintf("Close the roll call “%s”.", rc.Title)}
 				if un > 0 {
 					l = append(l, fmt.Sprintf("Warning: %d people are not marked yet. They will be recorded as absent.", un))

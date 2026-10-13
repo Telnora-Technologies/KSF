@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Hourglass } from 'lucide-react';
 import { secretariatApi, SecAction, SecPerson } from '../../services/api';
 import {
   Badge, Btn, Card, DayInput, Empty, ErrorBox, Field, Good, Modal, Muted, Page, PersonPicker, ReasonDialog, Spinner,
-  errMsg, plainDate, textareaCls, useLoad,
+  errMsg, inputCls, plainDate, textareaCls, useLoad,
 } from './ui';
 
 type Status = 'open' | 'done' | 'all';
@@ -74,6 +74,48 @@ const Reassign: React.FC<{ a: SecAction; onClose: () => void; onDone: () => void
   );
 };
 
+// ---------------------------------------------------------------- waits for another action
+const WaitsFor: React.FC<{ a: SecAction; onClose: () => void; onDone: () => void }> = ({ a, onClose, onDone }) => {
+  const [q, setQ] = useState('');
+  const [busyId, setBusyId] = useState(0);
+  const [error, setError] = useState('');
+  const others = useLoad(async () => {
+    const r = await secretariatApi.actions({ status: 'open' });
+    return (r.success && Array.isArray(r.data) ? r.data : []).filter((x) => x.id !== a.id);
+  }, [a.id]);
+  const s = q.trim().toLowerCase();
+  const shown = (others.data ?? []).filter((x) => !s || `${x.text} ${x.owner_name}`.toLowerCase().includes(s));
+  const pick = async (x: SecAction) => {
+    setBusyId(x.id); setError('');
+    try {
+      // the server refuses a circle and says so in plain words; that sentence is shown as it is
+      const r = await secretariatApi.setDependency(a.id, x.id);
+      if (!r.success) throw new Error(r.message || 'That could not be saved.');
+      onDone(); onClose();
+    } catch (e) { setError(errMsg(e)); setBusyId(0); }
+  };
+  return (
+    <Modal title="Waits for another action" onClose={onClose} wide>
+      <div className="text-sm font-bold text-gray-900">{a.text}</div>
+      <Muted>Choose the action that must be finished first. This one will show as waiting, and its owner will not be chased until then.</Muted>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type a few words to find it" className={inputCls} />
+      {error && <ErrorBox>{error}</ErrorBox>}
+      {others.loading && <Spinner />}
+      {others.error && <ErrorBox onRetry={others.reload}>{others.error}</ErrorBox>}
+      {others.data && shown.length === 0 && <Empty>{s ? 'Nothing matches those words.' : 'There is no other open action.'}</Empty>}
+      <div className="space-y-2 max-h-[50vh] overflow-y-auto">
+        {shown.map((x) => (
+          <button key={x.id} disabled={busyId !== 0} onClick={() => pick(x)} className="w-full text-left rounded-xl border border-gray-200 bg-white p-3 min-h-[56px] hover:bg-indigo-50 text-gray-900 disabled:opacity-50">
+            <div className="font-bold text-sm">{x.text}</div>
+            <div className="text-xs text-gray-600">{x.owner_name}{x.due_date ? `, by ${plainDate(x.due_date)}` : ''}</div>
+          </button>
+        ))}
+      </div>
+      <Btn kind="plain" onClick={onClose} full>Not now</Btn>
+    </Modal>
+  );
+};
+
 // ---------------------------------------------------------------- the tracker
 const SecretariatActions: React.FC = () => {
   const [status, setStatus] = useState<Status>('open');
@@ -84,12 +126,23 @@ const SecretariatActions: React.FC = () => {
   const [reassign, setReassign] = useState<SecAction | null>(null);
   const [withdraw, setWithdraw] = useState<SecAction | null>(null);
   const [doneFor, setDoneFor] = useState<SecAction | null>(null);
+  const [waits, setWaits] = useState<SecAction | null>(null);
+  const [clearing, setClearing] = useState(0);
   const [msg, setMsg] = useState('');
 
   const { data, loading, error, reload } = useLoad(async () => {
     const r = await secretariatApi.actions({ status, overdue: overdueOnly, no_owner: noOwner, owner_id: person[0]?.id });
     return r.success && Array.isArray(r.data) ? r.data : [];
   }, [status, overdueOnly, noOwner, person[0]?.id]);
+
+  const clearWait = async (a: SecAction) => {
+    setClearing(a.id); setMsg('');
+    try {
+      const r = await secretariatApi.setDependency(a.id, 0);
+      if (!r.success) throw new Error(r.message || 'That could not be saved.');
+      setMsg('It is no longer waiting.'); reload();
+    } catch (e) { setMsg(errMsg(e)); } finally { setClearing(0); }
+  };
 
   const chip = (on: boolean, label: string, click: () => void) => (
     <button onClick={click} className={`h-11 px-4 rounded-full text-sm font-extrabold ${on ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-800'}`}>{label}</button>
@@ -119,13 +172,23 @@ const SecretariatActions: React.FC = () => {
               : a.overdue ? <span className="text-red-700 font-extrabold">{a.days_overdue ?? 0} day(s) overdue</span>
               : a.due_date ? <span className="text-gray-700">by {plainDate(a.due_date)}</span> : <span className="text-gray-500">no day set</span>}
             {a.owner_id === 0 && a.status === 'open' && <Badge tone="amber">Nobody yet</Badge>}
+            {a.status === 'open' && a.blocked && <Badge tone="amber">Blocked</Badge>}
           </div>
+          {a.status === 'open' && a.blocked && (
+            <div className="flex items-start gap-1.5 text-sm font-bold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-3 py-2">
+              <Hourglass className="w-4 h-4 mt-0.5 shrink-0" /><span>Waiting for: {a.blocker_text || 'another action'}</span>
+            </div>
+          )}
           {(a.meeting_title || a.minute_ref) && <div className="text-xs text-gray-600">From {a.meeting_title || 'minutes'}{a.minute_ref ? ` (${a.minute_ref})` : ''}</div>}
           {a.done_note && <div className="text-xs text-gray-700">Note: {a.done_note}</div>}
           {a.status === 'open' && (
             <div className="flex flex-wrap gap-2">
               <Btn kind="green" onClick={() => setDoneFor(a)}>Done</Btn>
               <Btn kind="plain" onClick={() => setReassign(a)}>Change who or when</Btn>
+              {a.blocked
+                ? <Btn kind="plain" busy={clearing === a.id} onClick={() => clearWait(a)}>No longer waiting</Btn>
+                : null}
+              <Btn kind="plain" onClick={() => setWaits(a)}>{a.blocked ? 'Wait for a different action' : 'Waits for another action'}</Btn>
               <Btn kind="plain" onClick={() => setWithdraw(a)}>Withdraw (with a reason)</Btn>
             </div>
           )}
@@ -141,6 +204,7 @@ const SecretariatActions: React.FC = () => {
           onClose={() => setWithdraw(null)}
           onSubmit={async (reason) => { await secretariatApi.withdrawAction(withdraw.id, reason); setMsg('Action withdrawn.'); reload(); }} />
       )}
+      {waits && <WaitsFor a={waits} onClose={() => setWaits(null)} onDone={() => { setMsg('Saved. The action now shows as waiting.'); reload(); }} />}
       {doneFor && (
         <ReasonDialog title="Mark as done" label="A note (optional)" confirm="Done" required={false} kind="green"
           onClose={() => setDoneFor(null)}

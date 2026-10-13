@@ -9,8 +9,9 @@ import SecretariatRegister from './SecretariatRegister';
 import SecretariatLibrary from './SecretariatLibrary';
 import SecretariatOperationFile from './SecretariatOperationFile';
 import SecretariatAttendance from './SecretariatAttendance';
+import SecretariatMatters from './SecretariatMatters';
 
-export const SECRETARIAT_PAGES = ['dashboard', 'meetings', 'minutes', 'actions', 'letters', 'notices', 'register', 'library', 'operation-file', 'attendance'];
+export const SECRETARIAT_PAGES = ['dashboard', 'meetings', 'minutes', 'actions', 'letters', 'notices', 'register', 'library', 'operation-file', 'attendance', 'matters'];
 
 // One switch for the Secretariat screens. The Secretary's own section and the Admin section both use it, so the
 // Admin sees exactly the same pages (and is the one who approves letters).
@@ -24,6 +25,7 @@ const SecretariatPages: React.FC<{ page: string }> = ({ page }) => {
     case 'register': return <SecretariatRegister />;
     case 'library': return <SecretariatLibrary />;
     case 'attendance': return <SecretariatAttendance />;
+    case 'matters': return <SecretariatMatters />;
     case 'operation-file': return <SecretariatOperationFile />;
     default: return <SecretariatDashboard />;
   }

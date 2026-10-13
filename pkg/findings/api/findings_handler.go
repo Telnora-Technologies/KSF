@@ -180,6 +180,15 @@ func SetDigest(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, v, "Saved", http.StatusOK)
 }
 
+func SendDigestTest(w http.ResponseWriter, r *http.Request) {
+	v, err := usecase.SendDigestTest(req.GetLoggedInUser(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	req.SendSuccessResponse(w, true, v, "Sent. Look at your notifications.", http.StatusOK)
+}
+
 // registerRoutes lists the routes in the order that matters: fixed paths such as "/checks" and "/morning" come
 // BEFORE "/{id}", or the id route would swallow them.
 func registerRoutes(g *mux.Router) {
@@ -192,6 +201,7 @@ func registerRoutes(g *mux.Router) {
 	g.HandleFunc("/morning", Morning).Methods("GET")
 	g.HandleFunc("/digest", GetDigest).Methods("GET")
 	g.HandleFunc("/digest", SetDigest).Methods("PUT")
+	g.HandleFunc("/digest/test", SendDigestTest).Methods("POST")
 	g.HandleFunc("/{id}", Get).Methods("GET")
 	g.HandleFunc("/{id}/acknowledge", Acknowledge).Methods("POST")
 	g.HandleFunc("/{id}/resolve", Resolve).Methods("POST")

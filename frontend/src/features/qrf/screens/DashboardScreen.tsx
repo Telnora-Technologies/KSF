@@ -258,7 +258,7 @@ const QRFDashboardScreen = () => {
 
       <DashboardSection title="Quick Links">
         <ActionGrid items={[
-          { icon: "document-text", iconColor: theme.colors.success, title: "Report", subtitle: "Field Entry", href: "/(app)/reports" },
+          { icon: "document-text", iconColor: theme.colors.success, title: "Report", subtitle: "Field Entry", href: "/(app)/reports", tourId: "incident.report_button" },
           { icon: "notifications", iconColor: theme.colors.warning, title: "Broadcasts", subtitle: "Alerts Feed", href: "/(app)/notifications" },
           { icon: "settings", iconColor: theme.colors.textSecondary, title: "Config", subtitle: "App settings", href: "/(app)/settings" },
           { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership", tourId: "team.my_team" },

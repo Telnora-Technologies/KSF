@@ -18,6 +18,7 @@ func TestChecksAndDigestEndpointsAreAdminOnly(t *testing.T) {
 		{"GET", "/api/v1/findings/morning", ""},
 		{"GET", "/api/v1/findings/digest", ""},
 		{"PUT", "/api/v1/findings/digest", `{"enabled":false}`},
+		{"POST", "/api/v1/findings/digest/test", ""},
 	} {
 		code, env := call(t, member, c.method, c.path, c.body)
 		require.Equal(t, http.StatusForbidden, code, c.method+" "+c.path)
@@ -50,7 +51,7 @@ func TestChecksEndpoints(t *testing.T) {
 	}
 	require.Equal(t, "Incident nobody has taken", inc["title"])
 	ps := inc["params"].([]interface{})
-	require.Len(t, ps, 2)
+	require.Len(t, ps, 3)
 	p0 := ps[0].(map[string]interface{})
 	require.Equal(t, "minutes_warning", p0["key"])
 	require.Equal(t, "minutes", p0["unit"])

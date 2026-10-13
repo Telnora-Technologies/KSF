@@ -61,9 +61,11 @@ No body. Puts the check back to its standard limits and switches it on. `data` =
 | op_no_gideon | Operation without a Gideon | hours_ahead | hours | 24 | 1 | 168 |
 | op_thin_roster | Operation with nobody on its roster | hours_ahead | hours | 24 | 1 | 168 |
 | open_checkin_old | Check-ins never closed | hours | hours | 24 | 1 | 168 |
-| incident_unassigned | Incident nobody has taken | minutes_warning | minutes | 15 | 1 | 1440 |
+| incident_unassigned | Incident nobody has taken (serious or moderate; minor never watched) | minutes_warning | minutes | 15 | 1 | 1440 |
 | | | minutes_critical (>= minutes_warning) | minutes | 60 | 1 | 2880 |
+| | | moderate_factor | times | 2 | 1 | 20 |
 | incident_stale | Incident not updated for hours | hours | hours | 6 | 1 | 168 |
+| | | moderate_factor | times | 2 | 1 | 20 |
 | equipment_overdue | Equipment overdue | (none) | | | | |
 | letters_no_owner | Letters nobody holds | hours | hours | 24 | 1 | 168 |
 | actions_no_owner | Actions nobody owns | hours | hours | 24 | 1 | 168 |
@@ -142,3 +144,8 @@ Every change is audited (action "findings"), e.g. `changed the problem check "In
 ## 4. Scheduler
 The existing findings tick (every 5 minutes, first run 2 minutes after start-up) runs the morning-summary step right after the checks,
 inside `safego`. The heartbeat is unchanged.
+
+
+### Moderate incidents (incident_unassigned, incident_stale)
+Serious (critical, or the older "high") incidents use the limits as before. A MODERATE incident is judged against the same
+limits multiplied by `moderate_factor` (1 = same limits) and its finding is never above `warning`. Minor incidents are never watched.

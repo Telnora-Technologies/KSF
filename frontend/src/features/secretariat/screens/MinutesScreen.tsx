@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { View, Text, TouchableOpacity } from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
 import { useLocalSearchParams } from 'expo-router'
 import {
   useBuildSecMinutesMutation, useGetSecMinutesQuery, useGetSecMinuteQuery, useGetSecMeetingsQuery, useWithdrawSecMinuteMutation,
@@ -8,6 +9,7 @@ import type { SecMinutesResult } from '../../../types'
 import { Banner, Btn, Chips, Empty, Field, Loading, ReasonSheet, SecPage, Sheet, useDebounced, useSecRole, useSecStyles } from '../components/ui'
 import { dueText, errText, fmtDateTimeLong, fmtDay, fmtWhen, shareText } from '../utils'
 import { TourTarget } from '../../tutor/TourTarget'
+import { useVoiceInput } from '../../../utils/voiceInput'
 
 // Minutes. Write plain lines, look at the preview, then file them. The system numbers them, lists the
 // decisions, and creates every action with its owner and date (the owners are told at once).
@@ -109,6 +111,25 @@ const MinutesScreen = () => {
   const [meetingId, setMeetingId] = useState<number>(params.meetingId ? Number(params.meetingId) : 0)
   const [title, setTitle] = useState(params.title ? String(params.title) : '')
   const [lines, setLines] = useState('')
+  // Dictation: the spoken words are added after what is already typed, on a new line. Nothing is previewed or filed by itself.
+  const typedBefore = useRef('')
+  const mine = useRef(false) // other screens (the Assistant) listen to the same speech events; only take words after our own tap
+  const sawListening = useRef(false)
+  const [micTried, setMicTried] = useState(false)
+  const voice = useVoiceInput((t) => {
+    if (!mine.current) return
+    const base = typedBefore.current.replace(/\s+$/, '')
+    setLines(base ? base + String.fromCharCode(10) + t : t)
+    setPreview(null)
+  })
+  useEffect(() => {
+    if (voice.listening) sawListening.current = true
+    else if (sawListening.current) { sawListening.current = false; mine.current = false }
+  }, [voice.listening])
+  const toggleMic = () => {
+    if (!voice.listening) { typedBefore.current = lines; mine.current = true; setMicTried(true) }
+    voice.toggle()
+  }
   const [preview, setPreview] = useState<SecMinutesResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null)
@@ -155,6 +176,23 @@ const MinutesScreen = () => {
           </View>
           <Field label="Title" value={title} onChangeText={setTitle} placeholder="e.g. Weekly briefing" />
           <TourTarget id="sec.minutes_lines"><Field label="What happened? One line each." value={lines} onChangeText={(t) => { setLines(t); setPreview(null) }} placeholder={CHEAT} multiline style={{ minHeight: 220 }} autoCapitalize="sentences" /></TourTarget>
+          {voice.supported ? (
+            <View style={{ gap: 6 }}>
+              <TourTarget id="sec.minutes_mic">
+                <TouchableOpacity
+                  style={[s.btn, s.btnPlain, { flexDirection: 'row', gap: 8, minHeight: 46 }, voice.listening && { backgroundColor: '#DC2626', borderColor: '#DC2626' }]}
+                  onPress={toggleMic}
+                  accessibilityRole="button"
+                  accessibilityLabel={voice.listening ? 'Stop the microphone' : 'Speak the minutes'}
+                >
+                  <Ionicons name={voice.listening ? 'stop-circle' : 'mic-outline'} size={20} color={voice.listening ? '#FFFFFF' : '#4A5CFF'} />
+                  <Text style={[s.btnText, { color: voice.listening ? '#FFFFFF' : '#4A5CFF' }]}>{voice.listening ? 'Listening... tap to stop' : 'Speak instead of typing'}</Text>
+                </TouchableOpacity>
+              </TourTarget>
+              <Text style={s.hint}>Your words are added to the box. Read them and fix anything, then press Preview. Nothing is filed by itself.</Text>
+              {micTried && voice.error ? <Text style={s.error}>{voice.error}</Text> : null}
+            </View>
+          ) : null}
           <View style={s.card}>
             <Text style={s.title}>Cheat sheet</Text>
             <Text style={s.line}>Start each line with one of these words and a colon:</Text>

@@ -294,6 +294,28 @@ const RollsTab: React.FC<{ onOpen: (id: number) => void; onOpenStart: () => void
   )
 }
 
+// ------------------------------------------------------------------ Roll calls: take a person off the list (a withdrawal with a reason)
+
+const TAKE_OFF_CHIPS: [string, string][] = [['Added by mistake', 'Added by mistake'], ['Not part of this meeting', 'Not part of this meeting'], ['Wrong name', 'Wrong name'], ['Left before it began', 'Left before it began']]
+
+const TakeOffSheet: React.FC<{ name: string; busy: boolean; error: string | null; onConfirm: (reason: string) => void; onClose: () => void }> = ({ name, busy, error, onConfirm, onClose }) => {
+  const { s } = useSecStyles()
+  const [reason, setReason] = useState('')
+  const [local, setLocal] = useState<string | null>(null)
+  return (
+    <Sheet title="Take off the list" onClose={onClose}>
+      <Text style={s.body}>Take {name || 'this person'} off this list? Choose a reason or write your own.</Text>
+      <Chips options={TAKE_OFF_CHIPS} value={reason} onChange={(r) => { setReason(r); setLocal(null) }} />
+      <Field label={`The reason (needed) · ${reason.length} of 200 letters`} value={reason} onChangeText={(t) => { setReason(t.slice(0, 200)); setLocal(null) }} maxLength={200} multiline placeholder="Write a few words" />
+      <Text style={s.hint}>This does not delete anything: the name stays in the record as withdrawn, with your reason.</Text>
+      {(local || error) ? <Text style={s.error}>{local || error}</Text> : null}
+      <Btn label="Take off the list" tone="danger" busy={busy}
+        onPress={() => { if (!reason.trim()) { setLocal('Please give a short reason, or tap one of the choices.'); return } onConfirm(reason.trim()) }} />
+      <Btn label="Not now" tone="plain" disabled={busy} onPress={onClose} />
+    </Sheet>
+  )
+}
+
 // ------------------------------------------------------------------ Roll calls: the view you tap through
 
 const RollCallScreenView: React.FC<{ id: number; onBack: () => void }> = ({ id, onBack }) => {
@@ -307,7 +329,9 @@ const RollCallScreenView: React.FC<{ id: number; onBack: () => void }> = ({ id, 
   const [mark] = useMarkSecRollMutation()
   const [markGuest] = useMarkSecRollGuestMutation()
   const [markAll, { isLoading: markingAll }] = useMarkAllSecRollMutation()
-  const [remove] = useRemoveSecRollEntryMutation()
+  const [remove, { isLoading: removing }] = useRemoveSecRollEntryMutation()
+  const [offEntry, setOffEntry] = useState<SecRollEntry | null>(null)
+  const [offError, setOffError] = useState<string | null>(null)
   const [close, { isLoading: closing }] = useCloseSecRollMutation()
   const [reopen, { isLoading: reopening }] = useReopenSecRollMutation()
 
@@ -315,6 +339,7 @@ const RollCallScreenView: React.FC<{ id: number; onBack: () => void }> = ({ id, 
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null)
   const [step, setStep] = useState<'view' | 'close' | 'reopen' | 'add'>('view')
   const [guest, setGuest] = useState('')
+  const [showRemoved, setShowRemoved] = useState(false)
   const [addQ, setAddQ] = useState('')
   const dAdd = useDebounced(addQ.trim(), 250)
   const found = useGetSecUsersQuery(dAdd, { skip: step !== 'add' || dAdd.length < 2 })
@@ -411,12 +436,29 @@ const RollCallScreenView: React.FC<{ id: number; onBack: () => void }> = ({ id, 
               </View>
             )}
             {isOpen && !fromPhone && (
-              <Btn label="Remove from this list" tone="plain" small onPress={() => run(remove({ id: v.id, entry_id: e.id }).unwrap(), 'Removed from the list.')} />
+              <Btn label="Take off the list" tone="plain" small onPress={() => { setOffError(null); setOffEntry(e) }} />
             )}
-            {isOpen && fromPhone && <Text style={s.hint}>Checked in on the phone, so this person cannot be removed. Mark them absent if needed.</Text>}
+            {isOpen && fromPhone && <Text style={s.hint}>Checked in on the phone, so this person cannot be taken off the list. Mark them absent if needed.</Text>}
           </View>
         )
       })}
+
+      {(v.removed ?? []).length > 0 && (
+        <>
+          <TouchableOpacity style={s.card} onPress={() => setShowRemoved(!showRemoved)} accessibilityRole="button" accessibilityLabel="Show or hide the people withdrawn from this list" accessibilityState={{ expanded: showRemoved }}>
+            <Text style={s.title}>Withdrawn from this list ({(v.removed ?? []).length}) {showRemoved ? '▲' : '▼'}</Text>
+            {showRemoved ? null : <Text style={s.meta}>Tap to see who was taken off, and why.</Text>}
+          </TouchableOpacity>
+          {showRemoved && (v.removed ?? []).map((r) => (
+            <View key={r.entry_id} style={s.card}>
+              <Text style={s.title}>{r.name || 'Unknown'}{!r.user_id ? ' (guest)' : ''}</Text>
+              <Text style={s.line}>Reason: {r.reason}</Text>
+              <Text style={s.meta}>Taken off by {r.withdrawn_by || 'the Secretary'}{r.removed_at ? ` · ${fmtWhen(r.removed_at)}` : ''}</Text>
+            </View>
+          ))}
+          {showRemoved ? <Text style={s.hint}>They are not counted above. Nothing was deleted.</Text> : null}
+        </>
+      )}
 
       {isOpen ? (
         <>
@@ -433,6 +475,18 @@ const RollCallScreenView: React.FC<{ id: number; onBack: () => void }> = ({ id, 
           <Btn label="Reopen (with a reason)" tone="plain" onPress={() => setStep('reopen')} />
           <Text style={s.hint}>A closed roll call cannot be changed. Reopening keeps your reason in the record. Nothing is deleted.</Text>
         </>
+      )}
+
+      {offEntry && (
+        <TakeOffSheet name={offEntry.name || offEntry.guest_name || ''} busy={removing} error={offError} onClose={() => setOffEntry(null)}
+          onConfirm={async (reason) => {
+            setOffError(null)
+            try {
+              const r = await remove({ id: v.id, entry_id: offEntry.id, reason }).unwrap()
+              setFresh(r); setOffEntry(null)
+              setMsg({ text: 'Taken off the list. The name stays in the record as withdrawn, with your reason.', bad: false })
+            } catch (e) { setOffError(errText(e)) }
+          }} />
       )}
 
       {step === 'add' && (

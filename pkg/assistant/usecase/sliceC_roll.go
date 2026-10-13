@@ -31,8 +31,8 @@ func scRoll(db *gorm.DB, f fields) (secModel.RollCall, bool) {
 }
 
 func scRollCounts(db *gorm.DB, id uint) (total, unmarked int64) {
-	db.Model(&secModel.RollCallEntry{}).Where("roll_call_id = ?", id).Count(&total)
-	db.Model(&secModel.RollCallEntry{}).Where("roll_call_id = ? AND status = ?", id, secModel.AttUnmarked).Count(&unmarked)
+	db.Model(&secModel.RollCallEntry{}).Scopes(secModel.NotRemoved).Where("roll_call_id = ?", id).Count(&total)
+	db.Model(&secModel.RollCallEntry{}).Scopes(secModel.NotRemoved).Where("roll_call_id = ? AND status = ?", id, secModel.AttUnmarked).Count(&unmarked)
 	return
 }
 
@@ -78,7 +78,9 @@ func sliceCRollFlows() []flowDef {
 			Fields: []fieldDef{
 				{Key: "call", Kind: model.KindChoice, Prompt: "Which roll call?", Options: secOpenRollOptions},
 				{Key: "entry", Kind: model.KindChoice, Prompt: "Who should come off?", Options: scRemovableEntryOptions,
-					Why: "Only the working list can be changed. People who checked in on their phone cannot be removed: mark them absent instead."},
+					Why: "Only the working list can be changed. People who checked in on their phone cannot be taken off: mark them absent instead."},
+				{Key: "reason", Kind: model.KindText, Prompt: "Why are they taken off?", Check: checkName(200, "reason"),
+					Why: "Nobody is deleted. They are withdrawn from the list with this reason, and the roll call keeps a record of it."},
 			},
 			Summary: func(db *gorm.DB, f fields) []string {
 				rc, _ := scRoll(db, f)
@@ -87,24 +89,26 @@ func sliceCRollFlows() []flowDef {
 				if id := secIDOf(f, "entry"); id != 0 && db.First(&e, id).Error == nil {
 					name = scEntryName(db, e)
 				}
-				return []string{fmt.Sprintf("Take %s off the open roll call “%s”.", name, rc.Title),
-					"They are removed from this working list altogether (they are not recorded as absent). This is the one thing here that removes a line rather than marking it, which is allowed only while the roll call is still open. If you meant that they did not come, mark them absent instead."}
+				return []string{fmt.Sprintf("Take %s off the open roll call “%s”. Reason: %s", name, rc.Title, f["reason"]),
+					"They are withdrawn, not deleted: the roll call keeps their name, your name, the reason and the time in its record of removed people, but they are no longer counted and are not recorded as absent. If you meant that they did not come, mark them absent instead."}
 			},
 			Execute: func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
-				v, err := secUsecase.RemoveEntry(actor, secIDOf(f, "call"), secIDOf(f, "entry"))
+				v, err := secUsecase.RemoveEntry(actor, secIDOf(f, "call"), secIDOf(f, "entry"), f["reason"])
 				if err != nil {
 					return result{}, err
 				}
-				return result{Messages: []string{fmt.Sprintf("Done. The roll call now has %d people on it.", v.Counts.Total)}}, nil
+				return result{Messages: []string{fmt.Sprintf("Done. They are withdrawn from the roll call (not deleted; the reason is on record). It now counts %d people.", v.Counts.Total)}}, nil
 			},
 			Verify: func(db *gorm.DB, actor userModel.Users, f fields) []string {
-				var n int64
-				db.Model(&secModel.RollCallEntry{}).Where("id = ?", secIDOf(f, "entry")).Count(&n)
-				if n != 0 {
-					return []string{"Problem: that person is still on the roll call."}
+				var e secModel.RollCallEntry
+				if db.First(&e, secIDOf(f, "entry")).Error != nil {
+					return []string{"Problem: I cannot find that line any more."}
+				}
+				if e.RemovedAt == nil {
+					return []string{"Problem: that person is still counted on the roll call."}
 				}
 				total, _ := scRollCounts(db, secIDOf(f, "call"))
-				return []string{fmt.Sprintf("They are off the list; %d people remain on it.", total)}
+				return []string{fmt.Sprintf("They are marked as removed (reason: %s) and are not counted; %d people remain on the list.", e.RemovedReason, total)}
 			},
 		},
 		{
@@ -148,7 +152,7 @@ func sliceCRollFlows() []flowDef {
 				id := secIDOf(f, "call")
 				var wrong int64
 				if f["scope"] == "everyone" {
-					db.Model(&secModel.RollCallEntry{}).Where("roll_call_id = ? AND status <> ?", id, f["status"]).Count(&wrong)
+					db.Model(&secModel.RollCallEntry{}).Scopes(secModel.NotRemoved).Where("roll_call_id = ? AND status <> ?", id, f["status"]).Count(&wrong)
 					if wrong > 0 {
 						return []string{fmt.Sprintf("Problem: %d people are not marked %s.", wrong, f["status"])}
 					}

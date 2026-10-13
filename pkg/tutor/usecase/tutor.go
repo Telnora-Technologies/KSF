@@ -3,6 +3,7 @@ package usecase
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -682,5 +683,61 @@ func GetAdminSummary(actor userModel.Users) (*AdminSummary, error) {
 		AND NOT EXISTS (SELECT 1 FROM tutor_progress p WHERE p.user_id = u.id)`, userModel.USER_STATUS_ACTIVE).Scan(&out.NotStartedPeople).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
+	return out, nil
+}
+
+// ------------------------------------------------------------------------------------------- history
+
+// HistoryItem is one lesson the person has started, for their own "Your history" list.
+type HistoryItem struct {
+	LessonID     string     `json:"lesson_id"`
+	Title        string     `json:"title"`
+	Category     string     `json:"category"`
+	Status       string     `json:"status"` // in_progress or done
+	StartedAt    time.Time  `json:"started_at"`
+	FinishedAt   *time.Time `json:"finished_at"` // kept as "last finished" when the lesson was restarted
+	StepsDone    int        `json:"steps_done"`
+	StepsTotal   int        `json:"steps_total"`
+	QuizCorrect  int        `json:"quiz_correct"`
+	QuizAnswered int        `json:"quiz_answered"`
+	Minutes      int        `json:"minutes"`
+	lastActivity time.Time
+}
+
+// History lists every lesson this person has started (finished or in progress), newest activity first.
+// Lessons that are no longer in the catalog are skipped.
+func History(actor userModel.Users) ([]HistoryItem, error) {
+	pm, err := progressMap(actor.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := []HistoryItem{}
+	for id, p := range pm {
+		l, ok := lessonByID(id)
+		if !ok {
+			continue
+		}
+		s := summaryOf(l, &p)
+		status := model.StatusInProgress
+		if p.Status == model.StatusDone {
+			status = model.StatusDone
+		}
+		last := p.UpdatedAt
+		if p.FinishedAt != nil && p.FinishedAt.After(last) {
+			last = *p.FinishedAt
+		}
+		if p.StartedAt.After(last) {
+			last = p.StartedAt
+		}
+		out = append(out, HistoryItem{LessonID: l.ID, Title: l.Title, Category: l.Category, Status: status,
+			StartedAt: p.StartedAt, FinishedAt: p.FinishedAt, StepsDone: s.StepsDone, StepsTotal: s.StepsTotal,
+			QuizCorrect: p.QuizCorrect, QuizAnswered: p.QuizAnswered, Minutes: l.Minutes, lastActivity: last})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].lastActivity.Equal(out[j].lastActivity) {
+			return out[i].lastActivity.After(out[j].lastActivity)
+		}
+		return out[i].LessonID < out[j].LessonID
+	})
 	return out, nil
 }

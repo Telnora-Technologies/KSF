@@ -19,6 +19,7 @@ import {
   useGetFindingsMorningQuery,
   useGetFindingsDigestQuery,
   useSetFindingsDigestMutation,
+  useSendFindingsDigestTestMutation,
 } from '../../../state/features/apiSlice'
 import type { CheckState, DigestState, Finding, FindingJob, FindingSeverity, MorningSummary } from '../../../types'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
@@ -360,6 +361,9 @@ const CheckCard = ({ check, theme, styles }: { check: CheckState; theme: AppThem
 // ---- Daily morning summary settings ----
 const DigestCard = ({ digest, theme, styles }: { digest: DigestState; theme: AppTheme; styles: Styles }) => {
   const [setDigest, { isLoading: saving }] = useSetFindingsDigestMutation()
+  const [sendTest, { isLoading: testing }] = useSendFindingsDigestTestMutation()
+  const [testNote, setTestNote] = useState<string | null>(null)
+  const [testErr, setTestErr] = useState<string | null>(null)
   const [enabled, setEnabled] = useState(digest.enabled)
   const [hour, setHour] = useState(digest.hour)
   const [err, setErr] = useState<string | null>(null)
@@ -383,6 +387,17 @@ const DigestCard = ({ digest, theme, styles }: { digest: DigestState; theme: App
       setSaved('Saved.')
     } catch (e: any) {
       setErr(errorText(e))
+    }
+  }
+
+  const onSendTest = async () => {
+    setTestErr(null)
+    setTestNote(null)
+    try {
+      await sendTest().unwrap()
+      setTestNote('Sent. Look at your notifications.')
+    } catch (e: any) {
+      setTestErr(errorText(e))
     }
   }
 
@@ -438,6 +453,21 @@ const DigestCard = ({ digest, theme, styles }: { digest: DigestState; theme: App
       >
         {saving ? <ActivityIndicator color={theme.colors.white} /> : null}
         <Text style={[styles.btnText, { color: theme.colors.white }]}>Save</Text>
+      </TouchableOpacity>
+
+      <Text style={styles.muted}>Want to see what it looks like? I will send you one now. It goes only to you, and the real one for today is not used up.</Text>
+      {testErr ? <Text style={[styles.body, { color: theme.colors.error }]} accessibilityLiveRegion="polite">{testErr}</Text> : null}
+      {testNote ? <Text style={[styles.body, { color: theme.colors.success }]} accessibilityLiveRegion="polite">{testNote}</Text> : null}
+      <TouchableOpacity
+        style={[styles.btn, styles.btnSecondary, testing && { opacity: 0.6 }]}
+        onPress={onSendTest}
+        disabled={testing}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: testing }}
+        accessibilityLabel="Send me a test of the morning summary now"
+      >
+        {testing ? <ActivityIndicator color={theme.colors.primary} /> : null}
+        <Text style={[styles.btnText, { color: theme.colors.primary }]}>Send me a test now</Text>
       </TouchableOpacity>
     </View>
   )

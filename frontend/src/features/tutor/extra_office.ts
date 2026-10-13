@@ -8,6 +8,7 @@ export const EXTRA_TARGETS_OFFICE = [
   'sec.meeting_brief_button',
   'sec.minutes_write_button',
   'sec.minutes_lines',
+  'sec.minutes_mic',
   'sec.minutes_preview',
   'sec.minutes_file',
   'sec.letters_write_button',

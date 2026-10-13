@@ -125,7 +125,7 @@ func scInt(s string, lo, hi int) (int, bool) {
 // scEditWhat lists what can be changed on the chosen item (what the server allows, and what suits its kind).
 func scEditWhat(db *gorm.DB, f fields) []model.Option {
 	it, ok := scItemOf(db, f)
-	out := []model.Option{}
+	out := []model.Option{{Value: "name", Label: "Its name"}}
 	if ok && it.Kind == invModel.KindCounted {
 		out = append(out, model.Option{Value: "min_level", Label: "The level that warns me it is running low"})
 	}
@@ -148,6 +148,19 @@ func scEditValueCheck(db *gorm.DB, v string, f fields) (string, error) {
 			return "", errors.New("Please give a whole number, 0 or more.")
 		}
 		return strconv.Itoa(n), nil
+	case "name":
+		nv, err := checkName(80, "name")(db, v, f)
+		if err != nil {
+			return "", err
+		}
+		nv = strings.Join(strings.Fields(nv), " ")
+		it, _ := scItemOf(db, f)
+		var clash int64
+		db.Model(&invModel.Item{}).Where("LOWER(name) = ? AND active = ? AND id <> ?", strings.ToLower(nv), true, it.ID).Count(&clash)
+		if clash > 0 {
+			return "", fmt.Errorf("There is already an item called %s. Please choose another name.", nv)
+		}
+		return nv, nil
 	case "location":
 		return checkName(80, "storage place")(db, v, f)
 	case "category":
@@ -159,6 +172,7 @@ func scEditValueCheck(db *gorm.DB, v string, f fields) (string, error) {
 }
 
 var scEditWords = map[string]string{
+	"name": "name",
 	"min_level": "warning level", "location": "storage place", "category": "section", "serial": "serial number",
 	"notes": "notes", "tags": "search words", "service_days": "service interval (days)", "condition": "condition",
 }
@@ -174,6 +188,8 @@ func scCondLabel(c string) string {
 // scCurrent shows the present value of the thing being changed.
 func scCurrent(db *gorm.DB, it invModel.Item, what string) string {
 	switch what {
+	case "name":
+		return it.Name
 	case "min_level":
 		return strconv.Itoa(it.MinLevel)
 	case "location":
@@ -257,10 +273,23 @@ func sliceCInventoryFlows() []flowDef {
 	return []flowDef{
 		{
 			ID: "inv2-edit-item", Title: "Change an item's details", Who: guardianWho,
-			Keywords: []string{"edit an item", "edit the item", "change an item", "update an item", "update the item", "change the minimum level", "change the minimum", "set the minimum level", "change where it is kept", "change the storage place", "mark the item as serviced"},
-			Pre:      scItemPre,
+			Keywords: []string{"edit an item", "edit the item", "change an item", "update an item", "update the item", "change the minimum level", "change the minimum", "set the minimum level", "change where it is kept", "change the storage place", "mark the item as serviced", "rename an item", "rename the item", "change the name of an item", "change the name of the item"},
+			Pre: func(db *gorm.DB, text string, f fields) []string {
+				said := scItemPre(db, text, f)
+				if code, nn, ok := splitRename(db, text); ok {
+					f["item"], f["what"], f["value"] = code, "name", nn
+					norm, err := scEditValueCheck(db, nn, f)
+					if err != nil {
+						delete(f, "value")
+						return []string{"Item: " + code, err.Error()}
+					}
+					f["value"] = norm
+					return []string{"Item: " + code, "New name: " + norm}
+				}
+				return said
+			},
 			Fields: []fieldDef{
-				scItemField("Which item? Type its name, like Vest, or its exact code, like Radio 14. (An item's name cannot be changed here.)"),
+				scItemField("Which item? Type its name, like Vest, or its exact code, like Radio 14. (To rename it, say for example: rename the vests to high visibility vests.)"),
 				{Key: "what", Kind: model.KindChoice, Prompt: "What do you want to change?", Options: scEditWhat},
 				{Key: "cond", Kind: model.KindChoice, Prompt: "What is its condition now?", When: func(f fields) bool { return f["what"] == "condition" },
 					Options: fixedOptions(model.Option{Value: invModel.CondGood, Label: "Good"}, model.Option{Value: invModel.CondNeedsService, Label: "Needs service"}, model.Option{Value: invModel.CondDamaged, Label: "Damaged"})},
@@ -286,6 +315,17 @@ func sliceCInventoryFlows() []flowDef {
 					nv = scCondLabel(nv)
 				}
 				lines := []string{fmt.Sprintf("Change the %s of %s from “%s” to “%s”.", word, it.Code, now, nv), "The stock figures do not change."}
+				if f["what"] == "name" {
+					lines = []string{fmt.Sprintf("Rename %s: from “%s” to “%s”.", it.Code, now, nv),
+						"Its code, its count and its whole history stay as they are; only the name changes."}
+					if it.Kind == invModel.KindTracked {
+						var others int64
+						db.Model(&invModel.Item{}).Where("LOWER(name) = ? AND active = ? AND id <> ?", strings.ToLower(it.Name), true, it.ID).Count(&others)
+						if others > 0 {
+							lines = append(lines, fmt.Sprintf("Only this one is renamed; the other %d called “%s” keep that name.", others, it.Name))
+						}
+					}
+				}
 				if f["what"] == "location" {
 					var n int64
 					db.Model(&invModel.Location{}).Where("LOWER(name) = ?", strings.ToLower(strings.TrimSpace(f["value"]))).Count(&n)
@@ -306,6 +346,8 @@ func sliceCInventoryFlows() []flowDef {
 				var req invUsecase.UpdateItemRequest
 				v := f["value"]
 				switch f["what"] {
+				case "name":
+					req.Name = &v
 				case "min_level":
 					n, _ := scInt(v, 0, 100000)
 					req.MinLevel = &n

@@ -340,6 +340,9 @@ func sliceCSecretariatFlows() []flowDef {
 					return []string{"Update that letter."}
 				}
 				head := fmt.Sprintf("%s from %s: “%s” (now %s).", e.RefCode, e.Party, scShort(e.Subject, 60), e.Status)
+				if e.PhotoURL != nil && *e.PhotoURL != "" {
+					head += " A photo of the letter is attached."
+				}
 				switch f["change"] {
 				case "with":
 					l := fmt.Sprintf("Pass %s to %s to deal with.", head, personName(db, f["person"]))

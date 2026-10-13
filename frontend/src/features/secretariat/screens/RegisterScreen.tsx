@@ -1,11 +1,12 @@
 import React, { useState } from 'react'
-import { Text, TouchableOpacity } from 'react-native'
+import { Image, Text, TouchableOpacity, View } from 'react-native'
 import {
-  useGetSecRegisterQuery, useLogSecIncomingMutation, useUpdateSecRegisterMutation, useRemindSecRegisterMutation, useWithdrawSecRegisterMutation,
+  useGetSecRegisterQuery, useLogSecIncomingMutation, useUpdateSecRegisterMutation, useRemindSecRegisterMutation, useWithdrawSecRegisterMutation, useSetSecRegisterPhotoMutation,
 } from '../../../state/features/apiSlice'
 import type { SecPerson, SecRegisterEntry } from '../../../types'
 import { Banner, Btn, Chips, Empty, Field, Loading, PersonPicker, ReasonSheet, SecPage, Sheet, useDebounced, useSecRole, useSecStyles } from '../components/ui'
 import { errText, fmtDay } from '../utils'
+import { AddPhotoPanel, LetterPhotoPicker, PhotoThumb, PhotoViewer, type PickedPhoto } from '../components/PhotoParts'
 import { TourModalScope, TourTarget } from '../../tutor/TourTarget'
 
 // The letter book: every letter in and out in one numbered register. Log an incoming letter in one line,
@@ -24,12 +25,13 @@ const LogSheet: React.FC<{ onClose: () => void; onDone: (t: string) => void }> =
   const [who, setWho] = useState<SecPerson[]>([])
   const [replyDue, setReplyDue] = useState('')
   const [notes, setNotes] = useState('')
+  const [photo, setPhoto] = useState<PickedPhoto | null>(null)
   const [error, setError] = useState<string | null>(null)
   const go = async () => {
     setError(null)
     if (!party.trim() || !subject.trim()) { setError('Say who the letter is from and what it is about.'); return }
     try {
-      const e = await log({ party: party.trim(), subject: subject.trim(), date_on: dateOn.trim() || undefined, with_user_id: who[0]?.id, reply_due: replyDue.trim() || undefined, notes: notes.trim() || undefined }).unwrap()
+      const e = await log({ party: party.trim(), subject: subject.trim(), date_on: dateOn.trim() || undefined, with_user_id: who[0]?.id, reply_due: replyDue.trim() || undefined, notes: notes.trim() || undefined, photo: photo?.dataUrl }).unwrap()
       onDone(`Entered in the letter book as ${e.ref_code}.`)
     } catch (e) { setError(errText(e)) }
   }
@@ -42,6 +44,7 @@ const LogSheet: React.FC<{ onClose: () => void; onDone: (t: string) => void }> =
       <PersonPicker selected={who} onChange={setWho} multi={false} />
       <Field label="Reply needed by" value={replyDue} onChangeText={setReplyDue} placeholder={DATE_HELP} autoCapitalize="none" />
       <Field label="Notes" value={notes} onChangeText={setNotes} placeholder="Optional" multiline />
+      <LetterPhotoPicker value={photo} onChange={setPhoto} />
       {error ? <Text style={s.error}>{error}</Text> : null}
       <TourModalScope><TourTarget id="sec.register_log"><Btn label="Enter it in the book" tone="success" busy={isLoading} onPress={go} /></TourTarget></TourModalScope>
     </Sheet>
@@ -53,6 +56,8 @@ const EntrySheet: React.FC<{ e: SecRegisterEntry; canAct: boolean; onClose: () =
   const [update, { isLoading: updating }] = useUpdateSecRegisterMutation()
   const [remind, { isLoading: reminding }] = useRemindSecRegisterMutation()
   const [withdraw, { isLoading: withdrawing }] = useWithdrawSecRegisterMutation()
+  const [setPhotoFor, { isLoading: savingPhoto }] = useSetSecRegisterPhotoMutation()
+  const [viewing, setViewing] = useState(false)
   const [passTo, setPassTo] = useState<SecPerson[]>([])
   const [replyDue, setReplyDue] = useState('')
   const [asking, setAsking] = useState(false)
@@ -76,8 +81,19 @@ const EntrySheet: React.FC<{ e: SecRegisterEntry; canAct: boolean; onClose: () =
       <Text style={s.meta}>Letter dated {fmtDay(e.date_on)} · {statusWord(e.status)}{e.with_name ? ` · with ${e.with_name}` : ''}</Text>
       {e.reply_due ? <Text style={[s.meta, e.reply_late && { color: theme.colors.error, fontWeight: '800' }]}>Reply needed by {fmtDay(e.reply_due)}{e.reply_late ? ' (late)' : ''}</Text> : null}
       {e.notes ? <Text style={s.body}>{e.notes}</Text> : null}
+      {e.photo_url ? (
+        <View style={{ gap: 6 }}>
+          <Text style={s.label}>Photo of the letter</Text>
+          <TouchableOpacity onPress={() => setViewing(true)} accessibilityRole="button" accessibilityLabel="Open the photo of the letter">
+            <Image source={{ uri: e.photo_url }} style={{ width: '100%', height: 160, borderRadius: 10, backgroundColor: '#E5E7EB' }} resizeMode="cover" />
+          </TouchableOpacity>
+          <Text style={s.hint}>Tap the photo to see it full screen.</Text>
+        </View>
+      ) : null}
+      {viewing && e.photo_url ? <PhotoViewer url={e.photo_url} onClose={() => setViewing(false)} /> : null}
       {canAct && (
         <>
+          <AddPhotoPanel has={!!e.photo_url} busy={savingPhoto} onSend={async (photo) => { await setPhotoFor({ id: e.id, photo }).unwrap(); onMessage(`The photo is saved with ${e.ref_code}.`) }} />
           <Text style={s.label}>Change its status</Text>
           <Chips options={STATUS} value={e.status} onChange={(st) => save({ status: st }, `Marked as ${statusWord(st).toLowerCase()}.`)} />
           <Text style={s.label}>Pass it to someone</Text>
@@ -120,12 +136,17 @@ const RegisterScreen = () => {
 
       {isLoading ? <Loading /> : data.length === 0 ? <Empty text="Nothing in the book matches." /> : data.map((x) => (
         <TouchableOpacity key={x.id} style={[s.card, x.reply_late && { borderColor: theme.colors.error }]} onPress={() => setOpen(x.id)} accessibilityRole="button" accessibilityLabel={`Open ${x.ref_code}`}>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+            {x.photo_url ? <PhotoThumb url={x.photo_url} /> : null}
+            <View style={{ flex: 1, gap: 6 }}>
           <Text style={s.meta}>
             {x.ref_code} · {x.direction === 'in' ? 'came in' : 'went out'} · {statusWord(x.status)}{x.with_name ? ` · with ${x.with_name}` : ''}
           </Text>
           <Text style={s.title} >{x.subject}</Text>
           <Text style={s.line}>{x.direction === 'in' ? 'From' : 'To'} {x.party} · dated {fmtDay(x.date_on)}</Text>
           {x.reply_due ? <Text style={[s.meta, x.reply_late && { color: theme.colors.error, fontWeight: '800' }]}>Reply by {fmtDay(x.reply_due)}{x.reply_late ? ' (late)' : ''}{x.waiting_days ? ` · waiting ${x.waiting_days} days` : ''}</Text> : null}
+            </View>
+          </View>
         </TouchableOpacity>
       ))}
 

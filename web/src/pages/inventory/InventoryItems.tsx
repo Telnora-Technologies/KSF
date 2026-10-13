@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search, Plus, Loader2, X, Undo2 } from 'lucide-react';
-import { inventoryApi, chatApi, ApiInventoryItem, ApiChatParticipant } from '../../services/api';
+import { Search, Plus, Loader2, X, Undo2, Pencil } from 'lucide-react';
+import { apiClient, inventoryApi, chatApi, ApiInventoryItem, ApiChatParticipant } from '../../services/api';
 
 // Items and stock: one list with a search box (type a name, or what you need it for: "something to light the
 // venue"), and big Issue / Take back buttons. The Assistant does the same by typing a sentence. Every action
@@ -10,6 +10,7 @@ type Dialog =
   | { kind: 'issue'; item: ApiInventoryItem }
   | { kind: 'return'; item: ApiInventoryItem }
   | { kind: 'add' }
+  | { kind: 'rename'; item: ApiInventoryItem }
   | null;
 
 const InventoryItems: React.FC = () => {
@@ -118,6 +119,8 @@ const InventoryItems: React.FC = () => {
                     className="h-10 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold disabled:opacity-40">Issue</button>
                   <button data-tour={groups[0]?.[1][0]?.id === i.id ? 'inv.return_button' : undefined} onClick={() => setDialog({ kind: 'return', item: i })} disabled={i.out < 1}
                     className="h-10 px-4 rounded-lg border border-gray-300 text-gray-800 text-sm font-extrabold hover:bg-gray-50 disabled:opacity-40">Take back</button>
+                  <button onClick={() => setDialog({ kind: 'rename', item: i })} aria-label={`Rename ${i.code}`}
+                    className="h-10 px-3 rounded-lg text-indigo-700 text-sm font-extrabold hover:bg-indigo-50 flex items-center gap-1"><Pencil className="w-4 h-4" /> Rename</button>
                 </div>
               ))}
             </div>
@@ -141,7 +144,7 @@ const ActionDialog: React.FC<{
   const [personId, setPersonId] = useState(0);
   const [due, setDue] = useState('');
   const [condition, setCondition] = useState('');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(dialog.kind === 'rename' ? dialog.item.name : '');
   const [kind, setKind] = useState('counted');
   const [place, setPlace] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -153,14 +156,20 @@ const ActionDialog: React.FC<{
     return people.filter((p) => words.every((w) => `${p.name} ${p.user_name}`.toLowerCase().includes(w))).slice(0, 6);
   }, [people, personSearch]);
 
-  const single = dialog.kind !== 'add' && dialog.item.kind === 'tracked';
-  const title = dialog.kind === 'add' ? 'Add stock' : dialog.kind === 'issue' ? `Issue ${dialog.item.code}` : `Take back ${dialog.item.code}`;
+  const single = dialog.kind !== 'add' && dialog.kind !== 'rename' && dialog.item.kind === 'tracked';
+  const title = dialog.kind === 'add' ? 'Add stock' : dialog.kind === 'rename' ? `Rename ${dialog.item.code}` : dialog.kind === 'issue' ? `Issue ${dialog.item.code}` : `Take back ${dialog.item.code}`;
 
   const go = async () => {
     setError(null);
     setBusy(true);
     try {
-      if (dialog.kind === 'add') {
+      if (dialog.kind === 'rename') {
+        const newName = name.trim();
+        if (!newName) throw new Error('Please type the new name.');
+        const res = await apiClient.request<{ success: boolean; message?: string }>(`/inventory/items/${dialog.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: newName }) });
+        if (!res.success) throw new Error(res.message || 'Could not rename it.');
+        onDone({ message: `Renamed to ${newName}. Its code, count and history are unchanged.` });
+      } else if (dialog.kind === 'add') {
         const res = await inventoryApi.addStock({ name, quantity: Number(qty), kind, location: place || undefined });
         onDone({ message: res.message, data: res.data }, res.data?.move_ids?.length === 1 ? res.data.move_ids[0] : undefined);
       } else if (dialog.kind === 'issue') {
@@ -197,9 +206,16 @@ const ActionDialog: React.FC<{
           </>
         )}
 
-        {!single && <input className={field} type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} aria-label="Quantity" placeholder="How many?" />}
+        {dialog.kind === 'rename' && (
+          <>
+            <input className={field} placeholder="The new name" value={name} onChange={(e) => setName(e.target.value)} aria-label="New name" maxLength={80} autoFocus />
+            <p className="text-sm text-gray-600">Only the name changes. The code, the count and the whole history stay as they are.</p>
+          </>
+        )}
 
-        {dialog.kind !== 'add' && (
+        {dialog.kind !== 'rename' && !single && <input className={field} type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} aria-label="Quantity" placeholder="How many?" />}
+
+        {dialog.kind !== 'add' && dialog.kind !== 'rename' && (
           <>
             <input className={field} placeholder="Search a person by name" value={personSearch} onChange={(e) => setPersonSearch(e.target.value)} aria-label="Search people" />
             <div className="space-y-1">
@@ -219,8 +235,8 @@ const ActionDialog: React.FC<{
         )}
 
         {error && <div className="text-sm font-semibold text-red-600">{error}</div>}
-        <button data-tour={dialog.kind === 'add' ? 'inv.add_confirm' : dialog.kind === 'issue' ? 'inv.issue_confirm' : 'inv.return_confirm'} onClick={go} disabled={busy} className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold disabled:opacity-60 flex items-center justify-center gap-2">
-          {busy && <Loader2 className="w-4 h-4 animate-spin" />} {dialog.kind === 'add' ? 'Add' : dialog.kind === 'issue' ? 'Issue it' : 'Take it back'}
+        <button data-tour={dialog.kind === 'add' ? 'inv.add_confirm' : dialog.kind === 'rename' ? undefined : dialog.kind === 'issue' ? 'inv.issue_confirm' : 'inv.return_confirm'} onClick={go} disabled={busy} className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold disabled:opacity-60 flex items-center justify-center gap-2">
+          {busy && <Loader2 className="w-4 h-4 animate-spin" />} {dialog.kind === 'add' ? 'Add' : dialog.kind === 'rename' ? 'Save' : dialog.kind === 'issue' ? 'Issue it' : 'Take it back'}
         </button>
       </div>
     </div>

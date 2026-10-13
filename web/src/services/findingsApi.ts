@@ -147,6 +147,7 @@ export const findingsApi = {
   digest: () => apiClient.request<Envelope<ApiDigestState>>('/findings/digest'),
   setDigest: (body: { enabled?: boolean; hour?: number }) =>
     apiClient.request<Envelope<ApiDigestState>>('/findings/digest', { method: 'PUT', body: JSON.stringify(body) }),
+  sendDigestTest: () => apiClient.request<Envelope<{ sent: boolean; lines: string[] }>>('/findings/digest/test', { method: 'POST' }),
   runNow: () => apiClient.request<Envelope<ApiFindingsRunResult>>('/findings/run', { method: 'POST' }),
 };
 

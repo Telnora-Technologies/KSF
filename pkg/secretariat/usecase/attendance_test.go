@@ -93,10 +93,14 @@ func TestRollCallForAnOperationIsPrefilledAndNeverChangesTheCheckIns(t *testing.
 			require.Equal(t, "checkin", e.Source, "her check-in is still on record as the source")
 		}
 	}
-	_, err = RemoveEntry(w.sec, rc.ID, entryOf(v, w.mia.ID))
+	_, err = RemoveEntry(w.sec, rc.ID, entryOf(v, w.mia.ID), "not here")
 	require.Error(t, err, "someone who checked in on their phone cannot be removed")
-	_, err = RemoveEntry(w.sec, rc.ID, entryOf(v, w.tom.ID))
+	_, err = RemoveEntry(w.sec, rc.ID, entryOf(v, w.tom.ID), "")
+	require.Error(t, err, "a reason is needed")
+	v, err = RemoveEntry(w.sec, rc.ID, entryOf(v, w.tom.ID), "came to the wrong roll call")
 	require.NoError(t, err)
+	require.Equal(t, 2, v.Counts.Total, "a withdrawn person is no longer counted")
+	require.Len(t, v.Removed, 1, "but the withdrawal stays on record")
 
 	closed, err := CloseRollCall(w.sec, rc.ID)
 	require.NoError(t, err)

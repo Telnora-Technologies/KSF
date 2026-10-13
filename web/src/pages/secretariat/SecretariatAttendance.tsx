@@ -153,6 +153,41 @@ const EntryRow: React.FC<{ e: SecRollEntry; open: boolean; busy: boolean; onMark
   );
 };
 
+// ---------------------------------------------------------------- take someone off the list (a withdrawal with a reason)
+const REMOVE_CHIPS = ['Added by mistake', 'Not part of this meeting', 'Wrong name', 'Left before it began'];
+const TakeOff: React.FC<{ name: string; onClose: () => void; onSubmit: (reason: string) => Promise<void> }> = ({ name, onClose, onSubmit }) => {
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const go = async () => {
+    const r = reason.trim();
+    if (!r) { setError('Please give a short reason, or tap one of the choices.'); return; }
+    if (busy) return;
+    setBusy(true); setError('');
+    try { await onSubmit(r); onClose(); } catch (e) { setError(errMsg(e)); setBusy(false); }
+  };
+  return (
+    <Modal title="Take off the list" onClose={onClose}>
+      <p className="text-sm text-gray-900">Take <b>{name || 'this person'}</b> off this list?</p>
+      <div className="flex flex-wrap gap-2">
+        {REMOVE_CHIPS.map((c) => (
+          <button key={c} type="button" onClick={() => setReason(c)} aria-pressed={reason === c}
+            className={`min-h-[44px] px-4 rounded-full text-sm font-extrabold ${reason === c ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-800'}`}>{c}</button>
+        ))}
+      </div>
+      <Field label="The reason (needed)" hint={`${reason.length} of 200 letters`}>
+        <textarea value={reason} onChange={(e) => setReason(e.target.value.slice(0, 200))} rows={2} maxLength={200} className={textareaCls} placeholder="Write a few words" />
+      </Field>
+      <p className="text-sm text-gray-700">This does not delete anything: the name stays in the record as withdrawn, with your reason.</p>
+      {error && <ErrorBox>{error}</ErrorBox>}
+      <div className="flex gap-2">
+        <Btn kind="red" busy={busy} onClick={go} className="flex-1">Take off the list</Btn>
+        <Btn kind="plain" onClick={onClose}>Not now</Btn>
+      </div>
+    </Modal>
+  );
+};
+
 const RollScreen: React.FC<{ id: number }> = ({ id }) => {
   const nav = useSecNav();
   const { data: loaded, loading, error, reload } = useLoad(async () => {
@@ -171,6 +206,7 @@ const RollScreen: React.FC<{ id: number }> = ({ id }) => {
   const [closing, setClosing] = useState(false);
   const [reopening, setReopening] = useState(false);
   const [guestName, setGuestName] = useState('');
+  const [takeOff, setTakeOff] = useState<SecRollEntry | null>(null);
   const [added, setAdded] = useState<SecPerson[]>([]);
 
   const run = async (fn: () => Promise<{ success: boolean; data: SecRollCall; message?: string }>, done?: string) => {
@@ -234,9 +270,25 @@ const RollScreen: React.FC<{ id: number }> = ({ id }) => {
             {shown.map((e) => (
               <EntryRow key={e.id} e={e} open={!!open} busy={busy}
                 onMark={(s) => run(() => (e.user_id === 0 ? secretariatApi.markRollGuest(id, e.guest_name || e.name, s) : secretariatApi.markRoll(id, [e.user_id], s)))}
-                onRemove={() => run(() => secretariatApi.removeRollEntry(id, e.id))} />
+                onRemove={() => setTakeOff(e)} />
             ))}
           </div>
+
+          {(rc.removed ?? []).length > 0 && (
+            <details className="rounded-xl border border-gray-200 bg-white p-3 text-gray-900">
+              <summary className="cursor-pointer min-h-[44px] flex items-center text-sm font-extrabold text-gray-700">Withdrawn from this list ({(rc.removed ?? []).length})</summary>
+              <div className="space-y-2 pt-1">
+                {(rc.removed ?? []).map((r) => (
+                  <div key={r.entry_id} className="border-t border-gray-100 pt-2 text-sm space-y-0.5">
+                    <div className="font-bold">{r.name || 'Unknown'}{r.user_id === 0 ? ' (guest)' : ''}</div>
+                    <div className="text-gray-800">Reason: {r.reason}</div>
+                    <div className="text-xs text-gray-600">Taken off by {r.withdrawn_by || 'the Secretary'}{r.removed_at ? ` on ${watWhen(r.removed_at)}` : ''}</div>
+                  </div>
+                ))}
+                <Muted>They are not counted above. Nothing was deleted.</Muted>
+              </div>
+            </details>
+          )}
 
           <div className="space-y-2 pt-2">
             {open && <Btn full kind="red" data-tour="sec.rollcall_close" onClick={() => setClosing(true)}>Close the roll call</Btn>}
@@ -248,6 +300,14 @@ const RollScreen: React.FC<{ id: number }> = ({ id }) => {
         </>
       )}
 
+      {takeOff && (
+        <TakeOff name={takeOff.name} onClose={() => setTakeOff(null)}
+          onSubmit={async (reason) => {
+            const r = await secretariatApi.removeRollEntry(id, takeOff.id, reason);
+            if (!r.success) throw new Error(r.message || 'Could not take this person off the list.');
+            setRc(r.data); setErr(''); setMsg('Taken off the list. The name stays in the record as withdrawn, with your reason.');
+          }} />
+      )}
       {adding && (
         <Modal title="Add a person" onClose={() => { setAdding(false); setAdded([]); }}>
           <Muted>Type a few letters of the name and tap the person. They are added as "not marked".</Muted>

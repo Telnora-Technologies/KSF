@@ -25,6 +25,7 @@ Status codes: 200 ok; 400 a move that is not allowed right now (plain sentence);
 | GET `/next` | what to suggest | `{suggested, offer_first_day, progress_line}` |
 | POST `/first-day/offered` | the app showed the first-day offer (never offered again) | null |
 | POST `/first-day/dismiss` | the person said no thanks | null |
+| GET `/history` | the signed-in person's own started lessons, newest activity first (any signed-in person, plain AuthMiddleware) | `[{lesson_id, title, category, status (in_progress|done), started_at, finished_at|null, steps_done, steps_total, quiz_correct, quiz_answered, minutes}]`. A lesson done and later restarted shows as in_progress with finished_at kept as the last finish; lessons no longer in the catalog are skipped |
 | GET `/summary` | Admin only | AdminSummary |
 
 ### LessonSummary

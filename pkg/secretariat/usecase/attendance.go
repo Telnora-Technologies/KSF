@@ -315,11 +315,24 @@ type RollCounts struct {
 	Total    int `json:"total"`
 }
 
+// RemovedView is one person withdrawn from an open roll call (kept on record, never counted).
+type RemovedView struct {
+	EntryID       uint      `json:"entry_id"`
+	UserID        uint      `json:"user_id"`
+	Name          string    `json:"name"`
+	WithdrawnBy   string    `json:"withdrawn_by"`
+	WithdrawnByID uint      `json:"withdrawn_by_id"`
+	Reason        string    `json:"reason"`
+	RemovedAt     time.Time `json:"removed_at"`
+	WasMarked     string    `json:"was_marked"` // the status they had when they were withdrawn
+}
+
 type RollCallView struct {
 	model.RollCall
-	TakenByName string      `json:"taken_by_name"`
-	Entries     []EntryView `json:"entries"`
-	Counts      RollCounts  `json:"counts"`
+	TakenByName string        `json:"taken_by_name"`
+	Entries     []EntryView   `json:"entries"`
+	Removed     []RemovedView `json:"removed"`
+	Counts      RollCounts    `json:"counts"`
 }
 
 func countOf(es []model.RollCallEntry) RollCounts {
@@ -343,9 +356,9 @@ func countOf(es []model.RollCallEntry) RollCounts {
 }
 
 func rollView(db *gorm.DB, rc model.RollCall) RollCallView {
-	v := RollCallView{RollCall: rc, TakenByName: personName(db, rc.TakenBy), Entries: []EntryView{}}
+	v := RollCallView{RollCall: rc, TakenByName: personName(db, rc.TakenBy), Entries: []EntryView{}, Removed: []RemovedView{}}
 	var es []model.RollCallEntry
-	db.Where("roll_call_id = ?", rc.ID).Order("id").Find(&es)
+	db.Scopes(model.NotRemoved).Where("roll_call_id = ?", rc.ID).Order("id").Find(&es)
 	ids := []uint{}
 	for _, e := range es {
 		if e.UserID != 0 {
@@ -378,6 +391,23 @@ func rollView(db *gorm.DB, rc model.RollCall) RollCallView {
 	}
 	sort.SliceStable(v.Entries, func(i, j int) bool { return strings.ToLower(v.Entries[i].Name) < strings.ToLower(v.Entries[j].Name) })
 	v.Counts = countOf(es)
+	// People withdrawn from the working list stay on record here (never counted above).
+	var gone []model.RollCallEntry
+	db.Where("roll_call_id = ? AND removed_at IS NOT NULL", rc.ID).Order("removed_at, id").Find(&gone)
+	for _, e := range gone {
+		n := e.GuestName
+		if e.UserID != 0 {
+			n = personName(db, e.UserID)
+		}
+		rv := RemovedView{EntryID: e.ID, UserID: e.UserID, Name: n, Reason: e.RemovedReason, WasMarked: e.Status}
+		if e.RemovedAt != nil {
+			rv.RemovedAt = *e.RemovedAt
+		}
+		if e.RemovedByID != nil {
+			rv.WithdrawnByID, rv.WithdrawnBy = *e.RemovedByID, personName(db, *e.RemovedByID)
+		}
+		v.Removed = append(v.Removed, rv)
+	}
 	return v
 }
 
@@ -566,7 +596,7 @@ func MarkEntries(actor userModel.Users, callID uint, userIDs []uint, status, not
 		if st == model.AttPresent || st == model.AttLate {
 			upd["arrived_at"] = now
 		}
-		if db.Where("roll_call_id = ? AND user_id = ?", callID, uid).First(&e).Error == nil {
+		if db.Scopes(model.NotRemoved).Where("roll_call_id = ? AND user_id = ?", callID, uid).First(&e).Error == nil {
 			// a check-in made on the phone keeps its own arrival time and source unless the Secretary overrides the status
 			if e.Source == "checkin" {
 				delete(upd, "source") // it stays on record as a phone check-in; marked_by shows who changed the status
@@ -606,7 +636,7 @@ func MarkGuest(actor userModel.Users, callID uint, name, status string) (RollCal
 		return RollCallView{}, errors.New("give the guest's name")
 	}
 	var e model.RollCallEntry
-	if db.Where("roll_call_id = ? AND user_id = 0 AND LOWER(guest_name) = ?", callID, strings.ToLower(name)).First(&e).Error == nil {
+	if db.Scopes(model.NotRemoved).Where("roll_call_id = ? AND user_id = 0 AND LOWER(guest_name) = ?", callID, strings.ToLower(name)).First(&e).Error == nil {
 		db.Model(&model.RollCallEntry{}).Where("id = ?", e.ID).Updates(map[string]interface{}{"status": st, "marked_by": actor.ID})
 	} else {
 		db.Create(&model.RollCallEntry{RollCallID: callID, GuestName: name, Status: st, Source: "secretary", MarkedBy: actor.ID})
@@ -628,7 +658,7 @@ func MarkAll(actor userModel.Users, callID uint, status string, onlyUnmarked boo
 	if !ok || st == model.AttUnmarked {
 		return RollCallView{}, errors.New("the status must be present, late, absent or excused")
 	}
-	q := db.Model(&model.RollCallEntry{}).Where("roll_call_id = ?", callID)
+	q := db.Model(&model.RollCallEntry{}).Scopes(model.NotRemoved).Where("roll_call_id = ?", callID)
 	if onlyUnmarked {
 		q = q.Where("status = ?", model.AttUnmarked)
 	}
@@ -636,10 +666,18 @@ func MarkAll(actor userModel.Users, callID uint, status string, onlyUnmarked boo
 	return rollView(db, rc), nil
 }
 
-// RemoveEntry takes a person off an OPEN roll call (it is only a working list until it is closed).
-func RemoveEntry(actor userModel.Users, callID, entryID uint) (RollCallView, error) {
+// RemoveEntry withdraws a person from an OPEN roll call, with a reason. Nothing is deleted: the entry is marked
+// removed, stays in the record (the "removed" list of the roll call) and is ignored by every count and report.
+func RemoveEntry(actor userModel.Users, callID, entryID uint, reason string) (RollCallView, error) {
 	if err := requireSecretary(actor); err != nil {
 		return RollCallView{}, err
+	}
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return RollCallView{}, errors.New("give the reason this person is taken off the roll call")
+	}
+	if len([]rune(reason)) > 200 {
+		return RollCallView{}, errors.New("the reason is too long: keep it to 200 characters")
 	}
 	db := dbh()
 	rc, err := openRoll(db, callID)
@@ -647,14 +685,36 @@ func RemoveEntry(actor userModel.Users, callID, entryID uint) (RollCallView, err
 		return RollCallView{}, err
 	}
 	var e model.RollCallEntry
-	if err := db.Where("id = ? AND roll_call_id = ?", entryID, callID).First(&e).Error; err != nil {
+	if err := db.Scopes(model.NotRemoved).Where("id = ? AND roll_call_id = ?", entryID, callID).First(&e).Error; err != nil {
 		return RollCallView{}, errors.New("that person is not on this roll call")
 	}
 	if e.Source == "checkin" {
 		return RollCallView{}, errors.New("this person checked in on their phone: mark them absent instead of removing them")
 	}
-	db.Delete(&model.RollCallEntry{}, e.ID)
+	now := time.Now()
+	by := actor.ID
+	if err := db.Model(&model.RollCallEntry{}).Where("id = ?", e.ID).Updates(map[string]interface{}{
+		"removed_at": now, "removed_by_id": by, "removed_reason": reason}).Error; err != nil {
+		return RollCallView{}, err
+	}
+	name := e.GuestName
+	if e.UserID != 0 {
+		name = personName(db, e.UserID)
+	}
+	audit(actor, fmt.Sprintf("withdrew %s from the roll call %q (not deleted): %s", name, rc.Title, reason))
 	return rollView(db, rc), nil
+}
+
+// RemovePerson is RemoveEntry for a person's account id instead of the entry id.
+func RemovePerson(actor userModel.Users, callID, userID uint, reason string) (RollCallView, error) {
+	var e model.RollCallEntry
+	if err := dbh().Scopes(model.NotRemoved).Where("roll_call_id = ? AND user_id = ? AND user_id <> 0", callID, userID).First(&e).Error; err != nil {
+		if err2 := requireSecretary(actor); err2 != nil {
+			return RollCallView{}, err2
+		}
+		return RollCallView{}, errors.New("that person is not on this roll call")
+	}
+	return RemoveEntry(actor, callID, e.ID, reason)
 }
 
 // CloseRollCall finishes it: anyone still unmarked is recorded as absent, and a meeting's own present list is
@@ -669,11 +729,11 @@ func CloseRollCall(actor userModel.Users, id uint) (RollCallView, error) {
 		return RollCallView{}, err
 	}
 	now := time.Now()
-	db.Model(&model.RollCallEntry{}).Where("roll_call_id = ? AND status = ?", id, model.AttUnmarked).Update("status", model.AttAbsent)
+	db.Model(&model.RollCallEntry{}).Scopes(model.NotRemoved).Where("roll_call_id = ? AND status = ?", id, model.AttUnmarked).Update("status", model.AttAbsent)
 	db.Model(&model.RollCall{}).Where("id = ?", id).Updates(map[string]interface{}{"status": model.RollClosed, "closed_at": now})
 	if rc.MeetingID != 0 {
 		var es []model.RollCallEntry
-		db.Where("roll_call_id = ?", id).Find(&es)
+		db.Scopes(model.NotRemoved).Where("roll_call_id = ?", id).Find(&es)
 		for _, e := range es {
 			here := e.Status == model.AttPresent || e.Status == model.AttLate
 			upd := map[string]interface{}{"present": here, "apology": e.Status == model.AttExcused}
@@ -760,7 +820,7 @@ func ListRollCalls(actor userModel.Users, kind string, opID uint, status string)
 	out := make([]RollSummary, 0, len(rcs))
 	for _, rc := range rcs {
 		var es []model.RollCallEntry
-		db.Where("roll_call_id = ?", rc.ID).Find(&es)
+		db.Scopes(model.NotRemoved).Where("roll_call_id = ?", rc.ID).Find(&es)
 		out = append(out, RollSummary{RollCall: rc, Counts: countOf(es)})
 	}
 	return out, nil
@@ -800,7 +860,7 @@ func AttendanceOf(actor userModel.Users, userID uint) (PersonAttendance, error) 
 		Day, Kind, Title, Status string
 	}
 	db.Raw(`SELECT c.day AS day, c.kind AS kind, c.title AS title, e.status AS status FROM sec_roll_call_entries e
-		JOIN sec_roll_calls c ON c.id = e.roll_call_id WHERE e.user_id = ? AND c.status = 'closed' AND c.day >= ? ORDER BY c.day DESC, c.id DESC`, userID, since).Scan(&rows)
+		JOIN sec_roll_calls c ON c.id = e.roll_call_id WHERE e.user_id = ? AND e.removed_at IS NULL AND c.status = 'closed' AND c.day >= ? ORDER BY c.day DESC, c.id DESC`, userID, since).Scan(&rows)
 	var all, meet []model.RollCallEntry
 	for i, r := range rows {
 		e := model.RollCallEntry{Status: r.Status}

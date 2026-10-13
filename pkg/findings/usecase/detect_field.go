@@ -92,9 +92,13 @@ func detectOpenCheckinOld(db *gorm.DB, now time.Time, cfg Settings) ([]Detected,
 	return out, nil
 }
 
-func highSeverity(db *gorm.DB) *gorm.DB {
-	return db.Where("LOWER(severity) IN ?", []string{"high", "critical"}).Where("archived = ?", false)
+// watchedSeverity: serious (critical, or the older "high") and moderate incidents that are not archived. Minor
+// incidents are never watched.
+func watchedSeverity(db *gorm.DB) *gorm.DB {
+	return db.Where("LOWER(severity) IN ?", []string{"high", "critical", "moderate"}).Where("archived = ?", false)
 }
+
+func isModerate(i incModel.Incident) bool { return strings.EqualFold(strings.TrimSpace(i.Severity), "moderate") }
 
 func incidentLabel(i incModel.Incident) string {
 	if i.IncidentCode != "" {
@@ -110,22 +114,28 @@ func opIDOf(i incModel.Incident) uint {
 	return 0
 }
 
-// detectIncidentUnassigned: a high or critical incident still Open with nobody assigned for over 15 minutes.
+// detectIncidentUnassigned: a serious incident still Open with nobody assigned for over 15 minutes. A moderate
+// incident is judged against the same limits multiplied by moderate_factor and is never raised above a warning.
 func detectIncidentUnassigned(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
 	incidentUnassignedAt := cfg.Dur(KindIncidentUnassigned, "minutes_warning")
 	incidentUnassignedCr := cfg.Dur(KindIncidentUnassigned, "minutes_critical")
+	factor := cfg.Num(KindIncidentUnassigned, "moderate_factor")
 	var rows []incModel.Incident
-	if err := highSeverity(db).Where("status = ? AND assigned_to = 0", "Open").Find(&rows).Error; err != nil {
+	if err := watchedSeverity(db).Where("status = ? AND assigned_to = 0", "Open").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	out := []Detected{}
 	for _, i := range rows {
 		age := now.Sub(i.CreatedAt)
-		if age <= incidentUnassignedAt {
+		warnAt, critAt, mod := incidentUnassignedAt, incidentUnassignedCr, isModerate(i)
+		if mod {
+			warnAt, critAt = time.Duration(float64(warnAt)*factor), time.Duration(float64(critAt)*factor)
+		}
+		if age <= warnAt {
 			continue
 		}
 		sev := "warning"
-		if age > incidentUnassignedCr {
+		if age > critAt && !mod {
 			sev = "critical"
 		}
 		out = append(out, Detected{
@@ -138,17 +148,23 @@ func detectIncidentUnassigned(db *gorm.DB, now time.Time, cfg Settings) ([]Detec
 	return out, nil
 }
 
-// detectIncidentStale: a high or critical incident In Progress with no update for over 6 hours.
+// detectIncidentStale: a serious incident In Progress with no update for over 6 hours (a moderate one: that many
+// hours times moderate_factor).
 func detectIncidentStale(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
 	incidentStaleAfter := cfg.Dur(KindIncidentStale, "hours")
+	factor := cfg.Num(KindIncidentStale, "moderate_factor")
 	var rows []incModel.Incident
-	if err := highSeverity(db).Where("status = ?", "In Progress").Find(&rows).Error; err != nil {
+	if err := watchedSeverity(db).Where("status = ?", "In Progress").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	out := []Detected{}
 	for _, i := range rows {
 		quiet := now.Sub(i.UpdatedAt)
-		if quiet <= incidentStaleAfter {
+		limit := incidentStaleAfter
+		if isModerate(i) {
+			limit = time.Duration(float64(limit) * factor)
+		}
+		if quiet <= limit {
 			continue
 		}
 		out = append(out, Detected{

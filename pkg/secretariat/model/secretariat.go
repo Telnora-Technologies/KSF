@@ -13,6 +13,7 @@ import (
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/utils/dbmigrate"
+	"gorm.io/gorm"
 )
 
 const (
@@ -105,7 +106,8 @@ type Meeting struct {
 	// CancelReason is filled when a meeting is cancelled.
 	CancelReason string `gorm:"type:varchar(255)" json:"cancel_reason,omitempty"`
 	CreatedBy    uint   `gorm:"index;not null" json:"created_by"`
-	Remindered   bool   `gorm:"default:false" json:"-"` // the one-hour reminder went out
+	Remindered   bool   `gorm:"default:false" json:"-"`                 // the one-hour reminder went out
+	Reschedules  int    `gorm:"default:0" json:"reschedules,omitempty"` // how many times the time or place was changed
 	MatterID     uint   `gorm:"index" json:"matter_id,omitempty"`
 	Confidential string `gorm:"type:varchar(12);default:'normal'" json:"confidentiality"`
 }
@@ -236,7 +238,8 @@ type RegisterEntry struct {
 	WithUserID uint      `gorm:"index" json:"with_user_id,omitempty"` // who is dealing with it
 	ReplyDue   string    `gorm:"type:varchar(10)" json:"reply_due,omitempty"`
 	Notes      string    `gorm:"type:varchar(500)" json:"notes,omitempty"`
-	Photo      string    `gorm:"type:text" json:"photo,omitempty"` // a photo of the letter
+	Photo      string    `gorm:"type:text" json:"-"`                           // legacy column (raw picture text): no longer written or sent out
+	PhotoURL   *string   `gorm:"type:varchar(500)" json:"photo_url,omitempty"` // the stored photo of the letter
 	DocumentID uint      `gorm:"index" json:"document_id,omitempty"`
 	CreatedBy  uint      `gorm:"index;not null" json:"created_by"`
 	Withdrawn  string    `gorm:"type:varchar(255)" json:"withdrawn_reason,omitempty"`
@@ -287,15 +290,23 @@ type RollCall struct {
 // RollCallEntry is one person (an account, or a guest typed by name) on a roll call.
 type RollCallEntry struct {
 	ID         uint       `json:"id"`
-	RollCallID uint       `gorm:"uniqueIndex:idx_sec_roll_user;index;not null" json:"roll_call_id"`
-	UserID     uint       `gorm:"uniqueIndex:idx_sec_roll_user;index" json:"user_id"` // 0 for a guest
+	RollCallID uint       `gorm:"index:idx_sec_roll_entry;index;not null" json:"roll_call_id"`
+	UserID     uint       `gorm:"index:idx_sec_roll_entry;index" json:"user_id"` // 0 for a guest
 	GuestName  string     `gorm:"type:varchar(120)" json:"guest_name,omitempty"`
 	Status     string     `gorm:"type:varchar(10);not null;default:'unmarked'" json:"status"`
 	Source     string     `gorm:"type:varchar(10)" json:"source"` // "checkin" (from the phone) or "secretary"
 	ArrivedAt  *time.Time `json:"arrived_at,omitempty"`
 	Note       string     `gorm:"type:varchar(255)" json:"note,omitempty"`
 	MarkedBy   uint       `json:"marked_by,omitempty"`
+	// Withdrawn from an open roll call (owner decision 2026-10-13: nothing is deleted). A removed entry stays as
+	// history and is ignored by every count, list, closing step and attendance record (see NotRemoved).
+	RemovedAt     *time.Time `gorm:"index" json:"removed_at,omitempty"`
+	RemovedByID   *uint      `json:"removed_by_id,omitempty"`
+	RemovedReason string     `gorm:"type:varchar(200)" json:"removed_reason,omitempty"`
 }
+
+// NotRemoved is the scope every query on roll-call entries uses so withdrawn entries are never counted.
+func NotRemoved(db *gorm.DB) *gorm.DB { return db.Where("removed_at IS NULL") }
 
 const (
 	MatterOpen   = "open"
@@ -335,4 +346,9 @@ func Init() {
 	db := database.GetDB()
 	dbmigrate.Check(db.AutoMigrate(&Counter{}, &Meeting{}, &MeetingPerson{}, &Minute{}, &Decision{}, &Action{},
 		&Document{}, &Notice{}, &NoticeRecipient{}, &RegisterEntry{}, &LibraryItem{}, &Matter{}, &RollCall{}, &RollCallEntry{}))
+	// The old UNIQUE (roll_call_id, user_id) index cannot coexist with withdrawn entries (the same person may be
+	// added again after being withdrawn, and guests all share user_id 0). The plain index above replaces it.
+	if m := db.Migrator(); m.HasIndex(&RollCallEntry{}, "idx_sec_roll_user") {
+		dbmigrate.Check(m.DropIndex(&RollCallEntry{}, "idx_sec_roll_user"))
+	}
 }

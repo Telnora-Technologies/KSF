@@ -70,15 +70,27 @@ func LogIncoming(actor userModel.Users, in RegisterIn) (RegisterView, error) {
 		}
 		due = d
 	}
+	photoURL := ""
+	if strings.TrimSpace(in.Photo) != "" {
+		// checked and stored first, so a bad photo refuses the entry before a reference number is used
+		u, err := storeLetterPhoto(in.Photo)
+		if err != nil {
+			return RegisterView{}, err
+		}
+		photoURL = u
+	}
 	db := dbh()
 	ref, err := nextRef(db, model.RefIncoming)
 	if err != nil {
 		return RegisterView{}, err
 	}
 	e := model.RegisterEntry{Direction: model.DirIn, RefCode: ref, Party: party, Subject: subject, DateOn: date, Status: model.RegReceived,
-		WithUserID: in.WithUserID, ReplyDue: due, Notes: trim(in.Notes, 500), Photo: in.Photo, CreatedBy: actor.ID, Confidential: cleanConf(in.Confidence)}
+		WithUserID: in.WithUserID, ReplyDue: due, Notes: trim(in.Notes, 500), CreatedBy: actor.ID, Confidential: cleanConf(in.Confidence)}
 	if e.WithUserID != 0 {
 		e.Status = model.RegWith
+	}
+	if photoURL != "" {
+		e.PhotoURL = &photoURL
 	}
 	if err := db.Create(&e).Error; err != nil {
 		return RegisterView{}, err
@@ -87,7 +99,11 @@ func LogIncoming(actor userModel.Users, in RegisterIn) (RegisterView, error) {
 	if e.WithUserID != 0 {
 		notify(e.WithUserID, "A letter was passed to you", fmt.Sprintf("%s: %s (from %s). Please deal with it%s.", ref, subject, party, replyBy(due)), "sec_register", e.ID)
 	}
-	audit(actor, "logged the incoming letter "+ref)
+	if photoURL != "" {
+		audit(actor, "logged the incoming letter "+ref+" with a photo")
+	} else {
+		audit(actor, "logged the incoming letter "+ref)
+	}
 	return regView(e), nil
 }
 
@@ -168,7 +184,7 @@ func UpdateRegister(actor userModel.Users, id uint, status string, withUserID ui
 		db.Model(&model.RegisterEntry{}).Where("id = ?", id).Updates(upd)
 	}
 	db.First(&e, id)
-	return regView(e), nil
+	return regViewFor(actor, e), nil
 }
 
 // RemindWith nudges the person the letter is with.

@@ -381,7 +381,7 @@ func patterns(db *gorm.DB) []Pattern {
 		Status string
 	}
 	db.Raw(`SELECT e.user_id AS user_id, e.status AS status FROM sec_roll_call_entries e
-		JOIN sec_roll_calls c ON c.id = e.roll_call_id WHERE c.kind = ? AND c.status = ? AND e.user_id <> 0 AND c.day > ?
+		JOIN sec_roll_calls c ON c.id = e.roll_call_id WHERE c.kind = ? AND c.status = ? AND e.user_id <> 0 AND e.removed_at IS NULL AND c.day > ?
 		ORDER BY c.day DESC, c.id DESC`, model.RollMeeting, model.RollClosed, time.Now().AddDate(0, 0, -150).In(WAT).Format("2006-01-02")).Scan(&ab)
 	seenM, absentM := map[uint]int{}, map[uint]int{}
 	for _, r := range ab {

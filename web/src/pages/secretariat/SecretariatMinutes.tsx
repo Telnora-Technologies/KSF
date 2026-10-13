@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Plus, Search, Printer, CheckCircle2, AlertTriangle } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Plus, Search, Printer, CheckCircle2, AlertTriangle, Mic, Square } from 'lucide-react';
+import { useVoiceInput } from '../../utils/voiceInput';
 import { secretariatApi, SecMinutesResult, SecParsed } from '../../services/api';
 import {
   Badge, Btn, Card, Empty, ErrorBox, Field, Good, Muted, Page, PaperSheet, ReasonDialog, Spinner,
@@ -62,6 +63,14 @@ const Builder: React.FC = () => {
   const [title, setTitle] = useState('');
   const [lines, setLines] = useState('');
   const [conf, setConf] = useState('normal');
+  // Dictation: what is spoken is added after what is already typed, on a new line. It never files anything by itself.
+  const typedBefore = useRef('');
+  const voice = useVoiceInput((t) => {
+    const base = typedBefore.current;
+    setLines(base ? base.replace(/\s+$/, '') + String.fromCharCode(10) + t : t);
+    setResult(null);
+  });
+  const toggleMic = () => { if (!voice.listening) typedBefore.current = lines; voice.toggle(); };
   const [cheat, setCheat] = useState(false);
   const [result, setResult] = useState<SecMinutesResult | null>(null);
   const [busy, setBusy] = useState<'' | 'preview' | 'file'>('');
@@ -97,6 +106,17 @@ const Builder: React.FC = () => {
         <Field label="What happened">
           <textarea data-tour="sec.minutes_lines" value={lines} onChange={(e) => { setLines(e.target.value); setResult(null); }} rows={10} className={textareaCls} placeholder={CHEAT} />
         </Field>
+        {voice.supported && (
+          <div className="space-y-1">
+            <button type="button" data-tour="sec.minutes_mic" onClick={toggleMic} aria-label={voice.listening ? 'Stop the microphone' : 'Speak the minutes'}
+              className={`min-h-[44px] px-4 rounded-lg text-sm font-extrabold inline-flex items-center gap-2 border ${voice.listening ? 'bg-red-600 border-red-600 text-white' : 'bg-white border-gray-300 text-gray-800 hover:bg-gray-50'}`}>
+              {voice.listening ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              {voice.listening ? 'Listening... tap to stop' : 'Speak instead of typing'}
+            </button>
+            <Muted>Your words are added to the box. Read them and fix anything before you press Preview. Nothing is filed by itself.</Muted>
+            {voice.error && <ErrorBox>{voice.error}</ErrorBox>}
+          </div>
+        )}
         <button onClick={() => setCheat(!cheat)} className="text-sm font-bold text-indigo-700 min-h-[44px]">{cheat ? 'Hide the cheat sheet' : 'Show the cheat sheet'}</button>
         {cheat && (
           <div className="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-sm text-gray-900 space-y-1">

@@ -209,3 +209,17 @@ func TestTutorApiFirstDayAndSummary(t *testing.T) {
 	require.EqualValues(t, 2, m["not_started_people"])
 	require.Len(t, m["lessons"], len(model.Lessons))
 }
+
+func TestTutorApiHistory(t *testing.T) {
+	db := apiDB(t)
+	pat := apiUser(t, db, "Pat")
+	code, env := call(t, pat, "GET", "/api/v1/tutor/history", "")
+	require.Equal(t, http.StatusOK, code)
+	require.True(t, env.Success)
+	code, _ = call(t, pat, "POST", "/api/v1/tutor/lessons/first-day/start", "")
+	require.Equal(t, http.StatusOK, code)
+	code, env = call(t, pat, "GET", "/api/v1/tutor/history", "")
+	require.Equal(t, http.StatusOK, code)
+	require.True(t, env.Success)
+	require.Contains(t, string(env.Data), "\"lesson_id\":\"first-day\"")
+}

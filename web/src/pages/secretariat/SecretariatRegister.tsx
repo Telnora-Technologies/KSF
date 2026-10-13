@@ -5,6 +5,7 @@ import {
   Badge, Btn, Card, DayInput, Empty, ErrorBox, Field, Good, Modal, Muted, Page, PersonPicker, ReasonDialog, Spinner,
   errMsg, inputCls, plainDate, textareaCls, useLoad,
 } from './ui';
+import { AddPhotoButton, LetterPhotoField, PhotoThumb } from './photo';
 
 const STATUS: [SecRegisterEntry['status'], string][] = [['received', 'Received'], ['with', 'With someone'], ['answered', 'Answered'], ['closed', 'Closed']];
 const statusWord = (s: string) => STATUS.find(([k]) => k === s)?.[1] ?? s;
@@ -57,6 +58,7 @@ const SecretariatRegister: React.FC = () => {
   const [replyBy, setReplyBy] = useState('');
   const [who, setWho] = useState<SecPerson[]>([]);
   const [notes, setNotes] = useState('');
+  const [photo, setPhoto] = useState('');
   const [logging, setLogging] = useState(false);
   const [logErr, setLogErr] = useState('');
 
@@ -69,10 +71,10 @@ const SecretariatRegister: React.FC = () => {
     if (!from.trim() || !subject.trim()) { setLogErr('Please write who it is from and what it is about.'); return; }
     setLogging(true); setLogErr(''); setMsg('');
     try {
-      const r = await secretariatApi.logIncoming({ party: from.trim(), subject: subject.trim(), date_on: dateOn.trim() || undefined, reply_due: replyBy.trim() || undefined, with_user_id: who[0]?.id, notes: notes.trim() || undefined });
+      const r = await secretariatApi.logIncoming({ party: from.trim(), subject: subject.trim(), date_on: dateOn.trim() || undefined, reply_due: replyBy.trim() || undefined, with_user_id: who[0]?.id, notes: notes.trim() || undefined, photo: photo || undefined });
       if (!r.success) throw new Error(r.message || 'Could not enter it.');
       setMsg(r.message || `Entered as ${r.data.ref_code}`);
-      setFrom(''); setSubject(''); setDateOn(''); setReplyBy(''); setWho([]); setNotes('');
+      setFrom(''); setSubject(''); setDateOn(''); setReplyBy(''); setWho([]); setNotes(''); setPhoto('');
       reload();
     } catch (e) { setLogErr(errMsg(e)); } finally { setLogging(false); }
   };
@@ -80,6 +82,13 @@ const SecretariatRegister: React.FC = () => {
   const setStatus = async (e: SecRegisterEntry, status: string) => {
     setMsg('');
     try { await secretariatApi.updateRegister(e.id, { status }); reload(); } catch (x) { setMsg(errMsg(x)); }
+  };
+  const addPhoto = async (e: SecRegisterEntry, dataUrl: string) => {
+    setMsg('');
+    const r = await secretariatApi.setRegisterPhoto(e.id, dataUrl);
+    if (!r.success) throw new Error(r.message || 'The photo could not be saved.');
+    setMsg(`The photo is saved with ${e.ref_code}.`);
+    reload();
   };
   const remind = async (e: SecRegisterEntry) => {
     try { await secretariatApi.remindRegister(e.id); setMsg(`Reminder sent to ${e.with_name || 'the person'}.`); } catch (x) { setMsg(errMsg(x)); }
@@ -100,6 +109,7 @@ const SecretariatRegister: React.FC = () => {
         </div>
         <Field label="Pass it to someone (optional)"><PersonPicker single selected={who} onChange={setWho} /></Field>
         <Field label="A note (optional)"><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className={textareaCls} /></Field>
+        <LetterPhotoField value={photo} onChange={setPhoto} />
         {logErr && <ErrorBox>{logErr}</ErrorBox>}
         <Btn data-tour="sec.register_log" kind="green" busy={logging} onClick={log} full>Enter it in the book</Btn>
       </Card>
@@ -126,9 +136,12 @@ const SecretariatRegister: React.FC = () => {
       {data && data.map((e) => (
         <div key={e.id} className={`bg-white rounded-xl border p-4 space-y-2 text-gray-900 ${e.reply_late ? 'border-red-300' : 'border-gray-200'}`}>
           <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="font-extrabold text-gray-900">{e.subject}</div>
-              <div className="text-sm text-gray-700">{e.direction === 'in' ? 'From' : 'To'} {e.party} · {plainDate(e.date_on)}</div>
+            <div className="flex items-start gap-3 min-w-0">
+              {e.photo_url ? <PhotoThumb url={e.photo_url} label={e.subject} /> : null}
+              <div className="min-w-0">
+                <div className="font-extrabold text-gray-900">{e.subject}</div>
+                <div className="text-sm text-gray-700">{e.direction === 'in' ? 'From' : 'To'} {e.party} · {plainDate(e.date_on)}</div>
+              </div>
             </div>
             <div className="flex flex-col items-end gap-1 shrink-0">
               <Badge tone="indigo">{e.ref_code}</Badge>
@@ -149,6 +162,7 @@ const SecretariatRegister: React.FC = () => {
             {e.with_user_id ? <Btn kind="plain" onClick={() => remind(e)}>Remind {e.with_name ? e.with_name.split(' ')[0] : 'them'}</Btn> : null}
             <Btn kind="plain" onClick={() => setWithdraw(e)}>Withdraw (with a reason)</Btn>
           </div>
+          <AddPhotoButton has={!!e.photo_url} onSend={(d) => addPhoto(e, d)} />
         </div>
       ))}
 

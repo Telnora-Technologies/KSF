@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
-import { View, Text } from 'react-native'
+import { View, Text, TouchableOpacity } from 'react-native'
 import {
-  useGetSecActionsQuery, useAddSecActionMutation, useReassignSecActionMutation, useWithdrawSecActionMutation,
+  useGetSecActionsQuery, useAddSecActionMutation, useReassignSecActionMutation, useWithdrawSecActionMutation, useSetSecDependencyMutation,
 } from '../../../state/features/apiSlice'
 import type { SecAction, SecPerson } from '../../../types'
+import { Ionicons } from '@expo/vector-icons'
 import { Banner, Btn, Chips, Empty, Field, Loading, PersonPicker, ReasonSheet, SecPage, Sheet, useSecRole, useSecStyles } from '../components/ui'
 import { dueText, errText, fmtDateTimeLong } from '../utils'
 
@@ -64,6 +65,36 @@ const ReassignSheet: React.FC<{ a: SecAction; onClose: () => void; onDone: (t: s
   )
 }
 
+// Pick the other action this one must wait for. The server refuses a circle and says so in plain words.
+const WaitsSheet: React.FC<{ a: SecAction; onClose: () => void; onDone: (t: string) => void }> = ({ a, onClose, onDone }) => {
+  const { s } = useSecStyles()
+  const { data = [], isLoading } = useGetSecActionsQuery({ status: 'open' })
+  const [setDep, { isLoading: saving }] = useSetSecDependencyMutation()
+  const [q, setQ] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const find = q.trim().toLowerCase()
+  const shown = data.filter((x) => x.id !== a.id && (!find || `${x.text} ${x.owner_name || ''}`.toLowerCase().includes(find)))
+  const pick = async (x: SecAction) => {
+    setError(null)
+    try { await setDep({ id: a.id, blocked_by_id: x.id }).unwrap(); onDone('Saved. This action now shows as waiting.') }
+    catch (e) { setError(errText(e)) }
+  }
+  return (
+    <Sheet title="Waits for another action" onClose={onClose}>
+      <Text style={s.title}>{a.text}</Text>
+      <Text style={s.hint}>Choose the action that must be finished first. Its owner will not be chased for this one until then.</Text>
+      <Field value={q} onChangeText={setQ} placeholder="Type a few words to find it" autoCapitalize="none" />
+      {error ? <Text style={s.error}>{error}</Text> : null}
+      {isLoading ? <Loading /> : shown.length === 0 ? <Empty text={find ? 'Nothing matches those words.' : 'There is no other open action.'} /> : shown.map((x) => (
+        <TouchableOpacity key={x.id} style={[s.person, { minHeight: 56 }, saving && { opacity: 0.5 }]} disabled={saving} onPress={() => pick(x)} accessibilityRole="button" accessibilityLabel={`Wait for: ${x.text}`}>
+          <Text style={s.personText}>{x.text}</Text>
+          <Text style={s.meta}>{x.owner_name || x.owner_text || 'nobody yet'}{x.due_date ? `  ·  by ${x.due_date}` : ''}</Text>
+        </TouchableOpacity>
+      ))}
+    </Sheet>
+  )
+}
+
 const ActionsScreen = () => {
   const { theme, s } = useSecStyles()
   const { canWork } = useSecRole()
@@ -74,6 +105,8 @@ const ActionsScreen = () => {
   const [withdraw, { isLoading: withdrawing }] = useWithdrawSecActionMutation()
   const [adding, setAdding] = useState(false)
   const [reassigning, setReassigning] = useState<SecAction | null>(null)
+  const [waiting, setWaiting] = useState<SecAction | null>(null)
+  const [setDep, { isLoading: clearing }] = useSetSecDependencyMutation()
   const [withdrawing_, setWithdrawing] = useState<SecAction | null>(null)
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null)
   const say = (text: string, bad = false) => setMsg({ text, bad })
@@ -96,15 +129,32 @@ const ActionsScreen = () => {
             {a.status === 'done' ? `Done ${fmtDateTimeLong(a.done_at)}${a.done_note ? ` - "${a.done_note}"` : ''}` : dueText(a)}
             {a.meeting_title ? `  ·  ${a.meeting_title}` : ''}{a.minute_ref ? `  ·  ${a.minute_ref}` : ''}
           </Text>
+          {a.status === 'open' && a.blocked ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, backgroundColor: '#FFFBEB', borderColor: '#FDE68A', borderWidth: 1, borderRadius: 10, padding: 10 }}>
+              <Ionicons name="hourglass-outline" size={16} color="#92400E" style={{ marginTop: 1 }} />
+              <Text style={{ flex: 1, fontSize: 13, fontWeight: '800', color: '#92400E' }}>BLOCKED. Waiting for: {a.blocker_text || 'another action'}</Text>
+            </View>
+          ) : null}
           {canWork && a.status === 'open' && (
             <View style={s.row}>
               <Btn label={a.owner_id ? 'Give to someone else' : 'Give it an owner'} tone="plain" small flex onPress={() => setReassigning(a)} />
               <Btn label="Withdraw" tone="plain" small flex onPress={() => setWithdrawing(a)} />
             </View>
           )}
+          {canWork && a.status === 'open' && (
+            <View style={s.row}>
+              <Btn label={a.blocked ? 'Wait for a different action' : 'Waits for another action'} tone="plain" small flex onPress={() => setWaiting(a)} />
+              {a.blocked ? (
+                <Btn label="No longer waiting" tone="plain" small flex busy={clearing} onPress={async () => {
+                  try { await setDep({ id: a.id, blocked_by_id: 0 }).unwrap(); say('It is no longer waiting.') } catch (e) { say(errText(e), true) }
+                }} />
+              ) : null}
+            </View>
+          )}
         </View>
       ))}
 
+      {waiting && <WaitsSheet a={waiting} onClose={() => setWaiting(null)} onDone={(t) => { setWaiting(null); say(t) }} />}
       {adding && <AddSheet onClose={() => setAdding(false)} onDone={(t) => { setAdding(false); say(t) }} />}
       {reassigning && <ReassignSheet a={reassigning} onClose={() => setReassigning(null)} onDone={(t) => { setReassigning(null); say(t) }} />}
       {withdrawing_ && (

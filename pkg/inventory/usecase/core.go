@@ -314,6 +314,7 @@ func AddStock(actor userModel.Users, req AddStockRequest) (AddStockResult, error
 
 // UpdateItem changes the details of an item (never its stock: that is the ledger's job).
 type UpdateItemRequest struct {
+	Name             *string `json:"name"` // a new name (not empty, at most 80 letters, not the name of another active item)
 	Category         *string `json:"category"`
 	Location         *string `json:"location"`
 	MinLevel         *int    `json:"min_level"`
@@ -326,6 +327,9 @@ type UpdateItemRequest struct {
 	Active           *bool   `json:"active"`
 }
 
+// maxItemNameLen is the room the items table has for a name (varchar(80)).
+const maxItemNameLen = 80
+
 func UpdateItem(actor userModel.Users, id uint, req UpdateItemRequest) (ItemView, error) {
 	if err := requireGuardian(actor); err != nil {
 		return ItemView{}, err
@@ -334,6 +338,22 @@ func UpdateItem(actor userModel.Users, id uint, req UpdateItemRequest) (ItemView
 	var it model.Item
 	if err := db.First(&it, id).Error; err != nil {
 		return ItemView{}, errors.New("that item was not found")
+	}
+	oldName := it.Name
+	if req.Name != nil {
+		newName := strings.Join(strings.Fields(*req.Name), " ")
+		if newName == "" {
+			return ItemView{}, errors.New("the new name cannot be empty")
+		}
+		if len([]rune(newName)) > maxItemNameLen {
+			return ItemView{}, fmt.Errorf("the name is too long: use at most %d letters", maxItemNameLen)
+		}
+		var clash int64
+		db.Model(&model.Item{}).Where("LOWER(name) = ? AND active = ? AND id <> ?", strings.ToLower(newName), true, it.ID).Count(&clash)
+		if clash > 0 {
+			return ItemView{}, fmt.Errorf("There is already an item called %s.", newName)
+		}
+		it.Name = newName
 	}
 	if req.Category != nil {
 		it.Category = trim(*req.Category, 60)
@@ -384,7 +404,11 @@ func UpdateItem(actor userModel.Users, id uint, req UpdateItemRequest) (ItemView
 	if err := db.Save(&it).Error; err != nil {
 		return ItemView{}, errors.New("could not save the item")
 	}
-	audit(actor, "inventory: updated "+it.Code)
+	if it.Name != oldName {
+		audit(actor, fmt.Sprintf("inventory: renamed %s from \"%s\" to \"%s\"", it.Code, oldName, it.Name))
+	} else {
+		audit(actor, "inventory: updated "+it.Code)
+	}
 	return toViews(db, []model.Item{it})[0], nil
 }
 

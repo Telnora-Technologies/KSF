@@ -459,6 +459,9 @@ func secretariatFlows() []flowDef {
 					if e.WithName != "" {
 						line += " (with " + e.WithName + ")"
 					}
+					if e.PhotoURL != nil && *e.PhotoURL != "" {
+						line += " (photo attached)"
+					}
 					if e.ReplyLate {
 						line += "  REPLY OVERDUE"
 					}

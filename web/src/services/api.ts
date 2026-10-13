@@ -4441,11 +4441,21 @@ export interface SecMeetingPerson { id: number; meeting_id: number; user_id: num
 export interface SecMeeting {
     id: number; title: string; venue?: string; agenda?: string; starts_at: string; ends_at?: string;
     status: 'planned' | 'held' | 'cancelled'; recurrence?: string; cancel_reason?: string; created_by: number; confidentiality: string;
-    people: SecMeetingPerson[] | null; coming: number; cannot: number; pending: number; my_reply?: string; has_minutes: boolean;
+    people: SecMeetingPerson[] | null; coming: number; cannot: number; pending: number; my_reply?: string; has_minutes: boolean; matter_id?: number;
 }
 export interface SecMeetingIn {
     title: string; venue?: string; agenda?: string; starts_at: string; duration_minutes?: number; people_ids: number[]; guests: string[];
     recurrence?: string; confidentiality?: string; force?: boolean;
+}
+export interface SecMeetingEdit {
+    title?: string; venue?: string; agenda?: string; starts_at?: string; duration_minutes?: number; recurrence?: string;
+    add_people_ids?: number[]; add_guests?: string[]; remove_people_ids?: number[]; remove_guests?: string[]; force?: boolean;
+}
+export interface SecMeetingEditResult { meeting: SecMeeting; changes: string[] | null; notified: number; moved: boolean; reminder: boolean; reschedules: number; clash?: SecClashResult }
+/** Thrown when the server refuses an edit because people are busy; carries the list and the suggested time. */
+export class SecClashError extends Error {
+    clash: SecClashResult;
+    constructor(message: string, clash: SecClashResult) { super(message); this.name = 'SecClashError'; this.clash = clash; }
 }
 export interface SecClash { person: string; why: string }
 export interface SecClashResult { clashes: SecClash[] | null; suggestion?: string }
@@ -4454,7 +4464,13 @@ export interface SecAction {
     id: number; created_at: string; meeting_id?: number; minute_id?: number; text: string; owner_id: number; owner_text?: string;
     due_date?: string; status: 'open' | 'done' | 'withdrawn'; done_at?: string; done_note?: string; withdrawn_reason?: string; created_by: number;
     operation_id?: number; owner_name: string; meeting_title?: string; overdue: boolean; days_overdue?: number; minute_ref?: string;
+    matter_id?: number; blocked_by_id?: number; blocked?: boolean; blocker_text?: string; next_step?: string;
 }
+export interface SecMatter {
+    id: number; created_at: string; updated_at: string; title: string; keywords?: string; status: 'open' | 'closed'; operation_id?: number; closed_note?: string; created_by: number;
+}
+export interface SecTimelineItem { when: string; kind: 'meeting' | 'decision' | 'action' | 'letter' | 'register' | 'notice'; title: string; detail?: string; ref?: string; id?: number }
+export interface SecMatterView extends SecMatter { items: SecTimelineItem[] | null; open_actions: number; lines: string[] | null }
 export interface SecActionIn { text: string; owner_id?: number; owner_name?: string; due?: string; meeting_id?: number; operation_id?: number }
 
 export interface SecParsedAction { owner_id: number; owner_name: string; matched: boolean; text: string; due?: string }
@@ -4475,7 +4491,7 @@ export interface SecDocument {
     id: number; created_at: string; updated_at: string; kind: 'letter' | 'memo' | 'circular'; template?: string; ref_code?: string; subject: string;
     to?: string; body: string; audience?: string; status: 'draft' | 'awaiting' | 'sealed' | 'withdrawn'; return_note?: string; withdrawn_reason?: string;
     confidentiality: string; operation_id?: number; created_by: number; approved_by?: number; sealed_at?: string; notice_id?: number;
-    creator_name: string; missing?: string[]; footer?: string;
+    creator_name: string; missing?: string[]; footer?: string; matter_id?: number;
 }
 export interface SecDocIn {
     template?: string; kind?: string; subject?: string; to?: string; body?: string; audience?: string; operation_id?: number;
@@ -4490,10 +4506,10 @@ export interface SecReaders { notice: SecNotice; total: number; read: string[] |
 
 export interface SecRegisterEntry {
     id: number; created_at: string; updated_at: string; direction: 'in' | 'out'; ref_code: string; party: string; subject: string; date_on: string;
-    status: 'received' | 'with' | 'answered' | 'closed'; with_user_id?: number; reply_due?: string; notes?: string; photo?: string; document_id?: number;
-    created_by: number; withdrawn_reason?: string; confidentiality: string; with_name?: string; waiting_days?: number; reply_late: boolean;
+    status: 'received' | 'with' | 'answered' | 'closed'; with_user_id?: number; reply_due?: string; notes?: string; photo_url?: string; document_id?: number;
+    created_by: number; withdrawn_reason?: string; confidentiality: string; with_name?: string; waiting_days?: number; reply_late: boolean; matter_id?: number;
 }
-export interface SecRegisterIn { party: string; subject: string; date_on?: string; direction?: string; notes?: string; with_user_id?: number; reply_due?: string; confidentiality?: string }
+export interface SecRegisterIn { photo?: string; party: string; subject: string; date_on?: string; direction?: string; notes?: string; with_user_id?: number; reply_due?: string; confidentiality?: string }
 
 export interface SecLibraryItem { id: number; created_at: string; updated_at: string; title: string; category: string; body: string; version: number; active: boolean; added_by: number }
 export interface SecHit { kind: string; id: number; title: string; snippet: string; when?: string; ref?: string }
@@ -4525,7 +4541,8 @@ export type SecAttStatus = 'present' | 'late' | 'absent' | 'excused' | 'unmarked
 export interface SecRollCounts { present: number; late: number; absent: number; excused: number; unmarked: number; total: number }
 export interface SecRollEntry { id: number; roll_call_id: number; user_id: number; guest_name?: string; status: SecAttStatus; source: string; arrived_at?: string; note?: string; marked_by?: number; name: string; label?: string }
 export interface SecRollSummary { id: number; created_at: string; updated_at: string; kind: SecRollKind; title: string; operation_id?: number; meeting_id?: number; day: string; status: 'open' | 'closed'; note?: string; taken_by: number; closed_at?: string; counts: SecRollCounts }
-export interface SecRollCall extends Omit<SecRollSummary, 'counts'> { taken_by_name: string; entries: SecRollEntry[]; counts: SecRollCounts }
+export interface SecRollRemoved { entry_id: number; user_id: number; name: string; withdrawn_by: string; withdrawn_by_id: number; reason: string; removed_at: string; was_marked?: string }
+export interface SecRollCall extends Omit<SecRollSummary, 'counts'> { taken_by_name: string; entries: SecRollEntry[]; counts: SecRollCounts; removed?: SecRollRemoved[] | null }
 export interface SecRollIn { kind: SecRollKind; title?: string; operation_id?: number; meeting_id?: number; day?: string; note?: string; people_ids?: number[]; guests?: string[] }
 export interface SecPersonAttendance { name: string; roll_calls: SecRollCounts; meetings: SecRollCounts; operation_check_ins: number; recent: { day: string; kind: string; title: string; status: string }[] }
 
@@ -4550,6 +4567,26 @@ export const secretariatApi = {
     meetingBrief: (id: number) => secCall<{ lines: string[]; to_prepare: string[] }>(`/meetings/${id}/brief`, 'GET'),
     remindPending: (id: number) => secCall<{ reminded: number }>(`/meetings/${id}/remind-pending`, 'POST'),
     markHeld: (id: number, presentIds: number[]) => secCall<SecMeeting>(`/meetings/${id}/held`, 'POST', { present_ids: presentIds }),
+    editMeeting: async (id: number, b: SecMeetingEdit): Promise<SecResponse<SecMeetingEditResult>> => {
+        // Own fetch: the shared client drops the body of a refused answer, and the clash list lives there.
+        const token = localStorage.getItem('ksf_auth_token') || sessionStorage.getItem('ksf_auth_token');
+        let res: Response;
+        try {
+            res = await fetch(`${API_BASE_URL}/secretariat/meetings/${id}`, {
+                method: 'PATCH', mode: 'cors', credentials: 'omit', body: JSON.stringify(b),
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            });
+        } catch { throw new Error('Cannot reach the server. Please check the connection and try again.'); }
+        const text = await res.text();
+        let j: { success?: boolean; message?: string; error?: string; data?: unknown } = {};
+        try { j = JSON.parse(text); } catch { /* not JSON */ }
+        if (!res.ok || j.success === false) {
+            const d = j.data as SecClashResult | undefined;
+            if (d && Array.isArray(d.clashes) && d.clashes.length > 0) throw new SecClashError(j.message || 'Some people are busy at that time.', d);
+            throw new Error(j.message || j.error || 'The meeting could not be changed.');
+        }
+        return j as SecResponse<SecMeetingEditResult>;
+    },
     cancelMeeting: (id: number, reason: string) => secCall<SecMeeting>(`/meetings/${id}/cancel`, 'POST', { reason }),
     replyToMeeting: (id: number, reply: 'coming' | 'cannot', reason?: string) => secCall<SecMeeting>(`/meetings/${id}/reply`, 'POST', { reply, reason }),
     // minutes
@@ -4563,6 +4600,13 @@ export const secretariatApi = {
     reassign: (id: number, ownerId: number, due?: string) => secCall<SecAction>(`/actions/${id}/reassign`, 'POST', { owner_id: ownerId, due }),
     withdrawAction: (id: number, reason: string) => secCall<null>(`/actions/${id}/withdraw`, 'POST', { reason }),
     done: (id: number, note?: string) => secCall<SecAction>(`/actions/${id}/done`, 'POST', { note }),
+    setDependency: (id: number, blockedById: number) => secCall<SecAction>(`/actions/${id}/depends`, 'POST', { blocked_by_id: blockedById }),
+    // matters
+    matters: (status?: 'open' | 'closed') => secCall<SecMatter[]>(`/matters${secQs({ status })}`, 'GET'),
+    matter: (id: number) => secCall<SecMatterView>(`/matters/${id}`, 'GET'),
+    openMatter: (b: { title: string; keywords?: string }) => secCall<SecMatterView>('/matters', 'POST', b),
+    linkToMatter: (matterId: number, kind: 'meeting' | 'action' | 'document' | 'register', id: number) => secCall<null>(`/matters/${matterId}/link`, 'POST', { kind, id }),
+    closeMatter: (id: number, note?: string) => secCall<null>(`/matters/${id}/close`, 'POST', { note }),
     // documents
     templates: () => secCall<SecTemplate[]>('/templates', 'GET'),
     documents: (status?: string, kind?: string) => secCall<SecDocument[]>(`/documents${secQs({ status, kind })}`, 'GET'),
@@ -4584,6 +4628,8 @@ export const secretariatApi = {
     logIncoming: (b: SecRegisterIn) => secCall<SecRegisterEntry>('/register', 'POST', b),
     updateRegister: (id: number, b: { status?: string; with_user_id?: number; reply_due?: string; notes?: string }) => secCall<SecRegisterEntry>(`/register/${id}`, 'PATCH', b),
     remindRegister: (id: number) => secCall<null>(`/register/${id}/remind`, 'POST'),
+    registerEntry: (id: number) => secCall<SecRegisterEntry>(`/register/${id}`, 'GET'),
+    setRegisterPhoto: (id: number, photo: string) => secCall<SecRegisterEntry>(`/register/${id}/photo`, 'POST', { photo }),
     withdrawRegister: (id: number, reason: string) => secCall<null>(`/register/${id}/withdraw`, 'POST', { reason }),
     // library
     library: (search?: string) => secCall<SecLibraryItem[]>(`/library${secQs({ search })}`, 'GET'),
@@ -4603,7 +4649,7 @@ export const secretariatApi = {
     markRoll: (id: number, userIds: number[], status: SecAttStatus, note?: string) => secCall<SecRollCall>(`/roll-calls/${id}/mark`, 'POST', { user_ids: userIds, status, note }),
     markRollGuest: (id: number, name: string, status: SecAttStatus) => secCall<SecRollCall>(`/roll-calls/${id}/mark-guest`, 'POST', { name, status }),
     markRollAll: (id: number, status: SecAttStatus, onlyUnmarked: boolean) => secCall<SecRollCall>(`/roll-calls/${id}/mark-all`, 'POST', { status, only_unmarked: onlyUnmarked }),
-    removeRollEntry: (id: number, entryId: number) => secCall<SecRollCall>(`/roll-calls/${id}/remove`, 'POST', { entry_id: entryId }),
+    removeRollEntry: (id: number, entryId: number, reason: string) => secCall<SecRollCall>(`/roll-calls/${id}/remove`, 'POST', { entry_id: entryId, reason }),
     closeRollCall: (id: number) => secCall<SecRollCall>(`/roll-calls/${id}/close`, 'POST'),
     reopenRollCall: (id: number, reason: string) => secCall<SecRollCall>(`/roll-calls/${id}/reopen`, 'POST', { reason }),
     // for every working role

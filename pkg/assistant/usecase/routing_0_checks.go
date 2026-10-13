@@ -44,6 +44,10 @@ func init() {
 		rule(`\b(change|adjust|edit|update|tune|tweak|set|raise|lower)\b.*\b(limit|limits|threshold|thresholds|settings?)\b`, "adm-check-set").
 			needs(hasCheckKind).veto(askLead),
 
+		// ---- the moderate-incident limit ("watch moderate incidents after 4 times the limit"): asks which of the two incident checks
+		rule(`\bmoderate\b.*\bincidents?\b.*\b(times|factor|limits?|longer)\b.*\d|\bmoderate\b.*\bincidents?\b.*\d.*\b(times|factor|limits?)\b`, "adm-check-set").
+			veto(askLead + `|` + notChecks),
+
 		// ---- a check named only as "a problem check": ask which
 		rule(`\bproblem checks?\b.*\b(turn|switch|change|set|reset|disable|enable|stop|edit|adjust|tune)\b|\b(turn|switch|change|set|reset|disable|enable|stop|edit|adjust|tune)\b.*\bproblem checks?\b`, "adm-check-set").
 			veto(askLead),
@@ -59,7 +63,7 @@ func init() {
 
 		// ---- the morning summary (a look-up). "good morning" is not here: it still opens the briefing.
 		rule(`\b(morning|daily|days|day) (summary|briefing|brief|digest|rundown)\b`, "adm-morning").
-			veto(`\b(turn|switch|stop|disable|enable|no more|send|wake|change|set|dont|do not)\b|\bat \d`),
+			veto(`\b(turn|switch|stop|disable|enable|no more|send|wake|change|set|dont|do not|test|try|trial|sample|preview)\b|\bat \d`),
 		rule(`^(please )?(brief me|give me a brief|give me my brief|give me the brief)\b`, "adm-morning"),
 		rule(`\bhow is today (looking|going|shaping)\b|\bhow does today look\b|\bwhat does today look like\b|\bwhat is on today\b|\banything (starting|happening|on|going on) today\b|\bwhat happen(ed)? yesterday\b|\bhow was yesterday\b`, "adm-morning").
 			veto(`\b(operations?|ops|shifts?|rosters?|meetings?|incidents?|inventory|stock|schedule|my|me)\b`),

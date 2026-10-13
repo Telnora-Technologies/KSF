@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CalendarDays, FileText, ListChecks, Megaphone, Archive, Search, Sparkles, Mail, PenLine, Library, Loader2, ClipboardCheck } from 'lucide-react';
+import { CalendarDays, FileText, ListChecks, Megaphone, Archive, Search, Sparkles, Mail, PenLine, Library, Loader2, ClipboardCheck, FolderOpen } from 'lucide-react';
 import { secretariatApi, SecAction, SecHit, SecMeeting } from '../../services/api';
 import { GuideCard } from '../../components/shared/AttendanceCard';
 import ForYouCard from '../../components/shared/ForYouCard';
@@ -238,6 +238,7 @@ const SecretariatDashboard: React.FC = () => {
         <Big icon={<PenLine className="w-7 h-7" />} title="Letters" sub="Write and send" onClick={() => nav.go('letters')} />
         <Big icon={<Megaphone className="w-7 h-7" />} title="Notices" sub="Who has read them" onClick={() => nav.go('notices')} />
         <Big icon={<Mail className="w-7 h-7" />} title="Register" sub="Letters in and out" onClick={() => nav.go('register')} />
+        <Big icon={<FolderOpen className="w-7 h-7" />} title="Matters" sub="Everything about one subject" onClick={() => nav.go('matters')} />
         <Big icon={<ClipboardCheck className="w-7 h-7" />} title="Attendance" sub="People, operations, roll calls" onClick={() => nav.go('attendance')} />
         <Big icon={<Library className="w-7 h-7" />} title="Library" sub="Rules and policies" onClick={() => nav.go('library')} />
         <Big icon={<Archive className="w-7 h-7" />} title="Operation File" sub="The pack for an operation" onClick={() => nav.go('operation-file')} />
