@@ -10,6 +10,7 @@ export const roleDetails: { [key in UserRole]?: { title: string; icon: keyof typ
   monitoring_evaluation: { title: 'M & E', icon: 'analytics' },
   inventory: { title: 'Inventory (Guardian)', icon: 'cube' },
   secretariat: { title: 'Secretariat (Secretary)', icon: 'document-text' },
+  finance: { title: 'Finance (the Faithful Steward)', icon: 'wallet' },
   surveillance: { title: 'Surveillance', icon: 'videocam' },
   traffic_unit: { title: 'Traffic Unit', icon: 'car-sport' },
   crowd_control: { title: 'Crowd Control', icon: 'body' },

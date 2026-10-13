@@ -19,6 +19,7 @@ import ConductorDashboardScreen from '../../src/features/transport/screens/Condu
 import TransportLeadDashboardScreen from '../../src/features/transport/screens/TransportLeadDashboardScreen';
 import InventoryDashboard from '../../src/features/inventory/screens/DashboardScreen';
 import SecretariatDashboard from '../../src/features/secretariat/screens/DashboardScreen';
+import FinanceDashboard from '../../src/features/finance/screens/DashboardScreen';
 
 const AppDashboard = () => {
   // Get the currently selected role from the Redux store
@@ -54,6 +55,8 @@ const AppDashboard = () => {
       return <SecretariatDashboard />;
     case 'inventory':
       return <InventoryDashboard />;
+    case 'finance':
+      return <FinanceDashboard />;
     default:
       // Fallback screen if the role is not recognized
       return (

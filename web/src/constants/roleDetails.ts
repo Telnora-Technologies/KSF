@@ -7,6 +7,7 @@ export const roleDetails: Record<string, { title: string }> = {
   monitoring_evaluation: { title: 'M & E' },
   inventory: { title: 'Inventory' },
   secretariat: { title: 'Secretariat' },
+  finance: { title: 'Finance' },
   surveillance: { title: 'Surveillance' },
   traffic_unit: { title: 'Traffic Unit' },
   crowd_control: { title: 'Crowd Control' },

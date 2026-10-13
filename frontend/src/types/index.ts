@@ -12,7 +12,8 @@ export type UserRole =
   | 'transport_lead'
   | 'transport_conductor'
   | 'inventory'
-  | 'secretariat';
+  | 'secretariat'
+  | 'finance';
 
 export interface User {
   id: string;

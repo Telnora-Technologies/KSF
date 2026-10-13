@@ -262,7 +262,7 @@ func RecordIncome(actor userModel.Users, in IncomeIn) (EntryView, error) {
 		rp = uptr(p.ID)
 	}
 	var entry model.LedgerEntry
-	err = db.Transaction(func(tx *gorm.DB) error {
+	err = finTx(db, func(tx *gorm.DB) error {
 		number, err := nextReceiptNumber(tx)
 		if err != nil {
 			return err
@@ -345,7 +345,7 @@ func RecordPayment(actor userModel.Users, in PaymentIn) (EntryView, error) {
 	}
 	var entry model.LedgerEntry
 	var warnings []string
-	err = db.Transaction(func(tx *gorm.DB) error {
+	err = finTx(db, func(tx *gorm.DB) error {
 		var pid *uint
 		if proj != nil {
 			pid = uptr(proj.ID)
@@ -396,7 +396,7 @@ func AttachReceipt(actor userModel.Users, entryID uint, photo string) (EntryView
 	}
 	var old model.Receipt
 	hadOld := db.Where("ledger_id = ?", entryID).Order("id DESC").First(&old).Error == nil
-	err = db.Transaction(func(tx *gorm.DB) error {
+	err = finTx(db, func(tx *gorm.DB) error {
 		if err := tx.Create(&model.Receipt{LedgerID: entryID, URL: p.URL, ContentType: p.ContentType, SizeBytes: p.Size, UploadedByID: actor.ID}).Error; err != nil {
 			return err
 		}
@@ -520,7 +520,7 @@ func Transfer(actor userModel.Users, in TransferIn) (TransferResult, error) {
 	db := dbh()
 	gid := newGroupID()
 	var outL, inL model.LedgerEntry
-	err = db.Transaction(func(tx *gorm.DB) error {
+	err = finTx(db, func(tx *gorm.DB) error {
 		var to model.Account
 		if err := tx.First(&to, in.ToAccountID).Error; err != nil || !to.Active {
 			return refuse("The account you are moving the money to was not found.")
@@ -569,13 +569,31 @@ func Reverse(actor userModel.Users, entryID uint, reason string) ([]EntryView, e
 	if orig.Kind == model.LineReversal {
 		return nil, refuse("A reversal cannot be reversed. Record the payment or income again instead.")
 	}
+	// An advance line can be reversed only while the advance is still unretired (the advance is then cancelled);
+	// the lines that settle an advance are never reversed one by one.
+	var cancelAdv *model.Advance
+	switch orig.Kind {
+	case model.LineAdvanceReturn:
+		return nil, refuse("This entry settles an advance and cannot be reversed on its own.")
+	case model.LineAdvance:
+		var adv model.Advance
+		if db.Where("ledger_id = ?", orig.ID).First(&adv).Error == nil {
+			if adv.Status == model.AdvRetirementPending {
+				return nil, refuse("This advance has a retirement waiting. Send it back first, then reverse the advance.")
+			}
+			if adv.Status != model.AdvWaitingConfirm && adv.Status != model.AdvOpen {
+				return nil, refuse("This advance has already been retired, so it cannot be reversed.")
+			}
+			cancelAdv = &adv
+		}
+	}
 	targets := []model.LedgerEntry{orig}
 	if orig.GroupID != "" && (orig.Kind == model.LineTransferIn || orig.Kind == model.LineTransferOut) {
 		db.Where("group_id = ? AND kind IN ?", orig.GroupID, []string{model.LineTransferIn, model.LineTransferOut}).Order("id").Find(&targets)
 	}
 	date := today()
 	var made []model.LedgerEntry
-	err := db.Transaction(func(tx *gorm.DB) error {
+	err := finTx(db, func(tx *gorm.DB) error {
 		// Reversing an "out" line puts money back in; do those first so a reversed transfer never trips the zero check.
 		ordered := targets
 		var first, second []model.LedgerEntry
@@ -604,6 +622,11 @@ func Reverse(actor userModel.Users, entryID uint, reason string) ([]EntryView, e
 				return err
 			}
 			made = append(made, e)
+		}
+		if cancelAdv != nil {
+			if err := tx.Model(&model.Advance{}).Where("id = ?", cancelAdv.ID).Update("status", model.AdvCancelled).Error; err != nil {
+				return err
+			}
 		}
 		audit(tx, actor, "reversal", fmt.Sprintf("reversed line %d (%s) because: %s", orig.ID, Kobo(orig.AmountKobo).Format(), reason))
 		return nil
@@ -693,6 +716,7 @@ func missingReceiptRows(db *gorm.DB) []model.LedgerEntry {
 	db.Raw(`SELECT l.* FROM fin_ledger l WHERE l.kind = 'expense'
 		AND NOT EXISTS (SELECT 1 FROM fin_receipts r WHERE r.ledger_id = l.id)
 		AND NOT EXISTS (SELECT 1 FROM fin_ledger x WHERE x.reverses_id = l.id)
-		ORDER BY l.id`).Scan(&rows)
+		AND NOT EXISTS (SELECT 1 FROM fin_retirement_lines rl WHERE rl.ledger_id = l.id AND rl.no_receipt = ?)
+		ORDER BY l.id`, true).Scan(&rows)
 	return rows
 }

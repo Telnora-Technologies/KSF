@@ -1,4 +1,4 @@
-# Finance contract (Stages 0-2, server) - for the web, phone and Assistant helpers
+# Finance contract (Stages 0-6, server) - for the web, phone and Assistant helpers
 
 Built 2026-10-13 in `pkg/finance` (model, usecase, api, init). Nothing is deployed. Plan: `FINANCE_ROLE_PLAN.md`.
 
@@ -10,7 +10,7 @@ Built 2026-10-13 in `pkg/finance` (model, usecase, api, init). Nothing is deploy
 4. **Two holders at most.** Giving the role to a third active person is refused with `Only two people can hold the Finance role. Take it from one of them first.` (HTTP 400). Covered paths: role editor (`UpdateUserRole`, used by the role screen and by the Admin Assistant), Add User (`RegisterUser`) and the bulk import (per row, same function). A person who already holds it is never counted twice; deleted or non-active accounts do not hold a seat.
 5. **Money is whole kobo (int64)**, never decimals. Currency is `NGN`. Dates and months are Nigerian time (WAT, UTC+1).
 6. **The ledger is append-only.** There is no update or delete anywhere. A mistake is corrected by a reversal. Balances are always computed from the lines.
-7. **No money in the shared audit log** (the one the Admin can read) and no notifications of any kind from Finance. Finance keeps its own trail (`fin_audit`, `GET /finance/audit`, Finance holders only), naming the holder who acted.
+7. **No money in the shared audit log** (the one the Admin can read). Finance keeps its own trail (`fin_audit`, `GET /finance/audit`, Finance holders only), naming the holder who acted. **Notifications (stage 3 onwards):** only the advance flow and the private digest send any, to the people involved (never to the Admin because of money), and no notification text ever carries an amount, a payee or a balance (see "Notifications" below).
 
 ## Conventions
 
@@ -28,7 +28,7 @@ Built 2026-10-13 in `pkg/finance` (model, usecase, api, init). Nothing is deploy
 | account `type` | `cash`, `bank`, `petty`, `fund` |
 | category `kind` | `income`, `expense` |
 | ledger `direction` | `in`, `out` |
-| ledger `kind` | `opening`, `income`, `expense`, `transfer_in`, `transfer_out`, `reversal` (`advance`, `advance_return` are reserved for the advances stage and are never written yet) |
+| ledger `kind` | `opening`, `income`, `expense`, `transfer_in`, `transfer_out`, `reversal`, `advance` (cash given to a person), `advance_return` (an advance being settled), `count_adjustment` (a cash count found a difference) |
 | `method` | `cash` (default), `transfer`, `other` |
 | budget `scope` | `category`, `project` |
 | month `status` | `open`, `closed` |
@@ -137,9 +137,222 @@ Built 2026-10-13 in `pkg/finance` (model, usecase, api, init). Nothing is deploy
 
 ## Not built (by owner decision or later stage)
 
-Funds requests, approval, query/answer, request notifications, Admin read access, Admin settings, large-payment notice, `can_ask`; advances and retirement, cash counts, bank check, Koinonia Global printable report, Findings checks, Assistant flows, screens (later stages).
+Funds requests, approval, query/answer, request notifications, Admin read access, Admin settings, `can_ask` (all removed by owner decision). Built later: advances, counts, bank check, church report and the private warnings (stages 3-6, below). Still to come: Assistant flows and screens.
 
 ## Tables (additive, created by automatic migration)
 
 `fin_accounts`, `fin_categories`, `fin_projects`, `fin_ledger`, `fin_receipts`, `fin_receipt_numbers`, `fin_budgets`, `fin_budget_changes`, `fin_allocations`, `fin_months`, `fin_settings`, `fin_audit`.
 The receipt link lives in `fin_receipts` (ledger line id), not on the ledger line, so the ledger itself is never updated.
+
+
+---
+
+# Stages 3-6 (built 2026-10-13/14, server only, not deployed)
+
+Same conventions as above (envelope, amounts as naira text/number in requests and `_kobo` plus formatted text in responses, dates `YYYY-MM-DD`, 403 for non-holders on `/api/v1/finance/*`). New enums:
+
+| Name | Values |
+|---|---|
+| advance `status` | `waiting_confirm`, `open`, `retirement_pending`, `retired`, `cancelled` |
+| retirement `status` | `pending`, `accepted`, `sent_back` |
+| warning `status` | `open`, `understood`, `resolved` |
+| warning `severity` | `info`, `warning`, `serious` |
+| advance `confirm_method` | `biometric`, `pin`, `in_person` |
+| check keys | `budget_burn`, `cash_runway`, `duplicate_payment`, `unusual_amount`, `receipt_missing`, `advance_overdue`, `retirement_mismatch`, `restricted_misuse`, `category_over_budget`, `odd_timing`, `reversal_cluster`, `month_end_prep`, `allocation_pace`, `large_payment` (off by default), `account_low` (off by default) |
+
+## Advances and retirement
+
+### How the books work (so the screens can explain it)
+1. Giving an advance writes ONE ledger line, kind `advance`, direction `out`, from the account (the cash has left the account; the person holds it). It is not spending and not income, and is left out of every category total, budget and the church report's spending.
+2. When the Steward **accepts** the person's report, in one transaction: an `advance_return` **in** line for (spent + any accepted shortfall) [the advance being settled by spending]; one `expense` **out** line per spent line (category from the line, else the advance's category; receipt photos move onto them); one `expense` **out** line named `Unaccounted` (category `Unaccounted`, created on first use, note = the Steward's reason, never chased for a receipt) when the report did not add up and was accepted with a reason; and an `advance_return` **in** line for what was handed back (into `returned_account_id`, default the account the advance came from). Net effect on the account: minus what was really spent. Opening + in - out = closing still holds for every account.
+3. An advance line can be reversed (`POST /entries/{id}/reverse`) only while the advance is `waiting_confirm` or `open`: the advance becomes `cancelled`. With a report waiting: refused `This advance has a retirement waiting. Send it back first, then reverse the advance.` After it is retired: `This advance has already been retired, so it cannot be reversed.` The settling `advance_return` lines can never be reversed one by one: `This entry settles an advance and cannot be reversed on its own.`
+
+### AdvanceView
+```json
+{"id":1,"created_at":"","updated_at":"","person_id":7,"person_name":"Kemi T","amount_kobo":2000000,"amount":"₦20,000","account_id":1,"account_name":"Cash on hand",
+ "ledger_id":3,"purpose":"Fuel for the outreach","category_id":1,"category_name":"Transport","project_id":null,"project_name":"","operation_id":null,
+ "given_on":"2026-10-13","due_on":"2026-10-20","status":"waiting_confirm","collected_in_person":false,"confirmed_at":null,"confirm_method":"","note":"","send_back_note":"",
+ "retired_at":null,"created_by_id":2,"overdue":false,"days_overdue":0,"retirements":[RetirementView]}
+```
+(empty fields are omitted; `retirements` is on the detail and on the replies of give/retire/accept/send-back, newest first, and absent in the list.) `overdue` = status `waiting_confirm` or `open` and `due_on` before today; `days_overdue` counts the days late.
+
+`RetirementView` = `{"id","created_at","advance_id","submitted_by_id","submitted_by_name","on_behalf":false,"spent_kobo","spent","returned_kobo","returned","returned_account_id","returned_account_name","diff_kobo","difference","adds_up":true,"problem":"","note","status","accept_reason","send_back_note","decided_by_id","decided_at","lines":[{"id","retirement_id","description","amount_kobo","amount","category_id","category_name","receipt_url","has_receipt":true,"ledger_id","no_receipt":false,"unaccounted":false}]}`. `diff_kobo` = advance - spent - returned: `0` adds up; positive = money not accounted for; negative = the report claims MORE than was given. `problem` is the plain sentence, e.g. `It does not add up: ₦3,000 of the advance is not accounted for (spent ₦12,000 plus handed back ₦5,000 is less than the advance).`
+
+### Steward endpoints (Finance holders only)
+- `POST /advances` (201 AdvanceView)
+```json
+{"person_id":7,"amount":"20,000","account_id":1,"purpose":"Fuel for the outreach","category_id":1,"project_id":0,"operation_id":0,"due_on":"2026-10-20","collected_in_person":false,"note":"","date":""}
+```
+`person_id` (any active user), `amount`, `account_id`, `purpose` (3..200 letters), `category_id` (an expense category), `due_on` required; `date` = the day it is given (default today, never in the future). Refusals: `That person was not found or is not active.`, `You cannot give an advance to yourself.`, `Say what the advance is for (at least 3 letters).`, `Give the date the advance must be accounted for.`, `The due date cannot be before the day the advance is given.`, `The due date is too far away (at most a year).`, plus the normal money rules (`That would take Cash on hand below zero...`, closed month). `collected_in_person:true` makes it `open` at once with `confirm_method` `in_person` and sends the person nothing; otherwise it is `waiting_confirm` and the person gets the notice `You have an advance to confirm`.
+- `GET /advances?status=&person=&overdue=true` -> `[AdvanceView]` (newest first, max 500). `status`: any status or `active` (= waiting_confirm, open, retirement_pending). `overdue=true` = overdue ones only. Anything else for `status` -> `The status must be active, waiting_confirm, open, retirement_pending, retired or cancelled.`
+- `GET /advances/holdings` -> `[{"person_id","person_name","count","holding_kobo","holding","oldest_due_on","overdue_count","retirements_waiting"}]` (what each person holds: advances given and not yet settled).
+- `GET /advances/{id}` -> AdvanceView with `retirements`. Unknown id -> 400 `That advance was not found.`
+- `POST /advances/{id}/retire` (the Steward reporting for a person without the app) body = the report below (the Steward may also send `returned_account_id`) -> AdvanceView, status `retirement_pending`, the retirement has `on_behalf:true`. Only for an `open` advance (`The money has not been confirmed as received yet.` / `A report for this advance is already waiting.` / `This advance is already settled.`).
+- `POST /advances/{id}/accept-retirement` `{"reason":"","returned_account_id":0}` -> AdvanceView (status `retired`). Rules: report adds up (`diff_kobo` 0) -> accepted, `reason` ignored. Does not add up with a shortfall (`diff_kobo > 0`) -> `reason` 3..200 letters required, else `₦3,000 is not accounted for. Give a reason (3 to 200 letters) to accept it, or send it back to the person.`; accepted, the shortfall is booked as the `Unaccounted` expense with the reason. Claims more than was given (`diff_kobo < 0`) -> always refused: `The report adds up to ₦3,000 more than was given. Send it back to the person with a note.` No waiting report -> `There is no report waiting for this advance.` The person is told `Your advance report was accepted`.
+- `POST /advances/{id}/send-back` `{"note":"Please check the fuel total"}` (3..255 letters) -> AdvanceView, status back to `open`, `send_back_note` set, the retirement `sent_back` (kept on record). The person is told `Finance sent your advance report back`.
+
+### The report body (same for the person and the Steward)
+```json
+{"lines":[{"description":"Fuel","amount":"12,000","category_id":0,"receipt":"data:image/jpeg;base64,..."}],"returned_amount":"5,000","returned_account_id":0,"note":""}
+```
+At most 20 lines. Each line: `description` 2..200, `amount` > 0, `category_id` optional (an active expense category), `receipt` optional photo (same checks as payment receipts: jpeg/png/webp by the real bytes, at most 8 MB, stored in `finance_receipts/`). `returned_amount` may be `0` or left out. A report must have at least one line or a returned amount (`Say what was spent, or how much is handed back.`). Errors on a line are prefixed `Line 2: ...`. The whole request is limited to 48 MB. `returned_account_id` is honoured only when the Steward writes the report; a person's value is ignored (people never learn account names).
+
+### finance-me: the ONLY routes open to people who are not Finance holders
+Base path `/api/v1/finance-me`, any signed-in person (`AuthMiddleware`). Every call acts on the caller's OWN advances only. Someone else's advance and a missing one both answer 400 `That advance was not found.` They return no balances, no account names, no other people, no ledger.
+- `GET /advances` -> `{"advances":[MyAdvance],"expense_categories":[{"id","name"}]}`. Only the caller's advances that are not settled (`waiting_confirm`, `open`, `retirement_pending`). `expense_categories` is filled only when the caller has at least one (ids and names only, for the report's optional category).
+```json
+{"id":1,"purpose":"Fuel for the outreach","amount_kobo":2000000,"amount":"₦20,000","given_on":"2026-10-13","due_on":"2026-10-20","status":"open","overdue":false,"days_overdue":0,
+ "collected_in_person":false,"confirmed_at":null,"can_confirm":false,"can_retire":true,"report_sent":false,"send_back_note":"","report_adds_up":true,"report_difference_kobo":0}
+```
+(`report_adds_up` and `report_difference_kobo` appear only while a report is waiting. The amount is shown to the recipient only.)
+- `POST /advances/{id}/confirm` `{"unlock_method":"biometric|pin","latitude":6.5,"longitude":3.3}` (coordinates optional) -> 200 `{"message":"Thank you. Your receipt is confirmed."}`. Errors: `Confirm with your fingerprint or your phone PIN.`, `You already confirmed this.`, `That advance was not found.` The Steward who gave it is told `An advance was confirmed`.
+- `POST /advances/{id}/retire` body = the report -> 200 MyAdvance (status `retirement_pending`). Errors as for the Steward's retire. The Finance holders are told `An advance report is waiting`.
+
+### Reminders
+A background round (every 30 minutes) reminds the RECIPIENT of an advance that is `waiting_confirm` or `open` and due: on the due day, 3 days after, 7 days after, then weekly (14, 21, 28...). Each reminder is sent once (a claim row per advance and milestone), even if the server was off on the exact day. Title `A reminder from Finance`, body `You have an advance that needs your attention. Please open it in the app.` No amount, no purpose. Reminders stop once the person has sent their report. Overdue advances also show on the Steward's warnings list (`advance_overdue`).
+
+## Cash counts
+
+- `POST /counts` -> 201 CountView (200 with `dry_run:true`)
+```json
+{"account_id":1,"counted_kobo":9950000,"counted":"","reason":"","note":"","dry_run":false}
+```
+Send the count as `counted_kobo` (whole kobo) or `counted` (naira text); zero is allowed (the cash is gone); negative or missing -> `Enter the amount you counted.`. The server computes the expected balance (the ledger sum now). **Different from expected -> `reason` 3..200 letters required**: `The count is ₦500 less than the books expect (₦100,000). Give a reason (3 to 200 letters) to record the difference.` Nothing is stored for a refused count. Accepted with a difference -> ONE adjustment line is written (kind `count_adjustment`, direction `in` if more was counted, `out` if less, note = the reason, counterparty `Cash count`); the ledger is never edited. `dry_run:true` stores nothing and only returns the expected balance and the difference (`needs_reason`).
+```json
+{"id":1,"created_at":"","account_id":1,"account_name":"Cash on hand","counted_on":"2026-10-13","expected_kobo":10000000,"expected":"₦100,000","counted_kobo":9950000,"counted":"₦99,500",
+ "diff_kobo":-50000,"difference":"-₦500","reason":"Small change lost","note":"","ledger_id":9,"needs_reason":true,"dry_run":false,"adjustment":EntryView,"created_by_id":2,"created_by_name":"steward T"}
+```
+(`needs_reason` is true when there was a difference.)
+- `GET /counts?account=` -> `[CountView]` newest first (max 200).
+
+## Bank checks
+
+- `POST /bank-checks` -> 201 BankCheckView
+```json
+{"account_id":2,"statement_date":"2026-10-10","statement_balance_kobo":590000,"statement_balance":"",
+ "lines":[{"date":"2026-10-02","description":"Transfer Ade","amount":"5,000","direction":"in"}]}
+```
+`statement_balance_kobo` (may be negative) or `statement_balance` (naira) required; `lines` optional (max 500; `direction` `in`/`out` as the bank shows it). The server compares with the ledger balance **as of the statement date** (lines with `occurred_on` up to that date) and matches statement lines to ledger lines greedily: same direction, same amount, dates within 3 days (closest first, never the same ledger line twice). A ledger line reversed on or before the statement date is left out together with its reversal; one reversed after that date still counts (the books of that date had it). **No ledger change is made.** Stored in `fin_bank_checks`.
+```json
+{"id":1,"created_at":"","account_id":2,"account_name":"Bank","statement_date":"2026-10-10","statement_kobo":590000,"statement":"₦5,900","ledger_kobo":658900,"ledger":"₦6,589",
+ "diff_kobo":-68900,"difference":"-₦689","lines_given":4,"unmatched_statement_count":1,"unmatched_ledger_count":2,
+ "summary":"The statement balance is ₦689 less than the books (₦6,589). 1 statement line(s) have no match in the books (net -₦100) and 2 book entry(ies) have no match on the statement (net ₦589).",
+ "matched":[{"statement_index":0,"ledger_id":3}],
+ "unmatched_statement":[{"date","description","direction","amount_kobo","amount"}],
+ "unmatched_ledger":[{"id","date","direction","amount_kobo","amount","kind","counterparty"}],
+ "unmatched_statement_net_kobo":-10000,"unmatched_ledger_net_kobo":58900,"unexplained_kobo":0,"created_by_id":2}
+```
+`diff_kobo` = statement - ledger. `unexplained_kobo` (only when lines were given) = diff - (net of unmatched statement lines - net of unmatched ledger lines): 0 means the unmatched lines explain the whole difference. Refusals: `Enter the balance shown on the statement.`, `Statement line 2: the direction must be in or out.`, `A check can have at most 500 statement lines.`, `The date cannot be in the future.` (statement date).
+- `GET /bank-checks?account=` -> `[BankCheckView]` newest first (max 100), each with its full stored comparison.
+
+## Month checklist and closing
+
+- `GET /months/{YYYY-MM}/checklist` ->
+```json
+{"month":"2026-09","status":"open","ended":true,"open_items":4,"items":[{"key":"receipts_missing","label":"Receipts missing","count":1,"open":true,"detail":"1 payment in September 2026 still has no receipt photo."}]}
+```
+Item keys (always all seven, in this order): `receipts_missing` (payments dated in the month with no photo), `open_advances` (advances given by month end and not yet settled), `unretired_advances` (of those, the ones due by month end), `reports_waiting` (advance reports waiting for the Steward), `unmatched` (active bank accounts with no bank check in the month, or whose last check that month has a difference or unmatched lines), `budgets_over` (category budgets of that month overspent), `counts_done` (active cash/petty accounts with activity or a balance and no count in the month). `open` is true when `count` > 0; `detail` is the plain sentence (`Nothing to do.` when 0).
+- `POST /months/{YYYY-MM}/close` is unchanged and **never refused for these items**. Its reply gains `"warnings":[...]`: the `detail` sentences of the items still open, e.g. `{"month":"2026-09","status":"closed","closed_at":"...","receipts_missing":1,"warnings":["1 payment in September 2026 still has no receipt photo.", "..."]}` (`warnings` is absent when everything was done).
+
+## The report for Koinonia Global
+
+`GET /reports/church?month=2026-10` or `?quarter=2026-Q4` or `?year=2026` (exactly one; none or a bad value -> `Write the period like month=2026-10, quarter=2026-Q4 or year=2026.`). `&format=` `json` (default), `csv` or `html` (anything else -> `The format must be json, csv or html.`).
+
+JSON:
+```json
+{"period":"2026-10","title":"October 2026","from_month":"2026-10","to_month":"2026-10","generated_on":"2026-10-25","status":"open","currency":"NGN",
+ "opening_kobo":0,"opening":"₦0",
+ "accounts":[{"account_id","name","opening_kobo","opening","in_kobo","in","out_kobo","out","closing_kobo","closing"}],
+ "allocation":{"promised_kobo","promised","received_kobo","received","used_kobo","used","used_percent_of_received","received_in_period":true},
+ "income_by_category":[{"category_id","name","total_kobo","total"}],"expenses_by_category":[...],
+ "income_kobo":0,"income":"₦0","expenses_kobo":0,"expenses":"₦0",
+ "count_adjustments_kobo":-5000,"count_adjustments":"-₦50",
+ "budget_vs_actual":[{"category_id","category","budget_kobo","budget","spent_kobo","spent","left_kobo","left","percent"}],
+ "advances_outstanding":[{"person","amount_kobo","amount","given_on","due_on","status"}],"advances_outstanding_kobo":0,"advances_outstanding_total":"₦0",
+ "closing_kobo":0,"closing":"₦0",
+ "receipt_numbers":{"count":2,"first":"KSF-2026-0001","last":"KSF-2026-0002"},
+ "signatures":[{"name":"Faith A","role":"Finance (the Faithful Steward)"}]}
+```
+- `status`: `closed` (every month in the period is closed), `open`, `partly_closed`.
+- `accounts` = per account: opening balance before the period, ALL lines in (including transfers and advance settlements), all lines out, closing. Opening + in - out = closing. `opening_kobo`/`closing_kobo` are the sums over accounts and equal the monthly statement's.
+- `income_*`, `expenses_*` are the real income and spending (net of reversals), identical to `/reports/statement`; transfers, advances being given/settled and cash-count adjustments are NOT income or spending.
+- `allocation`: `promised` = church allocations whose period overlaps this report; `received` = allocation money that arrived (its `received_on` date) inside the period; `used` = everything spent in the period; `used_percent_of_received` is 0 when nothing was received.
+- `budget_vs_actual`: category budgets whose own period lies inside the report period (month budgets for a month/quarter/year report; the year budget too for a year report - when a budget covers exactly the report period only that one is used).
+- `advances_outstanding`: advances given on or before the period's last day and not yet settled by then.
+- `signatures`: the current active Finance holders.
+
+`format=csv`: `text/csv`, attachment `ksf-account-for-koinonia-global.csv`, columns `section,label,amount_naira,detail` (sections: report, balances, account, allocation, income, expense, adjustments, budget, advance, receipts, signature). Text starting with `= + - @` is neutralised.
+
+`format=html`: a self-contained printable page (`text/html; charset=utf-8`, inline CSS only, no scripts, no images, no outside files; every piece of text is HTML-escaped). Sent with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'` and `X-Content-Type-Options: nosniff`. It needs the sign-in header, so the screens fetch it and show it as a blob/iframe or print it.
+
+## The Steward's private warnings
+
+Private: only Finance holders can reach them. They are NOT in the Admin's Problems page, morning summary, totals, analytics or Assistant (the engine is separate from `pkg/findings`), and the job rows are Finance's own (`fin_job_runs`), not the shared heartbeat table.
+
+### WarningView
+```json
+{"id":4,"created_at":"","check_key":"budget_burn","check_label":"Budget running out early","subject_ref":"cat:1:2026-10","severity":"warning","title":"Transport budget may run out early",
+ "why":"At this pace the Transport budget runs out around 22 Oct, 9 days before the month ends. You have spent ₦50,000 of ₦100,000 in 11 days (about ₦4,545.45 a day).",
+ "data":{"category_id":1,"period":"2026-10","budget_kobo":10000000,"spent_kobo":5000000,"days_passed":11,"days_total":31,"runs_out_on":"2026-10-22","days_early":9},
+ "status":"open","understood_note":"","understood_by_id":0,"first_seen":"","last_seen":"","resolved_at":null}
+```
+Every warning's `why` carries its exact numbers. `data` is the machine-readable form (keys depend on the check). Engine rules: a warning is created the first time a finding appears (`subject_ref` is a stable key per check and subject, unique together with `check_key`); while the finding persists the text, numbers and `last_seen` are refreshed; an `understood` warning stays understood (but is re-opened if the finding becomes more serious); a `resolved` warning is re-opened (same id, `first_seen` kept) if the finding comes back; a warning whose finding has gone away, or whose check was switched off, becomes `resolved`. Nothing is deleted. A check that crashes changes nothing.
+
+### Endpoints
+- `GET /warnings?status=open|understood|resolved|all` (default `open`) -> `[WarningView]`, most serious first then newest (max 500). Other value -> `The status must be open, understood, resolved or all.`
+- `POST /warnings/{id}/understood` `{"note":"The church approved the extra fuel"}` (3..200 letters) -> WarningView with `status:"understood"`. Errors: `Write a short note (3 to 200 letters) saying why this is fine.`, `That warning was not found.`, `That warning has already cleared.`, `That warning is already marked as understood.`
+- `POST /warnings/run` -> `{"created":1,"updated":2,"resolved":0,"open":3}`; at most once a minute: `The checks were run a moment ago. Try again in a minute.` (400)
+- `GET /warning-settings` -> `[{"check_key","label","description","enabled","default_enabled","params":[{"name","label","min","max","default","value"}]}]` (all 15 checks)
+- `PUT /warning-settings/{check_key}` `{"enabled":true,"params":{"min_days":9}}` (either optional) -> the setting. Errors: `I do not know the check x.`, `I do not know the limit x for this check.`, `Days into the month before this check starts must be between 1 and 28.` (each limit is checked against its `min`/`max`). The check runs again at once so the list reflects the change.
+- `GET /summary` -> counts only:
+```json
+{"warnings":{"info":1,"warning":2,"serious":0,"total":3},"receipts_missing":1,"receipts_overdue":1,"advances_overdue":1,"advance_reports_waiting":0,"month_end_items":2,"things_to_look_at":3,"morning_line":"Good morning. Finance has 3 things to look at."}
+```
+`things_to_look_at` = open warnings + advance reports waiting. `morning_line` is for the Steward's own screen (counts only, no amounts).
+- `GET /forecast?category_id=1` or `?budget_id=4` -> the numbers behind the burn warning:
+```json
+{"scope":"category","category_id":1,"category_name":"Transport","budget_id":4,"has_budget":true,"period":"2026-10","budget_kobo":10000000,"budget":"₦100,000","spent_kobo":5000000,"spent":"₦50,000",
+ "left_kobo":5000000,"left":"₦50,000","days_passed":11,"days_total":31,"daily_pace_kobo":454545,"projected_kobo":14090909,"projected":"₦140,909.09","runs_out_on":"2026-10-22","days_early":9,"on_track":false,"sentence":"..."}
+```
+By category it uses this month's budget for the category (else this year's); with none, `has_budget:false` and the pace only. Neither parameter -> `Pick a category or a budget.`
+- `POST /can-afford` `{"amount":"25,000","category_id":1,"account_id":1,"project_id":0}` ->
+```json
+{"ok":false,"balance_kobo":7000000,"balance_after_kobo":4500000,"balance_after":"₦45,000","budget_period":"2026-10","budget_left_after_kobo":-500000,"budget_left_after":"-₦5,000","notes":["After this, Cash on hand would have ₦45,000.","This would put Transport ₦5,000 over its 2026-10 budget (₦30,000 spent of ₦50,000)."]}
+```
+`ok` is false when the payment would take the account below zero (or the account is switched off) or push its category/project budget over. Restricted-money and church-allocation-pace remarks are notes only and do not change `ok`. Advice only: it writes nothing and blocks nothing.
+
+### The checks (all rule-based; limits are the Steward's to change)
+| key | what it looks at | default limits |
+|---|---|---|
+| `budget_burn` | spending pace of this month's (or year's) category budget; "runs out around 22 Oct, 9 days before the month ends"; serious if within 3 days | `min_days` 5 (1..28; years start after 30 days) |
+| `cash_runway` | balance of active cash+bank+petty accounts / average daily outflow of the last 30 days (net expenses + unreturned advances) | `warn_days` 21, `serious_days` 7 (1..365) |
+| `duplicate_payment` | same payee (any letter case), amounts within a percent, entered within some days (last 60 days; reversed ones ignored) | `days` 5 (1..30), `percent` 2 (0..10) |
+| `unusual_amount` | an expense above median + multiple x MAD of earlier payments to that payee, or in that category, with enough samples (MAD never below a tenth of the median) | `multiple` 4 (2..10), `min_samples` 5 (3..50), `lookback_days` 30 (1..90) |
+| `receipt_missing` | a payment past its receipt due day (uses the Finance settings `receipt_days_*`); serious after N days late | `serious_after_days` 14 |
+| `advance_overdue` | an advance `waiting_confirm`/`open` past its due date | `serious_after_days` 14 |
+| `retirement_mismatch` | a waiting report whose spent + returned is not the amount given | none |
+| `restricted_misuse` | an account holds less than the restricted income still kept aside | none |
+| `category_over_budget` | spending above a category budget (this month/year, or an unclosed past month) or a project budget; serious from N percent | `serious_percent` 120 (101..1000) |
+| `odd_timing` | entries created between 23:00 and 05:00 Nigerian time; refused back-dating attempts into a closed month (recorded in `fin_audit` as `closed_month_attempt`) | `lookback_days` 7, `from_hour` 23, `to_hour` 5 |
+| `reversal_cluster` | N or more reversals by one holder in some days | `min_count` 3 (2..20), `days` 7 (1..30) |
+| `month_end_prep` | from the given day, what blocks closing this month; also months that ended and were never closed (warning) | `from_day` 25 (20..31) |
+| `allocation_pace` | percent of a received church allocation used vs percent of its period passed | `margin` 15 points (1..100); serious beyond twice the margin |
+| `large_payment` (off) | a payment of at least the size, in the last days; info only | `threshold_kobo` 5,000,000 (0..10^12), `lookback_days` 3 |
+| `account_low` (off) | an active account under a floor | `floor_kobo` 1,000,000 (0..10^12) |
+
+## Notifications (the only ones Finance sends; none ever carries an amount, a payee or a balance)
+| to | title | body | `reference_type` / id |
+|---|---|---|---|
+| the person | `You have an advance to confirm` | `Finance has recorded an advance for you. Please open the app and confirm you received it.` | `finance_advance` / advance id |
+| the person | `A reminder from Finance` | `You have an advance that needs your attention. Please open it in the app.` | `finance_advance` / advance id |
+| the person | `Finance sent your advance report back` | `Finance has a question about your report. Please open it in the app.` | `finance_advance` |
+| the person | `Your advance report was accepted` | `Finance accepted your report. Thank you.` | `finance_advance` |
+| the holder who gave it | `An advance was confirmed` | `A person confirmed receiving their advance.` | `finance_advance` |
+| every holder | `An advance report is waiting` | `A person has reported on their advance. It is waiting for you.` | `finance_advance` |
+| every holder (once a day, after 07:00 Nigerian time, only when N > 0) | `Finance` | `Finance has N things to look at.` | `finance_digest` / none |
+
+## The background job
+Started by `cmd.StartFinanceScheduler` (first round 3 minutes after start-up, then every 30 minutes, every round protected with `safego`): runs all checks, sends due advance reminders, and sends the daily digest. The digest is claimed first (`fin_job_runs`, one row per day), so a second round or second server the same day sends nothing; nothing is sent when N is 0 (the day is still claimed). The job writes only to Finance's own tables and to the notifications above; never to the shared `job_runs` or findings tables.
+
+## New tables (additive, automatic migration)
+`fin_advances`, `fin_retirements`, `fin_retirement_lines`, `fin_advance_reminders`, `fin_counts`, `fin_bank_checks`, `fin_warnings`, `fin_warning_settings`, `fin_job_runs`.

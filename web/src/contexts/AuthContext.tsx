@@ -12,7 +12,7 @@ export const AuthContext = createContext<AuthContextType | undefined>(undefined)
 const ALLOWED_ROLES: User['roles'] = [
   'admin', 'surveillance', 'access_control', 'transport_lead', 'transport_dispatcher',
   'transport_coordinator', 'gideon', 'crowd_control', 'traffic_unit', 'quick_response',
-  'monitoring_evaluation', 'transport_conductor', 'inventory', 'secretariat',
+  'monitoring_evaluation', 'transport_conductor', 'inventory', 'secretariat', 'finance',
 ];
 
 function extractAllowedRoles(apiUser: any): User['roles'] {
@@ -185,6 +185,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       navigate('/inventory');
     } else if (role === 'secretariat') {
       navigate('/secretariat');
+    } else if (role === 'finance') {
+      navigate('/finance');
     } else if (role === 'transport_conductor') {
       navigate('/conductor');
     }

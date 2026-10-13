@@ -35,8 +35,8 @@ const (
 	LineExpense       = "expense"
 	LineTransferIn    = "transfer_in"
 	LineTransferOut   = "transfer_out"
-	LineAdvance       = "advance"        // reserved for the advances stage
-	LineAdvanceReturn = "advance_return" // reserved for the advances stage
+	LineAdvance       = "advance"        // cash given to a person (out of the account)
+	LineAdvanceReturn = "advance_return" // an advance being settled: money back in (spent or handed back)
 	LineReversal      = "reversal"
 
 	// Payment methods.
@@ -227,7 +227,8 @@ func (Audit) TableName() string { return "fin_audit" }
 // Tables lists every Finance table (used by migration and by tests).
 func Tables() []interface{} {
 	return []interface{}{&Account{}, &Category{}, &Project{}, &LedgerEntry{}, &Receipt{}, &ReceiptNumber{},
-		&Budget{}, &BudgetChange{}, &Allocation{}, &MonthStatus{}, &Setting{}, &Audit{}}
+		&Budget{}, &BudgetChange{}, &Allocation{}, &MonthStatus{}, &Setting{}, &Audit{},
+		&Advance{}, &Retirement{}, &RetirementLine{}, &AdvanceReminder{}, &Count{}, &BankCheck{}, &Warning{}, &WarningSetting{}, &JobRun{}}
 }
 
 // DefaultExpenseCategories and DefaultIncomeCategories are seeded once; the Steward edits them afterwards.

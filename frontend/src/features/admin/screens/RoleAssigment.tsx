@@ -38,7 +38,7 @@ const RoleAssignment: React.FC = () => {
   // The four Transport roles are permanent account roles too (a person keeps
   // them across programs and is then added to each program's team).
   const assignableRoles = useMemo(
-    () => roles.filter(r => ['admin', 'monitoring_evaluation', 'inventory', 'secretariat', 'transport_lead', 'transport_dispatcher', 'transport_coordinator', 'transport_conductor'].includes(r.name)),
+    () => roles.filter(r => ['admin', 'monitoring_evaluation', 'inventory', 'secretariat', 'finance', 'transport_lead', 'transport_dispatcher', 'transport_coordinator', 'transport_conductor'].includes(r.name)),
     [roles]
   );
   const [updateUserRoles] = useUpdateUserRolesMutation()

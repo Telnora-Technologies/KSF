@@ -16,6 +16,7 @@ import QuickResponseLayout from './pages/quick-response/QuickResponseLayout';
 import MonitoringEvaluationLayout from './pages/monitoring-evaluation/MonitoringEvaluationLayout';
 import InventoryLayout from './pages/inventory/InventoryLayout';
 import SecretariatLayout from './pages/secretariat/SecretariatLayout';
+import FinanceLayout from './pages/finance/FinanceLayout';
 import ConductorLayout from './pages/conductor/ConductorLayout';
 import TutorOverlay from './components/tutor/TutorOverlay';
 
@@ -143,6 +144,16 @@ function App() {
               element={
                 <ProtectedRoute requiredRole="secretariat">
                   <SecretariatLayout />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Finance (the Faithful Steward): only a person who holds the Finance role; the server refuses everyone else */}
+            <Route
+              path="/finance"
+              element={
+                <ProtectedRoute requiredRole="finance">
+                  <FinanceLayout />
                 </ProtectedRoute>
               }
             />

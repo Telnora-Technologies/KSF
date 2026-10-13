@@ -2171,8 +2171,21 @@ Assistant (rule-based): `inv2-handout` (several things to one person, "Kemi coll
 ### Finance (the Faithful Steward) added 2026-10-13 (Stages 0-2, server only)
 New permanent account role `finance` ("Finance (the Faithful Steward)"), given by the Admin in the normal role screen (`PATCH /admin/users/{id}/roles`, Admin Assistant, Add User, bulk import). **Only two people may hold it at once**: a third grant is refused with "Only two people can hold the Finance role. Take it from one of them first." (HTTP 400 on the role screen and Add User; per-row message in the bulk import).
 
-Every route under `/api/v1/finance` is for **Finance holders only** (`AuthMiddlewareFinance`). The Admin and everyone else get HTTP 403 "Only the Finance role can see this." There is no Admin read access, no requests and no notifications; the Finance audit trail is its own table and never enters the shared audit log. Money is whole kobo; the ledger is append-only (reversals only).
+Every route under `/api/v1/finance` is for **Finance holders only** (`AuthMiddlewareFinance`). The Admin and everyone else get HTTP 403 "Only the Finance role can see this." There is no Admin read access, no requests and no money in any notification text; the Finance audit trail is its own table and never enters the shared audit log. Money is whole kobo; the ledger is append-only (reversals only).
 
 Routes: `GET /me`, `GET /dashboard`, `GET /audit`, `GET|PUT /settings`, `GET|POST /accounts`, `PATCH /accounts/{id}`, `GET|POST /categories`, `PATCH /categories/{id}`, `GET|POST /projects`, `PATCH /projects/{id}`, `POST /income`, `POST /payments`, `POST /payments/{id}/receipt`, `GET /receipts/missing`, `POST /transfers`, `POST /entries/{id}/reverse`, `GET /ledger`, `GET /reports/statement`, `GET /reports/by-category`, `GET /reports/audit-pack` (`format=csv` for a file), `GET /months`, `POST /months/{YYYY-MM}/close`, `GET|POST /budgets`, `PATCH /budgets/{id}`, `GET /budgets/{id}/changes`, `GET|POST /allocations`, `POST /allocations/{id}/received`, `GET /allocations/summary`.
 
 Exact request and response bodies, enums, rules and error sentences: see `FINANCE_CONTRACT.md`.
+
+
+### Finance stages 3-6 added 2026-10-14 (server only, not deployed)
+All under `/api/v1/finance` (Finance holders only, everyone else 403) unless stated. Exact bodies, enums, rules and error sentences: `FINANCE_CONTRACT.md` ("Stages 3-6").
+
+Advances: `POST /advances` (give cash to a person), `GET /advances?status=&person=&overdue=true`, `GET /advances/holdings`, `GET /advances/{id}`, `POST /advances/{id}/retire` (Steward reports for a person without the app), `POST /advances/{id}/accept-retirement`, `POST /advances/{id}/send-back`.
+Reconciliation: `POST|GET /counts` (`dry_run` previews), `POST|GET /bank-checks`, `GET /months/{YYYY-MM}/checklist` (`POST /months/{m}/close` now also returns `warnings[]`).
+Report for Koinonia Global: `GET /reports/church?month=|quarter=|year=` with `&format=json|csv|html`.
+Private warnings: `GET /warnings?status=`, `POST /warnings/{id}/understood`, `POST /warnings/run` (once a minute), `GET /warning-settings`, `PUT /warning-settings/{check_key}`, `GET /summary`, `GET /forecast?category_id=|budget_id=`, `POST /can-afford`.
+
+The ONLY routes open to people who are not Finance holders (any signed-in person, acting on their OWN advances only; someone else's answers "That advance was not found."): `GET /api/v1/finance-me/advances`, `POST /api/v1/finance-me/advances/{id}/confirm` (`unlock_method` biometric|pin, optional latitude/longitude), `POST /api/v1/finance-me/advances/{id}/retire`.
+
+Notifications now exist for the advance flow and a once-a-day private digest to the Finance holders; none ever carries an amount. A background job (`cmd.StartFinanceScheduler`, every 30 minutes) runs the checks, the advance reminders and the digest.

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, ArrowRight, Crosshair, Users, Siren, Zap, ClipboardCheck, Info, KeyRound, Package, ScrollText } from 'lucide-react';
+import { Shield, Eye, DoorOpen, Truck, Radio, MapPin, ArrowRight, Crosshair, Users, Siren, Zap, ClipboardCheck, Info, KeyRound, Package, ScrollText, Landmark } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import Button from '../components/ui/Button';
 import ChangePasswordModal from '../components/modals/ChangePasswordModal';
@@ -140,6 +140,19 @@ const RoleSelector: React.FC = () => {
         'Meetings & Minutes',
         'Actions & Letters',
         'Notices & Register',
+      ],
+    },
+    {
+      id: 'finance',
+      title: 'Finance',
+      description: 'Keep the money of the department faithfully: money in, payments, budgets and reports (the Faithful Steward)',
+      icon: Landmark,
+      color: 'bg-teal-700',
+      hoverColor: 'hover:bg-teal-800',
+      features: [
+        'Money In & Payments',
+        'Budgets & Accounts',
+        'Reports',
       ],
     },
     {

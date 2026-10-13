@@ -434,6 +434,40 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   },
 
   // ═══════════════════════════════════════════════════
+  // FINANCE - the Faithful Steward: the department's money (at most two holders). Nobody else can open any of
+  // these screens, the Admin included, and the server refuses everyone else too. No requests, no approvals.
+  // Every new screen of this role MUST be listed here, or the route guard sends the person back to the dashboard.
+  // ═══════════════════════════════════════════════════
+  finance: {
+    allowedScreens: [
+      'dashboard', 'financeMoneyIn', 'financePayments', 'financeLedger', 'financeAccounts', 'financeBudgets',
+      'financeReceipts', 'financeReports', 'financeSetup', 'financeAudit',
+      'notifications', 'settings', 'chat',
+    ],
+    features: {
+      incidentReporting: false, incidentManagement: false, incidentClose: false,
+      incidentEscalate: false, incidentReassign: false, incidentDelete: false,
+      incidentReopenClosed: false, viewOwnIncidents: false, viewAllIncidents: false,
+      viewAssignedIncidents: false,
+      vipManagement: false, vipView: false, vehicleControl: false, vehicleTracking: false,
+      cameraFeeds: false, surveillance: false, facialRecognition: false, scannerIdVerify: false,
+      zoneControl: false,
+      liveGPS: false, gpsTrackOthers: false, gpsTrackSelf: false,
+      broadcastSend: false, broadcastReceive: true,
+      communication: true, commandChannel: false, qrfChannel: false, unitChat: false,
+      shiftManagement: false, shiftCreate: false, shiftView: false,
+      teamManagement: false, teamViewOwn: false, teamViewAll: false,
+      userManagement: false, roleManagement: false, systemConfig: false,
+      analytics: false, auditLogs: false, trainingSOPs: false,
+      emergencyAlerts: false, sosButton: false, alertQRF: false, alertGideon: false, alertAdmin: false,
+      badgeManagement: false, qrGeneration: false,
+      parkingManagement: false, transportFeatures: false,
+      operationManagement: false,
+      performanceMetrics: false, performanceOwnUnit: false, performanceGlobal: false,
+    },
+  },
+
+  // ═══════════════════════════════════════════════════
   // SECRETARIAT - the Secretary: meetings, minutes, actions, letters, notices, register, library, operation
   // files. Works with and answers to the Admin (never a Gideon). No money, no operation roster.
   // Every new screen of this role MUST be listed here AND be reachable through canAccessScreen

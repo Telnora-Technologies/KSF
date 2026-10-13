@@ -87,7 +87,7 @@ func CreateAccount(actor userModel.Users, in CreateAccountIn) (AccountView, erro
 		return AccountView{}, refuse("There is already an account with that name.")
 	}
 	var acct model.Account
-	err = db.Transaction(func(tx *gorm.DB) error {
+	err = finTx(db, func(tx *gorm.DB) error {
 		acct = model.Account{Name: name, Type: in.Type, Currency: "NGN", Active: true}
 		if err := tx.Create(&acct).Error; err != nil {
 			return err

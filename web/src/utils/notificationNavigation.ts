@@ -10,6 +10,7 @@ const PAGES: Record<string, string[]> = {
   '/admin': ['reports', 'incidents', 'operations', 'chat', 'operation-map', 'routine-checks', 'bulk-import', 'attendance', 'schedules', 'alerts', 'findings'],
   '/gideon': ['incidents', 'shifts', 'chat', 'operation-map', 'routine-checks', 'attendance', 'alerts'],
   '/inventory': ['items', 'requests', 'reports', 'chat'],
+  '/finance': ['chat'],
   '/secretariat': ['meetings', 'minutes', 'actions', 'letters', 'notices', 'register', 'library', 'chat'],
   '/m-and-e': ['reports', 'incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
   '/surveillance': ['incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],

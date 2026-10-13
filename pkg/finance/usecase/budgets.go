@@ -190,7 +190,7 @@ func CreateBudget(actor userModel.Users, in BudgetIn) (BudgetView, error) {
 	if n > 0 {
 		return BudgetView{}, refuse("There is already a budget for that. Change its amount instead.")
 	}
-	err = db.Transaction(func(tx *gorm.DB) error {
+	err = finTx(db, func(tx *gorm.DB) error {
 		if err := tx.Create(&b).Error; err != nil {
 			return err
 		}
@@ -225,7 +225,7 @@ func ChangeBudget(actor userModel.Users, id uint, amount Amount, reason string) 
 		return BudgetView{}, refuse("That budget was not found.")
 	}
 	old := b.AmountKobo
-	err = db.Transaction(func(tx *gorm.DB) error {
+	err = finTx(db, func(tx *gorm.DB) error {
 		if err := tx.Model(&model.Budget{}).Where("id = ?", id).Update("amount_kobo", int64(amt)).Error; err != nil {
 			return err
 		}
@@ -320,7 +320,7 @@ func CreateAllocation(actor userModel.Users, in AllocationIn) (AllocationView, e
 	}
 	db := dbh()
 	a := model.Allocation{Period: p, AmountKobo: int64(amt), Note: trim(in.Note, 255), CreatedByID: actor.ID}
-	err = db.Transaction(func(tx *gorm.DB) error {
+	err = finTx(db, func(tx *gorm.DB) error {
 		if err := tx.Create(&a).Error; err != nil {
 			return err
 		}
@@ -355,7 +355,7 @@ func MarkAllocationReceived(actor userModel.Users, id, accountID uint, date stri
 	if a.Received {
 		return AllocationView{}, refuse("That allocation was already recorded as received.")
 	}
-	err = db.Transaction(func(tx *gorm.DB) error {
+	err = finTx(db, func(tx *gorm.DB) error {
 		if err := receiveAllocation(tx, actor, &a, accountID, d); err != nil {
 			return err
 		}

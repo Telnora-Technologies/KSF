@@ -10,6 +10,7 @@ import (
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	operationsUsecase "github.com/ksf-service/pkg/operations/usecase"
+	financeUsecase "github.com/ksf-service/pkg/finance/usecase"
 	findingsUsecase "github.com/ksf-service/pkg/findings/usecase"
 	secretariatUsecase "github.com/ksf-service/pkg/secretariat/usecase"
 	ruleEngineUsecase "github.com/ksf-service/pkg/rule_engine/usecase"
@@ -362,4 +363,22 @@ func runOperationStartCheck() {
 	} else if n > 0 {
 		log.Printf("operation start scheduler: reminded about %d operation(s) starting soon\n", n)
 	}
+}
+// StartFinanceScheduler runs the Steward's private Finance job every 30 minutes: the smart checks, the advance
+// reminders and, once a day after 07:00 Nigerian time, the private digest to the Finance holders (no amounts in any
+// text). It writes only to Finance's own tables and the holders' and recipients' notifications - never the shared
+// job heartbeat or findings tables the Admin can see.
+func StartFinanceScheduler() {
+	go func() {
+		defer safego.Recover("cmd.StartFinanceScheduler")
+		first := time.NewTimer(3 * time.Minute)
+		defer first.Stop()
+		<-first.C
+		safego.Run("finance round (start-up)", financeUsecase.RunScheduledJobs)
+		ticker := time.NewTicker(30 * time.Minute)
+		defer ticker.Stop()
+		for range ticker.C {
+			safego.Run("finance round", financeUsecase.RunScheduledJobs)
+		}
+	}()
 }

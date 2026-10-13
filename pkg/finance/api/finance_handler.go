@@ -475,10 +475,13 @@ func AllocationsSummary(w http.ResponseWriter, r *http.Request) {
 
 // Router registers every Finance route under /api/v1/finance, all behind the Finance-holders-only middleware.
 // (The Admin is not let in.)
-func Router(router *mux.Router) { RouterWith(router, req.AuthMiddlewareFinance) }
+func Router(router *mux.Router) {
+	RouterWith(router, req.AuthMiddlewareFinance, req.AuthMiddleware)
+}
 
-// RouterWith is Router with the access middleware chosen by the caller (tests pass a stand-in for the token check).
-func RouterWith(router *mux.Router, auth mux.MiddlewareFunc) {
+// RouterWith is Router with the access middleware chosen by the caller (tests pass stand-ins for the token check):
+// auth guards /api/v1/finance (holders only), meAuth guards /api/v1/finance-me (any signed-in person, own data only).
+func RouterWith(router *mux.Router, auth mux.MiddlewareFunc, meAuth mux.MiddlewareFunc) {
 	g := router.PathPrefix("/api/v1/finance").Subrouter()
 	g.Use(auth)
 	g.HandleFunc("/me", Me).Methods("GET")
@@ -515,4 +518,34 @@ func RouterWith(router *mux.Router, auth mux.MiddlewareFunc) {
 	g.HandleFunc("/allocations", CreateAllocation).Methods("POST")
 	g.HandleFunc("/allocations/summary", AllocationsSummary).Methods("GET")
 	g.HandleFunc("/allocations/{id:[0-9]+}/received", AllocationReceived).Methods("POST")
+	g.HandleFunc("/advances", GiveAdvance).Methods("POST")
+	g.HandleFunc("/advances", ListAdvances).Methods("GET")
+	g.HandleFunc("/advances/holdings", AdvanceHoldings).Methods("GET")
+	g.HandleFunc("/advances/{id:[0-9]+}", GetAdvance).Methods("GET")
+	g.HandleFunc("/advances/{id:[0-9]+}/retire", RetireForPerson).Methods("POST")
+	g.HandleFunc("/advances/{id:[0-9]+}/accept-retirement", AcceptRetirement).Methods("POST")
+	g.HandleFunc("/advances/{id:[0-9]+}/send-back", SendBackRetirement).Methods("POST")
+	g.HandleFunc("/counts", RecordCount).Methods("POST")
+	g.HandleFunc("/counts", ListCounts).Methods("GET")
+	g.HandleFunc("/bank-checks", CheckBank).Methods("POST")
+	g.HandleFunc("/bank-checks", ListBankChecks).Methods("GET")
+	g.HandleFunc("/months/{month}/checklist", MonthChecklist).Methods("GET")
+	g.HandleFunc("/reports/church", ChurchReport).Methods("GET")
+	g.HandleFunc("/warnings", ListWarnings).Methods("GET")
+	g.HandleFunc("/warnings/run", RunWarnings).Methods("POST")
+	g.HandleFunc("/warnings/{id:[0-9]+}/understood", WarningUnderstood).Methods("POST")
+	g.HandleFunc("/warning-settings", ListWarningSettings).Methods("GET")
+	g.HandleFunc("/warning-settings/{check_key}", SaveWarningSetting).Methods("PUT")
+	g.HandleFunc("/summary", GetSummary).Methods("GET")
+	g.HandleFunc("/forecast", GetForecast).Methods("GET")
+	g.HandleFunc("/can-afford", CanAfford).Methods("POST")
+
+	// The only routes open to people who are not Finance holders. They act on the caller's OWN advances only.
+	me := router.PathPrefix("/api/v1/finance-me").Subrouter()
+	me.Use(meAuth)
+	me.HandleFunc("/advances", MyAdvances).Methods("GET")
+	me.HandleFunc("/advances/{id:[0-9]+}/confirm", ConfirmMyAdvance).Methods("POST")
+	me.HandleFunc("/advances/{id:[0-9]+}/retire", RetireMyAdvance).Methods("POST")
 }
+
+func muxVar(r *http.Request, key string) string { return mux.Vars(r)[key] }

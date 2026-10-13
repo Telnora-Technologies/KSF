@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ksf-service/config/database"
@@ -245,6 +246,7 @@ func insertLine(tx *gorm.DB, actor userModel.Users, in lineIn) (model.LedgerEntr
 	}
 	month := in.OccurredOn[:7]
 	if monthClosed(tx, month) {
+		noteClosedAttempt(actor, in.OccurredOn)
 		return model.LedgerEntry{}, refuse("That date is in a month that has been closed (" + month + "). Use a date in the open month.")
 	}
 	if in.Direction == model.DirOut {
@@ -268,6 +270,47 @@ func insertLine(tx *gorm.DB, actor userModel.Users, in lineIn) (model.LedgerEntr
 		return model.LedgerEntry{}, err
 	}
 	return e, nil
+}
+
+// ---------------------------------------------------------------- transactions and refused back-dating
+
+type closedAttempt struct {
+	userID uint
+	name   string
+	date   string
+}
+
+var (
+	attemptsMu      sync.Mutex
+	pendingAttempts []closedAttempt
+)
+
+// noteClosedAttempt remembers that someone tried to write a line into a closed month. The refused request's
+// transaction is rolled back, so the note is written to Finance's own audit trail just after it (flushAttempts).
+func noteClosedAttempt(actor userModel.Users, date string) {
+	attemptsMu.Lock()
+	defer attemptsMu.Unlock()
+	if len(pendingAttempts) < 200 {
+		pendingAttempts = append(pendingAttempts, closedAttempt{userID: actor.ID, name: personName(actor), date: date})
+	}
+}
+
+func flushAttempts(db *gorm.DB) {
+	attemptsMu.Lock()
+	list := pendingAttempts
+	pendingAttempts = nil
+	attemptsMu.Unlock()
+	for _, a := range list {
+		db.Create(&model.Audit{UserID: a.userID, UserName: a.name, Action: "closed_month_attempt",
+			Details: "tried to enter a line dated " + a.date + " in a month that is closed"})
+	}
+}
+
+// finTx runs fn in a transaction and then records any refused back-dating attempts in Finance's own trail.
+func finTx(db *gorm.DB, fn func(tx *gorm.DB) error) error {
+	err := db.Transaction(fn)
+	flushAttempts(db)
+	return err
 }
 
 // ---------------------------------------------------------------- receipt numbers

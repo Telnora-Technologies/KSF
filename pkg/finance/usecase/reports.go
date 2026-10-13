@@ -327,6 +327,8 @@ type MonthView struct {
 	ClosedAt        string `json:"closed_at,omitempty"`
 	Note            string `json:"note,omitempty"`
 	ReceiptsMissing int    `json:"receipts_missing,omitempty"`
+	// Warnings lists what was still open when the month was closed (the closing checklist); closing is never refused for them.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 func ListMonths(actor userModel.Users) ([]MonthView, error) {
@@ -364,7 +366,7 @@ func CloseMonth(actor userModel.Users, month, note string) (MonthView, error) {
 	}
 	t := now()
 	ms := model.MonthStatus{Month: month, Status: model.MonthClosed, ClosedByID: actor.ID, ClosedAt: &t, Note: trim(note, 255)}
-	err := db.Transaction(func(tx *gorm.DB) error {
+	err := finTx(db, func(tx *gorm.DB) error {
 		if err := tx.Create(&ms).Error; err != nil {
 			return refuse("That month is already closed.")
 		}
@@ -380,7 +382,8 @@ func CloseMonth(actor userModel.Users, month, note string) (MonthView, error) {
 			missing++
 		}
 	}
-	return MonthView{Month: month, Status: model.MonthClosed, ClosedAt: t.In(wat).Format("2006-01-02 15:04"), Note: ms.Note, ReceiptsMissing: missing}, nil
+	return MonthView{Month: month, Status: model.MonthClosed, ClosedAt: t.In(wat).Format("2006-01-02 15:04"), Note: ms.Note, ReceiptsMissing: missing,
+		Warnings: checklistWarnings(buildChecklist(db, month))}, nil
 }
 
 // ---------------------------------------------------------------- audit trail and "me"

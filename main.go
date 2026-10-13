@@ -64,6 +64,8 @@ func main() {
 	cmd.StartIncidentArchiveScheduler()
 	//start the in-process Rule Engine scheduler for missed-checkin/GPS-anomaly triggers
 	cmd.StartRuleEngineScheduler()
+	//start the in-process Finance job (private checks, advance reminders, daily digest)
+	cmd.StartFinanceScheduler()
 	//start application
 	numWorkers := runtime.NumCPU()
 	environment := os.Getenv("ENVIRONMENT")
