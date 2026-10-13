@@ -1,153 +1,145 @@
-# Finance role (the "Faithful Steward"): plan (draft for owner approval, 2026-10-13)
+# Finance role (the "Faithful Steward"): plan v2 (draft for owner approval, 2026-10-13)
 
 Status: PLAN ONLY. Nothing is built. Build starts when the owner says "go". Nothing is deployed until the owner says "deploy".
 
+v2 change (owner, same day): KSF is a **department of the church Koinonia Global**. Finance is therefore the **department's own money**, not tied to operations. Operations stay optional: a spend or budget may be tagged with an operation or event for reporting, but nothing depends on it.
+
 ## What it is
 
-A new permanent role, **Finance**, nickname **the Faithful Steward**. Like M&E, Secretariat and Inventory it is not tied to an operation. It is the only place in the whole system where money lives. (The rule "no money in Inventory or Secretariat" stays exactly as it is: Finance is the single exception, and Inventory still never gets prices or values.)
+A new permanent role, **Finance**, nickname **the Faithful Steward**. Like M&E, Secretariat and Inventory it is not tied to an operation. It is the only place in the system where money lives. (The rule "no money in Inventory or Secretariat" stays exactly as it is, and Inventory still never gets prices or values.)
 
-The Steward's job in one line: *know where every naira went, where it is going, and warn early when something looks wrong, with a full paper trail that nobody can quietly rewrite.*
+The Steward's job in one line: *keep the department's money faithfully: know where every naira came from and where it went, warn early when something looks wrong, and be able to give the church leadership a clean account at any time.*
 
-The Steward answers to the Admin. The Admin sees everything Finance sees and approves the big things. Nobody else sees money, except the narrow views listed under "Who sees what".
+The Steward answers to the Admin (the department head). The Admin sees everything Finance sees and approves the big things. Because KSF is accountable upward to the church, the plan includes a **report for Koinonia Global** (the monthly account and the audit pack) that the Admin can hand over.
 
 ## Decisions taken (defaults; tell me any you want different)
 
-1. **One currency, Naira (NGN), Nigerian time (WAT).** Amounts are stored as whole kobo (integers), never decimals, so there are no rounding errors. A currency column is kept so another currency could be added later; version 1 uses one.
-2. **The record can never be rewritten.** Every money movement is a line in an append-only ledger (the same idea as the inventory ledger). A mistake is fixed by a reversal line with a reason, never by editing or deleting. Nothing is ever deleted.
-3. **Two sets of eyes on big money.** The Admin sets thresholds. Below the limit the Steward can pay alone (still fully recorded). Above it, the Admin must approve first. The Steward can never approve their own spending, and the Admin cannot be bypassed by the Assistant either.
-4. **Money is private.** Finance and Admin only. The Assistant refuses money questions from every other role in plain words. Money never appears in broadcasts, chat previews, push notification text (the notification says "Finance needs you", never the amount), or the Guide screenshots.
-5. **No AI.** The Assistant stays rule-based (your earlier decision). "Intelligent" here means careful arithmetic, pattern checks and plain-language reasons the Steward can read, not a language model. Every warning says *why* it was raised and what number it was based on.
-6. **No payroll in version 1.** Allowances and payments to people are recorded as payments with a purpose. Salaries, tax and pension are a separate, much bigger project.
-7. **Same pattern as the other roles:** four-layer Go module `pkg/finance`, a `Who` rule on every Assistant flow, web and phone screens, Guide topics, tutor lessons, findings checks.
+1. **One currency, Naira (NGN), Nigerian time (WAT).** Amounts are stored as whole kobo (integers), never decimals. A currency column is kept for later.
+2. **The record can never be rewritten.** Every money movement is an append-only ledger line. A mistake is fixed by a reversal with a reason, never by editing or deleting. Nothing is ever deleted.
+3. **Two sets of eyes on big money.** The Admin sets limits. Below the limit the Steward can pay alone (fully recorded). Above it the Admin must approve first. The Steward can never approve their own spending, and the Assistant cannot bypass the Admin.
+4. **Money is private.** Finance and Admin only. The Assistant refuses money questions from every other role in plain words. Notifications never contain amounts.
+5. **No AI.** Rule-based Assistant (your earlier decision). "Intelligent" means careful arithmetic, pattern checks and plain-language reasons, each saying why and showing the numbers.
+6. **No payroll or tax in version 1.** Allowances/welfare paid to people are recorded as payments with a purpose.
+7. **Same pattern as the other roles:** four-layer Go module `pkg/finance`, `Who` rule on every Assistant flow, web and phone screens, Guide topics, tutor lessons, findings checks.
 
-## The money story (what the Steward actually does)
+## The money story
 
-### 1. Accounts (where money sits)
-Main cash, Bank, Petty cash, and one **Operation fund** per operation when money is set aside for it. Every line moves money from one account to another or in/out of the organisation. The Steward can see each balance and its full history.
+### 1. Accounts (where the department's money sits)
+Cash on hand, Bank, Petty cash, and optional **named funds** the Steward creates (for example "Welfare fund", "Equipment fund", "Outreach fund"). Each has a balance and full history. Money can move between accounts (a transfer is two linked lines).
 
-### 2. Money in
-Record contributions, donations, grants, and any other income: who from (a name, not necessarily a user), amount, date, purpose, which account it went into, and a **receipt number** (auto-numbered, printable). Restricted gifts ("only for the Jericho March") are tagged so they cannot be spent elsewhere without a warning.
+### 2. Money in (sources are set up by the Steward; defaults below)
+- **Allocation from Koinonia Global** (the church sends the department its budget/release).
+- **Department contributions** (members' dues or special offerings, recorded as a total per occasion or per giver, as you prefer).
+- **Donations and gifts** (a name, not necessarily a user), **other income**.
+- Each entry: source, amount, date, account, purpose, an auto-numbered **receipt number** (printable), and an optional note. **Restricted money** ("only for welfare") is tagged and warned about if spent elsewhere.
 
 ### 3. Budgets
-- A budget per **operation** (by category: transport, feeding, equipment-running costs, communication, medical, other) and a general monthly budget per category.
-- Always visible: budget, committed (approved but not yet paid), spent, left.
-- Changing a budget is a recorded change with a reason, never an overwrite.
+- A **yearly/monthly budget per category** (for example transport, welfare, equipment running costs, communication, training, events, administration, other). Categories are the Steward's to edit.
+- Optional **project/event budgets** (a department event, a camp, an outreach) with their own lines, created when needed. They can be linked to an operation but do not have to be.
+- Always visible: budget, committed (approved, not yet paid), spent, left. Changes to a budget are recorded with a reason.
+- If the church gives the department a yearly allocation, the budget can be shown against that allocation.
 
 ### 4. Asking for money (funds requests)
-Mirrors the equipment request you just approved:
-- Gideon and team leads (and the Admin) ask for money for an operation: amount, purpose, category, needed-by date (real calendar).
-- The Steward reviews (checks budget and balance), then **approves, queries or declines with a reason**. Above the Admin's limit it goes to the Admin to approve.
-- The requester is told the decision. The team lead and Gideon get the quiet FYI, nobody gets two notices.
-- Ordinary officers do not ask for money (they ask their team lead). Easy to open up later.
+- Who may ask: **Admin, Gideon, and the holders of the permanent roles** (Guardian, Secretary, M&E, Transport) for their area's needs, plus team leads. Ordinary officers ask their lead (easy to open up later).
+- A request: amount, purpose, category, needed-by date (real calendar), optional project/operation, note.
+- The Steward reviews (budget and balance check), then **approves, queries or declines with a reason**. Above the Admin's limit it goes to the Admin.
+- The requester is told. The requester's lead and the Admin get a quiet FYI. Nobody gets two notices.
 
 ### 5. Paying out
-- The Steward records a payment: to a person or vendor, amount, from which account, purpose, operation, category, method (cash, transfer, other) and reference.
-- **Receipt photo** is attached (camera or library on the phone, file on web), resized for the server, stored privately. A payment without a receipt is allowed but flagged "receipt missing" and chased.
-- For cash given to a person (an **advance**), the recipient confirms receipt on their dashboard with fingerprint/PIN, exactly like equipment, or the Steward ticks "collected in person" for people who do not use the app.
+- The Steward records a payment: to a person or vendor, amount, from which account, purpose, category, method (cash, transfer, other), reference, optional project/operation.
+- **Receipt photo** attached (camera or library on the phone, file on web), resized and stored privately. A payment with no receipt is allowed but flagged and chased.
+- Cash handed to a person is an **advance**: the person confirms receipt on their dashboard with fingerprint/PIN (the same flow as equipment), or the Steward ticks "collected in person" for people who do not use the app.
 
-### 6. Advances and retirement (the part that usually goes wrong)
-- Money given to a person for an operation is an **advance**. They must **retire** it: report what was spent (lines with receipt photos) and return what is left.
-- The Steward sees every open advance, who holds it, how long, and what is unretired. Overdue advances are chased automatically with a reminder, then escalated to the Admin.
-- Unspent money returned is a normal ledger line back into the account.
+### 6. Advances and retirement
+- The person **retires** the advance: reports what was spent (lines with receipt photos) and returns what is left.
+- The Steward sees every open advance, who holds it, how long, what is unretired. Overdue advances are reminded automatically, then escalated to the Admin.
 
-### 7. Reconciliation
-- **Cash count**: the Steward counts the petty cash and enters the number; the system shows the difference to the record and asks for a reason before closing it (same idea as stock-take).
-- **Bank check**: enter the bank balance (or the statement lines in a simple list) and the system shows what does not match.
-- **Monthly close**: a checklist (receipts missing, open advances, unmatched items, budgets reviewed). Closing a month locks it: later corrections can only be reversals dated into the open month, with the Admin told.
+### 7. Reconciliation and monthly close
+- **Cash count** (petty cash and cash on hand): enter the count, see the difference, give a reason before closing it.
+- **Bank check**: enter the bank balance or statement lines; the system shows what does not match.
+- **Monthly close**: a checklist (receipts missing, open advances, unmatched items, budgets reviewed). Closing locks the month; later corrections are reversals dated into the open month and the Admin is told.
 
 ### 8. Reports
-Monthly statement, operation spend versus budget, spend by category, outstanding advances, income by source, and an **audit pack** (the ledger for a period as a printable page and a spreadsheet file). Read-only for the Admin at any time.
+Monthly statement, spend against budget, spend by category, outstanding advances, income by source, **the report for Koinonia Global** (a clean printable monthly account), and an **audit pack** (ledger for a period, printable and as a spreadsheet file). Read-only for the Admin at any time.
 
 ## The "intelligent" part (rule-based, explainable, no AI)
 
-All of these run as checks in the Findings module you already have (so they appear on the Admin's Problems page, the morning summary, and the Steward's own dashboard), each with a plain "why".
+All run as checks in the Findings module you already have (Admin Problems page, morning summary, the Steward's dashboard), each with a plain "why" and its numbers.
 
-1. **Burn forecast.** From spending so far and the operation's end date: "At this pace the Jericho March budget runs out around 22 Oct, 4 days before it ends." Based on a simple pace calculation, shown with the numbers.
-2. **Cash runway.** "At the last 30 days' average, Main cash lasts about 18 days."
+1. **Budget burn forecast.** "At this pace the Transport budget runs out around 22 Oct, 9 days before the month ends."
+2. **Cash runway.** "At the last 30 days' average, Cash on hand lasts about 18 days."
 3. **Possible duplicate payment.** Same payee and amount (or nearly) within a few days.
-4. **Unusual amount.** A payment far above the usual for that category or payee (compared with the median of past ones, not the average, so one big past payment does not hide the next).
-5. **Just under the limit.** Several payments to the same payee that together pass the approval limit but each sit just under it (a splitting pattern).
-6. **Receipt missing** for more than N days. **Advance overdue** for more than N days. **Retirement does not add up** (spent + returned does not equal the advance).
-7. **Restricted money used elsewhere**, **budget category exceeded**, **account would go negative** (blocked before it happens).
-8. **Odd timing**: entries at unusual hours or on a closed day, reversals clustering on one person.
-9. **Can we afford this?** Before approving, the Steward (or Assistant) gets a one-line check: balance after, budget after, and any open commitments it collides with.
-10. **Smart entry.** The Assistant understands Nigerian money wording: "15k", "N15,000", "fifteen thousand", "two and half million", with typos, and suggests the category and operation from earlier payments to the same payee ("last 3 payments to Musa were Transport").
+4. **Unusual amount.** Far above the usual for that category or payee (compared with the median of past ones, so one big past payment does not hide the next).
+5. **Just under the limit.** Several payments to one payee that together pass the approval limit but each sit just under it (splitting).
+6. **Receipt missing** too long. **Advance overdue.** **Retirement does not add up.**
+7. **Restricted money used elsewhere**, **category over budget**, **account would go negative** (blocked before it happens).
+8. **Odd timing**: unusual hours, entries on a closed day, reversals clustering on one person.
+9. **Can we afford this?** A one-line check before approving: balance after, budget after, commitments it collides with.
+10. **Smart entry.** Understands Nigerian money wording ("15k", "N15,000", "fifteen thousand", "two and half million"), typos and corrections, and suggests the category from earlier payments to the same payee.
 11. **Month-end preparation.** "Three things to fix before you can close October."
-12. **Explain / Why?** Every warning and every suggestion answers "Why?" in plain words with the exact numbers used. The Steward can mark a finding as understood with a note (it stays in the record).
+12. **Why? / Understood.** Every warning answers "Why?" with the exact numbers. The Steward can mark a finding understood with a note (it stays in the record).
+13. **Church-allocation tracking** (if you use allocations): "You have used 64% of this quarter's allocation, 41% of the quarter has passed."
 
-Checks have on/off switches and limits that the Admin can change through the existing check settings (and by sentence), just like the other findings.
+Checks have on/off switches and limits the Admin can change, like the other findings.
 
 ## Assistant (Finance flows with a `Who` rule: Steward and Admin only)
 
-Rule-based flows with the same safety core as the Admin Assistant (confirm ticket, "Yes" before doing, read-back verify, rate limit, per-person lock):
-- Record money in / a payment / an expense, with item lines and receipt reminder.
-- Approve / query / decline a funds request; approve above the limit (Admin only).
-- Give an advance, record that someone retired one, mark returned, "kemi collected 20,000 for fuel, in person".
-- Reverse an entry (with reason).
-- Questions: balances, "how much have we spent on the Jericho March", "what is left in transport", "who holds advances", "what is overdue", "last 10 payments to Musa", "how is October looking", "what do we owe".
-- Reminders and chases: "remind Kemi to retire his advance".
-- Forecast and "can we afford ..." questions; "why did you flag that?".
-- Multi-step plans (for example "pay Musa 20k for fuel for the gate operation and note it as urgent") use the existing plan engine.
-- Typos, Nigerian English, voice dictation clean-up, corrections ("no, 25k"), same as the other roles.
-- Other roles asking about money get a plain refusal and, where useful, the right person to ask.
+Same safety core as the Admin Assistant (confirm with "Yes" before doing, read-back verify, rate limit, per-person lock):
+- Record money in, a payment, an expense; give an advance; record that someone retired one; mark returned; "kemi collected 20,000 for fuel, in person".
+- Approve / query / decline a funds request; approve above the limit (Admin only); reverse an entry (with reason).
+- Questions: balances, "how much have we spent on transport this month", "what is left in welfare", "who holds advances", "what is overdue", "last 10 payments to Musa", "how is October looking", "how much have we used of the church allocation".
+- Reminders and chases, forecasts, "can we afford ...", "why did you flag that?", multi-step plans, voice clean-up, corrections.
+- Other roles asking about money get a plain refusal and the right person to ask.
 
-## Screens (web first for the desk work; phone for approvals and field)
+## Screens (web for the desk work; phone for approvals and the field)
 
 **Steward workspace (web and phone):** dashboard (balances, what needs me, warnings), Money in, Payments, Funds requests, Advances, Budgets, Reconciliation, Reports, Receipts to chase.
-**Admin (web and phone):** a "Finance" view: balances, requests waiting for approval (approve with fingerprint/PIN on phone), warnings, reports, and the limits and check settings.
-**Gideon / team lead:** "Ask for money" form and "My requests and advances" list; Gideon also sees his own operation's budget versus spent (totals only, no payee details). Everyone with an advance sees and retires their own.
-Same house style as the rest: real calendar for dates, plain words, 44px targets, dark and light.
+**Admin (web and phone):** a "Finance" view: balances, requests waiting for approval (fingerprint/PIN on phone), warnings, reports for Koinonia Global, limits and check settings.
+**Requesters:** "Ask for money" and "My requests and advances".
+House style as elsewhere: real calendar for dates, plain words, 44px targets, dark and light.
 
 ## Who sees what
 
 | Person | Sees |
 |---|---|
 | Finance (Steward) | everything |
-| Admin | everything, approves above the limit, sets limits and checks |
-| Gideon | his operation's budget, committed, spent, left; his own requests |
-| Team lead | their own requests and advances |
+| Admin | everything; approves above the limit; sets limits and checks |
+| Role holders and leads who may ask | their own requests and advances; totals for their own area's budget only if the Admin turns it on |
 | Anyone holding an advance | their own advance and its retirement |
 | Everyone else | nothing about money |
 
 ## Safety rules I will keep
 
-- Append-only ledger; reversals only; closed months locked; every change audited with who, when and why.
-- Steward cannot approve their own spending; Admin approval above the limit cannot be skipped by any route, including the Assistant and bulk actions.
-- Payments from the phone need fingerprint or PIN (the same secure check as check-in).
-- Receipt photos stored privately, type- and size-checked, never publicly linked.
-- Amounts are integers in kobo; no floating point money anywhere.
-- Rate limits on payment actions; the Assistant refuses anything in a locked month.
-- Notification texts never contain amounts.
-- A real-MySQL pass and an emulator pass before anything is called done (the same discipline as the other roles). New phone screens are added to the route guard on day one.
+Append-only ledger, reversals only, closed months locked, every change audited. The Steward cannot approve their own spending; no route (including the Assistant and bulk actions) skips Admin approval above the limit. Payments and approvals from the phone need fingerprint or PIN. Receipts stored privately, type- and size-checked. Integer kobo everywhere. Rate limits on payment actions. Notification texts never contain amounts. A permission-matrix test of every role on every endpoint, a real-MySQL pass and an emulator pass before anything is called done. New phone screens go in the route guard on day one.
 
 ## Data (new tables, additive; created by the existing automatic migration)
 
-`fin_accounts`, `fin_ledger` (append-only lines: account, direction, amount_kobo, kind, operation, category, counterparty, method, reference, reverses_id, month), `fin_categories`, `fin_budgets` and `fin_budget_changes`, `fin_requests` (+ lines/decisions), `fin_advances` and `fin_retirements` (+ lines), `fin_receipts` (private file address), `fin_receipt_numbers`, `fin_counts` (cash counts), `fin_months` (open/closed), `fin_settings` (limits, thresholds), plus new `finding_*` rows for the checks.
+`fin_accounts`, `fin_ledger` (append-only: account, direction, amount_kobo, kind, category, counterparty, method, reference, reverses_id, month, optional project_id and operation_id), `fin_categories`, `fin_projects`, `fin_budgets` and `fin_budget_changes`, `fin_allocations` (church releases), `fin_requests` (+ lines/decisions), `fin_advances` and `fin_retirements` (+ lines), `fin_receipts`, `fin_receipt_numbers`, `fin_counts`, `fin_months`, `fin_settings`, plus new `finding_*` rows for the checks.
 
 ## Build order (each stage tested, committed, not deployed until you say)
 
-0. Foundation: role constant and grant path (Admin grants it like the other permanent roles), accounts, categories, ledger core with reversals and month lock, settings, audit. Tests for money arithmetic and the append-only rule first.
-1. Money in and payments with receipts and receipt numbers; reports (statement, by category).
-2. Budgets, funds requests with approval and thresholds, notifications.
+0. Foundation: role constant and Admin grant, accounts, categories, ledger core with reversals and month lock, settings, audit. Money arithmetic and the append-only rule tested first.
+1. Money in and payments with receipts and receipt numbers; first reports.
+2. Budgets and projects, funds requests with approval and limits, notifications.
 3. Advances and retirement, recipient confirmation (reusing the equipment confirmation flow), chasing.
-4. Reconciliation: cash count, bank check, monthly close and lock.
-5. Assistant flows, money-wording parser, routing rules and big sentence tables (per-area files like the other roles).
-6. Smart checks (the 12 above) into the Findings module, morning summary line, Admin check settings.
-7. Web screens, then phone screens (with route guard), Guide topics, tutor lessons and markers.
-8. Hardening: permission matrix tests for every role on every endpoint, security review pass, real MySQL pass, emulator pass, then the write-up and deploy list.
+4. Reconciliation, monthly close and lock, the Koinonia Global report and audit pack.
+5. Assistant flows, money-wording parser, routing rules and big sentence tables.
+6. Smart checks into the Findings module, morning summary line, Admin check settings.
+7. Web screens, then phone screens (route guard), Guide topics, tutor lessons and markers.
+8. Hardening: permission matrix, security review, real MySQL, emulator, write-up and deploy list.
 
-This is a large build (about the size of Inventory plus the Admin agent upgrade together). I would run it as the stages above with helpers in parallel where the files do not overlap, and report after each stage.
+About the size of Inventory plus the Admin agent upgrade together; run as stages with helpers in parallel where files do not overlap.
 
-## Not in version 1 (for later, if wanted)
+## Not in version 1
 
-Payroll and tax, multiple currencies, bank-feed import, vendor contracts and purchase orders, asset depreciation, donor portals, mobile-money integration, scheduled recurring payments (a simple "monthly commitments" list is the likely first addition).
+Payroll and tax, multiple currencies, bank-feed import, purchase orders and vendor contracts, asset depreciation, mobile-money integration, recurring scheduled payments (a simple "monthly commitments" list is the likely first addition).
 
 ## Open questions (defaults above if you do not answer)
 
-1. **Approval limit:** I would start with the Steward paying alone up to ₦100,000 per payment and the Admin approving anything above; the Admin can change it. OK?
-2. **Who may ask for money:** Gideon, team leads and the Admin only (ordinary officers ask their team lead). OK?
-3. **Does Gideon see his operation's budget totals?** Default yes (totals only).
-4. **Income:** do you receive donations or contributions to record, or is money only spent? Default: yes, build "money in".
-5. **Allowances to people** for an operation: record as payments with a purpose, no payroll. OK?
-6. **Receipt rule:** payments over ₦20,000 must have a receipt photo within 3 days or they are flagged; smaller ones within 7. OK?
-7. **Who holds the role?** One person, set by the Admin like the Guardian. Anyone else, for example a deputy?
+1. **Where does the department's money come from?** Default: an allocation from Koinonia Global, member contributions, and donations. Which of these are real for KSF, and does the church require a particular report format?
+2. **Approval limit:** Steward pays alone up to ₦100,000 per payment; the Admin approves above. OK?
+3. **Who may ask for money:** Admin, Gideon, the permanent-role holders (Guardian, Secretary, M&E, Transport) and team leads. OK?
+4. **Does the church finance office need its own login or just a printed/exported report?** Default: report only, no church login.
+5. **Welfare:** does KSF give financial help to members or the people it serves? Default: yes, as a "Welfare" category and fund with a recorded reason, nothing deleted.
+6. **Receipt rule:** payments over ₦20,000 need a receipt photo within 3 days, smaller within 7. OK?
+7. **Who holds the role?** One person, granted by the Admin like the Guardian. A deputy?
