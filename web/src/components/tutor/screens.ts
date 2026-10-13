@@ -1,9 +1,15 @@
 import { LAYOUT_PAGES } from '../shared/GuidePanel';
+import { EXTRA_SCREENS_FIELD } from './extra_field';
+import { EXTRA_SCREENS_ADMIN } from './extra_admin';
+import { EXTRA_SCREENS_OFFICE } from './extra_office';
 
 // Logical screen keys used by lessons -> the website `?page=` names that can show that screen.
 // The first name that exists for the person's role (see LAYOUT_PAGES in GuidePanel) wins; if none
 // exists the tutor shows the instruction without a "Take me there" button.
 const SCREEN_PAGES: Record<string, string[]> = {
+  ...EXTRA_SCREENS_FIELD,
+  ...EXTRA_SCREENS_ADMIN,
+  ...EXTRA_SCREENS_OFFICE,
   dashboard: ['dashboard'],
   settings: ['settings'],
   notifications: ['notifications'],

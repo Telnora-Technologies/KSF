@@ -1,11 +1,17 @@
 import { canAccessScreen } from '../../utils/rolePermissions'
 import type { UserRole } from '../../types'
+import { EXTRA_CANDIDATES_FIELD, EXTRA_PATHKEYS_FIELD } from './extra_field'
+import { EXTRA_CANDIDATES_ADMIN, EXTRA_PATHKEYS_ADMIN } from './extra_admin'
+import { EXTRA_CANDIDATES_OFFICE, EXTRA_PATHKEYS_OFFICE } from './extra_office'
 
 // The server talks about screens with logical keys. This maps them to the phone's real routes.
 // No new route is added: these all exist already (and are already in allowedScreens / canAccessScreen).
 
 // logical key -> candidate phone screens (the first one the person's role may open is used)
 const SCREEN_CANDIDATES: Record<string, string[]> = {
+  ...EXTRA_CANDIDATES_FIELD,
+  ...EXTRA_CANDIDATES_ADMIN,
+  ...EXTRA_CANDIDATES_OFFICE,
   dashboard: ['dashboard'],
   settings: ['settings'],
   notifications: ['notifications'],
@@ -19,6 +25,9 @@ const SCREEN_CANDIDATES: Record<string, string[]> = {
 
 // phone screen name (first path part) -> logical key
 const PATH_TO_KEY: Record<string, string> = {
+  ...EXTRA_PATHKEYS_FIELD,
+  ...EXTRA_PATHKEYS_ADMIN,
+  ...EXTRA_PATHKEYS_OFFICE,
   dashboard: 'dashboard',
   settings: 'settings',
   notifications: 'notifications',

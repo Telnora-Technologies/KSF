@@ -1,7 +1,13 @@
+import { EXTRA_TARGETS_FIELD } from './extra_field';
+import { EXTRA_TARGETS_ADMIN } from './extra_admin';
+import { EXTRA_TARGETS_OFFICE } from './extra_office';
 // The ids of the real buttons and cards the tutor can point at. A screen element carries
 // data-tour="<id>"; a lesson step names the same id in its `target`. Keep this list in step with
 // the markers in the pages (search the web/src folder for data-tour).
 export const TUTOR_TARGETS = [
+  ...EXTRA_TARGETS_FIELD,
+  ...EXTRA_TARGETS_ADMIN,
+  ...EXTRA_TARGETS_OFFICE,
   'header.notifications',
   'header.role_switch',
   'header.change_password',

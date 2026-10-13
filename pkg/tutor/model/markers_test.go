@@ -61,14 +61,14 @@ func TestWebMarkersExistForEveryWebTarget(t *testing.T) {
 		skip[id] = true
 	}
 
-	// Collect the text of every .ts/.tsx file under web/src except targets.ts itself.
+	// Collect the text of every .ts/.tsx file under web/src except targets.ts and the extra_*.ts id lists (they only list ids, they are not markers).
 	var corpus strings.Builder
 	targetsPath := filepath.Join(root, filepath.FromSlash(webTargetsFile))
 	err := filepath.Walk(filepath.Join(root, "web", "src"), func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
-		if info.IsDir() || path == targetsPath {
+		if info.IsDir() || path == targetsPath || strings.HasPrefix(filepath.Base(path), "extra_") {
 			return nil
 		}
 		if ext := filepath.Ext(path); ext != ".ts" && ext != ".tsx" {
