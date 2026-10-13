@@ -10,13 +10,14 @@ A new permanent role, **Finance**, nickname **the Faithful Steward**. Like M&E, 
 
 The Steward's job in one line: *keep the department's money faithfully: know where every naira came from and where it went, warn early when something looks wrong, and be able to give the church leadership a clean account at any time.*
 
-The Steward answers to the Admin (the department head). The Admin sees everything Finance sees and approves the big things. Because KSF is accountable upward to the church, the plan includes a **report for Koinonia Global** (the monthly account and the audit pack) that the Admin can hand over.
+The Steward does NOT show their books to the Admin (owner decision, 2026-10-13: **the Admin must not be able to see anything about Finance**). Because KSF is accountable upward to the church, the Steward produces the **report for Koinonia Global** (the monthly account and the audit pack) and hands it over themselves.
 
 ## Decisions taken (defaults; tell me any you want different)
 
 1. **One currency, Naira (NGN), Nigerian time (WAT).** Amounts are stored as whole kobo (integers), never decimals. A currency column is kept for later.
 2. **The record can never be rewritten.** Every money movement is an append-only ledger line. A mistake is fixed by a reversal with a reason, never by editing or deleting. Nothing is ever deleted.
-3. **Two sets of eyes on big money.** The Admin sets limits. Below the limit the Steward can pay alone (fully recorded). Above it the Admin must approve first. The Steward can never approve their own spending, and the Assistant cannot bypass the Admin.
+3. **The Steward is the treasurer and decides.** (Owner, 2026-10-13: there is NO approval limit and the Admin does not approve payments.) The Steward allocates money to whatever is asked of them, large or small. Accountability comes from the record, not from a gate: every action is audited with who did it, and nothing can be rewritten. The audit trail lives in Finance's own private table. The Admin sees NOTHING about Finance: no balances, no ledger, no reports, no warnings, no totals, no audit lines with amounts. The Admin can only grant or remove the role (two holders at most).
+3b. **Two holders at most.** Only two people can hold the Finance role at the same time (owner decision). Both have full Steward powers; every line records which of them did it. The grant is refused with a plain sentence if two people already hold it.
 4. **Money is private.** Finance and Admin only. The Assistant refuses money questions from every other role in plain words. Notifications never contain amounts.
 5. **No AI.** Rule-based Assistant (your earlier decision). "Intelligent" means careful arithmetic, pattern checks and plain-language reasons, each saying why and showing the numbers.
 6. **No payroll or tax in version 1.** Allowances/welfare paid to people are recorded as payments with a purpose.
@@ -42,7 +43,7 @@ Cash on hand, Bank, Petty cash, and optional **named funds** the Steward creates
 ### 4. Asking for money (funds requests)
 - Who may ask: **Admin, Gideon, and the holders of the permanent roles** (Guardian, Secretary, M&E, Transport) for their area's needs, plus team leads. Ordinary officers ask their lead (easy to open up later).
 - A request: amount, purpose, category, needed-by date (real calendar), optional project/operation, note.
-- The Steward reviews (budget and balance check), then **approves, queries or declines with a reason**. Above the Admin's limit it goes to the Admin.
+- The Steward reviews (budget and balance check), then **approves, queries or declines with a reason**. The Steward's decision is final; there is no second approval step.
 - The requester is told. The requester's lead and the Admin get a quiet FYI. Nobody gets two notices.
 
 ### 5. Paying out
@@ -70,7 +71,7 @@ All run as checks in the Findings module you already have (Admin Problems page, 
 2. **Cash runway.** "At the last 30 days' average, Cash on hand lasts about 18 days."
 3. **Possible duplicate payment.** Same payee and amount (or nearly) within a few days.
 4. **Unusual amount.** Far above the usual for that category or payee (compared with the median of past ones, so one big past payment does not hide the next).
-5. **Just under the limit.** Several payments to one payee that together pass the approval limit but each sit just under it (splitting).
+5. **Large payment notice** (optional, off by default): a quiet note to the Admin when one payment is above a size the Admin chooses. Informational only, never blocks, no amount in the notification text.
 6. **Receipt missing** too long. **Advance overdue.** **Retirement does not add up.**
 7. **Restricted money used elsewhere**, **category over budget**, **account would go negative** (blocked before it happens).
 8. **Odd timing**: unusual hours, entries on a closed day, reversals clustering on one person.
@@ -94,7 +95,7 @@ Same safety core as the Admin Assistant (confirm with "Yes" before doing, read-b
 ## Screens (web for the desk work; phone for approvals and the field)
 
 **Steward workspace (web and phone):** dashboard (balances, what needs me, warnings), Money in, Payments, Funds requests, Advances, Budgets, Reconciliation, Reports, Receipts to chase.
-**Admin (web and phone):** a "Finance" view: balances, requests waiting for approval (fingerprint/PIN on phone), warnings, reports for Koinonia Global, limits and check settings.
+**Admin:** no Finance view at all.
 **Requesters:** "Ask for money" and "My requests and advances".
 House style as elsewhere: real calendar for dates, plain words, 44px targets, dark and light.
 
@@ -103,14 +104,14 @@ House style as elsewhere: real calendar for dates, plain words, 44px targets, da
 | Person | Sees |
 |---|---|
 | Finance (Steward) | everything |
-| Admin | everything; approves above the limit; sets limits and checks |
+| Admin | NOTHING about money (owner rule). Can only grant/remove the role, and ask for money like any requester, seeing only their own requests |
 | Role holders and leads who may ask | their own requests and advances; totals for their own area's budget only if the Admin turns it on |
 | Anyone holding an advance | their own advance and its retirement |
 | Everyone else | nothing about money |
 
 ## Safety rules I will keep
 
-Append-only ledger, reversals only, closed months locked, every change audited. The Steward cannot approve their own spending; no route (including the Assistant and bulk actions) skips Admin approval above the limit. Payments and approvals from the phone need fingerprint or PIN. Receipts stored privately, type- and size-checked. Integer kobo everywhere. Rate limits on payment actions. Notification texts never contain amounts. A permission-matrix test of every role on every endpoint, a real-MySQL pass and an emulator pass before anything is called done. New phone screens go in the route guard on day one.
+Append-only ledger, reversals only, closed months locked, every change audited. No approval gate by owner decision, so the safety is the record: audit on every action naming which holder did it, no edits or deletes, month lock, and the Admin's full view. Only two holders can exist. Payments from the phone need fingerprint or PIN. Receipts stored privately, type- and size-checked. Integer kobo everywhere. Rate limits on payment actions. Notification texts never contain amounts. A permission-matrix test of every role on every endpoint, a real-MySQL pass and an emulator pass before anything is called done. New phone screens go in the route guard on day one.
 
 ## Data (new tables, additive; created by the existing automatic migration)
 
@@ -134,7 +135,11 @@ About the size of Inventory plus the Admin agent upgrade together; run as stages
 
 Payroll and tax, multiple currencies, bank-feed import, purchase orders and vendor contracts, asset depreciation, mobile-money integration, recurring scheduled payments (a simple "monthly commitments" list is the likely first addition).
 
-## Open questions (defaults above if you do not answer)
+## Owner answers (2026-10-13): "go with your defaults"
+
+Defaults accepted, with these changes: NO approval limit and NO Admin approval (the Steward is the treasurer who allocates); only TWO people may hold the role. BUILD STARTED.
+
+## Open questions (all defaulted)
 
 1. **Where does the department's money come from?** Default: an allocation from Koinonia Global, member contributions, and donations. Which of these are real for KSF, and does the church require a particular report format?
 2. **Approval limit:** Steward pays alone up to ₦100,000 per payment; the Admin approves above. OK?
