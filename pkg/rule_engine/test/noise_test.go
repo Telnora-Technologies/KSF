@@ -1,6 +1,7 @@
 package test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -72,7 +73,7 @@ func TestBlacklistMatchDuplicateWithinAnHourIsSilent(t *testing.T) {
 	require.NoError(t, db.Create(&trig).Error)
 
 	mk := func() incidentModel.Incident {
-		inc := incidentModel.Incident{OtherSuspectID: &ou.ID, Type: "Theft"}
+		inc := incidentModel.Incident{IncidentCode: nextCode(), OtherSuspectID: &ou.ID, Type: "Theft"}
 		require.NoError(t, db.Create(&inc).Error)
 		return inc
 	}
@@ -95,7 +96,7 @@ func TestIncidentFrequencyDuplicateWithinAnHourIsSilent(t *testing.T) {
 	mk := func() incidentModel.Incident {
 		loc := incidentModel.IncidentLocation{Region: "Zone A"}
 		require.NoError(t, db.Create(&loc).Error)
-		inc := incidentModel.Incident{Type: "Fight", IncidentLocationID: &loc.ID, IncidentLocation: &loc}
+		inc := incidentModel.Incident{IncidentCode: nextCode(), Type: "Fight", IncidentLocationID: &loc.ID, IncidentLocation: &loc}
 		require.NoError(t, db.Create(&inc).Error)
 		return inc
 	}
@@ -110,4 +111,13 @@ func TestIncidentFrequencyDuplicateWithinAnHourIsSilent(t *testing.T) {
 	// the 15-minute window still holds the earlier incidents, so it fires again
 	usecase.ProcessRules(mk())
 	require.EqualValues(t, 2, logCount(db, trig.ID))
+}
+
+// nextCode gives every test incident its own code: the generated one is built from the clock and two incidents made in the same
+// instant collided now and then (a test problem, not an alert problem).
+var codeCounter int64
+
+func nextCode() string {
+	codeCounter++
+	return fmt.Sprintf("NOISE-%d", codeCounter)
 }
