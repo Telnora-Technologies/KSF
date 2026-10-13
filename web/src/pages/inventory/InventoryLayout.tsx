@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import InventorySidebar from '../../components/layout/InventorySidebar';
 import InventoryDashboard from './InventoryDashboard';
 import InventoryItems from './InventoryItems';
+import InventoryPeople from './InventoryPeople';
 import InventoryRequests from './InventoryRequests';
 import InventoryReports from './InventoryReports';
 import TeamChat from '../shared/TeamChat';
@@ -29,6 +30,8 @@ const InventoryLayout: React.FC = () => {
     switch (currentPage) {
       case 'items':
         return <InventoryItems />;
+      case 'people':
+        return <InventoryPeople />;
       case 'requests':
         return <InventoryRequests />;
       case 'reports':

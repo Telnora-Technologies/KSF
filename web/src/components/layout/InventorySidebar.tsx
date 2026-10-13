@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutGrid, Package, ClipboardList, BarChart3, MessageSquare, Settings } from 'lucide-react';
+import { LayoutGrid, Users, Package, ClipboardList, BarChart3, MessageSquare, Settings } from 'lucide-react';
 import RoleSidebar, { RoleNavItem } from './RoleSidebar';
 
 interface InventorySidebarProps {
@@ -9,10 +9,11 @@ interface InventorySidebarProps {
   onPageChange: (page: string) => void;
 }
 
-// The Guardian's pages: Dashboard, Items, Requests, Reports, Chats, Settings.
+// The Guardian's pages: Dashboard, Items, Hand-out desk, Requests, Reports, Chats, Settings.
 const ITEMS: RoleNavItem[] = [
   { id: 'dashboard', title: 'Dashboard', icon: LayoutGrid },
   { id: 'items', title: 'Items & stock', icon: Package },
+  { id: 'people', title: 'Hand-out desk', icon: Users },
   { id: 'requests', title: 'Requests', icon: ClipboardList },
   { id: 'reports', title: 'Reports', icon: BarChart3 },
   { id: 'chat', title: 'Chats', icon: MessageSquare },

@@ -29,6 +29,21 @@ var inventoryGuides = []guideTopic{
 		Route: "/(app)/inventoryItems", RouteLabel: "Open Items & stock",
 	}},
 	{Topic: model.Topic{
+		ID: "inv-by-person", Title: "How do I hand out and take back by person?", Category: catInventory, Audience: forInventory,
+		Keywords: []string{"hand-out desk", "hand out desk", "by person", "what is she holding", "what is he holding", "collected", "several things", "collected in person", "who has what", "mark returned", "people"},
+		Intro:    "The Hand-out desk starts from the person, not from the item.",
+		Steps: []string{
+			"Open “Hand-out desk”. Type a name to find the person. Tap “Only people holding equipment” to see who still has things.",
+			"Tap the person. “What they are holding” lists each thing, since when, the return date, and whether they have confirmed receiving it.",
+			"When they bring something back, tap “Mark returned” on its line (change the number if only part came back). Tap “Lost” if it is gone, and give a short reason.",
+			"To give things, fill “Hand out”: pick each thing and how many, add another line if needed, then tap “Record that ... collected these”. Read the summary and confirm. It is all recorded together, or not at all.",
+			"If they took it from your hands and do not use the app, tick “They collected it in person (no confirmation needed)”. It is then recorded as received at once, on your word.",
+			"Or tell the Assistant: “Kemi collected 2 radios and a vest”, “Kemi returned everything”, “what is Kemi holding”.",
+		},
+		Tip:   "Without the tick, the person is asked to confirm in their own app and the line shows “waiting for them to confirm”. You can undo a hand-out for 10 minutes, and one Undo takes back the whole hand-out.",
+		Route: "/(app)/inventoryPeople", RouteLabel: "Open the Hand-out desk",
+	}},
+	{Topic: model.Topic{
 		ID: "inv-return", Title: "How do I take equipment back?", Category: catInventory, Audience: forInventory,
 		Keywords: []string{"return", "take back", "gave back", "brought back", "returned", "damaged", "needs service"},
 		Steps: []string{

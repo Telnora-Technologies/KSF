@@ -122,6 +122,9 @@ import {
   AnalyticsOverview,
   AnalyticsParams,
   InventoryItem,
+  InventoryPerson,
+  InventoryPersonView,
+  HandOutOptions,
   InventoryResult,
   InventoryAttention,
   InventoryRequest,
@@ -2935,7 +2938,7 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: InventoryResult }) => response.data,
         invalidatesTags: ['Inventory'],
     }),
-    returnInventory: builder.mutation<InventoryResult, { item_id: number; quantity: number; holder_type: 'user' | 'operation'; holder_id: number; condition?: string }>({
+    returnInventory: builder.mutation<InventoryResult, { item_id: number; quantity: number; holder_type: 'user' | 'operation'; holder_id: number; condition?: string; operation_id?: number; note?: string }>({
         query: (body) => ({ url: 'inventory/return', method: 'POST', body }),
         transformResponse: (response: { data: InventoryResult }) => response.data,
         invalidatesTags: ['Inventory'],
@@ -2949,6 +2952,42 @@ export const apiSlice = createApi({
     renameInventoryItem: builder.mutation<{ message: string }, { id: number; name: string }>({
         query: ({ id, name }) => ({ url: `inventory/items/${id}`, method: 'PATCH', body: { name } }),
         transformResponse: (response: { message?: string }) => ({ message: response.message || 'Renamed.' }),
+        invalidatesTags: ['Inventory'],
+    }),
+    // ---- the Hand-out desk: work from a person
+    getInventoryPeople: builder.query<InventoryPerson[], { search?: string; holding?: boolean } | void>({
+        query: (a) => {
+            const q: string[] = []
+            if (a && a.search) q.push(`search=${encodeURIComponent(a.search)}`)
+            if (a && a.holding) q.push('holding=1')
+            return `inventory/people${q.length ? `?${q.join('&')}` : ''}`
+        },
+        transformResponse: (response: { data: InventoryPerson[] }) => response.data || [],
+        providesTags: ['Inventory'],
+    }),
+    getInventoryPerson: builder.query<InventoryPersonView, number>({
+        query: (id) => `inventory/people/${id}`,
+        transformResponse: (response: { data: InventoryPersonView }) => response.data,
+        providesTags: ['Inventory'],
+    }),
+    getHandOutOptions: builder.query<HandOutOptions, void>({
+        query: () => 'inventory/handout-options',
+        transformResponse: (response: { data: HandOutOptions }) => response.data,
+        providesTags: ['Inventory'],
+    }),
+    handOutInventory: builder.mutation<InventoryResult, { userId: number; lines: { item_id?: number; name?: string; quantity: number }[]; due_at?: string; operation_id?: number; note?: string; in_person?: boolean }>({
+        query: ({ userId, ...body }) => ({ url: `inventory/people/${userId}/handout`, method: 'POST', body }),
+        transformResponse: (response: { data: InventoryResult }) => response.data,
+        invalidatesTags: ['Inventory'],
+    }),
+    returnManyInventory: builder.mutation<InventoryResult, { userId: number; lines: { item_id: number; quantity: number; operation_id?: number }[]; condition?: string; note?: string }>({
+        query: ({ userId, ...body }) => ({ url: `inventory/people/${userId}/return`, method: 'POST', body }),
+        transformResponse: (response: { data: InventoryResult }) => response.data,
+        invalidatesTags: ['Inventory'],
+    }),
+    markInventoryLost: builder.mutation<InventoryResult, { item_id: number; quantity: number; holder_id: number; operation_id?: number; note?: string }>({
+        query: (body) => ({ url: 'inventory/lost', method: 'POST', body: { ...body, holder_type: 'user' } }),
+        transformResponse: (response: { data: InventoryResult }) => response.data,
         invalidatesTags: ['Inventory'],
     }),
     getInventoryAttention: builder.query<InventoryAttention, void>({
@@ -4502,6 +4541,12 @@ export const {
   useIssueInventoryMutation,
   useReturnInventoryMutation,
   useUndoInventoryMutation,
+  useGetInventoryPeopleQuery,
+  useGetInventoryPersonQuery,
+  useGetHandOutOptionsQuery,
+  useHandOutInventoryMutation,
+  useReturnManyInventoryMutation,
+  useMarkInventoryLostMutation,
   useRenameInventoryItemMutation,
   useGetInventoryAttentionQuery,
   useGetInventoryRequestsQuery,

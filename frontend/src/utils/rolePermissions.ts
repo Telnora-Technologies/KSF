@@ -407,7 +407,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   // ═══════════════════════════════════════════════════
   inventory: {
     allowedScreens: [
-      'dashboard', 'inventoryItems', 'inventoryRequests', 'inventoryReports',
+      'dashboard', 'inventoryItems', 'inventoryPeople', 'inventoryRequests', 'inventoryReports',
       'notifications', 'settings', 'chat',
     ],
     features: {

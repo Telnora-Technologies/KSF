@@ -447,6 +447,9 @@ type IssueRequest struct {
 	DueAt       string `json:"due_at"`       // 2026-10-20 (optional)
 	Note        string `json:"note"`
 	GroupID     string `json:"-"`
+	// InPerson: the person collected it from the Guardian's hands. It is recorded as received straight away, on
+	// the Guardian's word (no fingerprint or PIN step, no notice to confirm). For people who do not use the app.
+	InPerson bool `json:"in_person"`
 }
 
 type MoveView struct {
@@ -676,17 +679,24 @@ func Issue(actor userModel.Users, req IssueRequest) (IssueResult, error) {
 	err := db.Transaction(func(tx *gorm.DB) error {
 		var e error
 		moves, _, warns, e = issueTx(tx, actor, req)
+		if e == nil && req.InPerson && req.HolderType == model.HolderUser {
+			e = confirmInPerson(tx, moves)
+		}
 		return e
 	})
 	if err != nil {
 		return IssueResult{}, err
 	}
-	// a person issued something is asked to confirm in their own app
-	if req.HolderType == model.HolderUser {
+	inPerson := req.InPerson && req.HolderType == model.HolderUser
+	// a person issued something is asked to confirm in their own app (unless they collected it in person)
+	if req.HolderType == model.HolderUser && !inPerson {
 		notifyIssued(db, actor, req.HolderID, moves)
 	}
 	to := holderName(db, req.HolderType, req.HolderID)
 	msg := describeMoves(db, "Issued", moves, " to "+to)
+	if inPerson {
+		msg += " Collected in person; the Guardian vouched for it."
+	}
 	audit(actor, "inventory: "+msg)
 	return IssueResult{Moves: moveViews(db, moves), Warnings: warns, Message: msg}, nil
 }
@@ -708,6 +718,9 @@ type ReturnRequest struct {
 	HolderID   uint   `json:"holder_id"`
 	Condition  string `json:"condition"` // good (default), needs_service, damaged
 	Note       string `json:"note"`
+	// OperationID (optional): which operation's line is being returned or marked lost, for a person who holds the
+	// same thing for two operations. Left out, it is the operation of their latest issue of that item.
+	OperationID uint `json:"operation_id"`
 }
 
 // Return takes things back from the person or operation that holds them.
@@ -732,31 +745,9 @@ func Return(actor userModel.Users, req ReturnRequest) (IssueResult, error) {
 	var moves []model.Move
 	group := newGroup()
 	err := db.Transaction(func(tx *gorm.DB) error {
-		items, err := heldItems(tx, req.ItemID, req.Name, req.HolderType, req.HolderID, req.Quantity)
-		if err != nil {
-			return err
-		}
-		for _, it := range items {
-			q := req.Quantity
-			if it.Kind == model.KindTracked {
-				q = 1
-			}
-			held := heldBy(tx, it.ID, req.HolderType, req.HolderID)
-			if held < q {
-				return fmt.Errorf("%s holds only %d %s", holderName(tx, req.HolderType, req.HolderID), held, it.Code)
-			}
-			m := model.Move{ItemID: it.ID, Kind: model.MoveReturn, Quantity: q, StoreDelta: q, HolderDelta: -q,
-				HolderType: req.HolderType, HolderID: req.HolderID, OperationID: lastIssueOperation(tx, it.ID, req.HolderType, req.HolderID),
-				ActorID: actor.ID, Condition: cond, Note: trim(req.Note, 255), GroupID: group}
-			if err := writeMove(tx, &m); err != nil {
-				return err
-			}
-			if it.Kind == model.KindTracked && cond != model.CondGood {
-				tx.Model(&model.Item{}).Where("id = ?", it.ID).Update("condition", cond)
-			}
-			moves = append(moves, m)
-		}
-		return nil
+		var e error
+		moves, e = returnTx(tx, actor, req, cond, group)
+		return e
 	})
 	if err != nil {
 		return IssueResult{}, err
@@ -768,6 +759,40 @@ func Return(actor userModel.Users, req ReturnRequest) (IssueResult, error) {
 	}
 	audit(actor, "inventory: "+msg)
 	return IssueResult{Moves: moveViews(db, moves), Warnings: warns, Message: msg}, nil
+}
+
+// returnTx does one return inside a transaction already open (Return and ReturnMany share it).
+func returnTx(tx *gorm.DB, actor userModel.Users, req ReturnRequest, cond, group string) ([]model.Move, error) {
+	items, err := heldItems(tx, req.ItemID, req.Name, req.HolderType, req.HolderID, req.Quantity)
+	if err != nil {
+		return nil, err
+	}
+	var moves []model.Move
+	for _, it := range items {
+		q := req.Quantity
+		if it.Kind == model.KindTracked {
+			q = 1
+		}
+		held := heldBy(tx, it.ID, req.HolderType, req.HolderID)
+		if held < q {
+			return nil, fmt.Errorf("%s holds only %d %s", holderName(tx, req.HolderType, req.HolderID), held, it.Code)
+		}
+		op := req.OperationID
+		if op == 0 {
+			op = lastIssueOperation(tx, it.ID, req.HolderType, req.HolderID)
+		}
+		m := model.Move{ItemID: it.ID, Kind: model.MoveReturn, Quantity: q, StoreDelta: q, HolderDelta: -q,
+			HolderType: req.HolderType, HolderID: req.HolderID, OperationID: op,
+			ActorID: actor.ID, Condition: cond, Note: trim(req.Note, 255), GroupID: group}
+		if err := writeMove(tx, &m); err != nil {
+			return nil, err
+		}
+		if it.Kind == model.KindTracked && cond != model.CondGood {
+			tx.Model(&model.Item{}).Where("id = ?", it.ID).Update("condition", cond)
+		}
+		moves = append(moves, m)
+	}
+	return moves, nil
 }
 
 // lastIssueOperation is the operation the holder's latest issue of this item was for (so a return is tied to
@@ -840,8 +865,13 @@ func MarkLost(actor userModel.Users, req ReturnRequest) (IssueResult, error) {
 			if heldBy(tx, it.ID, req.HolderType, req.HolderID) < q {
 				return fmt.Errorf("%s holds fewer than %d %s", holderName(tx, req.HolderType, req.HolderID), q, it.Code)
 			}
+			// tied to the operation it was issued for, so the holder's line for that operation goes down too
+			op := req.OperationID
+			if op == 0 {
+				op = lastIssueOperation(tx, it.ID, req.HolderType, req.HolderID)
+			}
 			m := model.Move{ItemID: it.ID, Kind: model.MoveLost, Quantity: q, HolderDelta: -q, HolderType: req.HolderType,
-				HolderID: req.HolderID, ActorID: actor.ID, Condition: model.CondLost, Note: trim(req.Note, 255)}
+				HolderID: req.HolderID, OperationID: op, ActorID: actor.ID, Condition: model.CondLost, Note: trim(req.Note, 255)}
 			if err := writeMove(tx, &m); err != nil {
 				return err
 			}
@@ -1062,6 +1092,10 @@ type Holder struct {
 	DueAt       *time.Time `json:"due_at,omitempty"`
 	Overdue     bool       `json:"overdue"`
 	Confirmed   bool       `json:"confirmed"`
+	ConfirmedAt *time.Time `json:"confirmed_at,omitempty"`
+	// ConfirmMethod is "in_person" when the Guardian recorded that the person collected it from his hands.
+	ConfirmMethod string `json:"confirm_method,omitempty"`
+	RecordedBy    string `json:"recorded_by,omitempty"` // the Guardian who recorded the hand-over
 }
 
 // Holders lists who has things out (everything, or one item/name, or one operation).
@@ -1073,6 +1107,11 @@ func Holders(actor userModel.Users, name string, operationID uint) ([]Holder, er
 }
 
 func holdersFor(db *gorm.DB, name string, operationID uint) ([]Holder, error) {
+	return holdersWhere(db, name, operationID, "", 0)
+}
+
+// holdersWhere is holdersFor narrowed to one holder (a person or an operation) when holderType is given.
+func holdersWhere(db *gorm.DB, name string, operationID uint, holderType string, holderID uint) ([]Holder, error) {
 	type agg struct {
 		ItemID      uint
 		HolderType  string
@@ -1084,6 +1123,9 @@ func holdersFor(db *gorm.DB, name string, operationID uint) ([]Holder, error) {
 		Where("holder_type <> ''").Group("item_id, holder_type, holder_id, operation_id").Having("COALESCE(SUM(holder_delta),0) > 0")
 	if operationID != 0 {
 		q = q.Where("operation_id = ?", operationID)
+	}
+	if holderType != "" {
+		q = q.Where("holder_type = ? AND holder_id = ?", holderType, holderID)
 	}
 	if n := strings.TrimSpace(name); n != "" {
 		var ids []uint
@@ -1110,7 +1152,11 @@ func holdersFor(db *gorm.DB, name string, operationID uint) ([]Holder, error) {
 			HolderName: holderName(db, r.HolderType, r.HolderID), Quantity: r.N, OperationID: r.OperationID}
 		var last model.Move
 		db.Where("item_id = ? AND holder_type = ? AND holder_id = ? AND kind = ? AND undone_by IS NULL", r.ItemID, r.HolderType, r.HolderID, model.MoveIssue).Order("id DESC").First(&last)
-		h.Since, h.DueAt, h.Confirmed = last.CreatedAt, last.DueAt, last.ConfirmedAt != nil
+		h.Since, h.DueAt, h.Confirmed, h.ConfirmedAt = last.CreatedAt, last.DueAt, last.ConfirmedAt != nil, last.ConfirmedAt
+		h.ConfirmMethod = last.ConfirmMethod
+		if last.ID != 0 {
+			h.RecordedBy = personName(db, last.ActorID)
+		}
 		h.Overdue = last.DueAt != nil && now.After(*last.DueAt)
 		out = append(out, h)
 	}

@@ -59,6 +59,7 @@ const InventoryDashboard = () => {
 
         <View style={styles.grid}>
           {tile('cube-outline', theme.colors.info, 'Items & stock', 'Search, issue, take back', '/(app)/inventoryItems')}
+          {tile('people-outline', theme.colors.primary, 'Hand-out desk', 'Start from a person', '/(app)/inventoryPeople')}
           {tile('clipboard-outline', theme.colors.warning, 'Requests', 'From operations', '/(app)/inventoryRequests')}
           {tile('bar-chart-outline', theme.colors.success, 'Reports', 'Who holds what, readiness', '/(app)/inventoryReports')}
         </View>

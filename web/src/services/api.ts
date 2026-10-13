@@ -3074,8 +3074,26 @@ class ApiClient {
   async inventoryIssue(body: { name?: string; item_id?: number; quantity: number; holder_type: 'user' | 'operation'; holder_id: number; operation_id?: number; due_at?: string; note?: string }): Promise<{ success: boolean; message?: string; data: ApiInventoryResult }> {
       return this.request('/inventory/issue', { method: 'POST', body: JSON.stringify(body) });
   }
-  async inventoryReturn(body: { name?: string; item_id?: number; quantity: number; holder_type: 'user' | 'operation'; holder_id: number; condition?: string; note?: string }): Promise<{ success: boolean; message?: string; data: ApiInventoryResult }> {
+  async inventoryReturn(body: { name?: string; item_id?: number; quantity: number; holder_type: 'user' | 'operation'; holder_id: number; operation_id?: number; condition?: string; note?: string }): Promise<{ success: boolean; message?: string; data: ApiInventoryResult }> {
       return this.request('/inventory/return', { method: 'POST', body: JSON.stringify(body) });
+  }
+  async inventoryPeople(search?: string, holding?: boolean): Promise<{ success: boolean; data: ApiInventoryPerson[] }> {
+      return this.request(`/inventory/people${this.invQs({ search, holding: holding ? 1 : undefined })}`);
+  }
+  async inventoryPerson(id: number): Promise<{ success: boolean; data: ApiInventoryPersonView }> {
+      return this.request(`/inventory/people/${id}`);
+  }
+  async inventoryHandOutOptions(): Promise<{ success: boolean; data: ApiInventoryHandOutOptions }> {
+      return this.request('/inventory/handout-options');
+  }
+  async inventoryHandOut(userId: number, body: { lines: { item_id?: number; name?: string; quantity: number }[]; due_at?: string; operation_id?: number; note?: string; in_person?: boolean }): Promise<{ success: boolean; message?: string; data: ApiInventoryResult }> {
+      return this.request(`/inventory/people/${userId}/handout`, { method: 'POST', body: JSON.stringify(body) });
+  }
+  async inventoryReturnMany(userId: number, body: { lines: { item_id: number; quantity: number; operation_id?: number }[]; condition?: string; note?: string }): Promise<{ success: boolean; message?: string; data: ApiInventoryResult }> {
+      return this.request(`/inventory/people/${userId}/return`, { method: 'POST', body: JSON.stringify(body) });
+  }
+  async inventoryLost(body: { item_id: number; quantity: number; holder_type: 'user'; holder_id: number; operation_id?: number; note?: string }): Promise<{ success: boolean; message?: string; data: ApiInventoryResult }> {
+      return this.request('/inventory/lost', { method: 'POST', body: JSON.stringify(body) });
   }
   async inventoryUndo(moveId: number): Promise<{ success: boolean; message?: string }> {
       return this.request(`/inventory/moves/${moveId}/undo`, { method: 'POST' });
@@ -3686,7 +3704,27 @@ export interface ApiInventoryRequest { id: number; operation_id: number; operati
 export interface ApiInventoryReadiness { operation_name: string; people: number; ready: boolean; summary: string; service_due: string[]; lines: { name: string; need: number; out: number; to_issue: number; have: number; short: number; source: string; note: string }[] }
 export interface ApiInventoryChase { issued: number; back: number; out: number; notified: number; escalated: number; people: string[]; message: string }
 
+// The Hand-out desk (work from a person). No contact details are ever sent.
+export interface ApiInventoryPerson { id: number; name: string; roles: string[]; holding: number; overdue: number; waiting_confirm: number; inactive?: boolean }
+export interface ApiInventoryPersonHolding {
+    item_id: number; item_code: string; item_name: string; kind: 'counted' | 'tracked'; quantity: number; operation_id?: number; operation_name?: string;
+    since: string; due_at?: string; overdue: boolean; confirmed: boolean; confirmed_at?: string; confirm_method?: string; recorded_by?: string;
+}
+export interface ApiInventoryPersonEarlier { move_id: number; at: string; outcome: 'returned' | 'lost'; item_code: string; item_name: string; quantity: number; condition?: string; note?: string; operation_name?: string }
+export interface ApiInventoryPersonView {
+    id: number; name: string; roles: string[]; inactive?: boolean; holding: ApiInventoryPersonHolding[]; earlier: ApiInventoryPersonEarlier[];
+    holding_count: number; overdue_count: number; waiting_confirm: number;
+}
+export interface ApiInventoryHandOutItem { name: string; kind: 'counted' | 'tracked'; item_id?: number; in_store: number; codes?: { item_id: number; code: string }[] }
+export interface ApiInventoryHandOutOptions { items: ApiInventoryHandOutItem[]; operations: { id: number; name: string; status: string }[] }
+
 export const inventoryApi = {
+    people: (search?: string, holding?: boolean) => apiClient.inventoryPeople(search, holding),
+    person: (id: number) => apiClient.inventoryPerson(id),
+    handOutOptions: () => apiClient.inventoryHandOutOptions(),
+    handOut: (userId: number, b: Parameters<ApiClient['inventoryHandOut']>[1]) => apiClient.inventoryHandOut(userId, b),
+    returnMany: (userId: number, b: Parameters<ApiClient['inventoryReturnMany']>[1]) => apiClient.inventoryReturnMany(userId, b),
+    lost: (b: Parameters<ApiClient['inventoryLost']>[0]) => apiClient.inventoryLost(b),
     items: (search?: string, category?: string) => apiClient.inventoryItems(search, category),
     addStock: (b: Parameters<ApiClient['inventoryAddStock']>[0]) => apiClient.inventoryAddStock(b),
     issue: (b: Parameters<ApiClient['inventoryIssue']>[0]) => apiClient.inventoryIssue(b),

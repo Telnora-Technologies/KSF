@@ -153,7 +153,7 @@ func inventoryFlows() []flowDef {
 		{
 			ID: "inv-issue", Title: "Issue equipment to a person", Who: guardianWho,
 			Keywords: []string{"issue", "give out", "hand out", "lend", "check out to"},
-			Pre:      itemAndQuantity,
+				Pre:      preIssue,
 			Fields: []fieldDef{
 				itemField(), qtyField("How many?"),
 				{Key: "person", Kind: model.KindPerson, Prompt: "Who is it for? Type a name to search."},
@@ -164,19 +164,22 @@ func inventoryFlows() []flowDef {
 				if d := answered(f, "due"); d != "" {
 					lines = append(lines, "To be back by "+prettyDate(d)+".")
 				}
+				if f["inperson"] == "yes" {
+					return append(lines, "They collected it in person: it is recorded as received at once, on your word. They get no notice and no fingerprint or PIN step.")
+				}
 				return append(lines, "They get a notice to confirm they received it (fingerprint or PIN).")
 			},
 			Execute: func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
 				res, err := invUsecase.Issue(actor, invUsecase.IssueRequest{Name: f["item"], Quantity: qtyOf(f), HolderType: invModel.HolderUser,
-					HolderID: personID(f), DueAt: answered(f, "due")})
-				if err != nil {
-					return result{}, err
-				}
-				return result{Messages: resultMsgs("Done. "+res.Message, res.Warnings), Follow: []model.Option{undoOption()}}, nil
+					HolderID: personID(f), DueAt: answered(f, "due"), InPerson: f["inperson"] == "yes"})
+					if err != nil {
+						return result{}, err
+					}
+					return result{Messages: resultMsgs("Done. "+res.Message, res.Warnings), Follow: []model.Option{undoOption()}}, nil
+				},
 			},
-		},
-		{
-			ID: "inv-issue-op", Title: "Issue equipment to an operation", Who: guardianWho,
+			{
+				ID: "inv-issue-op", Title: "Issue equipment to an operation", Who: guardianWho,
 			Keywords: []string{"issue to operation", "issue to the operation", "give to the operation", "send to the operation", "for the operation", "equip operation", "supply operation"},
 			Pre:      itemAndQuantity,
 			Fields: []fieldDef{
@@ -199,7 +202,7 @@ func inventoryFlows() []flowDef {
 		{
 			ID: "inv-return", Title: "Take equipment back from a person", Who: guardianWho,
 			Keywords: []string{"returned", "return", "took back", "take back", "gave back", "brought back", "give back", "handed back"},
-			Pre:      itemAndQuantity,
+			Pre:      preReturn,
 			Fields: []fieldDef{
 				itemField(), qtyField("How many came back?"),
 				{Key: "person", Kind: model.KindPerson, Prompt: "Who is returning it? Type a name to search."},
@@ -525,16 +528,24 @@ func inventoryFlows() []flowDef {
 			},
 		},
 		{
-			ID: "inv-who-has", Title: "Who has an item?", Who: guardianWho,
+			ID: "inv-who-has", Title: "Who has an item? (or what does a person hold?)", Who: guardianWho,
 			Keywords: []string{"who has item", "who holds item", "who took item"},
 			Pre: func(db *gorm.DB, text string, f fields) []string {
 				if label := thingAsked(db, text); label != "" {
 					f["name"] = label
+					return nil
+				}
+				// no item named but a person is: this is "what is Kemi holding?"
+				if said := personHoldsPre(db, text, f); said != nil {
+					return said
 				}
 				return nil
 			},
 			Fields: []fieldDef{{Key: "name", Kind: model.KindText, Prompt: "Which item?", Check: checkItem}},
 			Lookup: func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
+				if id, ok := personHoldsTarget(f["name"]); ok {
+					return personHoldsLookup(actor, id)
+				}
 				hs, err := invUsecase.Holders(actor, f["name"], 0)
 				if err != nil {
 					return result{}, err

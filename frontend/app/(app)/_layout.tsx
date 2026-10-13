@@ -464,6 +464,7 @@ export default function AppLayout() {
     guide: { title: 'KSF Guide', icon: 'help-circle-outline' },
     assistant: { title: 'KSF Assistant', icon: 'construct-outline' },
     inventoryItems: { title: 'Items & stock', icon: 'cube-outline' },
+    inventoryPeople: { title: 'Hand-out desk', icon: 'people-outline' },
     inventoryRequests: { title: 'Requests', icon: 'clipboard-outline' },
     inventoryReports: { title: 'Reports', icon: 'bar-chart-outline' },
     secHome: { title: 'Secretariat', icon: 'documents-outline' },
@@ -502,6 +503,7 @@ export default function AppLayout() {
     inventory: {
       dashboard: { title: 'Inventory', icon: 'grid-outline' },
       inventoryItems: { title: 'Items', icon: 'cube-outline' },
+      inventoryPeople: { title: 'Hand-out', icon: 'people-outline' },
       inventoryRequests: { title: 'Requests', icon: 'clipboard-outline' },
       inventoryReports: { title: 'Reports', icon: 'bar-chart-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },

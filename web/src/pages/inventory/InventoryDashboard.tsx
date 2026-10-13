@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Package, ClipboardList, BarChart3, MessageSquare, AlertTriangle, Clock } from 'lucide-react';
+import { Package, Users, ClipboardList, BarChart3, MessageSquare, AlertTriangle, Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader, StatBox, StatRow, Section, TileGrid, COLORS, STAT } from '../../components/dashboard/DashboardParts';
 import { GuideCard } from '../../components/shared/AttendanceCard';
@@ -55,6 +55,7 @@ const InventoryDashboard: React.FC = () => {
       <Section title="Inventory">
         <TileGrid items={[
           { Icon: Package, color: COLORS.info, title: 'Items & stock', subtitle: 'Search, issue and take back', onClick: go('items') },
+          { Icon: Users, color: COLORS.violet, title: 'Hand-out desk', subtitle: 'Start from a person', onClick: go('people') },
           { Icon: ClipboardList, color: COLORS.warning, title: 'Requests', subtitle: 'From operations', onClick: go('requests') },
           { Icon: BarChart3, color: COLORS.success, title: 'Reports', subtitle: 'Who holds what, readiness, returns', onClick: go('reports') },
           { Icon: MessageSquare, color: COLORS.violet, title: 'Chats', subtitle: 'Talk to your team', onClick: go('chat') },

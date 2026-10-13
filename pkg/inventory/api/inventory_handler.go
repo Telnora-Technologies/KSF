@@ -195,6 +195,71 @@ func Attention(w http.ResponseWriter, r *http.Request) {
 	ok(w, a, "Attention retrieved")
 }
 
+// ---- the Hand-out desk: work from a person
+
+func People(w http.ResponseWriter, r *http.Request) {
+	rows, err := usecase.PeopleDesk(req.GetLoggedInUser(r), r.URL.Query().Get("search"), r.URL.Query().Get("holding") == "1")
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, rows, "People retrieved")
+}
+
+func Person(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(r, "id")
+	if !good {
+		return
+	}
+	v, err := usecase.PersonDesk(req.GetLoggedInUser(r), id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Person retrieved")
+}
+
+func HandOutOptions(w http.ResponseWriter, r *http.Request) {
+	v, err := usecase.HandOutOptions(req.GetLoggedInUser(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Hand-out options retrieved")
+}
+
+// HandOut gives several things to one person in one action (all of it or none of it).
+func HandOut(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(r, "id")
+	var b usecase.HandOutRequest
+	if !good || !body(w, r, &b) {
+		return
+	}
+	b.UserID = id
+	res, err := usecase.HandOut(req.GetLoggedInUser(r), b)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	req.SendSuccessResponse(w, true, res, res.Message, http.StatusCreated)
+}
+
+// ReturnMany takes several things back from one person in one action (all of it or none of it).
+func ReturnMany(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(r, "id")
+	var b usecase.ReturnManyRequest
+	if !good || !body(w, r, &b) {
+		return
+	}
+	b.UserID = id
+	res, err := usecase.ReturnMany(req.GetLoggedInUser(r), b)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, res, res.Message)
+}
+
 // ---- requests
 
 func CreateRequest(w http.ResponseWriter, r *http.Request) {
@@ -477,6 +542,11 @@ func Router(router *mux.Router) {
 	g.HandleFunc("/lost", MarkLost).Methods("POST")
 	g.HandleFunc("/moves/{id:[0-9]+}/undo", Undo).Methods("POST")
 	g.HandleFunc("/holders", Holders).Methods("GET")
+	g.HandleFunc("/people", People).Methods("GET")
+	g.HandleFunc("/people/{id:[0-9]+}", Person).Methods("GET")
+	g.HandleFunc("/people/{id:[0-9]+}/handout", HandOut).Methods("POST")
+	g.HandleFunc("/people/{id:[0-9]+}/return", ReturnMany).Methods("POST")
+	g.HandleFunc("/handout-options", HandOutOptions).Methods("GET")
 	g.HandleFunc("/attention", Attention).Methods("GET")
 	g.HandleFunc("/requests/{id:[0-9]+}/decide", DecideRequest).Methods("POST")
 	g.HandleFunc("/kits", ListKits).Methods("GET")

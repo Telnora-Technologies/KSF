@@ -1806,6 +1806,21 @@ export interface InventoryLow { item_id: number; name: string; on_hand: number; 
 export interface InventoryAttention { low: InventoryLow[]; overdue: InventoryHolder[]; service: InventoryLow[]; damaged: InventoryLow[]; requests_waiting: number }
 export interface InventoryRequest { id: number; operation_name: string; requester_name: string; status: string; note?: string; decision_note?: string; lines: { name: string; quantity: number; available: number }[] }
 export interface EquipmentRequestOptions { operations: { id: number; name: string; status: string }[]; items: string[] }
+// The Hand-out desk (work from a person). No contact details are ever sent.
+export interface InventoryPerson { id: number; name: string; roles: string[]; holding: number; overdue: number; waiting_confirm: number; inactive?: boolean }
+export interface InventoryPersonHolding {
+  item_id: number; item_code: string; item_name: string; kind: 'counted' | 'tracked'; quantity: number; operation_id?: number; operation_name?: string
+  since: string; due_at?: string; overdue: boolean; confirmed: boolean; confirmed_at?: string; confirm_method?: string; recorded_by?: string
+}
+export interface InventoryPersonEarlier { move_id: number; at: string; outcome: 'returned' | 'lost'; item_code: string; item_name: string; quantity: number; condition?: string; note?: string; operation_name?: string }
+export interface InventoryPersonView {
+  id: number; name: string; roles: string[]; inactive?: boolean; holding: InventoryPersonHolding[]; earlier: InventoryPersonEarlier[]
+  holding_count: number; overdue_count: number; waiting_confirm: number
+}
+export interface HandOutOptions {
+  items: { name: string; kind: 'counted' | 'tracked'; item_id?: number; in_store: number; codes?: { item_id: number; code: string }[] }[]
+  operations: { id: number; name: string; status: string }[]
+}
 export interface InventoryReadiness { operation_name: string; people: number; ready: boolean; summary: string; service_due: string[]; lines: { name: string; need: number; out: number; have: number; short: number; note: string }[] }
 
 export interface AssistantResponse {
