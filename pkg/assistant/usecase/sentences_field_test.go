@@ -19,9 +19,6 @@ func TestSentencesField(t *testing.T) {
 		wEquip = "'my operation' hits the my-day keywords instead of the operation's equipment"
 	)
 	miss := map[string][2]string{
-		"gideon|how do i see my team":                     {"", wHow},
-		"lead|how do i chat with my team":                 {"", wHow},
-		"member|how do i chat with my team":               {"", wHow},
 	}
 	many := func(role, want string, texts ...string) {
 		for _, s := range texts {

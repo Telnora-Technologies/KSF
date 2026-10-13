@@ -147,11 +147,13 @@ func spoken(n string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// phraseFirst routes a sentence by the registered rules. It returns nil when no rule fits.
-func phraseFirst(db *gorm.DB, actor userModel.Users, text string) *flowDef {
+// phraseDecision routes a sentence by the registered rules. A rule with NO flows is a "stop" rule: the sentence is
+// not a task at all (a how-to question, for example), so stop=true tells start() to skip the older routers and hand
+// the person to the Guide. fl is nil when no rule fits (the older routers then carry on exactly as before).
+func phraseDecision(db *gorm.DB, actor userModel.Users, text string) (fl *flowDef, stop bool) {
 	n := spoken(normalise(text))
 	if n == "" || len(phraseRules) == 0 {
-		return nil
+		return nil, false
 	}
 	c := &phraseCtx{db: db, actor: actor, norm: n, toks: strings.Fields(n)}
 	for _, r := range phraseRules {
@@ -161,15 +163,27 @@ func phraseFirst(db *gorm.DB, actor userModel.Users, text string) *flowDef {
 		if r.when != nil && !r.when(c) {
 			continue
 		}
+		if len(r.flows) == 0 {
+			return nil, true
+		}
 		for _, id := range r.flows {
-			fl := findFlow(id)
-			if fl != nil && allowedFor(db, actor, fl) {
-				return fl
+			f := findFlow(id)
+			if f != nil && allowedFor(db, actor, f) {
+				return f, false
 			}
 		}
 	}
-	return nil
+	return nil, false
 }
+
+// phraseFirst is phraseDecision for callers that only want the flow.
+func phraseFirst(db *gorm.DB, actor userModel.Users, text string) *flowDef {
+	fl, _ := phraseDecision(db, actor, text)
+	return fl
+}
+
+// stopRule builds a rule that starts no task (the person is pointed to the Guide instead).
+func stopRule(pattern string) phraseRule { return phraseRule{re: regexp.MustCompile(pattern)} }
 
 // ---------------------------------------------------------------- the delete guard
 

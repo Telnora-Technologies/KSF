@@ -248,23 +248,23 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 		return resp
 	}
 	// Everyday phrasing first (see routing.go), then the older routers.
-	fl := phraseFirst(db, actor, text)
-	if fl == nil {
+	fl, stop := phraseDecision(db, actor, text)
+	if fl == nil && !stop {
 		fl = inventoryFirst(db, actor, text)
 	}
-	if fl == nil {
+	if fl == nil && !stop {
 		if fl = intentFirst(db, actor, text); fl == nil {
 			fl = secretaryFirst(db, actor, text)
 		}
 	}
-	if fl == nil {
+	if fl == nil && !stop {
 		fl = matchFlow(db, actor, text)
 	}
-	if fl == nil {
+	if fl == nil && !stop {
 		fl = inferFlow(db, text)
 	}
 	// Something that exists but is not for this person's role: say so plainly, offer what is.
-	if fl == nil {
+	if fl == nil && !stop {
 		if other := matchFlowIn(allFlowPtrs(), text); other != nil {
 			resp.Messages = []string{"I cannot do that one for your role. Here is what I can do for you:"}
 			resp.Menu = menu(db, actor)
@@ -278,7 +278,7 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 	}
 	// "and traffic only?", "what about yesterday?": a short follow-up to the last look-up.
 	followUp := false
-	if fl == nil && haveMem {
+	if fl == nil && haveMem && !stop {
 		// The role is checked again: what someone could do 20 minutes ago is not proof of what they may do now.
 		if cand := followUpFlow(db, mem, text); cand != nil && allowedFor(db, actor, cand) {
 			fl, followUp = cand, true
