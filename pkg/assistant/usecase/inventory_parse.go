@@ -47,7 +47,7 @@ func activeItems(db *gorm.DB) []invModel.Item {
 }
 
 func invSame(a, b string) bool {
-	if a == b || a+"s" == b || a == b+"s" {
+	if a == b || a+"s" == b || a == b+"s" || a+"es" == b || a == b+"es" { // radio/radios, torch/torches
 		return true
 	}
 	ra, rb := []rune(a), []rune(b)

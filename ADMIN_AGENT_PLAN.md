@@ -80,6 +80,20 @@ deliberately NOT part of this: the safety is built inside the Assistant, so the 
   Found and fixed: internal detector heartbeats cluttered the job list; a reopened problem kept the old closing note.
 - Not verified: real phone (APK), push delivery of a finding, screenshots by eye (pane only captured a corner), Redis-based gone-quiet.
 
+
+### Sentence test and routing layer (2026-10-13, committed and pushed, NOT deployed)
+- About 1,250 everyday sentences (Admin 430, Secretary and Store keeper 310, field roles 513, harness 6) in `sentences_*_test.go`,
+  run by `go test ./pkg/assistant/usecase -run TestSentences -v`. They check which task each sentence starts (first reply only, nothing
+  is ever carried out). First run: 292 misroutes (about 23 percent), no permission leaks, no crashes. Now: 0 misroutes in all four tables.
+- New first stage `routing.go` + `routing_0_howto.go`, `routing_admin.go`, `routing_field.go`, `routing_office.go`: tidies Nigerian English
+  and typos (spoken()), notices a person / an operation / a store item in the sentence, applies ordered rules, then the older routers
+  carry on as before. A rule with no flows (stopRule) sends how-to questions to the Guide. `deleteGuard`: "delete ..." (except an
+  operation, offered as archive, or a broadcast, offered as recall) gets a plain "I never delete" answer.
+- Dangerous opposites that were fixed: recall broadcast vs send, blacklist add vs lift, shift complete vs create, lost phone vs lost
+  equipment, who has not sent a routine check vs ask for one, receive back vs add stock.
+- Adding a new flow: add sentences to the tables; a rule that does not fire for a person's role is skipped automatically (allowedFor).
+- Also fixed in the item matcher: torches/torch, radios/radio (es plurals).
+
 ## Next (not started, awaiting the owner's go)
 1. (DONE, see above) Proactive watching.
 2. Noise control for left-area, gone-quiet, GPS anomaly, blacklist/incident-frequency alerts.
