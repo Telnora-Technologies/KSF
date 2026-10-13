@@ -31,6 +31,8 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
       const res = await assistantApi.send(req);
       if (!res.success) throw new Error('The Assistant could not answer.');
       const r = res.data;
+      // a lesson may have been started or changed by this reply: tell the tutor overlay to look again
+      try { window.dispatchEvent(new Event('ksf:tutor-refresh')); } catch { /* harmless */ }
       push((r.messages ?? []).map((m) => ({ from: 'bot' as const, text: m })));
       if (r.charts?.length) push([{ from: 'bot', text: '', charts: r.charts }]);
       if (r.summary?.length) push([{ from: 'bot', text: r.summary.join('\n') }]);
@@ -178,11 +180,12 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
               maxLength={300}
               placeholder={voice.listening ? 'Listening… speak now' : state?.needs_confirm ? 'Change something? e.g. make it 20' : idle ? 'Tell me what to do, e.g. create an operation' : ask?.kind === 'person' ? 'Type a name' : 'Type your answer'}
               aria-label="Your answer"
+              data-tour="assistant.input"
               className="flex-1 h-12 rounded-xl border border-gray-300 px-4 text-sm bg-white"
             />
             {ask?.optional && <button type="button" onClick={skip} className="px-4 h-12 rounded-xl border border-gray-300 text-sm font-bold text-gray-700">Skip</button>}
             {voice.supported && inputType === 'text' && (
-              <button type="button" onClick={voice.toggle} disabled={busy} aria-label={voice.listening ? 'Stop voice typing' : 'Speak instead of typing'}
+              <button type="button" onClick={voice.toggle} disabled={busy} data-tour="assistant.mic" aria-label={voice.listening ? 'Stop voice typing' : 'Speak instead of typing'}
                 className={`w-12 h-12 rounded-xl border-2 flex items-center justify-center ${voice.listening ? 'bg-red-600 border-red-600 text-white animate-pulse' : 'border-emerald-600 text-emerald-700 bg-white hover:bg-emerald-50'}`}>
                 {voice.listening ? <Square className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
               </button>

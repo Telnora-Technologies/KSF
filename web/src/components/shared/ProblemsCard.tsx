@@ -29,7 +29,7 @@ const ProblemsCard: React.FC = () => {
   const tone = clear ? 'border-emerald-300' : s.critical > 0 ? 'border-red-300' : 'border-amber-300';
 
   return (
-    <div className={`bg-white rounded-2xl border-2 ${tone} p-4 shadow-sm space-y-2`}>
+    <div data-tour="dashboard.problems_card" className={`bg-white rounded-2xl border-2 ${tone} p-4 shadow-sm space-y-2`}>
       <button onClick={() => navigate('/admin?page=findings')} className="w-full flex items-center gap-3 text-left" aria-label="Problems - open the list">
         <span className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${clear ? 'bg-emerald-600' : s.critical > 0 ? 'bg-red-600' : 'bg-amber-500'}`}>
           {clear ? <CheckCircle2 className="w-6 h-6 text-white" /> : s.critical > 0 ? <AlertOctagon className="w-6 h-6 text-white" /> : <AlertTriangle className="w-6 h-6 text-white" />}

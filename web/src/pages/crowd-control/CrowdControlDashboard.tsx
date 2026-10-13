@@ -125,11 +125,11 @@ const CrowdControlDashboard: React.FC = () => {
 
       <Section title="Quick Actions">
         <TileGrid items={[
-          { Icon: FileText, color: COLORS.info, title: 'Reports', subtitle: 'Incident filing', onClick: go('report-incident') },
+          { Icon: FileText, color: COLORS.info, title: 'Reports', subtitle: 'Incident filing', tour: 'incident.report_button', onClick: go('report-incident') },
           { Icon: List, color: COLORS.violet, title: 'Incident Log', subtitle: 'Manage & resolve', onClick: go('incident-logging') },
           { Icon: MapIcon, color: COLORS.warning, title: 'Live Map', subtitle: 'Unit locations', onClick: go('map') },
           { Icon: Bell, color: COLORS.error, title: 'Alerts', subtitle: 'Unit wide', onClick: go('alerts') },
-          { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', onClick: go('my-leadership') },
+          { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', tour: 'team.my_team', onClick: go('my-leadership') },
           { Icon: AlertTriangle, color: COLORS.error, title: 'Emergency Push', subtitle: 'Instant emergency alert', onClick: go('emergency-push') },
           { Icon: MessageCircle, color: COLORS.success, title: 'Broadcast', subtitle: 'Force alert', onClick: go('emergency-alert') },
         ]} />

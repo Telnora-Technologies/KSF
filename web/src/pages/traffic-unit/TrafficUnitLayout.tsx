@@ -143,6 +143,7 @@ const TrafficUnitLayout: React.FC = () => {
                   <span className="text-sm font-medium text-gray-700">TU</span>
                 </div>
                 <button
+                  data-tour="header.logout"
                   onClick={logout}
                   className="p-2 rounded-lg hover:bg-gray-100 text-gray-600 hover:text-gray-900 transition-colors flex-shrink-0"
                   title="Logout"

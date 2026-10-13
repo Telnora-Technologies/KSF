@@ -47,11 +47,11 @@ const SurveillanceLog: React.FC = () => {
 
       <Section title="Report & Escalate">
         <TileGrid items={[
-          { Icon: PlusCircle, color: COLORS.info, title: 'Report', subtitle: 'Log Incident', onClick: go('tag-incident') },
+          { Icon: PlusCircle, color: COLORS.info, title: 'Report', subtitle: 'Log Incident', tour: 'incident.report_button', onClick: go('tag-incident') },
           { Icon: AlertCircle, color: COLORS.error, title: 'Alert QRF', subtitle: 'Escalate Now', onClick: go('emergency-push') },
           { Icon: Clock, color: COLORS.violet, title: 'My Reports', subtitle: 'Track Status', onClick: go('incident-history') },
           { Icon: Bell, color: COLORS.warning, title: 'Broadcasts', subtitle: 'Updates', onClick: go('notifications') },
-          { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', onClick: go('my-leadership') },
+          { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', tour: 'team.my_team', onClick: go('my-leadership') },
         ]} />
       </Section>
 

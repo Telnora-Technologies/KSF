@@ -270,6 +270,7 @@ const Problems: React.FC = () => {
         <button
           onClick={runNow}
           disabled={checking}
+          data-tour="problems.check_now"
           className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center gap-2 disabled:opacity-60"
         >
           {checking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />} Check now
@@ -298,6 +299,7 @@ const Problems: React.FC = () => {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
+            data-tour={t.id === 'open' ? 'problems.tab_open' : t.id === 'settings' ? 'problems.tab_settings' : undefined}
             className={`min-h-[44px] flex-1 sm:flex-none px-4 rounded-xl text-sm font-bold border ${tab === t.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-800 border-gray-300 hover:bg-gray-100'}`}
           >
             {t.label}

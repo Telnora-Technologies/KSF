@@ -211,6 +211,7 @@ const AdminLayout: React.FC = () => {
                 onClick={() => setIsPasswordModalOpen(true)}
                 className="hidden sm:block text-right hover:opacity-70 transition-opacity"
                 title="Change password"
+                data-tour="header.change_password"
               >
                 <div className="text-sm font-medium text-gray-900">{user?.firstName} {user?.lastName}</div>
                 <div className="text-xs text-gray-600">Administrator</div>
@@ -221,7 +222,8 @@ const AdminLayout: React.FC = () => {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={logout}
+                data-tour="header.logout"
+                  onClick={logout}
                 className="text-gray-600 hover:text-gray-900 flex-shrink-0"
                 title="Logout"
               >

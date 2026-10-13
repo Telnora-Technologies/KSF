@@ -10,7 +10,7 @@ import { guideApi, ApiGuideMe, ApiGuideTopic, ApiGuideAskResult, ApiGuideTopicSu
 // The website's pages for each role: the `?page=` names that role's layout understands (see the
 // *Layout.tsx file of each role). A "Take me there" button is shown only when the guide's page
 // exists for the person's role, so it never opens the wrong place.
-const LAYOUT_PAGES: Record<string, string[]> = {
+export const LAYOUT_PAGES: Record<string, string[]> = {
   '/admin': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'user-management', 'operations', 'special-roles', 'assign-gideon', 'bulk-import', 'gps-tracking', 'daily-summary', 'emergency-push', 'insights', 'findings', 'sec-dashboard', 'sec-meetings', 'sec-minutes', 'sec-actions', 'sec-letters', 'sec-notices', 'sec-register', 'sec-library', 'sec-operation-file', 'sec-attendance'],
   '/secretariat': ['dashboard', 'meetings', 'minutes', 'actions', 'letters', 'notices', 'register', 'library', 'operation-file', 'attendance', 'chat', 'settings', 'notifications'],
   '/inventory': ['dashboard', 'items', 'requests', 'reports', 'chat', 'settings', 'notifications'],

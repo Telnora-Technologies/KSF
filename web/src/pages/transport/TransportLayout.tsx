@@ -124,6 +124,7 @@ const TransportLayout: React.FC = () => {
               </span>
             </div>
             <button
+              data-tour="header.logout"
               onClick={() => logout()}
               className="p-2 rounded-lg hover:bg-gray-100 text-gray-600 flex-shrink-0"
               title="Logout"

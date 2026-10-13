@@ -188,7 +188,7 @@ const RoutineChecksPage: React.FC = () => {
 
         {message && <div className={`text-sm rounded-md border p-2 ${message.ok ? 'text-green-700 bg-green-50 border-green-200' : 'text-red-700 bg-red-50 border-red-200'}`}>{message.text}</div>}
 
-        <button onClick={send} disabled={sending} className="w-full h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold disabled:opacity-60">
+        <button onClick={send} disabled={sending} data-tour="routine.send_button" className="w-full h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold disabled:opacity-60">
           {sending ? 'Sending...' : 'Send Routine Check'}
         </button>
       </div>
@@ -234,7 +234,7 @@ const RoutineChecksPage: React.FC = () => {
             placeholder="Optional note, for example: please confirm the gate is clear"
             className="w-full border border-gray-300 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           {askResult && <div className={`text-sm rounded-md border p-2 ${askResult.ok ? 'text-green-700 bg-green-50 border-green-200' : 'text-red-700 bg-red-50 border-red-200'}`}>{askResult.text}</div>}
-          <button onClick={sendRequest} disabled={asking} className="w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold disabled:opacity-60">
+          <button onClick={sendRequest} disabled={asking} data-tour="routine.ask_button" className="w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold disabled:opacity-60">
             {asking ? 'Sending...' : 'Send Request'}
           </button>
         </div>

@@ -44,12 +44,13 @@ export interface TileItem {
   Icon: LucideIcon;
   color: string;
   onClick: () => void;
+  tour?: string; // data-tour marker for the interactive tutor
 }
 
 export const TileGrid: React.FC<{ items: TileItem[] }> = ({ items }) => (
   <div className="grid grid-cols-2 gap-4">
-    {items.map(({ title, subtitle, Icon, color, onClick }) => (
-      <button key={title} onClick={onClick} aria-label={`${title} - ${subtitle}`}
+    {items.map(({ title, subtitle, Icon, color, onClick, tour }) => (
+      <button key={title} onClick={onClick} data-tour={tour} aria-label={`${title} - ${subtitle}`}
         className="text-left bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition">
         <span className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: color }}>
           <Icon className="w-6 h-6 text-white" />
@@ -63,8 +64,8 @@ export const TileGrid: React.FC<{ items: TileItem[] }> = ({ items }) => (
 
 export const RowList: React.FC<{ items: TileItem[] }> = ({ items }) => (
   <div className="space-y-3">
-    {items.map(({ title, subtitle, Icon, color, onClick }) => (
-      <button key={title} onClick={onClick} aria-label={`${title} - ${subtitle}`}
+    {items.map(({ title, subtitle, Icon, color, onClick, tour }) => (
+      <button key={title} onClick={onClick} data-tour={tour} aria-label={`${title} - ${subtitle}`}
         className="w-full flex items-center gap-4 text-left bg-white rounded-2xl border border-gray-200 p-4 shadow-sm hover:shadow-md hover:border-gray-300 transition">
         <span className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: color }}>
           <Icon className="w-6 h-6 text-white" />

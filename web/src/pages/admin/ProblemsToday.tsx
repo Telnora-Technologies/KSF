@@ -34,7 +34,7 @@ const ProblemsToday: React.FC = () => {
   const y = data?.yesterday;
 
   return (
-    <section className="bg-white rounded-2xl border border-gray-200 shadow-sm" aria-labelledby="today-heading">
+    <section data-tour="problems.today_section" className="bg-white rounded-2xl border border-gray-200 shadow-sm" aria-labelledby="today-heading">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

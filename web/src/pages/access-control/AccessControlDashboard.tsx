@@ -68,10 +68,10 @@ const AccessControlDashboard: React.FC = () => {
         <TileGrid items={[
           { Icon: Star, color: COLORS.warning, title: 'Manage VIPs', subtitle: 'Directory & Vehicles', onClick: go('vip-management') },
           { Icon: Car, color: COLORS.success, title: 'Vehicle Log', subtitle: 'Entry/Exit', onClick: go('vehicle-access-management') },
-          { Icon: FileText, color: COLORS.info, title: 'Report Incident', subtitle: 'Create New', onClick: go('incident-tagging') },
+          { Icon: FileText, color: COLORS.info, title: 'Report Incident', subtitle: 'Create New', tour: 'incident.report_button', onClick: go('incident-tagging') },
           { Icon: AlertCircle, color: COLORS.error, title: 'Escalate', subtitle: 'Alert QRF', onClick: go('emergency-push') },
           { Icon: List, color: COLORS.violet, title: 'Incident History', subtitle: 'View Logs', onClick: go('incident-logs') },
-          { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', onClick: go('my-leadership') },
+          { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', tour: 'team.my_team', onClick: go('my-leadership') },
           { Icon: Search, color: COLORS.slate, title: 'Lost & Found', subtitle: 'Item Registry', onClick: go('lost-found') },
         ]} />
       </Section>

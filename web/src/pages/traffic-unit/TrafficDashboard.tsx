@@ -64,9 +64,9 @@ const TrafficDashboard: React.FC<TrafficDashboardProps> = ({ isLead }) => {
   const tiles: TileItem[] = [
     { title: 'VIP Vehicles', subtitle: 'Entry & Exit', Icon: Car, color: '#9333EA', onClick: go('vip-vehicles') },
     { title: 'Live Map', subtitle: 'Parking Zones', Icon: Map, color: COLORS.success, onClick: go('parking-zones') },
-    { title: 'Incidents', subtitle: 'Report Traffic', Icon: AlertTriangle, color: COLORS.error, onClick: go('incident-report') },
+    { title: 'Incidents', subtitle: 'Report Traffic', tour: 'incident.report_button', Icon: AlertTriangle, color: COLORS.error, onClick: go('incident-report') },
     { title: 'History', subtitle: 'Traffic Logs', Icon: List, color: COLORS.warning, onClick: go('incident-history') },
-    { title: 'My Team', subtitle: 'Lead duties', Icon: Star, color: COLORS.warning, onClick: go('my-leadership') },
+    { title: 'My Team', subtitle: 'Lead duties', tour: 'team.my_team', Icon: Star, color: COLORS.warning, onClick: go('my-leadership') },
     { title: 'Vehicles', subtitle: 'Access & entry logs', Icon: Car, color: '#0EA5E9', onClick: go('vehicles') },
     ...(isLead ? [
       { title: 'Create Zone', subtitle: 'New parking zone', Icon: PlusCircle, color: '#4F46E5', onClick: go('parking-zones') },

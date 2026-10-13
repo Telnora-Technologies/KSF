@@ -442,7 +442,7 @@ const TransportDashboard: React.FC = () => {
           <TileGrid items={isLead ? [
             { Icon: PlusCircle, color: COLORS.info, title: 'Add Program', subtitle: 'Create a new transport program', onClick: () => navigate('/transport?page=programs') },
             { Icon: GitBranch, color: COLORS.info, title: 'Add Route', subtitle: 'Create a new route for a program', onClick: () => navigate('/transport?page=routes') },
-            { Icon: Star, color: COLORS.info, title: 'My Team', subtitle: 'Lead duties for this operation', onClick: () => navigate('/transport?page=myteam') },
+            { Icon: Star, color: COLORS.info, title: 'My Team', subtitle: 'Lead duties for this operation', tour: 'team.my_team', onClick: () => navigate('/transport?page=myteam') },
             { Icon: MapIcon, color: COLORS.info, title: 'Central Map', subtitle: 'Live operations map', onClick: () => navigate('/transport?page=central-map') },
             { Icon: ListIcon, color: COLORS.info, title: 'Operations Log', subtitle: 'Activity log', onClick: () => navigate('/transport?page=operations') },
           ] : [

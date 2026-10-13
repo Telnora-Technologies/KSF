@@ -68,7 +68,7 @@ const InventoryLayout: React.FC = () => {
               <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center flex-shrink-0">
                 <span className="text-sm font-medium text-gray-700">GD</span>
               </div>
-              <button onClick={logout} className="p-2 rounded-lg hover:bg-gray-100 text-gray-600 hover:text-gray-900 transition-colors flex-shrink-0" title="Logout">
+              <button data-tour="header.logout" onClick={logout} className="p-2 rounded-lg hover:bg-gray-100 text-gray-600 hover:text-gray-900 transition-colors flex-shrink-0" title="Logout">
                 <LogOut className="w-5 h-5" />
               </button>
             </div>

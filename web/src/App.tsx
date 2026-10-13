@@ -17,6 +17,7 @@ import MonitoringEvaluationLayout from './pages/monitoring-evaluation/Monitoring
 import InventoryLayout from './pages/inventory/InventoryLayout';
 import SecretariatLayout from './pages/secretariat/SecretariatLayout';
 import ConductorLayout from './pages/conductor/ConductorLayout';
+import TutorOverlay from './components/tutor/TutorOverlay';
 
 function App() {
   return (
@@ -158,6 +159,8 @@ function App() {
 
             <Route path="/" element={<Navigate to="/login" replace />} />
           </Routes>
+          {/* Interactive tutor: one overlay for every role, hidden on the login pages */}
+          <TutorOverlay />
         </div>
       </AuthProvider>
     </Router>

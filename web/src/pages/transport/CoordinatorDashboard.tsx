@@ -229,6 +229,7 @@ const CoordinatorDashboard: React.FC = () => {
               </button>
               <NotificationBell />
               <button
+                data-tour="header.logout"
                 onClick={() => logout()}
                 className="flex items-center space-x-2 px-3 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
               >
@@ -284,7 +285,8 @@ const CoordinatorDashboard: React.FC = () => {
             </button>
             <NotificationBell />
             <button
-              onClick={() => logout()}
+              data-tour="header.logout"
+                onClick={() => logout()}
               className="flex items-center space-x-2 px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
             >
               <LogOut className="w-4 h-4" />

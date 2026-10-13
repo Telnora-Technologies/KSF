@@ -97,6 +97,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({ isOpen, onClose, currentPag
               {MENU_ITEMS.map((item) => (
                 <button
                   key={item.id}
+                  data-tour={item.id === 'chat' ? 'chat.open' : undefined}
                   onClick={() => { onPageChange(item.id); onClose(); }}
                   className={cn(
                     "w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-left transition-colors",
@@ -116,6 +117,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({ isOpen, onClose, currentPag
           <div className="p-4 border-t border-gray-700">
             <button
               onClick={() => { if (window.confirm('Are you sure you want to logout?')) logout(); }}
+              data-tour="header.logout"
               className="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-left text-red-400 hover:bg-gray-800"
             >
               <LogOut className="w-5 h-5" />

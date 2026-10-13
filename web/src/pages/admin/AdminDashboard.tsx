@@ -31,6 +31,14 @@ const ERROR = '#EF4444';
 // the same header, the same two numbers, and the same five groups with the same
 // tiles, in the same order, with the same titles and subtitles. Grid groups are
 // two across; Monitoring & Access and Communication & Safety are full-width rows.
+// Marks for the interactive tutor (see components/tutor/targets.ts)
+const ADMIN_TILE_TOUR: Record<string, string> = {
+  operations: 'admin.operations_tile',
+  findings: 'admin.problems_tile',
+  'user-management': 'admin.users_tile',
+  communication: 'admin.broadcast_tile',
+};
+
 const HIERARCHY: Tile[] = [
   { Icon: UserPlus, color: INFO, title: 'Users', subtitle: 'Accounts', page: 'user-management' },
   { Icon: CreditCard, color: '#EC4899', title: 'Manage VIPs', subtitle: 'Directory & Vehicles', page: 'manage-vips' },
@@ -114,6 +122,7 @@ const AdminDashboard: React.FC = () => {
         <button
           key={t.title}
           onClick={() => go(t.page)}
+          data-tour={ADMIN_TILE_TOUR[t.page]}
           aria-label={`${t.title} - ${t.subtitle}`}
           className="text-left bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition"
         >
@@ -141,6 +150,7 @@ const AdminDashboard: React.FC = () => {
         <button
           key={t.title}
           onClick={() => go(t.page)}
+          data-tour={ADMIN_TILE_TOUR[t.page]}
           aria-label={`${t.title} - ${t.subtitle}`}
           className="w-full flex items-center gap-4 text-left bg-white rounded-2xl border border-gray-200 p-4 shadow-sm hover:shadow-md hover:border-gray-300 transition"
         >
@@ -187,7 +197,7 @@ const AdminDashboard: React.FC = () => {
       <ForYouCard />
       <GuideCard withAssistant={false} />
 
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3 shadow-sm">
+      <div data-tour="dashboard.assistant_card" className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3 shadow-sm">
         <div className="flex items-center gap-4">
           <span className="w-14 h-14 rounded-2xl bg-emerald-600 flex items-center justify-center shrink-0"><Bot className="w-7 h-7 text-white" /></span>
           <div className="min-w-0">
@@ -195,7 +205,7 @@ const AdminDashboard: React.FC = () => {
             <p className="text-sm text-gray-500">Tell me what to do and I will do it with you, step by step.</p>
           </div>
         </div>
-        <button onClick={() => setAssistantOpen(true)} className="w-full h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-lg font-extrabold flex items-center justify-center gap-2">
+        <button onClick={() => setAssistantOpen(true)} data-tour="nav.assistant" className="w-full h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-lg font-extrabold flex items-center justify-center gap-2">
           <Bot className="w-5 h-5" /> Open the Assistant
         </button>
         {assistantOpen && <AssistantPanel onClose={() => setAssistantOpen(false)} />}

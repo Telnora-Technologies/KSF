@@ -94,6 +94,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ dark = false }) => 
     <div className="relative" ref={containerRef}>
       <button
         onClick={handleToggle}
+        data-tour="header.notifications"
         className={cn(
           'relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg transition-colors',
           dark ? 'hover:bg-gray-800 text-gray-300' : 'hover:bg-gray-100 text-gray-600'

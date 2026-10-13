@@ -123,7 +123,7 @@ const AttendanceMain: React.FC = () => {
   const badge = checkedOut ? ['Checked out', 'bg-gray-100 text-gray-600'] : checkedIn ? ['On duty', 'bg-green-100 text-green-700'] : ['Not checked in', 'bg-amber-100 text-amber-700'];
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3 shadow-sm">
+    <div data-tour="dashboard.attendance_card" className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3 shadow-sm">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-extrabold text-gray-900">Attendance</h3>
         <span className={`text-[10px] font-extrabold uppercase px-3 py-1 rounded-full ${badge[1]}`}>{badge[0]}</span>
@@ -166,7 +166,7 @@ const AttendanceMain: React.FC = () => {
       )}
 
       {!checkedOut && (
-        <button onClick={() => act(checkedIn ? 'out' : 'in')} disabled={busy}
+        <button onClick={() => act(checkedIn ? 'out' : 'in')} disabled={busy} data-tour={checkedIn ? 'dashboard.checkout_button' : 'dashboard.checkin_button'}
           className={`w-full h-12 rounded-xl text-white font-bold disabled:opacity-60 ${checkedIn ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'}`}>
           {busy ? 'Getting your location...' : checkedIn ? 'Check Out' : 'Check In'}
         </button>
@@ -280,12 +280,12 @@ export const GuideCard: React.FC<{ withAssistant?: boolean }> = ({ withAssistant
           <p className="text-sm text-gray-500">{hello}</p>
         </div>
       </div>
-      <button onClick={() => setGuideOpen(true)} className="w-full h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-lg font-extrabold flex items-center justify-center gap-2">
+      <button onClick={() => setGuideOpen(true)} data-tour="nav.guide" className="w-full h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-lg font-extrabold flex items-center justify-center gap-2">
         <MessageCircleQuestion className="w-5 h-5" /> Ask KSF Guide
       </button>
       {open && <GuidePanel onClose={() => setGuideOpen(false)} />}
       {withAssistant && (
-        <button onClick={() => setAssistantOpen(true)} className="w-full h-14 rounded-2xl border-2 border-indigo-600 text-indigo-600 hover:bg-indigo-50 text-lg font-extrabold flex items-center justify-center gap-2">
+        <button onClick={() => setAssistantOpen(true)} data-tour="nav.assistant" className="w-full h-14 rounded-2xl border-2 border-indigo-600 text-indigo-600 hover:bg-indigo-50 text-lg font-extrabold flex items-center justify-center gap-2">
           <Bot className="w-5 h-5" /> Open the Assistant
         </button>
       )}

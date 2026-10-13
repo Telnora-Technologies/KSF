@@ -101,7 +101,7 @@ const ForYouCard: React.FC = () => {
   return (
     <>
       {shown && (
-        <div className="bg-white rounded-2xl border border-indigo-300 p-5 space-y-4 shadow-sm text-gray-900">
+        <div data-tour="dashboard.for_you_card" className="bg-white rounded-2xl border border-indigo-300 p-5 space-y-4 shadow-sm text-gray-900">
           <div className="flex items-center gap-3">
             <span className="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center shrink-0"><ScrollText className="w-6 h-6 text-white" /></span>
             <div className="min-w-0">

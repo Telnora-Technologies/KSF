@@ -52,6 +52,7 @@ const RoleSwitcher: React.FC<RoleSwitcherProps> = ({ dark = false }) => {
     <div className="relative" ref={containerRef}>
       <button
         onClick={() => setIsOpen((prev) => !prev)}
+        data-tour="header.role_switch"
         className={cn(
           'flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
           dark ? 'hover:bg-gray-800 text-gray-300' : 'hover:bg-gray-100 text-gray-700'

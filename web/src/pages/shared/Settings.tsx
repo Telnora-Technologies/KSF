@@ -163,6 +163,7 @@ const Settings: React.FC = () => {
   const sep = <div className="h-px bg-gray-200 mx-4" />;
 
   const row = (Icon: React.ElementType, title: string, description: string, onClick?: () => void) => {
+    const tour = title === 'Change Account Password' ? 'settings.change_password' : undefined;
     const inner = (
       <>
         <span className="flex items-center gap-3 min-w-0">
@@ -176,7 +177,7 @@ const Settings: React.FC = () => {
       </>
     );
     return onClick
-      ? <button onClick={onClick} aria-label={title} className={`${rowBase} hover:bg-gray-50`}>{inner}</button>
+      ? <button onClick={onClick} data-tour={tour} aria-label={title} className={`${rowBase} hover:bg-gray-50`}>{inner}</button>
       : <div className={rowBase}>{inner}</div>;
   };
 
