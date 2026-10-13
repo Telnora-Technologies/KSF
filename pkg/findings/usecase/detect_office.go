@@ -19,14 +19,21 @@ const (
 	KindLettersNoOwner   = "letters_no_owner"
 	KindActionsNoOwner   = "actions_no_owner"
 	KindNoPushTokenAdmin = "no_push_token_admin"
-
-	noOwnerAfter = 24 * time.Hour
 )
+
+// hoursText writes a length of whole hours the way people say it: "1 hour", "24 hours".
+func hoursText(d time.Duration) string {
+	h := int(d.Hours())
+	if h == 1 {
+		return "1 hour"
+	}
+	return fmt.Sprintf("%d hours", h)
+}
 
 // detectEquipmentOverdue: equipment a person (or an operation) holds past the day it was due back. Worked out like
 // the Inventory's own "who holds what": the sum of the ledger per item and holder, with the due date of the last
 // issue. One finding per holder, with the counts.
-func detectEquipmentOverdue(db *gorm.DB, now time.Time) ([]Detected, error) {
+func detectEquipmentOverdue(db *gorm.DB, now time.Time, _ Settings) ([]Detected, error) {
 	var rows []struct {
 		ItemID      uint
 		HolderType  string
@@ -115,7 +122,8 @@ func detectEquipmentOverdue(db *gorm.DB, now time.Time) ([]Detected, error) {
 }
 
 // detectLettersNoOwner: letters received more than 24 hours ago that nobody is dealing with. One finding.
-func detectLettersNoOwner(db *gorm.DB, now time.Time) ([]Detected, error) {
+func detectLettersNoOwner(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
+	noOwnerAfter := cfg.Dur(KindLettersNoOwner, "hours")
 	var rows []secModel.RegisterEntry
 	if err := db.Where("direction = ? AND status = ? AND with_user_id = 0 AND (withdrawn = '' OR withdrawn IS NULL)", secModel.DirIn, secModel.RegReceived).
 		Order("id").Find(&rows).Error; err != nil {
@@ -147,13 +155,14 @@ func detectLettersNoOwner(db *gorm.DB, now time.Time) ([]Detected, error) {
 	return []Detected{{
 		SubjectType: "register", SubjectLabel: "Correspondence register", Severity: "warning",
 		Title:      fmt.Sprintf("%s nobody is dealing with", plural(len(old), "letter", "letters")),
-		Why:        fmt.Sprintf("Letters received more than 24 hours ago that nobody is dealing with: %d (the oldest came %s ago): %s%s.", len(old), human(now.Sub(oldest)), strings.Join(refs, ", "), more),
+		Why:        fmt.Sprintf("Letters received more than %s ago that nobody is dealing with: %d (the oldest came %s ago): %s%s.", hoursText(noOwnerAfter), len(old), human(now.Sub(oldest)), strings.Join(refs, ", "), more),
 		Suggestion: "Open the register and hand each letter to the person who should deal with it.",
 	}}, nil
 }
 
 // detectActionsNoOwner: open actions with nobody responsible for more than 24 hours. One finding.
-func detectActionsNoOwner(db *gorm.DB, now time.Time) ([]Detected, error) {
+func detectActionsNoOwner(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
+	noOwnerAfter := cfg.Dur(KindActionsNoOwner, "hours")
 	var rows []secModel.Action
 	if err := db.Where("status = ? AND owner_id = 0", secModel.ActionOpen).Order("id").Find(&rows).Error; err != nil {
 		return nil, err
@@ -176,14 +185,14 @@ func detectActionsNoOwner(db *gorm.DB, now time.Time) ([]Detected, error) {
 	return []Detected{{
 		SubjectType: "actions", SubjectLabel: "Actions from meetings", Severity: "warning",
 		Title:      fmt.Sprintf("%s with nobody responsible", plural(len(old), "action", "actions")),
-		Why:        fmt.Sprintf("Actions open for more than 24 hours with no owner: %d (the oldest for %s), for example: \"%s\".", len(old), human(now.Sub(oldest)), trim(old[0].Text, 80)),
+		Why:        fmt.Sprintf("Actions open for more than %s with no owner: %d (the oldest for %s), for example: \"%s\".", hoursText(noOwnerAfter), len(old), human(now.Sub(oldest)), trim(old[0].Text, 80)),
 		Suggestion: "Give each action to someone, or withdraw it if it is not needed.",
 	}}, nil
 }
 
 // detectNoPushTokenAdmin: active Admins whose phone has never registered for notifications, so these findings
 // would not reach them. One finding.
-func detectNoPushTokenAdmin(db *gorm.DB, now time.Time) ([]Detected, error) {
+func detectNoPushTokenAdmin(db *gorm.DB, now time.Time, _ Settings) ([]Detected, error) {
 	ids := adminIDs(db)
 	if len(ids) == 0 {
 		return []Detected{}, nil

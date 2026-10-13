@@ -236,10 +236,11 @@ func Summary(actor userModel.Users) (SummaryOut, error) {
 	if err := requireAdmin(actor); err != nil {
 		return SummaryOut{}, err
 	}
-	return summaryAt(dbh(), time.Now())
+	db := dbh()
+	return summaryAt(db, time.Now(), LoadSettings(db))
 }
 
-func summaryAt(db *gorm.DB, now time.Time) (SummaryOut, error) {
+func summaryAt(db *gorm.DB, now time.Time, cfg Settings) (SummaryOut, error) {
 	out := SummaryOut{Jobs: []JobHealth{}, JobsOK: true}
 	counts, err := repository.Counts(db)
 	if err != nil {
@@ -269,7 +270,7 @@ func summaryAt(db *gorm.DB, now time.Time) (SummaryOut, error) {
 		return out, errors.New("could not load the job heartbeats")
 	}
 	for _, j := range jobs {
-		h := healthOf(j, now)
+		h := healthOf(j, now, cfg.Num(KindJobStale, "multiplier"))
 		if h.Status == "stale" || h.Status == "failing" {
 			out.JobsOK = false
 		}

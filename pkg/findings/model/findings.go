@@ -72,8 +72,31 @@ type JobRun struct {
 
 func (JobRun) TableName() string { return "job_runs" }
 
+// FindingSetting is one switch or limit of the problem checks, as simple key/value text. Keys:
+// "check.<kind>.enabled" = "1"/"0", "check.<kind>.<param>" = a number, "digest.enabled" = "1"/"0", "digest.hour" = "7".
+// Only values that differ from the default are stored; no row means "the default".
+type FindingSetting struct {
+	ID          uint      `json:"id"`
+	Key         string    `gorm:"size:100;uniqueIndex;not null" json:"key"`
+	Value       string    `gorm:"size:100;not null" json:"value"`
+	UpdatedByID *uint     `json:"updated_by_id,omitempty"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+func (FindingSetting) TableName() string { return "finding_settings" }
+
+// FindingDigestLog has one row per day (Nigerian date, YYYY-MM-DD) on which the morning summary was sent. The row
+// is inserted FIRST and only the caller that inserted it sends, so it can never go out twice.
+type FindingDigestLog struct {
+	ID        uint      `json:"id"`
+	Day       string    `gorm:"size:10;uniqueIndex;not null" json:"day"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (FindingDigestLog) TableName() string { return "finding_digest_log" }
+
 // Init creates the tables (new and additive, safe to repeat).
 func Init() {
 	db := database.GetDB()
-	dbmigrate.Check(db.AutoMigrate(&Finding{}, &JobRun{}))
+	dbmigrate.Check(db.AutoMigrate(&Finding{}, &JobRun{}, &FindingSetting{}, &FindingDigestLog{}))
 }

@@ -37,7 +37,7 @@ func fdb(t *testing.T) *gorm.DB {
 		&incModel.IncidentLocation{}, &incModel.Incident{},
 		&invModel.Item{}, &invModel.Move{},
 		&secModel.RegisterEntry{}, &secModel.Action{},
-		&model.Finding{}, &model.JobRun{},
+		&model.Finding{}, &model.JobRun{}, &model.FindingSetting{}, &model.FindingDigestLog{},
 	))
 	database.SetTestDB(db)
 	return db
@@ -69,7 +69,7 @@ func detectorFor(t *testing.T, kind string) Detector {
 // round runs ONE detector the way the engine does and returns what it did.
 func round(t *testing.T, db *gorm.DB, kind string, now time.Time) Result {
 	t.Helper()
-	found, err := detectorFor(t, kind).Detect(db, now)
+	found, err := detectorFor(t, kind).Detect(db, now, LoadSettings(db))
 	require.NoError(t, err)
 	r, err := upsertAt(db, kind, found, now)
 	require.NoError(t, err)
@@ -164,7 +164,7 @@ func TestOpNoGideon(t *testing.T) {
 	require.Equal(t, "critical", only(t, db, KindOpNoGideon).Severity)
 	// an operation more than a day away is not yet a worry
 	fop(t, db, "Far March", "scheduled", now.Add(72*time.Hour), 0)
-	found, err := detectorFor(t, KindOpNoGideon).Detect(db, now)
+	found, err := detectorFor(t, KindOpNoGideon).Detect(db, now, DefaultSettings())
 	require.NoError(t, err)
 	require.Len(t, found, 1)
 }
@@ -257,7 +257,7 @@ func TestEquipmentOverdue(t *testing.T) {
 	// not yet due is fine
 	later := now.Add(48 * time.Hour)
 	db.Model(&issue).Update("due_at", later)
-	found, err := detectorFor(t, KindEquipmentOverdue).Detect(db, now)
+	found, err := detectorFor(t, KindEquipmentOverdue).Detect(db, now, DefaultSettings())
 	require.NoError(t, err)
 	require.Empty(t, found)
 }
@@ -273,7 +273,7 @@ func TestLettersNoOwner(t *testing.T) {
 	require.Contains(t, f.Why, "KSF/IN/2026/0001")
 	// a fresh letter is not yet a finding
 	db.Model(&e).Updates(map[string]interface{}{"with_user_id": 0, "created_at": now.Add(-2 * time.Hour)})
-	found, _ := detectorFor(t, KindLettersNoOwner).Detect(db, now)
+	found, _ := detectorFor(t, KindLettersNoOwner).Detect(db, now, DefaultSettings())
 	require.Empty(t, found)
 }
 
@@ -348,7 +348,7 @@ func TestOpStuck(t *testing.T) {
 	require.Contains(t, f.Why, "14 h")
 	// a scheduled operation whose start passed more than 30 minutes ago
 	late := fop(t, db, "Late Starter", "scheduled", now.Add(-2*time.Hour), 9)
-	found, err := detectorFor(t, KindOpStuck).Detect(db, now)
+	found, err := detectorFor(t, KindOpStuck).Detect(db, now, DefaultSettings())
 	require.NoError(t, err)
 	require.Len(t, found, 2)
 	_ = late
@@ -370,14 +370,14 @@ func TestJobStale(t *testing.T) {
 	require.Contains(t, f.Why, "gone_quiet")
 	// failing twice in a row is critical too, even if it ran a moment ago
 	jobs().Updates(map[string]interface{}{"last_finished_at": now, "fail_streak": 2, "last_ok": false, "last_error": "db down"})
-	found, err := detectorFor(t, KindJobStale).Detect(db, now)
+	found, err := detectorFor(t, KindJobStale).Detect(db, now, DefaultSettings())
 	require.NoError(t, err)
 	require.Len(t, found, 1)
 	require.Contains(t, found[0].Why, "db down")
 	// a job that has simply not had time since a restart is not blamed
 	processStart = now.Add(-10 * time.Second)
 	jobs().Updates(map[string]interface{}{"last_finished_at": last, "fail_streak": 0})
-	found, _ = detectorFor(t, KindJobStale).Detect(db, now)
+	found, _ = detectorFor(t, KindJobStale).Detect(db, now, DefaultSettings())
 	require.Empty(t, found)
 }
 
@@ -430,8 +430,8 @@ func TestOneDetectorFailingDoesNotStopTheOthers(t *testing.T) {
 	db, _, now := baseTest(t)
 	fop(t, db, "Solo", "active", now.Add(-time.Hour), 0)
 	dets := []Detector{
-		{"boom", func(*gorm.DB, time.Time) ([]Detected, error) { return nil, errors.New("table missing") }},
-		{"panic", func(*gorm.DB, time.Time) ([]Detected, error) { panic("oops") }},
+		{"boom", func(*gorm.DB, time.Time, Settings) ([]Detected, error) { return nil, errors.New("table missing") }},
+		{"panic", func(*gorm.DB, time.Time, Settings) ([]Detected, error) { panic("oops") }},
 		detectorFor(t, KindOpNoGideon),
 	}
 	sum := runAllAt(db, dets, now)
@@ -447,7 +447,7 @@ func TestOneDetectorFailingDoesNotStopTheOthers(t *testing.T) {
 	require.NotNil(t, fj.LastFinishedAt)
 	// the second failure in a row makes the job_stale detector raise it
 	runAllAt(db, dets, now.Add(time.Minute))
-	found, err := detectJobStale(db, now.Add(2*time.Minute))
+	found, err := detectJobStale(db, now.Add(2*time.Minute), DefaultSettings())
 	require.NoError(t, err)
 	require.NotEmpty(t, found)
 }

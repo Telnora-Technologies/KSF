@@ -106,14 +106,100 @@ func RunChecksNow(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, v, "Check finished", http.StatusOK)
 }
 
+func ListChecks(w http.ResponseWriter, r *http.Request) {
+	v, err := usecase.ListChecks(req.GetLoggedInUser(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	req.SendSuccessResponse(w, true, map[string]interface{}{"checks": v, "count": len(v)}, "Problem checks retrieved", http.StatusOK)
+}
+
+type setCheckBody struct {
+	Enabled *bool              `json:"enabled"`
+	Params  map[string]float64 `json:"params"`
+}
+
+func SetCheck(w http.ResponseWriter, r *http.Request) {
+	var b setCheckBody
+	if err := req.GetRequestBody(r, &b); err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	v, err := usecase.SetCheck(req.GetLoggedInUser(r), mux.Vars(r)["kind"], b.Enabled, b.Params)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	req.SendSuccessResponse(w, true, v, "Saved. The change applies from the next check (within 5 minutes), or press Check now.", http.StatusOK)
+}
+
+func ResetCheck(w http.ResponseWriter, r *http.Request) {
+	v, err := usecase.ResetCheck(req.GetLoggedInUser(r), mux.Vars(r)["kind"])
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	req.SendSuccessResponse(w, true, v, "Back to the standard settings, and switched on.", http.StatusOK)
+}
+
+func Morning(w http.ResponseWriter, r *http.Request) {
+	v, err := usecase.Morning(req.GetLoggedInUser(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	req.SendSuccessResponse(w, true, v, "Morning summary retrieved", http.StatusOK)
+}
+
+func GetDigest(w http.ResponseWriter, r *http.Request) {
+	v, err := usecase.GetDigest(req.GetLoggedInUser(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	req.SendSuccessResponse(w, true, v, "Morning summary settings retrieved", http.StatusOK)
+}
+
+type setDigestBody struct {
+	Enabled *bool `json:"enabled"`
+	Hour    *int  `json:"hour"`
+}
+
+func SetDigest(w http.ResponseWriter, r *http.Request) {
+	var b setDigestBody
+	if err := req.GetRequestBody(r, &b); err != nil {
+		req.SendSuccessResponse(w, false, nil, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	v, err := usecase.SetDigest(req.GetLoggedInUser(r), b.Enabled, b.Hour)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	req.SendSuccessResponse(w, true, v, "Saved", http.StatusOK)
+}
+
+// registerRoutes lists the routes in the order that matters: fixed paths such as "/checks" and "/morning" come
+// BEFORE "/{id}", or the id route would swallow them.
+func registerRoutes(g *mux.Router) {
+	g.HandleFunc("", List).Methods("GET")
+	g.HandleFunc("/summary", Summary).Methods("GET")
+	g.HandleFunc("/run", RunChecksNow).Methods("POST")
+	g.HandleFunc("/checks", ListChecks).Methods("GET")
+	g.HandleFunc("/checks/{kind}", SetCheck).Methods("PUT")
+	g.HandleFunc("/checks/{kind}/reset", ResetCheck).Methods("POST")
+	g.HandleFunc("/morning", Morning).Methods("GET")
+	g.HandleFunc("/digest", GetDigest).Methods("GET")
+	g.HandleFunc("/digest", SetDigest).Methods("PUT")
+	g.HandleFunc("/{id}", Get).Methods("GET")
+	g.HandleFunc("/{id}/acknowledge", Acknowledge).Methods("POST")
+	g.HandleFunc("/{id}/resolve", Resolve).Methods("POST")
+}
+
 // Router: Admin only, checked again inside every use case.
 func Router(router *mux.Router) {
 	g := router.PathPrefix("/api/v1/findings").Subrouter()
 	g.Use(req.AuthMiddlewareAdmin)
-	g.HandleFunc("", List).Methods("GET")
-	g.HandleFunc("/summary", Summary).Methods("GET")
-	g.HandleFunc("/run", RunChecksNow).Methods("POST")
-	g.HandleFunc("/{id}", Get).Methods("GET")
-	g.HandleFunc("/{id}/acknowledge", Acknowledge).Methods("POST")
-	g.HandleFunc("/{id}/resolve", Resolve).Methods("POST")
+	registerRoutes(g)
 }

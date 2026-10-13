@@ -19,9 +19,6 @@ import (
 
 const (
 	KindJobStale = "job_stale"
-
-	// A job is stale when it has not finished for this many times its expected interval.
-	staleFactor = 3
 )
 
 // processStart is when this process began: a job that has not had a fair chance to run since then is not blamed.
@@ -69,7 +66,8 @@ type JobHealth struct {
 	Detail string `json:"detail,omitempty"`
 }
 
-func jobProblem(j model.JobRun, now time.Time) (status, detail string) {
+// jobProblem: factor is how many times its interval a job may be silent (3 unless the Admin changed it).
+func jobProblem(j model.JobRun, now time.Time, factor float64) (status, detail string) {
 	if j.FailStreak >= 2 {
 		return "failing", fmt.Sprintf("failed %d times in a row: %s", j.FailStreak, trim(j.LastError, 200))
 	}
@@ -81,28 +79,29 @@ func jobProblem(j model.JobRun, now time.Time) (status, detail string) {
 		silent := now.Sub(*j.LastFinishedAt)
 		// right after a restart a job may simply not have come round yet
 		upFor := now.Sub(processStart)
-		if silent > staleFactor*every && upFor > every+time.Minute {
+		if float64(silent) > factor*float64(every) && upFor > every+time.Minute {
 			return "stale", fmt.Sprintf("has not run for %s (it should run about every %s)", human(silent), human(every))
 		}
 	}
 	return "ok", ""
 }
 
-func healthOf(j model.JobRun, now time.Time) JobHealth {
-	st, detail := jobProblem(j, now)
+func healthOf(j model.JobRun, now time.Time, factor float64) JobHealth {
+	st, detail := jobProblem(j, now, factor)
 	return JobHealth{Name: j.Name, ExpectedEverySeconds: j.ExpectedEverySeconds, LastFinishedAt: j.LastFinishedAt, LastOK: j.LastOK,
 		LastError: j.LastError, FailStreak: j.FailStreak, Runs: j.Runs, Status: st, Detail: detail}
 }
 
 // detectJobStale: a heartbeat that stopped, or a job (or detector) that failed twice in a row. Critical.
-func detectJobStale(db *gorm.DB, now time.Time) ([]Detected, error) {
+func detectJobStale(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
+	factor := cfg.Num(KindJobStale, "multiplier")
 	jobs, err := repository.Jobs(db)
 	if err != nil {
 		return nil, err
 	}
 	out := []Detected{}
 	for _, j := range jobs {
-		st, detail := jobProblem(j, now)
+		st, detail := jobProblem(j, now, factor)
 		if st != "stale" && st != "failing" {
 			continue
 		}

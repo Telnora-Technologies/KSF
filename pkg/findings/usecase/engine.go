@@ -51,7 +51,7 @@ type Detected struct {
 // Detector is a read-only check. Detect must only read; it is given the moment to judge by.
 type Detector struct {
 	Kind   string
-	Detect func(db *gorm.DB, now time.Time) ([]Detected, error)
+	Detect func(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error)
 }
 
 // Result counts what one detector's round did.
@@ -99,7 +99,15 @@ func Upsert(kind string, detected []Detected) (Result, error) {
 	return upsertAt(dbh(), kind, detected, time.Now())
 }
 
+// checkOffNote is written on findings closed because the Admin turned their check off.
+const checkOffNote = "this check was turned off"
+
 func upsertAt(db *gorm.DB, kind string, detected []Detected, now time.Time) (Result, error) {
+	return upsertNote(db, kind, detected, now, "")
+}
+
+// upsertNote is upsertAt; closeNote (if any) is written on the findings it resolves.
+func upsertNote(db *gorm.DB, kind string, detected []Detected, now time.Time, closeNote string) (Result, error) {
 	res := Result{Kind: kind}
 	seen := map[string]bool{}
 	for _, d := range detected {
@@ -178,7 +186,11 @@ func upsertAt(db *gorm.DB, kind string, detected []Detected, now time.Time) (Res
 		if seen[f.DedupeKey] {
 			continue
 		}
-		if won, err := repository.Close(db, f.ID, now, nil); err != nil {
+		var extra map[string]interface{}
+		if closeNote != "" {
+			extra = map[string]interface{}{"note": closeNote}
+		}
+		if won, err := repository.Close(db, f.ID, now, extra); err != nil {
 			return res, err
 		} else if won {
 			res.Resolved++
@@ -249,13 +261,13 @@ func escalate(db *gorm.DB, now time.Time) int {
 var runMu sync.Mutex
 
 // safeDetect runs one detector so that neither an error nor a panic can stop the others.
-func safeDetect(db *gorm.DB, d Detector, now time.Time) (out []Detected, err error) {
+func safeDetect(db *gorm.DB, d Detector, now time.Time, cfg Settings) (out []Detected, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("detector crashed: %v", r)
 		}
 	}()
-	return d.Detect(db, now)
+	return d.Detect(db, now, cfg)
 }
 
 // RunAll runs every detector once, then the 24-hour escalation, and records heartbeats. One detector failing does
@@ -267,13 +279,22 @@ func runAllAt(db *gorm.DB, detectors []Detector, now time.Time) RunSummary {
 	defer runMu.Unlock()
 	sum := RunSummary{StartedAt: now, Detectors: len(detectors), Failed: []string{}, Results: []Result{}}
 	_ = repository.StartJob(db, findingsJob, FindingsEverySeconds, now)
+	cfg := LoadSettings(db) // read once for the whole run
 	for _, d := range detectors {
 		job := "detector:" + d.Kind
 		_ = repository.StartJob(db, job, FindingsEverySeconds, now)
 		var r Result
-		found, err := safeDetect(db, d, now)
-		if err == nil {
-			r, err = upsertAt(db, d.Kind, found, now)
+		var err error
+		if !cfg.Enabled(d.Kind) {
+			// A check the Admin turned off is not run: it sees nothing, so what it had open closes by itself
+			// and it never opens anything new.
+			r, err = upsertNote(db, d.Kind, nil, now, checkOffNote)
+		} else {
+			var found []Detected
+			found, err = safeDetect(db, d, now, cfg)
+			if err == nil {
+				r, err = upsertAt(db, d.Kind, found, now)
+			}
 		}
 		r.Kind = d.Kind
 		if err != nil {

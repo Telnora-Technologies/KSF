@@ -340,10 +340,12 @@ func StartFindingsScheduler() {
 		defer first.Stop()
 		<-first.C
 		safego.Run("findings check (start-up)", findingsUsecase.RunScheduled)
+		safego.Run("findings morning summary (start-up)", findingsUsecase.RunMorningScheduled)
 		ticker := time.NewTicker(findingsCheckInterval)
 		defer ticker.Stop()
 		for range ticker.C {
 			safego.Run("findings check", findingsUsecase.RunScheduled)
+			safego.Run("findings morning summary", findingsUsecase.RunMorningScheduled)
 		}
 	}()
 }

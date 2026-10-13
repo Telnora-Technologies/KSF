@@ -23,19 +23,14 @@ const (
 	KindCheckinRefusals    = "checkin_refusals"
 	KindRoutineUnanswered  = "routine_unanswered"
 
-	checkinTooOld        = 24 * time.Hour
-	incidentUnassignedAt = 15 * time.Minute
-	incidentUnassignedCr = 60 * time.Minute
-	incidentStaleAfter   = 6 * time.Hour
-	refusalWindow        = 24 * time.Hour
-	refusalWarn          = 3
-	refusalCritical      = 6
-	routineUnansweredAt  = 6 * time.Hour
+	// refusalWindow is how far back refused check-ins are counted (fixed; the counts that matter can be changed).
+	refusalWindow = 24 * time.Hour
 )
 
 // detectOpenCheckinOld: people still checked in (never checked out) on an operation that is over, or checked in
 // for more than 24 hours. One finding per operation, with the number of people.
-func detectOpenCheckinOld(db *gorm.DB, now time.Time) ([]Detected, error) {
+func detectOpenCheckinOld(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
+	checkinTooOld := cfg.Dur(KindOpenCheckinOld, "hours")
 	var rows []attModel.Attendance
 	if err := db.Where("checked_out_at IS NULL").Find(&rows).Error; err != nil {
 		return nil, err
@@ -116,7 +111,9 @@ func opIDOf(i incModel.Incident) uint {
 }
 
 // detectIncidentUnassigned: a high or critical incident still Open with nobody assigned for over 15 minutes.
-func detectIncidentUnassigned(db *gorm.DB, now time.Time) ([]Detected, error) {
+func detectIncidentUnassigned(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
+	incidentUnassignedAt := cfg.Dur(KindIncidentUnassigned, "minutes_warning")
+	incidentUnassignedCr := cfg.Dur(KindIncidentUnassigned, "minutes_critical")
 	var rows []incModel.Incident
 	if err := highSeverity(db).Where("status = ? AND assigned_to = 0", "Open").Find(&rows).Error; err != nil {
 		return nil, err
@@ -142,7 +139,8 @@ func detectIncidentUnassigned(db *gorm.DB, now time.Time) ([]Detected, error) {
 }
 
 // detectIncidentStale: a high or critical incident In Progress with no update for over 6 hours.
-func detectIncidentStale(db *gorm.DB, now time.Time) ([]Detected, error) {
+func detectIncidentStale(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
+	incidentStaleAfter := cfg.Dur(KindIncidentStale, "hours")
 	var rows []incModel.Incident
 	if err := highSeverity(db).Where("status = ?", "In Progress").Find(&rows).Error; err != nil {
 		return nil, err
@@ -165,7 +163,9 @@ func detectIncidentStale(db *gorm.DB, now time.Time) ([]Detected, error) {
 
 // detectCheckinRefusals: the same person refused 3 or more times in 24 hours for a different phone or a faked
 // location (6 or more is critical).
-func detectCheckinRefusals(db *gorm.DB, now time.Time) ([]Detected, error) {
+func detectCheckinRefusals(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
+	refusalWarn := cfg.Int(KindCheckinRefusals, "warn_count")
+	refusalCritical := cfg.Int(KindCheckinRefusals, "critical_count")
 	var rows []attModel.CheckAttempt
 	if err := db.Where("reason IN ? AND created_at >= ?", []string{attModel.ReasonWrongPhone, attModel.ReasonMockLocation}, now.Add(-refusalWindow).UTC()).
 		Find(&rows).Error; err != nil {
@@ -226,7 +226,8 @@ func detectCheckinRefusals(db *gorm.DB, now time.Time) ([]Detected, error) {
 
 // detectRoutineUnanswered: a routine-check request on a running operation that some people still have not answered
 // after 6 hours. One finding per request, with the count.
-func detectRoutineUnanswered(db *gorm.DB, now time.Time) ([]Detected, error) {
+func detectRoutineUnanswered(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
+	routineUnansweredAt := cfg.Dur(KindRoutineUnanswered, "hours")
 	var ops []opModel.Operations
 	if err := db.Select("id, name").Where("status = ?", opModel.OperationStatusActive).Find(&ops).Error; err != nil {
 		return nil, err

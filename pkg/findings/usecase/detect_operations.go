@@ -15,11 +15,6 @@ const (
 	KindOpNoGideon   = "op_no_gideon"
 	KindOpThinRoster = "op_thin_roster"
 	KindOpStuck      = "op_stuck"
-
-	// An operation is "coming up" for these detectors when it starts within this long.
-	comingUpWithin  = 24 * time.Hour
-	stuckAfterEnd   = 12 * time.Hour
-	stuckAfterBegin = 30 * time.Minute
 )
 
 // opStart is the moment a scheduled operation starts: its date and start time in Nigerian time.
@@ -69,7 +64,8 @@ func (w watchedOp) when(now time.Time) string {
 	return "should have started " + human(now.Sub(w.Start)) + " ago"
 }
 
-func watchedOps(db *gorm.DB, now time.Time) ([]watchedOp, error) {
+// watchedOps: running operations, and scheduled ones that start within comingUp (24 h unless the Admin changed it).
+func watchedOps(db *gorm.DB, now time.Time, comingUp time.Duration) ([]watchedOp, error) {
 	var ops []opModel.Operations
 	if err := db.Where("status IN ?", []string{opModel.OperationStatusScheduled, opModel.OperationStatusActive}).Find(&ops).Error; err != nil {
 		return nil, err
@@ -81,7 +77,7 @@ func watchedOps(db *gorm.DB, now time.Time) ([]watchedOp, error) {
 			out = append(out, watchedOp{Op: op, Start: start, Running: true})
 			continue
 		}
-		if ok := !start.IsZero(); ok && start.Sub(now) <= comingUpWithin {
+		if ok := !start.IsZero(); ok && start.Sub(now) <= comingUp {
 			out = append(out, watchedOp{Op: op, Start: start})
 		}
 	}
@@ -89,8 +85,8 @@ func watchedOps(db *gorm.DB, now time.Time) ([]watchedOp, error) {
 }
 
 // detectOpNoGideon: an operation running or starting within 24 hours with nobody in command.
-func detectOpNoGideon(db *gorm.DB, now time.Time) ([]Detected, error) {
-	ws, err := watchedOps(db, now)
+func detectOpNoGideon(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
+	ws, err := watchedOps(db, now, cfg.Dur(KindOpNoGideon, "hours_ahead"))
 	if err != nil {
 		return nil, err
 	}
@@ -114,8 +110,8 @@ func detectOpNoGideon(db *gorm.DB, now time.Time) ([]Detected, error) {
 }
 
 // detectOpThinRoster: an operation running or starting within 24 hours with nobody on its roster.
-func detectOpThinRoster(db *gorm.DB, now time.Time) ([]Detected, error) {
-	ws, err := watchedOps(db, now)
+func detectOpThinRoster(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
+	ws, err := watchedOps(db, now, cfg.Dur(KindOpThinRoster, "hours_ahead"))
 	if err != nil || len(ws) == 0 {
 		return []Detected{}, err
 	}
@@ -152,7 +148,9 @@ func detectOpThinRoster(db *gorm.DB, now time.Time) ([]Detected, error) {
 
 // detectOpStuck: an operation still `active` 12 hours after it should have ended, or still `scheduled` 30 minutes
 // after it should have started (the jobs that move them along may not be running).
-func detectOpStuck(db *gorm.DB, now time.Time) ([]Detected, error) {
+func detectOpStuck(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
+	stuckAfterEnd := cfg.Dur(KindOpStuck, "hours_after_end")
+	stuckAfterBegin := cfg.Dur(KindOpStuck, "minutes_late_start")
 	var ops []opModel.Operations
 	if err := db.Where("status IN ?", []string{opModel.OperationStatusScheduled, opModel.OperationStatusActive}).Find(&ops).Error; err != nil {
 		return nil, err
