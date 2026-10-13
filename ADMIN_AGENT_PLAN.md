@@ -94,6 +94,24 @@ deliberately NOT part of this: the safety is built inside the Assistant, so the 
 - Adding a new flow: add sentences to the tables; a rule that does not fire for a person's role is skipped automatically (allowedFor).
 - Also fixed in the item matcher: torches/torch, radios/radio (es plurals).
 
+
+### Problem-check settings and the morning summary (2026-10-13, committed and pushed, NOT deployed)
+- Backend (pkg/findings): table `finding_settings` (key/value; only non-default values stored) and `finding_digest_log` (one row per day, claim-first
+  so the morning notification is sent once). Every check has a plain catalog entry with limits (min/max/unit) and can be turned off (its open
+  problems then resolve by themselves, note "this check was turned off") or reset. Same defaults as before, so nothing changes until the Admin
+  changes something. Admin-only API: GET /findings/checks, PUT /findings/checks/{kind}, POST /findings/checks/{kind}/reset, GET /findings/morning,
+  GET/PUT /findings/digest. Contract: FINDINGS_SETTINGS_CONTRACT.md.
+- Morning summary (`Morning`): problems (top 3 with the reason for the order), operations on today (with "no Gideon yet" etc.), overdue items
+  (equipment, Secretariat actions, letters, routine checks), yesterday's numbers. Daily notification to every active Admin: default ON at 07:00
+  Nigerian time (hour 4-12, switchable), type `morning_summary`.
+- Assistant: adm-morning, adm-checks-list, adm-check-set, adm-digest-set (+ one extra line in the Admin opening greeting), routing_0_checks.go,
+  sentences_checks_test.go (108 sentences), Guide topic admin-checks-settings (82 topics).
+- Web + phone: Problems page/screen got a "Today" section and a "Settings" tab ("What I watch for") with the 13 checks and the daily summary card.
+- REAL PASS on local MySQL + browser 2026-10-13: tables migrate (the column named `key` works), limits save/refuse plainly, turning a check off
+  closes its problems, reset works, morning text correct, the website page shows real data and saving a limit through the page works, Assistant
+  flows work (summary, Yes, read-back). NOT tested: the actual morning notification (sends only after 04:00 WAT, test was at ~02:00; check it the
+  first morning after deploy), phone screens, push delivery.
+
 ## Next (not started, awaiting the owner's go)
 1. (DONE, see above) Proactive watching.
 2. Noise control for left-area, gone-quiet, GPS anomaly, blacklist/incident-frequency alerts.
