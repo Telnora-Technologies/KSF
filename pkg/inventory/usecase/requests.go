@@ -1,6 +1,6 @@
 package usecase
 
-// Equipment requests. A Gideon or a team lead asks for what an operation needs; the Guardian approves (the
+// Equipment requests. A Gideon, a team lead or any field officer on the operation asks for what it needs; the Guardian approves (the
 // things in stock are issued to the operation at once) or refuses. The Admin can ask and decide too.
 
 import (
@@ -35,18 +35,109 @@ type RequestView struct {
 	Lines         []RequestLineView `json:"lines"`
 }
 
-// canAskFor: the Admin, the operation's Gideon, or a team lead on the operation.
+// askingRosterRoles are the field roles whose people may ask for equipment (M&E, the Secretary and the
+// Guardian do not ask).
+var askingRosterRoles = []string{
+	string(userModel.ROLE_ACCESS_CONTROL),
+	string(userModel.ROLE_QUICK_RESPONSE),
+	string(userModel.ROLE_CROWD_CONTROL),
+	string(userModel.ROLE_SURVEILLANCE),
+	string(userModel.ROLE_TRAFFIC_UNIT),
+}
+
+// canAskFor: the Admin may ask for any operation. Otherwise a person may ask for an operation they command
+// (Gideon), lead a team on, or are on the roster of in a field role (Access Control, QRF, Crowd Control,
+// Surveillance, Traffic). The Guardian decides requests, so the Guardian does not make them.
 func canAskFor(db *gorm.DB, actor userModel.Users, opID uint) bool {
 	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		return true
+	}
+	if userUsecase.CallerHasRole(actor, userModel.ROLE_INVENTORY) {
+		return false
 	}
 	var n int64
 	db.Table("operations").Where("id = ? AND gideon_id = ?", opID, actor.ID).Count(&n)
 	if n > 0 {
 		return true
 	}
-	db.Table("special_role_assignments").Where("operation_id = ? AND user_id = ? AND is_lead = ?", opID, actor.ID, true).Count(&n)
+	db.Table("special_role_assignments").Where("operation_id = ? AND user_id = ? AND (is_lead = ? OR role IN ?)", opID, actor.ID, true, askingRosterRoles).
+		Where("role <> ?", string(userModel.ROLE_MONITORING)).Count(&n)
 	return n > 0
+}
+
+// AskOperation is an operation the person may ask for equipment for.
+type AskOperation struct {
+	ID     uint   `json:"id"`
+	Name   string `json:"name"`
+	Status string `json:"status"`
+}
+
+// AskableOperations are the running or coming-up operations the person may ask for equipment for (all of them
+// for the Admin; none for the Guardian, who decides).
+func AskableOperations(actor userModel.Users) []AskOperation {
+	db := dbh()
+	out := []AskOperation{}
+	var ops []AskOperation
+	db.Table("operations").Select("id, name, status").Where("status IN ?",[]string{"active", "scheduled"}).Order("id").Scan(&ops)
+	for _, o := range ops {
+		if canAskFor(db, actor, o.ID) {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// StoreItemNames are the names of the things the store keeps (names only, no counts or codes), so anyone who may
+// ask for equipment can pick from them.
+func StoreItemNames() []string {
+	db := dbh()
+	var names []string
+	db.Model(&model.Item{}).Where("active = ?", true).Distinct().Order("name").Pluck("name", &names)
+	seen := map[string]bool{}
+	out := []string{}
+	for _, n := range names {
+		k := strings.ToLower(n)
+		if n == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, n)
+	}
+	return out
+}
+
+// interestedPeople are who get a quiet "for your information" about a request: the operation's Gideon and the
+// team lead(s) of the requester's team. Never the requester, and never the Guardian (who has the real
+// notification).
+func interestedPeople(db *gorm.DB, requesterID, opID uint, skip []uint) []uint {
+	var ids []uint
+	var gid uint
+	db.Table("operations").Select("gideon_id").Where("id = ?", opID).Scan(&gid)
+	if gid > 0 {
+		ids = append(ids, gid)
+	}
+	var roles []string
+	db.Table("special_role_assignments").Where("operation_id = ? AND user_id = ?", opID, requesterID).Pluck("role", &roles)
+	var iAmLead int64
+	db.Table("special_role_assignments").Where("operation_id = ? AND user_id = ? AND is_lead = ?", opID, requesterID, true).Count(&iAmLead)
+	if len(roles) > 0 && iAmLead == 0 {
+		var leads []uint
+		db.Table("special_role_assignments").Where("operation_id = ? AND is_lead = ? AND role IN ?", opID, true, roles).Pluck("user_id", &leads)
+		ids = append(ids, leads...)
+	}
+	seen := map[uint]bool{requesterID: true}
+	for _, s := range skip {
+		seen[s] = true
+	}
+	out := []uint{}
+	for _, id := range ids {
+		if id == 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	return out
 }
 
 // availableByName is how many of a named thing could be issued right now: the counted amount in the store, or
@@ -97,7 +188,7 @@ func notifyUsers(ids []uint, title, body, refType string, refID uint) {
 func CreateRequest(actor userModel.Users, opID uint, lines []LineIn, note string) (RequestView, error) {
 	db := dbh()
 	if !canAskFor(db, actor, opID) {
-		return RequestView{}, errors.New("only the operation's Gideon or a team lead on it can ask for equipment")
+		return RequestView{}, errors.New("you can ask for equipment for an operation you are on. This one is not yours")
 	}
 	var op struct{ Name, Status string }
 	db.Table("operations").Select("name, status").Where("id = ?", opID).Scan(&op)
@@ -139,9 +230,24 @@ func CreateRequest(actor userModel.Users, opID uint, lines []LineIn, note string
 		return RequestView{}, errors.New("could not save the request")
 	}
 	who := strings.TrimSpace(actor.Firstname + " " + actor.Lastname)
-	notifyUsers(guardianIDs(db), "Equipment request", fmt.Sprintf("%s asked for equipment for %s. Open Requests to decide.", who, op.Name), "inventory_request", req.ID)
+	guardians := guardianIDs(db)
+	notifyUsers(guardians, "Equipment request", fmt.Sprintf("%s asked for equipment for %s. Open Requests to decide.", who, op.Name), "inventory_request", req.ID)
+	var asked []string
+	for _, n := range order {
+		asked = append(asked, fmt.Sprintf("%d %s", merged[strings.ToLower(n)], n))
+	}
+	notifyUsers(interestedPeople(db, actor.ID, opID, guardians), "Equipment asked for",
+		fmt.Sprintf("%s asked for equipment for %s: %s. The Guardian will decide. Nothing is needed from you.", who, op.Name, strings.Join(asked, ", ")), "inventory_request", req.ID)
 	audit(actor, fmt.Sprintf("inventory: asked for equipment for %s (request #%d)", op.Name, req.ID))
 	return requestView(db, req), nil
+}
+
+// withoutStock hides how much is in the store: only the Guardian and the Admin need that.
+func withoutStock(v RequestView) RequestView {
+	for i := range v.Lines {
+		v.Lines[i].Available = 0
+	}
+	return v
 }
 
 func requestView(db *gorm.DB, r model.Request) RequestView {
@@ -159,11 +265,12 @@ func requestView(db *gorm.DB, r model.Request) RequestView {
 	return v
 }
 
-// ListRequests: the Guardian and Admin see every request; a Gideon or team lead sees the ones they made.
-func ListRequests(actor userModel.Users, status string) ([]RequestView, error) {
+// ListRequests: the Guardian and Admin see every request; anyone else sees only the ones they made. With
+// mineOnly the Guardian and Admin also get just their own (for the "My requests" list).
+func ListRequests(actor userModel.Users, status string, mineOnly ...bool) ([]RequestView, error) {
 	db := dbh()
 	q := db.Model(&model.Request{}).Order("id DESC").Limit(100)
-	if !IsGuardian(actor) {
+	if !IsGuardian(actor) || (len(mineOnly) > 0 && mineOnly[0]) {
 		q = q.Where("requester_id = ?", actor.ID)
 	}
 	if status != "" {
@@ -175,7 +282,11 @@ func ListRequests(actor userModel.Users, status string) ([]RequestView, error) {
 	}
 	out := make([]RequestView, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, requestView(db, r))
+		v := requestView(db, r)
+		if !IsGuardian(actor) {
+			v = withoutStock(v)
+		}
+		out = append(out, v)
 	}
 	return out, nil
 }

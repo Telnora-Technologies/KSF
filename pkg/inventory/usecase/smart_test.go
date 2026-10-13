@@ -30,7 +30,7 @@ func TestRequestsFromTheOperationAreDecidedByTheGuardian(t *testing.T) {
 
 	// a plain person cannot ask; the Gideon (Tom) can
 	_, err = CreateRequest(w.mia, w.op.ID, []LineIn{{"Vest", 5}}, "")
-	require.ErrorContains(t, err, "Gideon or a team lead")
+	require.ErrorContains(t, err, "you can ask for equipment for an operation you are on")
 	_, err = CreateRequest(w.tom, w.op.ID, []LineIn{{"Submarine", 1}}, "")
 	require.ErrorContains(t, err, "no item called")
 	rq, err := CreateRequest(w.tom, w.op.ID, []LineIn{{"Vest", 20}, {"Radio", 5}}, "for the gate team")

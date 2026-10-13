@@ -6,6 +6,7 @@ import { attendanceApi, routineCheckApi, guideApi, ApiAttendanceRecord, ApiAtten
 import GuidePanel from './GuidePanel';
 import AssistantPanel from './AssistantPanel';
 import PendingEquipment from './PendingEquipment';
+import RequestEquipment from './RequestEquipment';
 import ForYouCard from './ForYouCard';
 import { setGuideOpen, useGuideOpen } from './guideOpenState';
 import { useAuth } from '../../hooks/useAuth';
@@ -300,6 +301,7 @@ const AttendanceCard: React.FC = () => (
   <div className="space-y-4">
     <GuideCard />
     <PendingEquipment />
+    <RequestEquipment />
     <ForYouCard />
     <AttendanceMain />
     <RoutineCheckCard />

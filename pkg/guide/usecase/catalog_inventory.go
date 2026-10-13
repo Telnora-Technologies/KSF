@@ -122,15 +122,16 @@ var inventoryGuides = []guideTopic{
 		Route: "/(app)/inventoryItems", RouteLabel: "Open Items & stock",
 	}},
 	{Topic: model.Topic{
-		ID: "inv-ask-equipment", Title: "How do I ask for equipment for my operation?", Category: catLead,
-		Audience: []string{model.AudienceLead, model.AudienceGideon},
-		Keywords: []string{"equipment", "request equipment", "need vests", "need radios", "ask guardian", "supplies", "gear"},
+		ID: "inv-ask-equipment", Title: "How do I ask for equipment for my operation?", Category: catEveryone,
+		Audience: []string{model.AudienceLead, model.AudienceGideon, model.AudienceAccess, model.AudienceQRF, model.AudienceCrowd, model.AudienceSurv, model.AudienceTraffic, model.AudienceAdmin},
+		Keywords: []string{"equipment", "request equipment", "need vests", "need radios", "ask guardian", "supplies", "gear", "ask for equipment"},
 		Steps: []string{
-			"Open the Assistant and say: “I need vests”, or “ask for equipment”.",
-			"Choose the operation, then type what you need: “vest 20, radio 5”.",
-			"Read the summary and tap Yes. The Guardian is told and decides.",
+			"On your home screen, open “Request equipment”. (It shows only if you are on an operation.)",
+			"Choose the operation if you are on more than one, pick what you need from the list, set how many, and tap Send.",
+			"Or open the Assistant and say: “ask for 10 vests”, or “I need 2 radios”.",
+			"The Guardian decides. Your team lead and Gideon are told you asked, and you are told what the Guardian decided.",
 		},
-		Tip: "You are told when it is decided, and what is still to come if some of it was not available.",
+		Tip: "You can ask for an operation you are on. Under “My requests” you can see whether it is waiting, approved, handed over or declined.",
 	}},
 	{Topic: model.Topic{
 		ID: "inv-confirm", Title: "I was issued equipment. How do I confirm I received it?", Category: catEveryone, Audience: []string{model.AudienceEveryone},

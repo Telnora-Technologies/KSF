@@ -18,7 +18,8 @@ import { RootState } from '../../../state/store';
 import type { AttendanceCheckPayload, AttendanceRecord } from '../../../types';
 import { venueDistanceText } from '../../../utils/distance';
 import { confirmItIsYou, getDeviceId } from '../../../utils/secureCheckIn';
-import { PendingEquipmentCard } from './PendingEquipmentCard';
+import { PendingEquipmentCard } from './PendingEquipmentCard'
+import { RequestEquipmentCard } from './RequestEquipmentCard';
 import { SecretariatForYouCard } from './SecretariatForYouCard';
 import { askForBackgroundLocation, startBackgroundLocation, stopBackgroundLocation } from '../../../utils/backgroundLocation';
 
@@ -394,6 +395,7 @@ export const AttendanceCard: React.FC = () => (
   <>
     <GuideCard />
     <PendingEquipmentCard />
+    <RequestEquipmentCard />
     <SecretariatForYouCard />
     <TourTarget id="dashboard.attendance_card" inset={CARD_INSET}>
       <AttendanceMain />

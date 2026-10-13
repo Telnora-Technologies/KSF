@@ -125,6 +125,7 @@ import {
   InventoryResult,
   InventoryAttention,
   InventoryRequest,
+  EquipmentRequestOptions,
   InventoryHolder,
   InventoryReadiness,
   SecBrief, SecHit, SecPerson, SecUser, SecPersonAttendance, SecOpAttSummary, SecOpAttendance, SecRollSummary, SecRollCallView, SecRollIn, SecAttStatus, SecMeeting, SecMeetingIn, SecMeetingEdit, SecMeetingEditResult, SecClashResult, SecMinutesResult, SecMinute, SecMinuteView, SecAction, SecMatter, SecMatterView,
@@ -2984,6 +2985,22 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: { move_id: number; text: string; at: string }[] }) => response.data || [],
         providesTags: ['Inventory'],
     }),
+    // Request equipment: any field officer on an operation asks the Guardian; the server decides who may.
+    getEquipmentRequestOptions: builder.query<EquipmentRequestOptions, void>({
+        query: () => 'inventory/request-options',
+        transformResponse: (response: { data: EquipmentRequestOptions }) => response.data || { operations: [], items: [] },
+        providesTags: ['Inventory'],
+    }),
+    getMyEquipmentRequests: builder.query<InventoryRequest[], void>({
+        query: () => 'inventory/requests?mine=1',
+        transformResponse: (response: { data: InventoryRequest[] }) => response.data || [],
+        providesTags: ['Inventory'],
+    }),
+    askForEquipment: builder.mutation<{ message: string }, { operation_id: number; lines: { name: string; quantity: number }[]; note?: string }>({
+        query: (body) => ({ url: 'inventory/requests', method: 'POST', body }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Sent.' }),
+        invalidatesTags: ['Inventory'],
+    }),
     confirmHandover: builder.mutation<{ message: string }, { id: number; unlock_method: 'biometric' | 'pin' }>({
         query: ({ id, unlock_method }) => ({ url: `inventory/handover/${id}/confirm`, method: 'POST', body: { unlock_method } }),
         transformResponse: (response: { message?: string }) => ({ message: response.message || 'Thank you. Your receipt is confirmed.' }),
@@ -4494,6 +4511,9 @@ export const {
   useGetInventoryReadinessQuery,
   useGetPendingHandoversQuery,
   useConfirmHandoverMutation,
+  useGetEquipmentRequestOptionsQuery,
+  useGetMyEquipmentRequestsQuery,
+  useAskForEquipmentMutation,
   useGetRoutineCheckRequestsQuery,
   useCreateRoutineCheckRequestMutation,
   useSendHeartbeatMutation,

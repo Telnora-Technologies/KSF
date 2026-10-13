@@ -215,12 +215,21 @@ func CreateRequest(w http.ResponseWriter, r *http.Request) {
 }
 
 func ListRequests(w http.ResponseWriter, r *http.Request) {
-	v, err := usecase.ListRequests(req.GetLoggedInUser(r), r.URL.Query().Get("status"))
+	v, err := usecase.ListRequests(req.GetLoggedInUser(r), r.URL.Query().Get("status"), r.URL.Query().Get("mine") == "1")
 	if err != nil {
 		fail(w, err)
 		return
 	}
 	ok(w, v, "Requests retrieved")
+}
+
+// AskOptions is what the "Request equipment" form needs: the operations the caller may ask for and the names of
+// the things the store keeps (names only, no counts or codes).
+func AskOptions(w http.ResponseWriter, r *http.Request) {
+	ok(w, map[string]interface{}{
+		"operations": usecase.AskableOperations(req.GetLoggedInUser(r)),
+		"items":      usecase.StoreItemNames(),
+	}, "Request options retrieved")
 }
 
 func DecideRequest(w http.ResponseWriter, r *http.Request) {
@@ -486,6 +495,7 @@ func Router(router *mux.Router) {
 	open.Use(req.AuthMiddleware)
 	open.HandleFunc("/requests", CreateRequest).Methods("POST")
 	open.HandleFunc("/requests", ListRequests).Methods("GET")
+	open.HandleFunc("/request-options", AskOptions).Methods("GET")
 	open.HandleFunc("/operations/{id:[0-9]+}/holdings", OperationHoldings).Methods("GET")
 	open.HandleFunc("/readiness/{id:[0-9]+}", Readiness).Methods("GET")
 	open.HandleFunc("/pending", Pending).Methods("GET")

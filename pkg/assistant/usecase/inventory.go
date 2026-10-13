@@ -653,12 +653,12 @@ func inventoryFlows() []flowDef {
 			},
 		},
 
-		// ============================================================ for a Gideon or team lead, and for everyone
+		// ============================================================ for people on an operation, and for everyone
 		{
-			ID: "inv-ask-equipment", Title: "Ask the Guardian for equipment", Who: canAskTeam,
-			Keywords: []string{"ask for equipment", "request equipment", "we need vests", "we need radios", "need equipment", "i need equipment", "request vests", "request radios", "i need radios", "i need vests"},
+			ID: "inv-ask-equipment", Title: "Ask the Guardian for equipment", Who: canAskEquipment,
+			Keywords: []string{"ask for equipment", "request equipment", "we need vests", "we need radios", "need equipment", "i need equipment", "request vests", "request radios", "i need radios", "i need vests", "ask for vests", "ask for radios", "ask for torches", "i need torches", "we need torches"},
 			Fields: []fieldDef{
-				{Key: "operation", Kind: model.KindChoice, Prompt: "Which operation is it for?", Options: placeOptions(func(p myPlace) bool { return p.IsLead || p.Gideon })},
+				{Key: "operation", Kind: model.KindChoice, Prompt: "Which operation is it for?", Options: askEquipmentOptions},
 				{Key: "items", Kind: model.KindText, Prompt: "What do you need? Type like: vest 20, radio 5", Check: checkLines},
 				optNote("note", "A note for the Guardian? (optional)"),
 			},
@@ -743,4 +743,27 @@ func bullets(lines []string) []string {
 		out = append(out, "• "+l)
 	}
 	return out
+}
+
+// askEquipmentOps are the operations the person may ask for equipment for (the same rule the server applies).
+func askEquipmentOps(db *gorm.DB, id uint) []invUsecase.AskOperation {
+	u := userModel.Users{ID: id}
+	if err := u.GetRoles(); err != nil {
+		return nil
+	}
+	return invUsecase.AskableOperations(u)
+}
+
+// canAskEquipment: the Admin, or anyone on a running or coming-up operation as Gideon, team lead or field officer.
+// M&E, the Secretary and the Guardian do not ask, so the Assistant does not offer it to them.
+func canAskEquipment(db *gorm.DB, actor userModel.Users) bool {
+	return len(askEquipmentOps(db, actor.ID)) > 0
+}
+
+func askEquipmentOptions(db *gorm.DB, f fields) []model.Option {
+	opts := []model.Option{}
+	for _, o := range askEquipmentOps(db, actorOf(f).ID) {
+		opts = append(opts, model.Option{Value: idText(o.ID), Label: o.Name})
+	}
+	return opts
 }
