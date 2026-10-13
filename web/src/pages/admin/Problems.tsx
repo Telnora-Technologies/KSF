@@ -7,13 +7,16 @@ import {
   findingsApi, findingKindLabel, ago,
   ApiFinding, ApiFindingJob, ApiFindingsSummary, ApiFindingsRunResult, FindingStatus,
 } from '../../services/findingsApi';
+import ProblemsToday from './ProblemsToday';
+import ProblemsSettings from './ProblemsSettings';
 
-type Tab = 'open' | 'acknowledged' | 'resolved';
+type Tab = 'open' | 'acknowledged' | 'resolved' | 'settings';
 
 const TABS: { id: Tab; label: string; empty: string }[] = [
   { id: 'open', label: 'Open', empty: 'Nothing is wrong that I can see. The system checks by itself every few minutes.' },
   { id: 'acknowledged', label: 'Seen', empty: 'Nothing here. Problems you mark as seen will wait here until they are fixed.' },
   { id: 'resolved', label: 'Closed', empty: 'No closed problems yet.' },
+  { id: 'settings', label: 'Settings', empty: '' },
 ];
 
 // Severity is always shown with an icon AND a word, never by colour alone.
@@ -210,7 +213,7 @@ const Problems: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => { load(tab); }, [tab, load]);
+  useEffect(() => { if (tab !== 'settings') load(tab); }, [tab, load]);
 
   // A link like ?page=findings&id=12 (from a notification): find out which tab that problem is in.
   useEffect(() => {
@@ -227,7 +230,7 @@ const Problems: React.FC = () => {
       const r = await findingsApi.runNow();
       if (!r.success) throw new Error(r.message || 'The check did not run.');
       setCheckResult(r.data);
-      await load(tab);
+      await load(tab === 'settings' ? 'open' : tab);
     } catch (e) {
       setCheckError(errMsg(e));
     } finally {
@@ -279,6 +282,8 @@ const Problems: React.FC = () => {
         </div>
       )}
 
+      <ProblemsToday />
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {stat('Critical', summary?.critical, 'bg-red-50 border-red-200 text-red-800', AlertOctagon)}
         {stat('Warning', summary?.warning, 'bg-amber-50 border-amber-200 text-amber-900', AlertTriangle)}
@@ -286,27 +291,29 @@ const Problems: React.FC = () => {
         {stat('Seen', summary?.acknowledged, 'bg-indigo-50 border-indigo-200 text-indigo-800', Eye)}
       </div>
 
-      <div className="flex gap-2" role="tablist">
+      <div className="flex flex-wrap gap-2" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.id}
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`min-h-[44px] flex-1 sm:flex-none px-5 rounded-xl text-sm font-bold border ${tab === t.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-800 border-gray-300 hover:bg-gray-100'}`}
+            className={`min-h-[44px] flex-1 sm:flex-none px-4 rounded-xl text-sm font-bold border ${tab === t.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-800 border-gray-300 hover:bg-gray-100'}`}
           >
             {t.label}
           </button>
         ))}
       </div>
 
-      {loading ? (
+      {tab === 'settings' ? (
+        <ProblemsSettings />
+      ) : loading ? (
         <div className="flex items-center justify-center gap-2 py-12 text-gray-600"><Loader2 className="w-5 h-5 animate-spin" /> Loading...</div>
       ) : failed ? (
         <div className="bg-white rounded-2xl border border-gray-200 p-6 text-center space-y-3">
           <CloudOff className="w-8 h-8 mx-auto text-gray-500" />
           <p className="text-gray-900 font-semibold">I could not load the problems list.</p>
-          <button onClick={() => load(tab)} className="min-h-[44px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold inline-flex items-center gap-2">
+          <button onClick={() => load(tab as FindingStatus)} className="min-h-[44px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold inline-flex items-center gap-2">
             <RefreshCw className="w-4 h-4" /> Try again
           </button>
         </div>
@@ -318,7 +325,7 @@ const Problems: React.FC = () => {
       ) : (
         <div className="space-y-4">
           {items.map((f) => (
-            <FindingCard key={f.id} f={f} highlighted={deepId === f.id} onChanged={() => load(tab)} />
+            <FindingCard key={f.id} f={f} highlighted={deepId === f.id} onChanged={() => load(tab as FindingStatus)} />
           ))}
         </div>
       )}

@@ -17,7 +17,7 @@ interface NotificationDetailProps {
 const NotificationDetail: React.FC<NotificationDetailProps> = ({ notification, onClose }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const openPath = notificationOpenPath(notification.reference_type, location.pathname, notification.reference_id);
+  const openPath = notificationOpenPath(notification.reference_type || (notification.type === 'morning_summary' ? 'morning_summary' : undefined), location.pathname, notification.reference_id);
   const kind = NOTIFICATION_TYPE_LABELS[notification.type] || '';
   const when = new Date(notification.created_at);
 

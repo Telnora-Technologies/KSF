@@ -107,6 +107,7 @@ const GUIDE_PAGES: Record<string, { pages: string[]; notOn?: string[] }> = {
   // Admin: charts, problems and the Assistant
   'admin-insights': { pages: ['insights'] },
   'admin-problems': { pages: ['findings'] },
+  'admin-checks-settings': { pages: ['findings'] },
   'admin-assistant-agent': { pages: ['dashboard'] },
   // M&E
   'me-review-report': { pages: ['reports'] },

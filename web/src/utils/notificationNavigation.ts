@@ -41,6 +41,8 @@ const TARGETS: Record<string, { pages: string[]; bases?: string[] }> = {
   parking_zone: { pages: ['parking-zones'], bases: ['/traffic-unit'] },
   // A problem the system found by itself (Admin only): opens the Problems page on that one finding.
   finding: { pages: ['findings'], bases: ['/admin'] },
+  // The daily morning summary (Admin only): opens the Problems page, where the Today section is at the top.
+  morning_summary: { pages: ['findings'], bases: ['/admin'] },
 };
 
 export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {

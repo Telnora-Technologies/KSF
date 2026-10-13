@@ -70,6 +70,56 @@ export interface ApiFindingsRunResult {
   failed_detectors: string[];
 }
 
+// Problem check settings and the morning summary (see FINDINGS_SETTINGS_CONTRACT.md).
+export interface ApiCheckParam {
+  key: string;
+  label: string;
+  unit: 'minutes' | 'hours' | 'count' | string;
+  default: number;
+  min: number;
+  max: number;
+}
+
+export interface ApiCheckState {
+  kind: string;
+  title: string;
+  description: string;
+  params: ApiCheckParam[];
+  enabled: boolean;
+  values: Record<string, number>;
+  customised: boolean;
+  open_count: number;
+}
+
+export interface ApiMorningOperation {
+  id: number;
+  name: string;
+  venue?: string;
+  start_time: string;
+  status: string;
+  gideon: string;
+  roster_count: number;
+  needs: string;
+}
+
+export interface ApiMorningSummary {
+  date: string;
+  greeting_time_of_day: string;
+  problems: { total: number; critical: number; warning: number; info: number; top: ApiFinding[] };
+  starting_today: ApiMorningOperation[];
+  overdue: {
+    equipment_holders: number;
+    secretariat_actions: number;
+    letters_waiting: number;
+    routine_unanswered: number;
+    lines: string[];
+  };
+  yesterday: { incidents: number; critical_incidents: number; check_ins: number; refused_check_ins: number };
+  lines: string[];
+}
+
+export interface ApiDigestState { enabled: boolean; hour: number; sent_today: boolean }
+
 interface Envelope<T> { success: boolean; data: T; message?: string }
 
 const qs = (params: Record<string, string | number | undefined>) => {
@@ -88,6 +138,15 @@ export const findingsApi = {
     apiClient.request<Envelope<ApiFinding>>(`/findings/${id}/acknowledge`, { method: 'POST', body: JSON.stringify({ note }) }),
   resolve: (id: number, note = '') =>
     apiClient.request<Envelope<ApiFinding>>(`/findings/${id}/resolve`, { method: 'POST', body: JSON.stringify({ note }) }),
+  checks: () => apiClient.request<Envelope<{ checks: ApiCheckState[]; count: number }>>('/findings/checks'),
+  setCheck: (kind: string, body: { enabled?: boolean; params?: Record<string, number> }) =>
+    apiClient.request<Envelope<ApiCheckState>>(`/findings/checks/${encodeURIComponent(kind)}`, { method: 'PUT', body: JSON.stringify(body) }),
+  resetCheck: (kind: string) =>
+    apiClient.request<Envelope<ApiCheckState>>(`/findings/checks/${encodeURIComponent(kind)}/reset`, { method: 'POST' }),
+  morning: () => apiClient.request<Envelope<ApiMorningSummary>>('/findings/morning'),
+  digest: () => apiClient.request<Envelope<ApiDigestState>>('/findings/digest'),
+  setDigest: (body: { enabled?: boolean; hour?: number }) =>
+    apiClient.request<Envelope<ApiDigestState>>('/findings/digest', { method: 'PUT', body: JSON.stringify(body) }),
   runNow: () => apiClient.request<Envelope<ApiFindingsRunResult>>('/findings/run', { method: 'POST' }),
 };
 
