@@ -2133,3 +2133,19 @@ New tables `finding_settings` (key/value: Key, Value, UpdatedByID, UpdatedAt) an
 - `GET /findings/morning`: the day's picture `{date, greeting_time_of_day, problems:{total,critical,warning,info,top[3]}, starting_today:[{id,name,venue,start_time,status,gideon,roster_count,needs}], overdue:{equipment_holders,secretariat_actions,letters_waiting,routine_unanswered,lines}, yesterday:{incidents,critical_incidents,check_ins,refused_check_ins}, lines[]}` (read-only).
 - `GET /findings/digest` -> `{enabled, hour, sent_today}`; `PUT /findings/digest` body `{enabled?, hour?}` (hour 4-12, Nigerian time, default 7). Once a day from that hour every active Admin gets one notification `type` "morning_summary", `reference_type` "morning_summary" (no reference id), title "Good morning: ...". Never sent twice in a day.
 - Checks (kind): op_no_gideon, op_thin_roster, open_checkin_old, incident_unassigned, incident_stale, equipment_overdue, letters_no_owner, actions_no_owner, checkin_refusals, routine_unanswered, op_stuck, job_stale, no_push_token_admin. A critical finding nobody has looked at after 24 hours gets one escalation notification.
+
+
+## Tutor (interactive step-by-step lessons on the real screens, not AI) - added 2026-10-13
+
+All routes need sign-in. Full shapes in TUTOR_CONTRACT.md. Lessons are not shown to a role they are not meant for (404).
+
+- `GET /api/v1/tutor/lessons` - lessons for the caller: `[{id, title, category, summary, minutes, status, steps_done, steps_total, recommended}]`.
+- `GET /api/v1/tutor/lessons/{id}` - one lesson with `steps[]` and `questions[]` (no answers) and `progress`.
+- `POST /api/v1/tutor/lessons/{id}/start` - start, resume or restart; pauses any other running lesson. Returns the active view.
+- `GET /api/v1/tutor/active` - current step or quiz question `{lesson_id, title, step_index, steps_total, step, phase, question?, score, hint?}`; data empty when none.
+- `POST /api/v1/tutor/active/advance` body `{action: next|back|skip|repeat|hint|tapped|arrived}`.
+- `POST /api/v1/tutor/active/answer` body `{question, choice}` - `{correct, explanation, correct_choice, correct_text, finished, score}`.
+- `POST /api/v1/tutor/active/stop` - pause, progress kept.
+- `GET /api/v1/tutor/next` - `{suggested, offer_first_day, progress_line}`.
+- `POST /api/v1/tutor/first-day/offered` and `POST /api/v1/tutor/first-day/dismiss`.
+- `GET /api/v1/tutor/summary` - Admin only (403 otherwise): per lesson done, in progress and names who finished; people who have not started.

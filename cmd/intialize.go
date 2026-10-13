@@ -46,6 +46,7 @@ import (
 	systemSettingsInit "github.com/ksf-service/pkg/system_settings/init"
 	trafficControlInit "github.com/ksf-service/pkg/traffic_control/init"
 	transportInit "github.com/ksf-service/pkg/transport/init"
+	tutorInit "github.com/ksf-service/pkg/tutor/init"
 	userInit "github.com/ksf-service/pkg/users/init"
 	usersUsecase "github.com/ksf-service/pkg/users/usecase"
 	workforceInit "github.com/ksf-service/pkg/workforce/init"
@@ -192,6 +193,7 @@ func RegisterServices(router *mux.Router) {
 	secretariatInit.InitSecretariat(router)
 	insightsInit.InitInsights(router)
 	findingsInit.InitFindings(router)
+	tutorInit.InitTutor(router)
 	blacklistInit.InitBlacklist(router)
 	ruleEngineInit.InitRuleEngine(router)
 	specialRolesInit.InitSpecialRoles(router)
