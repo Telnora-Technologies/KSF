@@ -204,6 +204,10 @@ func opening(db *gorm.DB, actor userModel.Users) model.Response {
 	resp := model.Response{Fields: fields{}, Done: true}
 	br := briefingResult(buildBriefing(db, actor))
 	resp.Messages = append([]string{greetingFor(actor)}, br.Messages...)
+	// One short line from the morning summary (problems open, operations on today), only when there is something to say.
+	if line := morningOpeningLine(actor); line != "" {
+		resp.Messages = append([]string{resp.Messages[0], line}, resp.Messages[1:]...)
+	}
 	resp.Messages = append(resp.Messages, "What would you like me to do?")
 	resp.Menu = append(br.Follow, menu(db, actor)...)
 	return resp
