@@ -20,6 +20,7 @@ import { ScreenContainer } from '../components/ScreenContainer';
 import { AppHeader } from '../components/AppHeader';
 import { StatusBadge } from '../components/StatusBadge';
 import { OnlineDot, useOnlineIds } from '../components/OnlineDot';
+import { TourTarget } from '../../tutor/TourTarget';
 
 // Mirrors OperationRosterScreen's ROLE_LABELS so the same names read
 // consistently wherever a roster role appears.
@@ -114,11 +115,13 @@ const GroupCard: React.FC<{ group: LeadershipGroup; styles: ReturnType<typeof cr
       </View>
 
       <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>Team</Text>
+      <TourTarget id="team.members">
       <View style={styles.membersRow}>
         {group.members.map((m) => (
           <MemberChip key={m.user_id} member={m} styles={styles} theme={theme} />
         ))}
       </View>
+      </TourTarget>
 
       <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary, marginTop: 14 }]}>
         Incidents · {group.incidents.length}
@@ -193,11 +196,13 @@ const TeammateCard: React.FC<{ group: LeadershipGroup; styles: ReturnType<typeof
       </View>
     </View>
     <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>Team</Text>
+    <TourTarget id="team.members">
     <View style={styles.membersRow}>
       {group.members.map((m) => (
         <MemberChip key={m.user_id} member={m} styles={styles} theme={theme} />
       ))}
     </View>
+    </TourTarget>
   </View>
 );
 

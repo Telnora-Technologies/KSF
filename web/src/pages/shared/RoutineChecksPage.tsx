@@ -149,8 +149,8 @@ const RoutineChecksPage: React.FC = () => {
         </div>
       </div>
 
-      {openForMe.map((r) => (
-        <div key={`ask-${r.id}`} className="flex items-center gap-3 bg-amber-50 border border-amber-300 rounded-xl p-3 text-sm text-amber-900">
+      {openForMe.map((r, bi) => (
+        <div key={`ask-${r.id}`} data-tour={bi === 0 ? 'routine.request_banner' : undefined} className="flex items-center gap-3 bg-amber-50 border border-amber-300 rounded-xl p-3 text-sm text-amber-900">
           <Megaphone className="w-5 h-5 shrink-0" />
           <span>{r.requester_name || roleLabel(r.requester_role)} asked for a routine check at {timeOf(r.created_at)}.{r.message ? ` "${r.message}"` : ''} Send one below.</span>
         </div>
@@ -244,10 +244,10 @@ const RoutineChecksPage: React.FC = () => {
         <>
           <h2 className="text-xs font-extrabold uppercase tracking-wide text-gray-500 pt-2">Requests</h2>
           <div className="space-y-2">
-            {requests.map((r) => {
+            {requests.map((r, ri) => {
               const open = openRequest === r.id;
               return (
-                <div key={`req-${r.id}`} className="bg-white rounded-xl border border-gray-200 p-4 space-y-1.5">
+                <div key={`req-${r.id}`} data-tour={ri === 0 ? 'routine.requests_list' : undefined} className="bg-white rounded-xl border border-gray-200 p-4 space-y-1.5">
                   <button onClick={() => setOpenRequest(open ? null : r.id)} className="w-full text-left space-y-1">
                     <div className="flex items-center gap-2">
                       <Megaphone className="w-4 h-4 text-indigo-600 shrink-0" />

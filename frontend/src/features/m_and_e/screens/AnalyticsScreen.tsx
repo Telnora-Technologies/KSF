@@ -27,6 +27,7 @@ import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+import { TourTarget } from '../../tutor/TourTarget'
 
 const MEAnalyticsScreen = () => {
     const theme = useAppTheme();
@@ -155,7 +156,9 @@ const MEAnalyticsScreen = () => {
 
             <DashboardSection title="Zone-Based Incident Frequency">
                 <View style={styles.chartCard}>
+                    <TourTarget id="analytics.hotspots">
                     <Text style={styles.chartTitle}>INCIDENT HOTSPOTS</Text>
+                    </TourTarget>
                     {zoneFrequency.length > 0 ? zoneFrequency.map((z, i) => {
                         const maxCount = zoneFrequency[0]?.count || 1;
                         return (

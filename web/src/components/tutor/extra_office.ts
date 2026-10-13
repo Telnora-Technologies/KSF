@@ -1,4 +1,40 @@
 // Extra tutor targets and screens for the "office" lessons. Each area keeps its own file so lessons can be added
 // without touching the shared lists. Targets: ids of elements marked with data-tour. Screens: logical screen key -> page names.
-export const EXTRA_TARGETS_OFFICE = [] as const;
-export const EXTRA_SCREENS_OFFICE: Record<string, string[]> = {};
+// The Secretary uses the plain page names; the Admin opens the same screens as "sec-..." pages (see LAYOUT_PAGES in GuidePanel).
+export const EXTRA_TARGETS_OFFICE = [
+  'sec.plan_meeting_button',
+  'sec.plan_meeting_confirm',
+  'sec.meeting_row',
+  'sec.meeting_brief_button',
+  'sec.minutes_write_button',
+  'sec.minutes_lines',
+  'sec.minutes_preview',
+  'sec.minutes_file',
+  'sec.letters_write_button',
+  'sec.letters_send',
+  'sec.letters_tabs',
+  'sec.attendance_tabs',
+  'sec.rollcall_start',
+  'sec.rollcall_close',
+  'sec.register_search',
+  'sec.register_log',
+  'inv.search',
+  'inv.issue_button',
+  'inv.issue_confirm',
+  'inv.return_button',
+  'inv.return_confirm',
+  'inv.add_stock_button',
+  'inv.add_kind',
+  'inv.add_confirm',
+  'inv.request_card',
+  'inv.request_decide',
+] as const;
+export const EXTRA_SCREENS_OFFICE: Record<string, string[]> = {
+  'sec-meetings': ['meetings', 'sec-meetings'],
+  'sec-minutes': ['minutes', 'sec-minutes'],
+  'sec-letters': ['letters', 'sec-letters'],
+  'sec-attendance': ['attendance', 'sec-attendance'],
+  'sec-register': ['register', 'sec-register'],
+  'inv-items': ['items'],
+  'inv-requests': ['requests'],
+};

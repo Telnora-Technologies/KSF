@@ -232,7 +232,7 @@ const MEAnalytics: React.FC = () => {
 
             <section>
               <h2 className={sectionTitle}>Zone-Based Incident Frequency</h2>
-              <div className={card}>
+              <div className={card} data-tour="analytics.hotspots">
                 <h3 className={cardTitle}>INCIDENT HOTSPOTS</h3>
                 {zoneFrequency.length > 0 ? (
                   <div className="space-y-4">

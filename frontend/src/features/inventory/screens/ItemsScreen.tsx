@@ -9,6 +9,10 @@ import {
 import type { InventoryItem } from '../../../types'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
+import { TourModalScope, TourTarget } from '../../tutor/TourTarget'
+
+// Wraps a child in a tutor marker only when an id is given (used for "the first one on the list").
+const MaybeTour = ({ id, children }: { id?: string; children: React.ReactElement }) => (id ? <TourTarget id={id}>{children}</TourTarget> : children)
 
 // Items and stock: one list with a search box (type a name, or what you need it for: "something to light the
 // venue"), and big Issue / Take back buttons. The Assistant does the same by typing a sentence. Every action
@@ -37,14 +41,18 @@ const ItemsScreen = () => {
     <ScreenContainer edges={['top']} scrollable={false}>
       <AppHeader title="Items & stock" subtitle="What the force owns" icon="cube" showBackButton />
       <View style={styles.bar}>
+        <TourTarget id="inv.search" style={{ flex: 1 }}>
         <View style={styles.searchBox}>
           <Ionicons name="search" size={18} color={theme.colors.textSecondary} />
           <TextInput value={search} onChangeText={setSearch} placeholder="Search: vest, radio 14, something to light the venue" placeholderTextColor={theme.colors.textSecondary}
             style={styles.searchInput} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Search items" />
         </View>
+        </TourTarget>
+        <TourTarget id="inv.add_stock_button">
         <TouchableOpacity style={styles.addBtn} onPress={() => setDialog({ kind: 'add' })} accessibilityRole="button" accessibilityLabel="Add stock">
           <Ionicons name="add" size={22} color="#FFFFFF" />
         </TouchableOpacity>
+        </TourTarget>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 10 }}>
@@ -73,12 +81,16 @@ const ItemsScreen = () => {
                   <Text style={styles.name}>{i.code}{i.low ? '  · LOW' : ''}{i.condition !== 'good' ? `  · ${i.condition.replace('_', ' ')}` : ''}</Text>
                   <Text style={styles.meta}>{i.on_hand} in the store · {i.out} out{i.location_name ? ` · ${i.location_name}` : ''}</Text>
                 </View>
+                <MaybeTour id={groups[0]?.[1][0]?.id === i.id ? 'inv.issue_button' : undefined}>
                 <TouchableOpacity style={[styles.btn, i.on_hand < 1 && { opacity: 0.4 }]} disabled={i.on_hand < 1} onPress={() => setDialog({ kind: 'issue', item: i })} accessibilityRole="button" accessibilityLabel={`Issue ${i.code}`}>
                   <Text style={styles.btnText}>Issue</Text>
                 </TouchableOpacity>
+                </MaybeTour>
+                <MaybeTour id={groups[0]?.[1][0]?.id === i.id ? 'inv.return_button' : undefined}>
                 <TouchableOpacity style={[styles.btnOutline, i.out < 1 && { opacity: 0.4 }]} disabled={i.out < 1} onPress={() => setDialog({ kind: 'return', item: i })} accessibilityRole="button" accessibilityLabel={`Take back ${i.code}`}>
                   <Text style={styles.btnOutlineText}>Back</Text>
                 </TouchableOpacity>
+                </MaybeTour>
               </View>
             ))}
           </View>
@@ -148,6 +160,7 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
             {dialog.kind === 'add' && (
               <>
                 <TextInput style={input} value={name} onChangeText={setName} placeholder="What is it called? (Vest, Radio...)" placeholderTextColor={theme.colors.textSecondary} accessibilityLabel="Item name" />
+                <TourModalScope><TourTarget id="inv.add_kind">
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   {[['counted', 'Counted in numbers'], ['tracked', 'One by one']].map(([k, l]) => (
                     <TouchableOpacity key={k} style={[styles.chip, kind === k && styles.chipOn]} onPress={() => setKind(k)} accessibilityRole="button" accessibilityLabel={l}>
@@ -155,6 +168,7 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
                     </TouchableOpacity>
                   ))}
                 </View>
+                </TourTarget></TourModalScope>
                 <TextInput style={input} value={place} onChangeText={setPlace} placeholder="Where is it kept? (optional)" placeholderTextColor={theme.colors.textSecondary} accessibilityLabel="Storage place" />
               </>
             )}
@@ -179,9 +193,11 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
               </View>
             )}
             {error && <Text style={styles.error}>{error}</Text>}
+            <TourModalScope><TourTarget id={dialog.kind === 'add' ? 'inv.add_confirm' : dialog.kind === 'issue' ? 'inv.issue_confirm' : 'inv.return_confirm'}>
             <TouchableOpacity style={[styles.go, busy && { opacity: 0.6 }]} onPress={go} disabled={busy} accessibilityRole="button" accessibilityLabel={title}>
               {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.goText}>{dialog.kind === 'add' ? 'Add' : dialog.kind === 'issue' ? 'Issue it' : 'Take it back'}</Text>}
             </TouchableOpacity>
+            </TourTarget></TourModalScope>
           </ScrollView>
         </View>
       </View>

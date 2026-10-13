@@ -11,6 +11,7 @@ import {
   Banner, Btn, Chips, Empty, Field, Loading, PersonPicker, ReasonSheet, SecPage, SectionTitle, Sheet, useDebounced, useSecRole, useSecStyles,
 } from '../components/ui'
 import { errText, fmtDay, fmtWhen, shareText } from '../utils'
+import { TourTarget } from '../../tutor/TourTarget'
 
 // Attendance: the Secretary takes attendance here. Three parts:
 //  People      - everybody with an account, and each person's record
@@ -277,7 +278,7 @@ const RollsTab: React.FC<{ onOpen: (id: number) => void; onOpenStart: () => void
   )
   return (
     <>
-      <Btn label="Start a roll call" tone="success" onPress={onOpenStart} />
+      <TourTarget id="sec.rollcall_start"><Btn label="Start a roll call" tone="success" onPress={onOpenStart} /></TourTarget>
       <Chips options={[['', 'All'], ['operation', 'Operation'], ['meeting', 'Meeting'], ['other', 'Other gathering']]} value={kind} onChange={setKind} />
       {isLoading ? <Loading /> : isError ? (
         <View style={{ gap: 8 }}><Text style={s.error}>{errText(error, 'Could not load the roll calls.')}</Text><Btn label="Try again" tone="plain" onPress={refetch} /></View>
@@ -424,7 +425,7 @@ const RollCallScreenView: React.FC<{ id: number; onBack: () => void }> = ({ id, 
           <Field label="Add a guest by name" value={guest} onChangeText={setGuest} placeholder="Type the guest's name" />
           <Btn label="Add the guest as present" tone="plain" disabled={!guest.trim()} onPress={async () => { const r = await run(markGuest({ id: v.id, name: guest.trim(), status: 'present' }).unwrap(), 'Guest added.'); if (r) setGuest('') }} />
           <SectionTitle text="When you are done" />
-          <Btn label="Close the roll call" tone="danger" onPress={() => setStep('close')} />
+          <TourTarget id="sec.rollcall_close"><Btn label="Close the roll call" tone="danger" onPress={() => setStep('close')} /></TourTarget>
         </>
       ) : (
         <>
@@ -514,7 +515,7 @@ const AttendanceScreen = () => {
         <RollCallScreenView id={rollId} onBack={() => setRollId(null)} />
       ) : (
         <>
-          <Chips options={[['people', 'People'], ['ops', 'Operations'], ['rolls', 'Roll calls']]} value={tab} onChange={setTab} />
+          <TourTarget id="sec.attendance_tabs"><Chips options={[['people', 'People'], ['ops', 'Operations'], ['rolls', 'Roll calls']]} value={tab} onChange={setTab} /></TourTarget>
           {tab === 'people' && <PeopleTab />}
           {tab === 'ops' && <OperationsTab onStart={startForOperation} starting={startingOp} />}
           {tab === 'rolls' && <RollsTab onOpen={setRollId} onOpenStart={() => setStartSheet(true)} />}

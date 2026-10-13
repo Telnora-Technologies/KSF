@@ -25,6 +25,7 @@ import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
 import ZoneStatusSection from '../components/ZoneStatusSection';
+import { TourTarget } from '../../tutor/TourTarget'
 
 const ParkingZoneMapScreen = () => {
     const theme = useAppTheme();
@@ -90,9 +91,11 @@ const ParkingZoneMapScreen = () => {
             </DashboardSection>
 
             <DashboardSection title="Zone Status">
+                <TourTarget id="zone.status_section">
                 <View style={{ paddingHorizontal: 20 }}>
                     <ZoneStatusSection />
                 </View>
+                </TourTarget>
             </DashboardSection>
 
         </ScreenContainer>

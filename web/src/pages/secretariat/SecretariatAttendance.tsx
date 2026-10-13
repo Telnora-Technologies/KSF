@@ -239,7 +239,7 @@ const RollScreen: React.FC<{ id: number }> = ({ id }) => {
           </div>
 
           <div className="space-y-2 pt-2">
-            {open && <Btn full kind="red" onClick={() => setClosing(true)}>Close the roll call</Btn>}
+            {open && <Btn full kind="red" data-tour="sec.rollcall_close" onClick={() => setClosing(true)}>Close the roll call</Btn>}
             {!open && <Btn full kind="plain" onClick={() => setReopening(true)}>Reopen (with a reason)</Btn>}
             <Btn full kind="plain" onClick={() => printPaper(`Roll call ${rc.title}`, <PrintRoll rc={rc} />)}><Printer className="w-4 h-4" />Print</Btn>
             {rc.kind === 'operation' && rc.operation_id ? <Btn full kind="plain" onClick={() => nav.go('attendance', { tab: 'ops', op: rc.operation_id })}>See the phone check-ins for this operation</Btn> : null}
@@ -486,7 +486,7 @@ const RollsTab: React.FC = () => {
   }, [kind]);
   return (
     <div className="space-y-3">
-      <Btn full onClick={() => setStart(true)}><Plus className="w-4 h-4" />Start a roll call</Btn>
+      <Btn full data-tour="sec.rollcall_start" onClick={() => setStart(true)}><Plus className="w-4 h-4" />Start a roll call</Btn>
       <div className="flex gap-2 flex-wrap">
         {([['', 'All'], ['operation', 'Operation'], ['meeting', 'Meeting'], ['other', 'Other gathering']] as const).map(([k, l]) => (
           <button key={k} onClick={() => setKind(k)} className={`h-11 px-4 rounded-full text-sm font-extrabold ${kind === k ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-800'}`}>{l}</button>
@@ -511,7 +511,7 @@ const SecretariatAttendance: React.FC = () => {
   if (op) return <OperationDetail id={op} />;
   return (
     <Page title="Attendance" subtitle="The people, every operation, and roll calls for meetings and other gatherings">
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-2" data-tour="sec.attendance_tabs">
         {([['people', 'People'], ['ops', 'Operations'], ['rolls', 'Roll calls']] as const).map(([k, l]) => (
           <button key={k} onClick={() => nav.go('attendance', { tab: k })} className={`min-h-[44px] rounded-lg text-sm font-extrabold ${tab === k ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-800'}`}>{l}</button>
         ))}

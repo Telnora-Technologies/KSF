@@ -34,6 +34,7 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import TempPasswordModal from '../components/TempPasswordModal';
+import { TourTarget } from '../../tutor/TourTarget';
 import type { TempPasswordInfo } from '../../../utils/tempPasswordShare';
 
 const formatLastSeen = (lastLogin: string | undefined): string => {
@@ -345,6 +346,7 @@ const UsersScreen = () => {
       <AppHeader title="User Management" subtitle="Accounts & Permissions" icon="people" userAvatar={user?.avatar} showBackButton />
 
       <View style={styles.searchContainer}>
+        <TourTarget id="users.search" style={{ flex: 1 }}>
         <View style={[styles.searchBar, { backgroundColor: theme.colors.card }]}>
             <Ionicons name="search" size={20} color={theme.colors.textSecondary} />
             <TextInput
@@ -355,6 +357,7 @@ const UsersScreen = () => {
                 onChangeText={setSearchText}
             />
         </View>
+        </TourTarget>
         <Link href="/(app)/addUser" asChild>
             <TouchableOpacity
                 style={[styles.addButton, { backgroundColor: theme.colors.primary }]}
@@ -368,11 +371,11 @@ const UsersScreen = () => {
 
       <DashboardSection title="Administrative Actions">
         <ActionGrid items={[
-            { icon: "person-add", iconColor: theme.colors.info, title: "Add User", subtitle: "Single entry", href: "/(app)/addUser" },
+            { icon: "person-add", iconColor: theme.colors.info, title: "Add User", subtitle: "Single entry", href: "/(app)/addUser", tourId: "users.add_button" },
             // No theme token for this purple accent - kept literal so "Bulk Import" stays visually distinct from the other action tiles.
             { icon: "cloud-upload", iconColor: "#8B5CF6", title: "Bulk Import", subtitle: "CSV upload", href: "/(app)/bulkOperations" },
-            { icon: "shield-checkmark", iconColor: theme.colors.error, title: "Audit", subtitle: "View logs", href: "/(app)/auditLogs" },
-            { icon: "pulse", iconColor: theme.colors.success, title: "Live Status", subtitle: "Who's online now", href: "/(app)/personnelStatus" },
+            { icon: "shield-checkmark", iconColor: theme.colors.error, title: "Audit", subtitle: "View logs", href: "/(app)/auditLogs", tourId: "users.audit_tile" },
+            { icon: "pulse", iconColor: theme.colors.success, title: "Live Status", subtitle: "Who's online now", href: "/(app)/personnelStatus", tourId: "users.live_status" },
         ]} />
       </DashboardSection>
 

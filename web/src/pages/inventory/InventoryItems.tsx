@@ -73,7 +73,7 @@ const InventoryItems: React.FC = () => {
             <h1 className="text-2xl font-bold text-gray-900">Items &amp; stock</h1>
             <p className="text-sm text-gray-600">What the force owns, and who has it</p>
           </div>
-          <button onClick={() => setDialog({ kind: 'add' })} className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold flex items-center gap-2">
+          <button data-tour="inv.add_stock_button" onClick={() => setDialog({ kind: 'add' })} className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold flex items-center gap-2">
             <Plus className="w-5 h-5" /> Add stock
           </button>
         </div>
@@ -81,7 +81,7 @@ const InventoryItems: React.FC = () => {
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search: vest, radio 14, or something to light the venue"
-            className="w-full h-12 pl-10 pr-3 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" aria-label="Search items" />
+            className="w-full h-12 pl-10 pr-3 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" aria-label="Search items" data-tour="inv.search" />
         </div>
 
         {note && (
@@ -114,9 +114,9 @@ const InventoryItems: React.FC = () => {
                     </div>
                     <div className="text-sm text-gray-600">{i.on_hand} in the store · {i.out} out{i.location_name ? ` · ${i.location_name}` : ''}</div>
                   </div>
-                  <button onClick={() => setDialog({ kind: 'issue', item: i })} disabled={i.on_hand < 1}
+                  <button data-tour={groups[0]?.[1][0]?.id === i.id ? 'inv.issue_button' : undefined} onClick={() => setDialog({ kind: 'issue', item: i })} disabled={i.on_hand < 1}
                     className="h-10 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold disabled:opacity-40">Issue</button>
-                  <button onClick={() => setDialog({ kind: 'return', item: i })} disabled={i.out < 1}
+                  <button data-tour={groups[0]?.[1][0]?.id === i.id ? 'inv.return_button' : undefined} onClick={() => setDialog({ kind: 'return', item: i })} disabled={i.out < 1}
                     className="h-10 px-4 rounded-lg border border-gray-300 text-gray-800 text-sm font-extrabold hover:bg-gray-50 disabled:opacity-40">Take back</button>
                 </div>
               ))}
@@ -188,7 +188,7 @@ const ActionDialog: React.FC<{
         {dialog.kind === 'add' && (
           <>
             <input className={field} placeholder="What is it called? (Vest, Radio...)" value={name} onChange={(e) => setName(e.target.value)} aria-label="Item name" />
-            <div className="flex gap-2">
+            <div className="flex gap-2" data-tour="inv.add_kind">
               {[['counted', 'Counted in numbers'], ['tracked', 'One by one, numbered']].map(([k, l]) => (
                 <button key={k} onClick={() => setKind(k)} className={`flex-1 h-11 rounded-lg border text-sm font-bold ${kind === k ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-200'}`}>{l}</button>
               ))}
@@ -219,7 +219,7 @@ const ActionDialog: React.FC<{
         )}
 
         {error && <div className="text-sm font-semibold text-red-600">{error}</div>}
-        <button onClick={go} disabled={busy} className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold disabled:opacity-60 flex items-center justify-center gap-2">
+        <button data-tour={dialog.kind === 'add' ? 'inv.add_confirm' : dialog.kind === 'issue' ? 'inv.issue_confirm' : 'inv.return_confirm'} onClick={go} disabled={busy} className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold disabled:opacity-60 flex items-center justify-center gap-2">
           {busy && <Loader2 className="w-4 h-4 animate-spin" />} {dialog.kind === 'add' ? 'Add' : dialog.kind === 'issue' ? 'Issue it' : 'Take it back'}
         </button>
       </div>

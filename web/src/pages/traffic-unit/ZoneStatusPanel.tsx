@@ -50,7 +50,7 @@ const ZoneStatusPanel: React.FC = () => {
   }, [load]);
 
   return (
-    <div>
+    <div data-tour="zone.status_section">
       <h2 className="text-lg font-bold text-gray-900 mb-3">Zone Status</h2>
       {error && <div className="mb-3 p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg">{error}</div>}
       {loading ? (
@@ -59,7 +59,7 @@ const ZoneStatusPanel: React.FC = () => {
         <p className="text-sm text-gray-500">No parking zone to show. If you are a Traffic officer, ask your team lead to assign you to a zone.</p>
       ) : (
         <div className="space-y-3">
-          {zones.map((z) => {
+          {zones.map((z, zi) => {
             const cap = z.capacity || 0;
             const occ = z.occupied || 0;
             const pct = cap > 0 ? Math.min(100, Math.round((occ / cap) * 100)) : 0;
@@ -99,7 +99,7 @@ const ZoneStatusPanel: React.FC = () => {
                   </div>
                 )}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button onClick={() => setModal({ kind: 'count', zone: z })} className="min-h-[40px] px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">
+                  <button onClick={() => setModal({ kind: 'count', zone: z })} data-tour={zi === 0 ? 'zone.update_count_button' : undefined} className="min-h-[40px] px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">
                     Update count
                   </button>
                   {z.is_full ? (
@@ -107,7 +107,7 @@ const ZoneStatusPanel: React.FC = () => {
                       Reopen
                     </button>
                   ) : (
-                    <button onClick={() => setModal({ kind: 'full', zone: z })} className="min-h-[40px] px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold">
+                    <button onClick={() => setModal({ kind: 'full', zone: z })} data-tour={zi === 0 ? 'zone.mark_full_button' : undefined} className="min-h-[40px] px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold">
                       Mark full
                     </button>
                   )}

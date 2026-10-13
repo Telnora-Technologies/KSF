@@ -22,6 +22,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
+import { TourTarget } from '../../tutor/TourTarget'
 
 const BroadcastHistoryItem = ({ broadcast }: { broadcast: any }) => {
   const theme = useAppTheme();
@@ -308,6 +309,7 @@ const GideonBroadcastScreen = () => {
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
+        <TourTarget id="broadcast.send_button">
         <TouchableOpacity
             style={styles.sendBtn}
             onPress={handleSendBroadcast}
@@ -317,6 +319,7 @@ const GideonBroadcastScreen = () => {
         >
             {isSending ? <ActivityIndicator color={theme.colors.white} /> : <><Ionicons name="send" size={20} color={theme.colors.white} /><Text style={styles.sendBtnText}>EXECUTE BROADCAST</Text></>}
         </TouchableOpacity>
+        </TourTarget>
       </View>
 
       <DashboardSection title="Recent History">

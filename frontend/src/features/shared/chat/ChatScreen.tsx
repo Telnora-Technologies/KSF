@@ -35,6 +35,7 @@ import {
 import { ChatConversation, ChatParticipant } from '../../../types';
 import { useWebSocket } from '../../../hooks/useWebSocket';
 import apiClient, { getStoredAuthToken } from '../../../api';
+import { TourTarget } from '../../tutor/TourTarget';
 
 // Team Lead gets the same group-chat privilege via a separate leadership
 // check below (not a role in this set) - see canCreateGroup in ChatScreen.
@@ -774,6 +775,7 @@ export default function ChatScreen() {
                   <Text style={styles.headerSubtitle}>{totalUnread} unread messages</Text>
                 )}
               </View>
+              <TourTarget id="chat.new_button">
               <TouchableOpacity
                 style={styles.headerButton}
                 onPress={() => setCreateModalVisible(true)}
@@ -783,6 +785,7 @@ export default function ChatScreen() {
                 <Ionicons name="create-outline" size={20} color={theme.colors.white} />
                 <Text style={styles.headerButtonText}>New chat</Text>
               </TouchableOpacity>
+              </TourTarget>
             </View>
 
             <FlatList

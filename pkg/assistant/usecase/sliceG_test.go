@@ -5,6 +5,7 @@ package usecase
 // (everyone), check-in (field roles, 6 steps, 2 questions), admin-problems and admin-assistant (Admin).
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -250,7 +251,7 @@ func TestTutorQuizRightAndWrongAnswersAndTheScore(t *testing.T) {
 	require.Contains(t, said(r), "Yes! ")
 	require.Contains(t, said(r), "Lesson finished: Your first day in KSF. You got 1 of 2.")
 	require.Contains(t, said(r), "That is fine. You can do this lesson again any time.")
-	require.Contains(t, said(r), "You have finished 1 of 3 lessons.")
+	require.Contains(t, said(r), fmt.Sprintf("You have finished 1 of %d lessons.", lessonCountFor(t, m)))
 	require.Contains(t, said(r), "I suggest this next: “Change your password”")
 	require.True(t, hasButton(r, "Start: Change your password"))
 	require.Nil(t, activeOf(t, m))
@@ -478,7 +479,7 @@ func TestTutorProgressForEveryoneAndTheAdminSummary(t *testing.T) {
 
 	r = sayTo(t, m, "my progress")
 	require.Equal(t, "tutor-progress", r.Flow, said(r))
-	require.Contains(t, said(r), "You have finished 1 of 3 lessons.")
+	require.Contains(t, said(r), fmt.Sprintf("You have finished 1 of %d lessons.", lessonCountFor(t, m)))
 	require.Contains(t, said(r), "Finished: Your first day in KSF.")
 	require.Contains(t, said(r), "In progress: Check in and check out (0 of 6 steps).")
 	require.Contains(t, said(r), "Still to learn: Change your password")
@@ -579,4 +580,13 @@ func TestTutorFlowsAreNotOnTheShortMenusExceptTeachMe(t *testing.T) {
 			}
 		}
 	}
+}
+
+
+// lessonCountFor is how many lessons this person may take (the catalog grows, so tests never hard-code it).
+func lessonCountFor(t *testing.T, actor userModel.Users) int {
+	t.Helper()
+	ls, err := tutorUC.ListLessons(actor)
+	require.NoError(t, err)
+	return len(ls)
 }

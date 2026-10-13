@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"bytes"
 	"encoding/json"
 	"net/http"
@@ -79,7 +80,16 @@ func TestTutorApiFlow(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	var list []map[string]interface{}
 	require.NoError(t, json.Unmarshal(env.Data, &list))
-	require.Len(t, list, 2)
+	everyone := 0
+	for _, l := range model.Lessons {
+		for _, a := range l.Audience {
+			if a == "everyone" {
+				everyone++
+				break
+			}
+		}
+	}
+	require.Len(t, list, everyone, "a plain user sees exactly the lessons meant for everyone")
 	require.Equal(t, "first-day", list[0]["id"])
 	require.Equal(t, "new", list[0]["status"])
 	require.Equal(t, true, list[0]["recommended"])
@@ -155,7 +165,7 @@ func TestTutorApiFlow(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	m = obj(t, env)
 	require.Equal(t, "change-password", m["suggested"].(map[string]interface{})["id"])
-	require.Equal(t, "You have finished 1 of 2 lessons.", m["progress_line"])
+	require.Equal(t, fmt.Sprintf("You have finished 1 of %d lessons.", everyone), m["progress_line"])
 	require.Equal(t, false, m["offer_first_day"])
 
 	code, _ = call(t, pat, "POST", "/api/v1/tutor/lessons/change-password/start", "")

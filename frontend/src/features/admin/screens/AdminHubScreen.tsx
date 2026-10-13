@@ -28,6 +28,7 @@ import { Audio } from 'expo-av';
 import * as FileSystem from 'expo-file-system';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
+import { TourTarget } from '../../tutor/TourTarget';
 
 type RecipientMode = 'everyone' | 'role' | 'operation' | 'people';
 
@@ -345,6 +346,7 @@ const AdminHubScreen = () => {
                         />
 
                         <Text style={[styles.pastBroadcastTime, { marginBottom: 6 }]}>Send to</Text>
+                        <TourTarget id="broadcast.send_to">
                         <View style={styles.typeSelector}>
                             {([
                                 { key: 'everyone', label: 'Everyone' },
@@ -363,6 +365,7 @@ const AdminHubScreen = () => {
                                 </TouchableOpacity>
                             ))}
                         </View>
+                        </TourTarget>
 
                         {recipientMode === 'role' && (
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }} keyboardShouldPersistTaps="handled">
@@ -444,6 +447,7 @@ const AdminHubScreen = () => {
                             </View>
                         )}
 
+                        <TourTarget id="admin.broadcast_send">
                         <TouchableOpacity
                           style={[styles.sendButton, isSending && { opacity: 0.6 }]}
                           onPress={handleSendBroadcast}
@@ -453,6 +457,7 @@ const AdminHubScreen = () => {
                         >
                             {isSending ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.sendButtonText}>Send Broadcast</Text>}
                         </TouchableOpacity>
+                        </TourTarget>
                     </View>
 
                     <View style={styles.pastBroadcastSection}>

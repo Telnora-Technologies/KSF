@@ -70,7 +70,19 @@ export const screenLabel = (key: string): string => {
       return 'Incidents'
     case 'notifications':
       return 'Notifications'
-    default:
+    case 'operations':
+      return 'Operations'
+    case 'users':
+      return 'Users'
+    case 'broadcast':
+      return 'Broadcast'
+    case 'dashboard':
+    case '':
       return 'Home'
+    default: {
+      // sec-meetings -> Meetings, inv-items -> Items: the last words of the key, in plain capitals
+      const words = key.replace(/^(sec|inv)-/, '').replace(/[-_]/g, ' ').trim()
+      return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Home'
+    }
   }
 }

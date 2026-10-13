@@ -5,6 +5,7 @@ import { Banner, Btn, Chips, Empty, Loading, SecPage, SectionTitle, useSecRole, 
 import { ComposeLetterSheet } from '../components/ComposeLetterSheet'
 import { LetterSheet } from '../components/LetterSheet'
 import { fmtWhen } from '../utils'
+import { TourTarget } from '../../tutor/TourTarget'
 
 // Letters, memos and circulars. The Secretary drafts; a letter then waits for the Admin, who approves it
 // (it is numbered and sent) or sends it back with a note. A circular is sent at once. The Admin sees
@@ -37,7 +38,7 @@ const LettersScreen = () => {
   return (
     <SecPage title="Letters" subtitle={isAdmin ? 'Approve and send' : 'Draft, send for approval'} icon="mail" refreshing={all.isFetching && !all.isLoading} onRefresh={refetch}>
       <Banner text={msg?.text} tone={msg?.bad ? 'bad' : 'good'} onClose={() => setMsg(null)} />
-      {canWork && <Btn label="Write a letter, memo or circular" tone="success" onPress={() => setComposing(true)} />}
+      {canWork && <TourTarget id="sec.letters_write_button"><Btn label="Write a letter, memo or circular" tone="success" onPress={() => setComposing(true)} /></TourTarget>}
 
       {isAdmin && (waiting.data ?? []).length > 0 && (
         <View style={{ gap: 8 }}>
@@ -47,7 +48,7 @@ const LettersScreen = () => {
       )}
 
       <SectionTitle text="All documents" />
-      <Chips options={[['', 'Everything'], ['draft', 'Drafts'], ['awaiting', 'Waiting'], ['sealed', 'Sent'], ['withdrawn', 'Withdrawn']]} value={filter} onChange={setFilter} />
+      <TourTarget id="sec.letters_tabs"><Chips options={[['', 'Everything'], ['draft', 'Drafts'], ['awaiting', 'Waiting'], ['sealed', 'Sent'], ['withdrawn', 'Withdrawn']]} value={filter} onChange={setFilter} /></TourTarget>
       {all.isLoading ? <Loading /> : (all.data ?? []).length === 0 ? <Empty text="Nothing here yet." /> : (all.data ?? []).map(card)}
 
       {composing && <ComposeLetterSheet onClose={() => setComposing(false)} onDrafted={(d) => { setComposing(false); setOpen(d.id); setMsg({ text: 'Draft written. Read it, change it if you like, then send.', bad: false }) }} />}

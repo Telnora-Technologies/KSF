@@ -49,10 +49,10 @@ const MEDashboard: React.FC = () => {
           { Icon: XCircle, color: COLORS.error, title: 'Blacklist', subtitle: 'Threat Intel', onClick: go('blacklist') },
           { Icon: Zap, color: COLORS.violet, title: 'Rule Engine', subtitle: 'Detections', onClick: go('triggers') },
           { Icon: ShieldCheck, color: COLORS.success, title: 'Compliance', subtitle: 'Metrics', onClick: go('compliance') },
-          { Icon: BarChart3, color: COLORS.info, title: 'Analytics', subtitle: 'Efficiency', onClick: go('analytics') },
+          { Icon: BarChart3, color: COLORS.info, title: 'Analytics', subtitle: 'Efficiency', tour: 'analytics.tile', onClick: go('analytics') },
           { Icon: Layers, color: COLORS.warning, title: 'Operations', subtitle: 'For Assessment', onClick: go('operation-history') },
           { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', tour: 'team.my_team', onClick: go('my-leadership') },
-          { Icon: Clock, color: COLORS.success, title: 'Check-ins', subtitle: 'Who checked in, and where', onClick: go('attendance') },
+          { Icon: Clock, color: COLORS.success, title: 'Check-ins', subtitle: 'Who checked in, and where', tour: 'attendance.see_who_button', onClick: go('attendance') },
           { Icon: List, color: COLORS.info, title: 'Routine Checks', subtitle: 'Status reports from the field', onClick: go('routine-checks') },
           { Icon: Layers, color: COLORS.info, title: 'Operation Map', subtitle: 'Venue, people and incidents', onClick: go('operation-map') },
         ]} />

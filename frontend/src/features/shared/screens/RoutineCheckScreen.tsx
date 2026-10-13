@@ -18,6 +18,10 @@ import { ScreenContainer } from '../components/ScreenContainer';
 import { AppHeader } from '../components/AppHeader';
 import { TourTarget } from '../../tutor/TourTarget';
 
+// Marks only the first item of a list for the tutor (the others are left alone).
+const FirstTour: React.FC<{ on: boolean; id: string; children: React.ReactNode }> = ({ on, id, children }) =>
+  on ? <TourTarget id={id}>{children}</TourTarget> : <>{children}</>;
+
 // Routine check: any person on an operation can send a short "here is what is
 // going on" report at any time - a status (all OK, or an issue) and a note. The
 // time is added automatically. An issue alerts the operation's Gideon. Below the
@@ -136,13 +140,15 @@ const RoutineCheckScreen = () => {
       <AppHeader title="Routine Check" subtitle="What is going on" icon="clipboard" showBackButton />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {openForMe.map((r) => (
-            <View key={`ask-${r.id}`} style={styles.banner}>
+          {openForMe.map((r, bi) => (
+            <FirstTour key={`ask-${r.id}`} on={bi === 0} id="routine.request_banner">
+            <View style={styles.banner}>
               <Ionicons name="notifications" size={18} color={theme.colors.warning} />
               <Text style={styles.bannerText}>
                 {r.requester_name || roleLabel(r.requester_role)} asked for a routine check at {timeOf(r.created_at)}.{r.message ? ` "${r.message}"` : ''} Send one below.
               </Text>
             </View>
+            </FirstTour>
           ))}
 
           <View style={styles.card}>
@@ -275,10 +281,11 @@ const RoutineCheckScreen = () => {
           {requests.length > 0 && (
             <>
               <Text style={styles.sectionTitle}>Requests</Text>
-              {requests.map((r: RoutineCheckRequest) => {
+              {requests.map((r: RoutineCheckRequest, ri: number) => {
                 const open = openRequest === r.id;
                 return (
-                  <View key={`req-${r.id}`} style={styles.checkCard}>
+                  <FirstTour key={`req-${r.id}`} on={ri === 0} id="routine.requests_list">
+                  <View style={styles.checkCard}>
                     <TouchableOpacity onPress={() => setOpenRequest(open ? null : r.id)} accessibilityRole="button" accessibilityLabel={`Request from ${r.requester_name}`}>
                       <View style={styles.checkTop}>
                         <Ionicons name="megaphone-outline" size={18} color={theme.colors.primary} />
@@ -304,6 +311,7 @@ const RoutineCheckScreen = () => {
                       </View>
                     ))}
                   </View>
+                  </FirstTour>
                 );
               })}
             </>

@@ -20,6 +20,7 @@ import { getNotificationRoute } from '../../../utils/notificationNavigation';
 import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
+import { TourTarget } from '../../tutor/TourTarget';
 
 // Notifications. Each person has their OWN copy of every notification, so
 // reading, clearing or restoring one only changes their own list. Layout:
@@ -418,6 +419,7 @@ const NotificationScreen = () => {
       <Header />
 
       <View style={styles.actionBar}>
+        <TourTarget id="notifications.mark_all_read">
         <TouchableOpacity
           onPress={() => unread.length > 0 && markAllRead()}
           disabled={unread.length === 0}
@@ -427,6 +429,8 @@ const NotificationScreen = () => {
         >
           <Text style={styles.actionText}>Mark all read</Text>
         </TouchableOpacity>
+        </TourTarget>
+        <TourTarget id="notifications.clear_read">
         <TouchableOpacity
           onPress={handleClearRead}
           disabled={earlier.length === 0}
@@ -436,6 +440,7 @@ const NotificationScreen = () => {
         >
           <Text style={styles.actionText}>Clear read</Text>
         </TouchableOpacity>
+        </TourTarget>
       </View>
 
       <View style={styles.tabRow}>

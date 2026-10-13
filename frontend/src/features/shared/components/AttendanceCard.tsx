@@ -208,6 +208,7 @@ const AttendanceMain: React.FC = () => {
       )}
 
       {status?.can_see_list && (
+        <TourTarget id="attendance.see_who_button">
         <TouchableOpacity
           onPress={() => router.push('/(app)/attendance' as any)}
           accessibilityRole="button"
@@ -216,6 +217,7 @@ const AttendanceMain: React.FC = () => {
         >
           <Text style={styles.linkText}>See who has checked in</Text>
         </TouchableOpacity>
+        </TourTarget>
       )}
     </View>
   );

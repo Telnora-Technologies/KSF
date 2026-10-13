@@ -4,6 +4,10 @@ import { useAppTheme } from '../../../theme/useAppTheme'
 import { useGetInventoryRequestsQuery, useDecideInventoryRequestMutation } from '../../../state/features/apiSlice'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
+import { TourTarget } from '../../tutor/TourTarget'
+
+// Wraps a child in a tutor marker only when an id is given (used for "the first one on the list").
+const MaybeTour = ({ id, children }: { id?: string; children: React.ReactElement }) => (id ? <TourTarget id={id}>{children}</TourTarget> : children)
 
 // Equipment requests from operations (made by a Gideon or a team lead). The Guardian approves, which issues what
 // is in the store to the operation at once and says what is still to come, or refuses.
@@ -28,7 +32,8 @@ const RequestsScreen = () => {
   }
 
   const card = (r: (typeof requests)[number], actions: boolean) => (
-    <View key={r.id} style={styles.card}>
+    <MaybeTour key={r.id} id={actions && waiting[0]?.id === r.id ? 'inv.request_card' : undefined}>
+    <View style={styles.card}>
       <View style={styles.top}>
         <Text style={styles.op}>{r.operation_name}</Text>
         <Text style={styles.status}>{r.status}</Text>
@@ -38,6 +43,7 @@ const RequestsScreen = () => {
         <Text key={i} style={styles.line}>• {l.quantity} {l.name} <Text style={{ color: l.available >= l.quantity ? theme.colors.success : theme.colors.warning }}>({l.available} available now)</Text></Text>
       ))}
       {actions && (
+        <MaybeTour id={waiting[0]?.id === r.id ? 'inv.request_decide' : undefined}>
         <View style={styles.actions}>
           <TouchableOpacity style={[styles.approve, deciding && { opacity: 0.6 }]} disabled={deciding} onPress={() => act(r.id, true)} accessibilityRole="button" accessibilityLabel="Approve and issue">
             <Text style={styles.approveText}>Approve and issue</Text>
@@ -46,8 +52,10 @@ const RequestsScreen = () => {
             <Text style={styles.refuseText}>Refuse</Text>
           </TouchableOpacity>
         </View>
+        </MaybeTour>
       )}
     </View>
+    </MaybeTour>
   )
 
   return (

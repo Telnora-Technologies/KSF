@@ -26,6 +26,7 @@ import { Audio } from 'expo-av';
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
+import { TourTarget } from '../../tutor/TourTarget'
 
 const TrafficIncidentScreen = () => {
     const theme = useAppTheme();
@@ -247,6 +248,7 @@ const TrafficIncidentScreen = () => {
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
+          <TourTarget id="incident.report_button">
           <TouchableOpacity
               style={[styles.submitBtn, isCreating && { opacity: 0.6 }]}
               onPress={handleSubmitReport}
@@ -256,6 +258,7 @@ const TrafficIncidentScreen = () => {
           >
               {isCreating ? <ActivityIndicator color={theme.colors.white} /> : <><Ionicons name="send" size={20} color={theme.colors.white} /><Text style={styles.submitBtnText}>PROCEED TO COMMAND</Text></>}
           </TouchableOpacity>
+          </TourTarget>
       </View>
 
     </ScreenContainer>

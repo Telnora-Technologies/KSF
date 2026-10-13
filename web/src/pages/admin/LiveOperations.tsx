@@ -671,8 +671,8 @@ const LiveOperations: React.FC = () => {
       <div className="rounded-xl text-white p-5 text-center shadow-sm" style={{ backgroundColor: color }}>{inner}</div>
     );
   };
-  const tile = (Icon: React.ElementType, color: string, title: string, subtitle: string, onClick: () => void) => (
-    <button key={title} onClick={onClick} aria-label={`${title} - ${subtitle}`}
+  const tile = (Icon: React.ElementType, color: string, title: string, subtitle: string, onClick: () => void, tour?: string) => (
+    <button key={title} onClick={onClick} data-tour={tour} aria-label={`${title} - ${subtitle}`}
       className="text-left bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition">
       <span className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: color }}>
         <Icon className="w-6 h-6 text-white" />
@@ -681,8 +681,8 @@ const LiveOperations: React.FC = () => {
       <span className="block text-sm text-gray-500 mt-0.5">{subtitle}</span>
     </button>
   );
-  const row = (Icon: React.ElementType, color: string, title: string, subtitle: string, onClick: () => void) => (
-    <button key={title} onClick={onClick} aria-label={`${title} - ${subtitle}`}
+  const row = (Icon: React.ElementType, color: string, title: string, subtitle: string, onClick: () => void, tour?: string) => (
+    <button key={title} onClick={onClick} data-tour={tour} aria-label={`${title} - ${subtitle}`}
       className="w-full flex items-center gap-4 text-left bg-white rounded-2xl border border-gray-200 p-4 shadow-sm hover:shadow-md hover:border-gray-300 transition">
       <span className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: color }}>
         <Icon className="w-6 h-6 text-white" />
@@ -723,7 +723,7 @@ const LiveOperations: React.FC = () => {
 
       {section('Core Command', (
         <div className="grid grid-cols-2 gap-4">
-          {tile(Plus, '#EF4444', 'New Operation', 'Create & Setup', () => { setEditingOperationId(null); setNewOperationName(''); setNewOperationVenue(''); setNewOperationDate(''); setNewOperationStart(''); setNewOperationEnd(''); setNewOperationMultiDay(false); setNewOperationEndDate(''); setVenuePin(null); setHadVenuePin(false); setIsOpModalOpen(true); })}
+          {tile(Plus, '#EF4444', 'New Operation', 'Create & Setup', () => { setEditingOperationId(null); setNewOperationName(''); setNewOperationVenue(''); setNewOperationDate(''); setNewOperationStart(''); setNewOperationEnd(''); setNewOperationMultiDay(false); setNewOperationEndDate(''); setVenuePin(null); setHadVenuePin(false); setIsOpModalOpen(true); }, 'operations.new_button')}
           {tile(Gem, '#F59E0B', 'Assign Gideon', 'Appoint Leader', () => go('assign-gideon'))}
           {tile(Navigation, '#3B82F6', 'Tracking', 'Live Positions', () => go('gps-tracking'))}
           {tile(Shield, '#10B981', 'Security', 'Force Rules', () => go('security'))}
@@ -811,7 +811,7 @@ const LiveOperations: React.FC = () => {
       {section('Resource Management', (
         <div className="space-y-3">
           {row(Star, '#8B5CF6', 'Roles Overview', 'Who holds which role', () => go('special-roles'))}
-          {row(Users, '#3B82F6', 'Roster', 'Pick an operation, view its roster', () => setIsRosterPickerOpen(true))}
+          {row(Users, '#3B82F6', 'Roster', 'Pick an operation, view its roster', () => setIsRosterPickerOpen(true), 'operations.roster_row')}
         </div>
       ))}
 

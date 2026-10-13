@@ -10,6 +10,10 @@ import type { SecMeeting } from '../../../types'
 import { Banner, Btn, Chips, Empty, Loading, ReasonSheet, SecPage, Sheet, useSecRole, useSecStyles } from '../components/ui'
 import { PlanMeetingSheet } from '../components/PlanMeetingSheet'
 import { errText, fmtWhen } from '../utils'
+import { TourModalScope, TourTarget } from '../../tutor/TourTarget'
+
+// Wraps a child in a tutor marker only when an id is given (used for "the first one on the list").
+const MaybeTour: React.FC<{ id?: string; children: React.ReactElement }> = ({ id, children }) => (id ? <TourTarget id={id}>{children}</TourTarget> : children)
 
 // Meetings: what is coming up, what has been held, and "Plan a meeting" (with the clash check).
 // Tap a meeting to see who is coming, mark it as held, cancel it, or go and write its minutes.
@@ -114,7 +118,7 @@ const MeetingDetail: React.FC<{ m: SecMeeting; canAct: boolean; onClose: () => v
           {group('Not answered yet', 'pending', theme.colors.warning)}
           {canAct && m.status !== 'cancelled' && (
             <>
-              {m.status === 'planned' && <Btn label="Prepare me for this meeting" tone="success" onPress={() => { getBrief(m.id); setStep('brief') }} />}
+              {m.status === 'planned' && <TourModalScope><TourTarget id="sec.meeting_brief_button"><Btn label="Prepare me for this meeting" tone="success" onPress={() => { getBrief(m.id); setStep('brief') }} /></TourTarget></TourModalScope>}
               <Btn label="Take attendance" tone="success" onPress={() => { onClose(); router.push({ pathname: '/(app)/secAttendance', params: { meetingId: String(m.id), title: m.title } } as any) }} />
               <Btn label="Write the minutes" tone="primary" onPress={() => { onClose(); router.push({ pathname: '/(app)/secMinutes', params: { meetingId: String(m.id), title: m.title } } as any) }} />
               {m.status === 'planned' && <Btn label="Mark as held" tone="success" onPress={() => setStep('held')} />}
@@ -140,10 +144,11 @@ const MeetingsScreen = () => {
   return (
     <SecPage title="Meetings" subtitle="Plan, invite, hold" icon="calendar" refreshing={isFetching && !isLoading} onRefresh={refetch}>
       <Banner text={msg?.text} tone={msg?.bad ? 'bad' : 'good'} onClose={() => setMsg(null)} />
-      {canWork && <Btn label="Plan a meeting" tone="success" onPress={() => setPlanning(true)} />}
+      {canWork && <TourTarget id="sec.plan_meeting_button"><Btn label="Plan a meeting" tone="success" onPress={() => setPlanning(true)} /></TourTarget>}
       <Chips options={[['', 'Coming up'], ['past', 'Past'], ['all', 'All']]} value={scope} onChange={setScope} />
 
-      {isLoading ? <Loading /> : data.length === 0 ? <Empty text={scope ? 'No meetings to show.' : 'No meeting is coming up. Tap "Plan a meeting".'} /> : data.map((m) => (
+      {isLoading ? <Loading /> : data.length === 0 ? <Empty text={scope ? 'No meetings to show.' : 'No meeting is coming up. Tap "Plan a meeting".'} /> : data.map((m, idx) => (
+        <MaybeTour key={m.id} id={idx === 0 ? 'sec.meeting_row' : undefined}>
         <TouchableOpacity key={m.id} style={[s.card, m.status === 'cancelled' && { opacity: 0.6 }]} onPress={() => setOpen(m.id)} accessibilityRole="button" accessibilityLabel={`Open meeting ${m.title}`}>
           <View style={s.row}>
             <Text style={[s.title, { flex: 1 }]}>{m.title}</Text>
@@ -154,6 +159,7 @@ const MeetingsScreen = () => {
             <Text style={{ color: theme.colors.success }}>{m.coming} coming</Text>  ·  <Text style={{ color: theme.colors.error }}>{m.cannot} cannot</Text>  ·  {m.pending} not answered{m.has_minutes ? '  ·  minutes filed' : ''}
           </Text>
         </TouchableOpacity>
+        </MaybeTour>
       ))}
 
       {planning && <PlanMeetingSheet onClose={() => setPlanning(false)} onPlanned={(t) => { setPlanning(false); setMsg({ text: t, bad: false }) }} />}

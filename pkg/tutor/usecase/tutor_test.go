@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -97,6 +98,13 @@ func TestEveryLessonIsReachableByARole(t *testing.T) {
 		rosterOn(t, db, u, op, r, false)
 		people = append(people, u)
 	}
+	people = append(people, mkUser(t, db, "Grace", userModel.ROLE_INVENTORY), mkUser(t, db, "Sade", userModel.ROLE_SECRETARIAT))
+	lead := mkUser(t, db, "Leo", userModel.ROLE_ACCESS_CONTROL)
+	rosterOn(t, db, lead, op, userModel.ROLE_ACCESS_CONTROL, true)
+	people = append(people, lead)
+	gid := mkUser(t, db, "Gid", userModel.ROLE_GIDEON)
+	require.NoError(t, db.Model(&opModel.Operations{}).Where("id = ?", op.ID).Update("gideon_id", gid.ID).Error)
+	people = append(people, gid)
 	for _, u := range people {
 		ls, err := ListLessons(u)
 		require.NoError(t, err)
@@ -119,15 +127,23 @@ func TestRoleFiltering(t *testing.T) {
 
 	ls, err := ListLessons(plain)
 	require.NoError(t, err)
-	require.Equal(t, []string{"first-day", "change-password"}, ids(ls))
+	require.Subset(t, ids(ls), []string{"first-day", "change-password"})
+	for _, id := range ids(ls) {
+		l, _ := lessonByID(id)
+		require.Contains(t, l.Audience, "everyone", "a plain user must only see lessons meant for everyone: %s", id)
+	}
+	require.NotContains(t, ids(ls), "admin-problems")
+	require.NotContains(t, ids(ls), "check-in")
 
 	ls, err = ListLessons(admin)
 	require.NoError(t, err)
-	require.Equal(t, []string{"first-day", "change-password", "admin-problems", "admin-assistant"}, ids(ls))
+	require.Subset(t, ids(ls), []string{"first-day", "change-password", "admin-problems", "admin-assistant"})
+	require.NotContains(t, ids(ls), "check-in", "a field lesson is not for the Admin")
 
 	ls, err = ListLessons(officer)
 	require.NoError(t, err)
-	require.Equal(t, []string{"first-day", "change-password", "check-in"}, ids(ls))
+	require.Subset(t, ids(ls), []string{"first-day", "change-password", "check-in"})
+	require.NotContains(t, ids(ls), "admin-problems", "an Admin lesson is not for an officer")
 }
 
 func TestMatchesGuideAudiences(t *testing.T) {
@@ -412,8 +428,8 @@ func TestSuggestedAndProgressLine(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "first-day", s.ID)
 	line, _ := Progress(u)
-	require.Equal(t, "You have not finished a lesson yet. There are 2 for you.", line)
 	ls, _ := ListLessons(u)
+	require.Equal(t, fmt.Sprintf("You have not finished a lesson yet. There are %d for you.", len(ls)), line)
 	require.True(t, ls[0].Recommended)
 	require.False(t, ls[1].Recommended)
 
@@ -441,12 +457,17 @@ func TestSuggestedAndProgressLine(t *testing.T) {
 	s, _ = Suggested(u)
 	require.Equal(t, "change-password", s.ID)
 	line, _ = Progress(u)
-	require.Equal(t, "You have finished 1 of 2 lessons.", line)
-	finish("change-password")
+	all, _ := ListLessons(u)
+	require.Equal(t, fmt.Sprintf("You have finished 1 of %d lessons.", len(all)), line)
+	for _, l := range all {
+		if l.Status != "done" {
+			finish(l.ID)
+		}
+	}
 	s, _ = Suggested(u)
 	require.Nil(t, s)
 	line, _ = Progress(u)
-	require.Equal(t, "You have finished 2 of 2 lessons.", line)
+	require.Equal(t, fmt.Sprintf("You have finished %d of %d lessons.", len(all), len(all)), line)
 }
 
 func TestFirstDayOffer(t *testing.T) {

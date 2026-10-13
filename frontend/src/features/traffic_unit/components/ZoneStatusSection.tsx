@@ -23,6 +23,7 @@ import {
 import { ParkingZone } from '../../../types'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import type { AppTheme } from '../../../theme/theme'
+import { TourTarget } from '../../tutor/TourTarget'
 
 // Zone status for the Traffic Unit: how full every zone is, kept up to date by the officers on
 // it. Every zone can take cars at the same time. An officer updates the parked count ("now
@@ -173,17 +174,21 @@ const ZoneStatusSection: React.FC = () => {
                 </View>
               ) : null}
               <View style={styles.actions}>
+                <TourTarget id="zone.update_count_button">
                 <TouchableOpacity style={[styles.btn, { backgroundColor: theme.colors.primary }]} onPress={() => open('count', z)} accessibilityRole="button" accessibilityLabel={`Update count for ${z.name}`}>
                   <Text style={styles.btnText}>Update count</Text>
                 </TouchableOpacity>
+                </TourTarget>
                 {z.is_full ? (
                   <TouchableOpacity style={[styles.btn, { backgroundColor: theme.colors.success }]} onPress={() => open('reopen', z)} accessibilityRole="button" accessibilityLabel={`Reopen ${z.name}`}>
                     <Text style={styles.btnText}>Reopen</Text>
                   </TouchableOpacity>
                 ) : (
+                  <TourTarget id="zone.mark_full_button">
                   <TouchableOpacity style={[styles.btn, { backgroundColor: theme.colors.error }]} onPress={() => open('full', z)} accessibilityRole="button" accessibilityLabel={`Mark ${z.name} full`}>
                     <Text style={styles.btnText}>Mark full</Text>
                   </TouchableOpacity>
+                  </TourTarget>
                 )}
                 <TouchableOpacity style={[styles.btn, styles.btnGhost]} onPress={() => open('history', z)} accessibilityRole="button" accessibilityLabel={`History of ${z.name}`}>
                   <Ionicons name="time-outline" size={14} color={theme.colors.text} />

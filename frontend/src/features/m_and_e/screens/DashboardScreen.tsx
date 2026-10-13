@@ -63,10 +63,10 @@ const MEDashboardScreen = () => {
                     { icon: "close-circle", iconColor: theme.colors.error, title: "Blacklist", subtitle: "Threat Intel", href: "/(app)/blacklist" },
                     { icon: "flash", iconColor: "#8B5CF6", title: "Rule Engine", subtitle: "Detections", href: "/(app)/rule_engine" }, // #8B5CF6 (violet) has no matching theme token and isn't a status color - left as a deliberate decorative accent
                     { icon: "shield-checkmark", iconColor: theme.colors.success, title: "Compliance", subtitle: "Metrics", href: "/(app)/compliance" },
-                    { icon: "bar-chart", iconColor: theme.colors.info, title: "Analytics", subtitle: "Efficiency", href: "/(app)/analytics" },
+                    { icon: "bar-chart", iconColor: theme.colors.info, title: "Analytics", subtitle: "Efficiency", href: "/(app)/analytics", tourId: "analytics.tile" },
                     { icon: "layers", iconColor: theme.colors.warning, title: "Operations", subtitle: "For Assessment", href: "/(app)/operationHistory" },
                     { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership", tourId: "team.my_team" },
-                    { icon: "log-in", iconColor: theme.colors.success, title: "Check-ins", subtitle: "Who checked in, and where", href: "/(app)/attendance" },
+                    { icon: "log-in", iconColor: theme.colors.success, title: "Check-ins", subtitle: "Who checked in, and where", href: "/(app)/attendance", tourId: "attendance.see_who_button" },
                     { icon: "map", iconColor: theme.colors.info, title: "Operation Map", subtitle: "Venue, people and incidents", href: "/(app)/operationMap" },
                     { icon: "clipboard", iconColor: theme.colors.info, title: "Routine Checks", subtitle: "Status reports from the field", href: "/(app)/routineCheck" },
                 ]} />

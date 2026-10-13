@@ -95,7 +95,7 @@ const Builder: React.FC = () => {
         </Field>
         {!meetingId && <Field label="Title of the meeting"><input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} /></Field>}
         <Field label="What happened">
-          <textarea value={lines} onChange={(e) => { setLines(e.target.value); setResult(null); }} rows={10} className={textareaCls} placeholder={CHEAT} />
+          <textarea data-tour="sec.minutes_lines" value={lines} onChange={(e) => { setLines(e.target.value); setResult(null); }} rows={10} className={textareaCls} placeholder={CHEAT} />
         </Field>
         <button onClick={() => setCheat(!cheat)} className="text-sm font-bold text-indigo-700 min-h-[44px]">{cheat ? 'Hide the cheat sheet' : 'Show the cheat sheet'}</button>
         {cheat && (
@@ -118,8 +118,8 @@ const Builder: React.FC = () => {
         </Field>
         {error && <ErrorBox>{error}</ErrorBox>}
         <div className="flex flex-col sm:flex-row gap-2">
-          <Btn kind="plain" busy={busy === 'preview'} onClick={() => send(true)} className="flex-1">Preview</Btn>
-          <Btn kind="green" busy={busy === 'file'} onClick={() => send(false)} className="flex-1" disabled={!result}>File the minutes</Btn>
+          <Btn data-tour="sec.minutes_preview" kind="plain" busy={busy === 'preview'} onClick={() => send(true)} className="flex-1">Preview</Btn>
+          <Btn data-tour="sec.minutes_file" kind="green" busy={busy === 'file'} onClick={() => send(false)} className="flex-1" disabled={!result}>File the minutes</Btn>
         </div>
         {!result && <Muted>Press Preview first, check it, then file it.</Muted>}
       </Card>
@@ -195,7 +195,7 @@ const SecretariatMinutes: React.FC = () => {
   if (nav.id) return <Viewer id={nav.id} />;
 
   return (
-    <Page title="Minutes" subtitle="Every set of minutes, filed and numbered" right={<Btn onClick={() => nav.go('minutes', { new: 1 })}><Plus className="w-4 h-4" />Write the minutes</Btn>}>
+    <Page title="Minutes" subtitle="Every set of minutes, filed and numbered" right={<Btn data-tour="sec.minutes_write_button" onClick={() => nav.go('minutes', { new: 1 })}><Plus className="w-4 h-4" />Write the minutes</Btn>}>
       <form onSubmit={(e) => { e.preventDefault(); setApplied(q.trim()); }} className="flex gap-2">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />

@@ -330,7 +330,7 @@ const OperationsScreen = () => {
 
       <DashboardSection title="Core Command">
           <ActionGrid items={[
-              { icon: "add", iconColor: theme.colors.error, title: "New Operation", subtitle: "Create & Setup", href: "/(app)/addOperation" },
+              { icon: "add", iconColor: theme.colors.error, title: "New Operation", subtitle: "Create & Setup", href: "/(app)/addOperation", tourId: "operations.new_button" },
               { icon: "diamond", iconColor: theme.colors.warning, title: "Assign Gideon", subtitle: "Appoint Leader", href: "/(app)/assignGideon" },
               { icon: "navigate", iconColor: theme.colors.info, title: "Tracking", subtitle: "Live Positions", href: "/(app)/tracking" },
               { icon: "shield", iconColor: theme.colors.success, title: "Security", subtitle: "Force Rules", href: "/(app)/rule_engine" },
@@ -498,7 +498,7 @@ const OperationsScreen = () => {
       <DashboardSection title="Resource Management">
           {/* #8B5CF6 (purple) has no matching theme token — decorative icon color, left as a literal */}
           <ActionRow icon="star" iconColor="#8B5CF6" title="Roles Overview" subtitle="Who holds which role" href="/(app)/specialRoles" />
-          <ActionRow icon="people" iconColor={theme.colors.info} title="Roster" subtitle="Pick an operation, view its roster" href="/(app)/rosterPicker" />
+          <ActionRow tourId="operations.roster_row" icon="people" iconColor={theme.colors.info} title="Roster" subtitle="Pick an operation, view its roster" href="/(app)/rosterPicker" />
       </DashboardSection>
 
       <DashboardSection title="Operations Center">

@@ -206,7 +206,7 @@ const GideonBroadcast: React.FC = () => {
           )}
         </section>
 
-        <button onClick={handleSend} disabled={isSending} aria-label="Execute broadcast"
+        <button onClick={handleSend} disabled={isSending} aria-label="Execute broadcast" data-tour="broadcast.send_button"
           className="w-full flex items-center justify-center gap-2.5 text-white font-black text-base tracking-wide p-[18px] rounded-2xl disabled:opacity-60"
           style={{ backgroundColor: '#10B981' }}>
           {isSending ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Send className="w-5 h-5" /> EXECUTE BROADCAST</>}

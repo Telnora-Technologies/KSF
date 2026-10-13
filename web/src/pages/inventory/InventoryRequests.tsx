@@ -41,7 +41,7 @@ const InventoryRequests: React.FC = () => {
   const decided = requests.filter((r) => r.status !== 'requested');
 
   const card = (r: ApiInventoryRequest, actions: boolean) => (
-    <div key={r.id} className="bg-white rounded-xl border border-gray-200 p-4 space-y-2">
+    <div key={r.id} data-tour={actions && waiting[0]?.id === r.id ? 'inv.request_card' : undefined} className="bg-white rounded-xl border border-gray-200 p-4 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div className="font-extrabold text-gray-900">{r.operation_name}</div>
         <span className="text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-gray-100 text-gray-700">{r.status}</span>
@@ -53,7 +53,7 @@ const InventoryRequests: React.FC = () => {
         ))}
       </ul>
       {actions && (
-        <div className="flex gap-2 pt-1">
+        <div className="flex gap-2 pt-1" data-tour={waiting[0]?.id === r.id ? 'inv.request_decide' : undefined}>
           <button onClick={() => decide(r.id, true)} disabled={busy === r.id} className="flex-1 h-11 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold disabled:opacity-60">Approve and issue</button>
           <button onClick={() => decide(r.id, false)} disabled={busy === r.id} className="h-11 px-5 rounded-lg border border-gray-300 text-gray-800 font-extrabold hover:bg-gray-50 disabled:opacity-60">Refuse</button>
         </div>

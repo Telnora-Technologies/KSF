@@ -101,7 +101,7 @@ const SecretariatRegister: React.FC = () => {
         <Field label="Pass it to someone (optional)"><PersonPicker single selected={who} onChange={setWho} /></Field>
         <Field label="A note (optional)"><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className={textareaCls} /></Field>
         {logErr && <ErrorBox>{logErr}</ErrorBox>}
-        <Btn kind="green" busy={logging} onClick={log} full>Enter it in the book</Btn>
+        <Btn data-tour="sec.register_log" kind="green" busy={logging} onClick={log} full>Enter it in the book</Btn>
       </Card>
 
       {msg && <Good>{msg}</Good>}
@@ -115,7 +115,7 @@ const SecretariatRegister: React.FC = () => {
       <form onSubmit={(e) => { e.preventDefault(); setApplied(q.trim()); }} className="flex gap-2">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value) setApplied(''); }} placeholder="Search the book" className={`${inputCls} pl-9`} />
+          <input data-tour="sec.register_search" value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value) setApplied(''); }} placeholder="Search the book" className={`${inputCls} pl-9`} />
         </div>
         <Btn type="submit">Search</Btn>
       </form>

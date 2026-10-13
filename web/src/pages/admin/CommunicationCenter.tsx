@@ -258,7 +258,7 @@ const CommunicationCenter: React.FC = () => {
           />
 
           <p className="text-xs text-gray-500 mb-1.5">Send to</p>
-          <div className="flex bg-white rounded-lg p-1 mb-4 border border-gray-100">
+          <div data-tour="broadcast.send_to" className="flex bg-white rounded-lg p-1 mb-4 border border-gray-100">
             {recipientOptions.map((o) => (
               <button key={o.key} className={segBtn(recipientMode === o.key)} style={segStyle(recipientMode === o.key)}
                 onClick={() => setRecipientMode(o.key)} aria-label={`Send to ${o.label}`}>
@@ -326,7 +326,7 @@ const CommunicationCenter: React.FC = () => {
             </div>
           )}
 
-          <button onClick={handleSend} disabled={isSending} aria-label="Send Broadcast"
+          <button onClick={handleSend} disabled={isSending} data-tour="admin.broadcast_send" aria-label="Send Broadcast"
             className="w-full py-4 rounded-xl text-white text-base font-semibold disabled:opacity-60" style={{ backgroundColor: PRIMARY }}>
             {isSending ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : 'Send Broadcast'}
           </button>

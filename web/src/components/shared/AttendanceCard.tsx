@@ -173,7 +173,7 @@ const AttendanceMain: React.FC = () => {
       )}
 
       {status.can_see_list && (
-        <button onClick={() => navigate(`${location.pathname}?page=attendance`)} className="w-full text-center text-sm font-bold text-indigo-600 pt-1">
+        <button onClick={() => navigate(`${location.pathname}?page=attendance`)} data-tour="attendance.see_who_button" className="w-full text-center text-sm font-bold text-indigo-600 pt-1">
           See who has checked in
         </button>
       )}

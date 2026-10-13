@@ -8,6 +8,7 @@ import type { SecDocument } from '../../../types'
 import { audienceWords } from './AudiencePicker'
 import { Btn, Field, Loading, ReasonSheet, Sheet, useSecRole, useSecStyles } from './ui'
 import { errText, fmtDateTimeLong, shareText } from '../utils'
+import { TourModalScope, TourTarget } from '../../tutor/TourTarget'
 
 // One letter, memo or circular. A draft can be edited and sent; a letter waiting for approval can be
 // approved or sent back by the Admin (only the Admin); a sealed one shows its reference number and can be shared.
@@ -112,7 +113,7 @@ export const LetterSheet: React.FC<{ id: number; onClose: () => void; onMessage:
           {d.kind === 'circular' ? <Text style={s.meta}>Goes to: {audienceWords(d.audience)}</Text> : null}
           {error ? <Text style={s.error}>{error}</Text> : null}
           <Btn label="Save my changes" tone="plain" busy={saving} onPress={async () => { try { await save(); onMessage('Saved.') ; onClose() } catch (e) { setError(errText(e)) } }} />
-          <Btn label={sendsAtOnce ? 'Send now' : 'Send for approval'} tone="success" busy={submitting || saving} disabled={stillBlank} onPress={send} />
+          <TourModalScope><TourTarget id="sec.letters_send"><Btn label={sendsAtOnce ? 'Send now' : 'Send for approval'} tone="success" busy={submitting || saving} disabled={stillBlank} onPress={send} /></TourTarget></TourModalScope>
         </>
       ) : (
         <LetterPaper d={d} />

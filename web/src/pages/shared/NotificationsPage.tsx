@@ -251,10 +251,10 @@ const NotificationsPage: React.FC = () => {
           {unread.length > 0 && <p className="text-sm text-gray-500 mt-1">{unread.length} unread</p>}
         </div>
         <div className="flex items-center gap-4 text-sm font-bold text-indigo-600">
-          <button onClick={handleMarkAllRead} disabled={busy || unread.length === 0} className="flex items-center gap-1.5 disabled:opacity-40">
+          <button onClick={handleMarkAllRead} disabled={busy || unread.length === 0} data-tour="notifications.mark_all_read" className="flex items-center gap-1.5 disabled:opacity-40">
             <CheckCheck className="w-4 h-4" /> Mark all read
           </button>
-          <button onClick={handleClearRead} disabled={busy || earlier.length === 0} className="disabled:opacity-40">Clear read</button>
+          <button onClick={handleClearRead} disabled={busy || earlier.length === 0} data-tour="notifications.clear_read" className="disabled:opacity-40">Clear read</button>
         </div>
       </div>
 

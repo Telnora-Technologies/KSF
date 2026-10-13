@@ -7,6 +7,7 @@ import {
 import type { SecMinutesResult } from '../../../types'
 import { Banner, Btn, Chips, Empty, Field, Loading, ReasonSheet, SecPage, Sheet, useDebounced, useSecRole, useSecStyles } from '../components/ui'
 import { dueText, errText, fmtDateTimeLong, fmtDay, fmtWhen, shareText } from '../utils'
+import { TourTarget } from '../../tutor/TourTarget'
 
 // Minutes. Write plain lines, look at the preview, then file them. The system numbers them, lists the
 // decisions, and creates every action with its owner and date (the owners are told at once).
@@ -139,7 +140,7 @@ const MinutesScreen = () => {
   return (
     <SecPage title="Minutes" subtitle="Write once, it runs itself" icon="create" refreshing={list.isFetching && !list.isLoading} onRefresh={list.refetch}>
       <Banner text={msg?.text} tone={msg?.bad ? 'bad' : 'good'} onClose={() => setMsg(null)} />
-      {canWork && <Chips options={[['write', 'Write minutes'], ['filed', 'Filed minutes']]} value={tab} onChange={setTab} />}
+      {canWork && <TourTarget id="sec.minutes_write_button"><Chips options={[['write', 'Write minutes'], ['filed', 'Filed minutes']]} value={tab} onChange={setTab} /></TourTarget>}
 
       {tab === 'write' && canWork ? (
         <>
@@ -153,7 +154,7 @@ const MinutesScreen = () => {
             ))}
           </View>
           <Field label="Title" value={title} onChangeText={setTitle} placeholder="e.g. Weekly briefing" />
-          <Field label="What happened? One line each." value={lines} onChangeText={(t) => { setLines(t); setPreview(null) }} placeholder={CHEAT} multiline style={{ minHeight: 220 }} autoCapitalize="sentences" />
+          <TourTarget id="sec.minutes_lines"><Field label="What happened? One line each." value={lines} onChangeText={(t) => { setLines(t); setPreview(null) }} placeholder={CHEAT} multiline style={{ minHeight: 220 }} autoCapitalize="sentences" /></TourTarget>
           <View style={s.card}>
             <Text style={s.title}>Cheat sheet</Text>
             <Text style={s.line}>Start each line with one of these words and a colon:</Text>
@@ -168,11 +169,11 @@ const MinutesScreen = () => {
             </TouchableOpacity>
           </View>
           {error ? <Text style={s.error}>{error}</Text> : null}
-          <Btn label="Preview" tone="primary" busy={building} onPress={() => run(true)} />
+          <TourTarget id="sec.minutes_preview"><Btn label="Preview" tone="primary" busy={building} onPress={() => run(true)} /></TourTarget>
           {preview && (
             <>
               <Preview r={preview} />
-              <Btn label="File the minutes" tone="success" busy={building} onPress={() => run(false)} />
+              <TourTarget id="sec.minutes_file"><Btn label="File the minutes" tone="success" busy={building} onPress={() => run(false)} /></TourTarget>
             </>
           )}
         </>

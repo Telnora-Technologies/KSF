@@ -6,6 +6,7 @@ import {
 import type { SecPerson, SecRegisterEntry } from '../../../types'
 import { Banner, Btn, Chips, Empty, Field, Loading, PersonPicker, ReasonSheet, SecPage, Sheet, useDebounced, useSecRole, useSecStyles } from '../components/ui'
 import { errText, fmtDay } from '../utils'
+import { TourModalScope, TourTarget } from '../../tutor/TourTarget'
 
 // The letter book: every letter in and out in one numbered register. Log an incoming letter in one line,
 // see which are still waiting for a reply, pass a letter to someone, remind them, change its status.
@@ -42,7 +43,7 @@ const LogSheet: React.FC<{ onClose: () => void; onDone: (t: string) => void }> =
       <Field label="Reply needed by" value={replyDue} onChangeText={setReplyDue} placeholder={DATE_HELP} autoCapitalize="none" />
       <Field label="Notes" value={notes} onChangeText={setNotes} placeholder="Optional" multiline />
       {error ? <Text style={s.error}>{error}</Text> : null}
-      <Btn label="Enter it in the book" tone="success" busy={isLoading} onPress={go} />
+      <TourModalScope><TourTarget id="sec.register_log"><Btn label="Enter it in the book" tone="success" busy={isLoading} onPress={go} /></TourTarget></TourModalScope>
     </Sheet>
   )
 }
@@ -113,7 +114,7 @@ const RegisterScreen = () => {
     <SecPage title="Letter book" subtitle="Letters in and out" icon="journal" refreshing={isFetching && !isLoading} onRefresh={refetch}>
       <Banner text={msg?.text} tone={msg?.bad ? 'bad' : 'good'} onClose={() => setMsg(null)} />
       {canWork && <Btn label="Log a letter that came in" tone="success" onPress={() => setLogging(true)} />}
-      <Field value={search} onChangeText={setSearch} placeholder="Search the book" autoCapitalize="none" />
+      <TourTarget id="sec.register_search"><Field value={search} onChangeText={setSearch} placeholder="Search the book" autoCapitalize="none" /></TourTarget>
       <Chips options={[['', 'All'], ['in', 'Came in'], ['out', 'Went out']]} value={direction} onChange={setDirection} />
       <Btn label={waiting ? 'Only those waiting for a reply: ON' : 'Only those waiting for a reply'} tone={waiting ? 'danger' : 'plain'} small onPress={() => setWaiting(!waiting)} />
 

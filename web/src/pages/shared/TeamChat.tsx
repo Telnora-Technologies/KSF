@@ -342,6 +342,7 @@ const TeamChat: React.FC = () => {
         </div>
         <button
           onClick={openCreateModal}
+          data-tour="chat.new_button"
           className="self-start flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
         >
           <MessageSquarePlus className="w-4 h-4" />

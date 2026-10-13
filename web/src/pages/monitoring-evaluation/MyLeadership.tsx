@@ -185,7 +185,7 @@ const MyLeadership: React.FC<{ readOnly?: boolean; showOversight?: boolean }> = 
               <h3 className="text-lg font-semibold text-gray-900">{g.operation_name || `Operation #${g.operation_id}`}</h3>
               <p className="text-sm text-gray-500 mb-4">{roleLabel(g.role)} &middot; {(g.members || []).length} on the team</p>
               <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Team</h4>
-              <div className="flex flex-wrap gap-2">
+              <div data-tour={idx === 0 ? 'team.members' : undefined} className="flex flex-wrap gap-2">
                 {(g.members || []).map((m: any) => (
                   <span key={m.user_id} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-gray-200 text-xs text-gray-700">
                     <OnlineDot online={onlineIds.has(m.user_id)} userId={m.user_id} />{m.is_lead && <Star className="w-3 h-3 text-amber-500" />}
@@ -230,7 +230,7 @@ const MyLeadership: React.FC<{ readOnly?: boolean; showOversight?: boolean }> = 
               </div>
 
               <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Team</h4>
-              <div className="flex flex-wrap gap-2 mb-5">
+              <div data-tour={idx === 0 ? 'team.members' : undefined} className="flex flex-wrap gap-2 mb-5">
                 {(g.members || []).map((m: any) => (
                   <span key={m.user_id} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-gray-200 text-xs text-gray-700">
                     <OnlineDot online={onlineIds.has(m.user_id)} userId={m.user_id} />{m.is_lead && <Star className="w-3 h-3 text-amber-500" />}

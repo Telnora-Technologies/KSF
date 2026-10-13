@@ -454,10 +454,10 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
         for (const u of allUsers) for (const n of userRoleNames(u)) { const k = n.toLowerCase().replace(/\s+/g, '_'); roleCounts[k] = (roleCounts[k] || 0) + 1; }
 
         const tiles = [
-          { Icon: UserPlus, color: '#3B82F6', title: 'Add User', subtitle: 'Single entry', onClick: () => setActivePage('Add User') },
+          { Icon: UserPlus, color: '#3B82F6', title: 'Add User', subtitle: 'Single entry', onClick: () => setActivePage('Add User'), tour: 'users.add_button' },
           { Icon: Upload, color: '#8B5CF6', title: 'Bulk Import', subtitle: 'CSV upload', onClick: () => navigate('/admin?page=bulk-import') },
-          { Icon: ShieldCheck, color: '#EF4444', title: 'Audit', subtitle: 'View logs', onClick: () => setActivePage('Audit Logs') },
-          { Icon: Activity, color: '#10B981', title: 'Live Status', subtitle: "Who's online now", onClick: () => navigate('/admin?page=personnel-status') },
+          { Icon: ShieldCheck, color: '#EF4444', title: 'Audit', subtitle: 'View logs', onClick: () => setActivePage('Audit Logs'), tour: 'users.audit_tile' },
+          { Icon: Activity, color: '#10B981', title: 'Live Status', subtitle: "Who's online now", onClick: () => navigate('/admin?page=personnel-status'), tour: 'users.live_status' },
         ];
 
         const badge = (text: string, cls: string) => (
@@ -476,7 +476,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
                 <Search className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" />
                 <input
                   type="text"
-                  placeholder="Search users..."
+                  placeholder="Search users..." data-tour="users.search"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full pl-11 pr-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -498,6 +498,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
                   <button
                     key={t.title}
                     onClick={t.onClick}
+                    data-tour={t.tour}
                     aria-label={`${t.title}, ${t.subtitle}`}
                     className="text-left bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition"
                   >

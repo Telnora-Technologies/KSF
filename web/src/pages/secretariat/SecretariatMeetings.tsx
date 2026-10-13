@@ -119,7 +119,7 @@ const PlanMeeting: React.FC<{ onClose: () => void; onDone: (m: SecMeeting) => vo
       {error && <ErrorBox>{error}</ErrorBox>}
       {!clash && (
         <div className="flex gap-2">
-          <Btn busy={busy} onClick={submit} className="flex-1">Plan it and invite the people</Btn>
+          <Btn data-tour="sec.plan_meeting_confirm" busy={busy} onClick={submit} className="flex-1">Plan it and invite the people</Btn>
           <Btn kind="plain" onClick={onClose}>Not now</Btn>
         </div>
       )}
@@ -215,7 +215,7 @@ const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
           </Card>
 
           <div className="space-y-2">
-            {m.status === 'planned' && <Btn full kind="green" busy={busy} onClick={openBrief}>Prepare me for this meeting</Btn>}
+            {m.status === 'planned' && <Btn full kind="green" busy={busy} onClick={openBrief} data-tour="sec.meeting_brief_button">Prepare me for this meeting</Btn>}
             {m.status !== 'cancelled' && <Btn full kind="plain" busy={busy} onClick={takeAttendance}>Take attendance</Btn>}
             {m.status !== 'cancelled' && <Btn full onClick={() => nav.go('minutes', { new: 1, meeting: m.id })}>Write the minutes</Btn>}
             {m.status === 'planned' && <Btn kind="green" full onClick={openHeld}>Mark as held</Btn>}
@@ -270,8 +270,8 @@ const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
 };
 
 // ---------------------------------------------------------------- the list
-const MeetingRow: React.FC<{ m: SecMeeting; onClick: () => void }> = ({ m, onClick }) => (
-  <button onClick={onClick} className="w-full text-left bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition space-y-1 min-h-[72px]">
+const MeetingRow: React.FC<{ m: SecMeeting; onClick: () => void; tour?: boolean }> = ({ m, onClick, tour }) => (
+  <button onClick={onClick} data-tour={tour ? 'sec.meeting_row' : undefined} className="w-full text-left bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition space-y-1 min-h-[72px]">
     <div className="flex items-center justify-between gap-2">
       <div className="font-extrabold text-gray-900">{m.title}</div>
       <Badge tone={m.status === 'planned' ? 'indigo' : m.status === 'held' ? 'green' : 'red'}>{m.status === 'planned' ? 'Planned' : m.status === 'held' ? 'Held' : 'Cancelled'}</Badge>
@@ -293,7 +293,7 @@ const SecretariatMeetings: React.FC = () => {
   if (nav.id) return <MeetingDetail id={nav.id} />;
 
   return (
-    <Page title="Meetings" subtitle="Plan, invite and see who is coming" right={<Btn onClick={() => setPlan(true)}><Plus className="w-4 h-4" />Plan a meeting</Btn>}>
+    <Page title="Meetings" subtitle="Plan, invite and see who is coming" right={<Btn data-tour="sec.plan_meeting_button" onClick={() => setPlan(true)}><Plus className="w-4 h-4" />Plan a meeting</Btn>}>
       <div className="flex gap-2">
         {(['upcoming', 'past'] as const).map((s) => (
           <button key={s} onClick={() => setScope(s)} className={`h-11 px-5 rounded-full text-sm font-extrabold ${scope === s ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-800'}`}>
@@ -304,7 +304,7 @@ const SecretariatMeetings: React.FC = () => {
       {loading && <Spinner />}
       {error && <ErrorBox onRetry={reload}>{error}</ErrorBox>}
       {data && data.length === 0 && <Empty>{scope === 'upcoming' ? 'No meeting is planned yet.' : 'No past meetings.'}</Empty>}
-      {data && data.map((m) => <MeetingRow key={m.id} m={m} onClick={() => nav.go('meetings', { id: m.id })} />)}
+      {data && data.map((m, i) => <MeetingRow key={m.id} m={m} tour={i === 0} onClick={() => nav.go('meetings', { id: m.id })} />)}
       {plan && <PlanMeeting onClose={() => setPlan(false)} onDone={(m) => { setPlan(false); nav.go('meetings', { id: m.id }); }} />}
     </Page>
   );

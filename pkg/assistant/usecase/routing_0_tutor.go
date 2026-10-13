@@ -52,7 +52,9 @@ func init() {
 	// "teach me how to check in", "show me how to change my password", "walk me through the problems list", "start the first day lesson"
 	rules = append(rules,
 		rule(tutorTeachLead+`(?:teach me|teach us|show me how|show me around|show me how to|walk me through|take me through|train me|help me learn|i want to learn|i need to learn|i wanna learn|lesson on|lesson about|tutorial on|tutorial for|tutorial about)\b`, "tutor-start").
-			veto(tutorHowNouns.String()).
+			// "teach me / show me how to / walk me through" is clearly a request to learn, so a word like incident or team does not
+			// make it something else; only counting questions ("show me how many ...") and "who" questions are left alone.
+			veto(`\bhow (?:many|much|long|often|far)\b`).
 			needs(func(c *phraseCtx) bool { return tutorLessonIn(c.norm) != "" }),
 		rule(`\b(?:start|begin|open|do|take|launch|run|play)\b.*\b(?:lesson|tutorial|training)\b`, "tutor-start").
 			veto(tutorHowNouns.String()+`|\bwho\b|\bhow many\b`).

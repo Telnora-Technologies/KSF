@@ -186,7 +186,7 @@ const DocumentView: React.FC<{ id: number }> = ({ id }) => {
                 {err && <ErrorBox>{err}</ErrorBox>}
                 <div className="flex flex-col sm:flex-row gap-2">
                   <Btn kind="plain" busy={busy === 'save'} onClick={saveOnly} className="flex-1">Save</Btn>
-                  <Btn kind="green" busy={busy === 'send'} onClick={send} className="flex-1" disabled={blanks.length > 0}>
+                  <Btn data-tour="sec.letters_send" kind="green" busy={busy === 'send'} onClick={send} className="flex-1" disabled={blanks.length > 0}>
                     {canSendNow ? (isAdmin && d.kind !== 'circular' ? 'Approve and send now' : 'Send now') : 'Send for approval'}
                   </Btn>
                 </div>
@@ -256,8 +256,8 @@ const SecretariatLetters: React.FC = () => {
   const tabs: [Tab, string][] = [['awaiting', isAdmin ? 'Waiting for your approval' : 'Waiting for the Admin'], ['draft', 'Drafts'], ['sealed', 'Sent'], ['withdrawn', 'Withdrawn']];
 
   return (
-    <Page title="Letters" subtitle="Letters, memos and circulars" right={<Btn onClick={() => nav.go('letters', { new: 1 })}><Plus className="w-4 h-4" />Write a letter</Btn>}>
-      <div className="flex flex-wrap gap-2">
+    <Page title="Letters" subtitle="Letters, memos and circulars" right={<Btn data-tour="sec.letters_write_button" onClick={() => nav.go('letters', { new: 1 })}><Plus className="w-4 h-4" />Write a letter</Btn>}>
+      <div className="flex flex-wrap gap-2" data-tour="sec.letters_tabs">
         {tabs.map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)} className={`h-11 px-4 rounded-full text-sm font-extrabold ${tab === k ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-800'}`}>{l}</button>
         ))}

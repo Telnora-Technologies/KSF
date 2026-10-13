@@ -4,6 +4,7 @@ import DateTimePicker from '@react-native-community/datetimepicker'
 import { useCreateSecMeetingMutation } from '../../../state/features/apiSlice'
 import type { SecClashResult, SecPerson } from '../../../types'
 import { Btn, Chips, Field, PersonPicker, Sheet, useSecStyles } from './ui'
+import { TourModalScope, TourTarget } from '../../tutor/TourTarget'
 import { errText, fmtWhen, isStartsAt, toStartsAt } from '../utils'
 
 // "Plan a meeting". The time is typed as YYYY-MM-DD HH:mm (Nigerian time) or picked with the date and time
@@ -106,7 +107,7 @@ export const PlanMeetingSheet: React.FC<{ onClose: () => void; onPlanned: (text:
           <TouchableOpacity onPress={() => setClash(null)} accessibilityRole="button" accessibilityLabel="Change something"><Text style={[s.meta, { textAlign: 'center', paddingTop: 4 }]}>Change something instead</Text></TouchableOpacity>
         </View>
       ) : (
-        <Btn label="Plan the meeting and invite" tone="success" onPress={() => send(false)} busy={isLoading} />
+        <TourModalScope><TourTarget id="sec.plan_meeting_confirm"><Btn label="Plan the meeting and invite" tone="success" onPress={() => send(false)} busy={isLoading} /></TourTarget></TourModalScope>
       )}
     </Sheet>
   )
