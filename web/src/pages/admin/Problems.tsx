@@ -12,6 +12,8 @@ import ProblemsSettings from './ProblemsSettings';
 
 type Tab = 'open' | 'acknowledged' | 'resolved' | 'settings';
 
+const TAB_TOUR: Record<string, string> = { open: 'problems.tab_open', acknowledged: 'problems.tab_seen', resolved: 'problems.tab_closed', settings: 'problems.tab_settings' };
+
 const TABS: { id: Tab; label: string; empty: string }[] = [
   { id: 'open', label: 'Open', empty: 'Nothing is wrong that I can see. The system checks by itself every few minutes.' },
   { id: 'acknowledged', label: 'Seen', empty: 'Nothing here. Problems you mark as seen will wait here until they are fixed.' },
@@ -39,9 +41,10 @@ const jobName = (n: string) => n.replace(/[_-]+/g, ' ').replace(/^\w/, (c) => c.
 
 const FindingCard: React.FC<{
   f: ApiFinding;
+  first?: boolean;
   highlighted: boolean;
   onChanged: () => void;
-}> = ({ f, highlighted, onChanged }) => {
+}> = ({ f, first, highlighted, onChanged }) => {
   const sev = SEVERITY[f.severity] ?? SEVERITY.info;
   const ref = useRef<HTMLDivElement>(null);
   const [noting, setNoting] = useState(false);
@@ -72,6 +75,7 @@ const FindingCard: React.FC<{
     <div
       ref={ref}
       id={`finding-${f.id}`}
+      data-tour={first ? 'problems.finding_card' : undefined}
       className={`bg-white rounded-2xl border border-gray-200 border-l-8 ${sev.bar} p-4 shadow-sm space-y-3 ${highlighted ? 'ring-4 ring-indigo-400' : ''}`}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -299,7 +303,7 @@ const Problems: React.FC = () => {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            data-tour={t.id === 'open' ? 'problems.tab_open' : t.id === 'settings' ? 'problems.tab_settings' : undefined}
+            data-tour={TAB_TOUR[t.id]}
             className={`min-h-[44px] flex-1 sm:flex-none px-4 rounded-xl text-sm font-bold border ${tab === t.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-800 border-gray-300 hover:bg-gray-100'}`}
           >
             {t.label}
@@ -326,8 +330,8 @@ const Problems: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-4">
-          {items.map((f) => (
-            <FindingCard key={f.id} f={f} highlighted={deepId === f.id} onChanged={() => load(tab as FindingStatus)} />
+          {items.map((f, idx) => (
+            <FindingCard key={f.id} first={idx === 0} f={f} highlighted={deepId === f.id} onChanged={() => load(tab as FindingStatus)} />
           ))}
         </div>
       )}

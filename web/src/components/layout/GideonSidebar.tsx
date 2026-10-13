@@ -77,7 +77,7 @@ const GideonSidebar: React.FC<GideonSidebarProps> = ({ isOpen, onClose, currentP
               {MENU_ITEMS.map((item) => (
                 <button
                   key={item.id}
-                  data-tour={item.id === 'chat' ? 'chat.open' : undefined}
+                  data-tour={item.id === 'chat' ? 'chat.open' : item.id === 'settings' ? 'nav.settings' : undefined}
                   onClick={() => { onPageChange(item.id); onClose(); }}
                   className={cn(
                     'w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-left transition-colors',

@@ -97,7 +97,7 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen, onClo
           />
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
-            <Button type="submit" disabled={isSubmitting} className="bg-gray-900 hover:bg-gray-800 text-white">
+            <Button type="submit" data-tour="password.save_button" disabled={isSubmitting} className="bg-gray-900 hover:bg-gray-800 text-white">
               {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Change Password'}
             </Button>
           </div>

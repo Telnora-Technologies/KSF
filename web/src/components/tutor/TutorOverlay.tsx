@@ -7,7 +7,7 @@ import {
   TutorAction,
   TutorActiveView,
   TutorAnswerResult,
-  TutorNextLesson,
+  TutorLessonSummary,
   TutorScore,
 } from '../../services/tutorApi';
 import { useTarget } from './useTarget';
@@ -40,7 +40,7 @@ const TutorInner: React.FC = () => {
   const [chosen, setChosen] = useState<number | null>(null);
   const [answer, setAnswer] = useState<TutorAnswerResult | null>(null);
   const [localDone, setLocalDone] = useState<{ lessonId: string; title: string; score: TutorScore } | null>(null);
-  const [next, setNext] = useState<TutorNextLesson | null>(null);
+  const [next, setNext] = useState<TutorLessonSummary | null>(null);
   const [error, setError] = useState('');
   const [cardH, setCardH] = useState(0);
 
@@ -50,11 +50,13 @@ const TutorInner: React.FC = () => {
   const busyRef = useRef(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const lastLesson = useRef('');
+  const viewRef = useRef<TutorActiveView | null>(null);
 
   const enabled = !!user?.selectedRole && !NO_TUTOR_PATHS.includes(location.pathname);
 
   const applyView = useCallback((v: TutorActiveView | null) => {
     if (v && v.phase === 'finished' && dismissed.current.has(v.lesson_id)) v = null;
+    viewRef.current = v;
     setView(v);
   }, []);
 
@@ -63,6 +65,9 @@ const TutorInner: React.FC = () => {
     try {
       const v = await tutorApi.active();
       if (id !== reqId.current) return; // an older answer arrived late: ignore it
+      // A lesson without a quiz ends with a 'finished' card; the server then has no active lesson,
+      // so keep showing that card until the person closes it.
+      if (!v && viewRef.current?.phase === 'finished') return;
       applyView(v);
     } catch { /* quietly ignore: the app must never depend on the tutor */ }
   }, [applyView]);
@@ -116,8 +121,8 @@ const TutorInner: React.FC = () => {
       const r = await tutorApi.advance(action);
       reqId.current++; // drop any older fetch still on its way
       if (action === 'hint') {
-        setHintText(r.view?.step?.hint || r.message || 'Look for the highlighted button.');
-        if (r.view) setView(r.view);
+        setHintText(r.view?.hint || r.message || 'Look for the highlighted button.');
+        if (r.view) applyView(r.view);
       } else {
         applyView(r.view);
       }
@@ -135,9 +140,26 @@ const TutorInner: React.FC = () => {
   // The spotlight: find the real element.
   const { el, rect, notFound } = useTarget(step?.target, stepKey, !!step && enabled);
 
-  // Completion for 'tap': a capture-phase listener that does not stop the real click.
+  // Things that send or change something are only ever pointed at, never pressed through the highlight.
+  const guarded = !!step && (step.kind === 'understand' || step.target_risky);
+
+  // While such a thing is highlighted, swallow any press on it (mouse, touch or keyboard) so a
+  // lesson can never cause a check-in, a send or a password change by accident.
   useEffect(() => {
-    if (!el || !step || step.kind !== 'tap') return;
+    if (!el || !guarded) return;
+    const block = (e: Event) => {
+      const t = e.target as Node | null;
+      if (t && el.contains(t)) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); }
+    };
+    const types = ['click', 'pointerup', 'mouseup', 'submit'];
+    types.forEach((ty) => window.addEventListener(ty, block, true));
+    return () => types.forEach((ty) => window.removeEventListener(ty, block, true));
+  }, [el, guarded, stepKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Completion for 'tap' (and only 'tap', never a risky thing): a capture-phase listener that
+  // does not stop the real click. 'look' and 'understand' steps get no tap listener at all.
+  useEffect(() => {
+    if (!el || !step || step.kind !== 'tap' || step.target_risky) return;
     const onClick = () => { advanceRef.current('tapped', true); };
     el.addEventListener('click', onClick, true);
     return () => el.removeEventListener('click', onClick, true);
@@ -164,7 +186,7 @@ const TutorInner: React.FC = () => {
   useEffect(() => {
     if (!finishedNow) return;
     let live = true;
-    tutorApi.next().then((n) => { if (live) setNext(n); }).catch(() => { if (live) setNext(null); });
+    tutorApi.next().then((n) => { if (live) setNext(n.suggested); }).catch(() => { if (live) setNext(null); });
     return () => { live = false; };
   }, [finishedNow]);
 
@@ -205,7 +227,7 @@ const TutorInner: React.FC = () => {
     if (!next) return;
     setBusy(true);
     try {
-      const v = await tutorApi.start(next.lesson_id);
+      const v = await tutorApi.start(next.id);
       reqId.current++;
       setNext(null);
       setLocalDone(null);
@@ -245,7 +267,7 @@ const TutorInner: React.FC = () => {
   const atTop = nearBottom && rect!.top > cardH + 12;
   const showRing = !!step && !!rect && !collapsed;
 
-  const labelText = step?.kind === 'understand' ? 'Look, but do not press' : step?.kind === 'tap' ? 'Tap this' : 'Look here';
+  const labelText = step?.kind === 'tap' && !step.target_risky ? 'Tap this' : step?.kind === 'screen' ? 'Look here' : 'Look, but do not press';
   const labelAbove = !!rect && rect.top >= 48;
 
   const score = view?.score ?? localDone?.score ?? { answered: 0, correct: 0 };
@@ -281,6 +303,12 @@ const TutorInner: React.FC = () => {
 
       {showRing && rect && (
         <>
+          {guarded && (
+            <div
+              aria-hidden="true"
+              style={{ position: 'fixed', zIndex: Z_RING, top: rect.top, left: rect.left, width: rect.width, height: rect.height, cursor: 'not-allowed' }}
+            />
+          )}
           <div
             className="ksf-tutor-ring"
             aria-hidden="true"
@@ -350,7 +378,7 @@ const TutorInner: React.FC = () => {
           {step && (
             <>
               <p className="text-base font-semibold text-gray-900 whitespace-pre-line">{step.text}</p>
-              {step.kind === 'understand' && (
+              {guarded && (
                 <p className="text-sm text-gray-700">This one can change things, so please do not press it now. I only want you to know where it is.</p>
               )}
               {hintText && (
@@ -360,7 +388,7 @@ const TutorInner: React.FC = () => {
               )}
               {showNotFound && (
                 <p className="text-sm font-semibold text-amber-800 bg-amber-50 border border-amber-300 rounded-xl p-3">
-                  {showTakeMe ? "I can't see it on this screen. Tap Take me there, or Skip." : "I can't see it on this screen. You can tap Skip."}
+                  {showTakeMe ? `I can't see ${step.target_label ? `“${step.target_label}”` : 'it'} on this screen. Tap Take me there, or Skip.` : `I can't see ${step.target_label ? `“${step.target_label}”` : 'it'} on this screen. You can tap Skip.`}
                 </p>
               )}
               {showTakeMe && (
@@ -382,7 +410,7 @@ const TutorInner: React.FC = () => {
               <div className="flex flex-wrap gap-2">
                 <button onClick={() => advance('back')} disabled={busy || view!.step_index === 0} className={btnGhost}><ArrowLeft className="w-4 h-4" /> Back</button>
                 <button onClick={() => advance('repeat')} disabled={busy} className={btnGhost}><RotateCcw className="w-4 h-4" /> Repeat</button>
-                <button onClick={() => advance('hint')} disabled={busy} className={btnGhost}><Lightbulb className="w-4 h-4" /> Hint</button>
+                {step.has_hint && <button onClick={() => advance('hint')} disabled={busy} className={btnGhost}><Lightbulb className="w-4 h-4" /> Hint</button>}
                 <button onClick={() => advance('skip')} disabled={busy} className={btnGhost}><SkipForward className="w-4 h-4" /> Skip</button>
               </div>
               <button onClick={stop} className="min-h-[44px] text-sm font-bold text-gray-600 underline">Stop lesson</button>
@@ -408,7 +436,8 @@ const TutorInner: React.FC = () => {
               {answer && (
                 <div className={`rounded-xl border p-3 text-sm text-gray-900 space-y-1 ${answer.correct ? 'bg-emerald-50 border-emerald-300' : 'bg-amber-50 border-amber-300'}`}>
                   <div className="font-extrabold">{answer.correct ? 'Yes, that is right.' : 'Good try.'}</div>
-                  {!answer.correct && answer.correct_choice && <div>The right answer is: <strong>{answer.correct_choice}</strong></div>}
+                  {answer.already_answered && <div>You already answered this one, so nothing changed.</div>}
+                  {!answer.correct && answer.correct_text && <div>The right answer is: <strong>{answer.correct_text}</strong></div>}
                   {answer.explanation && <div>{answer.explanation}</div>}
                 </div>
               )}
@@ -423,7 +452,8 @@ const TutorInner: React.FC = () => {
           {finishedNow && !step && !question && (
             <>
               <p className="text-lg font-extrabold text-gray-900">Lesson finished</p>
-              <p className="text-base text-gray-900">You got {score.correct} of {score.answered}.</p>
+              {score.answered > 0 && <p className="text-base text-gray-900">You got {score.correct} of {score.answered}. Well done for finishing.</p>}
+              {score.answered === 0 && <p className="text-base text-gray-900">Well done for finishing.</p>}
               {next && (
                 <div className="rounded-xl bg-gray-50 border border-gray-200 p-3 text-sm text-gray-900">
                   <div className="font-bold">Next: {next.title}</div>

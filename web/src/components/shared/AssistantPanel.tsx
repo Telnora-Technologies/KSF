@@ -91,6 +91,7 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
   const ask = state?.ask;
   const inputType = ask?.kind === 'date' ? 'date' : ask?.kind === 'time' ? 'time' : 'text';
   const typing = !!ask && ask.kind !== 'choice' && ask.kind !== 'yesno';
+  const lastBotIdx = bubbles.reduce((acc, b, i) => (b.from === 'bot' && b.text ? i : acc), -1);
   const idle = !ask && !state?.needs_confirm; // finished, or at the start: free text picks an action
 
   return (
@@ -109,7 +110,7 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
 
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {bubbles.map((b, i) => (
-            <div key={i} className={b.from === 'me' ? 'flex justify-end' : 'flex justify-start'}>
+            <div key={i} data-tour={i === lastBotIdx ? 'assistant.reply' : undefined} className={b.from === 'me' ? 'flex justify-end' : 'flex justify-start'}>
               {b.charts?.length ? (
                 <div className="w-full min-w-0 space-y-3">{b.charts.map((c) => <ChartView key={c.id} chart={c} compact />)}</div>
               ) : (
@@ -129,7 +130,7 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
 
           {!busy && state?.needs_confirm && (
             <div className="flex gap-2">
-              <button onClick={confirm} className="flex-1 h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold flex items-center justify-center gap-2"><Check className="w-5 h-5" /> Yes, do it</button>
+              <button onClick={confirm} data-tour="assistant.yes_button" className="flex-1 h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold flex items-center justify-center gap-2"><Check className="w-5 h-5" /> Yes, do it</button>
               <button onClick={cancel} className="flex-1 h-12 rounded-xl border-2 border-gray-300 text-gray-700 font-bold hover:bg-gray-100">No, cancel</button>
             </div>
           )}

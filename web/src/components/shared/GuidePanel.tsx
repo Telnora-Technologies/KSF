@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { HelpCircle, Search, X, ChevronLeft, ChevronRight, Lightbulb, Navigation, Loader2 } from 'lucide-react';
+import LearnSection from '../tutor/LearnSection';
 import { guideApi, ApiGuideMe, ApiGuideTopic, ApiGuideAskResult, ApiGuideTopicSummary } from '../../services/api';
 
 // KSF Guide: a rule-based helper (NOT AI). It greets the person from real facts about their day,
@@ -243,6 +244,8 @@ const GuidePanel: React.FC<GuidePanelProps> = ({ onClose }) => {
 
         <div className="overflow-y-auto p-5 space-y-4">
           {note && <div className="text-sm text-gray-800 bg-amber-50 border border-amber-200 rounded-xl p-3">{note}</div>}
+
+          {!topic && !topicLoading && <LearnSection onClose={onClose} />}
 
           {topic ? (
             <div className="space-y-3">

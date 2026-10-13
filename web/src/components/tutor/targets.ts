@@ -8,7 +8,10 @@ export const TUTOR_TARGETS = [
   'header.logout',
   'nav.assistant',
   'nav.guide',
+  'nav.settings',
   'settings.change_password',
+  'settings.switch_role',
+  'password.save_button',
   'dashboard.attendance_card',
   'dashboard.checkin_button',
   'dashboard.checkout_button',
@@ -25,16 +28,23 @@ export const TUTOR_TARGETS = [
   'admin.users_tile',
   'admin.broadcast_tile',
   'problems.tab_open',
+  'problems.tab_seen',
+  'problems.tab_closed',
   'problems.tab_settings',
   'problems.check_now',
   'problems.today_section',
+  'problems.finding_card',
   'assistant.input',
   'assistant.mic',
+  'assistant.reply',
+  'assistant.yes_button',
 ] as const;
 
 export type TutorTargetId = (typeof TUTOR_TARGETS)[number];
 
-// Targets that have no element on the website (phone only). Currently none.
+// Targets that have no element on the website (phone only). The server's phone-only targets
+// (settings.pin, assistant.mic) are not listed in TUTOR_TARGETS at all; assistant.mic has a web
+// button when the browser supports voice typing, so it stays here as a normal marker.
 export const TARGETS_WITHOUT_WEB_ELEMENT: string[] = [];
 
 export const targetSelector = (id: string): string => `[data-tour="${id.replace(/"/g, '')}"]`;

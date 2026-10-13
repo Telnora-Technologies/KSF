@@ -163,7 +163,7 @@ const Settings: React.FC = () => {
   const sep = <div className="h-px bg-gray-200 mx-4" />;
 
   const row = (Icon: React.ElementType, title: string, description: string, onClick?: () => void) => {
-    const tour = title === 'Change Account Password' ? 'settings.change_password' : undefined;
+    const tour = title === 'Change Account Password' ? 'settings.change_password' : title === 'Switch Role' ? 'settings.switch_role' : undefined;
     const inner = (
       <>
         <span className="flex items-center gap-3 min-w-0">
