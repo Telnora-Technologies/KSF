@@ -6,6 +6,8 @@ import {
 import type { SecPerson, SecRegisterEntry } from '../../../types'
 import { Banner, Btn, Chips, Empty, Field, Loading, PersonPicker, ReasonSheet, SecPage, Sheet, useDebounced, useSecRole, useSecStyles } from '../components/ui'
 import { errText, fmtDay } from '../utils'
+import DateField from '../../../components/DateField'
+import { todayWAT } from '../../../utils/calendarGrid'
 import { AddPhotoPanel, LetterPhotoPicker, PhotoThumb, PhotoViewer, type PickedPhoto } from '../components/PhotoParts'
 import { TourModalScope, TourTarget } from '../../tutor/TourTarget'
 
@@ -14,7 +16,6 @@ import { TourModalScope, TourTarget } from '../../tutor/TourTarget'
 
 const STATUS: [string, string][] = [['received', 'Received'], ['with', 'With someone'], ['answered', 'Answered'], ['closed', 'Closed']]
 const statusWord = (s: string) => STATUS.find(([k]) => k === s)?.[1] ?? s
-const DATE_HELP = 'e.g. today, friday, 20 oct, 2026-10-20'
 
 const LogSheet: React.FC<{ onClose: () => void; onDone: (t: string) => void }> = ({ onClose, onDone }) => {
   const { s } = useSecStyles()
@@ -39,10 +40,12 @@ const LogSheet: React.FC<{ onClose: () => void; onDone: (t: string) => void }> =
     <Sheet title="Log a letter that came in" onClose={onClose}>
       <Field label="Who is it from?" value={party} onChangeText={setParty} placeholder="e.g. Lagos State Police Command" />
       <Field label="What is it about?" value={subject} onChangeText={setSubject} placeholder="e.g. Request for crowd support" />
-      <Field label="Date on the letter (empty means today)" value={dateOn} onChangeText={setDateOn} placeholder={DATE_HELP} autoCapitalize="none" />
+      <Text style={s.label}>Date on the letter (empty means today)</Text>
+      <DateField value={dateOn} onChange={setDateOn} optional maxDate={todayWAT()} placeholder="Today" label="Date on the letter" />
       <Text style={s.label}>Pass it to someone? (type a name)</Text>
       <PersonPicker selected={who} onChange={setWho} multi={false} />
-      <Field label="Reply needed by" value={replyDue} onChangeText={setReplyDue} placeholder={DATE_HELP} autoCapitalize="none" />
+      <Text style={s.label}>Reply needed by</Text>
+      <DateField value={replyDue} onChange={setReplyDue} optional minDate={todayWAT()} label="Reply needed by" />
       <Field label="Notes" value={notes} onChangeText={setNotes} placeholder="Optional" multiline />
       <LetterPhotoPicker value={photo} onChange={setPhoto} />
       {error ? <Text style={s.error}>{error}</Text> : null}
@@ -99,7 +102,8 @@ const EntrySheet: React.FC<{ e: SecRegisterEntry; canAct: boolean; onClose: () =
           <Text style={s.label}>Pass it to someone</Text>
           <PersonPicker selected={passTo} onChange={setPassTo} multi={false} />
           {passTo[0] ? <Btn label={`Pass it to ${passTo[0].name}`} tone="success" busy={updating} onPress={() => save({ with_user_id: passTo[0].id }, `Passed to ${passTo[0].name}. They were told.`)} /> : null}
-          <Field label="Change the reply date" value={replyDue} onChangeText={setReplyDue} placeholder={DATE_HELP} autoCapitalize="none" />
+          <Text style={s.label}>Change the reply date</Text>
+          <DateField value={replyDue} onChange={setReplyDue} optional minDate={todayWAT()} label="New reply date" />
           {replyDue.trim() ? <Btn label="Save the new reply date" tone="plain" busy={updating} onPress={() => save({ reply_due: replyDue.trim() }, 'Reply date saved.')} /> : null}
           {error ? <Text style={s.error}>{error}</Text> : null}
           {e.with_user_id ? (

@@ -11,6 +11,7 @@ import {
   Banner, Btn, Chips, Empty, Field, Loading, PersonPicker, ReasonSheet, SecPage, SectionTitle, Sheet, useDebounced, useSecRole, useSecStyles,
 } from '../components/ui'
 import { errText, fmtDay, fmtWhen, shareText } from '../utils'
+import DateField from '../../../components/DateField'
 import { TourTarget } from '../../tutor/TourTarget'
 
 // Attendance: the Secretary takes attendance here. Three parts:
@@ -249,7 +250,8 @@ const StartSheet: React.FC<{ onClose: () => void; onOpened: (id: number) => void
         </>
       )}
 
-      <Field label="Date (leave empty for today)" value={day} onChangeText={setDay} placeholder="today, yesterday, or 2026-10-12" autoCapitalize="none" />
+      <Text style={s.label}>Date (leave empty for today)</Text>
+      <DateField value={day} onChange={setDay} optional placeholder="Today" label="Date of the roll call" />
       <Field label="Note (optional)" value={note} onChangeText={setNote} placeholder="Anything to remember about it" />
       {err ? <Text style={s.error}>{err}</Text> : null}
       <Btn label="Open the roll call" tone="success" busy={isLoading} onPress={go} />

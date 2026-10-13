@@ -9,6 +9,8 @@ import {
 import type { InventoryItem } from '../../../types'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
+import DateField from '../../../components/DateField'
+import { todayWAT } from '../../../utils/calendarGrid'
 import { TourModalScope, TourTarget } from '../../tutor/TourTarget'
 
 // Wraps a child in a tutor marker only when an id is given (used for "the first one on the list").
@@ -120,6 +122,7 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
   const [personSearch, setPersonSearch] = useState('')
   const [personId, setPersonId] = useState(0)
   const [condition, setCondition] = useState('')
+  const [due, setDue] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const single = dialog.kind !== 'add' && dialog.kind !== 'rename' && dialog.item.kind === 'tracked'
@@ -144,7 +147,7 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
         onDone(r.message, r.move_ids?.length === 1 ? r.move_ids[0] : undefined)
       } else if (dialog.kind === 'issue') {
         if (!personId) { setError('Choose who it is for.'); return }
-        const r = await issue({ item_id: dialog.item.id, quantity: single ? 1 : Number(qty), holder_type: 'user', holder_id: personId }).unwrap()
+        const r = await issue({ item_id: dialog.item.id, quantity: single ? 1 : Number(qty), holder_type: 'user', holder_id: personId, due_at: due || undefined }).unwrap()
         onDone(r.message, r.moves?.[0]?.id, r.warnings)
       } else {
         if (!personId) { setError('Choose who is returning it.'); return }
@@ -196,6 +199,12 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
                     <Text style={styles.personText}>{p.name} <Text style={{ color: theme.colors.textSecondary }}>@{p.user_name}</Text></Text>
                   </TouchableOpacity>
                 ))}
+              </>
+            )}
+            {dialog.kind === 'issue' && (
+              <>
+                <Text style={{ color: theme.colors.textSecondary, fontSize: 13 }}>Back by (optional)</Text>
+                <DateField value={due} onChange={setDue} optional minDate={todayWAT()} placeholder="Choose a date" label="Back by" accessibilityLabel="Return date" />
               </>
             )}
             {dialog.kind === 'return' && (

@@ -9,6 +9,8 @@ import {
 import type { InventoryPersonHolding, HandOutOptions } from '../../../types'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
+import DateField from '../../../components/DateField'
+import { todayWAT } from '../../../utils/calendarGrid'
 
 // The Hand-out desk: start from a PERSON. A searchable list of everyone, and for each person what they hold now
 // (with "Mark returned" and "Lost" on every line), what they gave back before, and a form to hand out several
@@ -399,7 +401,7 @@ const HandOutForm = ({ personId, first, name, onDone }: { personId: number; firs
               <Ionicons name="add" size={18} color={theme.colors.primary} /><Text style={styles.link}>Add another thing</Text>
             </TouchableOpacity>
             <Text style={styles.label}>Back by (optional)</Text>
-            <TextInput style={styles.input} value={due} onChangeText={setDue} placeholder="2026-10-20" placeholderTextColor={theme.colors.textSecondary} keyboardType="numbers-and-punctuation" maxLength={10} accessibilityLabel="Return date" />
+            <DateField value={due} onChange={setDue} optional minDate={todayWAT()} placeholder="Choose a date" label="Back by" accessibilityLabel="Return date" />
             <Text style={styles.label}>For an operation (optional)</Text>
             <TouchableOpacity style={styles.select} onPress={() => setPicker({ what: 'op' })} accessibilityRole="button" accessibilityLabel="Operation">
               <Text style={opId ? styles.selectText : styles.selectHint}>{opId ? o.operations.find((x) => x.id === opId)?.name : 'No operation'}</Text>

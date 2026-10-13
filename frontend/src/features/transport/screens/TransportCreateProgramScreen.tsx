@@ -18,6 +18,7 @@ import { Picker } from '@react-native-picker/picker'
 import { RootState } from '../../../state/store'
 import { useCreateTransportProgramMutation, useGetProgramCreatableOperationsQuery } from '../../../state/features/apiSlice'
 import { useAppTheme, AppTheme } from '../../../theme/useAppTheme'
+import DateField from '../../../components/DateField'
 
 const TransportCreateProgramScreen = () => {
   const theme = useAppTheme()
@@ -184,14 +185,8 @@ const TransportCreateProgramScreen = () => {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Program Date (YYYY-MM-DD) *</Text>
-            <TextInput
-              style={styles.input}
-              value={programDate}
-              onChangeText={setProgramDate}
-              placeholder="e.g., 2026-04-12"
-              placeholderTextColor={theme.colors.textSecondary}
-            />
+            <Text style={styles.inputLabel}>Program Date *</Text>
+            <DateField value={programDate} onChange={setProgramDate} label="Program date" accessibilityLabel="Program date" />
           </View>
 
           <View style={styles.inputGroup}>

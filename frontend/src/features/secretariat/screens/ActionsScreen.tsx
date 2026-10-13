@@ -7,11 +7,12 @@ import type { SecAction, SecPerson } from '../../../types'
 import { Ionicons } from '@expo/vector-icons'
 import { Banner, Btn, Chips, Empty, Field, Loading, PersonPicker, ReasonSheet, SecPage, Sheet, useSecRole, useSecStyles } from '../components/ui'
 import { dueText, errText, fmtDateTimeLong } from '../utils'
+import DateField from '../../../components/DateField'
+import { todayWAT } from '../../../utils/calendarGrid'
 
 // The action tracker: who must do what, by when. Late actions are red with the days late. The owner is
 // told when an action is given to them, and chased by the system when it is late (then the Admin is told).
 
-const DUE_HELP = 'Type a day: friday, tomorrow, 20 oct, or 2026-10-20'
 
 const AddSheet: React.FC<{ onClose: () => void; onDone: (t: string) => void }> = ({ onClose, onDone }) => {
   const { s } = useSecStyles()
@@ -35,7 +36,8 @@ const AddSheet: React.FC<{ onClose: () => void; onDone: (t: string) => void }> =
       <Text style={s.label}>Who will do it? (type a name)</Text>
       <PersonPicker selected={owner} onChange={setOwner} multi={false} />
       {owner.length === 0 && <Field label="Or the name as you know it (if there is no account)" value={ownerName} onChangeText={setOwnerName} placeholder="e.g. Mr Bello" />}
-      <Field label="By when?" value={due} onChangeText={setDue} placeholder={DUE_HELP} autoCapitalize="none" />
+      <Text style={s.label}>By when?</Text>
+      <DateField value={due} onChange={setDue} optional minDate={todayWAT()} label="By when?" />
       {error ? <Text style={s.error}>{error}</Text> : null}
       <Btn label="Add the action" tone="success" busy={isLoading} onPress={go} />
     </Sheet>
@@ -58,7 +60,8 @@ const ReassignSheet: React.FC<{ a: SecAction; onClose: () => void; onDone: (t: s
     <Sheet title="Give it to someone else" onClose={onClose}>
       <Text style={s.line}>{a.text}</Text>
       <PersonPicker selected={owner} onChange={setOwner} multi={false} />
-      <Field label="New date (leave empty to keep the old one)" value={due} onChangeText={setDue} placeholder={DUE_HELP} autoCapitalize="none" />
+      <Text style={s.label}>New date (leave empty to keep the old one)</Text>
+      <DateField value={due} onChange={setDue} optional minDate={todayWAT()} label="New date" />
       {error ? <Text style={s.error}>{error}</Text> : null}
       <Btn label="Save" tone="success" busy={isLoading} onPress={go} />
     </Sheet>
