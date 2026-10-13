@@ -11,8 +11,8 @@ import { guideApi, ApiGuideMe, ApiGuideTopic, ApiGuideAskResult, ApiGuideTopicSu
 // *Layout.tsx file of each role). A "Take me there" button is shown only when the guide's page
 // exists for the person's role, so it never opens the wrong place.
 const LAYOUT_PAGES: Record<string, string[]> = {
-  '/admin': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'user-management', 'operations', 'special-roles', 'assign-gideon', 'bulk-import', 'gps-tracking', 'daily-summary', 'emergency-push'],
-  '/secretariat': ['dashboard', 'meetings', 'minutes', 'actions', 'letters', 'notices', 'register', 'library', 'operation-file', 'chat', 'settings', 'notifications'],
+  '/admin': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'user-management', 'operations', 'special-roles', 'assign-gideon', 'bulk-import', 'gps-tracking', 'daily-summary', 'emergency-push', 'insights', 'findings', 'sec-dashboard', 'sec-meetings', 'sec-minutes', 'sec-actions', 'sec-letters', 'sec-notices', 'sec-register', 'sec-library', 'sec-operation-file', 'sec-attendance'],
+  '/secretariat': ['dashboard', 'meetings', 'minutes', 'actions', 'letters', 'notices', 'register', 'library', 'operation-file', 'attendance', 'chat', 'settings', 'notifications'],
   '/inventory': ['dashboard', 'items', 'requests', 'reports', 'chat', 'settings', 'notifications'],
   '/m-and-e': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'reports', 'blacklist', 'analytics', 'compliance', 'operation-history', 'my-leadership'],
   '/gideon': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'broadcast', 'emergency-push', 'incidents', 'central-map'],
@@ -75,6 +75,39 @@ const GUIDE_PAGES: Record<string, { pages: string[]; notOn?: string[] }> = {
   'admin-end-operation': { pages: ['operations'] },
   'admin-checkins': { pages: ['attendance'] },
   'admin-tracking': { pages: ['gps-tracking'] },
+  // Secretariat. The Secretary's own section uses the plain page names; the Admin opens the same screens as
+  // "sec-..." pages inside the Admin section, so each guide lists both (the first one that exists for the person wins).
+  'sec-minutes': { pages: ['sec-minutes', 'minutes'] },
+  'sec-actions': { pages: ['sec-actions', 'actions'] },
+  'sec-blocked': { pages: ['sec-actions', 'actions'] },
+  'sec-letter': { pages: ['sec-letters', 'letters'] },
+  'sec-approve': { pages: ['sec-letters', 'letters'] },
+  'sec-notice': { pages: ['sec-notices', 'notices'] },
+  'sec-meeting': { pages: ['sec-meetings', 'meetings'] },
+  'sec-brief': { pages: ['sec-meetings', 'meetings'] },
+  'sec-priorities': { pages: ['sec-dashboard', 'dashboard'] },
+  'sec-matter': { pages: ['sec-dashboard', 'dashboard'] },
+  'sec-find': { pages: ['sec-dashboard', 'dashboard'] },
+  'sec-attendance': { pages: ['sec-attendance', 'attendance'] },
+  'sec-register': { pages: ['sec-register', 'register'] },
+  'sec-opfile': { pages: ['sec-operation-file', 'operation-file'] },
+  'sec-library': { pages: ['sec-library', 'library'] },
+  // what is addressed to everyone is shown on the "For you" card of every working dashboard
+  'sec-my-actions': { pages: ['dashboard'] },
+  'sec-my-invitation': { pages: ['dashboard'] },
+  'sec-my-notices': { pages: ['dashboard'] },
+  // Inventory (the Guardian's section)
+  'inv-issue': { pages: ['items'] },
+  'inv-return': { pages: ['items'] },
+  'inv-add': { pages: ['items'] },
+  'inv-find': { pages: ['items'] },
+  'inv-requests': { pages: ['requests'] },
+  'inv-ready': { pages: ['reports'] },
+  'inv-confirm': { pages: ['dashboard'] },
+  // Admin: charts, problems and the Assistant
+  'admin-insights': { pages: ['insights'] },
+  'admin-problems': { pages: ['findings'] },
+  'admin-assistant-agent': { pages: ['dashboard'] },
   // M&E
   'me-review-report': { pages: ['reports'] },
   'me-blacklist': { pages: ['blacklist'] },
