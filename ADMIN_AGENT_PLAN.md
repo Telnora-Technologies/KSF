@@ -112,6 +112,24 @@ deliberately NOT part of this: the safety is built inside the Assistant, so the 
   flows work (summary, Yes, read-back). NOT tested: the actual morning notification (sends only after 04:00 WAT, test was at ~02:00; check it the
   first morning after deploy), phone screens, push delivery.
 
+
+### Interactive tutor (2026-10-13, committed and pushed, NOT deployed; phone needs APK 1.0.11)
+- The Assistant also teaches: "teach me", "teach me how to ...", then the app highlights the REAL button on the REAL screen, shows a short step,
+  waits for the person, then a short kind quiz. No pretend mode, no paid AI. 34 lessons for every role: see TUTOR_LESSONS.md. Contract: TUTOR_CONTRACT.md.
+- Server: pkg/tutor (catalog in Go, progress per person in `tutor_progress` + `tutor_profile`, Admin summary, first-day offer, quiz, 11 routes under
+  /api/v1/tutor). Steps: tap (harmless taps only), screen, look, understand (explain-only for anything that sends or changes something;
+  an automatic check refuses a lesson that asks anyone to press a risky target).
+- Assistant: tutor-menu, tutor-start, tutor-go (next/back/repeat/skip/hint/stop/quiz answers, by words or voice, only while a lesson runs),
+  tutor-progress, tutor-admin-progress ("who has finished the check-in lesson"), tutor-dismiss, first-day line in the opening greeting.
+- Web: overlay (spotlight ring on the real element that never blocks the real tap, bottom card, quiz, finish), Learn section in the Guide, ~110 real
+  elements marked with data-tour. Phone: same overlay, TourTarget wrappers, Learn section in the Guide (no new screen).
+- Tests: pkg/tutor (validation, role filtering, flow, API), a Go test that FAILS if a lesson points at a website element with no marker, 6 tutor
+  sentence tables (about 800 sentences). Whole project tests green.
+- REAL PASS 2026-10-13 on local MySQL + browser: lessons start by sentence, resume where they stopped, tapping the real tab/tile both works and advances
+  the lesson, a risky button cannot be pressed during its step (server never called), quiz wording is kind, finish card, Admin progress, role filtering
+  (member 8 lessons, Secretary 9, Admin 19), "Take me there" on both the Admin and Secretary layouts. Found and fixed: a lesson step order.
+- NOT tested: the phone overlay (spotlight positions, tap detection) and all phone markers: needs APK + emulator; real people using it.
+
 ## Next (not started, awaiting the owner's go)
 1. (DONE, see above) Proactive watching.
 2. Noise control for left-area, gone-quiet, GPS anomaly, blacklist/incident-frequency alerts.
