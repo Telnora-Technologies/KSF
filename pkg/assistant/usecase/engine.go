@@ -197,6 +197,10 @@ func menu(db *gorm.DB, actor userModel.Users) []model.Option {
 		if strings.HasPrefix(fl.ID, "sec2-") || strings.HasPrefix(fl.ID, "inv2-") || (admin && strings.HasPrefix(fl.ID, "adm-")) {
 			continue
 		}
+		// The tutor has one entry point on the menu ("Teach me", not on the Admin short menu); starting, steering and progress are reached by saying so or by its follow-up buttons.
+		if strings.HasPrefix(fl.ID, "tutor-") && (fl.ID != "tutor-menu" || admin) {
+			continue
+		}
 		// What is addressed to everyone is offered by the opening lines, not as extra buttons for every role.
 		if !secretary && (fl.ID == "sec-reply" || fl.ID == "sec-done" || fl.ID == "sec-my-invites" || fl.ID == "sec-find") {
 			continue

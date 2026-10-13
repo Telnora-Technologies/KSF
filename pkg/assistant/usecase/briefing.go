@@ -198,6 +198,10 @@ func greetingFor(actor userModel.Users) string {
 // opening is what the Admin sees when the Assistant opens: a greeting, what needs attention (with
 // buttons to fix it), and the menu of things it can do.
 func opening(db *gorm.DB, actor userModel.Users) model.Response {
+	return withTutorOffer(db, actor, openingBase(db, actor))
+}
+
+func openingBase(db *gorm.DB, actor userModel.Users) model.Response {
 	if !isAdmin(actor) {
 		return roleOpening(db, actor)
 	}
