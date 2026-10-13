@@ -9,6 +9,8 @@ import type { AppTheme } from '../../../theme/theme'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { useVoiceInput } from '../../../utils/voiceInput'
+import { TourTarget } from '../../tutor/TourTarget'
+import { emitTutorRefresh } from '../../tutor/tutorEvents'
 
 // KSF Assistant (Admin only, rule-based, NOT AI): it does things for the Admin one step at a time.
 // The server asks one question at a time, shows a summary, and acts only after "Yes, do it".
@@ -30,6 +32,8 @@ const AssistantScreen = () => {
   // Voice typing: the spoken words appear in the box, to be read and fixed before sending.
   const voice = useVoiceInput((t) => setText(t.slice(0, 300)))
 
+  const lastBotIndex = bubbles.map((b) => b.from).lastIndexOf('bot')
+
   const push = (items: Bubble[]) => setBubbles((b) => [...b, ...items])
 
   const send = async (req: AssistantRequest, shown?: string) => {
@@ -43,6 +47,9 @@ const AssistantScreen = () => {
       setState(r)
     } catch (e: any) {
       push([{ from: 'bot', text: errorText(e) }])
+    } finally {
+      // a lesson step may be waiting for this reply
+      emitTutorRefresh()
     }
   }
 
@@ -121,7 +128,8 @@ const AssistantScreen = () => {
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
         >
-          {bubbles.map((b, i) => (
+          {bubbles.map((b, i) => {
+            const card = (
             <View key={i} style={{ gap: 8 }}>
               {b.text ? (
                 <View style={[styles.bubble, b.from === 'me' ? styles.mine : styles.theirs]}>
@@ -130,7 +138,9 @@ const AssistantScreen = () => {
               ) : null}
               {b.charts?.map((c) => <ChartView key={c.id} chart={c} compact />)}
             </View>
-          ))}
+            )
+            return i === lastBotIndex ? <TourTarget key={i} id="assistant.reply">{card}</TourTarget> : card
+          })}
           {busy ? <ActivityIndicator color={theme.colors.primary} style={{ alignSelf: 'flex-start' }} /> : null}
 
           {secret ? (
@@ -143,10 +153,12 @@ const AssistantScreen = () => {
 
           {!busy && state?.needs_confirm ? (
             <View style={styles.confirmRow}>
-              <TouchableOpacity style={[styles.confirmBtn, { backgroundColor: theme.colors.primary }]} onPress={confirm} accessibilityRole="button" accessibilityLabel="Yes, do it">
+              <TourTarget id="assistant.yes_button" style={{ flex: 1 }}>
+              <TouchableOpacity style={[styles.confirmBtn, { flex: 0, alignSelf: 'stretch', backgroundColor: theme.colors.primary }]} onPress={confirm} accessibilityRole="button" accessibilityLabel="Yes, do it">
                 <Ionicons name="checkmark" size={20} color={theme.colors.white} />
                 <Text style={styles.confirmText}>Yes, do it</Text>
               </TouchableOpacity>
+              </TourTarget>
               <TouchableOpacity style={[styles.confirmBtn, styles.cancelBtn]} onPress={cancel} accessibilityRole="button" accessibilityLabel="No, cancel">
                 <Text style={[styles.confirmText, { color: theme.colors.text }]}>No, cancel</Text>
               </TouchableOpacity>
@@ -181,8 +193,9 @@ const AssistantScreen = () => {
         {voice.error ? <Text style={styles.voiceError}>{voice.error}</Text> : null}
         {typing || idle || state?.needs_confirm ? (
           <View style={styles.inputRow}>
+            <TourTarget id="assistant.input" style={{ flex: 1 }}>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { flex: 0, alignSelf: 'stretch' }]}
               value={text}
               onChangeText={setText}
               placeholder={voice.listening ? 'Listening… speak now' : hint}
@@ -192,12 +205,14 @@ const AssistantScreen = () => {
               maxLength={300}
               accessibilityLabel="Your answer"
             />
+            </TourTarget>
             {ask?.optional ? (
               <TouchableOpacity style={styles.skipBtn} onPress={() => send({ flow, fields, choice: '-' }, 'Skip')} disabled={busy} accessibilityRole="button" accessibilityLabel="Skip">
                 <Text style={styles.skipText}>Skip</Text>
               </TouchableOpacity>
             ) : null}
             {voice.supported ? (
+              <TourTarget id="assistant.mic">
               <TouchableOpacity
                 style={[styles.micBtn, voice.listening && styles.micBtnOn]}
                 onPress={voice.toggle}
@@ -207,6 +222,7 @@ const AssistantScreen = () => {
               >
                 <Ionicons name={voice.listening ? 'stop' : 'mic'} size={22} color={voice.listening ? theme.colors.white : theme.colors.primary} />
               </TouchableOpacity>
+              </TourTarget>
             ) : null}
             <TouchableOpacity style={styles.sendBtn} onPress={submit} disabled={busy} accessibilityRole="button" accessibilityLabel="Send">
               <Ionicons name="send" size={20} color={theme.colors.white} />

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   View,
@@ -12,6 +12,9 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import { useChangePasswordMutation } from '../../../state/features/apiSlice';
 import { passwordProblem } from '../../../utils/passwordRules';
 import { PasswordInput } from './PasswordInput';
+import { TourTarget } from '../../tutor/TourTarget';
+import { TutorModalHost } from '../../tutor/TutorModalHost';
+import { markScreenPresent } from '../../tutor/targetRegistry';
 
 interface ChangePasswordModalProps {
   visible: boolean;
@@ -62,8 +65,18 @@ export default function ChangePasswordModal({ visible, onClose, required = false
     }
   };
 
+  // The interactive tutor treats this form as the "change_password" screen while it is open.
+  useEffect(() => {
+    if (!visible || required) return;
+    return markScreenPresent('change_password');
+  }, [visible, required]);
+
+  // The tutor is only drawn inside the form when it is the voluntary one (never the forced first-login form).
+  const Host = required ? React.Fragment : TutorModalHost;
+
   return (
     <Modal animationType="slide" transparent visible={visible} onRequestClose={required ? () => {} : close}>
+      <Host>
       <View style={styles.overlay}>
         <View style={[styles.content, { backgroundColor: theme.colors.card }]}>
           <Text style={[styles.title, { color: theme.colors.text }]}>Change Password</Text>
@@ -114,8 +127,9 @@ export default function ChangePasswordModal({ visible, onClose, required = false
                 <Text style={{ color: theme.colors.textSecondary, fontWeight: '700' }}>Cancel</Text>
               </TouchableOpacity>
             )}
+            <TourTarget id="password.save_button" style={{ flex: 1 }}>
             <TouchableOpacity
-              style={[styles.saveBtn, { backgroundColor: theme.colors.primary }, isLoading && { opacity: 0.6 }]}
+              style={[styles.saveBtn, { flex: 0, alignSelf: 'stretch', backgroundColor: theme.colors.primary }, isLoading && { opacity: 0.6 }]}
               onPress={submit}
               disabled={isLoading}
               accessibilityLabel={isLoading ? 'Saving new password' : 'Save new password'}
@@ -123,9 +137,11 @@ export default function ChangePasswordModal({ visible, onClose, required = false
             >
               {isLoading ? <ActivityIndicator color={theme.colors.white} /> : <Text style={{ color: theme.colors.white, fontWeight: '700' }}>Save</Text>}
             </TouchableOpacity>
+            </TourTarget>
           </View>
         </View>
       </View>
+      </Host>
     </Modal>
   );
 }

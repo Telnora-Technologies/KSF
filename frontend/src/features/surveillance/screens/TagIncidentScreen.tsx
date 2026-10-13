@@ -22,6 +22,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system';
+import { TourTarget } from '../../tutor/TourTarget';
 
 const IncidentTypeCard = ({ 
   type, 
@@ -428,6 +429,7 @@ const TagIncidentScreen = () => {
           
           {/* Action Buttons */}
           <View style={styles.actionButtons}>
+            <TourTarget id="incident.report_button">
             <TouchableOpacity
                 style={[styles.submitButton, isSubmitting && { opacity: 0.7 }]}
                 onPress={handleSubmit}
@@ -444,6 +446,7 @@ const TagIncidentScreen = () => {
                   </>
               )}
             </TouchableOpacity>
+            </TourTarget>
           </View>
         </View>
       </ScrollView>

@@ -104,7 +104,7 @@ const CommandCenterScreen = () => {
           { icon: "list", iconColor: "#8B5CF6", title: "Incident Log", subtitle: "Manage & resolve", href: "/(app)/logging" },
           { icon: "map", iconColor: theme.colors.warning, title: "Live Map", subtitle: "Unit locations", href: "/(app)/map" },
           { icon: "notifications", iconColor: theme.colors.error, title: "Alerts", subtitle: "Unit wide", href: "/(app)/alerts" },
-          { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+          { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership", tourId: "team.my_team" },
           { icon: "warning", iconColor: theme.colors.error, title: "Emergency Push", subtitle: "Instant emergency alert", href: "/(app)/emergencyPush" },
           { icon: "chatbubbles", iconColor: theme.colors.success, title: "Broadcast", subtitle: "Force alert", href: "/(app)/broadcast" },
         ]} />

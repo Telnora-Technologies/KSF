@@ -17,6 +17,10 @@ import { signOut } from '../../src/utils/signOut';
 import { entryRoute, ROUTE_DASHBOARD } from '../../src/utils/entryRoute';
 import NotificationScreen from '../../src/features/shared/notifications/NotificationScreen';
 import ChatScreen from '../../src/features/shared/chat/ChatScreen';
+import { TutorOverlay } from '../../src/features/tutor/TutorOverlay';
+import { TutorModalHost } from '../../src/features/tutor/TutorModalHost';
+import { TourTarget } from '../../src/features/tutor/TourTarget';
+import { MENU_BUTTON_ID } from '../../src/features/tutor/targets';
 
 // A person with no active role right now (roster roles come and go with
 // operations) still has notifications addressed to them personally — including
@@ -25,6 +29,14 @@ import ChatScreen from '../../src/features/shared/chat/ChatScreen';
 // team, so there is nobody unwanted to reach. These are the only two routes
 // let through the role gate below without one.
 const NO_ROLE_ALLOWED_ROUTES = new Set(['notifications', 'chat']);
+
+// Side-menu entries the interactive tutor can point at.
+const DRAWER_TOUR_IDS: Record<string, string> = {
+  guide: 'nav.guide',
+  assistant: 'nav.assistant',
+  settings: 'nav.settings',
+  chat: 'chat.open',
+};
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const DRAWER_WIDTH = SCREEN_WIDTH * 0.75;
@@ -51,10 +63,12 @@ interface DrawerItemProps {
   onPress: () => void;
   isActive?: boolean;
   badgeCount?: number;
+  tourId?: string;
   colors: ReturnType<typeof useAppTheme>['colors'];
 }
 
-const DrawerItem = ({ title, icon, onPress, isActive, badgeCount, colors }: DrawerItemProps) => (
+const DrawerItem = ({ title, icon, onPress, isActive, badgeCount, tourId, colors }: DrawerItemProps) => {
+  const item = (
   <TouchableOpacity
     style={[styles.drawerItem, isActive && { backgroundColor: colors.primary + '1A' }]}
     onPress={onPress}
@@ -77,7 +91,9 @@ const DrawerItem = ({ title, icon, onPress, isActive, badgeCount, colors }: Draw
       </View>
     )}
   </TouchableOpacity>
-);
+  );
+  return tourId ? <TourTarget id={tourId}>{item}</TourTarget> : item;
+};
 
 export default function AppLayout() {
   const pathname = usePathname();
@@ -619,6 +635,7 @@ export default function AppLayout() {
         title: config.title || screenName,
         icon,
         badgeCount: screenName === 'chat' ? unreadChatCount : 0,
+        tourId: DRAWER_TOUR_IDS[screenName],
         isActive: currentPath === screenName || currentPath === screenName.replace('/[id]', ''),
       };
     });
@@ -639,20 +656,26 @@ export default function AppLayout() {
     },
     headerTintColor: appTheme.colors.text,
     headerLeft: () => (
-      <TouchableOpacity onPress={openDrawer} style={{ marginLeft: 15 }}>
-        <Ionicons name="menu-outline" size={24} color={appTheme.colors.text} />
-      </TouchableOpacity>
+      <TourTarget id={MENU_BUTTON_ID}>
+        <TouchableOpacity onPress={openDrawer} style={{ marginLeft: 15 }}>
+          <Ionicons name="menu-outline" size={24} color={appTheme.colors.text} />
+        </TouchableOpacity>
+      </TourTarget>
     ),
     headerRight: () => (
       <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 15 }}>
         {userRoles.length > 1 && (
-          <TouchableOpacity onPress={() => setIsRolePickerVisible(true)} style={{ marginRight: 15 }}>
-            <Ionicons name="swap-horizontal-outline" size={24} color={appTheme.colors.text} />
-          </TouchableOpacity>
+          <TourTarget id="header.role_switch">
+            <TouchableOpacity onPress={() => setIsRolePickerVisible(true)} style={{ marginRight: 15 }}>
+              <Ionicons name="swap-horizontal-outline" size={24} color={appTheme.colors.text} />
+            </TouchableOpacity>
+          </TourTarget>
         )}
-        <TouchableOpacity onPress={handleLogout}>
-          <Ionicons name="log-out-outline" size={24} color={appTheme.colors.error} />
-        </TouchableOpacity>
+        <TourTarget id="header.logout">
+          <TouchableOpacity onPress={handleLogout}>
+            <Ionicons name="log-out-outline" size={24} color={appTheme.colors.error} />
+          </TouchableOpacity>
+        </TourTarget>
       </View>
     ),
   };
@@ -702,6 +725,7 @@ export default function AppLayout() {
         animationType="none"
         onRequestClose={closeDrawer}
       >
+        <TutorModalHost>
         <View style={styles.modalContainer}>
           <Animated.View
             style={[
@@ -738,6 +762,7 @@ export default function AppLayout() {
                   title={item.title}
                   icon={item.icon}
                   badgeCount={item.badgeCount}
+                  tourId={item.tourId}
                   isActive={item.isActive}
                   onPress={() => navigateToScreen(item.screenName)}
                   colors={appTheme.colors}
@@ -750,11 +775,13 @@ export default function AppLayout() {
                 title="Logout"
                 icon="log-out-outline"
                 onPress={handleLogout}
+                tourId="header.logout"
                 colors={appTheme.colors}
               />
             </ScrollView>
           </Animated.View>
         </View>
+        </TutorModalHost>
       </Modal>
 
       <Modal
@@ -763,6 +790,7 @@ export default function AppLayout() {
         animationType="fade"
         onRequestClose={() => setIsRolePickerVisible(false)}
       >
+        <TutorModalHost>
         <Pressable style={styles.roleModalOverlay} onPress={() => setIsRolePickerVisible(false)}>
           <View style={[styles.roleModalContent, { backgroundColor: appTheme.colors.foreground, borderColor: appTheme.colors.border }]}>
             <Text style={[styles.roleModalTitle, { color: appTheme.colors.textSecondary }]}>Switch Role</Text>
@@ -781,6 +809,7 @@ export default function AppLayout() {
             })}
           </View>
         </Pressable>
+        </TutorModalHost>
       </Modal>
 
       <OperationChoiceHost />
@@ -798,6 +827,9 @@ export default function AppLayout() {
       <Tabs screenOptions={screenOptions} backBehavior="history">
         {renderTabs()}
       </Tabs>
+
+      {/* The interactive tutor: above every signed-in screen, never on the sign-in screens. */}
+      <TutorOverlay />
     </View>
   );
 }

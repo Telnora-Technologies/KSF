@@ -31,6 +31,7 @@ import { reportAlreadyExplained } from '../../../utils/operationChoice'
 import { alertFailureText, createReportFlow, REPORT_SAVED_ALERT_UNKNOWN_TEXT, REPORT_SAVED_TITLE, reportSuccessText, saveFailureText, type FlowOutcome, type PendingAlert } from '../../../utils/reportFlow'
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
+import { TourTarget } from '../../tutor/TourTarget';
 
 
 // --- Reusable Components ---
@@ -804,6 +805,7 @@ const IncidentTaggingScreen = () => {
         </Section>
 
         <View style={styles.bottomActions}>
+          <TourTarget id="incident.report_button">
           <TouchableOpacity
             style={[
               styles.submitButton,
@@ -825,6 +827,7 @@ const IncidentTaggingScreen = () => {
               </>
             )}
           </TouchableOpacity>
+          </TourTarget>
           <TouchableOpacity
             style={styles.draftButton}
             onPress={handleSaveDraft}

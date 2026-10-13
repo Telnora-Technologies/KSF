@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useSelector } from 'react-redux';
+import { TourTarget } from '../../tutor/TourTarget';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import {
   useGetMyAttendanceQuery,
@@ -36,6 +37,9 @@ const timeOf = (iso?: string) => {
     ? time
     : `${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}`;
 };
+
+// The cards below have a margin of their own; the tutor's highlight leaves it out.
+const CARD_INSET = { left: 20, right: 20, bottom: 24 };
 
 // Reads where the phone is right now. Throws a plain-language Error when it can't.
 async function readPosition(): Promise<Omit<AttendanceCheckPayload, 'operation_id'>> {
@@ -190,6 +194,7 @@ const AttendanceMain: React.FC = () => {
       )}
 
       {!checkedOut && (
+        <TourTarget id={checkedIn ? 'dashboard.checkout_button' : 'dashboard.checkin_button'}>
         <TouchableOpacity
           style={[styles.button, { backgroundColor: checkedIn ? theme.colors.error : theme.colors.success }, busy && { opacity: 0.6 }]}
           onPress={() => act(checkedIn ? 'out' : 'in')}
@@ -199,6 +204,7 @@ const AttendanceMain: React.FC = () => {
         >
           {busy ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.buttonText}>{checkedIn ? 'Check Out' : 'Check In'}</Text>}
         </TouchableOpacity>
+        </TourTarget>
       )}
 
       {status?.can_see_list && (
@@ -322,6 +328,7 @@ export const GuideCard: React.FC<{ withAssistant?: boolean }> = ({ withAssistant
           <Text style={styles.bigSub} numberOfLines={3}>{hello}</Text>
         </View>
       </View>
+      <TourTarget id="nav.guide" inset={{ top: 4 }}>
       <TouchableOpacity
         style={[styles.bigButton, { backgroundColor: theme.colors.primary }]}
         onPress={() => router.push('/(app)/guide' as any)}
@@ -331,7 +338,9 @@ export const GuideCard: React.FC<{ withAssistant?: boolean }> = ({ withAssistant
         <Ionicons name="chatbubble-ellipses-outline" size={20} color="#FFFFFF" />
         <Text style={styles.bigButtonText}>Ask KSF Guide</Text>
       </TouchableOpacity>
+      </TourTarget>
       {withAssistant && (
+        <TourTarget id="nav.assistant" inset={{ top: 10 }}>
         <TouchableOpacity
           style={[styles.bigButton, styles.bigButtonOutline, { borderColor: theme.colors.primary }]}
           onPress={() => router.push('/(app)/assistant' as any)}
@@ -341,6 +350,7 @@ export const GuideCard: React.FC<{ withAssistant?: boolean }> = ({ withAssistant
           <Ionicons name="construct-outline" size={20} color={theme.colors.primary} />
           <Text style={[styles.bigButtonText, { color: theme.colors.primary }]}>Open the Assistant</Text>
         </TouchableOpacity>
+        </TourTarget>
       )}
     </View>
   );
@@ -351,6 +361,7 @@ export const AssistantCard: React.FC = () => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
   return (
+    <TourTarget id="dashboard.assistant_card" inset={CARD_INSET}>
     <View style={styles.card}>
       <View style={styles.bigHeader}>
         <View style={[styles.iconBox, { backgroundColor: theme.colors.success }]}>
@@ -371,6 +382,7 @@ export const AssistantCard: React.FC = () => {
         <Text style={styles.bigButtonText}>Open the Assistant</Text>
       </TouchableOpacity>
     </View>
+    </TourTarget>
   );
 };
 
@@ -381,7 +393,9 @@ export const AttendanceCard: React.FC = () => (
     <GuideCard />
     <PendingEquipmentCard />
     <SecretariatForYouCard />
-    <AttendanceMain />
+    <TourTarget id="dashboard.attendance_card" inset={CARD_INSET}>
+      <AttendanceMain />
+    </TourTarget>
     <RoutineCheckCard />
     <OperationMapCard />
   </>

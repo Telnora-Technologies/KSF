@@ -23,11 +23,20 @@ import {
 import type { CheckState, DigestState, Finding, FindingJob, FindingSeverity, MorningSummary } from '../../../types'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
+import { TourTarget } from '../../tutor/TourTarget'
 
 // Problems (Admin only): things the system noticed by itself, worst first.
 // Nothing here is typed in by a person; the server writes every sentence. See FINDINGS_CONTRACT.md.
 
 type Tab = 'open' | 'acknowledged' | 'resolved' | 'settings'
+
+// The interactive tutor's names for the four tabs.
+const TAB_TARGETS: Record<Tab, string> = {
+  open: 'problems.tab_open',
+  acknowledged: 'problems.tab_seen',
+  resolved: 'problems.tab_closed',
+  settings: 'problems.tab_settings',
+}
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'open', label: 'Open' },
@@ -605,7 +614,9 @@ const ProblemsScreen = () => {
         contentContainerStyle={{ padding: 16, paddingBottom: 100, gap: 14 }}
         refreshControl={<RefreshControl refreshing={(listQ.isFetching || summaryQ.isFetching || morningQ.isFetching || checksQ.isFetching || digestQ.isFetching) && !listQ.isLoading && !checksQ.isLoading} onRefresh={onRefresh} />}
       >
-        <TodaySection q={morningQ} theme={theme} styles={styles} />
+        <TourTarget id="problems.today_section">
+          <TodaySection q={morningQ} theme={theme} styles={styles} />
+        </TourTarget>
 
         <View style={styles.countRow}>
           {[
@@ -621,10 +632,12 @@ const ProblemsScreen = () => {
           ))}
         </View>
 
+        <TourTarget id="problems.check_now">
         <TouchableOpacity style={[styles.btn, styles.btnSecondary, running && { opacity: 0.6 }]} onPress={doRun} disabled={running} accessibilityRole="button" accessibilityLabel="Check now">
           {running ? <ActivityIndicator color={theme.colors.primary} /> : <Ionicons name="refresh" size={20} color={theme.colors.primary} />}
           <Text style={[styles.btnText, { color: theme.colors.primary }]}>{running ? 'Checking...' : 'Check now'}</Text>
         </TouchableOpacity>
+        </TourTarget>
         {runMessage ? <Text style={styles.body}>{runMessage}</Text> : null}
 
         <View style={styles.tabs}>
@@ -632,9 +645,11 @@ const ProblemsScreen = () => {
             const active = tab === t.key
             const n = summary && t.key !== 'settings' ? (t.key === 'open' ? summary.open : t.key === 'acknowledged' ? summary.acknowledged : summary.resolved) : undefined
             return (
-              <TouchableOpacity key={t.key} style={[styles.tab, active && styles.tabActive]} onPress={() => setTab(t.key)} accessibilityRole="button" accessibilityState={{ selected: active }} accessibilityLabel={`${t.label}${n !== undefined ? `, ${n}` : ''}`}>
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>{t.label}{n !== undefined ? ` (${n})` : ''}</Text>
-              </TouchableOpacity>
+              <TourTarget key={t.key} id={TAB_TARGETS[t.key]} style={{ flex: 1 }}>
+                <TouchableOpacity style={[styles.tab, { flex: 0, alignSelf: 'stretch' }, active && styles.tabActive]} onPress={() => setTab(t.key)} accessibilityRole="button" accessibilityState={{ selected: active }} accessibilityLabel={`${t.label}${n !== undefined ? `, ${n}` : ''}`}>
+                  <Text style={[styles.tabText, active && styles.tabTextActive]}>{t.label}{n !== undefined ? ` (${n})` : ''}</Text>
+                </TouchableOpacity>
+              </TourTarget>
             )
           })}
         </View>
@@ -684,7 +699,7 @@ const ProblemsScreen = () => {
             <Text style={styles.body}>{emptyText}</Text>
           </View>
         ) : (
-          shown.map(renderCard)
+          shown.map((f, i) => (i === 0 ? <TourTarget key={f.id} id="problems.finding_card">{renderCard(f)}</TourTarget> : renderCard(f)))
         )}
 
         {isSettings ? null : <Text style={styles.section}>Background jobs</Text>}

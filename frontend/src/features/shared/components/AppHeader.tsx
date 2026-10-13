@@ -8,6 +8,8 @@ import { useGetAppNotificationsQuery } from '../../../../src/state/features/apiS
 import { RootState } from '../../../state/store';
 import { setSelectedRole } from '../../../state/features/authSlice';
 import { roleDetails } from '../../auth/roleDetails';
+import { TourTarget } from '../../tutor/TourTarget';
+import { TutorModalHost } from '../../tutor/TutorModalHost';
 
 interface AppHeaderProps {
   title: string;
@@ -74,6 +76,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       <View style={styles.headerRight}>
         {rightElement}
         {!minimal && user?.roles && user.roles.length > 1 && (
+          <TourTarget id="header.role_switch">
           <TouchableOpacity
             style={styles.notificationButton}
             onPress={() => setRolePickerVisible(true)}
@@ -83,8 +86,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           >
             <Ionicons name="swap-horizontal-outline" size={24} color={theme.colors.white} />
           </TouchableOpacity>
+          </TourTarget>
         )}
         {!minimal && (
+          <TourTarget id="header.notifications">
           <TouchableOpacity
             style={styles.notificationButton}
             onPress={() => router.push('/(app)/notifications')}
@@ -101,6 +106,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               </View>
             )}
           </TouchableOpacity>
+          </TourTarget>
         )}
 
         {userAvatar && (
@@ -121,6 +127,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         animationType="fade"
         onRequestClose={() => setRolePickerVisible(false)}
       >
+        <TutorModalHost>
         <TouchableOpacity style={styles.unitModalOverlay} activeOpacity={1} onPress={() => setRolePickerVisible(false)}>
           <View style={styles.unitModalContent}>
             <Text style={styles.unitModalTitle}>Switch Role</Text>
@@ -149,6 +156,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             })}
           </View>
         </TouchableOpacity>
+        </TutorModalHost>
       </Modal>
     </View>
   );

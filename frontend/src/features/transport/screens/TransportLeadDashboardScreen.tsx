@@ -176,7 +176,7 @@ const TransportLeadDashboardScreen = () => {
         <ActionGrid items={[
           { icon: 'add-circle', iconColor: theme.colors.info, title: 'Add Program', subtitle: 'Create a new transport program', href: '/(app)/transportCreateProgram' },
           { icon: 'git-network', iconColor: theme.colors.info, title: 'Add Route', subtitle: 'Create a new route for a program', href: '/(app)/transportCreateRoute' },
-          { icon: 'star', iconColor: theme.colors.info, title: 'My Team', subtitle: 'Lead duties for this operation', href: '/(app)/transportMyTeam' },
+          { icon: 'star', iconColor: theme.colors.info, title: 'My Team', subtitle: 'Lead duties for this operation', href: '/(app)/transportMyTeam', tourId: 'team.my_team' },
           { icon: 'map', iconColor: theme.colors.info, title: 'Central Map', subtitle: 'Live operations map', href: '/(app)/centralMap' },
           { icon: 'list', iconColor: theme.colors.info, title: 'Operations Log', subtitle: 'Activity log', href: '/(app)/transportOperationsLog' },
         ]} />

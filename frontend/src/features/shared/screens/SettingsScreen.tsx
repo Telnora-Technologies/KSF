@@ -23,6 +23,7 @@ import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 import { useUpdateUserPhotoMutation } from '../../../state/features/apiSlice';
+import { TourTarget } from '../../tutor/TourTarget'
 import ChangePasswordModal from '../components/ChangePasswordModal';
 import { isPinEnabled as getIsPinEnabled, deleteUserPin, deletePinEnabled } from '../../../utils/pinStorage';
 import { signOut } from '../../../utils/signOut';
@@ -232,6 +233,7 @@ export default function SettingsScreen() {
           <Text style={styles.sectionTitle}>Security</Text>
           <View style={styles.card}>
             {/* PIN Lock Toggle */}
+            <TourTarget id="settings.pin">
             <View style={styles.settingItem}>
               <View style={styles.settingLeft}>
                 <Ionicons name="lock-closed-outline" size={24} color={theme.colors.primary} />
@@ -252,6 +254,7 @@ export default function SettingsScreen() {
                 thumbColor={pinEnabled ? theme.colors.white : '#f4f3f4'}
               />
             </View>
+            </TourTarget>
 
             {/* Change PIN Button */}
             {pinEnabled && (
@@ -278,6 +281,7 @@ export default function SettingsScreen() {
             )}
 
             <View style={styles.separator} />
+            <TourTarget id="settings.change_password">
             <TouchableOpacity
               style={styles.settingItem}
               onPress={() => setPasswordModalVisible(true)}
@@ -295,10 +299,12 @@ export default function SettingsScreen() {
               </View>
               <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
             </TouchableOpacity>
+            </TourTarget>
 
             {user?.roles && user.roles.length > 1 && (
               <>
                 <View style={styles.separator} />
+                <TourTarget id="settings.switch_role">
                 <TouchableOpacity
                   style={styles.settingItem}
                   onPress={() => router.push('/(auth)/roleSelector')}
@@ -316,6 +322,7 @@ export default function SettingsScreen() {
                   </View>
                   <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
                 </TouchableOpacity>
+                </TourTarget>
               </>
             )}
           </View>

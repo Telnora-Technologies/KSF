@@ -3,6 +3,9 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
+import { TourTarget } from '../../tutor/TourTarget';
+
+const ROW_INSET = { bottom: 12 };
 
 interface ActionRowProps {
   icon: keyof typeof Ionicons.glyphMap;
@@ -11,6 +14,8 @@ interface ActionRowProps {
   subtitle?: string;
   href?: string;
   showChevron?: boolean;
+  // marks this row for the interactive tutor (see features/tutor/targets.ts)
+  tourId?: string;
 }
 
 export const ActionRow: React.FC<ActionRowProps> = ({
@@ -20,6 +25,7 @@ export const ActionRow: React.FC<ActionRowProps> = ({
   subtitle,
   href,
   showChevron = true,
+  tourId,
 }) => {
   const theme = useAppTheme();
   const styles = createStyles(theme);
@@ -41,15 +47,14 @@ export const ActionRow: React.FC<ActionRowProps> = ({
     </TouchableOpacity>
   );
 
-  if (href) {
-    return (
-      <Link href={href as any} asChild>
-        {content}
-      </Link>
-    );
-  }
+  const node = href ? (
+    <Link href={href as any} asChild>
+      {content}
+    </Link>
+  ) : content;
 
-  return content;
+  // the row has a 12 px margin under it inside the wrapper; the highlight leaves it out
+  return tourId ? <TourTarget id={tourId} inset={ROW_INSET}>{node}</TourTarget> : node;
 };
 
 const createStyles = (theme: any) => StyleSheet.create({

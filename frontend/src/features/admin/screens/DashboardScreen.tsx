@@ -17,6 +17,7 @@ import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ActionRow } from '../../shared/components/ActionRow'; // I'll create this one too
 import { GuideCard, AssistantCard } from '../../shared/components/AttendanceCard';
 import { SecretariatForYouCard } from '../../shared/components/SecretariatForYouCard';
+import { TourTarget } from '../../tutor/TourTarget';
 
 const AdminDashboardScreen = () => {
   const theme = useAppTheme();
@@ -71,8 +72,10 @@ const AdminDashboardScreen = () => {
       <AssistantCard />
       <SecretariatForYouCard />
 
+      <TourTarget id="dashboard.problems_card" inset={{ left: 20, right: 20, bottom: 24 }}>
       <DashboardSection title="Problems">
         <ActionRow
+          tourId="admin.problems_tile"
           icon={needAttention > 0 || jobsStopped ? 'warning' : 'checkmark-circle'}
           iconColor={criticalCount > 0 || jobsStopped ? theme.colors.error : needAttention > 0 ? theme.colors.warning : theme.colors.success}
           title="Problems"
@@ -80,6 +83,7 @@ const AdminDashboardScreen = () => {
           href="/(app)/findings"
         />
       </DashboardSection>
+      </TourTarget>
 
       <DashboardSection title="Secretariat">
         <ActionRow
@@ -93,7 +97,7 @@ const AdminDashboardScreen = () => {
 
       <DashboardSection title="Hierarchy Management">
         <ActionGrid items={[
-          { icon: "person-add", iconColor: theme.colors.info, title: "Users", subtitle: "Accounts", href: "/(app)/users" },
+          { icon: "person-add", iconColor: theme.colors.info, title: "Users", subtitle: "Accounts", href: "/(app)/users", tourId: "admin.users_tile" },
           { icon: "card", iconColor: "#EC4899", title: "Manage VIPs", subtitle: "Directory & Vehicles", href: "/(app)/badgePass" }, // decorative accent color, no semantic theme mapping
           { icon: "bar-chart", iconColor: "#EC4899", title: "VIP Report", subtitle: "Visit Frequency", href: "/(app)/vipReport" }, // decorative accent color, no semantic theme mapping
           { icon: "ribbon", iconColor: "#8B5CF6", title: "Roles", subtitle: "Permissions", href: "/(app)/roleAssignment" }, // decorative accent color, distinct from any theme token
@@ -106,7 +110,7 @@ const AdminDashboardScreen = () => {
           // browse existing operations from the dashboard at all - now points
           // at the real operations list/hub (same screen already reachable
           // via the drawer), which has its own "New Operation" button.
-          { icon: "flag", iconColor: theme.colors.error, title: "Manage Ops", subtitle: "View & Schedule", href: "/(app)/operations" },
+          { icon: "flag", iconColor: theme.colors.error, title: "Manage Ops", subtitle: "View & Schedule", href: "/(app)/operations", tourId: "admin.operations_tile" },
           { icon: "diamond", iconColor: theme.colors.warning, title: "Gideon", subtitle: "Commanders", href: "/(app)/assignGideon" },
           { icon: "navigate", iconColor: theme.colors.info, title: "GPS Live", subtitle: "Tracking", href: "/(app)/tracking" },
           { icon: "business", iconColor: theme.colors.warning, title: "Regional", subtitle: "Structure", href: "/(app)/manageStructure" },
@@ -155,6 +159,7 @@ const AdminDashboardScreen = () => {
 
       <DashboardSection title="Communication & Safety">
         <ActionRow
+          tourId="admin.broadcast_tile"
           icon="chatbubbles"
           iconColor={theme.colors.success}
           title="Broadcast Hub"

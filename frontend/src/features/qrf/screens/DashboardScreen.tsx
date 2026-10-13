@@ -261,7 +261,7 @@ const QRFDashboardScreen = () => {
           { icon: "document-text", iconColor: theme.colors.success, title: "Report", subtitle: "Field Entry", href: "/(app)/reports" },
           { icon: "notifications", iconColor: theme.colors.warning, title: "Broadcasts", subtitle: "Alerts Feed", href: "/(app)/notifications" },
           { icon: "settings", iconColor: theme.colors.textSecondary, title: "Config", subtitle: "App settings", href: "/(app)/settings" },
-          { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+          { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership", tourId: "team.my_team" },
           { icon: "map", iconColor: "#8B5CF6", title: "Central Map", subtitle: "Live operations map", href: "/(app)/centralMap" }, // #8B5CF6 (violet) has no matching theme token and isn't a status color - left as a deliberate decorative accent
           { icon: "time", iconColor: theme.colors.error, title: "Incident History", subtitle: "Past Incidents", href: "/(app)/qrfIncidentHistory" },
         ]} />

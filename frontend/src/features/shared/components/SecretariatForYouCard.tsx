@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
 import { useAppTheme } from '../../../theme/useAppTheme'
+import { TourTarget } from '../../tutor/TourTarget'
 import { useGetMySecActionsQuery, useGetSecInvitationsQuery, useGetMySecNoticesQuery } from '../../../state/features/apiSlice'
 import { InvitationRow, MyActionRow, NoticeRow } from '../../secretariat/components/MyWorkRows'
 import { Banner } from '../../secretariat/components/ui'
@@ -11,6 +12,7 @@ import { Banner } from '../../secretariat/components/ui'
 // answered yet, notices they have not read, and a way to the Library. It hides itself when there is nothing
 // for the person, and says nothing at all if the server cannot be reached.
 const SHOW = 3
+const CARD_INSET = { left: 20, right: 20, bottom: 24 }
 
 export const SecretariatForYouCard: React.FC = () => {
   const theme = useAppTheme()
@@ -37,6 +39,7 @@ export const SecretariatForYouCard: React.FC = () => {
   ) : null)
 
   return (
+    <TourTarget id="dashboard.for_you_card" inset={CARD_INSET}>
     <View style={styles.card}>
       <View style={styles.head}>
         <View style={styles.icon}><Ionicons name="mail-unread" size={22} color="#FFFFFF" /></View>
@@ -65,6 +68,7 @@ export const SecretariatForYouCard: React.FC = () => {
         <Text style={styles.libraryText}>Open the Library</Text>
       </TouchableOpacity>
     </View>
+    </TourTarget>
   )
 }
 

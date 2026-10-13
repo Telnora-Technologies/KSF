@@ -25,6 +25,7 @@ import * as FileSystem from 'expo-file-system';
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
+import { TourTarget } from '../../tutor/TourTarget';
 
 // Incident types per spec: stampede risk, aggression, blocking access, congestion, other
 const INCIDENT_TYPES = ['Stampede Risk', 'Aggression', 'Blocking Access', 'Congestion', 'Other'];
@@ -330,6 +331,7 @@ const ReportIncidentScreen = () => {
                     still fired twice and filed the same report twice. This
                     is also the app's highest-pressure screen, exactly where
                     a double-tap is most likely. */}
+                <TourTarget id="incident.report_button">
                 <TouchableOpacity
                     style={[styles.submitBtn, isReporting && { opacity: 0.6 }]}
                     onPress={() => handleSubmit(false)}
@@ -339,6 +341,7 @@ const ReportIncidentScreen = () => {
                 >
                     {isReporting ? <ActivityIndicator color={theme.colors.white} /> : <><Ionicons name="send" size={20} color={theme.colors.white} /><Text style={styles.submitBtnText}>TRANSMIT REPORT</Text></>}
                 </TouchableOpacity>
+                </TourTarget>
                 <TouchableOpacity
                     style={[styles.emergencyBtn, isReporting && { opacity: 0.6 }]}
                     onPress={() => handleSubmit(true)}

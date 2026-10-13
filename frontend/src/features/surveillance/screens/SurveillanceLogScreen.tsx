@@ -61,7 +61,7 @@ const SurveillanceLogScreen = () => {
                     { icon: "alert-circle", iconColor: theme.colors.error, title: "Alert QRF", subtitle: "Escalate Now", href: "/(app)/emergencyPush" },
                     { icon: "time", iconColor: "#8B5CF6", title: "My Reports", subtitle: "Track Status", href: "/(app)/incidentHistory" }, // decorative accent, no semantic theme mapping
                     { icon: "notifications", iconColor: theme.colors.warning, title: "Broadcasts", subtitle: "Updates", href: "/(app)/notifications" },
-                    { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+                    { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership", tourId: "team.my_team" },
                 ]} />
             </DashboardSection>
 

@@ -1969,3 +1969,77 @@ export interface Chart {
   series: ChartSeries[]; columns?: string[]; rows?: string[][]; stats?: ChartStat[]; insights: string[];
   forecast?: ChartForecast; anomalies?: ChartAnomaly[]; generated_at: string; cached: boolean;
 }
+
+// ---- Interactive tutor (lessons that teach the real screens) ----
+export type TutorStepKind = 'tap' | 'screen' | 'look' | 'understand'
+export type TutorLessonStatus = 'new' | 'in_progress' | 'done'
+
+export interface TutorLessonSummary {
+  id: string
+  title: string
+  category: string
+  summary: string
+  minutes: number
+  status: TutorLessonStatus
+  steps_done: number
+  steps_total: number
+  recommended: boolean
+}
+
+export interface TutorStepView {
+  id: string
+  text: string
+  has_hint: boolean
+  target: string
+  target_label: string
+  target_risky: boolean
+  screen: string
+  kind: TutorStepKind
+}
+
+export interface TutorQuestionView {
+  index: number
+  total: number
+  text: string
+  choices: string[]
+}
+
+export interface TutorScore {
+  answered: number
+  correct: number
+}
+
+export interface TutorActiveView {
+  lesson_id: string
+  title: string
+  step_index: number
+  steps_total: number
+  step?: TutorStepView
+  phase: 'step' | 'quiz' | 'finished'
+  question?: TutorQuestionView
+  score?: TutorScore
+  hint?: string
+}
+
+export interface TutorLessonView extends TutorLessonSummary {
+  steps: TutorStepView[]
+  questions: TutorQuestionView[]
+}
+
+export interface TutorAnswerResult {
+  correct: boolean
+  explanation: string
+  correct_choice: number
+  correct_text: string
+  already_answered: boolean
+  finished: boolean
+  score: TutorScore
+}
+
+export interface TutorNext {
+  suggested?: TutorLessonSummary | string | null
+  offer_first_day: boolean
+  progress_line?: string
+}
+
+export type TutorAdvanceAction = 'next' | 'back' | 'skip' | 'repeat' | 'hint' | 'tapped' | 'arrived'

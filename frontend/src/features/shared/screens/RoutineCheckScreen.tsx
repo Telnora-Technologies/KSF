@@ -16,6 +16,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { AppHeader } from '../components/AppHeader';
+import { TourTarget } from '../../tutor/TourTarget';
 
 // Routine check: any person on an operation can send a short "here is what is
 // going on" report at any time - a status (all OK, or an issue) and a note. The
@@ -198,6 +199,7 @@ const RoutineCheckScreen = () => {
               accessibilityLabel="Notes"
             />
 
+            <TourTarget id="routine.send_button" inset={{ top: 14 }}>
             <TouchableOpacity
               style={[styles.sendBtn, sending && { opacity: 0.6 }]}
               onPress={send}
@@ -207,6 +209,7 @@ const RoutineCheckScreen = () => {
             >
               {sending ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.sendText}>Send Routine Check</Text>}
             </TouchableOpacity>
+            </TourTarget>
           </View>
 
           {askOptions.length > 0 && askOption && (
@@ -260,10 +263,12 @@ const RoutineCheckScreen = () => {
               <TextInput style={[styles.input, { minHeight: 56, marginTop: 12 }]} value={askMessage} onChangeText={setAskMessage}
                 placeholder="Optional note, for example: please confirm the gate is clear" placeholderTextColor={theme.colors.textSecondary}
                 multiline maxLength={300} accessibilityLabel="Note for the request" />
+              <TourTarget id="routine.ask_button" inset={{ top: 14 }}>
               <TouchableOpacity style={[styles.sendBtn, asking && { opacity: 0.6 }]} onPress={sendRequest} disabled={asking}
                 accessibilityRole="button" accessibilityLabel="Send the request">
                 {asking ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.sendText}>Send Request</Text>}
               </TouchableOpacity>
+              </TourTarget>
             </View>
           )}
 

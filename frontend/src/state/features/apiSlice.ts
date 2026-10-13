@@ -108,6 +108,12 @@ import {
   RoutineCheckAskOption,
   CreateRoutineCheckRequestPayload,
   GuideMe,
+  TutorLessonSummary,
+  TutorLessonView,
+  TutorActiveView,
+  TutorAnswerResult,
+  TutorNext,
+  TutorAdvanceAction,
   GuideTopic,
   GuideAskResult,
   PurgeSummary,
@@ -795,6 +801,7 @@ export const apiSlice = createApi({
     'QRFIncident',
     'Chat',
     'SpecialRole',
+    'Tutor',
   ],
   endpoints: (builder) => ({
         getDashboardStats: builder.query<{ total_users: number; total_other_users: number; total_audits: number; audits_last_7_days: number; users_by_role: Record<string, number> }, void>({
@@ -2753,6 +2760,59 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: { id: number; sent_to_people: number }; message?: string }) => ({ ...response.data, message: response.message }),
     }),
 
+    // Interactive tutor: lessons that teach the real screens. GET /active has NO data field when no
+    // lesson is running (treated as none). The hint text comes in the top-level "hint" field.
+    getTutorLessons: builder.query<TutorLessonSummary[], void>({
+        query: () => 'tutor/lessons',
+        transformResponse: (response: { data?: TutorLessonSummary[] | null }) => response?.data ?? [],
+        providesTags: ['Tutor'],
+    }),
+    getTutorLesson: builder.query<TutorLessonView, string>({
+        query: (id) => `tutor/lessons/${encodeURIComponent(id)}`,
+        transformResponse: (response: { data: TutorLessonView }) => response.data,
+        providesTags: ['Tutor'],
+    }),
+    startTutorLesson: builder.mutation<TutorActiveView, string>({
+        query: (id) => ({ url: `tutor/lessons/${encodeURIComponent(id)}/start`, method: 'POST' }),
+        transformResponse: (response: { data: TutorActiveView }) => response.data,
+        invalidatesTags: ['Tutor'],
+    }),
+    getTutorActive: builder.query<TutorActiveView | null, void>({
+        query: () => 'tutor/active',
+        transformResponse: (response: { data?: TutorActiveView | null }) => response?.data ?? null,
+        providesTags: ['Tutor'],
+    }),
+    advanceTutor: builder.mutation<TutorActiveView, { action: TutorAdvanceAction }>({
+        query: (body) => ({ url: 'tutor/active/advance', method: 'POST', body }),
+        transformResponse: (response: { data: TutorActiveView; hint?: string }) => ({ ...response.data, hint: response.hint ?? response.data?.hint }),
+        invalidatesTags: ['Tutor'],
+    }),
+    answerTutor: builder.mutation<TutorAnswerResult, { question: number; choice: number }>({
+        query: (body) => ({ url: 'tutor/active/answer', method: 'POST', body }),
+        transformResponse: (response: { data: TutorAnswerResult }) => response.data,
+        invalidatesTags: ['Tutor'],
+    }),
+    stopTutor: builder.mutation<null, void>({
+        query: () => ({ url: 'tutor/active/stop', method: 'POST' }),
+        transformResponse: () => null,
+        invalidatesTags: ['Tutor'],
+    }),
+    getTutorNext: builder.query<TutorNext, void>({
+        query: () => 'tutor/next',
+        transformResponse: (response: { data: TutorNext }) => response.data,
+        providesTags: ['Tutor'],
+    }),
+    tutorFirstDayOffered: builder.mutation<null, void>({
+        query: () => ({ url: 'tutor/first-day/offered', method: 'POST' }),
+        transformResponse: () => null,
+        invalidatesTags: ['Tutor'],
+    }),
+    tutorFirstDayDismiss: builder.mutation<null, void>({
+        query: () => ({ url: 'tutor/first-day/dismiss', method: 'POST' }),
+        transformResponse: () => null,
+        invalidatesTags: ['Tutor'],
+    }),
+
     getInsightsMetrics: builder.query<InsightsMetric[], void>({
         query: () => 'insights/metrics',
         transformResponse: (response: { data: InsightsMetric[] }) => response.data || [],
@@ -4265,6 +4325,16 @@ export const {
   useGetGuideTopicQuery,
   useAskGuideQuery,
   useSaveGuideQuestionMutation,
+  useGetTutorLessonsQuery,
+  useGetTutorLessonQuery,
+  useStartTutorLessonMutation,
+  useGetTutorActiveQuery,
+  useAdvanceTutorMutation,
+  useAnswerTutorMutation,
+  useStopTutorMutation,
+  useGetTutorNextQuery,
+  useTutorFirstDayOfferedMutation,
+  useTutorFirstDayDismissMutation,
   useSendAssistantMessageMutation,
   useGetAnalyticsOverviewQuery,
   useGetFindingsQuery,

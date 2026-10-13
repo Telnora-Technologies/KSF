@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import { useAppTheme } from '../../../theme/useAppTheme';
+import { TourTarget } from '../../tutor/TourTarget';
 
 const { width } = Dimensions.get('window');
 const COLUMN_WIDTH = (width - 50) / 2; // 20 padding each side + 10 gap
@@ -14,6 +15,8 @@ interface ActionItem {
   href: string;
   subtitle?: string;
   onPress?: () => void;
+  // marks this tile for the interactive tutor (see features/tutor/targets.ts)
+  tourId?: string;
 }
 
 interface ActionGridProps {
@@ -51,11 +54,12 @@ export const ActionGrid: React.FC<ActionGridProps> = ({ items }) => {
           return <View key={index}>{content}</View>;
         }
 
-        return (
-          <Link key={index} href={item.href as any} asChild>
+        const link = (
+          <Link href={item.href as any} asChild>
             {content}
           </Link>
         );
+        return item.tourId ? <TourTarget key={index} id={item.tourId}>{link}</TourTarget> : <React.Fragment key={index}>{link}</React.Fragment>;
       })}
     </View>
   );

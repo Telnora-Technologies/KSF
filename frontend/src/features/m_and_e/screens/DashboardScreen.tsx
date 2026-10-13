@@ -65,7 +65,7 @@ const MEDashboardScreen = () => {
                     { icon: "shield-checkmark", iconColor: theme.colors.success, title: "Compliance", subtitle: "Metrics", href: "/(app)/compliance" },
                     { icon: "bar-chart", iconColor: theme.colors.info, title: "Analytics", subtitle: "Efficiency", href: "/(app)/analytics" },
                     { icon: "layers", iconColor: theme.colors.warning, title: "Operations", subtitle: "For Assessment", href: "/(app)/operationHistory" },
-                    { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership" },
+                    { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership", tourId: "team.my_team" },
                     { icon: "log-in", iconColor: theme.colors.success, title: "Check-ins", subtitle: "Who checked in, and where", href: "/(app)/attendance" },
                     { icon: "map", iconColor: theme.colors.info, title: "Operation Map", subtitle: "Venue, people and incidents", href: "/(app)/operationMap" },
                     { icon: "clipboard", iconColor: theme.colors.info, title: "Routine Checks", subtitle: "Status reports from the field", href: "/(app)/routineCheck" },

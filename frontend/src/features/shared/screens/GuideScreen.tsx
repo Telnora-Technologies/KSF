@@ -13,6 +13,7 @@ import { useAppTheme } from '../../../theme/useAppTheme'
 import type { AppTheme } from '../../../theme/theme'
 import { ScreenContainer } from '../components/ScreenContainer'
 import { AppHeader } from '../components/AppHeader'
+import { LearnSection } from '../../tutor/LearnSection'
 
 // KSF Guide: a rule-based helper (NOT AI). It greets the person from real facts about their day
 // (name, running operation, role, check-in, team lead), lists the how-to guides for their role,
@@ -128,6 +129,7 @@ const GuideScreen = () => {
     <ScreenContainer edges={['top']}>
       <AppHeader title="KSF Guide" subtitle="Ask me how to do things" icon="help-circle" showBackButton />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <LearnSection />
         {isLoading ? (
           <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 24 }} />
         ) : isError || !me ? (
