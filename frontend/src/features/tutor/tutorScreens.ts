@@ -3,6 +3,7 @@ import type { UserRole } from '../../types'
 import { EXTRA_CANDIDATES_FIELD, EXTRA_PATHKEYS_FIELD } from './extra_field'
 import { EXTRA_CANDIDATES_ADMIN, EXTRA_PATHKEYS_ADMIN } from './extra_admin'
 import { EXTRA_CANDIDATES_OFFICE, EXTRA_PATHKEYS_OFFICE } from './extra_office'
+import { EXTRA_CANDIDATES_FINANCE, EXTRA_PATHKEYS_FINANCE } from './extra_finance'
 
 // The server talks about screens with logical keys. This maps them to the phone's real routes.
 // No new route is added: these all exist already (and are already in allowedScreens / canAccessScreen).
@@ -12,6 +13,7 @@ const SCREEN_CANDIDATES: Record<string, string[]> = {
   ...EXTRA_CANDIDATES_FIELD,
   ...EXTRA_CANDIDATES_ADMIN,
   ...EXTRA_CANDIDATES_OFFICE,
+  ...EXTRA_CANDIDATES_FINANCE,
   dashboard: ['dashboard'],
   settings: ['settings'],
   notifications: ['notifications'],
@@ -28,6 +30,7 @@ const PATH_TO_KEY: Record<string, string> = {
   ...EXTRA_PATHKEYS_FIELD,
   ...EXTRA_PATHKEYS_ADMIN,
   ...EXTRA_PATHKEYS_OFFICE,
+  ...EXTRA_PATHKEYS_FINANCE,
   dashboard: 'dashboard',
   settings: 'settings',
   notifications: 'notifications',
@@ -81,7 +84,7 @@ export const screenLabel = (key: string): string => {
       return 'Home'
     default: {
       // sec-meetings -> Meetings, inv-items -> Items: the last words of the key, in plain capitals
-      const words = key.replace(/^(sec|inv)-/, '').replace(/[-_]/g, ' ').trim()
+      const words = key.replace(/^(sec|inv|fin)-/, '').replace(/[-_]/g, ' ').trim()
       return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Home'
     }
   }

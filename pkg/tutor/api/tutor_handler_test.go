@@ -207,7 +207,7 @@ func TestTutorApiFirstDayAndSummary(t *testing.T) {
 	m := obj(t, env)
 	require.EqualValues(t, 2, m["total_active_people"])
 	require.EqualValues(t, 2, m["not_started_people"])
-	require.Len(t, m["lessons"], len(model.Lessons))
+	require.Len(t, m["lessons"], len(model.Lessons)-len(model.FinanceLessonIDs()), "the Admin report leaves the Finance lessons out")
 }
 
 func TestTutorApiHistory(t *testing.T) {

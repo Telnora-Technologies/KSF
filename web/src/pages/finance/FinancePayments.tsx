@@ -87,9 +87,9 @@ const PaymentForm: React.FC<{ onDone: (e: FinEntry) => void; onClose: () => void
             <Field label="Reference (optional)"><input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} className={inputCls} placeholder="e.g. transfer number" /></Field>
           </div>
           <Field label="Note (optional)"><textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={255} rows={2} className={textareaCls} /></Field>
-          <ReceiptPhotoField value={receipt} onChange={setReceipt} />
+          <div data-tour="fin.payment_receipt_photo"><ReceiptPhotoField value={receipt} onChange={setReceipt} /></div>
           {error && <ErrorBox>{error}</ErrorBox>}
-          <Btn full onClick={review}>Review and save</Btn>
+          <Btn data-tour="fin.payment_save" full onClick={review}>Review and save</Btn>
         </div>
       )}
       {confirm && (
@@ -117,7 +117,7 @@ const FinancePayments: React.FC = () => {
 
   return (
     <Page title="Payments" subtitle="Money paid out. A payment with no receipt photo is marked so you can chase it."
-      right={<Btn onClick={() => { setDone(null); setShowForm(true); }}><Plus className="w-4 h-4" />Record a payment</Btn>}>
+      right={<Btn data-tour="fin.record_payment_button" onClick={() => { setDone(null); setShowForm(true); }}><Plus className="w-4 h-4" />Record a payment</Btn>}>
       {done && (
         <Card tone="green">
           <Good>Saved: {done.amount} paid to {done.counterparty} from {done.account_name}.</Good>

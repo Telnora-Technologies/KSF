@@ -1,3 +1,4 @@
+import { TourTarget } from '../../tutor/TourTarget'
 import React, { useState } from 'react'
 import { Text, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
@@ -54,11 +55,11 @@ const IncomeForm: React.FC<{ onDone: (e: FinEntry) => void; onClose: () => void 
       ) : (
         <>
           <Field label="Who gave the money?" value={source} onChangeText={setSource} maxLength={120} placeholder="e.g. Mrs Ade, or Koinonia Global" />
-          <MoneyInput label="Amount" value={amount} onChange={setAmount} />
+          <TourTarget id="fin.moneyin_amount"><MoneyInput label="Amount" value={amount} onChange={setAmount} /></TourTarget>
           <Text style={s.label}>Date received</Text>
           <DateField value={date} onChange={setDate} maxDate={todayWAT()} label="Date received" />
           <OptionPicker label="Put it into which account?" value={accountId} onChange={setAccountId} placeholder="Choose an account" options={lk.accounts.map((a) => ({ value: String(a.id), label: `${a.name} (${a.balance})` }))} />
-          <OptionPicker label="What kind of income is it?" value={categoryId} onChange={setCategoryId} placeholder="Choose a kind" options={lk.incomeCategories.map((c) => ({ value: String(c.id), label: c.name }))} />
+          <TourTarget id="fin.moneyin_category"><OptionPicker label="What kind of income is it?" value={categoryId} onChange={setCategoryId} placeholder="Choose a kind" options={lk.incomeCategories.map((c) => ({ value: String(c.id), label: c.name }))} /></TourTarget>
           <Card title="Was it given only for something? (optional)">
             <OptionPicker label="Only for this kind of spending" value={restrictedCat} onChange={setRestrictedCat} placeholder="Not restricted" options={[{ value: '', label: 'Not restricted' }, ...lk.expenseCategories.map((c) => ({ value: String(c.id), label: c.name }))]} />
             <OptionPicker label="Only for this project" value={restrictedProj} onChange={setRestrictedProj} placeholder="Not restricted" options={[{ value: '', label: 'Not restricted' }, ...lk.projects.map((p) => ({ value: String(p.id), label: p.name }))]} />
@@ -68,7 +69,7 @@ const IncomeForm: React.FC<{ onDone: (e: FinEntry) => void; onClose: () => void 
           <Field label="Reference (optional)" value={reference} onChangeText={setReference} maxLength={80} />
           <Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={255} multiline />
           <Err text={error} />
-          <Btn label="Review and save" tone="success" onPress={review} />
+          <TourTarget id="fin.moneyin_save"><Btn label="Review and save" tone="success" onPress={review} /></TourTarget>
         </>
       )}
       {confirm && (
@@ -90,7 +91,7 @@ const MoneyInScreen = () => {
 
   return (
     <FinPage title="Money in" subtitle="Each with its own receipt number" icon="arrow-down-circle" refreshing={list.loading && !!list.data} onRefresh={list.reload}>
-      <Btn label="Add money in" tone="success" onPress={() => { setDone(null); setShowForm(true) }} />
+      <TourTarget id="fin.add_money_button"><Btn label="Add money in" tone="success" onPress={() => { setDone(null); setShowForm(true) }} /></TourTarget>
       {done && (
         <Card tone="green">
           <Banner text="Saved. Give this receipt number to the person who gave the money." />

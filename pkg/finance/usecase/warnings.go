@@ -108,6 +108,14 @@ type ParamView struct {
 	Max     int64  `json:"max"`
 	Default int64  `json:"default"`
 	Value   int64  `json:"value"`
+	// Reading aids: Unit is naira/days/percent/times/count/hour/day. The numbers above are stored values
+	// (kobo for naira limits). The *_text fields are the same numbers in the unit the Steward reads and types.
+	Unit        string `json:"unit"`
+	Help        string `json:"help"`
+	MinText     string `json:"min_text"`
+	MaxText     string `json:"max_text"`
+	DefaultText string `json:"default_text"`
+	ValueText   string `json:"value_text"`
 }
 
 type WarningSettingView struct {
@@ -123,7 +131,9 @@ func settingView(db *gorm.DB, d *checkDef) WarningSettingView {
 	enabled, params := loadCheckSetting(db, d)
 	v := WarningSettingView{CheckKey: d.Key, Label: d.Label, Description: d.Description, Enabled: enabled, DefaultEnabled: d.DefaultEnabled, Params: []ParamView{}}
 	for _, p := range d.Params {
-		v.Params = append(v.Params, ParamView{Name: p.Name, Label: p.Label, Min: p.Min, Max: p.Max, Default: p.Def, Value: params[p.Name]})
+		m := infoFor(p.Name)
+		v.Params = append(v.Params, ParamView{Name: p.Name, Label: limitLabel(p), Min: p.Min, Max: p.Max, Default: p.Def, Value: params[p.Name],
+			Unit: m.Unit, Help: m.Help, MinText: DisplayValue(m.Unit, p.Min), MaxText: DisplayValue(m.Unit, p.Max), DefaultText: DisplayValue(m.Unit, p.Def), ValueText: DisplayValue(m.Unit, params[p.Name])})
 	}
 	return v
 }
@@ -160,7 +170,7 @@ func SaveWarningSetting(actor userModel.Users, key string, enabled *bool, params
 			return WarningSettingView{}, refuse("I do not know the limit " + trim(name, 40) + " for this check.")
 		}
 		if v < pd.Min || v > pd.Max {
-			return WarningSettingView{}, refuse(fmt.Sprintf("%s must be between %d and %d.", pd.Label, pd.Min, pd.Max))
+			return WarningSettingView{}, refuse(boundsMessage(limitLabel(*pd), infoFor(pd.Name).Unit, pd.Min, pd.Max))
 		}
 	}
 	db := dbh()

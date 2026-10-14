@@ -113,7 +113,7 @@ const FinanceAccounts: React.FC = () => {
       {notice && <Good>{notice}</Good>}
       <Async state={list}>{(accounts) => (
         accounts.length === 0 ? <Empty>No accounts yet. Add your first one (for example "Cash on hand") and say how much is already in it.</Empty> : (
-          <div className="space-y-3">
+          <div data-tour="fin.accounts_list" className="space-y-3">
             {accounts.map((a) => (
               <Card key={a.id} className={a.active ? '' : 'opacity-75'}>
                 <div className="flex items-start justify-between gap-3 flex-wrap">

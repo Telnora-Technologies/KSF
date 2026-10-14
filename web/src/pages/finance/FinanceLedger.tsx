@@ -42,7 +42,7 @@ const FinanceLedger: React.FC = () => {
     <Page title="Ledger" subtitle="Every line of money, newest first. Nothing is ever deleted here.">
       {notice && <Good>{notice}</Good>}
 
-      <div className="bg-white rounded-2xl border border-gray-200 p-3 sm:p-4 space-y-3">
+      <div data-tour="fin.ledger_filters" className="bg-white rounded-2xl border border-gray-200 p-3 sm:p-4 space-y-3">
         <div className="relative">
           <Search className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search a name (who was paid or who gave)" className={`${inputCls} pl-9`} aria-label="Search the ledger" />
@@ -92,7 +92,7 @@ const FinanceLedger: React.FC = () => {
             {p.items.map((e) => (
               <EntryRow key={e.id} e={e} showReceipt
                 actions={(e.kind === 'income' || e.kind === 'expense' || !e.reversed) ? <>
-                  {!e.reversed && e.kind !== 'reversal' && <Btn kind="plain" small onClick={() => setReversing(e)}><Undo2 className="w-4 h-4" />Reverse</Btn>}
+                  {!e.reversed && e.kind !== 'reversal' && <Btn data-tour="fin.ledger_reverse" kind="plain" small onClick={() => setReversing(e)}><Undo2 className="w-4 h-4" />Reverse</Btn>}
                   {e.kind === 'income' && <DocumentButton kind="receipt" id={e.id} label="Document" />}
                   {e.kind === 'expense' && <DocumentButton kind="voucher" id={e.id} label="Document" />}
                 </> : undefined} />

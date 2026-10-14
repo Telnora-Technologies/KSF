@@ -95,7 +95,7 @@ func TestEveryFinanceRouteRefusesEveryoneButFinanceHolders(t *testing.T) {
 	r := mux.NewRouter()
 	RouterWith(r, testAuth(db), testAuth(db))
 	routes := allRoutes(t, r)
-	require.GreaterOrEqual(t, len(routes), 59, "the route list should not silently shrink")
+	require.GreaterOrEqual(t, len(routes), 61, "the route list should not silently shrink")
 
 	steward := mkUser(t, db, "steward", userModel.ROLE_FINANCE)
 	others := map[string]userModel.Users{

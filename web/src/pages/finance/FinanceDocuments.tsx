@@ -72,7 +72,7 @@ const FinanceDocuments: React.FC = () => {
 
       <Async state={list}>{(p) => (
         p.items.length === 0 ? <Empty>{filtersOn ? 'Nothing matches those filters.' : 'No document has been issued yet. Issue an official receipt from Money in, a payment voucher from Payments, or an advance slip from Advances.'}</Empty> : (
-          <div className="space-y-2">
+          <div data-tour="fin.documents_list" className="space-y-2">
             <div className="text-sm text-gray-600">{p.total} document{p.total === 1 ? '' : 's'}</div>
             {p.items.map((r, i) => (
               <button key={`${r.kind}-${issueOf(r) ?? r.number}-${i}`} type="button" onClick={() => setOpen(r)}

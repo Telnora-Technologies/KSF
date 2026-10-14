@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
-import { ApiChatParticipant } from '../../services/api';
-import { financeApi, FinAdvance, FinRetirement } from '../../services/financeApi';
+import { financeApi, FinAdvance, FinPerson, FinRetirement } from '../../services/financeApi';
 import { formatKobo } from './money';
 import { Async, Badge, Btn, Card, ConfirmDialog, Empty, ErrorBox, errMsg, Field, Good, inputCls, Modal, MoneyField, Muted, Page, plainDate, ReasonDialog, readAmount, Select, textareaCls, todayWat, useLoad, useLookups, useOnce, Warn } from './ui';
 import { AdvanceStatusBadge, AdvanceTimeline, PersonPicker, ReportForm, RetirementCard } from './advanceParts';
@@ -19,7 +18,7 @@ const addDays = (ymd: string, n: number): string => {
 // ---------------------------------------------------------------- give an advance
 const GiveForm: React.FC<{ onDone: (a: FinAdvance) => void; onClose: () => void }> = ({ onDone, onClose }) => {
   const lk = useLookups();
-  const [person, setPerson] = useState<ApiChatParticipant | null>(null);
+  const [person, setPerson] = useState<FinPerson | null>(null);
   const [amount, setAmount] = useState('');
   const [accountId, setAccountId] = useState('');
   const [purpose, setPurpose] = useState('');
@@ -125,7 +124,7 @@ const AdvanceList: React.FC<{ onOpen: (id: number) => void; startNew: boolean }>
 
   return (
     <Page title="Advances" subtitle="Cash given to a person to spend for the work. They report back what they spent."
-      right={<Btn onClick={() => { setGiven(null); setShowForm(true); }}><Plus className="w-4 h-4" />Give an advance</Btn>}>
+      right={<Btn data-tour="fin.give_advance_button" onClick={() => { setGiven(null); setShowForm(true); }}><Plus className="w-4 h-4" />Give an advance</Btn>}>
       {given && (
         <Card tone="green">
           <Good>{given.status === 'open' ? `Done. ${given.person_name} holds ${given.amount} for ${given.purpose}.` : `Done. ${given.person_name} has been asked to confirm they received ${given.amount}.`}</Good>
@@ -166,7 +165,7 @@ const AdvanceList: React.FC<{ onOpen: (id: number) => void; startNew: boolean }>
       </div>
 
       <Async state={list}>{(rows) => rows.length === 0 ? <Empty>No advances match. Press "Give an advance" when you give cash to someone for the work.</Empty> : (
-        <div className="space-y-2">
+        <div data-tour="fin.advances_list" className="space-y-2">
           {rows.map((a) => (
             <button key={a.id} type="button" onClick={() => onOpen(a.id)} className="w-full text-left rounded-xl border border-gray-200 bg-white p-3 sm:p-4 hover:bg-gray-50 text-gray-900" aria-label={`${a.person_name}, ${a.amount}, ${a.purpose}`}>
               <div className="flex items-start justify-between gap-3">
@@ -281,7 +280,7 @@ const AdvanceDetail: React.FC<{ id: number; back: () => void }> = ({ id, back })
               <div className="flex flex-wrap gap-2 pt-1">
                 <DocumentButton kind="advance" id={a.id} label="Advance slip" primary />
                 {a.status === 'open' && <Btn onClick={() => setDlg('report')}>Record their report for them</Btn>}
-                {a.status === 'retirement_pending' && <Btn kind="green" onClick={() => setDlg('accept')}>Accept the report</Btn>}
+                {a.status === 'retirement_pending' && <Btn data-tour="fin.accept_report" kind="green" onClick={() => setDlg('accept')}>Accept the report</Btn>}
                 {a.status === 'retirement_pending' && <Btn kind="plain" onClick={() => setDlg('sendback')}>Send back with a note</Btn>}
                 {(a.status === 'waiting_confirm' || a.status === 'open') && <Btn kind="red" onClick={() => setDlg('cancel')}>Cancel this advance</Btn>}
               </div>

@@ -12,7 +12,7 @@ var KnownAudiences = map[string]bool{
 	guideModel.AudienceEveryone: true, guideModel.AudienceLead: true, guideModel.AudienceTraffic: true,
 	guideModel.AudienceAccess: true, guideModel.AudienceSurv: true, guideModel.AudienceCrowd: true,
 	guideModel.AudienceQRF: true, guideModel.AudienceGideon: true, guideModel.AudienceAdmin: true,
-	guideModel.AudienceME: true, guideModel.AudienceInventory: true, guideModel.AudienceSecretariat: true,
+	guideModel.AudienceME: true, guideModel.AudienceInventory: true, guideModel.AudienceSecretariat: true, guideModel.AudienceFinance: true,
 }
 
 func validKind(k string) bool {

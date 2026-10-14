@@ -180,7 +180,7 @@ const Months: React.FC = () => {
                   <div className="text-xs text-gray-600">{c ? `Closed ${watWhen(c.closed_at)}` : over ? 'Over, not closed yet' : 'Open (still running)'}</div>
                 </div>
                 {c ? <Badge tone="gray"><Lock className="w-3 h-3 inline" /> Closed</Badge> : over ? (
-                  <div className="flex gap-2 flex-wrap"><Btn kind="plain" small onClick={() => setChecking(m)}>Close this month</Btn></div>
+                  <div className="flex gap-2 flex-wrap"><Btn data-tour="fin.close_month_button" kind="plain" small onClick={() => setChecking(m)}>Close this month</Btn></div>
                 ) : <div className="flex items-center gap-2 flex-wrap"><Badge tone="green">Open</Badge><Btn kind="plain" small onClick={() => setChecking(`view:${m}`)}>See the checklist</Btn></div>}
               </div>
             );
@@ -216,7 +216,7 @@ const FinanceReports: React.FC = () => {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('statement');
   return (
     <Page title="Reports" subtitle="The account for the church, month by month.">
-      <div className="flex gap-2 flex-wrap" role="tablist">
+      <div data-tour="fin.reports_tabs" className="flex gap-2 flex-wrap" role="tablist">
         {TABS.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-[44px] px-4 rounded-lg text-sm font-extrabold ${tab === k ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-800'}`}>{l}</button>
         ))}

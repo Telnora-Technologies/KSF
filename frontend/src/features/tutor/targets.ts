@@ -1,12 +1,14 @@
 import { EXTRA_TARGETS_FIELD } from './extra_field'
 import { EXTRA_TARGETS_ADMIN } from './extra_admin'
 import { EXTRA_TARGETS_OFFICE } from './extra_office'
+import { EXTRA_TARGETS_FINANCE } from './extra_finance'
 // Every target id the server's lessons may point at (TUTOR_CONTRACT.md, "Target registry").
 // The phone marks the real screen elements with <TourTarget id="...">; the tutor looks them up here.
 export const ALL_TARGET_IDS = [
   ...EXTRA_TARGETS_FIELD,
   ...EXTRA_TARGETS_ADMIN,
   ...EXTRA_TARGETS_OFFICE,
+  ...EXTRA_TARGETS_FINANCE,
   'header.notifications',
   'header.role_switch',
   'header.change_password',

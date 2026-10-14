@@ -38,5 +38,20 @@ Generated from the catalog (pkg/tutor/model/catalog*.go). Every step uses the re
 | Add stock to the store (`inv-add-stock`) | inventory | 6 | 2 | 3 |
 | Answer equipment requests (`inv-requests`) | inventory | 5 | 2 | 3 |
 | Get equipment back after an operation (`inv-collect-back`) | inventory | 5 | 2 | 3 |
+| Your Finance desk (`fin-desk`) | finance | 6 | 2 | 4 |
+| Record money that comes in and give a receipt (`fin-money-in`) | finance | 6 | 2 | 5 |
+| Pay someone and keep the receipt (`fin-payment`) | finance | 6 | 2 | 5 |
+| Give an advance and get it back (`fin-advance`) | finance | 7 | 2 | 6 |
+| Fix a mistake: reversals, never deletes (`fin-reversal`) | finance | 5 | 2 | 4 |
+| Budgets and the church allocation (`fin-budgets`) | finance | 6 | 2 | 5 |
+| Count the cash and check the bank (`fin-count-and-bank`) | finance | 6 | 2 | 5 |
+| Close the month and the report for Koinonia Global (`fin-month-close`) | finance | 5 | 2 | 5 |
+| Warnings: what they mean and what to do (`fin-warnings`) | finance | 5 | 2 | 5 |
+| Receipts, vouchers and slips (documents) (`fin-documents`) | finance | 5 | 2 | 4 |
+| Use the Assistant for money (`fin-assistant`) | finance | 6 | 2 | 4 |
 
-Total: 34 lessons.
+Total: 45 lessons (34 + 11 Finance).
+
+## Finance lessons: who sees them
+
+The 11 `fin-*` lessons are for the Finance role (the Faithful Steward) ONLY. The Admin and everyone else see nothing about them: they are not in the lesson list, `GET /lessons/{id}` and start answer the same plain "that lesson was not found" as for a lesson that does not exist, they are left out of the history of anyone who is not a holder, and the Admin's progress report (`/summary`, and the Assistant's "who has finished the lessons") leaves out the lessons AND the holders' progress on them, including the "not started" count. The Assistant's sentence reader skips Finance lessons for everyone who does not hold the role, so "teach me how to record a payment" from anyone else starts nothing and names nothing. Steps that would write money (Record a payment, Give an advance, Reverse, Close this month, Accept the report, Understood, issuing a document, Review and save) are explain-only. Tests: pkg/tutor/usecase/tutor_finance_test.go and pkg/assistant/usecase/sentences_tutor_finance_test.go.

@@ -54,7 +54,7 @@ const IncomeForm: React.FC<{ onDone: (e: FinEntry) => void; onClose: () => void 
       ) : (
         <div className="space-y-3">
           <Field label="Who gave the money?"><input value={source} onChange={(e) => setSource(e.target.value)} maxLength={120} className={inputCls} placeholder="e.g. Mrs Ade, or Koinonia Global" /></Field>
-          <MoneyField label="Amount" value={amount} onChange={setAmount} />
+          <div data-tour="fin.moneyin_amount"><MoneyField label="Amount" value={amount} onChange={setAmount} /></div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Date received"><input type="date" value={date} max={todayWat()} onChange={(e) => setDate(e.target.value)} className={inputCls} /></Field>
             <Field label="Put it into which account?">
@@ -64,12 +64,12 @@ const IncomeForm: React.FC<{ onDone: (e: FinEntry) => void; onClose: () => void 
               </Select>
             </Field>
           </div>
-          <Field label="What kind of income is it?">
+          <div data-tour="fin.moneyin_category"><Field label="What kind of income is it?">
             <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
               <option value="">Choose a kind</option>
               {lk.incomeCategories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
-          </Field>
+          </Field></div>
           <div className="rounded-xl border border-gray-200 p-3 space-y-3 bg-gray-50">
             <div className="text-sm font-bold text-gray-800">Was it given only for something? (optional)</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -98,7 +98,7 @@ const IncomeForm: React.FC<{ onDone: (e: FinEntry) => void; onClose: () => void 
           </div>
           <Field label="Note (optional)"><textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={255} rows={2} className={textareaCls} /></Field>
           {error && <ErrorBox>{error}</ErrorBox>}
-          <Btn kind="green" full onClick={review}>Review and save</Btn>
+          <Btn data-tour="fin.moneyin_save" kind="green" full onClick={review}>Review and save</Btn>
         </div>
       )}
       {confirm && (
@@ -123,7 +123,7 @@ const FinanceMoneyIn: React.FC = () => {
 
   return (
     <Page title="Money in" subtitle="Money that has come in, each with its own receipt number."
-      right={<Btn kind="green" onClick={() => { setDone(null); setShowForm(true); }}><Plus className="w-4 h-4" />Add money in</Btn>}>
+      right={<Btn data-tour="fin.add_money_button" kind="green" onClick={() => { setDone(null); setShowForm(true); }}><Plus className="w-4 h-4" />Add money in</Btn>}>
       {done && (
         <Card tone="green">
           <Good>Saved. Give this receipt number to the person who gave the money.</Good>

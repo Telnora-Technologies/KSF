@@ -188,3 +188,30 @@ target? Add it to `Targets` and mark it in the apps.
 - `tutor_progress`: id, user_id (index), lesson_id varchar(60), status varchar(12) in_progress|done, step_index, quiz_answered, quiz_correct, started_at, finished_at null, updated_at; unique (user_id, lesson_id).
 - `tutor_profile`: id, user_id (unique), active_lesson_id varchar(60), first_day_offered_at null, first_day_dismissed bool, updated_at.
 Both auto-migrate in the module init (additive).
+
+### Finance targets (Finance holders only)
+Screen keys: `fin-money-in`, `fin-payments`, `fin-receipts`, `fin-advances`, `fin-ledger`, `fin-accounts`, `fin-budgets`, `fin-reconcile`, `fin-reports`, `fin-warnings`, `fin-documents`, `fin-setup` (plus `dashboard` and `assistant`). Registry: `pkg/tutor/model/targets_finance.go`; web `extra_finance.ts` + `data-tour` in `web/src/pages/finance/*`; phone `extra_finance.ts` + `<TourTarget>` in `frontend/src/features/finance/*` (the Finance `Sheet` hosts the tutor overlay).
+
+| id | Screen | Risky |
+|---|---|---|
+| fin.balances, fin.receipts_card | dashboard | no |
+| fin.add_money_button | any (Home and Money in) | no |
+| fin.record_payment_button, fin.give_advance_button | any (Home and the page) | YES |
+| fin.accounts_list | fin-accounts | no |
+| fin.moneyin_amount, fin.moneyin_category, fin.receipt_number | fin-money-in | no |
+| fin.moneyin_save | fin-money-in | YES |
+| fin.payment_receipt_photo | fin-payments | no |
+| fin.payment_save | fin-payments | YES |
+| fin.ledger_filters | fin-ledger | no |
+| fin.ledger_reverse | fin-ledger | YES |
+| fin.budget_bars, fin.church_releases_tab | fin-budgets | no |
+| fin.reports_tabs | fin-reports | no |
+| fin.close_month_button | fin-reports | YES |
+| fin.advances_list | fin-advances | no |
+| fin.accept_report | fin-advances | YES |
+| fin.count_cash, fin.bank_check | fin-reconcile | no |
+| fin.warnings_list, fin.afford_tool | fin-warnings | no |
+| fin.warning_understood | fin-warnings | YES |
+| fin.documents_list | fin-documents | no |
+| fin.issue_document | any | YES |
+| fin.receipt_rules | fin-setup | no |

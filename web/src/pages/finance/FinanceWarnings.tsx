@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { financeApi, FinSeverity, FinWarning, FinWarningSetting, FinCanAfford, FinForecast } from '../../services/financeApi';
 import { Async, Badge, Btn, Card, Empty, ErrorBox, errMsg, Field, Good, Muted, MoneyField, Page, ReasonDialog, readAmount, Select, useLoad, useLookups, useOnce, Warn, watWhen } from './ui';
+import { formatKobo, koboToPlain, parseNairaToKobo } from './money';
 
 // The Steward's private warnings: things the books suggest looking at, each with the plain reason and the exact numbers.
 // Only the Finance holders can see this page. The checks are rule-based and never block anything.
@@ -27,7 +28,7 @@ const WarningCard: React.FC<{ w: FinWarning; onUnderstood: () => void }> = ({ w,
       <div className="text-sm text-gray-800">{w.why}</div>
       {w.understood_note && <div className="text-sm text-gray-700">Your note: {w.understood_note}</div>}
       <div className="text-xs text-gray-600">{w.last_seen ? `Last checked ${watWhen(w.last_seen)}` : ''}</div>
-      {w.status === 'open' && <Btn kind="plain" small onClick={() => setDlg(true)}>Understood</Btn>}
+      {w.status === 'open' && <Btn data-tour="fin.warning_understood" kind="plain" small onClick={() => setDlg(true)}>Understood</Btn>}
       {dlg && (
         <ReasonDialog title="Mark as understood" label="Why is this fine?" confirm="Mark as understood" kind="primary"
           sentence="Write a short note. The warning stays on record, and comes back only if it gets more serious."
@@ -71,7 +72,7 @@ const WarningList: React.FC = () => {
       </div>
       {msg && (msg.warn ? <Warn>{msg.text}</Warn> : <Good>{msg.text}</Good>)}
       <Async state={list}>{(rows) => rows.length === 0 ? <Empty>{status === 'open' ? 'Nothing to look at right now. The checks run by themselves every half hour.' : 'Nothing here.'}</Empty> : (
-        <div className="space-y-3">{rows.map((w) => <WarningCard key={w.id} w={w} onUnderstood={() => { list.reload(); summary.reload(); }} />)}</div>
+        <div data-tour="fin.warnings_list" className="space-y-3">{rows.map((w) => <WarningCard key={w.id} w={w} onUnderstood={() => { list.reload(); summary.reload(); }} />)}</div>
       )}</Async>
     </div>
   );
@@ -147,7 +148,7 @@ const Tools: React.FC = () => {
 
 // ---------------------------------------------------------------- settings
 const SettingCard: React.FC<{ s: FinWarningSetting; onSaved: () => void }> = ({ s, onSaved }) => {
-  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(s.params.map((p) => [p.name, String(p.value)])));
+  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(s.params.map((p) => [p.name, p.value_text ?? String(p.value)])));
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const { busy, run } = useOnce();
@@ -157,9 +158,16 @@ const SettingCard: React.FC<{ s: FinWarningSetting; onSaved: () => void }> = ({ 
   });
   const saveLimits = () => run(async () => {
     setError(''); setSaved(false);
-    const params: Record<string, number> = {};
+    const params: Record<string, string | number> = {};
     for (const p of s.params) {
       const t = (vals[p.name] ?? '').trim();
+      if (p.unit === 'naira') {
+        const m = parseNairaToKobo(t, { allowZero: true });
+        if (!m.ok) { setError(`${p.label}: ${m.message}`); return; }
+        if (m.kobo < p.min || m.kobo > p.max) { setError(`${p.label} must be between ${formatKobo(p.min)} and ${formatKobo(p.max)}.`); return; }
+        params[p.name] = koboToPlain(m.kobo);
+        continue;
+      }
       if (!/^\d+$/.test(t)) { setError(`${p.label}: write a whole number.`); return; }
       const n = Number(t);
       if (n < p.min || n > p.max) { setError(`${p.label} must be between ${p.min} and ${p.max}.`); return; }
@@ -176,9 +184,14 @@ const SettingCard: React.FC<{ s: FinWarningSetting; onSaved: () => void }> = ({ 
       {s.params.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {s.params.map((p) => (
-            <Field key={p.name} label={p.label} hint={`Between ${p.min} and ${p.max}. Usual: ${p.default}.`}>
+            p.unit === 'naira' ? (
+              <MoneyField key={p.name} label={p.label} value={vals[p.name] ?? ''} onChange={(v) => { setVals({ ...vals, [p.name]: v }); setSaved(false); }}
+                hint={`${p.help ? `${p.help} ` : ''}Between ${formatKobo(p.min)} and ${formatKobo(p.max)}. Usual: ${formatKobo(p.default)}.`} />
+            ) : (
+            <Field key={p.name} label={p.label} hint={`${p.help ? `${p.help} ` : ''}Between ${p.min} and ${p.max}${p.unit === 'percent' ? ' percent' : p.unit === 'days' ? ' days' : ''}. Usual: ${p.default}.`}>
               <input value={vals[p.name] ?? ''} onChange={(e) => { setVals({ ...vals, [p.name]: e.target.value }); setSaved(false); }} inputMode="numeric" className="w-full h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900" />
             </Field>
+            )
           ))}
         </div>
       )}
@@ -207,7 +220,7 @@ const FinanceWarnings: React.FC = () => {
     <Page title="Warnings" subtitle="Private to Finance. Things in the books that are worth a look, with the reason and the numbers.">
       <div className="flex gap-2 flex-wrap" role="tablist">
         {TABS.map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-[44px] px-4 rounded-lg text-sm font-extrabold ${tab === k ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-800'}`}>{l}</button>
+          <button key={k} data-tour={k === 'tools' ? 'fin.afford_tool' : undefined} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-[44px] px-4 rounded-lg text-sm font-extrabold ${tab === k ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-800'}`}>{l}</button>
         ))}
       </div>
       {tab === 'list' && <WarningList />}

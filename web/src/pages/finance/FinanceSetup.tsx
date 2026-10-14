@@ -136,7 +136,8 @@ const Projects: React.FC<{ onNotice: (m: string) => void }> = ({ onNotice }) => 
 };
 
 const ReceiptRules: React.FC<{ onNotice: (m: string) => void }> = ({ onNotice }) => {
-  const st = useLoad(() => financeApi.settings(), []);
+  const st = useLoad(() => financeApi.settingsDetail(), []);
+  const meta = (key: string) => st.data?.find((x) => x.key === key);
   const [large, setLarge] = useState('');
   const [small, setSmall] = useState('');
   const [threshold, setThreshold] = useState('');
@@ -144,8 +145,8 @@ const ReceiptRules: React.FC<{ onNotice: (m: string) => void }> = ({ onNotice })
   const [error, setError] = useState('');
   const { busy, run } = useOnce();
   if (st.data && !loaded) {
-    setLarge(String(st.data.receipt_days_large)); setSmall(String(st.data.receipt_days_small));
-    setThreshold(koboToPlain(st.data.receipt_large_threshold_kobo)); setLoaded(true);
+    setLarge(meta('receipt_days_large')?.value_text ?? ''); setSmall(meta('receipt_days_small')?.value_text ?? '');
+    setThreshold(meta('receipt_large_threshold_kobo')?.value_text ?? ''); setLoaded(true);
   }
   const save = () => run(async () => {
     setError('');
@@ -154,7 +155,7 @@ const ReceiptRules: React.FC<{ onNotice: (m: string) => void }> = ({ onNotice })
     let kobo = 0;
     try { kobo = readAmount(threshold, { allowZero: true }).kobo; } catch (e) { setError(errMsg(e)); return; }
     try {
-      await financeApi.saveSettings({ receipt_days_large: dl, receipt_days_small: ds, receipt_large_threshold_kobo: kobo });
+      await financeApi.saveSettings({ receipt_days_large: dl, receipt_days_small: ds, receipt_large_threshold_kobo: koboToPlain(kobo) });
       onNotice('The receipt rules were saved.'); st.reload();
     } catch (e) { setError(errMsg(e)); }
   });
@@ -162,11 +163,11 @@ const ReceiptRules: React.FC<{ onNotice: (m: string) => void }> = ({ onNotice })
     <Card title="Receipt rules">
       <Muted>Every payment should have a receipt photo. These rules decide when a missing receipt is counted as late.</Muted>
       <Async state={st}>{() => (
-        <div className="space-y-3">
-          <MoneyField label="A payment counts as large from" value={threshold} onChange={setThreshold} hint={st.data ? `Now: ${formatKobo(st.data.receipt_large_threshold_kobo)}` : undefined} />
+        <div data-tour="fin.receipt_rules" className="space-y-3">
+          <MoneyField label={meta('receipt_large_threshold_kobo')?.label ?? 'A payment counts as large from'} value={threshold} onChange={setThreshold} hint={st.data ? `${meta('receipt_large_threshold_kobo')?.help ?? ''} Now: ${formatKobo(meta('receipt_large_threshold_kobo')?.value ?? 0)}` : undefined} />
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Days to bring the receipt for a large payment"><input inputMode="numeric" value={large} onChange={(e) => setLarge(e.target.value.replace(/\D/g, ''))} className={inputCls} /></Field>
-            <Field label="Days for a smaller payment"><input inputMode="numeric" value={small} onChange={(e) => setSmall(e.target.value.replace(/\D/g, ''))} className={inputCls} /></Field>
+            <Field label={meta('receipt_days_large')?.label ?? 'Days to bring the receipt for a large payment'} hint={meta('receipt_days_large')?.help}><input inputMode="numeric" value={large} onChange={(e) => setLarge(e.target.value.replace(/\D/g, ''))} className={inputCls} /></Field>
+            <Field label={meta('receipt_days_small')?.label ?? 'Days for a smaller payment'} hint={meta('receipt_days_small')?.help}><input inputMode="numeric" value={small} onChange={(e) => setSmall(e.target.value.replace(/\D/g, ''))} className={inputCls} /></Field>
           </div>
           {error && <ErrorBox>{error}</ErrorBox>}
           <Btn busy={busy} onClick={save}>Save the rules</Btn>

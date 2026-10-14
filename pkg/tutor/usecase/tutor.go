@@ -655,7 +655,11 @@ func GetAdminSummary(actor userModel.Users) (*AdminSummary, error) {
 	}
 	stats := map[string]*LessonStats{}
 	out := &AdminSummary{Lessons: []LessonStats{}}
+	// OWNER RULE: Finance lessons (and the people's progress on them) are not part of the Admin's report at all.
 	for _, l := range model.Lessons {
+		if model.IsFinanceLesson(l) {
+			continue
+		}
 		stats[l.ID] = &LessonStats{LessonID: l.ID, Title: l.Title, Finished: []string{}}
 	}
 	for _, r := range rows {
@@ -674,13 +678,20 @@ func GetAdminSummary(actor userModel.Users) (*AdminSummary, error) {
 		}
 	}
 	for _, l := range model.Lessons {
-		out.Lessons = append(out.Lessons, *stats[l.ID])
+		if st := stats[l.ID]; st != nil {
+			out.Lessons = append(out.Lessons, *st)
+		}
 	}
 	if err := db().Model(&userModel.Users{}).Where("status = ?", userModel.USER_STATUS_ACTIVE).Count(&out.TotalPeople).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
+	// A person whose only progress is on Finance lessons still counts as "not started": those rows are left out.
+	skip := model.FinanceLessonIDs()
+	if len(skip) == 0 {
+		skip = []string{""}
+	}
 	if err := db().Raw(`SELECT COUNT(*) FROM users u WHERE u.deleted_at IS NULL AND u.status = ?
-		AND NOT EXISTS (SELECT 1 FROM tutor_progress p WHERE p.user_id = u.id)`, userModel.USER_STATUS_ACTIVE).Scan(&out.NotStartedPeople).Error; err != nil {
+		AND NOT EXISTS (SELECT 1 FROM tutor_progress p WHERE p.user_id = u.id AND p.lesson_id NOT IN ?)`, userModel.USER_STATUS_ACTIVE, skip).Scan(&out.NotStartedPeople).Error; err != nil {
 		return nil, exception.HandleDBError(err)
 	}
 	return out, nil
@@ -712,10 +723,26 @@ func History(actor userModel.Users) ([]HistoryItem, error) {
 		return nil, err
 	}
 	out := []HistoryItem{}
+	var mine map[string]bool // the lessons this person may take, read only when a Finance lesson turns up
 	for id, p := range pm {
 		l, ok := lessonByID(id)
 		if !ok {
 			continue
+		}
+		if model.IsFinanceLesson(l) {
+			if mine == nil {
+				al, err := allowedLessons(actor)
+				if err != nil {
+					return nil, err
+				}
+				mine = map[string]bool{}
+				for _, x := range al {
+					mine[x.ID] = true
+				}
+			}
+			if !mine[id] {
+				continue // not (or no longer) a Finance holder: the lesson is not theirs
+			}
 		}
 		s := summaryOf(l, &p)
 		status := model.StatusInProgress

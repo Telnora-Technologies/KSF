@@ -214,3 +214,61 @@ func TestCountDryRunAndWarningsOverHTTP(t *testing.T) {
 	require.Contains(t, string(e.Data), `"ok":true`)
 	do("POST", "/api/v1/finance/can-afford", `{"amount":"5","category_id":999,"account_id":1}`, 400)
 }
+
+func TestPeoplePickerAndNairaSettingsOverHTTP(t *testing.T) {
+	db := apiDB(t)
+	r := mux.NewRouter()
+	RouterWith(r, testAuth(db), testAuth(db))
+	st := mkUser(t, db, "steward", userModel.ROLE_FINANCE)
+	ada := mkUser(t, db, "adaobi", userModel.ROLE_QUICK_RESPONSE)
+	db.Model(&userModel.Users{}).Where("id = ?", ada.ID).Updates(map[string]interface{}{"contact": "08031234567"})
+	gone := mkUser(t, db, "adagone")
+	require.NoError(t, db.Delete(&userModel.Users{}, gone.ID).Error)
+	mkUser(t, db, "adaoff")
+	db.Model(&userModel.Users{}).Where("user_name = ?", "adaoff").Update("status", "suspended")
+	admin := mkUser(t, db, "admin", userModel.ROLE_ADMIN)
+	gideon := mkUser(t, db, "gideon", userModel.ROLE_GIDEON)
+
+	w := call(r, "GET", "/api/v1/finance/people?q=ADA&limit=5", "", st.ID)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	body := w.Body.String()
+	require.Contains(t, body, `"name":"adaobi T"`)
+	require.Contains(t, body, `"role_labels":["QRF"]`)
+	for _, leak := range []string{"adagone", "adaoff", "08031234567", "contact", "user_name", "email", "photo"} {
+		require.NotContains(t, body, leak)
+	}
+	w = call(r, "GET", "/api/v1/finance/people?q=&limit=1", "", st.ID)
+	require.Equal(t, 200, w.Code)
+	var env struct {
+		Data []map[string]interface{} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &env))
+	require.Len(t, env.Data, 1)
+	for _, u := range []userModelUser{admin, gideon, ada} {
+		w = call(r, "GET", "/api/v1/finance/people?q=ada", "", u.ID)
+		require.Equal(t, 403, w.Code)
+		require.Contains(t, w.Body.String(), "Only the Finance role can see this.")
+		require.NotContains(t, w.Body.String(), "adaobi")
+	}
+
+	// the settings screens: labelled, with units, and typed in naira
+	w = call(r, "GET", "/api/v1/finance/settings/detail", "", st.ID)
+	require.Equal(t, 200, w.Code)
+	require.Contains(t, w.Body.String(), `"unit":"naira"`)
+	require.Contains(t, w.Body.String(), `"value_text":"20000"`)
+	w = call(r, "PUT", "/api/v1/finance/settings", `{"receipt_large_threshold_kobo":"50,000"}`, st.ID)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"value":5000000`)
+	w = call(r, "PUT", "/api/v1/finance/settings", `{"receipt_large_threshold_kobo":"fifty"}`, st.ID)
+	require.Equal(t, 400, w.Code)
+	w = call(r, "PUT", "/api/v1/finance/warning-settings/large_payment", `{"params":{"threshold_kobo":"100,000"}}`, st.ID)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"value_text":"100000"`)
+	require.Contains(t, w.Body.String(), `"value":10000000`)
+	w = call(r, "PUT", "/api/v1/finance/warning-settings/large_payment", `{"params":{"threshold_kobo":"20000000000"}}`, st.ID)
+	require.Equal(t, 400, w.Code)
+	for _, u := range []userModelUser{admin, gideon} {
+		require.Equal(t, 403, call(r, "GET", "/api/v1/finance/settings/detail", "", u.ID).Code)
+		require.Equal(t, 403, call(r, "PUT", "/api/v1/finance/settings", `{"receipt_days_small":"3"}`, u.ID).Code)
+	}
+}

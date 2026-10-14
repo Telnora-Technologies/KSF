@@ -125,7 +125,7 @@ const BudgetsTab: React.FC = () => {
         <Btn onClick={() => setModal({ k: 'create' })}><Plus className="w-4 h-4" />Add a budget</Btn>
       </div>
       <Async state={list}>{(rows) => rows.length === 0 ? <Empty>No budgets for {monthLabel(period)} yet. Add one to see how much is spent and how much is left.</Empty> : (
-        <div className="space-y-3">{rows.map((b) => (
+        <div data-tour="fin.budget_bars" className="space-y-3">{rows.map((b) => (
           <Card key={b.id}>
             <div className="flex items-start justify-between gap-2 flex-wrap">
               <div>
@@ -295,7 +295,7 @@ const FinanceBudgets: React.FC = () => {
     <Page title="Budgets" subtitle="What was planned, what is spent, what is left. Money released by the church is below.">
       <div className="flex gap-2" role="tablist">
         {([['budgets', 'Budgets'], ['church', 'Church releases']] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-[44px] px-4 rounded-lg text-sm font-extrabold ${tab === k ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-800'}`}>{l}</button>
+          <button key={k} data-tour={k === 'church' ? 'fin.church_releases_tab' : undefined} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-[44px] px-4 rounded-lg text-sm font-extrabold ${tab === k ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-800'}`}>{l}</button>
         ))}
       </div>
       {tab === 'budgets' ? <BudgetsTab /> : <AllocationsTab />}

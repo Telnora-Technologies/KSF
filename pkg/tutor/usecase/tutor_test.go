@@ -99,7 +99,7 @@ func TestEveryLessonIsReachableByARole(t *testing.T) {
 		rosterOn(t, db, u, op, r, false)
 		people = append(people, u)
 	}
-	people = append(people, mkUser(t, db, "Grace", userModel.ROLE_INVENTORY), mkUser(t, db, "Sade", userModel.ROLE_SECRETARIAT))
+	people = append(people, mkUser(t, db, "Grace", userModel.ROLE_INVENTORY), mkUser(t, db, "Sade", userModel.ROLE_SECRETARIAT), mkUser(t, db, "Fola", userModel.ROLE_FINANCE))
 	lead := mkUser(t, db, "Leo", userModel.ROLE_ACCESS_CONTROL)
 	rosterOn(t, db, lead, op, userModel.ROLE_ACCESS_CONTROL, true)
 	people = append(people, lead)
@@ -530,7 +530,7 @@ func TestAdminSummary(t *testing.T) {
 	require.NoError(t, err)
 	require.EqualValues(t, 4, s.TotalPeople)
 	require.EqualValues(t, 2, s.NotStartedPeople, "Ada and Idle have not started")
-	require.Len(t, s.Lessons, len(model.Lessons))
+	require.Len(t, s.Lessons, len(model.Lessons)-len(model.FinanceLessonIDs()), "the Admin report leaves the Finance lessons out")
 	fd := s.Lessons[0]
 	require.Equal(t, "first-day", fd.LessonID)
 	require.Equal(t, 1, fd.Done)

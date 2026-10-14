@@ -114,10 +114,17 @@ var tutorFiller = map[string]bool{"your": true, "the": true, "and": true, "in": 
 
 // tutorLessonIn finds the lesson a sentence is about (any lesson, whether or not this person may take it). It returns ""
 // when no lesson fits.
-func tutorLessonIn(norm string) string {
+func tutorLessonIn(norm string) string { return tutorLessonInAs(norm, false) }
+
+// tutorLessonInAs is tutorLessonIn that may also name a Finance lesson, which it does ONLY when withFinance is true (the person
+// holds the Finance role). Owner rule: for everyone else a Finance lesson does not exist, so no sentence can ever name one.
+func tutorLessonInAs(norm string, withFinance bool) string {
 	padded := " " + norm + " "
 	best, bestScore := "", 0
 	for _, l := range tutorModel.Lessons {
+		if !withFinance && tutorModel.IsFinanceLesson(l) {
+			continue
+		}
 		score := 0
 		phrases := append([]string{normalise(l.Title), strings.ReplaceAll(l.ID, "-", " ")}, tutorAliases[l.ID]...)
 		for _, p := range phrases {
@@ -354,7 +361,7 @@ func lookupTutorMenu(_ *gorm.DB, actor userModel.Users, _ fields) (result, error
 func preTutorStart(db *gorm.DB, text string, f fields) []string {
 	delete(f, "lesson")
 	actor := adminActor(db, f)
-	if id := tutorLessonIn(spoken(normalise(text))); id != "" {
+	if id := tutorLessonInAs(spoken(normalise(text)), tutorHoldsFinance(actor)); id != "" {
 		f["lesson"] = id
 		return nil
 	}

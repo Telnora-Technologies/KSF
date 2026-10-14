@@ -1,3 +1,4 @@
+import { TourTarget } from '../../tutor/TourTarget'
 import React, { useState } from 'react'
 import { Text, TouchableOpacity, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
@@ -65,9 +66,9 @@ const PaymentForm: React.FC<{ onDone: (e: FinEntry) => void; onClose: () => void
           <OptionPicker label="How was it paid?" value={method} onChange={(v) => setMethod(v as FinMethod)} options={METHODS.map(([k, l]) => ({ value: k, label: l }))} />
           <Field label="Reference (optional)" value={reference} onChangeText={setReference} maxLength={80} placeholder="e.g. transfer number" />
           <Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={255} multiline />
-          <ReceiptPhotoPicker value={photo} onChange={setPhoto} />
+          <TourTarget id="fin.payment_receipt_photo"><ReceiptPhotoPicker value={photo} onChange={setPhoto} /></TourTarget>
           <Err text={error} />
-          <Btn label="Review and save" onPress={review} />
+          <TourTarget id="fin.payment_save"><Btn label="Review and save" onPress={review} /></TourTarget>
         </>
       )}
       {confirm && (
@@ -91,7 +92,7 @@ const PaymentsScreen = () => {
 
   return (
     <FinPage title="Payments" subtitle="Money paid out" icon="arrow-up-circle" refreshing={list.loading && !!list.data} onRefresh={list.reload}>
-      <Btn label="Record a payment" onPress={() => { setDone(null); setShowForm(true) }} />
+      <TourTarget id="fin.record_payment_button"><Btn label="Record a payment" onPress={() => { setDone(null); setShowForm(true) }} /></TourTarget>
       {done && (
         <Card tone="green">
           <Banner text={`Saved: ${done.amount} paid to ${done.counterparty} from ${done.account_name}.`} />

@@ -1,3 +1,5 @@
+import { TourTarget } from '../tutor/TourTarget'
+import { TutorModalHost } from '../tutor/TutorModalHost'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, Modal, ScrollView, TextInputProps } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
@@ -207,6 +209,7 @@ export const Sheet: React.FC<{ title: string; onClose: () => void; children: Rea
   const { theme, s } = useFin()
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <TutorModalHost>
       <View style={s.overlay}>
         <View style={s.sheet}>
           <View style={s.sheetHead}>
@@ -216,6 +219,7 @@ export const Sheet: React.FC<{ title: string; onClose: () => void; children: Rea
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10, paddingBottom: 12 }}>{children}</ScrollView>
         </View>
       </View>
+      </TutorModalHost>
     </Modal>
   )
 }
@@ -310,7 +314,7 @@ export const EntryCard: React.FC<{ e: FinEntry; children?: React.ReactNode }> = 
             <Pill text={kindWord(e.kind)} tone={e.kind === 'reversal' ? 'amber' : isIn ? 'green' : 'gray'} />
             {e.reversed ? <Pill text="Reversed" tone="amber" /> : null}
             {e.receipt_missing ? <Pill text="Receipt missing" tone="red" /> : null}
-            {e.receipt_number ? <Pill text={e.receipt_number} tone="blue" /> : null}
+            {e.receipt_number ? <TourTarget id="fin.receipt_number"><Pill text={e.receipt_number} tone="blue" /></TourTarget> : null}
           </View>
           <Text style={s.meta}>{plainDay(e.occurred_on || e.created_at?.slice(0, 10))} · {e.account_name || 'Account'}{e.category_name ? ` · ${e.category_name}` : ''}{e.project_name ? ` · ${e.project_name}` : ''}</Text>
           {e.note || e.reference ? <Text style={s.line}>{e.note}{e.note && e.reference ? ' - ' : ''}{e.reference ? `Ref: ${e.reference}` : ''}</Text> : null}

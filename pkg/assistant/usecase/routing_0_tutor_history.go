@@ -35,7 +35,7 @@ func tutorHistoryRules() []phraseRule {
 		// "when did i finish the first day" (a lesson is named)
 		rule(`\bwhen (?:did|have) i\b.*\b(?:finish|finished|complete|completed|`+histLearn+`)\b`, "tutor-history").
 			veto(noise).
-			needs(func(c *phraseCtx) bool { return tutorLessonIn(c.norm) != "" }),
+			needs(func(c *phraseCtx) bool { return tutorLessonFor(c) != "" }),
 		// "what lessons did i finish" ("have i finished" stays with tutor-progress)
 		rule(`\b(?:what|which) `+histLesson+` did i\b.*\b`+histDid+`\b`, "tutor-history").veto(noise),
 		rule(`\b(?:what|which) `+histLesson+` did i `+histLearn+`\b`, "tutor-history").veto(noise),
@@ -51,7 +51,7 @@ func tutorHistoryRules() []phraseRule {
 		// "have i done the check in lesson" (a lesson is named)
 		rule(`\bhave i (?:done|finished|completed|taken|passed|started) (?:the |a |any )?.*\b`+histLesson+`\b`, "tutor-history").
 			veto(noise).
-			needs(func(c *phraseCtx) bool { return tutorLessonIn(c.norm) != "" }),
+			needs(func(c *phraseCtx) bool { return tutorLessonFor(c) != "" }),
 	}
 	return rules
 }

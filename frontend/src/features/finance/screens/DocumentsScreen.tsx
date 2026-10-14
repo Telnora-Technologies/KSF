@@ -1,3 +1,4 @@
+import { TourTarget } from '../../tutor/TourTarget'
 import React, { useEffect, useState } from 'react'
 import { Text, TouchableOpacity, View } from 'react-native'
 import DateField from '../../../components/DateField'
@@ -65,7 +66,7 @@ const DocumentsScreen = () => {
       <Async state={list}>{(p) => p.items.length === 0 ? (
         <Empty text={filtersOn ? 'Nothing matches those filters.' : 'No document has been issued yet. Issue an official receipt from Money in, a payment voucher from Payments, or an advance slip from Advances.'} />
       ) : (
-        <View style={{ gap: 10 }}>
+        <TourTarget id="fin.documents_list"><View style={{ gap: 10 }}>
           <Text style={s.meta}>{p.total} document{p.total === 1 ? '' : 's'}</Text>
           {p.items.map((r, i) => (
             <TouchableOpacity key={`${r.kind}-${issueOf(r) ?? r.number}-${i}`} style={s.card} onPress={() => setOpen(r)} accessibilityRole="button" accessibilityLabel={`${DOC_KIND_WORDS[r.kind]} ${r.number}`}>
@@ -83,7 +84,7 @@ const DocumentsScreen = () => {
             </TouchableOpacity>
           ))}
           <Pager page={p.page} limit={p.limit} total={p.total} onPage={setPage} />
-        </View>
+        </View></TourTarget>
       )}</Async>
       {open ? <Detail row={open} onClose={() => setOpen(null)} onChanged={list.reload} /> : null}
     </FinPage>

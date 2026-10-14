@@ -1,7 +1,9 @@
+import { TourTarget } from '../../tutor/TourTarget'
 import React, { useState } from 'react'
 import { Text, View } from 'react-native'
 import { financeApi, FinCanAfford, FinForecast, FinSeverity, FinWarning, FinWarningSetting } from '../financeApi'
 import { CheckRow } from '../advanceParts'
+import { formatKobo, koboToPlain, parseNairaToKobo } from '../money'
 import { Async, Banner, Btn, Card, Empty, Err, errText, Field, FinPage, Muted, MoneyInput, OptionPicker, Pill, ReasonSheet, readAmount, useFin, useLoad, useLookups, useOnce, whenLabel } from '../ui'
 
 // The Steward's private warnings: things the books suggest looking at, each with the plain reason and the exact numbers.
@@ -28,7 +30,7 @@ const WarningCard: React.FC<{ w: FinWarning; onUnderstood: () => void }> = ({ w,
       <Text style={s.line}>{w.why}</Text>
       {w.understood_note ? <Text style={s.line}>Your note: {w.understood_note}</Text> : null}
       {w.last_seen ? <Text style={s.meta}>Last checked {whenLabel(w.last_seen)}</Text> : null}
-      {w.status === 'open' ? <Btn label="Understood" tone="plain" small onPress={() => setDlg(true)} /> : null}
+      {w.status === 'open' ? <TourTarget id="fin.warning_understood"><Btn label="Understood" tone="plain" small onPress={() => setDlg(true)} /></TourTarget> : null}
       {dlg ? (
         <ReasonSheet title="Mark as understood" label="Why is this fine?" confirm="Mark as understood" tone="primary"
           sentence="Write a short note. The warning stays on record, and comes back only if it gets more serious."
@@ -75,7 +77,7 @@ const WarningList: React.FC = () => {
       <Btn label="Run the checks now" busy={busy} onPress={runNow} />
       {msg ? <Banner tone={msg.tone} text={msg.text} onClose={() => setMsg(null)} /> : null}
       <Async state={list}>{(rows) => rows.length === 0 ? <Empty text={status === 'open' ? 'Nothing to look at right now. The checks run by themselves every half hour.' : 'Nothing here.'} /> : (
-        <View style={{ gap: 10 }}>{rows.map((w) => <WarningCard key={w.id} w={w} onUnderstood={() => { list.reload(); summary.reload() }} />)}</View>
+        <TourTarget id="fin.warnings_list"><View style={{ gap: 10 }}>{rows.map((w) => <WarningCard key={w.id} w={w} onUnderstood={() => { list.reload(); summary.reload() }} />)}</View></TourTarget>
       )}</Async>
     </View>
   )
@@ -151,7 +153,7 @@ const Tools: React.FC = () => {
 // ---------------------------------------------------------------- settings
 const SettingCard: React.FC<{ st: FinWarningSetting; onSaved: () => void }> = ({ st, onSaved }) => {
   const { s } = useFin()
-  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(st.params.map((p) => [p.name, String(p.value)])))
+  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(st.params.map((p) => [p.name, p.value_text ?? String(p.value)])))
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const { busy, run } = useOnce()
@@ -161,9 +163,16 @@ const SettingCard: React.FC<{ st: FinWarningSetting; onSaved: () => void }> = ({
   })
   const saveLimits = () => run(async () => {
     setError(null); setSaved(false)
-    const params: Record<string, number> = {}
+    const params: Record<string, string | number> = {}
     for (const p of st.params) {
       const t = (vals[p.name] ?? '').trim()
+      if (p.unit === 'naira') {
+        const m = parseNairaToKobo(t, { allowZero: true })
+        if (!m.ok) { setError(`${p.label}: ${m.message}`); return }
+        if (m.kobo < p.min || m.kobo > p.max) { setError(`${p.label} must be between ${formatKobo(p.min)} and ${formatKobo(p.max)}.`); return }
+        params[p.name] = koboToPlain(m.kobo)
+        continue
+      }
       if (!/^\d+$/.test(t)) { setError(`${p.label}: write a whole number.`); return }
       const n = Number(t)
       if (n < p.min || n > p.max) { setError(`${p.label} must be between ${p.min} and ${p.max}.`); return }
@@ -174,9 +183,13 @@ const SettingCard: React.FC<{ st: FinWarningSetting; onSaved: () => void }> = ({
   return (
     <View style={s.card}>
       <CheckRow checked={st.enabled} onChange={(v) => { if (!busy) toggle(v) }} label={st.label} detail={st.description} />
-      {st.params.map((p) => (
-        <Field key={p.name} label={p.label} value={vals[p.name] ?? ''} onChangeText={(v) => { setVals({ ...vals, [p.name]: v }); setSaved(false) }} keyboardType="number-pad" hint={`Between ${p.min} and ${p.max}. Usual: ${p.default}.`} />
-      ))}
+      {st.params.map((p) => (p.unit === 'naira' ? (
+        <MoneyInput key={p.name} label={p.label} value={vals[p.name] ?? ''} onChange={(v) => { setVals({ ...vals, [p.name]: v }); setSaved(false) }} allowZero
+          hint={`${p.help ? `${p.help} ` : ''}Between ${formatKobo(p.min)} and ${formatKobo(p.max)}. Usual: ${formatKobo(p.default)}.`} />
+      ) : (
+        <Field key={p.name} label={p.label} value={vals[p.name] ?? ''} onChangeText={(v) => { setVals({ ...vals, [p.name]: v }); setSaved(false) }} keyboardType="number-pad"
+          hint={`${p.help ? `${p.help} ` : ''}Between ${p.min} and ${p.max}${p.unit === 'percent' ? ' percent' : p.unit === 'days' ? ' days' : ''}. Usual: ${p.default}.`} />
+      )))}
       <Err text={error} />
       {saved ? <Banner text="Saved. The checks ran again with the new limits." /> : null}
       {st.params.length > 0 ? <Btn label="Save these limits" tone="plain" small busy={busy} onPress={saveLimits} /> : null}
@@ -202,7 +215,7 @@ const WarningsScreen = () => {
   return (
     <FinPage title="Warnings" subtitle="Private to Finance" icon="shield-checkmark">
       <View style={s.chipRow}>
-        {TABS.map(([k, l]) => <Btn key={k} label={l} tone={tab === k ? 'primary' : 'plain'} small onPress={() => setTab(k)} />)}
+        {TABS.map(([k, l]) => { const b = <Btn key={k} label={l} tone={tab === k ? 'primary' : 'plain'} small onPress={() => setTab(k)} />; return k === 'tools' ? <TourTarget key={k} id="fin.afford_tool">{b}</TourTarget> : b })}
       </View>
       {tab === 'list' && <WarningList />}
       {tab === 'tools' && <Tools />}

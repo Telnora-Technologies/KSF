@@ -1,3 +1,4 @@
+import { TourTarget } from '../../tutor/TourTarget'
 import React, { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
@@ -39,7 +40,7 @@ const LedgerScreen = () => {
   return (
     <FinPage title="Ledger" subtitle="Nothing is ever deleted here" icon="book" refreshing={list.loading && !!list.data} onRefresh={list.reload}>
       {notice ? <Banner text={notice} onClose={() => setNotice(null)} /> : null}
-      <Card>
+      <TourTarget id="fin.ledger_filters"><Card>
         <Field label="Search a name" value={text} onChangeText={setText} placeholder="Who was paid or who gave" autoCorrect={false} />
         <OptionPicker label="Account" value={account} onChange={pick(setAccount)} placeholder="All accounts" options={[{ value: '', label: 'All accounts' }, ...lk.accounts.map((a) => ({ value: String(a.id), label: a.name + (a.active ? '' : ' (switched off)') }))]} />
         <OptionPicker label="Category" value={category} onChange={pick(setCategory)} placeholder="All categories" options={[{ value: '', label: 'All categories' }, ...lk.allCategories.map((c) => ({ value: String(c.id), label: `${c.name} (${c.kind === 'income' ? 'in' : 'out'})` }))]} />
@@ -47,7 +48,7 @@ const LedgerScreen = () => {
         <OptionPicker label="Month" value={month} onChange={pick(setMonth)} placeholder="Any month" options={[{ value: '', label: 'Any month' }, ...recentMonths(24).map((m) => ({ value: m, label: monthLabel(m) }))]} />
         <OptionPicker label="Kind of line" value={kind} onChange={pick(setKind)} options={KIND_OPTIONS} />
         {filtersOn ? <Btn label="Clear the filters" tone="plain" small onPress={() => { setAccount(''); setCategory(''); setProject(''); setMonth(''); setKind(''); setText(''); setQ(''); setPage(1) }} /> : null}
-      </Card>
+      </Card></TourTarget>
 
       <Async state={list}>{(p) => p.items.length === 0 ? (
         <Empty text={filtersOn ? 'Nothing matches those filters.' : 'The ledger is empty. Add an account with an opening balance, or record money in.'} />
@@ -57,7 +58,7 @@ const LedgerScreen = () => {
           {p.items.map((e) => (
             <EntryCard key={e.id} e={e}>
               {e.has_receipt ? <SeeReceipt url={e.receipt_url} /> : null}
-              {!e.reversed && e.kind !== 'reversal' ? <Btn label="Reverse" tone="plain" small onPress={() => setReversing(e)} /> : null}
+              {!e.reversed && e.kind !== 'reversal' ? <TourTarget id="fin.ledger_reverse"><Btn label="Reverse" tone="plain" small onPress={() => setReversing(e)} /></TourTarget> : null}
               {e.kind === 'income' ? <DocumentButton kind="receipt" id={e.id} label="Document" /> : null}
               {e.kind === 'expense' ? <DocumentButton kind="voucher" id={e.id} label="Document" /> : null}
             </EntryCard>

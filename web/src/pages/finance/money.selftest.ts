@@ -49,4 +49,11 @@ for (const k of [1, 9, 10, 99, 100, 101, 12345, 999999, 1500050, MAX_KOBO]) {
   const r2 = parseNairaToKobo(formatKobo(k));
   eq(r2.ok && r2.kobo, k, `round trip formatted ${k}`);
 }
+// Warning limits: the server sends a limit as naira text (value_text), the screen edits it as naira, and it goes back as naira text.
+eq(kobo('100000'), 10000000, 'limit N100,000 is 10,000,000 kobo');
+eq(koboToPlain(10000000), '100000', 'limit sent back as naira text');
+eq(formatKobo(10000000), '₦100,000', 'limit shown as naira');
+eq(kobo('0', { allowZero: true }), 0, 'a limit of zero is allowed');
+eq(kobo('12,500.50', { allowZero: true }), 1250050, 'limit with kobo');
+eq(koboToPlain(1250050), '12500.50', 'limit with kobo sent back');
 console.log('money selftest: all good');

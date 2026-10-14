@@ -1,11 +1,12 @@
-import React from 'react';
-import { Landmark, ArrowDownCircle, ArrowUpCircle, AlertTriangle, HandCoins } from 'lucide-react';
+import React, { useState } from 'react';
+import { Landmark, ArrowDownCircle, ArrowUpCircle, AlertTriangle, HandCoins, Bot } from 'lucide-react';
 import { PageHeader, StatRow, Section, STAT } from '../../components/dashboard/DashboardParts';
 import { financeApi } from '../../services/financeApi';
 import { Async, Btn, Card, Empty, Money, MoneyStat, useLoad, monthLabel } from './ui';
 import EntryRow from './EntryRow';
 import { AdvancesSection, MyAdvancesSection, WarningsSection } from './DashboardCards';
 import { useFinNav } from './nav';
+import AssistantPanel from '../../components/shared/AssistantPanel';
 
 // The Steward's home: balances per account, this month in and out, receipts to chase, the two big buttons
 // (Add money in / Record a payment) and the latest ten ledger lines.
@@ -21,6 +22,7 @@ const EXTRA_SECTIONS: React.FC<SectionProps>[] = [
 
 const FinanceDashboard: React.FC = () => {
   const { go } = useFinNav();
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const dash = useLoad(() => financeApi.dashboard(), []);
   const latest = useLoad(() => financeApi.ledger({ page: 1, limit: 10 }), []);
 
@@ -29,16 +31,20 @@ const FinanceDashboard: React.FC = () => {
       <PageHeader title="Finance" subtitle="The Faithful Steward" Icon={Landmark} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <button onClick={() => go('money-in', { new: '1' })} className="min-h-[64px] rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-lg font-extrabold flex items-center justify-center gap-3 px-4">
+        <button data-tour="fin.add_money_button" onClick={() => go('money-in', { new: '1' })} className="min-h-[64px] rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-lg font-extrabold flex items-center justify-center gap-3 px-4">
           <ArrowDownCircle className="w-6 h-6" />Add money in
         </button>
-        <button onClick={() => go('payments', { new: '1' })} className="min-h-[64px] rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-lg font-extrabold flex items-center justify-center gap-3 px-4">
+        <button data-tour="fin.record_payment_button" onClick={() => go('payments', { new: '1' })} className="min-h-[64px] rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-lg font-extrabold flex items-center justify-center gap-3 px-4">
           <ArrowUpCircle className="w-6 h-6" />Record a payment
         </button>
-        <button onClick={() => go('advances', { new: '1' })} className="min-h-[64px] rounded-2xl bg-amber-600 hover:bg-amber-700 text-white text-lg font-extrabold flex items-center justify-center gap-3 px-4 sm:col-span-2">
+        <button data-tour="fin.give_advance_button" onClick={() => go('advances', { new: '1' })} className="min-h-[64px] rounded-2xl bg-amber-600 hover:bg-amber-700 text-white text-lg font-extrabold flex items-center justify-center gap-3 px-4 sm:col-span-2">
           <HandCoins className="w-6 h-6" />Give an advance
         </button>
+        <button onClick={() => setAssistantOpen(true)} data-tour="nav.assistant" className="min-h-[64px] rounded-2xl bg-slate-800 hover:bg-slate-900 text-white text-lg font-extrabold flex items-center justify-center gap-3 px-4 sm:col-span-2">
+          <Bot className="w-6 h-6" />Ask the Assistant (type or speak what you want done)
+        </button>
       </div>
+      {assistantOpen && <AssistantPanel onClose={() => setAssistantOpen(false)} />}
 
       <Async state={dash}>{(d) => (
         <>
@@ -55,7 +61,7 @@ const FinanceDashboard: React.FC = () => {
           <StatRow>
             <MoneyStat value={d.month_in} label={`In, ${monthLabel(d.month)}`} color={STAT.success} />
             <MoneyStat value={d.month_out} label={`Out, ${monthLabel(d.month)}`} color={STAT.info} />
-            <button onClick={() => go('receipts')} className="text-left" aria-label="Receipts to chase">
+            <button data-tour="fin.receipts_card" onClick={() => go('receipts')} className="text-left" aria-label="Receipts to chase">
               <MoneyStat value={d.receipts_missing} label={d.receipts_overdue > 0 ? `Receipts to chase (${d.receipts_overdue} late)` : 'Receipts to chase'} color={d.receipts_overdue > 0 ? STAT.error : STAT.warning} />
             </button>
           </StatRow>
@@ -67,7 +73,7 @@ const FinanceDashboard: React.FC = () => {
                 <Btn onClick={() => go('accounts')}>Go to Accounts</Btn>
               </>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div data-tour="fin.balances" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {d.accounts.filter((a) => a.active).map((a) => (
                   <button key={a.id} onClick={() => go('ledger', { account: String(a.id) })} className="text-left bg-white rounded-2xl border border-gray-200 p-4 shadow-sm hover:shadow-md" aria-label={`${a.name}, balance ${a.balance}`}>
                     <div className="text-sm font-bold text-gray-600">{a.name}</div>

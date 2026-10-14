@@ -274,7 +274,7 @@ const FinanceReconcile: React.FC = () => {
     <Page title="Reconciliation" subtitle="Check that the books agree with the cash in hand and with the bank.">
       <div className="flex gap-2 flex-wrap" role="tablist">
         {TABS.map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-[44px] px-4 rounded-lg text-sm font-extrabold ${tab === k ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-800'}`}>{l}</button>
+          <button key={k} data-tour={k === 'count' ? 'fin.count_cash' : 'fin.bank_check'} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-[44px] px-4 rounded-lg text-sm font-extrabold ${tab === k ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-800'}`}>{l}</button>
         ))}
       </div>
       {tab === 'count' && <CountCash />}

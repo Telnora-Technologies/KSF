@@ -1,3 +1,4 @@
+import { TourTarget } from '../../tutor/TourTarget'
 import React, { useState } from 'react'
 import { Text, TouchableOpacity, View } from 'react-native'
 import DateField from '../../../components/DateField'
@@ -108,7 +109,7 @@ const BudgetsTab: React.FC = () => {
       <OptionPicker label="Month" value={period} onChange={setPeriod} options={months.map((m) => ({ value: m, label: monthLabel(m) }))} />
       <Btn label="Add a budget" onPress={() => setModal({ k: 'create' })} />
       <Async state={list}>{(rows) => rows.length === 0 ? <Empty text={`No budgets for ${monthLabel(period)} yet. Add one to see how much is spent and how much is left.`} /> : (
-        <View style={{ gap: 10 }}>{rows.map((b) => (
+        <TourTarget id="fin.budget_bars"><View style={{ gap: 10 }}>{rows.map((b) => (
           <View key={b.id} style={s.card}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
               <View style={{ flex: 1, gap: 6 }}><Text style={s.cardTitle}>{b.category_name || b.project_name}</Text><View style={s.chipRow}><Pill text={b.scope === 'project' ? 'Project' : monthLabel(b.period)} tone={b.scope === 'project' ? 'blue' : 'gray'} /></View></View>
@@ -126,7 +127,7 @@ const BudgetsTab: React.FC = () => {
               <Btn label="Change history" tone="plain" small flex onPress={() => setModal({ k: 'history', b })} />
             </View>
           </View>
-        ))}</View>
+        ))}</View></TourTarget>
       )}</Async>
       {modal?.k === 'create' && <CreateBudget period={period} onClose={() => setModal(null)} onDone={done} />}
       {modal?.k === 'change' && <ChangeBudget b={modal.b} onClose={() => setModal(null)} onDone={done} />}
@@ -276,7 +277,7 @@ const BudgetsScreen = () => {
     <FinPage title="Budgets" subtitle="Planned, spent, left" icon="pie-chart">
       <View style={s.row}>
         <Btn label="Budgets" tone={tab === 'budgets' ? 'primary' : 'plain'} flex onPress={() => setTab('budgets')} />
-        <Btn label="Church releases" tone={tab === 'church' ? 'primary' : 'plain'} flex onPress={() => setTab('church')} />
+        <TourTarget id="fin.church_releases_tab" style={{ flex: 1 }}><Btn label="Church releases" tone={tab === 'church' ? 'primary' : 'plain'} flex onPress={() => setTab('church')} /></TourTarget>
       </View>
       {tab === 'budgets' ? <BudgetsTab /> : <AllocationsTab />}
     </FinPage>

@@ -1,3 +1,4 @@
+import { TourTarget } from '../../tutor/TourTarget'
 import React, { useState } from 'react'
 import { Text, TouchableOpacity, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
@@ -100,7 +101,7 @@ const AdvanceList: React.FC<{ onOpen: (id: number) => void; startNew: boolean }>
 
   return (
     <FinPage title="Advances" subtitle="Cash given for the work" icon="cash" refreshing={list.loading && !!list.data} onRefresh={refresh}>
-      <Btn label="Give an advance" onPress={() => { setGiven(null); setShowForm(true) }} />
+      <TourTarget id="fin.give_advance_button"><Btn label="Give an advance" onPress={() => { setGiven(null); setShowForm(true) }} /></TourTarget>
       {given && (
         <Card tone="green">
           <Banner text={given.status === 'open' ? `Done. ${given.person_name} holds ${given.amount} for ${given.purpose}.` : `Done. ${given.person_name} has been asked to confirm they received ${given.amount}.`} />
@@ -132,7 +133,7 @@ const AdvanceList: React.FC<{ onOpen: (id: number) => void; startNew: boolean }>
       <CheckRow checked={overdue} onChange={setOverdue} label="Only the overdue ones" />
 
       <Async state={list}>{(rows) => rows.length === 0 ? <Empty text='No advances match. Press "Give an advance" when you give cash to someone for the work.' /> : (
-        <View style={{ gap: 10 }}>
+        <TourTarget id="fin.advances_list"><View style={{ gap: 10 }}>
           {rows.map((a) => (
             <TouchableOpacity key={a.id} style={s.card} onPress={() => onOpen(a.id)} accessibilityRole="button" accessibilityLabel={`${a.person_name}, ${a.amount}, ${a.purpose}`}>
               <View style={s.row}>
@@ -149,7 +150,7 @@ const AdvanceList: React.FC<{ onOpen: (id: number) => void; startNew: boolean }>
               </View>
             </TouchableOpacity>
           ))}
-        </View>
+        </View></TourTarget>
       )}</Async>
       {showForm && <GiveForm onClose={() => setShowForm(false)} onDone={(a) => { setShowForm(false); setGiven(a); refresh() }} />}
     </FinPage>
@@ -245,7 +246,7 @@ const AdvanceDetail: React.FC<{ id: number; back: () => void }> = ({ id, back })
               <DocumentButton kind="advance" id={a.id} label="Advance slip" primary />
               {a.status === 'open' ? <Btn label="Record their report for them" onPress={() => setDlg('report')} /> : null}
               {a.status === 'open' ? <Muted text="This is for a person without the app: you write down what they tell you and add their receipt photos." /> : null}
-              {a.status === 'retirement_pending' ? <Btn label="Accept the report" tone="success" onPress={() => setDlg('accept')} /> : null}
+              {a.status === 'retirement_pending' ? <TourTarget id="fin.accept_report"><Btn label="Accept the report" tone="success" onPress={() => setDlg('accept')} /></TourTarget> : null}
               {a.status === 'retirement_pending' ? <Btn label="Send back with a note" tone="plain" onPress={() => setDlg('sendback')} /> : null}
               {a.status === 'waiting_confirm' || a.status === 'open' ? <Btn label="Cancel this advance" tone="danger" onPress={() => setDlg('cancel')} /> : null}
             </Card>

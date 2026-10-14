@@ -55,10 +55,10 @@ func init() {
 			// "teach me / show me how to / walk me through" is clearly a request to learn, so a word like incident or team does not
 			// make it something else; only counting questions ("show me how many ...") and "who" questions are left alone.
 			veto(`\bhow (?:many|much|long|often|far)\b`).
-			needs(func(c *phraseCtx) bool { return tutorLessonIn(c.norm) != "" }),
+			needs(func(c *phraseCtx) bool { return tutorLessonFor(c) != "" }),
 		rule(`\b(?:start|begin|open|do|take|launch|run|play)\b.*\b(?:lesson|tutorial|training)\b`, "tutor-start").
 			veto(tutorHowNouns.String()+`|\bwho\b|\bhow many\b`).
-			needs(func(c *phraseCtx) bool { return tutorLessonIn(c.norm) != "" }),
+			needs(func(c *phraseCtx) bool { return tutorLessonFor(c) != "" }),
 		rule(`^(?:(?:please|ok|okay|can you|could you) )*(?:start|begin|continue|resume|carry on with|go on with|go back to)(?: my| the| a| with)?(?: next)?(?: lesson| lessons| tutorial| learning| training)$`, "tutor-start"),
 		rule(`^(?:(?:please|ok|okay|can you|could you) )*(?:start|begin)(?: the)? (?:lesson|tutorial)s? for me$`, "tutor-start"),
 

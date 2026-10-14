@@ -1,3 +1,4 @@
+import { TourTarget } from '../../tutor/TourTarget'
 import React, { useState } from 'react'
 import { Text, View } from 'react-native'
 import DateField from '../../../components/DateField'
@@ -110,7 +111,7 @@ const AccountsScreen = () => {
         <Btn label="Move money" tone="plain" flex onPress={() => setModal({ kind: 'transfer' })} />
       </View>
       <Async state={list}>{(accounts) => accounts.length === 0 ? <Empty text='No accounts yet. Add your first one (for example "Cash on hand") and say how much is already in it.' /> : (
-        <View style={{ gap: 10 }}>
+        <TourTarget id="fin.accounts_list"><View style={{ gap: 10 }}>
           {accounts.map((a) => (
             <View key={a.id} style={[s.card, !a.active && { opacity: 0.7 }]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
@@ -127,7 +128,7 @@ const AccountsScreen = () => {
             </View>
           ))}
           <Muted text="An account that still holds money cannot be switched off. Move the money to another account first." />
-        </View>
+        </View></TourTarget>
       )}</Async>
       {modal?.kind === 'create' && <CreateAccount onClose={() => setModal(null)} onDone={done} />}
       {modal?.kind === 'rename' && <RenameAccount account={modal.a} onClose={() => setModal(null)} onDone={done} />}

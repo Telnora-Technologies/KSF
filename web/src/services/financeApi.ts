@@ -32,6 +32,14 @@ export interface FinDashboard {
   receipts_missing: number; receipts_overdue: number; past_months_still_open: string[];
 }
 export interface FinSettings { receipt_days_large: number; receipt_days_small: number; receipt_large_threshold_kobo: number }
+/** A limit's unit. 'naira' limits are stored as kobo but shown and typed as naira (see *_text). */
+export type FinUnit = 'naira' | 'days' | 'percent' | 'times' | 'count' | 'hour' | 'day';
+export interface FinSettingDetail {
+  key: string; label: string; help: string; unit: FinUnit; min: number; max: number; default: number; value: number;
+  min_text: string; max_text: string; default_text: string; value_text: string;
+}
+/** A person in the Finance people picker: nothing private, only what is needed to pick the right one. */
+export interface FinPerson { id: number; name: string; role_labels: string[] }
 
 export interface FinLedgerPage { items: FinEntry[]; total: number; page: number; limit: number }
 export interface FinLedgerQuery { account?: number; category?: number; project?: number; month?: string; kind?: string; q?: string; page?: number; limit?: number }
@@ -142,7 +150,7 @@ export interface FinWarning {
 }
 export interface FinWarningSetting {
   check_key: string; label: string; description?: string; enabled: boolean; default_enabled?: boolean;
-  params: { name: string; label: string; min: number; max: number; default: number; value: number }[];
+  params: { name: string; label: string; help?: string; unit?: FinUnit; min: number; max: number; default: number; value: number; min_text?: string; max_text?: string; default_text?: string; value_text?: string }[];
 }
 export interface FinSummary {
   warnings: { info: number; warning: number; serious: number; total: number };
@@ -236,7 +244,10 @@ export const financeApi = {
   me: () => call<{ is_steward: boolean; max_holders: number }>('GET', '/me'),
   dashboard: () => call<FinDashboard>('GET', '/dashboard'),
   settings: () => call<FinSettings>('GET', '/settings'),
-  saveSettings: (b: Partial<FinSettings>) => call<FinSettings>('PUT', '/settings', b),
+  settingsDetail: () => call<FinSettingDetail[]>('GET', '/settings/detail'),
+  /** Money values are naira text like "20000" or "20,000.50"; days are numbers. The server stores kobo. */
+  saveSettings: (b: Record<string, string | number>) => call<FinSettingDetail[]>('PUT', '/settings', b),
+  people: (q: string, limit = 20, offset = 0) => call<FinPerson[]>('GET', `/people${qs({ q: q.trim(), limit, offset })}`),
 
   accounts: (includeInactive = false) => call<FinAccount[]>('GET', `/accounts${qs({ include_inactive: includeInactive ? 'true' : undefined })}`),
   createAccount: (b: { name: string; type: FinAccountType; opening_balance?: string; opening_date?: string }) => call<FinAccount>('POST', '/accounts', b),
@@ -330,7 +341,7 @@ export const financeApi = {
   understood: (id: number, note: string) => call<FinWarning>('POST', `/warnings/${id}/understood`, { note }),
   runChecks: () => call<{ created: number; updated: number; resolved: number; open: number }>('POST', '/warnings/run', {}),
   warningSettings: () => call<FinWarningSetting[]>('GET', '/warning-settings'),
-  saveWarningSetting: (key: string, b: { enabled?: boolean; params?: Record<string, number> }) => call<FinWarningSetting>('PUT', `/warning-settings/${key}`, b),
+  saveWarningSetting: (key: string, b: { enabled?: boolean; params?: Record<string, string | number> }) => call<FinWarningSetting>('PUT', `/warning-settings/${key}`, b),
   summary: () => call<FinSummary>('GET', '/summary'),
   forecast: (categoryId: number) => call<FinForecast>('GET', `/forecast${qs({ category_id: categoryId })}`),
   canAfford: (b: { amount: string; category_id: number; account_id: number; project_id?: number }) => call<FinCanAfford>('POST', '/can-afford', b),

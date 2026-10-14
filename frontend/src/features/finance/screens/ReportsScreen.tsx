@@ -1,3 +1,4 @@
+import { TourTarget } from '../../tutor/TourTarget'
 import React, { useState } from 'react'
 import { Text, View } from 'react-native'
 import DateField from '../../../components/DateField'
@@ -154,7 +155,7 @@ const Months: React.FC = () => {
                   </View>
                   {c ? <Pill text="Closed" /> : over ? null : <Pill text="Open" tone="green" />}
                 </View>
-                {!c && over ? <Btn label="Close this month" tone="plain" small onPress={() => setChecking(m)} /> : null}
+                {!c && over ? <TourTarget id="fin.close_month_button"><Btn label="Close this month" tone="plain" small onPress={() => setChecking(m)} /></TourTarget> : null}
                 {!c && !over ? <Btn label="See the checklist" tone="plain" small onPress={() => setChecking(`view:${m}`)} /> : null}
               </View>
             )
@@ -190,9 +191,9 @@ const ReportsScreen = () => {
   const [tab, setTab] = useState('statement')
   return (
     <FinPage title="Reports" subtitle="The account for the church" icon="bar-chart">
-      <View style={s.chipRow}>
+      <TourTarget id="fin.reports_tabs"><View style={s.chipRow}>
         {TABS.map(([k, l]) => <Btn key={k} label={l} tone={tab === k ? 'primary' : 'plain'} small onPress={() => setTab(k)} />)}
-      </View>
+      </View></TourTarget>
       {tab === 'statement' && <Statement />}
       {tab === 'church' && <ChurchReport />}
       {tab === 'category' && <ByCategory />}

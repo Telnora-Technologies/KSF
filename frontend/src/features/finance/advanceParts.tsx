@@ -1,8 +1,7 @@
-import React, { useMemo, useRef, useState } from 'react'
-import { View, Text, TouchableOpacity } from 'react-native'
-import { useGetChatUsersQuery } from '../../state/features/apiSlice'
+import React, { useEffect, useRef, useState } from 'react'
+import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native'
 import type { PickedPhoto } from '../secretariat/components/PhotoParts'
-import { FinAccount, FinAdvance, FinAdvanceStatus, FinReportBody, FinRetirement } from './financeApi'
+import { financeApi, FinPerson, FinAccount, FinAdvance, FinAdvanceStatus, FinReportBody, FinRetirement } from './financeApi'
 import { formatKobo, koboToPlain, parseNairaToKobo } from './money'
 import { ReceiptPhotoPicker, SeeReceipt } from './ReceiptPhoto'
 import { Btn, ConfirmSheet, Err, Field, MoneyInput, OptionPicker, Pill, Sheet, plainDay, useFin } from './ui'
@@ -36,24 +35,38 @@ export const CheckRow: React.FC<{ checked: boolean; onChange: (v: boolean) => vo
   )
 }
 
-export type Person = { id: number; name: string; user_name?: string }
+export type Person = FinPerson
 
-/** Search any active person by name and pick one. */
+/** Search active people through the Finance-only list (name and roles only) and pick one. Typing waits a moment before it asks. */
 export const PersonPicker: React.FC<{ value: Person | null; onChange: (p: Person | null) => void }> = ({ value, onChange }) => {
-  const { s } = useFin()
-  const { data: people = [], isError } = useGetChatUsersQuery()
+  const { s, theme } = useFin()
+  const [people, setPeople] = useState<FinPerson[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [q, setQ] = useState('')
-  const matches = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-    const list = words.length === 0 ? people : people.filter((p) => words.every((w) => `${p.name} ${p.user_name}`.toLowerCase().includes(w)))
-    return list.slice(0, 6)
-  }, [people, q])
+  const [asked, setAsked] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setAsked(q.trim()), 300)
+    return () => clearTimeout(t)
+  }, [q])
+  useEffect(() => {
+    if (value) return undefined
+    let live = true
+    setLoading(true); setLoadError(false)
+    financeApi.people(asked, 20)
+      .then((r) => { if (live) { setPeople(r); setLoading(false) } })
+      .catch(() => { if (live) { setLoadError(true); setLoading(false) } })
+    return () => { live = false }
+  }, [asked, value])
   if (value) {
     return (
       <View style={{ gap: 4 }}>
         <Text style={s.label}>Who is it for?</Text>
         <View style={[s.card, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
-          <Text style={[s.cardTitle, { flex: 1 }]}>{value.name}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={s.cardTitle}>{value.name}</Text>
+            {value.role_labels.length > 0 ? <Text style={s.hint}>{value.role_labels.join(', ')}</Text> : null}
+          </View>
           <Btn label="Change person" tone="plain" small onPress={() => onChange(null)} />
         </View>
       </View>
@@ -61,14 +74,16 @@ export const PersonPicker: React.FC<{ value: Person | null; onChange: (p: Person
   }
   return (
     <View style={{ gap: 8 }}>
-      <Field label="Who is it for?" value={q} onChangeText={setQ} placeholder="Type a name" hint="Anyone who has an account can be given an advance." autoCorrect={false} />
-      {isError ? <Err text="The list of people could not be loaded. Close this and try again." /> : null}
-      {matches.map((p) => (
-        <TouchableOpacity key={p.id} style={s.option} onPress={() => onChange({ id: p.id, name: p.name, user_name: p.user_name })} accessibilityRole="button" accessibilityLabel={p.name}>
-          <Text style={s.optionText}>{p.name}  <Text style={{ fontWeight: '400' }}>({p.user_name})</Text></Text>
+      <Field label="Who is it for?" value={q} onChangeText={setQ} placeholder="Type a name" hint="Anyone with an active account can be given an advance." autoCorrect={false} />
+      {loadError ? <Err text="The list of people could not be loaded. Change the search or close this and try again." /> : null}
+      {loading && !loadError ? <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Looking for people" /> : null}
+      {!loadError && people.map((p) => (
+        <TouchableOpacity key={p.id} style={s.option} onPress={() => onChange(p)} accessibilityRole="button" accessibilityLabel={p.role_labels.length ? `${p.name}, ${p.role_labels.join(', ')}` : p.name}>
+          <Text style={s.optionText}>{p.name}{p.role_labels.length > 0 ? <Text style={{ fontWeight: '400' }}>  ({p.role_labels.join(', ')})</Text> : null}</Text>
         </TouchableOpacity>
       ))}
-      {!isError && people.length > 0 && matches.length === 0 ? <Text style={s.hint}>Nobody matches that name.</Text> : null}
+      {!loading && !loadError && people.length === 0 ? <Text style={s.hint}>{asked ? 'Nobody matches that name.' : 'There are no active people to show.'}</Text> : null}
+      {!loading && !loadError && people.length >= 20 ? <Text style={s.hint}>Showing the first 20. Type more of the name to narrow it down.</Text> : null}
     </View>
   )
 }

@@ -2186,6 +2186,8 @@ Reconciliation: `POST|GET /counts` (`dry_run` previews), `POST|GET /bank-checks`
 Report for Koinonia Global: `GET /reports/church?month=|quarter=|year=` with `&format=json|csv|html`.
 Private warnings: `GET /warnings?status=`, `POST /warnings/{id}/understood`, `POST /warnings/run` (once a minute), `GET /warning-settings`, `PUT /warning-settings/{check_key}`, `GET /summary`, `GET /forecast?category_id=|budget_id=`, `POST /can-afford`.
 
+Fix 2026-10-14 (naira limits and people picker): `GET /api/v1/finance/settings/detail` (each setting with `unit`, `label`, `help`, bounds and `*_text` naira text), `PUT /api/v1/finance/settings` and `PUT /warning-settings/{check_key}` now also accept naira strings (`"100,000"`) for money limits (a JSON number still means kobo), `GET /warning-settings` params gained `unit`, `help`, `*_text`; `GET /api/v1/finance/people?q=&limit=&offset=` (Finance holders only; active people; `{id,name,role_labels}` only; max 50). See `FINANCE_CONTRACT.md` "Settings" and "People".
+
 The ONLY routes open to people who are not Finance holders (any signed-in person, acting on their OWN advances only; someone else's answers "That advance was not found."): `GET /api/v1/finance-me/advances`, `POST /api/v1/finance-me/advances/{id}/confirm` (`unlock_method` biometric|pin, optional latitude/longitude), `POST /api/v1/finance-me/advances/{id}/retire`, `GET /api/v1/finance-me/advances/{id}/slip.pdf` (own advance slip as a PDF; counts as an issue in the Steward's log).
 
 Notifications now exist for the advance flow and a once-a-day private digest to the Finance holders; none ever carries an amount. A background job (`cmd.StartFinanceScheduler`, every 30 minutes) runs the checks, the advance reminders and the digest.

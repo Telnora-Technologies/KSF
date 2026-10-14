@@ -1,3 +1,4 @@
+import { TourTarget } from '../tutor/TourTarget'
 import React, { useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import * as Sharing from 'expo-sharing'
@@ -166,7 +167,7 @@ export const DocumentButton: React.FC<{ kind: FinDocKind; id: number; label?: st
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Btn label={label || DOC_KIND_WORDS[kind]} tone={primary ? 'primary' : 'plain'} small={!primary} onPress={() => setOpen(true)} />
+      <TourTarget id="fin.issue_document"><Btn label={label || DOC_KIND_WORDS[kind]} tone={primary ? 'primary' : 'plain'} small={!primary} onPress={() => setOpen(true)} /></TourTarget>
       {open ? <IssueDocumentSheet kind={kind} id={id} onClose={() => setOpen(false)} onIssued={onIssued} /> : null}
     </>
   )

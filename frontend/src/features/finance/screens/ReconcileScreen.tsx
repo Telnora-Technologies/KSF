@@ -1,3 +1,4 @@
+import { TourTarget } from '../../tutor/TourTarget'
 import React, { useEffect, useRef, useState } from 'react'
 import { Text, TouchableOpacity, View } from 'react-native'
 import DateField from '../../../components/DateField'
@@ -266,7 +267,7 @@ const ReconcileScreen = () => {
   return (
     <FinPage title="Reconciliation" subtitle="Books against cash and bank" icon="scale">
       <View style={s.chipRow}>
-        {TABS.map(([k, l]) => <Btn key={k} label={l} tone={tab === k ? 'primary' : 'plain'} small onPress={() => setTab(k)} />)}
+        {TABS.map(([k, l]) => <TourTarget key={k} id={k === 'count' ? 'fin.count_cash' : 'fin.bank_check'}><Btn label={l} tone={tab === k ? 'primary' : 'plain'} small onPress={() => setTab(k)} /></TourTarget>)}
       </View>
       {tab === 'count' && <CountCash />}
       {tab === 'bank' && <BankCheck />}

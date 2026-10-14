@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, Search } from 'lucide-react';
-import { chatApi, ApiChatParticipant } from '../../services/api';
-import { FinAccount, FinAdvance, FinAdvanceStatus, FinReportBody, FinRetirement } from '../../services/financeApi';
+import { financeApi, FinPerson, FinAccount, FinAdvance, FinAdvanceStatus, FinReportBody, FinRetirement } from '../../services/financeApi';
 import { formatKobo, koboToPlain, parseNairaToKobo } from './money';
 import { Badge, Btn, ConfirmDialog, ErrorBox, Field, inputCls, Modal, MoneyField, plainDate, ReceiptLink, ReceiptPhotoField, Select, textareaCls } from './ui';
 
@@ -19,29 +18,32 @@ export const AdvanceStatusBadge: React.FC<{ status: FinAdvanceStatus }> = ({ sta
   <Badge tone={ADV_STATUS[status]?.tone || 'gray'}>{ADV_STATUS[status]?.word || status}</Badge>
 );
 
-/** Search any active person by name and pick one. */
-export const PersonPicker: React.FC<{ value: ApiChatParticipant | null; onChange: (p: ApiChatParticipant | null) => void }> = ({ value, onChange }) => {
-  const [people, setPeople] = useState<ApiChatParticipant[]>([]);
+/** Search active people through the Finance-only list (name and roles only) and pick one. Typing waits a moment before it asks. */
+export const PersonPicker: React.FC<{ value: FinPerson | null; onChange: (p: FinPerson | null) => void }> = ({ value, onChange }) => {
+  const [people, setPeople] = useState<FinPerson[]>([]);
+  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [q, setQ] = useState('');
+  const [asked, setAsked] = useState('');
   useEffect(() => {
+    const t = window.setTimeout(() => setAsked(q.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [q]);
+  useEffect(() => {
+    if (value) return undefined;
     let live = true;
-    chatApi.getChatUsers()
-      .then((r) => { if (live && r.success && Array.isArray(r.data)) setPeople(r.data); })
-      .catch(() => { if (live) setLoadError(true); });
+    setLoading(true); setLoadError(false);
+    financeApi.people(asked, 20)
+      .then((r) => { if (live) { setPeople(r); setLoading(false); } })
+      .catch(() => { if (live) { setLoadError(true); setLoading(false); } });
     return () => { live = false; };
-  }, []);
-  const matches = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const list = words.length === 0 ? people : people.filter((p) => words.every((w) => `${p.name} ${p.user_name}`.toLowerCase().includes(w)));
-    return list.slice(0, 6);
-  }, [people, q]);
+  }, [asked, value]);
   if (value) {
     return (
       <div className="space-y-1">
         <div className="text-sm font-bold text-gray-800">Who is it for?</div>
         <div className="flex items-center justify-between gap-2 rounded-lg border border-gray-300 bg-white p-3 text-gray-900">
-          <span className="font-extrabold">{value.name}</span>
+          <span><span className="font-extrabold">{value.name}</span>{value.role_labels.length > 0 && <span className="block text-xs text-gray-600">{value.role_labels.join(', ')}</span>}</span>
           <Btn kind="plain" small onClick={() => onChange(null)}>Change person</Btn>
         </div>
       </div>
@@ -49,19 +51,21 @@ export const PersonPicker: React.FC<{ value: ApiChatParticipant | null; onChange
   }
   return (
     <div className="space-y-2">
-      <Field label="Who is it for?" hint="Type a name. Anyone who has an account can be given an advance.">
+      <Field label="Who is it for?" hint="Type a name. Anyone with an active account can be given an advance.">
         <div className="relative">
           <Search className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} pl-9`} placeholder="Search by name" aria-label="Search for a person" />
         </div>
       </Field>
-      {loadError && <ErrorBox>The list of people could not be loaded. Close this and try again.</ErrorBox>}
-      {matches.map((p) => (
+      {loadError && <ErrorBox>The list of people could not be loaded. Change the search or close this and try again.</ErrorBox>}
+      {loading && !loadError && <div className="text-sm text-gray-600" role="status">Looking for people...</div>}
+      {!loadError && people.map((p) => (
         <button key={p.id} type="button" onClick={() => onChange(p)} className="w-full text-left min-h-[44px] rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-bold text-gray-900 hover:bg-gray-50">
-          {p.name}<span className="font-normal text-gray-600"> ({p.user_name})</span>
+          {p.name}{p.role_labels.length > 0 && <span className="font-normal text-gray-600"> ({p.role_labels.join(', ')})</span>}
         </button>
       ))}
-      {!loadError && people.length > 0 && matches.length === 0 && <div className="text-sm text-gray-600">Nobody matches that name.</div>}
+      {!loading && !loadError && people.length === 0 && <div className="text-sm text-gray-600">{asked ? 'Nobody matches that name.' : 'There are no active people to show.'}</div>}
+      {!loading && !loadError && people.length >= 20 && <div className="text-xs text-gray-600">Showing the first 20. Type more of the name to narrow it down.</div>}
     </div>
   );
 };

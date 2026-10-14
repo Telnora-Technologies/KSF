@@ -2,6 +2,7 @@ import { LAYOUT_PAGES } from '../shared/GuidePanel';
 import { EXTRA_SCREENS_FIELD } from './extra_field';
 import { EXTRA_SCREENS_ADMIN } from './extra_admin';
 import { EXTRA_SCREENS_OFFICE } from './extra_office';
+import { EXTRA_SCREENS_FINANCE } from './extra_finance';
 
 // Logical screen keys used by lessons -> the website `?page=` names that can show that screen.
 // The first name that exists for the person's role (see LAYOUT_PAGES in GuidePanel) wins; if none
@@ -10,6 +11,7 @@ const SCREEN_PAGES: Record<string, string[]> = {
   ...EXTRA_SCREENS_FIELD,
   ...EXTRA_SCREENS_ADMIN,
   ...EXTRA_SCREENS_OFFICE,
+  ...EXTRA_SCREENS_FINANCE,
   dashboard: ['dashboard'],
   settings: ['settings'],
   notifications: ['notifications'],
@@ -28,7 +30,7 @@ const SCREEN_PAGES: Record<string, string[]> = {
 };
 
 // Every role sidebar has a Chats entry, but LAYOUT_PAGES does not name it.
-const CHAT_BASES = ['/admin', '/secretariat', '/inventory', '/m-and-e', '/gideon', '/access-control', '/surveillance', '/crowd-control', '/traffic-unit', '/quick-response', '/transport'];
+const CHAT_BASES = ['/admin', '/secretariat', '/inventory', '/m-and-e', '/gideon', '/access-control', '/surveillance', '/crowd-control', '/traffic-unit', '/quick-response', '/transport', '/finance'];
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/_/g, '-');
 

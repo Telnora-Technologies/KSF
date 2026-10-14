@@ -15,7 +15,7 @@ const EntryRow: React.FC<{ e: FinEntry; actions?: React.ReactNode; showReceipt?:
             <Badge tone={e.kind === 'reversal' ? 'amber' : isIn ? 'green' : 'gray'}>{kindWord(e.kind)}</Badge>
             {e.reversed && <Badge tone="amber">Reversed</Badge>}
             {e.receipt_missing && <Badge tone="red">Receipt missing</Badge>}
-            {e.receipt_number && <Badge tone="blue">{e.receipt_number}</Badge>}
+            {e.receipt_number && <span data-tour="fin.receipt_number"><Badge tone="blue">{e.receipt_number}</Badge></span>}
           </div>
           <div className="text-sm text-gray-600">
             {plainDate(e.occurred_on || e.created_at?.slice(0, 10))} &middot; {e.account_name || 'Account'}

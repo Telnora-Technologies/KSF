@@ -1,3 +1,4 @@
+import { TourTarget } from '../../tutor/TourTarget'
 import React from 'react'
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
@@ -9,6 +10,7 @@ import { AppHeader } from '../../shared/components/AppHeader'
 import { financeApi } from '../financeApi'
 import { Async, Btn, Card, Empty, EntryCard, Group, monthLabel, useFin, useLoad } from '../ui'
 import { AdvancesSection, MyAdvancesSection, WarningsSection } from '../DashboardCards'
+import { AssistantCard } from '../../shared/components/AttendanceCard'
 
 // The Steward's home: the two big buttons (Add money in / Record a payment), balances per account, this month in and
 // out, receipts to chase, and the latest ten ledger lines.
@@ -33,28 +35,33 @@ const FinanceDashboard = () => {
   // Coming back from another screen (a payment was just saved) shows fresh figures.
   useFocusEffect(React.useCallback(() => { dash.reload(); latest.reload() }, [])) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const stat = (text: string | number, label: string, color: string, onPress?: () => void) => (
+  const stat = (text: string | number, label: string, color: string, onPress?: () => void) => {
+    const el = (
     <TouchableOpacity style={[styles.stat, { backgroundColor: color }]} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${label}: ${text}`}>
       <Text style={styles.statN} adjustsFontSizeToFit numberOfLines={1}>{text}</Text>
       <Text style={styles.statL}>{label}</Text>
     </TouchableOpacity>
-  )
+    )
+    return label.startsWith('Receipts to chase') ? <TourTarget id="fin.receipts_card" style={{ flex: 1 }}>{el}</TourTarget> : el
+  }
 
   return (
     <ScreenContainer edges={['top']} scrollable={false}>
       <AppHeader title="Finance" subtitle="The Faithful Steward" icon="wallet" userAvatar={user?.avatar} />
       <ScrollView contentContainerStyle={{ paddingBottom: 100, gap: 14 }} refreshControl={<RefreshControl refreshing={dash.loading && !!dash.data} onRefresh={refresh} />}>
         <View style={styles.bigRow}>
-          <TouchableOpacity style={[styles.big, { backgroundColor: theme.colors.success }]} onPress={() => go('financeMoneyIn', { new: '1' })} accessibilityRole="button" accessibilityLabel="Add money in">
+          <TourTarget id="fin.add_money_button"><TouchableOpacity style={[styles.big, { backgroundColor: theme.colors.success }]} onPress={() => go('financeMoneyIn', { new: '1' })} accessibilityRole="button" accessibilityLabel="Add money in">
             <Ionicons name="arrow-down-circle" size={26} color="#FFFFFF" /><Text style={styles.bigText}>Add money in</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.big, { backgroundColor: theme.colors.primary }]} onPress={() => go('financePayments', { new: '1' })} accessibilityRole="button" accessibilityLabel="Record a payment">
+          </TouchableOpacity></TourTarget>
+          <TourTarget id="fin.record_payment_button"><TouchableOpacity style={[styles.big, { backgroundColor: theme.colors.primary }]} onPress={() => go('financePayments', { new: '1' })} accessibilityRole="button" accessibilityLabel="Record a payment">
             <Ionicons name="arrow-up-circle" size={26} color="#FFFFFF" /><Text style={styles.bigText}>Record a payment</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.big, { backgroundColor: theme.colors.warning }]} onPress={() => go('financeAdvances', { new: '1' })} accessibilityRole="button" accessibilityLabel="Give an advance">
+          </TouchableOpacity></TourTarget>
+          <TourTarget id="fin.give_advance_button"><TouchableOpacity style={[styles.big, { backgroundColor: theme.colors.warning }]} onPress={() => go('financeAdvances', { new: '1' })} accessibilityRole="button" accessibilityLabel="Give an advance">
             <Ionicons name="cash" size={26} color="#FFFFFF" /><Text style={styles.bigText}>Give an advance</Text>
-          </TouchableOpacity>
+          </TouchableOpacity></TourTarget>
         </View>
+
+        <AssistantCard />
 
         <View style={{ paddingHorizontal: 20, gap: 14 }}>
           <Async state={dash}>{(d) => (
@@ -80,12 +87,12 @@ const FinanceDashboard = () => {
                   <Empty text="There are no accounts yet. Add your first account (for example Cash on hand) in Accounts, then you can record money in." />
                   <Btn label="Go to Accounts" onPress={() => go('financeAccounts')} />
                 </>
-              ) : d.accounts.filter((a) => a.active).map((a) => (
+              ) : <TourTarget id="fin.balances"><View style={{ gap: 14 }}>{d.accounts.filter((a) => a.active).map((a) => (
                 <TouchableOpacity key={a.id} style={s.card} onPress={() => go('financeLedger', { account: String(a.id) })} accessibilityRole="button" accessibilityLabel={`${a.name}, balance ${a.balance}`}>
                   <Text style={s.label}>{a.name}</Text>
                   <Text style={[styles.balance, a.balance_kobo < 0 && { color: theme.colors.error }]}>{a.balance}</Text>
                 </TouchableOpacity>
-              ))}
+              ))}</View></TourTarget>}
             </>
           )}</Async>
 

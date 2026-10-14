@@ -42,9 +42,9 @@ func tutorHistoryLine(h tutorUC.HistoryItem) string {
 	return s + "."
 }
 
-func preTutorHistory(_ *gorm.DB, text string, f fields) []string {
+func preTutorHistory(db *gorm.DB, text string, f fields) []string {
 	delete(f, "lesson")
-	if id := tutorLessonIn(spoken(normalise(text))); id != "" {
+	if id := tutorLessonInAs(spoken(normalise(text)), tutorHoldsFinance(adminActor(db, f))); id != "" {
 		f["lesson"] = id
 	}
 	return nil

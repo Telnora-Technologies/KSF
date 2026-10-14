@@ -4,6 +4,7 @@ package api
 // Steward's private warnings, and the three "finance-me" routes a person uses for their OWN advances.
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"github.com/ksf-service/pkg/finance/usecase"
@@ -249,13 +250,13 @@ func ListWarningSettings(w http.ResponseWriter, r *http.Request) {
 
 func SaveWarningSetting(w http.ResponseWriter, r *http.Request) {
 	var b struct {
-		Enabled *bool            `json:"enabled"`
-		Params  map[string]int64 `json:"params"`
+		Enabled *bool                      `json:"enabled"`
+		Params  map[string]json.RawMessage `json:"params"`
 	}
 	if !body(w, r, &b) {
 		return
 	}
-	v, err := usecase.SaveWarningSetting(req.GetLoggedInUser(r), muxVar(r, "check_key"), b.Enabled, b.Params)
+	v, err := usecase.SaveWarningSettingFlex(req.GetLoggedInUser(r), muxVar(r, "check_key"), b.Enabled, b.Params)
 	if err != nil {
 		fail(w, err)
 		return

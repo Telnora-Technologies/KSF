@@ -4,6 +4,7 @@ package api
 // Every route is behind AuthMiddlewareFinance (Finance holders only); the use case checks again.
 
 import (
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -94,16 +95,39 @@ func GetSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func SaveSettings(w http.ResponseWriter, r *http.Request) {
-	var b map[string]int64
+	var b map[string]json.RawMessage
 	if !body(w, r, &b) {
 		return
 	}
-	v, err := usecase.SaveSettings(req.GetLoggedInUser(r), b)
+	v, err := usecase.SaveSettingsFlex(req.GetLoggedInUser(r), b)
 	if err != nil {
 		fail(w, err)
 		return
 	}
 	ok(w, v, "Settings saved")
+}
+
+// GetSettingsDetail is the Steward-facing list: each setting with its unit, label, help, bounds and naira text.
+func GetSettingsDetail(w http.ResponseWriter, r *http.Request) {
+	v, err := usecase.GetSettingsDetail(req.GetLoggedInUser(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Settings retrieved")
+}
+
+// SearchPeople is the Finance-only people picker: id, name and role labels of active people, nothing private.
+func SearchPeople(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	offset, _ := strconv.Atoi(q.Get("offset"))
+	v, err := usecase.SearchPeople(req.GetLoggedInUser(r), q.Get("q"), limit, offset)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "People retrieved")
 }
 
 // ---- accounts, categories, projects
@@ -489,6 +513,8 @@ func RouterWith(router *mux.Router, auth mux.MiddlewareFunc, meAuth mux.Middlewa
 	g.HandleFunc("/audit", ListAudit).Methods("GET")
 	g.HandleFunc("/settings", GetSettings).Methods("GET")
 	g.HandleFunc("/settings", SaveSettings).Methods("PUT")
+	g.HandleFunc("/settings/detail", GetSettingsDetail).Methods("GET")
+	g.HandleFunc("/people", SearchPeople).Methods("GET")
 	g.HandleFunc("/accounts", ListAccounts).Methods("GET")
 	g.HandleFunc("/accounts", CreateAccount).Methods("POST")
 	g.HandleFunc("/accounts/{id:[0-9]+}", UpdateAccount).Methods("PATCH")

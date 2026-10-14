@@ -200,7 +200,7 @@ export const DocumentButton: React.FC<{ kind: FinDocKind; id: number; label?: st
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Btn kind={primary ? 'primary' : 'plain'} small={!primary} onClick={() => setOpen(true)}><FileText className="w-4 h-4" />{label || DOC_KIND_WORDS[kind]}</Btn>
+      <Btn data-tour="fin.issue_document" kind={primary ? 'primary' : 'plain'} small={!primary} onClick={() => setOpen(true)}><FileText className="w-4 h-4" />{label || DOC_KIND_WORDS[kind]}</Btn>
       {open && <IssueDocumentDialog kind={kind} id={id} onClose={() => setOpen(false)} onIssued={onIssued} />}
     </>
   );
