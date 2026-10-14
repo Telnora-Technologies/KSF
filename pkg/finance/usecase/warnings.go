@@ -23,6 +23,7 @@ import (
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/safego"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type paramDef struct {
@@ -485,7 +486,10 @@ func RunDigest() int {
 	if t.Hour() < 7 {
 		return 0
 	}
-	if err := db.Create(&model.JobRun{Job: "digest", Day: t.Format("2006-01-02"), At: t}).Error; err != nil {
+	// "Do nothing on a clash" keeps the claim quiet: on MySQL a plain insert that hits the unique day row writes
+	// a red error line into the log every 30 minutes for the rest of the day.
+	res := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&model.JobRun{Job: "digest", Day: t.Format("2006-01-02"), At: t})
+	if res.Error != nil || res.RowsAffected == 0 {
 		return 0 // already claimed today
 	}
 	_, n := thingsToLookAt(db)

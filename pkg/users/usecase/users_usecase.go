@@ -1257,8 +1257,14 @@ func EnforceFinanceCap(tx *gorm.DB, userID uint, roleIDs []uint) error {
 	if !wants {
 		return nil
 	}
+	// Two grants arriving at the same moment must take turns. The Finance role row is locked first (one lock that
+	// every grant of this role waits on), and the holders are then read with a locking read, which sees what the
+	// grant that went first has just saved. A plain read here would still show the old picture and let both pass.
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&userModel.Roles{}, fin.ID).Error; err != nil {
+		return exception.HandleDBError(err)
+	}
 	var holderIDs []uint
-	if err := tx.Table("user_roles").Where("role_id = ?", fin.ID).Distinct().Pluck("user_id", &holderIDs).Error; err != nil {
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Table("user_roles").Where("role_id = ?", fin.ID).Pluck("user_id", &holderIDs).Error; err != nil {
 		return exception.HandleDBError(err)
 	}
 	if len(holderIDs) == 0 {

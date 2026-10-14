@@ -319,14 +319,20 @@ func nextDocNumber(tx *gorm.DB, kind string) (string, error) {
 	year := now().In(wat).Year()
 	for attempt := 0; attempt < 8; attempt++ {
 		var r sumRow
-		tx.Clauses(clause.Locking{Strength: "UPDATE"}).Model(&model.DocumentNumber{}).Select("COALESCE(MAX(seq), 0) AS s").
-			Where("kind = ? AND year = ?", kind, year).Scan(&r)
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Model(&model.DocumentNumber{}).Select("COALESCE(MAX(seq), 0) AS s").
+			Where("kind = ? AND year = ?", kind, year).Scan(&r).Error; err != nil {
+			return "", err // a deadlock rolls the whole transaction back: finTx runs it again
+		}
 		seq := int(r.S) + 1
 		dn := model.DocumentNumber{Kind: kind, Year: year, Seq: seq, Number: fmt.Sprintf("%s-%d-%04d", docPrefix(kind), year, seq)}
 		sp := fmt.Sprintf("dn%d", attempt)
 		tx.SavePoint(sp)
-		if err := tx.Create(&dn).Error; err == nil {
+		err := tx.Create(&dn).Error
+		if err == nil {
 			return dn.Number, nil
+		}
+		if isRetryableDBError(err) {
+			return "", err
 		}
 		tx.RollbackTo(sp)
 	}

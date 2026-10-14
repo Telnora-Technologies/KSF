@@ -12,10 +12,12 @@ package usecase
 import (
 	"errors"
 	"fmt"
+	"math/rand"
 	"strings"
 	"sync"
 	"time"
 
+	mysqlDriver "github.com/go-sql-driver/mysql"
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/finance/model"
 	userModel "github.com/ksf-service/pkg/users/model"
@@ -308,9 +310,29 @@ func flushAttempts(db *gorm.DB) {
 
 // finTx runs fn in a transaction and then records any refused back-dating attempts in Finance's own trail.
 func finTx(db *gorm.DB, fn func(tx *gorm.DB) error) error {
-	err := db.Transaction(fn)
+	var err error
+	for attempt := 0; attempt < 12; attempt++ {
+		err = db.Transaction(fn)
+		if !isRetryableDBError(err) {
+			break
+		}
+		// MySQL rolled the whole transaction back because two requests wanted the same rows at once
+		// (a deadlock or a lock wait that ran out). Nothing was saved, so run it again after a short,
+		// slightly different pause for each request.
+		time.Sleep(time.Duration(5+rand.Intn(25*(attempt+1))) * time.Millisecond)
+	}
 	flushAttempts(db)
 	return err
+}
+
+// isRetryableDBError is true for MySQL's "deadlock found" (1213) and "lock wait timeout" (1205): the whole
+// transaction was rolled back and is safe to run again.
+func isRetryableDBError(err error) bool {
+	var me *mysqlDriver.MySQLError
+	if errors.As(err, &me) {
+		return me.Number == 1213 || me.Number == 1205
+	}
+	return false
 }
 
 // ---------------------------------------------------------------- receipt numbers
@@ -323,13 +345,19 @@ func nextReceiptNumber(tx *gorm.DB) (string, error) {
 		var r sumRow
 		// A locking read sees the newest committed number (not an older snapshot) and makes a simultaneous
 		// request wait its turn.
-		tx.Clauses(clause.Locking{Strength: "UPDATE"}).Model(&model.ReceiptNumber{}).Select("COALESCE(MAX(seq), 0) AS s").Where("year = ?", year).Scan(&r)
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Model(&model.ReceiptNumber{}).Select("COALESCE(MAX(seq), 0) AS s").Where("year = ?", year).Scan(&r).Error; err != nil {
+			return "", err // a deadlock rolls the whole transaction back: finTx runs it again
+		}
 		seq := int(r.S) + 1
 		rn := model.ReceiptNumber{Year: year, Seq: seq, Number: fmt.Sprintf("KSF-%d-%04d", year, seq)}
 		sp := fmt.Sprintf("rn%d", attempt)
 		tx.SavePoint(sp)
-		if err := tx.Create(&rn).Error; err == nil {
+		err := tx.Create(&rn).Error
+		if err == nil {
 			return rn.Number, nil
+		}
+		if isRetryableDBError(err) {
+			return "", err
 		}
 		tx.RollbackTo(sp)
 	}
