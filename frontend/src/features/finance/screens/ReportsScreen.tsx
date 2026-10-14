@@ -3,7 +3,8 @@ import { Text, View } from 'react-native'
 import DateField from '../../../components/DateField'
 import { financeApi, FinCategoryTotal } from '../financeApi'
 import { formatKobo } from '../money'
-import { Async, Banner, Btn, Card, ConfirmSheet, Empty, FinPage, Muted, OptionPicker, Pill, monthLabel, monthRange, plainDay, recentMonths, thisMonth, useFin, useLoad, whenLabel } from '../ui'
+import ChurchReport from '../ChurchReport'
+import { Async, Banner, Btn, Card, ConfirmSheet, Empty, FinPage, Muted, OptionPicker, Pill, Sheet, monthLabel, monthRange, plainDay, recentMonths, thisMonth, useFin, useLoad, whenLabel } from '../ui'
 
 // Reports: the monthly statement, spending by category, the audit pack, and closing a month.
 // (The spreadsheet download of the audit pack is on the website.)
@@ -100,15 +101,43 @@ const AuditPack: React.FC = () => {
   )
 }
 
+// What is still undone for a month, shown BEFORE it is closed. Closing is never refused because of these; they are only a reminder.
+const ChecklistSheet: React.FC<{ month: string; canClose: boolean; onClose: () => void; onContinue: () => void }> = ({ month, canClose, onClose, onContinue }) => {
+  const { s } = useFin()
+  const list = useLoad(() => financeApi.checklist(month), [month])
+  return (
+    <Sheet title={`Before closing ${monthLabel(month)}`} onClose={onClose}>
+      <Async state={list}>{(c) => (
+        <View style={{ gap: 10 }}>
+          {!c.ended ? <Banner tone="warn" text={`${monthLabel(month)} has not ended yet, so it cannot be closed. This is how it looks so far.`} /> : null}
+          <Muted text={c.open_items === 0 ? 'Everything is done.' : `${c.open_items} thing${c.open_items === 1 ? ' is' : 's are'} still open. You can close the month anyway; this is only a reminder.`} />
+          {c.items.map((it) => (
+            <View key={it.key} style={[s.card, { borderColor: it.open ? '#F59E0B' : '#10B981' }]}>
+              <Text style={s.cardTitle}>{it.open ? 'To do: ' : 'Done: '}{it.label}{it.open ? ` (${it.count})` : ''}</Text>
+              <Text style={s.line}>{it.detail}</Text>
+            </View>
+          ))}
+          {canClose && c.ended ? <Btn label={c.open_items === 0 ? 'Continue to close the month' : 'Close the month anyway'} tone="danger" onPress={onContinue} /> : null}
+          <Btn label={canClose && c.ended ? 'Not now' : 'Close this window'} tone="plain" onPress={onClose} />
+        </View>
+      )}</Async>
+    </Sheet>
+  )
+}
+
 const Months: React.FC = () => {
   const { s } = useFin()
   const closed = useLoad(() => financeApi.months(), [])
   const [closing, setClosing] = useState<string | null>(null)
-  const [notice, setNotice] = useState<{ text: string; warn?: boolean } | null>(null)
+  const [checking, setChecking] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ text: string; warn?: boolean; list?: string[] } | null>(null)
   const now = thisMonth()
   return (
     <View style={{ gap: 12 }}>
       {notice ? <Banner tone={notice.warn ? 'warn' : 'good'} text={notice.text} onClose={() => setNotice(null)} /> : null}
+      {notice?.list && notice.list.length > 0 ? (
+        <Banner tone="warn" text={`These things were still open when the month was closed:\n${notice.list.map((w) => `- ${w}`).join('\n')}`} />
+      ) : null}
       <Muted text="A month can be closed only after it has ended. Closing it locks it: no money can be dated into it any more." />
       <Async state={closed}>{(rows) => {
         const status = new Map(rows.map((m) => [m.month, m]))
@@ -125,12 +154,17 @@ const Months: React.FC = () => {
                   </View>
                   {c ? <Pill text="Closed" /> : over ? null : <Pill text="Open" tone="green" />}
                 </View>
-                {!c && over ? <Btn label="Close this month" tone="plain" small onPress={() => setClosing(m)} /> : null}
+                {!c && over ? <Btn label="Close this month" tone="plain" small onPress={() => setChecking(m)} /> : null}
+                {!c && !over ? <Btn label="See the checklist" tone="plain" small onPress={() => setChecking(`view:${m}`)} /> : null}
               </View>
             )
           })}</View>
         )
       }}</Async>
+      {checking && (
+        <ChecklistSheet month={checking.replace('view:', '')} canClose={!checking.startsWith('view:')} onClose={() => setChecking(null)}
+          onContinue={() => { const m = checking; setChecking(null); setClosing(m) }} />
+      )}
       {closing && (
         <ConfirmSheet title={`Close ${monthLabel(closing)}?`}
           text={`Close ${monthLabel(closing)}? After this, nothing can be dated into ${monthLabel(closing)}.`}
@@ -139,8 +173,8 @@ const Months: React.FC = () => {
           onConfirm={async () => {
             const r = await financeApi.closeMonth(closing)
             setClosing(null)
-            setNotice(r.receipts_missing > 0
-              ? { text: `${monthLabel(closing)} is closed. ${r.receipts_missing} payment${r.receipts_missing === 1 ? ' still has' : 's still have'} no receipt, so please keep chasing ${r.receipts_missing === 1 ? 'it' : 'them'}.`, warn: true }
+            setNotice(r.receipts_missing > 0 || (r.warnings && r.warnings.length > 0)
+              ? { text: `${monthLabel(closing)} is closed.${r.receipts_missing > 0 ? ` ${r.receipts_missing} payment${r.receipts_missing === 1 ? ' still has' : 's still have'} no receipt, so please keep chasing ${r.receipts_missing === 1 ? 'it' : 'them'}.` : ''}`, warn: true, list: r.warnings }
               : { text: `${monthLabel(closing)} is closed.` })
             closed.reload()
           }} />
@@ -149,7 +183,7 @@ const Months: React.FC = () => {
   )
 }
 
-const TABS: [string, string][] = [['statement', 'Monthly statement'], ['category', 'By category'], ['pack', 'Audit pack'], ['months', 'Months']]
+const TABS: [string, string][] = [['statement', 'Monthly statement'], ['church', 'Report for Koinonia Global'], ['category', 'By category'], ['pack', 'Audit pack'], ['months', 'Months']]
 
 const ReportsScreen = () => {
   const { s } = useFin()
@@ -160,6 +194,7 @@ const ReportsScreen = () => {
         {TABS.map(([k, l]) => <Btn key={k} label={l} tone={tab === k ? 'primary' : 'plain'} small onPress={() => setTab(k)} />)}
       </View>
       {tab === 'statement' && <Statement />}
+      {tab === 'church' && <ChurchReport />}
       {tab === 'category' && <ByCategory />}
       {tab === 'pack' && <AuditPack />}
       {tab === 'months' && <Months />}

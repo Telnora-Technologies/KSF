@@ -1,0 +1,130 @@
+package usecase
+
+// Guides for the Finance role (the Faithful Steward). Only the people who hold the role see them: not the Admin, not
+// a Gideon, nobody else. Written in the real words of the Assistant's sentences. There is no approval step and no
+// request: the Steward decides, and the record (append-only, nothing deleted) is what keeps everyone honest.
+
+import "github.com/ksf-service/pkg/guide/model"
+
+const catFinance = "Finance"
+
+var forFinance = []string{model.AudienceFinance}
+
+func init() {
+	catalog = append(catalog, financeGuides...)
+}
+
+var financeGuides = []guideTopic{
+	{Topic: model.Topic{
+		ID: "fin-money-in", Title: "How do I record money that came in?", Category: catFinance, Audience: forFinance,
+		Keywords: []string{"money in", "record income", "received money", "donation", "offering", "church allocation arrived", "receipt number", "who gave", "income"},
+		Intro:    "Every naira that comes in is written down with where it came from, and gets the next printable receipt number.",
+		Steps: []string{
+			"Tell the Assistant, for example: “received 50k from Mrs Ade” or “the church released 500k for Q4 and it is in the bank”.",
+			"Check the summary: who it came from, the amount, the kind of money, the account and the day. Fix anything by saying, for example, “no, 60k” or “into the bank”.",
+			"Tap Yes. You are given the receipt number (like KSF-2026-0004).",
+			"Or open Finance, then Money in, fill the form and save.",
+		},
+		Tip: "Say amounts the way you speak: 15k, N15,000, fifteen thousand, two and half million. If I am not sure what you meant, I ask “Did you mean N15,000?”.",
+	}},
+	{Topic: model.Topic{
+		ID: "fin-payment", Title: "How do I record a payment?", Category: catFinance, Audience: forFinance,
+		Keywords: []string{"payment", "pay", "paid", "expense", "spent", "record a payment", "pay someone", "receipt", "receipt photo", "which account", "category"},
+		Intro:    "A payment names who was paid, how much, from which account, and what it was for.",
+		Steps: []string{
+			"Tell the Assistant: “paid Musa 15k for fuel”. It suggests the category from earlier payments to the same person, and the account you used last time (or Cash on hand).",
+			"Read the summary. It warns you if the same payment looks already made (“You paid Musa N15,000 on Tuesday. Same again?”), if the amount is far above the usual, or if the account would go below zero.",
+			"Tap Yes. The payment is saved and you are told by which day the receipt photo is due.",
+			"Add the receipt photo from the Payments screen when you have it.",
+		},
+		Tip: "A payment can never be edited or deleted. If it was wrong, reverse it with a reason.",
+	}},
+	{Topic: model.Topic{
+		ID: "fin-advance", Title: "How do I give someone an advance, and how do they account for it?", Category: catFinance, Audience: forFinance,
+		Keywords: []string{"advance", "give advance", "retire", "retirement", "account for", "float", "cash advance", "spent and returned", "hand back", "overdue advance"},
+		Intro:    "An advance is cash a person holds until they say what they spent and hand back the rest.",
+		Steps: []string{
+			"Say, for example: “give Kemi an advance of 50k for the outreach, due Friday”. Say “collected in person” if they took the cash from you.",
+			"Unless you said in person, the person is asked to confirm in their app with their fingerprint or PIN. That is your proof.",
+			"They report what they spent and what they hand back in their app. For a person without the app, say: “Kemi spent 12k and returned 8k”.",
+			"If it adds up, tap Yes. If it does not, I tell you by how much, and you can accept it with a reason (it is booked as Unaccounted) or ask them for the rest.",
+		},
+		Tip: "People are reminded on the due day, then 3 and 7 days later, then every week. The reminders never carry an amount.",
+	}},
+	{Topic: model.Topic{
+		ID: "fin-reverse", Title: "I made a mistake. How do I put it right?", Category: catFinance, Audience: forFinance,
+		Keywords: []string{"mistake", "wrong", "reverse", "undo", "correct", "wrong amount", "wrong person", "entered twice", "duplicate", "cancel a payment"},
+		Steps: []string{
+			"Say, for example: “reverse the last payment, it was entered twice”, “reverse the 15k to Musa” or “reverse #123”.",
+			"Read which entry I found, then tap Yes. A reversal is a new line with your reason, dated today; the original stays in the books.",
+			"Then record the right payment or income again.",
+		},
+		Tip: "Nothing is ever deleted. A reversal can be made once and cannot itself be reversed. Reversing one half of a transfer reverses both.",
+	}},
+	{Topic: model.Topic{
+		ID: "fin-count", Title: "How do I count the cash?", Category: catFinance, Audience: forFinance,
+		Keywords: []string{"count", "cash count", "counted", "petty cash", "difference", "box", "till", "reconcile", "bank check", "statement"},
+		Steps: []string{
+			"Count the notes, then tell the Assistant: “I counted 125,000 in cash”.",
+			"If it matches the books, tap Yes. If it differs, I say by how much and ask for a short reason, which is kept.",
+			"The difference is written as one adjustment line. The books are never edited.",
+			"For the bank, open Finance, then Bank check, and enter the statement balance.",
+		},
+		Tip: "Count at the end of every month before you close it.",
+	}},
+	{Topic: model.Topic{
+		ID: "fin-budget", Title: "How do I set a budget, and see what is left?", Category: catFinance, Audience: forFinance,
+		Keywords: []string{"budget", "set a budget", "change a budget", "what is left", "forecast", "run out", "over budget", "afford", "can we afford"},
+		Steps: []string{
+			"Say: “set the transport budget to 80k” (for this month), or “set the welfare budget for 2026 to 600k”.",
+			"To change one that exists, I ask for the reason and keep the old amount, the new amount and the reason.",
+			"Ask: “what is left in welfare”, “forecast for transport”, or “can we afford 200k for transport”.",
+		},
+		Tip: "The forecast says on which day a budget runs out at the current pace, and by how many days early.",
+	}},
+	{Topic: model.Topic{
+		ID: "fin-close", Title: "How do I close a month?", Category: catFinance, Audience: forFinance,
+		Keywords: []string{"close month", "close the month", "month end", "lock", "checklist", "before closing", "close september", "close october"},
+		Steps: []string{
+			"Ask first: “what do I need to do before closing October”. I list the receipts missing, open advances, reports waiting, bank checks, budgets over and cash counts.",
+			"When you are ready, say “close October”. I read the checklist again, and you tap Yes.",
+			"A month can be closed only after it has ended. After closing, nothing can be added to it and it cannot be opened again.",
+			"A later correction is a reversal dated into the open month.",
+		},
+		Tip: "Closing is never refused because of the checklist: the choice is yours, and the open items are recorded.",
+	}},
+	{Topic: model.Topic{
+		ID: "fin-warnings", Title: "What are the warnings, and what do I do with them?", Category: catFinance, Audience: forFinance,
+		Keywords: []string{"warning", "warnings", "flag", "flagged", "why did you flag", "understood", "alert", "duplicate payment", "unusual amount", "budget burn", "cash runway"},
+		Intro:    "The checks look at the books for you and say why with the exact numbers. They are private to you.",
+		Steps: []string{
+			"Ask: “any warnings”. Each one says what it saw.",
+			"Ask: “why did you flag that” to see the reasons and the numbers behind it.",
+			"If it is fine, say “mark the duplicate warning understood, the church approved it”. Your note is kept. It comes back only if the problem gets worse.",
+			"Say “run the checks now” to refresh the list.",
+		},
+		Tip: "You can switch a check off or change its limits in the Finance settings.",
+	}},
+	{Topic: model.Topic{
+		ID: "fin-church-report", Title: "How do I get the report for Koinonia Global?", Category: catFinance, Audience: forFinance,
+		Keywords: []string{"church report", "koinonia", "report for the church", "monthly account", "audit pack", "print the report", "export", "csv"},
+		Steps: []string{
+			"Ask: “give me the report for the church for October”. I give you the headline numbers.",
+			"Open Finance, then Reports, then “Report for Koinonia Global”. Pick the month, quarter or year.",
+			"Print it, or save it as a file. The audit pack lists every line for a period.",
+		},
+		Tip: "You hand the report over yourself. Nobody else can see it, and the app never sends it anywhere.",
+	}},
+	{Topic: model.Topic{
+		ID: "fin-assistant", Title: "What can I tell the Assistant about money?", Category: catFinance, Audience: forFinance,
+		Keywords: []string{"assistant", "sentences", "what can i say", "voice", "ask the assistant", "examples", "money wording", "15k"},
+		Intro:    "Say it in your own words. I show what I will do and wait for Yes. Nobody else can use any of this.",
+		Steps: []string{
+			"Do: “paid Musa 15k for fuel”, “received 50k from Mrs Ade”, “move 40k from cash to the bank”, “give Kemi an advance of 50k”, “Kemi spent 12k and returned 8k”.",
+			"Correct: “no, 25k”, “change it to the bank”, “make it welfare not transport”, “why?”.",
+			"Ask: “how much do we have”, “how much have we spent on transport this month”, “what is left in welfare”, “who holds advances”, “what is overdue”, “last 10 payments to Musa”, “how is October looking”.",
+			"Several at once: “pay Musa 20k for fuel and give Kemi an advance of 50k”. I show all of them and one Yes does them in order.",
+		},
+		Tip: "Amounts can be 15k, N15,000, 15000, fifteen thousand, two and half million, even with small spelling slips. If I am unsure I ask.",
+	}},
+}

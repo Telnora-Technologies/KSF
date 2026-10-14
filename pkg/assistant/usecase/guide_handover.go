@@ -39,8 +39,11 @@ func handOverToGuide(actor userModel.Users, text string) ([]string, bool) {
 		return append(msgs, "Or tap one of these:"), true
 	}
 	// nothing matched anywhere: keep the question, so we learn what to teach next
-	if len(strings.Fields(text)) >= 3 {
+	if len(strings.Fields(text)) >= 3 && !financeKeepsPrivate(actor, text) {
 		_, _, _ = guideUsecase.SaveQuestion(actor, guideModel.AskRequest{Text: text})
+	}
+	if financeKeepsPrivate(actor, text) {
+		return []string{"I do not know that one yet. I have not saved it anywhere, because Finance questions stay private. Try the Guide card, or say it another way.", "Or tap one of these:"}, true
 	}
 	return []string{"I do not know that one yet. I have saved your question so the Admin can see it. You can also ask your team lead or the Admin with the button below.", "Or tap one of these:"}, true
 }

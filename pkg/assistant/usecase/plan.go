@@ -23,7 +23,6 @@ import (
 
 	"github.com/ksf-service/pkg/assistant/model"
 	userModel "github.com/ksf-service/pkg/users/model"
-	userrepo "github.com/ksf-service/pkg/users/repository"
 	"gorm.io/gorm"
 )
 
@@ -277,7 +276,7 @@ func executePlan(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, hash
 	for i, st := range steps {
 		sfl := findFlow(st.FlowID)
 		if sfl == nil || !allowedFor(db, actor, sfl) {
-			userrepo.UpdateAuditLog(actor, "assistant_refused", "a plan step was refused: "+st.Title)
+			auditFlow(st.FlowID, actor, "assistant_refused", "a plan step was refused: "+st.Title)
 			resp.Messages = []string{fmt.Sprintf("Step %d (%s) is not something your role can do now. Nothing was done.", i+1, st.Title)}
 			return resp
 		}
@@ -296,7 +295,7 @@ func executePlan(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, hash
 		lines := sfl.Summary(db, st.Fields)
 		res, err := sfl.Execute(db, actor, st.Fields)
 		if err != nil {
-			userrepo.UpdateAuditLog(actor, "assistant_failed", fmt.Sprintf("the KSF Assistant stopped a plan at step %d, %s. Asked: %s. Reason: %s", i+1, st.Title, summaryForAudit(lines), err.Error()))
+			auditFlow(sfl.ID, actor, "assistant_failed", fmt.Sprintf("the KSF Assistant stopped a plan at step %d, %s. Asked: %s. Reason: %s", i+1, st.Title, summaryForAudit(lines), err.Error()))
 			out := []string{}
 			if len(done) > 0 {
 				out = append(out, "I did only part of the plan.")
@@ -317,7 +316,7 @@ func executePlan(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, hash
 			dropPlan(actor.ID, pid)
 			return resp
 		}
-		userrepo.UpdateAuditLog(actor, "assistant", "used the KSF Assistant (step "+fmt.Sprint(i+1)+" of "+fmt.Sprint(len(steps))+"): "+sfl.Title+". "+summaryForAudit(lines))
+		auditFlow(sfl.ID, actor, "assistant", "used the KSF Assistant (step "+fmt.Sprint(i+1)+" of "+fmt.Sprint(len(steps))+"): "+sfl.Title+". "+summaryForAudit(lines))
 		first := st.Title
 		if len(res.Messages) > 0 {
 			first = res.Messages[0]

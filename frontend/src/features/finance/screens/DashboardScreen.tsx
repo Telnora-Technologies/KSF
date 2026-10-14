@@ -8,6 +8,7 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { financeApi } from '../financeApi'
 import { Async, Btn, Card, Empty, EntryCard, Group, monthLabel, useFin, useLoad } from '../ui'
+import { AdvancesSection, MyAdvancesSection, WarningsSection } from '../DashboardCards'
 
 // The Steward's home: the two big buttons (Add money in / Record a payment), balances per account, this month in and
 // out, receipts to chase, and the latest ten ledger lines.
@@ -15,7 +16,9 @@ import { Async, Btn, Card, Empty, EntryCard, Group, monthLabel, useFin, useLoad 
 // EXTENSION POINT for the next helper (advances, warnings, the church report): write a section component and list it in
 // EXTRA_SECTIONS below; nothing else in this file needs to change.
 const EXTRA_SECTIONS: React.FC[] = [
-  // NEXT HELPER: Warnings (each with its plain "why"), Advances held, Report for Koinonia Global.
+  MyAdvancesSection,
+  WarningsSection,
+  AdvancesSection,
 ]
 
 const go = (screen: string, params?: Record<string, string>) => router.push({ pathname: `/(app)/${screen}`, params } as any)
@@ -47,6 +50,9 @@ const FinanceDashboard = () => {
           </TouchableOpacity>
           <TouchableOpacity style={[styles.big, { backgroundColor: theme.colors.primary }]} onPress={() => go('financePayments', { new: '1' })} accessibilityRole="button" accessibilityLabel="Record a payment">
             <Ionicons name="arrow-up-circle" size={26} color="#FFFFFF" /><Text style={styles.bigText}>Record a payment</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.big, { backgroundColor: theme.colors.warning }]} onPress={() => go('financeAdvances', { new: '1' })} accessibilityRole="button" accessibilityLabel="Give an advance">
+            <Ionicons name="cash" size={26} color="#FFFFFF" /><Text style={styles.bigText}>Give an advance</Text>
           </TouchableOpacity>
         </View>
 
@@ -98,7 +104,10 @@ const FinanceDashboard = () => {
             {tile(styles, 'wallet-outline', theme.colors.info, 'Accounts', 'Balances, move money', () => go('financeAccounts'))}
             {tile(styles, 'book-outline', theme.colors.primary, 'Ledger', 'Every line, reverse', () => go('financeLedger'))}
             {tile(styles, 'pie-chart-outline', theme.colors.warning, 'Budgets', 'And church releases', () => go('financeBudgets'))}
-            {tile(styles, 'bar-chart-outline', theme.colors.success, 'Reports', 'Statement, close a month', () => go('financeReports'))}
+            {tile(styles, 'bar-chart-outline', theme.colors.success, 'Reports', 'Statement, church report, close a month', () => go('financeReports'))}
+            {tile(styles, 'cash-outline', theme.colors.warning, 'Advances', 'Give, report, accept', () => go('financeAdvances'))}
+            {tile(styles, 'scale-outline', theme.colors.info, 'Reconciliation', 'Count cash, bank check', () => go('financeReconcile'))}
+            {tile(styles, 'shield-checkmark-outline', theme.colors.error, 'Warnings', 'What to look at, and why', () => go('financeWarnings'))}
           </View>
         </View>
       </ScrollView>

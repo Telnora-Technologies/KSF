@@ -212,6 +212,11 @@ func openingBase(db *gorm.DB, actor userModel.Users) model.Response {
 	if line := morningOpeningLine(actor); line != "" {
 		resp.Messages = append([]string{resp.Messages[0], line}, resp.Messages[1:]...)
 	}
+	// An Admin who also holds the Finance role sees the private Finance line; an Admin alone never does.
+	if lines, fix := financeOpening(db, actor); len(lines) > 0 {
+		resp.Messages = append(resp.Messages, lines...)
+		br.Follow = append(br.Follow, fix...)
+	}
 	resp.Messages = append(resp.Messages, "What would you like me to do?")
 	resp.Menu = append(br.Follow, menu(db, actor)...)
 	return resp

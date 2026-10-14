@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutGrid, ArrowDownCircle, ArrowUpCircle, BookOpen, Landmark, PiggyBank, Receipt, BarChart3, ListChecks, History, MessageSquare, Settings } from 'lucide-react';
+import { LayoutGrid, ArrowDownCircle, ArrowUpCircle, BookOpen, Landmark, PiggyBank, Receipt, BarChart3, ListChecks, History, MessageSquare, Settings, HandCoins, Scale, ShieldAlert } from 'lucide-react';
 import RoleSidebar, { RoleNavItem } from './RoleSidebar';
 
 interface FinanceSidebarProps {
@@ -12,11 +12,14 @@ interface FinanceSidebarProps {
 // The Faithful Steward's pages. The same list is on the phone (frontend/app/(app)/_layout.tsx, role "finance").
 const ITEMS: RoleNavItem[] = [
   { id: 'dashboard', title: 'Dashboard', icon: LayoutGrid },
+  { id: 'warnings', title: 'Warnings', icon: ShieldAlert },
   { id: 'money-in', title: 'Money in', icon: ArrowDownCircle },
   { id: 'payments', title: 'Payments', icon: ArrowUpCircle },
+  { id: 'advances', title: 'Advances', icon: HandCoins },
   { id: 'ledger', title: 'Ledger', icon: BookOpen },
   { id: 'accounts', title: 'Accounts', icon: Landmark },
   { id: 'budgets', title: 'Budgets', icon: PiggyBank },
+  { id: 'reconcile', title: 'Reconciliation', icon: Scale },
   { id: 'receipts', title: 'Receipts to chase', icon: Receipt },
   { id: 'reports', title: 'Reports', icon: BarChart3 },
   { id: 'setup', title: 'Categories & rules', icon: ListChecks },

@@ -488,6 +488,10 @@ export default function AppLayout() {
     financeReports: { title: 'Reports', icon: 'bar-chart-outline' },
     financeSetup: { title: 'Categories & rules', icon: 'list-outline' },
     financeAudit: { title: 'Audit trail', icon: 'time-outline' },
+    financeAdvances: { title: 'Advances', icon: 'cash-outline' },
+    financeReconcile: { title: 'Reconciliation', icon: 'scale-outline' },
+    financeWarnings: { title: 'Warnings', icon: 'shield-checkmark-outline' },
+    financeMyAdvances: { title: 'My advances', icon: 'cash-outline' },
   };
 
   const roleTabConfigs: Record<string, Record<string, { title?: string; icon?: string }>> = {
@@ -521,10 +525,13 @@ export default function AppLayout() {
     finance: {
       dashboard: { title: 'Finance', icon: 'grid-outline' },
       financeMoneyIn: { title: 'Money in', icon: 'arrow-down-circle-outline' },
+      financeWarnings: { title: 'Warnings', icon: 'shield-checkmark-outline' },
       financePayments: { title: 'Payments', icon: 'arrow-up-circle-outline' },
+      financeAdvances: { title: 'Advances', icon: 'cash-outline' },
       financeLedger: { title: 'Ledger', icon: 'book-outline' },
       financeAccounts: { title: 'Accounts', icon: 'wallet-outline' },
       financeBudgets: { title: 'Budgets', icon: 'pie-chart-outline' },
+      financeReconcile: { title: 'Reconciliation', icon: 'scale-outline' },
       financeReceipts: { title: 'Receipts to chase', icon: 'receipt-outline' },
       financeReports: { title: 'Reports', icon: 'bar-chart-outline' },
       financeSetup: { title: 'Categories & rules', icon: 'list-outline' },

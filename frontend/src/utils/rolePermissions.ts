@@ -442,6 +442,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
     allowedScreens: [
       'dashboard', 'financeMoneyIn', 'financePayments', 'financeLedger', 'financeAccounts', 'financeBudgets',
       'financeReceipts', 'financeReports', 'financeSetup', 'financeAudit',
+      'financeAdvances', 'financeReconcile', 'financeWarnings',
       'notifications', 'settings', 'chat',
     ],
     features: {
@@ -678,6 +679,11 @@ export const canAccessScreen = (role: UserRole, screenName: string, extraScreens
   // Secretariat, the person-facing screens: "my actions, invitations and notices" and the read-only
   // Library are for every signed-in role (the server only shows each person what is theirs).
   if (screenName === 'secMyWork' || screenName === 'secLibrary') return true;
+
+  // Finance, "My advances": a person who was given an advance confirms it and reports on it. Every signed-in role may open
+  // this screen; the server (finance-me) only ever answers with the caller's OWN advances, and an empty list for everyone else.
+  // Without this line the route guard would send the person back to the dashboard.
+  if (screenName === 'financeMyAdvances') return true;
 
   const allowed = extraScreens.length ? [...perms.allowedScreens, ...extraScreens] : perms.allowedScreens;
 

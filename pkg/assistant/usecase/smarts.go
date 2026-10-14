@@ -228,6 +228,7 @@ func smartCommand(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in 
 		key := strings.TrimPrefix(in.Choice, "edit:")
 		if fd, ok := fieldByKey(fl, key); ok && applies(fd, f) {
 			delete(f, key)
+			f["noauto_"+key] = "1"
 			r := advance(db, actor, fl, f, model.Request{})
 			r.Messages = append([]string{"OK, let us change “" + fieldTitle(key) + "”."}, r.Messages...)
 			return r, true
@@ -278,6 +279,7 @@ func smartCommand(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in 
 		}
 		last := keys[len(keys)-1]
 		delete(f, last)
+		f["noauto_"+last] = "1"
 		r := advance(db, actor, fl, f, model.Request{})
 		r.Messages = append([]string{"OK, going back to “" + fieldTitle(last) + "”."}, r.Messages...)
 		return r, true
@@ -540,7 +542,7 @@ func decorate(db *gorm.DB, fl *flowDef, f fields, resp *model.Response) {
 var (
 	planAlways = regexp.MustCompile(`(?i)\s+(?:and then|and also|and after that|after that|afterwards|then|also)\s+`)
 	planAnd    = regexp.MustCompile(`(?i)\s+and\s+`)
-	planVerb   = regexp.MustCompile(`(?i)^(?:please\s+)?(?:issue|give|send|write|plan|draft|log|note|remind|add|assign|create|ask|approve|show|find|reset|take|return|schedule|set|put|record|file|notify|announce|call|book|tell|list|check|archive|cancel|reactivate|start|end|recall|suspend|edit|change|mark|close|reopen|withdraw|move|remove|promote|reassign)\b`)
+	planVerb   = regexp.MustCompile(`(?i)^(?:please\s+)?(?:issue|give|send|write|plan|draft|log|note|remind|add|assign|create|ask|approve|show|find|reset|take|return|schedule|set|put|record|file|notify|announce|call|book|tell|list|check|archive|cancel|reactivate|start|end|recall|suspend|edit|change|mark|close|reopen|withdraw|move|remove|promote|reassign|pay|transfer|reverse|retire)\b`)
 )
 
 // splitPlan cuts a sentence into the tasks it asks for. Each part must be a task the person is allowed to do;

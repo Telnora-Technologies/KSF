@@ -9,7 +9,6 @@ import (
 	opModel "github.com/ksf-service/pkg/operations/model"
 	srModel "github.com/ksf-service/pkg/special_roles/model"
 	userModel "github.com/ksf-service/pkg/users/model"
-	userrepo "github.com/ksf-service/pkg/users/repository"
 	"gorm.io/gorm"
 )
 
@@ -33,7 +32,7 @@ func readBack(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields) []strin
 		}
 	}
 	if problem {
-		userrepo.UpdateAuditLog(actor, "assistant_failed", "the KSF Assistant read back "+fl.Title+" and the record did not match: "+strings.Join(lines, "; "))
+		auditFlow(fl.ID, actor, "assistant_failed", "the KSF Assistant read back "+fl.Title+" and the record did not match: "+strings.Join(lines, "; "))
 	}
 	return out
 }

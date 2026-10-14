@@ -26,6 +26,8 @@ const (
 	AudienceInventory = "inventory"
 	// AudienceSecretariat: the Secretary (role name "secretariat").
 	AudienceSecretariat = "secretariat"
+	// AudienceFinance: the Finance role (the Faithful Steward, at most two people). Nobody else, the Admin included.
+	AudienceFinance = "finance"
 )
 
 // Topic is one how-to guide.

@@ -1,9 +1,10 @@
 import React from 'react';
-import { Landmark, ArrowDownCircle, ArrowUpCircle, AlertTriangle } from 'lucide-react';
+import { Landmark, ArrowDownCircle, ArrowUpCircle, AlertTriangle, HandCoins } from 'lucide-react';
 import { PageHeader, StatRow, Section, STAT } from '../../components/dashboard/DashboardParts';
 import { financeApi } from '../../services/financeApi';
 import { Async, Btn, Card, Empty, Money, MoneyStat, useLoad, monthLabel } from './ui';
 import EntryRow from './EntryRow';
+import { AdvancesSection, MyAdvancesSection, WarningsSection } from './DashboardCards';
 import { useFinNav } from './nav';
 
 // The Steward's home: balances per account, this month in and out, receipts to chase, the two big buttons
@@ -13,7 +14,9 @@ import { useFinNav } from './nav';
 // and list it in EXTRA_SECTIONS below; nothing else in this file needs to change. Each one gets `go`.
 type SectionProps = { go: (page: string, extra?: Record<string, string>) => void };
 const EXTRA_SECTIONS: React.FC<SectionProps>[] = [
-  // NEXT HELPER: Warnings (each with its plain "why"), Advances held, Report for Koinonia Global.
+  MyAdvancesSection,
+  WarningsSection,
+  AdvancesSection,
 ];
 
 const FinanceDashboard: React.FC = () => {
@@ -31,6 +34,9 @@ const FinanceDashboard: React.FC = () => {
         </button>
         <button onClick={() => go('payments', { new: '1' })} className="min-h-[64px] rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-lg font-extrabold flex items-center justify-center gap-3 px-4">
           <ArrowUpCircle className="w-6 h-6" />Record a payment
+        </button>
+        <button onClick={() => go('advances', { new: '1' })} className="min-h-[64px] rounded-2xl bg-amber-600 hover:bg-amber-700 text-white text-lg font-extrabold flex items-center justify-center gap-3 px-4 sm:col-span-2">
+          <HandCoins className="w-6 h-6" />Give an advance
         </button>
       </div>
 

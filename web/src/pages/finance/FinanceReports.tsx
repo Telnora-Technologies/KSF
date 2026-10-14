@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Download, Lock, Printer } from 'lucide-react';
 import { financeApi, FinCategoryTotal } from '../../services/financeApi';
-import { Async, Badge, Btn, Card, ConfirmDialog, Empty, ErrorBox, errMsg, Field, Good, inputCls, monthLabel, monthRange, Muted, Page, plainDate, recentMonths, Select, thisMonthWat, useLoad, useOnce, Warn, watWhen } from './ui';
+import { Async, Badge, Btn, Card, ConfirmDialog, Empty, ErrorBox, errMsg, Field, Good, inputCls, Modal, monthLabel, monthRange, Muted, Page, plainDate, recentMonths, Select, thisMonthWat, useLoad, useOnce, Warn, watWhen } from './ui';
+import ChurchReport from './ChurchReport';
 
 import { formatKobo as fmt } from './money';
 
@@ -122,14 +123,48 @@ const AuditPack: React.FC = () => {
   );
 };
 
+// What is still undone for a month, shown BEFORE it is closed. Closing is never refused because of these; they are only a reminder.
+const ChecklistDialog: React.FC<{ month: string; canClose: boolean; onClose: () => void; onContinue: () => void }> = ({ month, canClose, onClose, onContinue }) => {
+  const list = useLoad(() => financeApi.checklist(month), [month]);
+  return (
+    <Modal title={`Before closing ${monthLabel(month)}`} onClose={onClose} wide>
+      <Async state={list}>{(c) => (
+        <div className="space-y-3">
+          {!c.ended && <Warn>{monthLabel(month)} has not ended yet, so it cannot be closed. This is how it looks so far.</Warn>}
+          <Muted>{c.open_items === 0 ? 'Everything is done.' : `${c.open_items} thing${c.open_items === 1 ? ' is' : 's are'} still open. You can close the month anyway; this is only a reminder.`}</Muted>
+          <ul className="space-y-2">
+            {c.items.map((it) => (
+              <li key={it.key} className={`rounded-lg border p-3 text-sm ${it.open ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}>
+                <div className="font-extrabold">{it.open ? 'To do: ' : 'Done: '}{it.label}{it.open ? ` (${it.count})` : ''}</div>
+                <div>{it.detail}</div>
+              </li>
+            ))}
+          </ul>
+          <div className="flex gap-2">
+            {canClose && c.ended && <Btn kind="red" className="flex-1" onClick={onContinue}>{c.open_items === 0 ? 'Continue to close the month' : 'Close the month anyway'}</Btn>}
+            <Btn kind="plain" onClick={onClose}>{canClose && c.ended ? 'Not now' : 'Close this window'}</Btn>
+          </div>
+        </div>
+      )}</Async>
+    </Modal>
+  );
+};
+
 const Months: React.FC = () => {
   const closed = useLoad(() => financeApi.months(), []);
   const [closing, setClosing] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ text: string; warn?: boolean } | null>(null);
+  const [checking, setChecking] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; warn?: boolean; list?: string[] } | null>(null);
   const now = thisMonthWat();
   return (
     <div className="space-y-4">
       {notice && (notice.warn ? <Warn>{notice.text}</Warn> : <Good>{notice.text}</Good>)}
+      {notice?.list && notice.list.length > 0 && (
+        <Warn>
+          <div className="font-extrabold">These things were still open when the month was closed:</div>
+          <ul className="list-disc pl-5">{notice.list.map((w, i) => <li key={i}>{w}</li>)}</ul>
+        </Warn>
+      )}
       <Muted>A month can be closed only after it has ended. Closing it locks it: no money can be dated into it any more.</Muted>
       <Async state={closed}>{(rows) => {
         const status = new Map(rows.map((m) => [m.month, m]));
@@ -144,12 +179,18 @@ const Months: React.FC = () => {
                   <div className="font-extrabold">{monthLabel(m)}</div>
                   <div className="text-xs text-gray-600">{c ? `Closed ${watWhen(c.closed_at)}` : over ? 'Over, not closed yet' : 'Open (still running)'}</div>
                 </div>
-                {c ? <Badge tone="gray"><Lock className="w-3 h-3 inline" /> Closed</Badge> : over ? <Btn kind="plain" small onClick={() => setClosing(m)}>Close this month</Btn> : <Badge tone="green">Open</Badge>}
+                {c ? <Badge tone="gray"><Lock className="w-3 h-3 inline" /> Closed</Badge> : over ? (
+                  <div className="flex gap-2 flex-wrap"><Btn kind="plain" small onClick={() => setChecking(m)}>Close this month</Btn></div>
+                ) : <div className="flex items-center gap-2 flex-wrap"><Badge tone="green">Open</Badge><Btn kind="plain" small onClick={() => setChecking(`view:${m}`)}>See the checklist</Btn></div>}
               </div>
             );
           })}</div>
         );
       }}</Async>
+      {checking && (
+        <ChecklistDialog month={checking.replace('view:', '')} canClose={!checking.startsWith('view:')} onClose={() => setChecking(null)}
+          onContinue={() => { const m = checking; setChecking(null); setClosing(m); }} />
+      )}
       {closing && (
         <ConfirmDialog
           title={`Close ${monthLabel(closing)}?`}
@@ -159,8 +200,8 @@ const Months: React.FC = () => {
           onConfirm={async () => {
             const r = await financeApi.closeMonth(closing);
             setClosing(null);
-            setNotice(r.receipts_missing > 0
-              ? { text: `${monthLabel(closing)} is closed. ${r.receipts_missing} payment${r.receipts_missing === 1 ? ' still has' : 's still have'} no receipt, so please keep chasing ${r.receipts_missing === 1 ? 'it' : 'them'}.`, warn: true }
+            setNotice(r.receipts_missing > 0 || (r.warnings && r.warnings.length > 0)
+              ? { text: `${monthLabel(closing)} is closed.${r.receipts_missing > 0 ? ` ${r.receipts_missing} payment${r.receipts_missing === 1 ? ' still has' : 's still have'} no receipt, so please keep chasing ${r.receipts_missing === 1 ? 'it' : 'them'}.` : ''}`, warn: true, list: r.warnings }
               : { text: `${monthLabel(closing)} is closed.` });
             closed.reload();
           }} />
@@ -169,7 +210,7 @@ const Months: React.FC = () => {
   );
 };
 
-const TABS = [['statement', 'Monthly statement'], ['category', 'By category'], ['pack', 'Audit pack'], ['months', 'Months']] as const;
+const TABS = [['statement', 'Monthly statement'], ['church', 'Report for Koinonia Global'], ['category', 'By category'], ['pack', 'Audit pack'], ['months', 'Months']] as const;
 
 const FinanceReports: React.FC = () => {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('statement');
@@ -181,6 +222,7 @@ const FinanceReports: React.FC = () => {
         ))}
       </div>
       {tab === 'statement' && <Statement />}
+      {tab === 'church' && <ChurchReport />}
       {tab === 'category' && <ByCategory />}
       {tab === 'pack' && <AuditPack />}
       {tab === 'months' && <Months />}

@@ -17,7 +17,6 @@ import (
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/assistant/model"
 	userModel "github.com/ksf-service/pkg/users/model"
-	userrepo "github.com/ksf-service/pkg/users/repository"
 	insightsModel "github.com/ksf-service/pkg/insights/model"
 	secUsecase "github.com/ksf-service/pkg/secretariat/usecase"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
@@ -51,6 +50,12 @@ type fieldDef struct {
 	Silent bool
 	// Why says, in plain words, why this question is asked (shown when the person taps "Why?").
 	Why string
+	// Resolve, if set, reads a typed reply to a choice question that is not one of the buttons ("cash", "the
+	// bank", "october") and returns the value of the choice it means.
+	Resolve func(db *gorm.DB, f fields, typed string) (string, bool)
+	// Auto, if set, fills an unanswered question quietly when the answer can be worked out from what is already
+	// known (the usual account for a payee). It never runs again for a question the person chose to change.
+	Auto func(db *gorm.DB, f fields) (string, bool)
 }
 
 // result is what an action reports when it has been carried out.
@@ -144,7 +149,10 @@ func Message(actor userModel.Users, in model.Request) (model.Response, error) {
 	}
 	if !allowedFor(db, actor, fl) {
 		// A refused try is written down: someone asked for something their role cannot do.
-		userrepo.UpdateAuditLog(actor, "assistant_refused", "asked the KSF Assistant for something their role cannot do: "+fl.Title)
+		auditFlow(fl.ID, actor, "assistant_refused", "asked the KSF Assistant for something their role cannot do: "+fl.Title)
+		if isFinanceFlow(fl.ID) { // nobody outside Finance may learn that this exists
+			return model.Response{}, errors.New("I do not know that action")
+		}
 		return model.Response{}, errors.New("that is not something your role can do")
 	}
 	return advance(db, actor, fl, f, in), nil
@@ -191,6 +199,10 @@ func menu(db *gorm.DB, actor userModel.Users) []model.Option {
 		}
 		// The analytics have two entry points on the menu; "why did it change" is reached by typing or a follow-up.
 		if fl.ID == "ins-why" || strings.HasPrefix(fl.ID, "adm-") {
+			continue
+		}
+		// Finance (the Faithful Steward): only the few entry points on its own menu; nothing of it for anyone else.
+		if isFinanceFlow(fl.ID) && !financeMenuFlow(fl.ID) {
 			continue
 		}
 		// The agent-style flows (adm-, sec2-, inv2-) are reached by saying what is wanted, never as extra menu buttons.
@@ -280,6 +292,12 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 		resp.Menu = menu(db, actor)
 		return resp
 	}
+	// Money talk from anybody outside Finance: the one plain refusal, with no flow name and nothing else.
+	if fl != nil && fl.ID == "fin-refused" {
+		resp.Messages = []string{financeRefusal}
+		resp.Menu = menu(db, actor)
+		return resp
+	}
 	// "and traffic only?", "what about yesterday?": a short follow-up to the last look-up.
 	followUp := false
 	if fl == nil && haveMem && !stop {
@@ -348,6 +366,12 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 		first.Messages = append(pre, first.Messages...)
 		return first
 	}
+	// Money talk from anyone outside Finance gets the one plain refusal (and is never saved as a question).
+	if financeBlocked(actor, text) {
+		resp.Messages = []string{financeRefusal}
+		resp.Menu = menu(db, actor)
+		return resp
+	}
 	// Not an Assistant thing: hand over to the Guide, which knows the how-to steps. If nobody knows,
 	// the question is saved (for the Admin to see what people ask) instead of a dead end.
 	if !isAdmin(actor) {
@@ -391,6 +415,9 @@ func matchFlow(db *gorm.DB, actor userModel.Users, text string) *flowDef {
 func allFlowPtrs() []*flowDef {
 	out := make([]*flowDef, 0, len(flows))
 	for i := range flows {
+		if isFinanceFlow(flows[i].ID) { // "I cannot do that for your role" would tell a stranger that Finance exists
+			continue
+		}
 		out = append(out, &flows[i])
 	}
 	return out
@@ -516,6 +543,12 @@ func apply(db *gorm.DB, fd fieldDef, f fields, answer, choice string) (ok bool, 
 				return true, "", nil
 			}
 		}
+		if choice == "" && fd.Resolve != nil {
+			if v, ok := fd.Resolve(db, f, value); ok {
+				f[fd.Key] = v
+				return true, "", nil
+			}
+		}
 		// Typed rather than tapped: understand "ops michel" or "traffic" as the choice they mean.
 		// (Only a short reply counts as an answer; a whole question is not a choice.)
 		if choice == "" && len(strings.Fields(normalise(value))) <= 4 {
@@ -556,8 +589,29 @@ func apply(db *gorm.DB, fd fieldDef, f fields, answer, choice string) (ok bool, 
 	return true, "", nil
 }
 
+// autoFill quietly answers the questions that can be worked out from what is already known (see fieldDef.Auto).
+// A question the person chose to change ("noauto_<key>") is never filled again.
+func autoFill(db *gorm.DB, fl *flowDef, f fields) {
+	for _, fd := range fl.Fields {
+		if fd.Auto == nil || !applies(fd, f) {
+			continue
+		}
+		if _, set := f[fd.Key]; set || f["noauto_"+fd.Key] != "" {
+			continue
+		}
+		if v, ok := fd.Auto(db, f); ok && v != "" {
+			f[fd.Key] = v
+			// the reason for a quiet choice is kept beside the value it explains (see bindNote)
+			if n := f["note_"+fd.Key]; n != "" && !strings.Contains(n, "|") {
+				f["note_"+fd.Key] = v + "|" + n
+			}
+		}
+	}
+}
+
 func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model.Request) model.Response {
 	resp := model.Response{Messages: []string{}, Flow: fl.ID, Fields: f}
+	autoFill(db, fl, f)
 
 	// Corrections and commands in the middle of a task ("make it 20", "go back", "start again", "why?").
 	if !in.Confirm {
@@ -619,7 +673,7 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 			resp.Messages = res.Messages
 			resp.Charts = res.Charts
 			if fl.Sensitive {
-				userrepo.UpdateAuditLog(actor, "assistant_lookup", "looked up through the KSF Assistant: "+fl.Title)
+				auditFlow(fl.ID, actor, "assistant_lookup", "looked up through the KSF Assistant: "+fl.Title)
 			}
 		}
 		resp.Menu = append(res.Follow, menu(db, actor)...)
@@ -691,10 +745,10 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 		resp.Messages = failureMessages(err)
 		resp.Menu = menu(db, actor)
 		// A failed try is written down too, with what was asked.
-		userrepo.UpdateAuditLog(actor, "assistant_failed", "the KSF Assistant could not finish: "+fl.Title+". Asked: "+summaryForAudit(summaryLines)+". Reason: "+err.Error())
+		auditFlow(fl.ID, actor, "assistant_failed", "the KSF Assistant could not finish: "+fl.Title+". Asked: "+summaryForAudit(summaryLines)+". Reason: "+err.Error())
 		return resp
 	}
-	userrepo.UpdateAuditLog(actor, "assistant", "used the KSF Assistant: "+fl.Title+". "+summaryForAudit(summaryLines))
+	auditFlow(fl.ID, actor, "assistant", "used the KSF Assistant: "+fl.Title+". "+summaryForAudit(summaryLines))
 	res.Messages = append(res.Messages, readBack(db, actor, fl, f)...)
 	rememberDone(actor.ID, hash, res.Messages)
 	resp.Messages = res.Messages

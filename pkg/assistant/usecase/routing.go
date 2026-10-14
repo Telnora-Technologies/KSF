@@ -28,6 +28,7 @@ type phraseCtx struct {
 	actor userModel.Users
 	norm  string
 	toks  []string
+	raw   string // the sentence as it was typed (amounts such as N15,000 are lost in the tidied form)
 
 	person, op, item       *bool
 	personOpts             int
@@ -141,9 +142,10 @@ func spoken(n string) string {
 		out = append(out, t)
 	}
 	s := strings.Join(out, " ")
-	s = strings.ReplaceAll(s, "how far", "how is")
-	s = strings.ReplaceAll(s, "make you", "")
-	s = strings.ReplaceAll(s, "e don", "has")
+	// whole words only ("someone donated" must not turn into "someonhasated")
+	s = strings.ReplaceAll(" "+s+" ", " how far ", " how is ")
+	s = strings.ReplaceAll(s, " make you ", " ")
+	s = strings.ReplaceAll(s, " e don ", " has ")
 	return strings.Join(strings.Fields(s), " ")
 }
 
@@ -155,7 +157,7 @@ func phraseDecision(db *gorm.DB, actor userModel.Users, text string) (fl *flowDe
 	if n == "" || len(phraseRules) == 0 {
 		return nil, false
 	}
-	c := &phraseCtx{db: db, actor: actor, norm: n, toks: strings.Fields(n)}
+	c := &phraseCtx{db: db, actor: actor, norm: n, toks: strings.Fields(n), raw: text}
 	for _, r := range phraseRules {
 		if !r.re.MatchString(n) || (r.not != nil && r.not.MatchString(n)) {
 			continue
@@ -199,6 +201,9 @@ func deleteGuard(db *gorm.DB, actor userModel.Users, text string) (string, bool)
 	n := spoken(normalise(text))
 	if !deleteVerbs.MatchString(n) {
 		return "", false
+	}
+	if msg, ok := financeDeleteAnswer(actor, n); ok { // nothing in the books is ever deleted: say how to put it right
+		return msg, true
 	}
 	c := &phraseCtx{db: db, actor: actor, norm: n, toks: strings.Fields(n)}
 	if deleteTarget.MatchString(n) { // "delete the broadcast" is a recall, handled by the broadcast rules

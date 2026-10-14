@@ -429,6 +429,11 @@ func roleOpening(db *gorm.DB, actor userModel.Users) model.Response {
 		attention = append(lines, attention...)
 		fixes = append(fix, fixes...)
 	}
+	// A Finance holder (the Faithful Steward) gets a private morning line. Nobody else ever sees one.
+	if lines, fix := financeOpening(db, actor); len(lines) > 0 {
+		attention = append(lines, attention...)
+		fixes = append(fix, fixes...)
+	}
 	if lines, fix := personalOpening(actor); len(lines) > 0 {
 		attention = append(attention, lines...)
 		fixes = append(fixes, fix...)

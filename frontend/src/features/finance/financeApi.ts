@@ -17,7 +17,7 @@ export interface FinProject { id: number; name: string; start_on?: string; end_o
 export interface FinEntry {
   id: number; created_at: string; account_id: number; account_name?: string; direction: 'in' | 'out'
   amount_kobo: number; amount: string; amount_plain?: string; currency?: string
-  kind: 'opening' | 'income' | 'expense' | 'transfer_in' | 'transfer_out' | 'reversal' | 'advance' | 'advance_return'
+  kind: 'opening' | 'income' | 'expense' | 'transfer_in' | 'transfer_out' | 'reversal' | 'advance' | 'advance_return' | 'count_adjustment'
   category_id?: number; category_name?: string; project_id?: number; project_name?: string; operation_id?: number
   counterparty?: string; method?: string; reference?: string; note?: string; receipt_number?: string
   restricted_category_id?: number; restricted_project_id?: number; reverses_id?: number; group_id?: string | number
@@ -49,7 +49,7 @@ export interface FinAuditPackRow {
   receipt_number?: string; has_receipt?: boolean; reverses_id?: number; reversed_by_id?: number; created_by?: string; created_at?: string
 }
 export interface FinMonth { month: string; status: 'closed'; closed_at?: string; note?: string }
-export interface FinCloseResult { month: string; status: string; closed_at?: string; note?: string; receipts_missing: number }
+export interface FinCloseResult { month: string; status: string; closed_at?: string; note?: string; receipts_missing: number; warnings?: string[] }
 export interface FinBudget {
   id: number; scope: 'category' | 'project'; period?: string; amount_kobo: number; amount: string
   category_id?: number; category_name?: string; project_id?: number; project_name?: string
@@ -65,6 +65,99 @@ export interface FinAllocationSummary {
 export interface FinAuditLine { id: number; created_at: string; user_id?: number; user_name?: string; action: string; details?: string }
 export interface FinAuditPage { items: FinAuditLine[]; total: number; page: number; limit: number }
 
+// ---- Stages 3-6: advances, counts, bank checks, the church report, warnings (see FINANCE_CONTRACT.md "Stages 3-6")
+export type FinAdvanceStatus = 'waiting_confirm' | 'open' | 'retirement_pending' | 'retired' | 'cancelled'
+export interface FinRetirementLine {
+  id: number; retirement_id?: number; description: string; amount_kobo: number; amount: string; category_id?: number; category_name?: string
+  receipt_url?: string; has_receipt?: boolean; ledger_id?: number; no_receipt?: boolean; unaccounted?: boolean
+}
+export interface FinRetirement {
+  id: number; created_at: string; advance_id: number; submitted_by_id?: number; submitted_by_name?: string; on_behalf?: boolean
+  spent_kobo: number; spent: string; returned_kobo: number; returned: string; returned_account_id?: number; returned_account_name?: string
+  diff_kobo: number; difference?: string; adds_up: boolean; problem?: string; note?: string
+  status: 'pending' | 'accepted' | 'sent_back'; accept_reason?: string; send_back_note?: string; decided_by_id?: number; decided_at?: string
+  lines: FinRetirementLine[]
+}
+export interface FinAdvance {
+  id: number; created_at: string; updated_at?: string; person_id: number; person_name: string; amount_kobo: number; amount: string
+  account_id: number; account_name?: string; ledger_id?: number; purpose: string; category_id?: number; category_name?: string
+  project_id?: number | null; project_name?: string; operation_id?: number | null; given_on: string; due_on: string; status: FinAdvanceStatus
+  collected_in_person?: boolean; confirmed_at?: string | null; confirm_method?: string; note?: string; send_back_note?: string
+  retired_at?: string | null; created_by_id?: number; overdue?: boolean; days_overdue?: number; retirements?: FinRetirement[]
+}
+export interface FinHolding { person_id: number; person_name: string; count: number; holding_kobo: number; holding: string; oldest_due_on?: string; overdue_count: number; retirements_waiting: number }
+export interface FinReportBody {
+  lines: { description: string; amount: string; category_id?: number; receipt?: string }[]
+  returned_amount?: string; returned_account_id?: number; note?: string
+}
+export interface FinMyAdvance {
+  id: number; purpose: string; amount_kobo: number; amount: string; given_on: string; due_on: string; status: FinAdvanceStatus
+  overdue?: boolean; days_overdue?: number; collected_in_person?: boolean; confirmed_at?: string | null
+  can_confirm: boolean; can_retire: boolean; report_sent: boolean; send_back_note?: string
+  report_adds_up?: boolean; report_difference_kobo?: number
+}
+export interface FinMyAdvances { advances: FinMyAdvance[]; expense_categories: { id: number; name: string }[] }
+
+export interface FinCount {
+  id?: number; created_at?: string; account_id: number; account_name?: string; counted_on?: string; expected_kobo: number; expected: string
+  counted_kobo: number; counted: string; diff_kobo: number; difference: string; reason?: string; note?: string; needs_reason?: boolean; dry_run?: boolean
+  created_by_name?: string
+}
+export interface FinBankLine { date: string; description: string; amount: string; direction: 'in' | 'out' }
+export interface FinBankCheck {
+  id: number; created_at: string; account_id: number; account_name: string; statement_date: string; statement_kobo: number; statement: string
+  ledger_kobo: number; ledger: string; diff_kobo: number; difference: string; lines_given: number; unmatched_statement_count: number; unmatched_ledger_count: number
+  summary: string; matched: { statement_index: number; ledger_id: number }[]
+  unmatched_statement: { date: string; description: string; direction: string; amount_kobo: number; amount: string }[]
+  unmatched_ledger: { id: number; date: string; direction: string; amount_kobo: number; amount: string; kind: string; counterparty?: string }[]
+  unexplained_kobo?: number
+}
+export interface FinChecklistItem { key: string; label: string; count: number; open: boolean; detail: string }
+export interface FinChecklist { month: string; status: string; ended: boolean; open_items: number; items: FinChecklistItem[] }
+
+export interface FinChurchReport {
+  period: string; title: string; from_month: string; to_month: string; generated_on: string; status: 'open' | 'closed' | 'partly_closed'; currency: string
+  opening_kobo: number; opening: string; closing_kobo: number; closing: string
+  accounts: FinStatementAccount[]
+  allocation: { promised_kobo: number; promised: string; received_kobo: number; received: string; used_kobo: number; used: string; used_percent_of_received: number; received_in_period?: boolean }
+  income_by_category: FinCategoryTotal[]; expenses_by_category: FinCategoryTotal[]
+  income_kobo: number; income: string; expenses_kobo: number; expenses: string
+  count_adjustments_kobo?: number; count_adjustments?: string
+  budget_vs_actual: { category_id: number; category: string; budget_kobo: number; budget: string; spent_kobo: number; spent: string; left_kobo: number; left: string; percent: number }[]
+  advances_outstanding: { person: string; amount_kobo: number; amount: string; given_on: string; due_on: string; status: string }[]
+  advances_outstanding_kobo: number; advances_outstanding_total: string
+  receipt_numbers: { count: number; first?: string; last?: string }
+  signatures: { name: string; role: string }[]
+}
+
+export type FinSeverity = 'info' | 'warning' | 'serious'
+export interface FinWarning {
+  id: number; created_at?: string; check_key: string; check_label: string; subject_ref?: string; severity: FinSeverity; title: string; why: string
+  data?: Record<string, unknown>; status: 'open' | 'understood' | 'resolved'; understood_note?: string; first_seen?: string; last_seen?: string; resolved_at?: string | null
+}
+export interface FinWarningSetting {
+  check_key: string; label: string; description?: string; enabled: boolean; default_enabled?: boolean
+  params: { name: string; label: string; min: number; max: number; default: number; value: number }[]
+}
+export interface FinSummary {
+  warnings: { info: number; warning: number; serious: number; total: number }
+  receipts_missing: number; receipts_overdue: number; advances_overdue: number; advance_reports_waiting: number; month_end_items: number
+  things_to_look_at: number; morning_line: string
+}
+export interface FinForecast {
+  scope: string; category_id?: number; category_name?: string; budget_id?: number; has_budget: boolean; period?: string
+  budget?: string; spent?: string; left?: string; days_passed?: number; days_total?: number; projected?: string; runs_out_on?: string
+  days_early?: number; on_track?: boolean; sentence?: string; daily_pace_kobo?: number
+}
+export interface FinCanAfford { ok: boolean; balance_kobo?: number; balance_after?: string; budget_period?: string; budget_left_after?: string; notes: string[] }
+
+/** "2026-10" -> month, "2026-Q4" -> quarter, "2026" -> year */
+const churchParams = (period: string): Record<string, string> => {
+  if (/^\d{4}-Q[1-4]$/.test(period)) return { quarter: period }
+  if (/^\d{4}$/.test(period)) return { year: period }
+  return { month: period }
+}
+
 const clean = (params: Record<string, string | number | undefined | null>) => {
   const out: Record<string, string | number> = {}
   Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '' && v !== 0) out[k] = v })
@@ -72,9 +165,9 @@ const clean = (params: Record<string, string | number | undefined | null>) => {
 }
 
 /** Sends one request; resolves with the "data" of the answer, throws an Error carrying the server's own sentence. */
-async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown, params?: Record<string, string | number | undefined | null>): Promise<T> {
+async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown, params?: Record<string, string | number | undefined | null>, base = '/finance'): Promise<T> {
   try {
-    const res = await api.request({ url: `/finance${path}`, method, data: body, params: params ? clean(params) : undefined })
+    const res = await api.request({ url: `${base}${path}`, method, data: body, params: params ? clean(params) : undefined })
     const json = res.data
     if (json && json.success === false) throw new Error(json.message || 'Something went wrong, please try again.')
     return (json && typeof json === 'object' && 'data' in json ? json.data : json) as T
@@ -131,6 +224,50 @@ export const financeApi = {
   createAllocation: (b: { period: string; amount: string; note?: string; received?: boolean; account_id?: number; date?: string }) => call<FinAllocation>('POST', '/allocations', b),
   allocationReceived: (id: number, b: { account_id: number; date?: string }) => call<FinAllocation>('POST', `/allocations/${id}/received`, b),
   allocationSummary: (year: number) => call<FinAllocationSummary>('GET', '/allocations/summary', undefined, { year }),
+
+  // ---- advances (Steward)
+  advances: (p: { status?: string; person?: number; overdue?: boolean } = {}) => call<FinAdvance[]>('GET', '/advances', undefined, { status: p.status, person: p.person, overdue: p.overdue ? 'true' : undefined }),
+  holdings: () => call<FinHolding[]>('GET', '/advances/holdings'),
+  advance: (id: number) => call<FinAdvance>('GET', `/advances/${id}`),
+  giveAdvance: (b: { person_id: number; amount: string; account_id: number; purpose: string; category_id: number; project_id?: number; due_on: string; collected_in_person?: boolean; note?: string }) => call<FinAdvance>('POST', '/advances', b),
+  retireForPerson: (id: number, b: FinReportBody) => call<FinAdvance>('POST', `/advances/${id}/retire`, b),
+  acceptReport: (id: number, b: { reason?: string; returned_account_id?: number }) => call<FinAdvance>('POST', `/advances/${id}/accept-retirement`, b),
+  sendBack: (id: number, note: string) => call<FinAdvance>('POST', `/advances/${id}/send-back`, { note }),
+
+  // ---- counts and bank checks
+  countCash: (b: { account_id: number; counted: string; reason?: string; note?: string; dry_run?: boolean }) => call<FinCount>('POST', '/counts', b),
+  counts: (account?: number) => call<FinCount[]>('GET', '/counts', undefined, { account }),
+  bankCheck: (b: { account_id: number; statement_date: string; statement_balance?: string; statement_balance_kobo?: number; lines?: FinBankLine[] }) => call<FinBankCheck>('POST', '/bank-checks', b),
+  bankChecks: (account?: number) => call<FinBankCheck[]>('GET', '/bank-checks', undefined, { account }),
+  checklist: (month: string) => call<FinChecklist>('GET', `/months/${month}/checklist`),
+
+  // ---- the report for Koinonia Global
+  churchReport: (period: string) => call<FinChurchReport>('GET', '/reports/church', undefined, churchParams(period)),
+  /** The spreadsheet text of the report, for "Share as text". */
+  churchReportCsv: async (period: string): Promise<string> => {
+    try {
+      const res = await api.request({ url: '/finance/reports/church', method: 'GET', params: { ...churchParams(period), format: 'csv' }, responseType: 'text', transformResponse: (r: any) => r })
+      return typeof res.data === 'string' ? res.data : ''
+    } catch (e: any) {
+      if (e?.response) throw new Error('Something went wrong, please try again.')
+      throw new Error('Cannot reach the server. Please check the internet and try again.')
+    }
+  },
+
+  // ---- private warnings
+  warnings: (status: 'open' | 'understood' | 'resolved' | 'all' = 'open') => call<FinWarning[]>('GET', '/warnings', undefined, { status }),
+  understood: (id: number, note: string) => call<FinWarning>('POST', `/warnings/${id}/understood`, { note }),
+  runChecks: () => call<{ created: number; updated: number; resolved: number; open: number }>('POST', '/warnings/run', {}),
+  warningSettings: () => call<FinWarningSetting[]>('GET', '/warning-settings'),
+  saveWarningSetting: (key: string, b: { enabled?: boolean; params?: Record<string, number> }) => call<FinWarningSetting>('PUT', `/warning-settings/${key}`, b),
+  summary: () => call<FinSummary>('GET', '/summary'),
+  forecast: (categoryId: number) => call<FinForecast>('GET', '/forecast', undefined, { category_id: categoryId }),
+  canAfford: (b: { amount: string; category_id: number; account_id: number; project_id?: number }) => call<FinCanAfford>('POST', '/can-afford', b),
+
+  // ---- finance-me: open to every signed-in person, only ever their OWN advances
+  myAdvances: () => call<FinMyAdvances>('GET', '/advances', undefined, undefined, '/finance-me'),
+  confirmMyAdvance: (id: number, unlock_method: 'biometric' | 'pin') => call<{ message: string }>('POST', `/advances/${id}/confirm`, { unlock_method }, undefined, '/finance-me'),
+  reportMyAdvance: (id: number, b: FinReportBody) => call<FinMyAdvance>('POST', `/advances/${id}/retire`, b, undefined, '/finance-me'),
 
   audit: (page = 1, limit = 50) => call<FinAuditPage>('GET', '/audit', undefined, { page, limit }),
 }

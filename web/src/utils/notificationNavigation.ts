@@ -10,7 +10,7 @@ const PAGES: Record<string, string[]> = {
   '/admin': ['reports', 'incidents', 'operations', 'chat', 'operation-map', 'routine-checks', 'bulk-import', 'attendance', 'schedules', 'alerts', 'findings'],
   '/gideon': ['incidents', 'shifts', 'chat', 'operation-map', 'routine-checks', 'attendance', 'alerts'],
   '/inventory': ['items', 'requests', 'reports', 'chat'],
-  '/finance': ['chat'],
+  '/finance': ['chat', 'advances', 'warnings'],
   '/secretariat': ['meetings', 'minutes', 'actions', 'letters', 'notices', 'register', 'library', 'chat'],
   '/m-and-e': ['reports', 'incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
   '/surveillance': ['incident-history', 'my-leadership', 'chat', 'operation-map', 'routine-checks', 'attendance'],
@@ -79,6 +79,14 @@ export function notificationOpenPath(referenceType: string | undefined, pathname
   if (!referenceType) return null;
   const base = '/' + (pathname.split('/')[1] || '');
   if (referenceType.startsWith('sec_')) return secretariatOpenPath(referenceType, base);
+  // Finance. An advance notice (to confirm it, a reminder, the report sent back or accepted) opens the "My advances" card,
+  // which sits on every working role's dashboard; a Finance holder opens the advance itself. The private morning notice
+  // opens the Warnings page. No notification here ever carries an amount.
+  if (referenceType === 'finance_advance') {
+    if (base === '/finance') return referenceId ? `/finance?page=advances&id=${referenceId}` : '/finance?page=advances';
+    return PAGES[base] ? base : null;
+  }
+  if (referenceType === 'finance_digest') return base === '/finance' ? '/finance?page=warnings' : null;
   const available = PAGES[base];
   const target = TARGETS[referenceType];
   if (!available || !target) return null;
