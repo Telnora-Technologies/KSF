@@ -109,7 +109,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'alerts', 'sops', 'trainingCenter',
       'blacklist/index', 'blacklist/add', 'blacklist/details', 'blacklist/edit', 'blacklist/items', 'blacklist/bulk',
       'lost_and_found/index', 'lost_and_found/add', 'lost_and_found/[id]',
-      'centralMap', 'dailySummary', 'insights', 'findings',
+      'centralMap', 'dailySummary', 'insights', 'findings', 'operationRecords',
       // The Secretariat (the Admin approves the Secretary's letters, and can use every Secretariat screen).
       'secHome', 'secMeetings', 'secMinutes', 'secActions', 'secLetters', 'secNotices', 'secRegister', 'secOperationFile', 'secAttendance', 'secMatters',
     ],

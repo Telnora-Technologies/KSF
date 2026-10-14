@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, TextInput, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
+import { useLocalSearchParams } from 'expo-router';
 import {
   useGetRoutineChecksQuery,
   useCreateRoutineCheckMutation,
@@ -17,6 +18,7 @@ import type { AppTheme } from '../../../theme/theme';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { AppHeader } from '../components/AppHeader';
 import { TourTarget } from '../../tutor/TourTarget';
+import { askerLine, askerName, sameOperationCount, splitMyRequests, waitingDetail, waitingTitle, agoText } from '../../../utils/routineRequests';
 
 // Marks only the first item of a list for the tutor (the others are left alone).
 const FirstTour: React.FC<{ on: boolean; id: string; children: React.ReactNode }> = ({ on, id, children }) =>
@@ -67,7 +69,7 @@ const RoutineCheckScreen = () => {
   const [createCheck, { isLoading: sending }] = useCreateRoutineCheckMutation();
   const { selectedRole } = useSelector((state: RootState) => state.auth);
   const { data: askOptions = [] } = useGetRoutineCheckAskOptionsQuery();
-  const { data: requests = [], refetch: refetchRequests } = useGetRoutineCheckRequestsQuery(undefined, { pollingInterval: 30000, skipPollingIfUnfocused: true});
+  const { data: requests = [], isLoading: isLoadingRequests } = useGetRoutineCheckRequestsQuery(undefined, { pollingInterval: 30000, skipPollingIfUnfocused: true});
   const [createRequest, { isLoading: asking }] = useCreateRoutineCheckRequestMutation();
 
   // Asking for routine checks (only offered to team leads, Gideon and Admin).
@@ -78,7 +80,26 @@ const RoutineCheckScreen = () => {
   const [openRequest, setOpenRequest] = useState<number | null>(null);
   const askOption = askOptions.find((o) => o.operation_id === (askOpId ?? askOptions[0]?.operation_id));
   const wholeScope = askOption?.scopes.find((s) => s !== 'person');
-  const openForMe = requests.filter((r) => r.for_me && !r.my_answered_at);
+  // Requests that asked this person: still waiting, and the older ones (answered or expired).
+  const { waiting, recent } = splitMyRequests(requests);
+  // The request being answered right now (tapped in the list, or opened from a notification).
+  const { requestId } = useLocalSearchParams<{ requestId?: string }>();
+  const [answeringId, setAnsweringId] = useState<number | null>(null);
+  const [sentNote, setSentNote] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
+  const openedFromLink = useRef<string | null>(null);
+  const answering = waiting.find((r) => r.id === answeringId) ?? null;
+  useEffect(() => {
+    const wanted = Number(requestId) || 0;
+    if (!wanted || openedFromLink.current === requestId || isLoadingRequests) return;
+    openedFromLink.current = requestId ?? null;
+    if (waiting.some((r) => r.id === wanted)) {
+      setAnsweringId(wanted);
+      setGone(false);
+    } else {
+      setGone(true);
+    }
+  }, [requestId, waiting, isLoadingRequests]);
 
   const sendRequest = async () => {
     if (!askOption) return;
@@ -107,28 +128,35 @@ const RoutineCheckScreen = () => {
 
   const operations = attendance?.operations ?? [];
   const needsChoice = operations.length > 1;
-  const opId = needsChoice ? chosenOp ?? undefined : operations[0]?.id;
+  // Answering a request locks the check to that request's operation.
+  const opId = answering ? answering.operation_id : needsChoice ? chosenOp ?? undefined : operations[0]?.id;
 
   const send = async () => {
     if (!notes.trim()) {
       Alert.alert('Add a note', 'Write a short note about what is going on.');
       return;
     }
-    if (needsChoice && opId === undefined) {
+    if (!answering && needsChoice && opId === undefined) {
       Alert.alert('Choose an operation', 'You are on more than one running operation. Tap the one this check is for.');
       return;
     }
     try {
       const sent = await createCheck({ operation_id: opId, status, notes: notes.trim() }).unwrap();
+      const wasAnswering = answering;
       setNotes('');
       setStatus('ok');
+      setAnsweringId(null);
+      setGone(false);
+      setSentNote(wasAnswering ? `Sent. ${askerName(wasAnswering)} has been told.` : null);
       Alert.alert(
-        'Routine check sent ✓',
+        wasAnswering ? 'Sent ✓' : 'Routine check sent ✓',
         status === 'issue'
           ? sent.alerted
             ? 'Your report is saved and the people responsible have been alerted.'
             : 'Your report is saved. Nobody could be alerted for this operation, so tell your team lead directly.'
-          : 'Your report is saved.',
+          : wasAnswering
+            ? `Your answer is saved. ${askerName(wasAnswering)} can see it.`
+            : 'Your report is saved.',
       );
     } catch (e: any) {
       Alert.alert('Could not send', e?.data?.message || 'Please try again.');
@@ -140,16 +168,64 @@ const RoutineCheckScreen = () => {
       <AppHeader title="Routine Check" subtitle="What is going on" icon="clipboard" showBackButton />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {openForMe.map((r, bi) => (
-            <FirstTour key={`ask-${r.id}`} on={bi === 0} id="routine.request_banner">
+          {sentNote && (
+            <View style={[styles.banner, { borderColor: theme.colors.success }]}>
+              <Ionicons name="checkmark-circle" size={18} color={theme.colors.success} />
+              <Text style={styles.bannerText}>{sentNote}</Text>
+            </View>
+          )}
+          {gone && !answering && (
+            <View style={styles.banner}>
+              <Ionicons name="information-circle" size={18} color={theme.colors.warning} />
+              <Text style={styles.bannerText}>That request has already been answered or has expired. You can still send a routine check below.</Text>
+            </View>
+          )}
+
+          {!answering && waiting.length > 0 && (
+            <>
+              <Text style={styles.sectionTitle}>Requests waiting for you</Text>
+              {waiting.map((r, bi) => {
+                const same = sameOperationCount(waiting, r.operation_id);
+                return (
+                  <FirstTour key={`ask-${r.id}`} on={bi === 0} id="routine.request_banner">
+                    <TouchableOpacity
+                      style={[styles.banner, { marginTop: 0, marginBottom: 10 }]}
+                      onPress={() => { setAnsweringId(r.id); setSentNote(null); setGone(false); }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${waitingTitle(r)}. Tap to answer.`}
+                    >
+                      <Ionicons name="notifications" size={18} color={theme.colors.warning} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.bannerTitle}>{waitingTitle(r)}</Text>
+                        <Text style={styles.time}>{waitingDetail(r)}</Text>
+                        {!!r.message && <Text style={styles.bannerText}>"{r.message}"</Text>}
+                        {same > 1 && <Text style={styles.time}>One check answers all {same} requests on {r.operation_name}.</Text>}
+                        <Text style={styles.answerLink}>Tap to answer</Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+                    </TouchableOpacity>
+                  </FirstTour>
+                );
+              })}
+            </>
+          )}
+
+          {answering && (
             <View style={styles.banner}>
               <Ionicons name="notifications" size={18} color={theme.colors.warning} />
-              <Text style={styles.bannerText}>
-                {r.requester_name || roleLabel(r.requester_role)} asked for a routine check at {timeOf(r.created_at)}.{r.message ? ` "${r.message}"` : ''} Send one below.
-              </Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.bannerTitle}>You are answering {askerName(answering)}'s request</Text>
+                <Text style={styles.time}>{askerLine(answering)} asked {agoText(answering.created_at)} - {answering.operation_name}</Text>
+                {!!answering.message && <Text style={styles.bannerText}>"{answering.message}"</Text>}
+                {sameOperationCount(waiting, answering.operation_id) > 1 && (
+                  <Text style={styles.time}>One check answers all {sameOperationCount(waiting, answering.operation_id)} requests on {answering.operation_name}.</Text>
+                )}
+                <TouchableOpacity onPress={() => setAnsweringId(null)} accessibilityRole="button" accessibilityLabel="Go back to the list of requests">
+                  <Text style={styles.answerLink}>Back to the list</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-            </FirstTour>
-          ))}
+          )}
 
           <View style={styles.card}>
             <Text style={styles.label}>Status</Text>
@@ -158,25 +234,27 @@ const RoutineCheckScreen = () => {
                 onPress={() => setStatus('ok')}
                 style={[styles.statusBtn, status === 'ok' && { backgroundColor: theme.colors.success, borderColor: theme.colors.success }]}
                 accessibilityRole="button"
-                accessibilityLabel="All OK"
+                accessibilityLabel={answering ? 'OK' : 'All OK'}
               >
                 <Ionicons name="checkmark-circle" size={18} color={status === 'ok' ? theme.colors.white : theme.colors.success} />
-                <Text style={[styles.statusText, status === 'ok' && { color: theme.colors.white }]}>All OK</Text>
+                <Text style={[styles.statusText, status === 'ok' && { color: theme.colors.white }]}>{answering ? 'OK' : 'All OK'}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => setStatus('issue')}
                 style={[styles.statusBtn, status === 'issue' && { backgroundColor: theme.colors.error, borderColor: theme.colors.error }]}
                 accessibilityRole="button"
-                accessibilityLabel="Issue"
+                accessibilityLabel={answering ? 'I have an issue' : 'Issue'}
               >
                 <Ionicons name="alert-circle" size={18} color={status === 'issue' ? theme.colors.white : theme.colors.error} />
-                <Text style={[styles.statusText, status === 'issue' && { color: theme.colors.white }]}>Issue</Text>
+                <Text style={[styles.statusText, status === 'issue' && { color: theme.colors.white }]}>{answering ? 'I have an issue' : 'Issue'}</Text>
               </TouchableOpacity>
             </View>
             {status === 'issue' && <Text style={styles.hint}>{selectedRole === 'gideon' ? 'An issue alerts Admin and M&E.' : 'An issue alerts your Gideon, your team lead and Admin.'}</Text>}
             {status === 'ok' && selectedRole === 'gideon' && <Text style={styles.hint}>Your routine check goes to Admin and M&E.</Text>}
 
-            {needsChoice && (
+            {answering ? (
+              <Text style={styles.hint}>{answering.operation_name} (set by the request)</Text>
+            ) : needsChoice && (
               <View style={styles.chips}>
                 {operations.map((o) => (
                   <TouchableOpacity
@@ -191,7 +269,7 @@ const RoutineCheckScreen = () => {
                 ))}
               </View>
             )}
-            {!needsChoice && operations[0] && <Text style={styles.hint}>{operations[0].name}</Text>}
+            {!answering && !needsChoice && operations[0] && <Text style={styles.hint}>{operations[0].name}</Text>}
 
             <Text style={[styles.label, { marginTop: 14 }]}>Notes</Text>
             <TextInput
@@ -213,7 +291,7 @@ const RoutineCheckScreen = () => {
               accessibilityRole="button"
               accessibilityLabel="Send routine check"
             >
-              {sending ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.sendText}>Send Routine Check</Text>}
+              {sending ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.sendText}>{answering ? 'Send my answer' : 'Send Routine Check'}</Text>}
             </TouchableOpacity>
             </TourTarget>
           </View>
@@ -276,6 +354,19 @@ const RoutineCheckScreen = () => {
               </TouchableOpacity>
               </TourTarget>
             </View>
+          )}
+
+          {recent.length > 0 && (
+            <>
+              <Text style={styles.sectionTitle}>Recent requests asked of you</Text>
+              {recent.map((r) => (
+                <View key={`recent-${r.id}`} style={[styles.checkCard, { opacity: 0.55 }]}>
+                  <Text style={styles.name}>{askerLine(r)} asked for a routine check</Text>
+                  <Text style={styles.time}>{r.operation_name} - {agoText(r.created_at)}</Text>
+                  <Text style={styles.time}>{r.my_answered_at ? `Answered ${timeOf(r.my_answered_at)}` : 'Expired'}</Text>
+                </View>
+              ))}
+            </>
           )}
 
           {requests.length > 0 && (
@@ -409,6 +500,8 @@ const createStyles = (theme: AppTheme) =>
     dayText: { fontSize: 15, fontWeight: '800', color: theme.colors.text },
     banner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.colors.card, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.warning, padding: 12, marginTop: 12 },
     bannerText: { flex: 1, fontSize: 13, color: theme.colors.text },
+    bannerTitle: { fontSize: 14, fontWeight: '800', color: theme.colors.text },
+    answerLink: { fontSize: 13, fontWeight: '800', color: theme.colors.primary, marginTop: 4 },
     personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
     personName: { flex: 1, fontSize: 14, fontWeight: '700', color: theme.colors.text },
     targetRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: theme.colors.border },

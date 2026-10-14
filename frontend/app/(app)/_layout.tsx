@@ -451,6 +451,7 @@ export default function AppLayout() {
     'rule_engine/logs': { title: 'Trigger Logs', icon: 'list-outline' },
     'compliance/index': { title: 'Compliance', icon: 'shield-checkmark-outline' },
     dailySummary: { title: 'Daily Analytics', icon: 'bar-chart-outline' },
+    operationRecords: { title: 'Operation Records', icon: 'clipboard-outline' },
     insights: { title: 'Insights', icon: 'stats-chart-outline' },
     findings: { title: 'Problems', icon: 'warning-outline' },
     'lost_and_found/index': { title: 'Lost & Found', icon: 'archive-outline' },

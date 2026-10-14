@@ -17,6 +17,7 @@ import {
 import { RootState } from '../../../state/store';
 import type { AttendanceCheckPayload, AttendanceRecord } from '../../../types';
 import { venueDistanceText } from '../../../utils/distance';
+import { splitMyRequests, waitingDetail, waitingTitle } from '../../../utils/routineRequests';
 import { confirmItIsYou, getDeviceId } from '../../../utils/secureCheckIn';
 import { PendingEquipmentCard } from './PendingEquipmentCard'
 import { MyAdvancesCard } from '../../finance/MyAdvancesCard';
@@ -234,7 +235,8 @@ const RoutineCheckCard: React.FC = () => {
   const { selectedRole } = useSelector((state: RootState) => state.auth);
   const { data: requests = [] } = useGetRoutineCheckRequestsQuery(undefined, { pollingInterval: 30000, skipPollingIfUnfocused: true});
   const { data: askOptions = [] } = useGetRoutineCheckAskOptionsQuery();
-  const waiting = requests.filter((r) => r.for_me && !r.my_answered_at).length;
+  const waitingList = splitMyRequests(requests).waiting;
+  const waiting = waitingList.length;
   const canAsk = askOptions.length > 0;
   const goes = selectedRole === 'gideon' ? 'Your report goes to Admin and M&E.' : 'Tell your team lead, Gideon and Admin what is going on.';
 
@@ -256,6 +258,22 @@ const RoutineCheckCard: React.FC = () => {
           <Text style={styles.waitingText}>{waiting === 1 ? '1 request is waiting for you' : `${waiting} requests are waiting for you`}</Text>
         </View>
       )}
+      {waitingList.map((r) => (
+        <TouchableOpacity
+          key={`waiting-${r.id}`}
+          style={[styles.requestRow, { borderColor: theme.colors.border }]}
+          onPress={() => router.push(`/(app)/routineCheck?requestId=${r.id}` as any)}
+          accessibilityRole="button"
+          accessibilityLabel={`${waitingTitle(r)}. Tap to answer.`}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.requestTitle, { color: theme.colors.text }]}>{waitingTitle(r)}</Text>
+            <Text style={[styles.requestDetail, { color: theme.colors.textSecondary }]}>{waitingDetail(r)}</Text>
+            <Text style={[styles.requestAnswer, { color: theme.colors.primary }]}>Tap to answer</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+        </TouchableOpacity>
+      ))}
 
       <TouchableOpacity
         style={[styles.bigButton, { backgroundColor: waiting > 0 ? '#DC2626' : theme.colors.primary }]}
@@ -434,4 +452,8 @@ const createStyles = (theme: any) => StyleSheet.create({
   bigButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 17 },
   waiting: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#DC2626', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 12 },
   waitingText: { flex: 1, color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
+  requestRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 10 },
+  requestTitle: { fontSize: 14, fontWeight: '800' },
+  requestDetail: { fontSize: 12, marginTop: 2 },
+  requestAnswer: { fontSize: 13, fontWeight: '800', marginTop: 4 },
 });

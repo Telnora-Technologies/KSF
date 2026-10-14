@@ -1,4 +1,4 @@
-﻿package usecase
+package usecase
 
 // Owner decision 2026-10-09: when a member reports an issue, M&E is alerted too (with the
 // operation's Gideon, the team lead and Admin). The sender is never alerted.
@@ -56,7 +56,8 @@ func TestAlertIssue_MemberIssueAlertsGideonTeamLeadAdminAndME_NotSender(t *testi
 	rec := model.RoutineCheck{UserId: member.ID, OperationId: op.ID, Status: model.StatusIssue, Notes: "gate jammed"}
 	require.NoError(t, db.Create(&rec).Error)
 
-	require.True(t, alertIssue(db, member, rec, false))
+	sent, _ := alertIssue(db, member, rec, false)
+	require.True(t, sent)
 
 	var got []notificationsModel.Notification
 	require.NoError(t, db.Where("reference_type = ?", "routine_check").Find(&got).Error)

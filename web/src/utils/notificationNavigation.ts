@@ -93,6 +93,7 @@ export function notificationOpenPath(referenceType: string | undefined, pathname
   if (target.bases && !target.bases.includes(base)) return null;
   const page = target.pages.find((p) => available.includes(p));
   if (!page) return null;
+  if (referenceType === 'routine_check_request' && referenceId) return `${base}?page=${page}&request=${referenceId}`;
   if (referenceType === 'finding' && referenceId) return `${base}?page=${page}&id=${referenceId}`;
   return `${base}?page=${page}`;
 }

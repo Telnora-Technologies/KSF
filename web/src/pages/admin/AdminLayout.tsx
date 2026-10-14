@@ -29,6 +29,7 @@ import VipPassManagement from '../access-control/VipPassManagement';
 import AssignGideon from './AssignGideon';
 import OperationControl from './OperationControl';
 import OperationHistory from './OperationHistory';
+import OperationRecords from './OperationRecords';
 import VipReportPage from '../monitoring-evaluation/VipReport';
 import VehicleAccessManagement from '../access-control/VehicleAccessManagement';
 import LostAndFound from '../access-control/LostAndFound';
@@ -92,6 +93,8 @@ const AdminLayout: React.FC = () => {
         return <OperationControl />;
       case 'operation-history':
         return <OperationHistory />;
+      case 'operation-records':
+        return <OperationRecords />;
       case 'special-roles':
         return <SpecialRoles />;
       case 'operation-reports':
@@ -173,7 +176,7 @@ const AdminLayout: React.FC = () => {
         isOpen={sidebarOpen} 
         onClose={() => setSidebarOpen(false)}
         currentPage={currentPage}
-        onPageChange={(p) => { if (p.startsWith('sec-')) navigate(`/admin?page=${p}`); else setCurrentPage(p); }}
+        onPageChange={(p) => { if (p.startsWith('sec-') || p === 'operation-records') navigate(`/admin?page=${p}`); else setCurrentPage(p); }}
       />
       
       <div className="flex-1 flex flex-col h-full min-w-0">

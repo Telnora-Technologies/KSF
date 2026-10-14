@@ -36,6 +36,7 @@ import (
 	notificationsInit "github.com/ksf-service/pkg/notifications/init"
 	operationMapInit "github.com/ksf-service/pkg/operation_map/init"
 	operationsInit "github.com/ksf-service/pkg/operations/init"
+	opsRecordInit "github.com/ksf-service/pkg/opsrecord/init"
 	parkingInit "github.com/ksf-service/pkg/parking/init"
 	performanceInit "github.com/ksf-service/pkg/performance/init"
 	presenceInit "github.com/ksf-service/pkg/presence/init"
@@ -194,6 +195,7 @@ func RegisterServices(router *mux.Router) {
 	financeInit.InitFinance(router)
 	secretariatInit.InitSecretariat(router)
 	insightsInit.InitInsights(router)
+	opsRecordInit.InitOpsRecord(router)
 	findingsInit.InitFindings(router)
 	tutorInit.InitTutor(router)
 	blacklistInit.InitBlacklist(router)

@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { LogIn, LogOut, Loader2, AlertTriangle, CheckCircle2, Bell, ClipboardList, Map as MapIcon, MapPin, Megaphone, Send, HelpCircle, MessageCircleQuestion, Bot } from 'lucide-react';
 import { venueDistanceText } from '../../utils/distance';
-import { attendanceApi, routineCheckApi, guideApi, ApiAttendanceRecord, ApiAttendanceStatus } from '../../services/api';
+import { splitMyRequests, waitingDetail, waitingTitle } from '../../utils/routineRequests';
+import { attendanceApi, routineCheckApi, guideApi, ApiAttendanceRecord, ApiAttendanceStatus, ApiRoutineCheckRequest } from '../../services/api';
 import GuidePanel from './GuidePanel';
 import AssistantPanel from './AssistantPanel';
 import PendingEquipment from './PendingEquipment';
@@ -190,7 +191,8 @@ const RoutineCheckCard: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const [waiting, setWaiting] = useState(0);
+  const [waitingList, setWaitingList] = useState<ApiRoutineCheckRequest[]>([]);
+  const waiting = waitingList.length;
   const [canAsk, setCanAsk] = useState(false);
 
   useEffect(() => {
@@ -199,7 +201,7 @@ const RoutineCheckCard: React.FC = () => {
       const [reqs, opts] = await Promise.allSettled([routineCheckApi.requests(), routineCheckApi.askOptions()]);
       if (cancelled) return;
       if (reqs.status === 'fulfilled' && reqs.value.success) {
-        setWaiting((reqs.value.data ?? []).filter((r) => r.for_me && !r.my_answered_at).length);
+        setWaitingList(splitMyRequests(reqs.value.data ?? []).waiting);
       }
       if (opts.status === 'fulfilled' && opts.value.success) setCanAsk((opts.value.data ?? []).length > 0);
     };
@@ -210,6 +212,7 @@ const RoutineCheckCard: React.FC = () => {
 
   const goes = user?.selectedRole === 'gideon' ? 'Your report goes to Admin and M&E.' : 'Tell your team lead, Gideon and Admin what is going on.';
   const open = () => navigate(`${location.pathname}?page=routine-checks`);
+  const answer = (id: number) => navigate(`${location.pathname}?page=routine-checks&request=${id}`);
 
   return (
     <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3 shadow-sm">
@@ -225,6 +228,15 @@ const RoutineCheckCard: React.FC = () => {
           <Bell className="w-4 h-4 shrink-0" /> {waiting === 1 ? '1 request is waiting for you' : `${waiting} requests are waiting for you`}
         </div>
       )}
+      {waitingList.map((r) => (
+        <button key={`waiting-${r.id}`} onClick={() => answer(r.id)} className="w-full text-left flex items-center gap-2 border border-red-200 bg-red-50 hover:bg-red-100 rounded-xl px-3 py-2.5">
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-extrabold text-gray-900">{waitingTitle(r)}</span>
+            <span className="block text-xs text-gray-600">{waitingDetail(r)}</span>
+            <span className="block text-sm font-extrabold text-red-700 mt-0.5">Click to answer</span>
+          </span>
+        </button>
+      ))}
       <button onClick={open} className={`w-full h-14 rounded-2xl text-white text-lg font-extrabold flex items-center justify-center gap-2 ${waiting > 0 ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-600 hover:bg-indigo-700'}`}>
         <Send className="w-5 h-5" /> Send Routine Check
       </button>

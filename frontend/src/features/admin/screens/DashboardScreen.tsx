@@ -111,6 +111,7 @@ const AdminDashboardScreen = () => {
           // at the real operations list/hub (same screen already reachable
           // via the drawer), which has its own "New Operation" button.
           { icon: "flag", iconColor: theme.colors.error, title: "Manage Ops", subtitle: "View & Schedule", href: "/(app)/operations", tourId: "admin.operations_tile" },
+          { icon: "clipboard", iconColor: theme.colors.info, title: "Operation records", subtitle: "Everything that happened, with downloads", href: "/(app)/operationRecords" },
           { icon: "diamond", iconColor: theme.colors.warning, title: "Gideon", subtitle: "Commanders", href: "/(app)/assignGideon" },
           { icon: "navigate", iconColor: theme.colors.info, title: "GPS Live", subtitle: "Tracking", href: "/(app)/tracking" },
           { icon: "business", iconColor: theme.colors.warning, title: "Regional", subtitle: "Structure", href: "/(app)/manageStructure" },

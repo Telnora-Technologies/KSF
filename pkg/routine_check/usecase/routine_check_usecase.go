@@ -118,19 +118,22 @@ func Create(actor userModel.Users, req model.CreateRequest) (model.View, error) 
 		return model.View{}, exception.HandleDBError(err)
 	}
 
-	answerOpenRequests(db, actor.ID, opID, rec.ID)
+	askers := answerOpenRequests(db, actor.ID, opID, rec.ID)
 
 	senderIsGideon := opID != 0 && gideonOf(db, opID) == actor.ID
 	alerted := false
+	var told []uint // who already got a message about this check (the askers are not told twice)
 	switch {
 	case rec.Status == model.StatusIssue:
-		alerted = alertIssue(db, actor, rec, senderIsGideon)
+		alerted, told = alertIssue(db, actor, rec, senderIsGideon)
 	case senderIsGideon:
 		// A Gideon's periodic report goes to Admin and M&E even when all is well.
 		who, opName := names(db, actor, opID)
 		to := unique(usersWithRoles(db, string(userModel.ROLE_ADMIN), string(userModel.ROLE_MONITORING)), actor.ID)
 		notify(to, "Routine check from Gideon", fmt.Sprintf("%s sent a routine check for %s: all OK. %s", who, opName, rec.Notes), "routine_check", rec.ID)
+		told = to
 	}
+	tellAskers(db, actor, rec, askers, told)
 
 	var view model.View
 	if err := viewsQuery(db).Where("routine_checks.id = ?", rec.ID).Scan(&view).Error; err != nil {
@@ -153,18 +156,54 @@ func names(db *gorm.DB, actor userModel.Users, opID uint) (who, opName string) {
 
 // answerOpenRequests marks every still-open request that asked this person (on
 // this operation, within the window) as answered by this check.
-func answerOpenRequests(db *gorm.DB, userID, opID, checkID uint) {
+// It returns the people who asked (once each), so they can be told the answer arrived.
+func answerOpenRequests(db *gorm.DB, userID, opID, checkID uint) []uint {
 	now := time.Now()
+	var askers []uint
+	db.Raw(`SELECT DISTINCT r.requester_id
+		FROM routine_check_request_targets t
+		JOIN routine_check_requests r ON r.id = t.request_id
+		WHERE t.user_id = ? AND t.answered_at IS NULL AND r.operation_id = ? AND r.created_at >= ?`,
+		userID, opID, now.Add(-requestWindow)).Scan(&askers)
 	db.Exec(`UPDATE routine_check_request_targets t
 		JOIN routine_check_requests r ON r.id = t.request_id
 		SET t.answered_at = ?, t.check_id = ?
 		WHERE t.user_id = ? AND t.answered_at IS NULL AND r.operation_id = ? AND r.created_at >= ?`,
 		now, checkID, userID, opID, now.Add(-requestWindow))
+	return askers
+}
+
+// tellAskers sends each person who asked for this check a short note that the answer
+// arrived: who answered and whether all is OK or an issue was reported. The note text
+// itself is not copied into the notification (they open the check to read it). Nobody
+// is told twice (someone already alerted about the same check, such as Gideon or an
+// Admin getting an issue alert, is skipped) and never the sender.
+func tellAskers(db *gorm.DB, actor userModel.Users, rec model.RoutineCheck, askers, alreadyTold []uint) {
+	skip := map[uint]bool{actor.ID: true}
+	for _, id := range alreadyTold {
+		skip[id] = true
+	}
+	var to []uint
+	for _, id := range askers {
+		if id != 0 && !skip[id] {
+			skip[id] = true
+			to = append(to, id)
+		}
+	}
+	if len(to) == 0 {
+		return
+	}
+	who, opName := names(db, actor, rec.OperationId)
+	verdict := "all is OK"
+	if rec.Status == model.StatusIssue {
+		verdict = "an issue was reported"
+	}
+	notify(to, "Routine check answered", fmt.Sprintf("%s answered your routine check request on %s: %s.", who, opName, verdict), "routine_check", rec.ID)
 }
 
 // alertIssue tells Gideon, team leads, Admins and M&E of an issue (for a Gideon's
 // own issue, Admin and M&E). Nobody is told twice, and never the sender.
-func alertIssue(db *gorm.DB, actor userModel.Users, rec model.RoutineCheck, senderIsGideon bool) bool {
+func alertIssue(db *gorm.DB, actor userModel.Users, rec model.RoutineCheck, senderIsGideon bool) (bool, []uint) {
 	var to []uint
 	if senderIsGideon {
 		to = usersWithRoles(db, string(userModel.ROLE_ADMIN), string(userModel.ROLE_MONITORING))
@@ -178,7 +217,7 @@ func alertIssue(db *gorm.DB, actor userModel.Users, rec model.RoutineCheck, send
 	}
 	to = unique(to, actor.ID)
 	who, opName := names(db, actor, rec.OperationId)
-	return notify(to, "Routine check: issue reported", fmt.Sprintf("%s reported an issue on %s: %s", who, opName, rec.Notes), "routine_check", rec.ID) > 0
+	return notify(to, "Routine check: issue reported", fmt.Sprintf("%s reported an issue on %s: %s", who, opName, rec.Notes), "routine_check", rec.ID) > 0, to
 }
 
 // List returns the routine checks the person may see for one day:

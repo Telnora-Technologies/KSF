@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, ClipboardList, Clock, Loader2, Megaphone } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Clock, Loader2, Megaphone } from 'lucide-react';
 import { attendanceApi, routineCheckApi, ApiRoutineCheck, ApiRoutineCheckAskOption, ApiRoutineCheckRequest } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
+import { askerLine, askerName, agoText, sameOperationCount, splitMyRequests, waitingDetail, waitingTitle } from '../../utils/routineRequests';
 
 // Twin of the phone's RoutineCheckScreen: any person on an operation can send a
 // short "here is what is going on" report at any time - a status (All OK or
@@ -34,6 +36,12 @@ const RoutineChecksPage: React.FC = () => {
   const [chosenOp, setChosenOp] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // The request being answered (clicked in the list, or opened from a notification with ?request=<id>).
+  const location = useLocation();
+  const [answeringId, setAnsweringId] = useState<number | null>(null);
+  const [gone, setGone] = useState(false);
+  const [requestsLoaded, setRequestsLoaded] = useState(false);
+  const openedFromLink = useRef<string | null>(null);
 
   // Asking for routine checks (only offered to team leads, Gideon and Admin).
   const [askOptions, setAskOptions] = useState<ApiRoutineCheckAskOption[]>([]);
@@ -67,7 +75,7 @@ const RoutineChecksPage: React.FC = () => {
       else setError('Could not load routine checks.');
       if (mine.status === 'fulfilled' && mine.value.success) setOperations(mine.value.data.operations ?? []);
       if (opts.status === 'fulfilled' && opts.value.success) setAskOptions(Array.isArray(opts.value.data) ? opts.value.data : []);
-      if (reqs.status === 'fulfilled' && reqs.value.success) setRequests(Array.isArray(reqs.value.data) ? reqs.value.data : []);
+      if (reqs.status === 'fulfilled' && reqs.value.success) { setRequests(Array.isArray(reqs.value.data) ? reqs.value.data : []); setRequestsLoaded(true); }
     } finally {
       setLoading(false);
     }
@@ -79,11 +87,20 @@ const RoutineChecksPage: React.FC = () => {
   }, [load]);
 
   const needsChoice = operations.length > 1;
-  const opId = needsChoice ? chosenOp ?? undefined : operations[0]?.id;
 
   const askOption = askOptions.find((o) => o.operation_id === (askOpId ?? askOptions[0]?.operation_id));
   const wholeScope = askOption?.scopes.find((s) => s !== 'person');
-  const openForMe = requests.filter((r) => r.for_me && !r.my_answered_at);
+  const { waiting, recent } = splitMyRequests(requests);
+  const answering = waiting.find((r) => r.id === answeringId) ?? null;
+  // Answering a request locks the check to that request's operation.
+  const opId = answering ? answering.operation_id : needsChoice ? chosenOp ?? undefined : operations[0]?.id;
+  const linkedRequest = new URLSearchParams(location.search).get('request');
+  useEffect(() => {
+    const wanted = Number(linkedRequest) || 0;
+    if (!wanted || openedFromLink.current === linkedRequest || !requestsLoaded) return;
+    openedFromLink.current = linkedRequest;
+    if (waiting.some((r) => r.id === wanted)) { setAnsweringId(wanted); setGone(false); } else setGone(true);
+  }, [linkedRequest, waiting, requestsLoaded]);
   // The operation buttons come from what was found that day, so they always match.
   const operationChoices = Array.from(new Map(checks.filter((c) => c.operation_id).map((c) => [c.operation_id, c.operation_name])).entries());
   const hasNoOperation = checks.some((c) => !c.operation_id);
@@ -92,14 +109,19 @@ const RoutineChecksPage: React.FC = () => {
   const send = async () => {
     setMessage(null);
     if (!notes.trim()) { setMessage({ ok: false, text: 'Write a short note about what is going on.' }); return; }
-    if (needsChoice && opId === undefined) { setMessage({ ok: false, text: 'You are on more than one running operation. Choose the one this check is for.' }); return; }
+    if (!answering && needsChoice && opId === undefined) { setMessage({ ok: false, text: 'You are on more than one running operation. Choose the one this check is for.' }); return; }
     setSending(true);
     try {
       const res = await routineCheckApi.create({ operation_id: opId, status, notes: notes.trim() });
       if (!res.success) throw new Error(res.message || 'Please try again.');
+      const wasAnswering = answering;
+      setAnsweringId(null);
+      setGone(false);
       setMessage({
         ok: true,
-        text: status === 'issue'
+        text: wasAnswering && status !== 'issue'
+          ? `Sent. ${askerName(wasAnswering)} has been told.`
+          : status === 'issue'
           ? res.data.alerted
             ? 'Routine check sent ✓ - your report is saved and the people responsible have been alerted.'
             : 'Routine check sent ✓ - your report is saved. Nobody could be alerted for this operation, so tell your team lead directly.'
@@ -149,29 +171,68 @@ const RoutineChecksPage: React.FC = () => {
         </div>
       </div>
 
-      {openForMe.map((r, bi) => (
-        <div key={`ask-${r.id}`} data-tour={bi === 0 ? 'routine.request_banner' : undefined} className="flex items-center gap-3 bg-amber-50 border border-amber-300 rounded-xl p-3 text-sm text-amber-900">
+      {gone && !answering && (
+        <div className="flex items-center gap-3 bg-amber-50 border border-amber-300 rounded-xl p-3 text-sm text-amber-900">
           <Megaphone className="w-5 h-5 shrink-0" />
-          <span>{r.requester_name || roleLabel(r.requester_role)} asked for a routine check at {timeOf(r.created_at)}.{r.message ? ` "${r.message}"` : ''} Send one below.</span>
+          <span>That request has already been answered or has expired. You can still send a routine check below.</span>
         </div>
-      ))}
+      )}
+
+      {!answering && waiting.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="text-xs font-extrabold uppercase tracking-wide text-gray-500">Requests waiting for you</h2>
+          {waiting.map((r, bi) => {
+            const same = sameOperationCount(waiting, r.operation_id);
+            return (
+              <button key={`ask-${r.id}`} onClick={() => { setAnsweringId(r.id); setMessage(null); setGone(false); }}
+                data-tour={bi === 0 ? 'routine.request_banner' : undefined}
+                className="w-full text-left flex items-center gap-3 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-xl p-3 text-sm text-amber-900">
+                <Megaphone className="w-5 h-5 shrink-0" />
+                <span className="flex-1 min-w-0">
+                  <span className="block font-extrabold">{waitingTitle(r)}</span>
+                  <span className="block text-xs text-amber-800">{waitingDetail(r)}</span>
+                  {r.message && <span className="block">"{r.message}"</span>}
+                  {same > 1 && <span className="block text-xs text-amber-800">One check answers all {same} requests on {r.operation_name}.</span>}
+                  <span className="block font-bold text-indigo-700 mt-1">Click to answer</span>
+                </span>
+                <ChevronRight className="w-5 h-5 shrink-0" />
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {answering && (
+        <div className="flex items-start gap-3 bg-amber-50 border border-amber-300 rounded-xl p-3 text-sm text-amber-900">
+          <Megaphone className="w-5 h-5 shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-0">
+            <div className="font-extrabold">You are answering {askerName(answering)}'s request</div>
+            <div className="text-xs text-amber-800">{askerLine(answering)} asked {agoText(answering.created_at)} - {answering.operation_name}</div>
+            {answering.message && <div>"{answering.message}"</div>}
+            {sameOperationCount(waiting, answering.operation_id) > 1 && <div className="text-xs text-amber-800">One check answers all {sameOperationCount(waiting, answering.operation_id)} requests on {answering.operation_name}.</div>}
+            <button onClick={() => setAnsweringId(null)} className="font-bold text-indigo-700 hover:underline mt-1">Back to the list</button>
+          </div>
+        </div>
+      )}
 
       <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4 shadow-sm">
         <div>
           <div className="text-[11px] font-extrabold uppercase tracking-wide text-gray-500 mb-2">Status</div>
           <div className="flex gap-3">
             <button onClick={() => setStatus('ok')} className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl border font-bold ${status === 'ok' ? 'bg-green-600 border-green-600 text-white' : 'border-gray-300 text-gray-900'}`}>
-              <CheckCircle2 className="w-5 h-5" /> All OK
+              <CheckCircle2 className="w-5 h-5" /> {answering ? 'OK' : 'All OK'}
             </button>
             <button onClick={() => setStatus('issue')} className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl border font-bold ${status === 'issue' ? 'bg-red-600 border-red-600 text-white' : 'border-gray-300 text-gray-900'}`}>
-              <AlertCircle className="w-5 h-5" /> Issue
+              <AlertCircle className="w-5 h-5" /> {answering ? 'I have an issue' : 'Issue'}
             </button>
           </div>
           {status === 'issue' && <p className="text-xs text-gray-500 mt-2">{isGideon ? 'An issue alerts Admin and M&E.' : 'An issue alerts your Gideon, your team lead and Admin.'}</p>}
           {status === 'ok' && isGideon && <p className="text-xs text-gray-500 mt-2">Your routine check goes to Admin and M&E.</p>}
         </div>
 
-        {needsChoice ? (
+        {answering ? (
+          <p className="text-xs text-gray-500">{answering.operation_name} (set by the request)</p>
+        ) : needsChoice ? (
           <div className="flex flex-wrap gap-2">
             {operations.map((o) => (
               <button key={o.id} onClick={() => setChosenOp(o.id)}
@@ -189,7 +250,7 @@ const RoutineChecksPage: React.FC = () => {
         {message && <div className={`text-sm rounded-md border p-2 ${message.ok ? 'text-green-700 bg-green-50 border-green-200' : 'text-red-700 bg-red-50 border-red-200'}`}>{message.text}</div>}
 
         <button onClick={send} disabled={sending} data-tour="routine.send_button" className="w-full h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold disabled:opacity-60">
-          {sending ? 'Sending...' : 'Send Routine Check'}
+          {sending ? 'Sending...' : answering ? 'Send my answer' : 'Send Routine Check'}
         </button>
       </div>
 
@@ -238,6 +299,21 @@ const RoutineChecksPage: React.FC = () => {
             {asking ? 'Sending...' : 'Send Request'}
           </button>
         </div>
+      )}
+
+      {recent.length > 0 && (
+        <>
+          <h2 className="text-xs font-extrabold uppercase tracking-wide text-gray-500 pt-2">Recent requests asked of you</h2>
+          <div className="space-y-2">
+            {recent.map((r) => (
+              <div key={`recent-${r.id}`} className="bg-white rounded-xl border border-gray-200 p-3 opacity-60 text-sm">
+                <div className="font-bold text-gray-900">{askerLine(r)} asked for a routine check</div>
+                <div className="text-xs text-gray-500">{r.operation_name} - {agoText(r.created_at)}</div>
+                <div className="text-xs text-gray-500">{r.my_answered_at ? `Answered ${timeOf(r.my_answered_at)}` : 'Expired'}</div>
+              </div>
+            ))}
+          </div>
+        </>
       )}
 
       {requests.length > 0 && (

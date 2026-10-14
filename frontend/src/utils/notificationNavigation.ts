@@ -102,8 +102,12 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
         return `/(app)/shiftDetail?id=${referenceId}`;
       }
       return '/(app)/dashboard';
-    case 'routine_check':
     case 'routine_check_request':
+      // Someone asked this person for a routine check; the reference id is the request's own id.
+      // The screen opens the send form already linked to that request (and says so when it is
+      // already answered or expired). Reachable by every role (see canAccessScreen).
+      return referenceId ? `/(app)/routineCheck?requestId=${referenceId}` : '/(app)/routineCheck';
+    case 'routine_check':
       // A routine check that reported an issue, sent to the operation's Gideon.
       // The Routine Check screen is reachable by every role and lists today's
       // checks the person may see.

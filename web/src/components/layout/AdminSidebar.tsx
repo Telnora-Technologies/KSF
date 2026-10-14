@@ -13,6 +13,7 @@ import {
   Shield,
   ScrollText,
   BarChart3,
+  ClipboardList,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
@@ -38,6 +39,7 @@ const MENU_ITEMS = [
   { id: 'settings', title: 'Settings', icon: Settings },
   { id: 'reports', title: 'Blacklist', icon: XCircle },
   { id: 'insights', title: 'Analytics Studio', icon: BarChart3 },
+  { id: 'operation-records', title: 'Operation records', icon: ClipboardList },
   { id: 'sec-dashboard', title: 'Secretariat', icon: ScrollText },
 ];
 

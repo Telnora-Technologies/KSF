@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, Calendar, CheckCircle2, Clock, FileText, MapPin, RefreshCw, Search, UserPlus, Users, X, Award } from 'lucide-react';
+import { AlertCircle, Calendar, CheckCircle2, ClipboardList, Clock, FileText, MapPin, RefreshCw, Search, UserPlus, Users, X, Award } from 'lucide-react';
 import { loadPhoneOps, PhoneOp } from '../../utils/phoneOps';
 
 // Same list the phone keeps an ended operation's roster out of reach with.
@@ -135,6 +135,11 @@ const OperationHistory: React.FC<{ me?: boolean }> = ({ me = false }) => {
                         aria-label={`${op.hasSummary ? 'View' : 'Add'} summary for ${op.title}`}>
                         <FileText className="w-3.5 h-3.5" /> {op.hasSummary ? 'View Summary' : 'Add Summary'}
                       </button>
+                      {!me && (
+                        <button className={btn} onClick={() => navigate(`/admin?page=operation-records&opId=${op.id}`)} aria-label={`Full record for ${op.title}`}>
+                          <ClipboardList className="w-3.5 h-3.5" /> Full record
+                        </button>
+                      )}
                       {!me && !ENDED_STATUSES.includes(op.status) && (
                         <button className={btn} onClick={() => navigate(`/admin?page=operations&roster=${op.id}`)} aria-label={`View roster for ${op.title}`}>
                           <Users className="w-3.5 h-3.5" /> Roster

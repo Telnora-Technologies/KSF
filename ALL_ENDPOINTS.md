@@ -2203,3 +2203,11 @@ Official PDFs: receipt (money received, `KSF-2026-0001`), payment voucher (`PV-2
 - `GET /documents?kind=&q=&from=&to=&page=&limit=` - issued documents, one row per document with `copies`.
 - `GET /api/v1/finance-me/advances/{id}/slip.pdf` - any signed-in person, their OWN advance only.
 - Assistant (Finance holders only): `fin-doc`, `fin-doc-show`, `fin-doc-copies`. Guide topic `fin-documents`. Tables `fin_doc_numbers`, `fin_document_issues`.
+
+### Operation Record added 2026-10-14 (server only, not deployed)
+One place where the ADMIN browses everything that happened on one operation, with PDF and CSV export. All under `/api/v1/admin/operation-record` (`AuthMiddlewareAdmin`; everyone else 403). Read-only apart from one audit line per export (`opsrecord: exported <category> for <operation>`). Finance is never included. Exact JSON, kinds and error sentences: `OPERATION_RECORD_CONTRACT.md`.
+
+- `GET /{op_id}/summary` - operation header, counts per category, first/last event, people total.
+- `GET /{op_id}/{category}?from=&to=&person_id=&q=&severity=&status=&kind=&order=&page=&limit=` - category = timeline | incidents | routine_checks | attendance | activity; returns `{items,total,page,limit,filters_used}`.
+- `GET /{op_id}/gps?person_id=&from=&to=&max_points=500` - location trails of people while checked in on the operation (down-sampled, distance from all points).
+- `GET /{op_id}/export?category=all|timeline|incidents|routine_checks|attendance|activity|gps&format=csv|pdf&...filters` - file download (CSV with BOM, formula-safe; or A4 PDF).
