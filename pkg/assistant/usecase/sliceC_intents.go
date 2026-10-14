@@ -26,7 +26,7 @@ func init() {
 		{re: re(`\b(reopen|re open)\b.*\b(roll call|attendance)\b|\bopen\b.*\b(roll call|attendance)\b.*\bagain\b`), flows: []string{"sec2-roll-reopen"}},
 		{re: re(`\b(remove|take off|drop)\b.*\b(roll call|attendance)\b`), flows: []string{"sec2-roll-remove"}},
 		{re: re(`\bmark (everyone|everybody|all)\b`), flows: []string{"sec2-roll-mark-all"}},
-		{re: re(`\bsecretariat (desk|status|overview|summary|at a glance)\b|\bhow is the secretariat\b|\bsecretariat\b.*\bat a glance\b`), flows: []string{"sec2-admin-desk"}},
+		{re: re(`\bsecretariat (desk|status|overview|summary|at a glance)\b|\bhow is the secretariat\b|\bsecretariat\b.*\bat a glance\b`), flows: []string{"sec-refused"}},
 
 		// ---- Inventory
 		{re: re(`\bundo\b.*\b(anyone|someone|somebody|else|another|other|guardian)\b|\bundo (a|any|the) (move|issue)\b`), flows: []string{"inv2-undo-any"}},

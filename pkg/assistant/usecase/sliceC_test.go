@@ -75,7 +75,7 @@ func scRegEntry(t *testing.T, w secW, ref, party, subject string) secModel.Regis
 
 // ---------------------------------------------------------------- who may use them
 
-func TestSliceCFlowsAreForTheSecretaryAndAdminOnlyAndNeverAGideonOrAPlainUser(t *testing.T) {
+func TestSliceCFlowsAreForTheSecretaryOnlyAndNeverTheAdminAGideonOrAPlainUser(t *testing.T) {
 	w := newSecAsstWorld(t)
 	for _, fl := range flows {
 		if !strings.HasPrefix(fl.ID, "sec2-") {
@@ -86,13 +86,9 @@ func TestSliceCFlowsAreForTheSecretaryAndAdminOnlyAndNeverAGideonOrAPlainUser(t 
 		_, err = Message(w.gideon, model.Request{Flow: fl.ID})
 		require.Error(t, err, "a Gideon must not act as Secretary in %s", fl.ID)
 		_, err = Message(w.admin, model.Request{Flow: fl.ID})
-		require.NoError(t, err, "the Admin can use %s", fl.ID)
+		require.Error(t, err, "the Admin is not a Secretariat user: no %s", fl.ID)
 		_, err = Message(w.sec, model.Request{Flow: fl.ID})
-		if fl.ID == "sec2-admin-desk" {
-			require.Error(t, err, "the Secretary answers to the Admin: the Admin's desk is not hers")
-		} else {
-			require.NoError(t, err, "the Secretary can use %s", fl.ID)
-		}
+		require.NoError(t, err, "the Secretary can use %s", fl.ID)
 	}
 }
 
@@ -164,7 +160,7 @@ func TestCancelAMeetingByASentence(t *testing.T) {
 	r := say(t, w.sec, "cancel the meeting")
 	require.Equal(t, "sec2-cancel-meeting", r.Flow, said(r))
 	r = say(t, w.admin, "cancel the meeting")
-	require.Equal(t, "sec2-cancel-meeting", r.Flow, said(r))
+	require.NotEqual(t, "sec2-cancel-meeting", r.Flow, "the Admin cannot cancel the Secretary's meetings: "+said(r))
 }
 
 func TestMarkAMeetingHeldRecordsOnlyThoseInvited(t *testing.T) {
@@ -392,19 +388,19 @@ func TestLibraryAddAndReviseKeepTheOldVersion(t *testing.T) {
 	require.False(t, r.NeedsConfirm)
 }
 
-func TestSubmitADraftGoesToTheAdminAndTheAdminsOwnIsSealed(t *testing.T) {
+func TestSubmitADraftSendsItAtOnce(t *testing.T) {
 	w := newSecAsstWorld(t)
 	d := secModel.Document{Kind: secModel.KindLetter, Subject: "Parade request", Body: "Dear Sir, we request a parade.", Status: secModel.DocDraft, CreatedBy: w.sec.ID, To: "Police"}
 	require.NoError(t, w.db.Create(&d).Error)
 	r := scDo(t, w.sec, "sec2-submit-document", idText(d.ID))
-	require.Contains(t, strings.Join(r.Summary, " "), "Only the Admin can approve it")
+	require.Contains(t, strings.Join(r.Summary, " "), "numbered and sent at once")
+	require.NotContains(t, strings.Join(r.Summary, " "), "approve it;", "no approval step is described")
 	r = send(t, w.sec, r, "", "", true)
-	require.Contains(t, said(r), "Sent to the Admin for approval")
-	require.Contains(t, said(r), "Checked: The letter is now waiting for the Admin's approval")
+	require.Contains(t, said(r), "Checked: The letter is sealed as KSF/")
 	var cur secModel.Document
 	w.db.First(&cur, d.ID)
-	require.Equal(t, secModel.DocAwaiting, cur.Status)
-	require.EqualValues(t, 1, scNotifs(w.db, w.admin.ID, "A letter waits for your approval"))
+	require.Equal(t, secModel.DocSealed, cur.Status)
+	require.EqualValues(t, 0, scNotifs(w.db, w.admin.ID, "waits for your approval"), "nothing waits for the Admin")
 
 	// a draft with blanks is warned about and refused
 	d2 := secModel.Document{Kind: secModel.KindLetter, Subject: "Blank one", Body: "Dear [name]", Status: secModel.DocDraft, CreatedBy: w.sec.ID}
@@ -414,18 +410,14 @@ func TestSubmitADraftGoesToTheAdminAndTheAdminsOwnIsSealed(t *testing.T) {
 	r = send(t, w.sec, r, "", "", true)
 	require.Contains(t, said(r), "I could not do that")
 
-	// the Admin's own submit seals at once, and the summary warns of it
-	d3 := secModel.Document{Kind: secModel.KindLetter, Subject: "Admin letter", Body: "Dear Sir.", Status: secModel.DocDraft, CreatedBy: w.admin.ID}
-	require.NoError(t, w.db.Create(&d3).Error)
-	r = scDo(t, w.admin, "sec2-submit-document", idText(d3.ID))
-	require.Contains(t, strings.Join(r.Summary, " "), "numbered and sent at once")
-	r = send(t, w.admin, r, "", "", true)
-	require.Contains(t, said(r), "Checked: The letter is sealed as KSF/")
+	// the Admin cannot send the Secretary's letters
+	_, err := Message(w.admin, model.Request{Flow: "sec2-submit-document"})
+	require.Error(t, err)
 }
 
 func TestWithdrawALetterWithAReason(t *testing.T) {
 	w := newSecAsstWorld(t)
-	d := secModel.Document{Kind: secModel.KindLetter, Subject: "Parade request", Body: "Dear Sir.", Status: secModel.DocAwaiting, CreatedBy: w.sec.ID}
+	d := secModel.Document{Kind: secModel.KindLetter, Subject: "Parade request", Body: "Dear Sir.", Status: secModel.DocDraft, CreatedBy: w.sec.ID}
 	require.NoError(t, w.db.Create(&d).Error)
 	sealed := secModel.Document{Kind: secModel.KindLetter, Subject: "Already sent", Body: "x", Status: secModel.DocSealed, CreatedBy: w.sec.ID}
 	require.NoError(t, w.db.Create(&sealed).Error)
@@ -434,7 +426,7 @@ func TestWithdrawALetterWithAReason(t *testing.T) {
 	require.Len(t, r.Ask.Options, 1, "a sealed letter is not on the list")
 	r = send(t, w.sec, r, "", idText(d.ID), false)
 	r = send(t, w.sec, r, "sent to the wrong office", "", false)
-	require.Contains(t, strings.Join(r.Summary, " "), "no longer be waiting")
+	require.Contains(t, strings.Join(r.Summary, " "), "stays in the record")
 	r = send(t, w.sec, r, "", "", true)
 	require.Contains(t, said(r), "Checked: The letter is recorded as withdrawn")
 	var cur secModel.Document
@@ -507,31 +499,13 @@ func TestRollCallReopenRemoveAndMarkEveryone(t *testing.T) {
 	require.Equal(t, "sec2-roll-reopen", r.Flow)
 }
 
-func TestTheAdminSeesTheSecretariatAtAGlance(t *testing.T) {
+func TestTheAdminGetsTheOneRefusalForTheSecretariatAtAGlance(t *testing.T) {
 	w := newSecAsstWorld(t)
-	scAct(t, w, "old job", w.mia)
-	require.NoError(t, w.db.Model(&secModel.Action{}).Where("text = ?", "old job").Update("due_date", "2020-01-01").Error)
-	d := secModel.Document{Kind: secModel.KindLetter, Subject: "Parade request", Body: "Dear Sir.", Status: secModel.DocAwaiting, CreatedBy: w.sec.ID}
-	require.NoError(t, w.db.Create(&d).Error)
-	scRegEntry(t, w, "KSF/IN/2026/0005", "Mayor", "Invitation")
-	scMeetingWith(t, w, "Today meeting", time.Now().Add(time.Minute), w.mia)
 	r := say(t, w.admin, "how is the secretariat")
-	require.Equal(t, "sec2-admin-desk", r.Flow, said(r))
-	out := said(r)
-	require.Contains(t, out, "Letters waiting for your approval: 1")
-	require.Contains(t, out, "Actions overdue: 1")
-	require.Contains(t, out, "Meetings today:")
-	require.Contains(t, out, "unanswered: 1")
-	found := false
-	for _, o := range r.Menu {
-		if o.Flow == "sec-approve" {
-			found = true
-		}
-	}
-	require.True(t, found, "a button to approve the letters")
-	// the Secretary does not get the Admin's desk by a sentence either
-	r = say(t, w.sec, "how is the secretariat")
-	require.NotEqual(t, "sec2-admin-desk", r.Flow)
+	require.Equal(t, "sec-refused", r.Flow, said(r))
+	require.Contains(t, said(r), "The Secretariat is the Secretary's work")
+	_, err := Message(w.admin, model.Request{Flow: "sec2-admin-desk"})
+	require.Error(t, err, "the Admin's Secretariat desk no longer exists")
 }
 
 func TestSliceCSentencesFindTheirFlows(t *testing.T) {
@@ -570,7 +544,7 @@ func TestSliceCSentencesFindTheirFlows(t *testing.T) {
 		require.Equal(t, want, r.Flow, "%q -> %s", sentence, said(r))
 	}
 	r0 := say(t, w.admin, "approve the letter")
-	require.Equal(t, "sec-approve", r0.Flow, said(r0))
+	require.Equal(t, "sec-refused", r0.Flow, said(r0))
 	// a plain user typing one of them is not given the Secretary's flow
 	r := say(t, w.mia, "cancel the meeting")
 	require.NotContains(t, r.Flow, "sec2-")

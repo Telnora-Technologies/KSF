@@ -1,6 +1,6 @@
 // Extra tutor targets and screens for the "office" lessons. Each area keeps its own file so lessons can be added
 // without touching the shared lists. Targets: ids of elements marked with data-tour. Screens: logical screen key -> page names.
-// The Secretary uses the plain page names; the Admin opens the same screens as "sec-..." pages (see LAYOUT_PAGES in GuidePanel).
+// The Secretary uses the plain page names; the Admin has no Secretariat pages any more.
 export const EXTRA_TARGETS_OFFICE = [
   'sec.plan_meeting_button',
   'sec.plan_meeting_confirm',
@@ -31,11 +31,11 @@ export const EXTRA_TARGETS_OFFICE = [
   'inv.request_decide',
 ] as const;
 export const EXTRA_SCREENS_OFFICE: Record<string, string[]> = {
-  'sec-meetings': ['meetings', 'sec-meetings'],
-  'sec-minutes': ['minutes', 'sec-minutes'],
-  'sec-letters': ['letters', 'sec-letters'],
-  'sec-attendance': ['attendance', 'sec-attendance'],
-  'sec-register': ['register', 'sec-register'],
+  'sec-meetings': ['meetings'],
+  'sec-minutes': ['minutes'],
+  'sec-letters': ['letters'],
+  'sec-attendance': ['attendance'],
+  'sec-register': ['register'],
   'inv-items': ['items'],
   'inv-requests': ['requests'],
 };

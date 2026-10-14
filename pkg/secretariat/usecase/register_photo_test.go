@@ -45,7 +45,7 @@ func TestLetterPhotoOnLogAndReplaceKeepsTheOldAddress(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, *v.PhotoURL, *list[0].PhotoURL)
 
-	v2, err := SetRegisterPhoto(w.admin, v.ID, jpegText())
+	v2, err := SetRegisterPhoto(w.sec, v.ID, jpegText())
 	require.NoError(t, err)
 	require.Equal(t, "https://files.example/letter1.jpg", *v2.PhotoURL)
 	require.Len(t, *urls, 2)
@@ -89,20 +89,20 @@ func TestLetterPhotoIsValidated(t *testing.T) {
 func TestLetterPhotoRespectsWhoMaySeeTheEntry(t *testing.T) {
 	w := newSecWorld(t)
 	fakeUploader(t)
-	// an entry only the Admin (and its writer) may open
-	e := model.RegisterEntry{Direction: model.DirIn, RefCode: "KSF/IN/2026/0099", Party: "X", Subject: "Y", Status: model.RegReceived, CreatedBy: w.admin.ID, Confidential: model.ConfAdminOnly}
+	// an entry marked "admin only" is open to the person who wrote it and the people named on it, never to the
+	// Secretary by default and not to the Admin either (the Admin is not a Secretariat user)
+	e := model.RegisterEntry{Direction: model.DirIn, RefCode: "KSF/IN/2026/0099", Party: "X", Subject: "Y", Status: model.RegReceived, CreatedBy: w.tom.ID, Confidential: model.ConfAdminOnly}
 	require.NoError(t, w.db.Create(&e).Error)
 	_, err := SetRegisterPhoto(w.sec, e.ID, jpegText())
-	require.ErrorContains(t, err, "not found", "the Secretary may not touch an entry that is the Admin's alone")
+	require.ErrorContains(t, err, "not found", "the Secretary may not touch an entry that is not hers to see")
 	_, err = GetRegisterEntry(w.sec, e.ID)
 	require.Error(t, err)
-	v, err := SetRegisterPhoto(w.admin, e.ID, jpegText())
-	require.NoError(t, err)
-	require.NotNil(t, v.PhotoURL)
 	list, _ := ListRegister(w.sec, "", "", false, "")
 	for _, x := range list {
 		require.NotEqual(t, e.ID, x.ID, "the list hides it, photo included")
 	}
+	_, err = SetRegisterPhoto(w.admin, e.ID, jpegText())
+	require.Error(t, err)
 	_, err = SetRegisterPhoto(w.mia, e.ID, jpegText())
 	require.Error(t, err)
 	_, err = SetRegisterPhoto(w.gideon, e.ID, jpegText())

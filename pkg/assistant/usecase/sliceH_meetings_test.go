@@ -55,7 +55,7 @@ func TestAssistantRenamesAndChangesWhoIsInvited(t *testing.T) {
 	require.EqualValues(t, 3, n)
 }
 
-func TestAssistantEditMeetingIsForTheSecretaryAndAdminOnly(t *testing.T) {
+func TestAssistantEditMeetingIsForTheSecretaryOnly(t *testing.T) {
 	w := newSecAsstWorld(t)
 	scMeetingWith(t, w, "Gate planning", time.Now().Add(48*time.Hour), w.mia)
 	_, err := Message(w.gideon, model.Request{Flow: "sec2-edit-meeting"})
@@ -63,7 +63,7 @@ func TestAssistantEditMeetingIsForTheSecretaryAndAdminOnly(t *testing.T) {
 	_, err = Message(w.mia, model.Request{Flow: "sec2-edit-meeting"})
 	require.Error(t, err)
 	_, err = Message(w.admin, model.Request{Flow: "sec2-edit-meeting"})
-	require.NoError(t, err)
+	require.Error(t, err, "the Admin is not a Secretariat user")
 	r, err := Message(w.sec, model.Request{Flow: "sec2-edit-meeting"})
 	require.NoError(t, err)
 	r = send(t, w.sec, r, "", "99999", false)

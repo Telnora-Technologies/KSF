@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { Text, TouchableOpacity, View } from 'react-native'
+import { router } from 'expo-router'
 import {
   useGetSecNoticesQuery, useSendSecNoticeMutation, useGetSecNoticeReadersQuery, useRemindSecNoticeMutation,
 } from '../../../state/features/apiSlice'
@@ -9,6 +10,7 @@ import { errText, fmtDateTimeLong, fmtWhen } from '../utils'
 
 // Notices: send a message to everyone, to one role, or to one operation, and see who has read it.
 // "Remind the ones who have not read" sends a reminder to only those people.
+// A Notice has a read list; a Broadcast ("Announce to everyone") is a message that appears in everyone's messages.
 
 const SendSheet: React.FC<{ onClose: () => void; onSent: (t: string) => void }> = ({ onClose, onSent }) => {
   const { s } = useSecStyles()
@@ -83,7 +85,9 @@ const NoticesScreen = () => {
   return (
     <SecPage title="Notices" subtitle="Send and see who has read" icon="megaphone" refreshing={isFetching && !isLoading} onRefresh={refetch}>
       <Banner text={msg?.text} tone={msg?.bad ? 'bad' : 'good'} onClose={() => setMsg(null)} />
+      <Text style={s.meta}>{"Notice: has a read list, so you can see who has read it. Broadcast: a message that appears in everyone's messages."}</Text>
       {canWork && <Btn label="Send a notice" tone="success" onPress={() => setSending(true)} />}
+      {canWork && <Btn label="Announce to everyone (Broadcast)" tone="plain" onPress={() => router.push('/(app)/secAnnounce' as any)} />}
       {isLoading ? <Loading /> : data.length === 0 ? <Empty text="No notice has been sent yet." /> : data.map((n) => {
         const total = n.total ?? 0
         const rc = n.read_count ?? 0

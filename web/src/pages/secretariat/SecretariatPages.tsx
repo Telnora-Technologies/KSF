@@ -10,11 +10,12 @@ import SecretariatLibrary from './SecretariatLibrary';
 import SecretariatOperationFile from './SecretariatOperationFile';
 import SecretariatAttendance from './SecretariatAttendance';
 import SecretariatMatters from './SecretariatMatters';
+import SecretariatAnnounce from './SecretariatAnnounce';
 
-export const SECRETARIAT_PAGES = ['dashboard', 'meetings', 'minutes', 'actions', 'letters', 'notices', 'register', 'library', 'operation-file', 'attendance', 'matters'];
+export const SECRETARIAT_PAGES = ['dashboard', 'meetings', 'minutes', 'actions', 'letters', 'notices', 'announce', 'register', 'library', 'operation-file', 'attendance', 'matters'];
 
-// One switch for the Secretariat screens. The Secretary's own section and the Admin section both use it, so the
-// Admin sees exactly the same pages (and is the one who approves letters).
+// One switch for the Secretariat screens. Only the Secretary's own section uses it (the Admin has no Secretariat
+// management pages: the Admin receives letters, notices and reminders like everyone else).
 const SecretariatPages: React.FC<{ page: string }> = ({ page }) => {
   switch (page) {
     case 'meetings': return <SecretariatMeetings />;
@@ -22,6 +23,7 @@ const SecretariatPages: React.FC<{ page: string }> = ({ page }) => {
     case 'actions': return <SecretariatActions />;
     case 'letters': return <SecretariatLetters />;
     case 'notices': return <SecretariatNotices />;
+    case 'announce': return <SecretariatAnnounce />;
     case 'register': return <SecretariatRegister />;
     case 'library': return <SecretariatLibrary />;
     case 'attendance': return <SecretariatAttendance />;

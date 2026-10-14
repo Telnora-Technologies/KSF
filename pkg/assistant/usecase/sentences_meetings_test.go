@@ -1,7 +1,7 @@
 package usecase
 
 // Everyday sentences for changing a planned meeting (move, reschedule, rename, add or remove a person), said by the
-// Secretary and the Admin, and by roles that must not reach it. See sentences_harness_test.go for how a row is read.
+// Secretary (the Admin gets the one plain refusal), and by roles that must not reach it. See sentences_harness_test.go for how a row is read.
 
 import "testing"
 
@@ -54,13 +54,13 @@ func TestSentencesMeetings(t *testing.T) {
 		sc("secretary", "take Sarah out of the leaders meeting", edit),
 
 		// ---------------- Admin
-		sc("admin", "reschedule the meeting", edit),
-		sc("admin", "postpone the meeting to Monday", edit),
-		sc("admin", "move the meeting", edit),
-		sc("admin", "rename the meeting", edit),
-		sc("admin", "add Kemi to the meeting", edit),
-		sc("admin", "remove Tobi from the meeting", edit),
-		sc("admin", "change the meeting time", edit),
+		sc("admin", "reschedule the meeting", "sec-refused"),
+		sc("admin", "postpone the meeting to Monday", "sec-refused"),
+		sc("admin", "move the meeting", "sec-refused"),
+		sc("admin", "rename the meeting", "sec-refused"),
+		sc("admin", "add Kemi to the meeting", "sec-refused"),
+		sc("admin", "remove Tobi from the meeting", "sec-refused"),
+		sc("admin", "change the meeting time", "sec-refused"),
 
 		// ---------------- sentences that must keep going where they went before (secretary)
 		sc("secretary", "plan a meeting", "sec-plan-meeting"),

@@ -600,23 +600,19 @@ func sliceCSecretariatFlows() []flowDef {
 
 		// ============================================================ letters (documents)
 		{
-			ID: "sec2-submit-document", Title: "Send a draft letter for approval", Who: secretaryWho,
-			Keywords: []string{"submit a draft", "submit the draft", "submit the letter", "send the draft for approval", "send the letter for approval", "send my draft for approval", "submit for approval", "send for approval"},
+			ID: "sec2-submit-document", Title: "Send a draft letter", Who: secretaryWho,
+			Keywords: []string{"submit a draft", "submit the draft", "submit the letter", "send the draft", "send the letter", "send my draft", "send a draft", "send a letter", "send out the letter"},
 			Fields:   []fieldDef{{Key: "doc", Kind: model.KindChoice, Prompt: "Which draft?", Options: scDraftOptions}},
 			Summary: func(db *gorm.DB, f fields) []string {
 				var d secModel.Document
 				if id := secIDOf(f, "doc"); id == 0 || db.First(&d, id).Error != nil {
-					return []string{"Send that draft for approval."}
+					return []string{"Send that draft."}
 				}
 				head := fmt.Sprintf("the %s “%s”", d.Kind, scShort(d.Subject, 60))
 				var lines []string
-				if scIsAdminID(db, actorOf(f).ID) || d.Kind == secModel.KindCircular {
-					lines = append(lines, "Seal "+head+" now: it is numbered and sent at once, with no further approval.")
-					if d.Kind == secModel.KindCircular {
-						lines = append(lines, "A circular goes out to its people as a notice.")
-					}
-				} else {
-					lines = append(lines, "Send "+head+" to the Admin for approval. Only the Admin can approve it; it is not sent until then.")
+				lines = append(lines, "Seal "+head+" now: it is numbered and sent at once. Nobody has to approve it.")
+				if d.Kind == secModel.KindCircular {
+					lines = append(lines, "A circular goes out to its people as a notice.")
 				}
 				if strings.TrimSpace(d.Body) == "" {
 					lines = append(lines, "Warning: it has no text yet, so it will be refused.")
@@ -638,8 +634,6 @@ func sliceCSecretariatFlows() []flowDef {
 					return []string{"Problem: I cannot find that document any more."}
 				}
 				switch d.Status {
-				case secModel.DocAwaiting:
-					return []string{"The " + d.Kind + " is now waiting for the Admin's approval."}
 				case secModel.DocSealed:
 					return []string{"The " + d.Kind + " is sealed as " + d.RefCode + "."}
 				}
@@ -647,7 +641,7 @@ func sliceCSecretariatFlows() []flowDef {
 			},
 		},
 		{
-			ID: "sec2-withdraw-document", Title: "Withdraw a draft or submitted letter (with a reason)", Who: secretaryWho,
+			ID: "sec2-withdraw-document", Title: "Withdraw a draft or sent letter (with a reason)", Who: secretaryWho,
 			Keywords: []string{"withdraw a letter", "withdraw the letter", "withdraw a draft", "withdraw the draft", "withdraw a memo", "withdraw the memo", "withdraw a circular", "withdraw the document"},
 			Fields: []fieldDef{
 				{Key: "doc", Kind: model.KindChoice, Prompt: "Which letter?", Options: scWithdrawableDocOptions},
@@ -660,9 +654,6 @@ func sliceCSecretariatFlows() []flowDef {
 				}
 				lines := []string{fmt.Sprintf("Withdraw the %s “%s” (%s). Reason: %s", d.Kind, scShort(d.Subject, 60), d.Status, f["reason"]),
 					"It stays in the record as withdrawn."}
-				if d.Status == secModel.DocAwaiting {
-					lines = append(lines, "It is waiting for the Admin's approval: it will no longer be waiting there.")
-				}
 				return lines
 			},
 			Execute: func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {

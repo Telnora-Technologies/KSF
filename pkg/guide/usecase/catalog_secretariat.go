@@ -1,14 +1,14 @@
 package usecase
 
-// Guides for the Secretary (Secretariat), for the Admin who approves the Secretary's letters, and for everyone
-// who is given actions, invited to meetings or sent notices. Written in the real words of the real screens, and
-// of the Assistant's sentences. The Secretary answers to the Admin, never to a Gideon.
+// Guides for the Secretary (Secretariat), and for everyone (the Admin included) who is given actions, invited to
+// meetings or sent notices. Written in the real words of the real screens, and of the Assistant's sentences.
+// 2026-10-14: the Secretariat is the Secretary's alone; a letter needs no approval; the Admin only RECEIVES.
 
 import "github.com/ksf-service/pkg/guide/model"
 
 const catSecretariat = "Secretariat"
 
-var forSecretariat = []string{model.AudienceSecretariat, model.AudienceAdmin}
+var forSecretariat = []string{model.AudienceSecretariat}
 
 func init() {
 	catalog = append(catalog, secretariatGuides...)
@@ -34,7 +34,7 @@ var secretariatGuides = []guideTopic{
 		Steps: []string{
 			"Every action has an owner and a date. Open “Actions” to see what is still open, in red when late.",
 			"The owner is reminded the day before and on the day. If it is late they are chased every day.",
-			"After two days overdue the Admin is told. Nobody else is told: the Secretary answers to the Admin.",
+			"After two days overdue you, the Secretary, are told as well.",
 			"You can change the owner or the date, or withdraw an action with a reason. Nothing is ever erased.",
 		},
 		Tip:   "Ask the Assistant: “what is still open” or “what is overdue”.",
@@ -46,22 +46,36 @@ var secretariatGuides = []guideTopic{
 		Steps: []string{
 			"Open “Letters” and tap New. Pick a kind (invitation, reminder, venue change, commendation, operation order...).",
 			"If it is about an operation, choose the operation: the name, venue, dates and Gideon are filled in for you.",
-			"Fill any blank shown in square brackets, then tap “Send for approval”.",
-			"The Admin approves it. Only then is it numbered (for example KSF/OUT/2026/0042), sealed and entered in the correspondence register.",
+			"Fill any blank shown in square brackets, then tap “Send”.",
+			"It is numbered at once (for example KSF/OUT/2026/0042), sealed and entered in the correspondence register. Nobody has to approve it. A circular goes out to its people as a notice.",
 		},
-		Tip:   "If the Admin sends it back, you see the note on the draft. A circular can go out straight away.",
+		Tip:   "You can withdraw a letter with a reason: it stays in the record, marked withdrawn.",
 		Route: "/(app)/secLetters", RouteLabel: "Open Letters",
 	}},
 	{Topic: model.Topic{
-		ID: "sec-approve", Title: "How do I approve the Secretary's letters?", Category: catSecretariat, Audience: []string{model.AudienceAdmin},
-		Keywords: []string{"approve letter", "letters waiting", "approve", "send back a letter", "sign the letter"},
+		ID: "sec-announce", Title: "How do I announce something to everyone?", Category: catSecretariat, Audience: forSecretariat,
+		Keywords: []string{"announce", "announcement", "tell everyone", "everyone", "broadcast", "broadcast hub", "message everyone", "notice or broadcast"},
+		Intro:    "You have two ways to speak to everyone. Choose by what you need.",
 		Steps: []string{
-			"Your Assistant tells you when letters wait for you. You can also open “Letters” and look under “Waiting for your approval”.",
-			"Read the letter, then tap Approve (it is numbered and sent) or “Send back” and write what should change.",
-			"Or tell the Assistant: “approve the letter”.",
+			"A Notice (“Notices” > New) is the formal way. It can go to everyone, to one role or to the people on one operation, and you see who has read it and can remind only the ones who have not. Tell the Assistant: “announce to everyone ...”.",
+			"A Broadcast Hub message is an ordinary message to everyone, quick and plain. Open the Broadcast Hub, write the title and the message and choose Everyone. Tell the Assistant: “broadcast to everyone ...”.",
+			"A Broadcast Hub message is never an emergency alert: the alert button is not for the Secretary. You can see who has read your own broadcast and take it back while nobody has read it.",
 		},
-		Tip:   "Only the Admin can approve. A Gideon has no part in the Secretary's paperwork.",
-		Route: "/(app)/secLetters", RouteLabel: "Open Letters",
+		Tip:   "Use a Notice when you need to know who has read it. Use the Broadcast Hub for a quick word to everyone.",
+		Route: "/(app)/secNotices", RouteLabel: "Open Notices",
+	}},
+	{Topic: model.Topic{
+		ID: "sec-admin-receives", Title: "Where do I find notices, letters and reminders sent to me?", Category: catEveryone, Audience: []string{model.AudienceAdmin},
+		Keywords: []string{"notice", "notices", "letter", "letters", "reminder", "reminders", "circular", "secretary", "meeting invitation", "sent to me", "action"},
+		Intro:    "The Secretariat is the Secretary's work. You receive what the Secretary sends, in the same way as everyone else.",
+		Steps: []string{
+			"Open the “For you” card on your home screen: your notices (unread first), meeting invitations and the actions given to you are there.",
+			"A circular or notice from the Secretary also arrives as a notification. Open it to read it; that tells the Secretary you have read it.",
+			"Tap Coming or Cannot come on a meeting invitation, and tap Done on an action when it is finished.",
+			"Or ask the Assistant: “what notices did I get”, “my meetings” or “my actions”.",
+		},
+		Tip:   "Letters are sent directly by the Secretary and need no approval from you. Ask the Secretary if you need to see the register or the minutes.",
+		Route: "/(app)/secMyWork", RouteLabel: "Open For you",
 	}},
 	{Topic: model.Topic{
 		ID: "sec-notice", Title: "How do I send a notice and see who read it?", Category: catSecretariat, Audience: forSecretariat,
@@ -103,7 +117,7 @@ var secretariatGuides = []guideTopic{
 			"Open the Secretariat home screen: “What matters most” lists the things to deal with, most important first, and says why each one ranks where it does.",
 			"Or tell the Assistant: “what matters most today” or “what should I do first”. Tap a button under the answer to deal with that item.",
 			"“What keeps slipping” shows repeated delays: a person who keeps missing deadlines, a date that keeps moving, an item carried from agenda to agenda, someone who never answers invitations.",
-			"Every Monday morning the Admin and the Secretary also get a short look-back as a notice.",
+			"Every Monday morning you also get a short look-back as a notice.",
 		},
 		Tip: "The ranking uses fixed rules (how late, how many people it holds up, how soon a meeting starts), so it can always explain itself.",
 	}},
@@ -124,7 +138,7 @@ var secretariatGuides = []guideTopic{
 			"Tell the Assistant: “the cable job is blocked by the radios”, then choose the two actions.",
 			"While the first waits, its owner is not chased. The owner of the one holding it up is told that someone is waiting.",
 			"When that one is finished, the waiting owner is told they can start.",
-			"If it stays late for two days, the Admin is told which action is holding things up.",
+			"If it stays late for two days, you are told which action is holding things up.",
 			"When you ask “which tasks are open”, blocked ones say what they wait for and what to do next.",
 		},
 	}},
@@ -159,7 +173,7 @@ var secretariatGuides = []guideTopic{
 		Steps: []string{
 			"Use the search box on the Secretariat home screen, or tell the Assistant: “what did we decide about the Lekki gate”.",
 			"Type a few everyday words. Small typing mistakes are forgiven.",
-			"You only see what you are allowed to open: the Secretary sees all, everyone else sees their own actions, the notices sent to them, the minutes of meetings they were in, and the library.",
+			"You only see what you are allowed to open: the Secretary sees all; everyone else (the Admin included) sees their own actions, the notices sent to them, the minutes of meetings they were in, and the library.",
 		},
 	}},
 	{Topic: model.Topic{
@@ -177,7 +191,7 @@ var secretariatGuides = []guideTopic{
 		Keywords: []string{"library", "constitution", "policy", "standing orders", "rules", "document"},
 		Steps: []string{
 			"Open the Library from the “For you” card on your home screen.",
-			"Anyone can read it. Only the Secretary and the Admin add or revise a document.",
+			"Anyone can read it. Only the Secretary adds or revises a document.",
 			"When a document is revised the old version stays in the history.",
 		},
 		Route: "/(app)/secLibrary", RouteLabel: "Open the Library",
@@ -190,7 +204,7 @@ var secretariatGuides = []guideTopic{
 			"When you have done it, tap Done (you can add a short note). The Secretary is told.",
 			"Or tell the Assistant: “I have finished an action”.",
 		},
-		Tip:   "If something is stopping you, tell the Secretary before the date, because after two days late the Admin is told.",
+		Tip:   "If something is stopping you, tell the Secretary before the date, because after two days late the Secretary is told as well.",
 		Route: "/(app)/secMyWork", RouteLabel: "Open For you",
 	}},
 	{Topic: model.Topic{

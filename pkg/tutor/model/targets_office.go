@@ -18,8 +18,8 @@ func init() {
 		Target{ID: "sec.minutes_file", Label: "File the minutes", Screen: "sec-minutes", Platforms: bothPlatforms, Risky: true, Where: "Write the minutes form, the File the minutes button (numbers them and tells the people given actions)"},
 		// ---- Secretariat: Letters
 		Target{ID: "sec.letters_write_button", Label: "Write a letter", Screen: "sec-letters", Platforms: bothPlatforms, Where: "Letters screen, the Write a letter button (opens the kinds, nothing is saved)"},
-		Target{ID: "sec.letters_send", Label: "Send for approval", Screen: "sec-letters", Platforms: bothPlatforms, Risky: true, Where: "An open draft, the green Send for approval / Send now button"},
-		Target{ID: "sec.letters_tabs", Label: "Where each letter is", Screen: "sec-letters", Platforms: bothPlatforms, Where: "Letters screen, the row of tabs / filters (Drafts, Waiting, Sent)"},
+		Target{ID: "sec.letters_send", Label: "Send the letter", Screen: "sec-letters", Platforms: bothPlatforms, Risky: true, Where: "An open draft, the green Send button (numbers the letter and sends it at once)"},
+		Target{ID: "sec.letters_tabs", Label: "Where each letter is", Screen: "sec-letters", Platforms: bothPlatforms, Where: "Letters screen, the row of tabs / filters (Drafts, Sent)"},
 		// ---- Secretariat: Attendance
 		Target{ID: "sec.attendance_tabs", Label: "People, Operations, Roll calls", Screen: "sec-attendance", Platforms: bothPlatforms, Where: "Attendance screen, the three tabs"},
 		Target{ID: "sec.rollcall_start", Label: "Start a roll call", Screen: "sec-attendance", Platforms: bothPlatforms, Where: "Attendance, Roll calls tab, the Start a roll call button (opens the form)"},

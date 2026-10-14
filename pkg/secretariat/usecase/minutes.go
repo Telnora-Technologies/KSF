@@ -456,11 +456,16 @@ func meetingPeopleIDs(db *gorm.DB, meetingID uint) []uint {
 }
 
 func canSeeMinute(db *gorm.DB, actor userModel.Users, m model.Minute) bool {
-	if IsAdmin(actor) {
-		return true
-	}
 	if m.Confidential == model.ConfAdminOnly {
-		return actor.ID == m.CreatedBy
+		if actor.ID == m.CreatedBy {
+			return true
+		}
+		for _, id := range meetingPeopleIDs(db, m.MeetingID) {
+			if id == actor.ID {
+				return true
+			}
+		}
+		return false
 	}
 	if IsSecretary(actor) || actor.ID == m.CreatedBy {
 		return true

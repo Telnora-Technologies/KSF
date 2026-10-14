@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Printer, FileText } from 'lucide-react';
 import { secretariatApi, SecDocument, SecTemplate } from '../../services/api';
-import { useAuth } from '../../hooks/useAuth';
 import ApprovalRow from './ApprovalRow';
 import AudiencePicker from './AudiencePicker';
 import OperationSelect from './OperationSelect';
@@ -12,7 +11,7 @@ import {
 
 const kindName = (k: string) => (k === 'circular' ? 'Circular' : k === 'memo' ? 'Memo' : 'Letter');
 const statusBadge = (s: string) =>
-  s === 'draft' ? <Badge tone="gray">Draft</Badge> : s === 'awaiting' ? <Badge tone="amber">Waiting for approval</Badge>
+  s === 'draft' ? <Badge tone="gray">Draft</Badge> : s === 'awaiting' ? <Badge tone="amber">Ready to send</Badge>
   : s === 'sealed' ? <Badge tone="green">Sent</Badge> : <Badge tone="red">Withdrawn</Badge>;
 
 const BLANK_RE = /\[([a-z_]+)\]/g;
@@ -66,7 +65,7 @@ const NewLetter: React.FC = () => {
       )}
       {t && (
         <Card title={t.name}>
-          <Muted>{t.kind === 'circular' ? 'A circular goes out to a group as a notice.' : 'A letter is approved by the Admin before it is numbered and sent.'}</Muted>
+          <Muted>{t.kind === 'circular' ? 'A circular goes out to a group as a notice.' : 'A letter is numbered and sent by you; the Admin receives it like everyone else.'}</Muted>
           {t.needs_operation && <Field label="Which operation"><OperationSelect value={opId} onChange={setOpId} /></Field>}
           {t.kind !== 'circular' && <Field label="Who it is written to" hint="Name and title, as it should appear on the letter."><textarea value={to} onChange={(e) => setTo(e.target.value)} rows={2} className={textareaCls} /></Field>}
           {(t.key === 'blank' || t.key === 'circular' || t.kind === 'letter') && (
@@ -89,14 +88,12 @@ const NewLetter: React.FC = () => {
 // ---------------------------------------------------------------- the sealed letter, ready to print
 const SealedSheet: React.FC<{ d: SecDocument }> = ({ d }) => (
   <PaperSheet letterhead refCode={d.ref_code} dateText={watDay(d.sealed_at ?? d.created_at)} to={d.kind === 'circular' ? undefined : d.to}
-    subject={d.subject} body={d.body} footer={d.footer || (d.ref_code ? `${d.ref_code}. Approved.` : undefined)} />
+    subject={d.subject} body={d.body} footer={d.footer || (d.ref_code ? `${d.ref_code}.` : undefined)} />
 );
 
 // ---------------------------------------------------------------- one document
 const DocumentView: React.FC<{ id: number }> = ({ id }) => {
   const nav = useSecNav();
-  const { user } = useAuth();
-  const isAdmin = user?.selectedRole === 'admin';
   const { data: d, loading, error, reload } = useLoad(async () => {
     const r = await secretariatApi.document(id);
     if (!r.success) throw new Error(r.message || 'Could not load it.');
@@ -137,6 +134,7 @@ const DocumentView: React.FC<{ id: number }> = ({ id }) => {
   const saveOnly = async () => { if (await save()) { setMsg('Saved.'); reload(); } };
   const send = async () => {
     if (!d) return;
+    if (!window.confirm('Send this letter now? It will be numbered KSF-... and cannot be changed after sending.')) return;
     if (!(await save())) return;
     setBusy('send'); setErr('');
     try {
@@ -146,8 +144,6 @@ const DocumentView: React.FC<{ id: number }> = ({ id }) => {
       reload();
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(''); }
   };
-
-  const canSendNow = !!d && (d.kind === 'circular' || isAdmin);
 
   return (
     <Page title={d ? (d.subject || kindName(d.kind)) : 'Letter'} subtitle={d ? `${kindName(d.kind)}${d.ref_code ? ` · ${d.ref_code}` : ''}` : undefined} back={{ label: 'All letters', onClick: () => nav.go('letters') }}>
@@ -162,11 +158,8 @@ const DocumentView: React.FC<{ id: number }> = ({ id }) => {
             <span className="text-sm text-gray-600">Written by {d.creator_name}</span>
           </div>
 
-          {d.status === 'draft' && (
+          {(d.status === 'draft' || d.status === 'awaiting') && (
             <>
-              {d.return_note && (
-                <Card tone="amber"><div className="font-extrabold text-gray-900">The Admin sent it back</div><div className="text-sm text-gray-900">{d.return_note}</div></Card>
-              )}
               {blanks.length > 0 && (
                 <Card title="Fill the blanks" tone="amber">
                   <Muted>These words in square brackets still need filling in before it can be sent.</Muted>
@@ -187,7 +180,7 @@ const DocumentView: React.FC<{ id: number }> = ({ id }) => {
                 <div className="flex flex-col sm:flex-row gap-2">
                   <Btn kind="plain" busy={busy === 'save'} onClick={saveOnly} className="flex-1">Save</Btn>
                   <Btn data-tour="sec.letters_send" kind="green" busy={busy === 'send'} onClick={send} className="flex-1" disabled={blanks.length > 0}>
-                    {canSendNow ? (isAdmin && d.kind !== 'circular' ? 'Approve and send now' : 'Send now') : 'Send for approval'}
+                    Send
                   </Btn>
                 </div>
                 {blanks.length > 0 && <Muted>Fill the blanks first.</Muted>}
@@ -196,17 +189,6 @@ const DocumentView: React.FC<{ id: number }> = ({ id }) => {
                 <PaperSheet letterhead to={d.kind === 'circular' ? undefined : curTo} subject={curSubject} body={curBody} />
               </div>
               <Btn kind="plain" full onClick={() => setWithdraw(true)}>Withdraw (with a reason)</Btn>
-            </>
-          )}
-
-          {d.status === 'awaiting' && (
-            <>
-              <ApprovalRow doc={d} isAdmin={isAdmin} onChanged={reload} />
-              <div className="rounded-lg border border-gray-200 overflow-hidden bg-white">
-                <PaperSheet letterhead to={d.kind === 'circular' ? undefined : d.to} subject={d.subject} body={d.body} />
-              </div>
-              {!isAdmin && <Btn kind="plain" full onClick={() => setWithdraw(true)}>Withdraw (with a reason)</Btn>}
-              {isAdmin && <Btn kind="plain" full onClick={() => setWithdraw(true)}>Withdraw (with a reason)</Btn>}
             </>
           )}
 
@@ -242,9 +224,7 @@ type Tab = 'awaiting' | 'draft' | 'sealed' | 'withdrawn';
 
 const SecretariatLetters: React.FC = () => {
   const nav = useSecNav();
-  const { user } = useAuth();
-  const isAdmin = user?.selectedRole === 'admin';
-  const [tab, setTab] = useState<Tab>(isAdmin ? 'awaiting' : 'draft');
+  const [tab, setTab] = useState<Tab>('draft');
   const { data, loading, error, reload } = useLoad(async () => {
     const r = await secretariatApi.documents(tab);
     return r.success && Array.isArray(r.data) ? r.data : [];
@@ -253,7 +233,7 @@ const SecretariatLetters: React.FC = () => {
   if (nav.param('new')) return <NewLetter />;
   if (nav.id) return <DocumentView id={nav.id} />;
 
-  const tabs: [Tab, string][] = [['awaiting', isAdmin ? 'Waiting for your approval' : 'Waiting for the Admin'], ['draft', 'Drafts'], ['sealed', 'Sent'], ['withdrawn', 'Withdrawn']];
+  const tabs: [Tab, string][] = [['draft', 'Drafts'], ['awaiting', 'Ready to send'], ['sealed', 'Sent'], ['withdrawn', 'Withdrawn']];
 
   return (
     <Page title="Letters" subtitle="Letters, memos and circulars" right={<Btn data-tour="sec.letters_write_button" onClick={() => nav.go('letters', { new: 1 })}><Plus className="w-4 h-4" />Write a letter</Btn>}>
@@ -264,8 +244,8 @@ const SecretariatLetters: React.FC = () => {
       </div>
       {loading && <Spinner />}
       {error && <ErrorBox onRetry={reload}>{error}</ErrorBox>}
-      {data && data.length === 0 && <Empty>{tab === 'awaiting' ? 'No letter is waiting for approval.' : 'Nothing here.'}</Empty>}
-      {tab === 'awaiting' && data && data.map((d) => <ApprovalRow key={d.id} doc={d} isAdmin={isAdmin} onOpen={() => nav.go('letters', { id: d.id })} onChanged={reload} />)}
+      {data && data.length === 0 && <Empty>Nothing here.</Empty>}
+      {tab === 'awaiting' && data && data.map((d) => <ApprovalRow key={d.id} doc={d} onOpen={() => nav.go('letters', { id: d.id })} />)}
       {tab !== 'awaiting' && data && data.map((d) => (
         <button key={d.id} onClick={() => nav.go('letters', { id: d.id })} className="w-full text-left bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition min-h-[64px] space-y-1">
           <div className="flex items-center justify-between gap-2">
@@ -273,7 +253,6 @@ const SecretariatLetters: React.FC = () => {
             {d.ref_code ? <Badge tone="indigo">{d.ref_code}</Badge> : statusBadge(d.status)}
           </div>
           <div className="text-sm text-gray-700">{kindName(d.kind)}{d.to ? ` to ${d.to}` : ''} · {watDay(d.sealed_at ?? d.updated_at)}</div>
-          {d.return_note && <div className="text-sm font-semibold text-amber-800">Sent back: {d.return_note}</div>}
         </button>
       ))}
     </Page>

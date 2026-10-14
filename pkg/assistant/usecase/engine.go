@@ -193,8 +193,8 @@ func menu(db *gorm.DB, actor userModel.Users) []model.Option {
 	admin := isAdmin(actor)
 	secretary := secUsecase.IsSecretary(actor)
 	for _, fl := range mine {
-		// The Admin keeps a short menu: the paperwork flows are reached by typing, except two entry points.
-		if admin && strings.HasPrefix(fl.ID, "sec-") && fl.ID != "sec-brief" && fl.ID != "sec-approve" && fl.ID != "sec-my-actions" {
+		// The Admin keeps a short menu: the Secretariat is the Secretary's work, so only "my actions" is offered.
+		if admin && strings.HasPrefix(fl.ID, "sec-") && fl.ID != "sec-my-actions" {
 			continue
 		}
 		// The analytics have two entry points on the menu; "why did it change" is reached by typing or a follow-up.

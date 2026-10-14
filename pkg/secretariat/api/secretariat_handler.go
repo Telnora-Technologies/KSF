@@ -368,29 +368,14 @@ func SubmitDocument(w http.ResponseWriter, r *http.Request) {
 	ok(w, v, msg)
 }
 
+// ApproveDocument and ReturnDocument are retired (2026-10-14): letters are sent directly by the Secretary. The
+// routes stay only so an old app gets a plain answer instead of a missing page.
 func ApproveDocument(w http.ResponseWriter, r *http.Request) {
-	id, good := idParam(w, r)
-	if !good {
-		return
-	}
-	v, msg, err := usecase.ApproveDocument(req.GetLoggedInUser(r), id)
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	ok(w, v, msg)
+	req.SendSuccessResponse(w, false, nil, usecase.ErrNoApproval, http.StatusGone)
 }
 
 func ReturnDocument(w http.ResponseWriter, r *http.Request) {
-	id, note, good := reasonBody(w, r)
-	if !good {
-		return
-	}
-	if err := usecase.ReturnDocument(req.GetLoggedInUser(r), id, note); err != nil {
-		fail(w, err)
-		return
-	}
-	ok(w, nil, "Sent back to the Secretary")
+	req.SendSuccessResponse(w, false, nil, usecase.ErrNoApproval, http.StatusGone)
 }
 
 func WithdrawDocument(w http.ResponseWriter, r *http.Request) {
@@ -996,7 +981,7 @@ func ReopenRollCall(w http.ResponseWriter, r *http.Request) {
 
 func Router(router *mux.Router) {
 	g := router.PathPrefix("/api/v1/secretariat").Subrouter()
-	g.Use(req.AuthMiddlewareAdminOrSecretariat)
+	g.Use(req.AuthMiddlewareSecretariat)
 	g.HandleFunc("/brief", Brief).Methods("GET")
 	g.HandleFunc("/people", People).Methods("GET")
 	g.HandleFunc("/meetings", ListMeetings).Methods("GET")

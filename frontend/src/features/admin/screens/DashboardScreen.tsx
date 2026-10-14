@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
-import { useGetDashboardStatsQuery, useGetBroadcastsQuery, useGetUserCountsQuery, useGetSecDocumentsQuery, useGetFindingsSummaryQuery } from '../../../state/features/apiSlice';
+import { useGetDashboardStatsQuery, useGetBroadcastsQuery, useGetUserCountsQuery, useGetFindingsSummaryQuery } from '../../../state/features/apiSlice';
 import { useAppTheme } from '../../../theme/useAppTheme';
 
 // Shared Components
@@ -35,9 +35,6 @@ const AdminDashboardScreen = () => {
     skip: !isAuthenticated
   });
   const { data: broadcastsData } = useGetBroadcastsQuery();
-  // The Secretariat entry: letters the Secretary has sent up for the Admin to approve.
-  const { data: awaitingLetters } = useGetSecDocumentsQuery({ status: 'awaiting' }, { skip: !isAuthenticated, pollingInterval: 120000, skipPollingIfUnfocused: true });
-  const lettersWaiting = awaitingLetters?.length ?? 0;
 
   // The Problems entry: what the system found by itself (open ones need attention).
   const { data: findingsSummary } = useGetFindingsSummaryQuery(undefined, { skip: !isAuthenticated, pollingInterval: 120000, skipPollingIfUnfocused: true });
@@ -84,16 +81,6 @@ const AdminDashboardScreen = () => {
         />
       </DashboardSection>
       </TourTarget>
-
-      <DashboardSection title="Secretariat">
-        <ActionRow
-          icon="documents"
-          iconColor={lettersWaiting > 0 ? theme.colors.warning : theme.colors.info}
-          title="Secretariat"
-          subtitle={lettersWaiting > 0 ? `${lettersWaiting} letter${lettersWaiting === 1 ? '' : 's'} waiting for your approval` : 'Meetings, minutes, actions, letters and notices'}
-          href="/(app)/secHome"
-        />
-      </DashboardSection>
 
       <DashboardSection title="Hierarchy Management">
         <ActionGrid items={[

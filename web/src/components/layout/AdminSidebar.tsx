@@ -11,7 +11,6 @@ import {
   XCircle,
   LogOut,
   Shield,
-  ScrollText,
   BarChart3,
   ClipboardList,
 } from 'lucide-react';
@@ -40,7 +39,6 @@ const MENU_ITEMS = [
   { id: 'reports', title: 'Blacklist', icon: XCircle },
   { id: 'insights', title: 'Analytics Studio', icon: BarChart3 },
   { id: 'operation-records', title: 'Operation records', icon: ClipboardList },
-  { id: 'sec-dashboard', title: 'Secretariat', icon: ScrollText },
 ];
 
 const PARENT_TAB: Record<string, string> = {
@@ -62,7 +60,7 @@ const PARENT_TAB: Record<string, string> = {
 
 const AdminSidebar: React.FC<AdminSidebarProps> = ({ isOpen, onClose, currentPage, onPageChange }) => {
   const { user, logout } = useAuth();
-  const activeTab = currentPage.startsWith('sec-') ? 'sec-dashboard' : (PARENT_TAB[currentPage] || currentPage);
+  const activeTab = (PARENT_TAB[currentPage] || currentPage);
 
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim() || user?.username || 'Admin';
   const roleLabel = (user?.selectedRole || 'admin').replace(/_/g, ' ');

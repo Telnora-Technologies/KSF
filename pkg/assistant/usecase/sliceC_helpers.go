@@ -28,13 +28,14 @@ func scIsAdminID(db *gorm.DB, id uint) bool {
 	return n > 0
 }
 
-// scHidden says whether a record the Admin marked "admin only" must stay out of this person's choices.
+// scHidden says whether a record marked "admin only" must stay out of this person's choices: only the person who
+// made it sees it here (the Admin gets no exemption any more; the server also lets the named people open it).
 func scHidden(db *gorm.DB, f fields, conf string, createdBy uint) bool {
 	if conf != secModel.ConfAdminOnly {
 		return false
 	}
 	id := actorOf(f).ID
-	return id != createdBy && !scIsAdminID(db, id)
+	return id != createdBy
 }
 
 func scReasonField(prompt, why string) fieldDef {
@@ -119,7 +120,7 @@ func scDocOptions(db *gorm.DB, f fields, statuses ...string) []model.Option {
 }
 
 func scWithdrawableDocOptions(db *gorm.DB, f fields) []model.Option {
-	return scDocOptions(db, f, secModel.DocDraft, secModel.DocAwaiting)
+	return scDocOptions(db, f, secModel.DocDraft)
 }
 
 func scDraftOptions(db *gorm.DB, f fields) []model.Option {
@@ -192,7 +193,7 @@ func scRecordOptions(db *gorm.DB, f fields) []model.Option {
 	case "action":
 		return openActionOptions(db, "")
 	case "document":
-		return scDocOptions(db, f, secModel.DocDraft, secModel.DocAwaiting, secModel.DocSealed)
+		return scDocOptions(db, f, secModel.DocDraft, secModel.DocSealed)
 	case "register":
 		return scRegisterOptions(db, f)
 	}

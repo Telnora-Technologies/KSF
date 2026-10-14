@@ -110,8 +110,8 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'blacklist/index', 'blacklist/add', 'blacklist/details', 'blacklist/edit', 'blacklist/items', 'blacklist/bulk',
       'lost_and_found/index', 'lost_and_found/add', 'lost_and_found/[id]',
       'centralMap', 'dailySummary', 'insights', 'findings', 'operationRecords',
-      // The Secretariat (the Admin approves the Secretary's letters, and can use every Secretariat screen).
-      'secHome', 'secMeetings', 'secMinutes', 'secActions', 'secLetters', 'secNotices', 'secRegister', 'secOperationFile', 'secAttendance', 'secMatters',
+      // The Admin has no Secretariat management screens: the Admin RECEIVES the Secretary's letters, notices,
+      // meeting invitations and reminders like everyone else (secMyWork and secLibrary are open to every role).
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,
@@ -477,7 +477,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
   secretariat: {
     allowedScreens: [
       'dashboard', 'secHome', 'secMeetings', 'secMinutes', 'secActions', 'secLetters', 'secNotices', 'secRegister',
-      'secOperationFile', 'secAttendance', 'secMatters', 'secMyWork', 'secLibrary',
+      'secOperationFile', 'secAttendance', 'secMatters', 'secMyWork', 'secLibrary', 'secAnnounce',
       'notifications', 'settings', 'chat',
     ],
     features: {

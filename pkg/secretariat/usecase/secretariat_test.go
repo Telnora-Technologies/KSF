@@ -77,7 +77,7 @@ func notesFor(db *gorm.DB, id uint) []notificationsModel.Notification {
 	return ns
 }
 
-func TestOnlySecretaryAndAdminMayKeepThePaperwork(t *testing.T) {
+func TestOnlyTheSecretaryMayKeepThePaperwork(t *testing.T) {
 	w := newSecWorld(t)
 	in := MeetingIn{Title: "Briefing", StartsAt: time.Now().Add(72 * time.Hour).In(WAT).Format("2006-01-02 15:04"), PeopleIDs: []uint{w.tom.ID}}
 	_, _, err := CreateMeeting(w.gideon, in)
@@ -87,7 +87,7 @@ func TestOnlySecretaryAndAdminMayKeepThePaperwork(t *testing.T) {
 	_, _, err = CreateMeeting(w.sec, in)
 	require.NoError(t, err)
 	_, _, err = CreateMeeting(w.admin, MeetingIn{Title: "Admin meeting", StartsAt: time.Now().Add(120 * time.Hour).In(WAT).Format("2006-01-02 15:04"), PeopleIDs: []uint{w.tom.ID}})
-	require.NoError(t, err)
+	require.ErrorContains(t, err, "Only the Secretary", "the Admin is not a Secretariat user any more")
 }
 
 func TestParseDue(t *testing.T) {
@@ -134,7 +134,7 @@ func itoa(n int) string {
 	return strings.TrimSpace(strings.Replace(time.Date(n, 1, 1, 0, 0, 0, 0, time.UTC).Format("2006"), " ", "", -1))
 }
 
-func TestChaseNudgesOnceAndEscalatesToTheAdminNeverToGideon(t *testing.T) {
+func TestChaseNudgesOnceAndEscalatesToTheSecretaryNeverToTheAdminOrGideon(t *testing.T) {
 	w := newSecWorld(t)
 	now := time.Date(2026, 10, 12, 10, 0, 0, 0, WAT)
 	tomorrow := "2026-10-13"
@@ -146,7 +146,8 @@ func TestChaseNudgesOnceAndEscalatesToTheAdminNeverToGideon(t *testing.T) {
 	require.Equal(t, 1, r.Nudged)
 	require.Equal(t, 1, r.Chased)
 	require.Equal(t, 1, r.AdminTold)
-	require.Len(t, notesFor(w.db, w.admin.ID), 1, "the Admin is told")
+	require.Empty(t, notesFor(w.db, w.admin.ID), "the Admin gets no Secretariat oversight notices any more")
+	require.NotEmpty(t, notesFor(w.db, w.sec.ID), "the Secretary is told it is badly overdue")
 	require.Empty(t, notesFor(w.db, w.gideon.ID), "nothing goes to a Gideon")
 
 	r = RunChaseAt(now.Add(30 * time.Minute))
@@ -154,7 +155,7 @@ func TestChaseNudgesOnceAndEscalatesToTheAdminNeverToGideon(t *testing.T) {
 	require.Equal(t, ChaseResult{}, RunChaseAt(time.Date(2026, 10, 13, 2, 0, 0, 0, WAT)), "nothing at night")
 }
 
-func TestLettersNeedTheAdminToSealThem(t *testing.T) {
+func TestLettersAreSentDirectlyByTheSecretary(t *testing.T) {
 	w := newSecWorld(t)
 	d, err := DraftDocument(w.sec, DocIn{Template: "venue_change", OperationID: w.op.ID, To: "Gideon T", Subject: "x"})
 	require.NoError(t, err)
@@ -162,32 +163,44 @@ func TestLettersNeedTheAdminToSealThem(t *testing.T) {
 	require.Contains(t, d.Body, "Lekki Hall", "filled from the records")
 	require.Contains(t, d.Subject, "Rising Sun")
 
-	_, msg, err := SubmitDocument(w.sec, d.ID)
+	_, _, err = SubmitDocument(w.admin, d.ID)
+	require.ErrorContains(t, err, "Only the Secretary", "the Admin cannot send the Secretary's letters")
+	sealed, msg, err := SubmitDocument(w.sec, d.ID)
 	require.NoError(t, err)
-	require.Contains(t, msg, "Admin for approval")
-	require.Len(t, notesFor(w.db, w.admin.ID), 1)
-
-	_, _, err = ApproveDocument(w.sec, d.ID)
-	require.Error(t, err, "the Secretary cannot approve her own letter")
-	_, _, err = ApproveDocument(w.gideon, d.ID)
-	require.Error(t, err, "a Gideon cannot approve either")
-
-	sealed, msg, err := ApproveDocument(w.admin, d.ID)
-	require.NoError(t, err)
+	require.Equal(t, model.DocSealed, sealed.Status, "no approval step: it is sealed and sent at once")
 	require.Contains(t, sealed.RefCode, "/OUT/")
 	require.Contains(t, msg, "register")
+	require.Empty(t, notesFor(w.db, w.admin.ID), "nothing waits for the Admin's approval")
 	es, _ := ListRegister(w.sec, "out", "", false, "")
 	require.Len(t, es, 1)
 	require.Equal(t, sealed.RefCode, es[0].RefCode)
 
-	// sent back with a note
-	d2, _ := DraftDocument(w.sec, DocIn{Template: "reminder", To: "Mia", Vars: map[string]string{"subject": "radios", "date": "Friday"}})
-	_, _, err = SubmitDocument(w.sec, d2.ID)
+	// a circular goes straight out to its people as a notice
+	c, err := DraftDocument(w.sec, DocIn{Template: "circular", Subject: "Parade", Body: "All hands on parade.", Audience: "all"})
 	require.NoError(t, err)
-	require.NoError(t, ReturnDocument(w.admin, d2.ID, "add the date"))
-	back, _ := GetDocument(w.sec, d2.ID)
-	require.Equal(t, model.DocDraft, back.Status)
-	require.Equal(t, "add the date", back.ReturnNote)
+	sc, msg2, err := SubmitDocument(w.sec, c.ID)
+	require.NoError(t, err)
+	require.Equal(t, model.DocSealed, sc.Status)
+	require.Contains(t, msg2, "sent to")
+	require.NotEmpty(t, notesFor(w.db, w.admin.ID), "the Admin receives the circular like everyone else")
+}
+
+func TestADocumentLeftAwaitingByTheOldRulesCanStillBeSent(t *testing.T) {
+	w := newSecWorld(t)
+	d := model.Document{Kind: model.KindLetter, Subject: "Old waiting letter", To: "Police", Body: "Dear Sir, please note.", Status: model.DocAwaiting, CreatedBy: w.sec.ID}
+	require.NoError(t, w.db.Create(&d).Error)
+	list, err := ListDocuments(w.sec, "", "")
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	require.Equal(t, model.DocDraft, list[0].Status, "it shows as a draft that is ready to send")
+	require.Contains(t, list[0].ReturnNote, "Ready to send")
+	sealed, _, err := SubmitDocument(w.sec, d.ID)
+	require.NoError(t, err)
+	require.Equal(t, model.DocSealed, sealed.Status)
+}
+
+func TestTheOldApproveAndReturnRoutesAreGone(t *testing.T) {
+	require.Equal(t, "Letters no longer need approval.", ErrNoApproval)
 }
 
 func TestUnfilledBlanksStopASubmit(t *testing.T) {
@@ -265,7 +278,7 @@ func TestRestrictedMinutesAreHiddenFromStrangers(t *testing.T) {
 	_, err = GetMinute(w.mia, res.Minute.ID)
 	require.NoError(t, err, "Mia was there")
 	_, err = GetMinute(w.admin, res.Minute.ID)
-	require.NoError(t, err)
+	require.Error(t, err, "the Admin sees a minute only if they were there, like anyone")
 	list, _ := ListMinutes(w.tom, "")
 	require.Empty(t, list)
 }
@@ -305,13 +318,15 @@ func TestOperationFilePackAndRegisterAndLibrary(t *testing.T) {
 
 	it, err := AddLibrary(w.sec, LibraryIn{Title: "Standing orders", Category: "Policy", Body: "Version one."})
 	require.NoError(t, err)
-	it2, err := ReviseLibrary(w.admin, it.ID, LibraryIn{Body: "Version two."})
+	it2, err := ReviseLibrary(w.sec, it.ID, LibraryIn{Body: "Version two."})
 	require.NoError(t, err)
 	require.Equal(t, 2, it2.Version)
 	cur, _ := ListLibrary("")
 	require.Len(t, cur, 1, "only the current version is listed; the old one stays in the history")
 	_, err = AddLibrary(w.mia, LibraryIn{Title: "x", Body: "y"})
-	require.Error(t, err, "everyone reads, only the Secretary and Admin add")
+	require.Error(t, err, "everyone reads, only the Secretary adds")
+	_, err = AddLibrary(w.admin, LibraryIn{Title: "x", Body: "y"})
+	require.Error(t, err, "the Admin reads like everyone but does not add")
 }
 
 func TestActionsOwnerCanFinishOthersCannot(t *testing.T) {
@@ -324,7 +339,7 @@ func TestActionsOwnerCanFinishOthersCannot(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, model.ActionDone, done.Status)
 	require.NotEmpty(t, notesFor(w.db, w.sec.ID), "the Secretary is told it is done")
-	require.NoError(t, WithdrawAction(w.admin, mustAction(t, w, "other").ID, "no longer needed"))
+	require.NoError(t, WithdrawAction(w.sec, mustAction(t, w, "other").ID, "no longer needed"))
 }
 
 func mustAction(t *testing.T, w secWorld, text string) ActionView {

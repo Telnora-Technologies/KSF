@@ -1,8 +1,8 @@
 package usecase
 
 // Actions: who must do what by when. They chase themselves: a nudge the day before and on the day, a chase each
-// day once overdue, and after two days overdue the ADMIN is told (the Secretary answers to the Admin, so
-// nothing is escalated to a Gideon or a team lead).
+// day once overdue, and after two days overdue the SECRETARY is told as well (2026-10-14: the Admin is no
+// longer told; nothing is escalated to a Gideon or a team lead).
 
 import (
 	"errors"
@@ -403,7 +403,7 @@ func RunChaseAt(now time.Time) ChaseResult {
 				res.Chased++
 			}
 			if late >= 2 && !a.AdminTold {
-				for _, id := range adminIDs(db) {
+				for _, id := range secretaryIDs(db) {
 					notify(id, "A blocked action is badly overdue", fmt.Sprintf("“%s” (%s) is %d days overdue because it waits for “%s” (%s).", a.Text, personName(db, a.OwnerID), late, b.Text, personName(db, b.OwnerID)), "sec_action", a.ID)
 				}
 				db.Model(&model.Action{}).Where("id = ?", a.ID).Update("admin_told", true)
@@ -434,11 +434,8 @@ func RunChaseAt(now time.Time) ChaseResult {
 				if a.OwnerID != 0 {
 					who = personName(db, a.OwnerID)
 				}
-				for _, id := range adminIDs(db) {
-					notify(id, "Action badly overdue", fmt.Sprintf("%s: %s, %d days overdue.", strings.TrimSpace(who), a.Text, late), "sec_action", a.ID)
-				}
 				for _, id := range secretaryIDs(db) {
-					notify(id, "Action badly overdue", fmt.Sprintf("%s: %s, %d days overdue. The Admin has been told.", strings.TrimSpace(who), a.Text, late), "sec_action", a.ID)
+					notify(id, "Action badly overdue", fmt.Sprintf("%s: %s, %d days overdue.", strings.TrimSpace(who), a.Text, late), "sec_action", a.ID)
 				}
 				db.Model(&model.Action{}).Where("id = ?", a.ID).Update("admin_told", true)
 				res.AdminTold++

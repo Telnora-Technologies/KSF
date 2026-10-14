@@ -167,7 +167,7 @@ func checkSentences(t *testing.T, cases []sentenceCase) {
 // A first handful, to prove the harness works.
 func TestSentencesHarnessBasics(t *testing.T) {
 	checkSentences(t, []sentenceCase{
-		sc("admin", "who hasn't finished their work", "sec-who-behind|sec-open-actions"),
+		sc("admin", "who hasn't finished their work", "sec-refused"),
 		sc("admin", "any problems?", "adm-attention"),
 		sc("admin", "create an operation", "create-operation"),
 		sc("guardian", "where is radio 14", "inv-where"),

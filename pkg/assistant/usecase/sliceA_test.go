@@ -68,7 +68,7 @@ func TestSliceAFlowsAreAdminOnlyAndHiddenFromTheShortMenu(t *testing.T) {
 	db := asstDB(t)
 	admin := asstUser(t, db, "Ada", "Admin", "ada", userModel.ROLE_ADMIN)
 	r := send(t, admin, model.Response{}, "", "", false)
-	require.Len(t, r.Menu, 32, "the Admin's short menu does not grow")
+	require.Len(t, r.Menu, 30, "the Admin's short menu does not grow (the Secretariat entry points are gone: the Admin only receives)")
 	for _, o := range r.Menu {
 		require.False(t, strings.HasPrefix(o.Flow, "adm-"), o.Flow)
 	}

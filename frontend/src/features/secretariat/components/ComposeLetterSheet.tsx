@@ -58,7 +58,7 @@ export const ComposeLetterSheet: React.FC<{ onClose: () => void; onDrafted: (d: 
         templates.map((t) => (
           <TouchableOpacity key={t.key} style={s.card} onPress={() => setTpl(t)} accessibilityRole="button" accessibilityLabel={`Use the ${t.name} template`}>
             <Text style={s.title}>{t.name}</Text>
-            <Text style={s.meta}>{t.kind === 'circular' ? 'A circular: goes to many people and is sent at once' : t.kind === 'memo' ? 'A memo' : 'A letter: the Admin approves it before it is sent'}{t.needs_operation ? ' · needs an operation' : ''}</Text>
+            <Text style={s.meta}>{t.kind === 'circular' ? 'A circular: goes to many people and is sent at once' : t.kind === 'memo' ? 'A memo' : 'A letter: you write it and send it yourself'}{t.needs_operation ? ' · needs an operation' : ''}</Text>
           </TouchableOpacity>
         ))
       ) : (

@@ -5,7 +5,6 @@ package usecase
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/ksf-service/pkg/assistant/model"
@@ -163,61 +162,6 @@ func sliceCRollFlows() []flowDef {
 					return []string{fmt.Sprintf("Problem: %d people are still not marked.", un)}
 				}
 				return []string{"Nobody is left unmarked."}
-			},
-		},
-
-		// ============================================================ the Admin's desk
-		{
-			ID: "sec2-admin-desk", Title: "How is the Secretariat doing? (one glance)", Who: adminOnlyWho,
-			Keywords: []string{"secretariat desk", "secretariat status", "how is the secretariat", "secretariat at a glance", "secretariat overview", "secretariat summary", "secretary desk status", "what is on the secretarys desk"},
-			Lookup: func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
-				b, err := secUsecase.MorningView(actor)
-				if err != nil {
-					return result{}, err
-				}
-				tomorrow := 0
-				for _, m := range b.MeetingsSoon {
-					if m.StartsAt.In(secUsecase.WAT).Format("2006-01-02") == scTomorrow() {
-						tomorrow++
-					}
-				}
-				// every incoming letter still waiting for a reply (the morning view only lists the late or old ones)
-				unanswered, _ := secUsecase.ListRegister(actor, secModel.DirIn, "", true, "")
-				late := 0
-				for _, w := range unanswered {
-					if w.ReplyLate {
-						late++
-					}
-				}
-				msgs := []string{"The Secretariat at a glance:"}
-				msgs = append(msgs, fmt.Sprintf("• Letters waiting for your approval: %d.", len(b.Awaiting)))
-				msgs = append(msgs, fmt.Sprintf("• Actions overdue: %d (and %d have no owner).", len(b.ActionsOverdue), len(b.NoOwner)))
-				msgs = append(msgs, fmt.Sprintf("• Meetings today: %d; tomorrow: %d.", len(b.MeetingsToday), tomorrow))
-				l := fmt.Sprintf("• Letters in the register still unanswered: %d", len(unanswered))
-				if late > 0 {
-					l += fmt.Sprintf(" (%d past their reply date)", late)
-				}
-				msgs = append(msgs, l+".")
-				if ps, err := secUsecase.Priorities(actor); err == nil && len(ps) > 0 {
-					msgs = append(msgs, "Most pressing first:")
-					for i, p := range ps {
-						if i >= 3 {
-							break
-						}
-						msgs = append(msgs, fmt.Sprintf("%d. %s (%s)", i+1, p.Title, strings.TrimSpace(p.Why)))
-					}
-				}
-				var follow []model.Option
-				if len(b.Awaiting) > 0 {
-					follow = append(follow, model.Option{Value: "desk-approve", Label: "Approve the letters", Flow: "sec-approve"})
-				}
-				if len(b.ActionsOverdue) > 0 {
-					follow = append(follow, model.Option{Value: "desk-open", Label: "Show the open actions", Flow: "sec-open-actions"})
-				}
-				if len(unanswered) > 0 {
-					follow = append(follow, model.Option{Value: "desk-waiting", Label: "Show the letters waiting", Flow: "sec-waiting"})
-				}
-				return result{Messages: msgs, Follow: follow}, nil
 			},
 		},
 	}

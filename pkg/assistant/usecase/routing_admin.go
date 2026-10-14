@@ -180,7 +180,7 @@ func init() {
 		rule(`^who (changed|edited|updated|deleted|removed|modified|reset|did|made|created|added)\b`, "adm-audit-trail"),
 		rule(`\b(latest|recent|newest) (activity|updates?|news|happenings|events)\b|^what (happened|happen|has happened|is happening)( today| now)?$`, "recent-activity", "briefing"),
 		rule(`^(is|are) (there )?(any )?(event|events|operation|operations|programme|program|mission)s?\b.*\b(on|today|now|running|happening|going)\b`, "list-operations"),
-		rule(`^how is (the )?(secretary|secretariat)\b`, "sec2-admin-desk"),
+		rule(`^how is (the )?(secretary|secretariat)\b`, "sec-refused"),
 		rule(`^is (the )?(store|stock|inventory) (ok|okay|fine|low|enough|good|alright)\b`, "inv-low"),
 		rule(`^(give|issue|hand)\b`, "inv-issue").needs(func(c *phraseCtx) bool { return c.HasPerson() && c.HasItem() }).veto(`\b(back|return|operation|role)\b`),
 		rule(`\bwill\b.*\b(last|run out)\b|\brun out\b`, "inv-forecast").needs(func(c *phraseCtx) bool { return c.HasItem() }),

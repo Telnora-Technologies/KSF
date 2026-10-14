@@ -13,9 +13,9 @@ import { SecretariatForYouCard } from '../../shared/components/SecretariatForYou
 import { Empty, Field, Loading, SectionTitle, useDebounced, useSecRole, useSecStyles } from '../components/ui'
 import { dueText, fmtWhen } from '../utils'
 
-// The morning view: today's meetings, what is late, what waits for the Admin's approval, what needs a reply,
+// The morning view: today's meetings, what is late, letters ready to send, what needs a reply,
 // anything the system noticed, and a search box ("Ask the records") that looks through everything filed.
-// The Admin opens this same screen (from the Secretariat card on the Admin home) to approve letters.
+// This is the Secretary's own screen (the Admin has no Secretariat management screens).
 
 const kindWord: Record<string, string> = {
   decision: 'Decision', minutes: 'Minutes', action: 'Action', letter: 'Letter', circular: 'Circular', memo: 'Memo',
@@ -89,7 +89,7 @@ const SecretariatDashboard = () => {
 
         {b && (
           <>
-            {block('Letters waiting for the Admin\'s approval', theme.colors.warning,
+            {block('Letters ready to send', theme.colors.warning,
               b.letters_awaiting_approval.map((d) => <Text key={d.id} style={s.line}>• {d.subject}{d.to ? ` (to ${d.to})` : ''}</Text>), () => go('secLetters'))}
             {block('Late actions', theme.colors.error,
               b.actions_overdue.map((a) => <Text key={a.id} style={s.line}>• {a.text} - {a.owner_name || 'nobody yet'} ({dueText(a)})</Text>), () => go('secActions'))}
@@ -125,8 +125,9 @@ const SecretariatDashboard = () => {
           {tile('calendar-outline', theme.colors.info, 'Meetings', 'Plan and invite', 'secMeetings')}
           {tile('create-outline', theme.colors.success, 'Minutes', 'Write and file', 'secMinutes')}
           {tile('checkbox-outline', theme.colors.warning, 'Actions', 'Who does what by when', 'secActions')}
-          {tile('mail-outline', theme.colors.primary, 'Letters', isAdmin ? 'Approve and send' : 'Draft and send', 'secLetters')}
-          {tile('megaphone-outline', '#EC4899', 'Notices', 'Who has read them', 'secNotices')}
+          {tile('mail-outline', theme.colors.primary, 'Letters', 'Write and send', 'secLetters')}
+          {tile('megaphone-outline', '#EC4899', 'Notices', 'Notice with a read list', 'secNotices')}
+          {tile('radio-outline', '#EF4444', 'Announce to everyone', "A message in everyone's messages", 'secAnnounce')}
           {tile('journal-outline', '#8B5CF6', 'Letter book', 'Letters in and out', 'secRegister')}
           {tile('library-outline', '#0EA5E9', 'Library', 'Policies and orders', 'secLibrary')}
           {tile('checkmark-done-outline', '#14B8A6', 'Attendance', 'People, operations, roll calls', 'secAttendance')}

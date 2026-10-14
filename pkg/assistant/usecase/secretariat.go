@@ -1,9 +1,9 @@
 package usecase
 
 // The Secretary's Assistant. Same engine and rules as the others: one question at a time, a summary with the
-// things to watch, Yes, and the same server functions the screens use. Secretary and Admin only for the
-// paperwork; everyone gets four small flows about what is addressed to them (their actions, invitations,
-// notices). The Secretary answers to the Admin: only the Admin approves a letter.
+// things to watch, Yes, and the same server functions the screens use. The Secretary ONLY for the paperwork
+// (2026-10-14: the Admin is not a Secretariat user and a letter needs no approval); everyone, the Admin included,
+// gets a few small look-ups about what is addressed to them (their actions, invitations, notices).
 
 import (
 	"errors"
@@ -21,7 +21,10 @@ import (
 )
 
 func secretaryWho(_ *gorm.DB, a userModel.Users) bool { return secUsecase.IsSecretary(a) }
-func adminOnlyWho(_ *gorm.DB, a userModel.Users) bool { return secUsecase.IsAdmin(a) }
+func adminOnlyWho(_ *gorm.DB, a userModel.Users) bool { return isAdmin(a) }
+
+// notSecretaryWho: everybody but the Secretary (the Admin included): the one who is refused Secretariat work.
+func notSecretaryWho(_ *gorm.DB, a userModel.Users) bool { return !secUsecase.IsSecretary(a) }
 func everyoneWho(_ *gorm.DB, _ userModel.Users) bool  { return true }
 
 func init() {
@@ -36,16 +39,6 @@ func secNoticeOptions(db *gorm.DB, f fields) []model.Option {
 	out := make([]model.Option, 0, len(ns))
 	for _, n := range ns {
 		out = append(out, model.Option{Value: idText(n.ID), Label: n.Title})
-	}
-	return out
-}
-
-func secAwaitingOptions(db *gorm.DB, f fields) []model.Option {
-	var ds []secModel.Document
-	db.Where("status = ?", secModel.DocAwaiting).Order("id").Limit(15).Find(&ds)
-	out := make([]model.Option, 0, len(ds))
-	for _, d := range ds {
-		out = append(out, model.Option{Value: idText(d.ID), Label: d.Kind + ": " + d.Subject})
 	}
 	return out
 }
@@ -263,7 +256,7 @@ func secretariatFlows() []flowDef {
 				if f["operation"] != "" {
 					l += " for " + opName(db, f["operation"])
 				}
-				return []string{l + ". I fill it from the records; you finish and send it for approval.", "Only the Admin can approve a letter."}
+				return []string{l + ". I fill it from the records; you finish it and send it.", "A letter needs no approval: it is numbered and goes out when you send it."}
 			},
 			Execute: func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
 				d, err := secUsecase.DraftDocument(actor, secUsecase.DocIn{Template: f["template"], OperationID: opID(f), To: answered(f, "to")})
@@ -274,38 +267,9 @@ func secretariatFlows() []flowDef {
 				if len(d.Missing) > 0 {
 					msgs = append(msgs, "Blanks still to fill: "+strings.Join(d.Missing, ", ")+". Open Letters to finish it.")
 				} else {
-					msgs = append(msgs, "Open Letters to read it and send it for approval.")
+					msgs = append(msgs, "Open Letters to read it and send it.")
 				}
 				return result{Messages: msgs}, nil
-			},
-		},
-		{
-			ID: "sec-approve", Title: "Approve a letter", Who: adminOnlyWho,
-			Keywords: []string{"approve a letter", "approve the letter", "letters waiting", "letter for approval", "approve letter", "sign the letter", "send back the letter"},
-			Fields: []fieldDef{
-				{Key: "doc", Kind: model.KindChoice, Prompt: "Which letter?", Options: secAwaitingOptions},
-				{Key: "decision", Kind: model.KindChoice, Prompt: "What do you decide?", Options: fixedOptions(model.Option{Value: "approve", Label: "Approve it (it is numbered and sent)"}, model.Option{Value: "back", Label: "Send it back with a note"})},
-				{Key: "note", Kind: model.KindText, Prompt: "What should change?", When: func(f fields) bool { return f["decision"] == "back" }, Check: checkName(250, "note")},
-			},
-			Summary: func(db *gorm.DB, f fields) []string {
-				if f["decision"] == "back" {
-					return []string{"Send the letter back to the Secretary: " + f["note"]}
-				}
-				return []string{"Approve the letter. It gets its reference number and is sealed; a circular goes out to its people."}
-			},
-			Execute: func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
-				id := secIDOf(f, "doc")
-				if f["decision"] == "back" {
-					if err := secUsecase.ReturnDocument(actor, id, f["note"]); err != nil {
-						return result{}, err
-					}
-					return result{Messages: []string{"Done. It was sent back to the Secretary."}}, nil
-				}
-				_, msg, err := secUsecase.ApproveDocument(actor, id)
-				if err != nil {
-					return result{}, err
-				}
-				return result{Messages: []string{"Done. " + msg}}, nil
 			},
 		},
 		{
@@ -625,7 +589,7 @@ func orVenue(v string) string {
 
 // ---------------------------------------------------------------- opening lines
 
-// secretaryOpening: what is on the Secretary's (or Admin's) desk, with a tap to deal with it.
+// secretaryOpening: what is on the Secretary's desk, with a tap to deal with it.
 func secretaryOpening(actor userModel.Users) ([]string, []model.Option) {
 	b, err := secUsecase.MorningView(actor)
 	if err != nil {
@@ -642,12 +606,6 @@ func secretaryOpening(actor userModel.Users) ([]string, []model.Option) {
 	}
 	if n := len(b.NoOwner); n > 0 {
 		lines = append(lines, fmt.Sprintf("• %d action(s) have no owner.", n))
-	}
-	if n := len(b.Awaiting); n > 0 {
-		lines = append(lines, fmt.Sprintf("• %d letter(s) wait for the Admin's approval.", n))
-		if secUsecase.IsAdmin(actor) {
-			fixes = append(fixes, model.Option{Value: "fix-approve", Label: "Approve the letters", Flow: "sec-approve"})
-		}
 	}
 	if n := len(b.Waiting); n > 0 {
 		lines = append(lines, fmt.Sprintf("• %d letter(s) are waiting for a reply.", n))
@@ -704,7 +662,6 @@ var (
 	secOverdueRe = regexp.MustCompile(`\b(overdue|open|outstanding|pending) actions?\b|\bwhat is still open\b`)
 	secMyActRe   = regexp.MustCompile(`\b(my actions|what must i do|my tasks|actions for me)\b`)
 	secReplyRe   = regexp.MustCompile(`\b(i am coming|i cannot come|i can not come|i will not come|coming to the meeting)\b`)
-	secApproveRe = regexp.MustCompile(`\bapprove\b.*\b(letter|memo|circular)\b|\bletters? (waiting|for approval)\b`)
 )
 
 func secretaryFirst(db *gorm.DB, actor userModel.Users, text string) *flowDef {
@@ -727,8 +684,6 @@ func secretaryFirst(db *gorm.DB, actor userModel.Users, text string) *flowDef {
 		return nil
 	}
 	switch {
-	case secApproveRe.MatchString(n):
-		return pick("sec-approve")
 	case secReadRe.MatchString(n) && !strings.Contains(n, "broadcast"):
 		return pick("sec-who-read")
 	case secMinutesRe.MatchString(n):

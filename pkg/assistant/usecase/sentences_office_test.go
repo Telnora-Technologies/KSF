@@ -333,22 +333,22 @@ func TestSentencesOffice(t *testing.T) {
 		sc("guardian", "add 20 vests and issue 5 to Mia", "inv-add-stock"),
 		sc("guardian", "issue 2 radios to Kemi and 2 torches to Tom", "inv-issue"),
 
-		// ---------------- Admin (is also Secretary and Guardian)
-		sc("admin", "write the minutes", "sec-minutes"),
-		sc("admin", "plan a meeting for Friday", "sec-plan-meeting"),
-		sc("admin", "send a notice to everyone", "sec-send-notice"),
-		sc("admin", "what is pending", "sec-open-actions"),
-		sc("admin", "who is lagging", "sec-who-behind"),
-		sc("admin", "letters we haven't replied", "sec-waiting"),
-		sc("admin", "approve the letter", "sec-approve"),
-		sc("admin", "how is the secretariat doing", "sec2-admin-desk"),
+		// ---------------- Admin (also a Guardian; NOT a Secretariat user since 2026-10-14: gets the one plain refusal)
+		sc("admin", "write the minutes", "sec-refused"),
+		sc("admin", "plan a meeting for Friday", "sec-refused"),
+		sc("admin", "send a notice to everyone", "sec-refused"),
+		sc("admin", "what is pending", "sec-my-actions"),
+		sc("admin", "who is lagging", "sec-refused"),
+		sc("admin", "letters we haven't replied", "sec-refused"),
+		sc("admin", "approve the letter", "sec-refused"),
+		sc("admin", "how is the secretariat doing", "sec-refused"),
 		sc("admin", "issue 10 vests to Mia", "inv-issue"),
 		sc("admin", "how many vests do we have", "inv-stock"),
 		sc("admin", "where is radio 14", "inv-where"),
 		sc("admin", "the radios are not back", "inv-chase|inv-who-has|inv-collect-status"),
 		sc("admin", "collect everything from Ops Rising", "inv-return-op"),
 		sc("admin", "undo what the guardian did", "inv2-undo-any"),
-		sc("admin", "take attendance for Ops Rising", "sec-roll-start"),
+		sc("admin", "take attendance for Ops Rising", "sec-refused"),
 
 		// ---------------- Roles that must not reach the Secretariat or the Store
 		sc("member", "write the minutes", ""),

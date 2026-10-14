@@ -52,7 +52,6 @@ import UnitSwitcher from '../../components/units/UnitSwitcher';
 import RoleSwitcher from '../../components/layout/RoleSwitcher';
 
 import { useLocation, useNavigate } from 'react-router-dom';
-import SecretariatPages from '../secretariat/SecretariatPages';
 
 
 const AdminLayout: React.FC = () => {
@@ -163,9 +162,8 @@ const AdminLayout: React.FC = () => {
       case 'settings':
         return <Settings />;
       default:
-        // The Secretariat pages (sec-meetings, sec-letters, ...) open inside the Admin section, so the Admin can
-        // approve letters and see everything the Secretary sees.
-        if (currentPage.startsWith('sec-')) return <SecretariatPages page={currentPage.slice(4)} />;
+        // The Admin has no Secretariat pages: an old 'sec-...' address simply shows the dashboard. The Admin
+        // receives letters, notices and reminders on the dashboard "For you" card, like everyone else.
         return <AdminDashboard />;
     }
   };
@@ -176,7 +174,7 @@ const AdminLayout: React.FC = () => {
         isOpen={sidebarOpen} 
         onClose={() => setSidebarOpen(false)}
         currentPage={currentPage}
-        onPageChange={(p) => { if (p.startsWith('sec-') || p === 'operation-records') navigate(`/admin?page=${p}`); else setCurrentPage(p); }}
+        onPageChange={(p) => { if (p === 'operation-records') navigate(`/admin?page=${p}`); else setCurrentPage(p); }}
       />
       
       <div className="flex-1 flex flex-col h-full min-w-0">

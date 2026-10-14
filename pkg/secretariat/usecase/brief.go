@@ -27,7 +27,7 @@ type Brief struct {
 	Patterns       []Pattern      `json:"patterns"`
 }
 
-// MorningView is what the Secretary (and the Admin) sees first.
+// MorningView is what the Secretary sees first.
 func MorningView(actor userModel.Users) (Brief, error) {
 	if err := requireSecretary(actor); err != nil {
 		return Brief{}, err
@@ -81,10 +81,7 @@ func MorningView(actor userModel.Users) (Brief, error) {
 		b.Notes = append(b.Notes, fmt.Sprintf("%d action(s) have no owner.", len(none)))
 	}
 	var docs []model.Document
-	db.Where("status = ?", model.DocAwaiting).Find(&docs)
-	for _, d := range docs {
-		b.Awaiting = append(b.Awaiting, docView(db, d))
-	}
+	releaseAwaiting(db)
 	db.Where("status = ?", model.DocDraft).Order("updated_at DESC").Limit(10).Find(&docs)
 	for _, d := range docs {
 		b.Drafts = append(b.Drafts, docView(db, d))

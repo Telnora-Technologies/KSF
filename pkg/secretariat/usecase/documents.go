@@ -1,8 +1,8 @@
 package usecase
 
 // Letters, memos and circulars. The Secretary drafts from a template filled from the real records; a letter
-// or memo is numbered and sealed only when the ADMIN approves (the Secretary answers to the Admin); a circular
-// may be sealed straight away by the Secretary and becomes a notice with read receipts.
+// or memo is numbered, sealed and sent as soon as the Secretary sends it (2026-10-14: no approval step, the Admin
+// receives it like everyone else); a circular becomes a notice with read receipts.
 
 import (
 	"errors"
@@ -242,12 +242,15 @@ func UpdateDocument(actor userModel.Users, id uint, in DocIn) (DocView, error) {
 	return docView(db, d), nil
 }
 
-// SubmitDocument sends a draft for approval; the Admin and the Secretary's own circulars are sealed at once.
+// SubmitDocument numbers, seals and SENDS a draft at once. There is no approval step any more (2026-10-14): the
+// Secretary sends directly and the Admin receives it like everyone else. A document an older version left
+// "awaiting" is treated as a draft, so nothing is stuck.
 func SubmitDocument(actor userModel.Users, id uint) (DocView, string, error) {
 	if err := requireSecretary(actor); err != nil {
 		return DocView{}, "", err
 	}
 	db := dbh()
+	releaseAwaiting(db)
 	var d model.Document
 	if err := db.First(&d, id).Error; err != nil || d.Status != model.DocDraft {
 		return DocView{}, "", errors.New("that draft was not found")
@@ -258,32 +261,22 @@ func SubmitDocument(actor userModel.Users, id uint) (DocView, string, error) {
 	if strings.Contains(d.Body, "[") && placeholderLeft(d.Body) {
 		return DocView{}, "", errors.New("some blanks are not filled in yet (words in square brackets)")
 	}
-	if IsAdmin(actor) || d.Kind == model.KindCircular {
-		return sealDocument(actor, d)
-	}
-	db.Model(&model.Document{}).Where("id = ?", id).Updates(map[string]interface{}{"status": model.DocAwaiting, "return_note": ""})
-	for _, a := range adminIDs(db) {
-		notify(a, "A "+d.Kind+" waits for your approval", d.Subject, "sec_document", d.ID)
-	}
-	db.First(&d, id)
-	return docView(db, d), "Sent to the Admin for approval.", nil
+	return sealDocument(actor, d)
 }
+
+// releaseAwaiting is the safe handling for documents an older version left waiting for the Admin: they become
+// ordinary drafts ("ready to send") that the Secretary can send with one tap. It is cheap and safe to repeat.
+func releaseAwaiting(db *gorm.DB) {
+	db.Model(&model.Document{}).Where("status = ?", model.DocAwaiting).
+		Updates(map[string]interface{}{"status": model.DocDraft, "return_note": "Ready to send: letters no longer need the Admin's approval."})
+}
+
+// ErrNoApproval is the plain answer old clients get from the retired approve and return routes.
+const ErrNoApproval = "Letters no longer need approval."
 
 var bracketRe = regexp.MustCompile(`\[[a-z_]+\]`)
 
 func placeholderLeft(s string) bool { return bracketRe.MatchString(s) }
-
-// ApproveDocument: the Admin approves, and it is numbered, sealed and sent. Admin only.
-func ApproveDocument(actor userModel.Users, id uint) (DocView, string, error) {
-	if err := requireAdmin(actor); err != nil {
-		return DocView{}, "", err
-	}
-	var d model.Document
-	if err := dbh().First(&d, id).Error; err != nil || d.Status != model.DocAwaiting {
-		return DocView{}, "", errors.New("that document is not waiting for approval")
-	}
-	return sealDocument(actor, d)
-}
 
 // sealDocument numbers the document, marks it sealed and does what sending means: a circular becomes a notice
 // to its audience; a letter is entered in the correspondence register.
@@ -317,7 +310,7 @@ func sealDocument(actor userModel.Users, d model.Document) (DocView, string, err
 			if err := tx.Create(&e).Error; err != nil {
 				return err
 			}
-			msg = "Approved and numbered " + ref + ". It is entered in the correspondence register."
+			msg = "Sealed as " + ref + " and sent. It is entered in the correspondence register."
 		}
 		return nil
 	})
@@ -335,30 +328,11 @@ func sealDocument(actor userModel.Users, d model.Document) (DocView, string, err
 		db.Model(&model.NoticeRecipient{}).Where("notice_id = ?", n.ID).Count(&cnt)
 		msg = fmt.Sprintf("Sealed as %s and sent to %d people.", d.RefCode, cnt)
 	}
-	if d.CreatedBy != actor.ID {
-		notify(d.CreatedBy, "Your "+d.Kind+" was approved", d.RefCode+": "+d.Subject, "sec_document", d.ID)
+	if msg == "" {
+		msg = "Sealed as " + d.RefCode + " and sent."
 	}
 	audit(actor, fmt.Sprintf("sealed %s %s", d.Kind, d.RefCode))
 	return docView(db, d), msg, nil
-}
-
-// ReturnDocument: the Admin sends it back with a note.
-func ReturnDocument(actor userModel.Users, id uint, note string) error {
-	if err := requireAdmin(actor); err != nil {
-		return err
-	}
-	note = trim(note, 255)
-	if note == "" {
-		return errors.New("say what should change")
-	}
-	db := dbh()
-	var d model.Document
-	if err := db.First(&d, id).Error; err != nil || d.Status != model.DocAwaiting {
-		return errors.New("that document is not waiting for approval")
-	}
-	db.Model(&model.Document{}).Where("id = ?", id).Updates(map[string]interface{}{"status": model.DocDraft, "return_note": note})
-	notify(d.CreatedBy, "A document was sent back", d.Subject+": "+note, "sec_document", d.ID)
-	return nil
 }
 
 // WithdrawDocument keeps it in the record, marked withdrawn.
@@ -389,6 +363,7 @@ func ListDocuments(actor userModel.Users, status, kind string) ([]DocView, error
 		return nil, err
 	}
 	db := dbh()
+	releaseAwaiting(db)
 	q := db.Order("created_at DESC").Limit(200)
 	if status != "" {
 		q = q.Where("status = ?", status)
@@ -416,6 +391,7 @@ func GetDocument(actor userModel.Users, id uint) (DocView, error) {
 		return DocView{}, err
 	}
 	db := dbh()
+	releaseAwaiting(db)
 	var d model.Document
 	if err := db.First(&d, id).Error; err != nil || !canSee(actor, d.Confidential, d.CreatedBy) {
 		return DocView{}, errors.New("that document was not found")

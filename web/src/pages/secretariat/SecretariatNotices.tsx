@@ -103,6 +103,8 @@ const SecretariatNotices: React.FC = () => {
 
   return (
     <Page title="Notices" subtitle="Sent to a group, with a list of who has read them" right={<Btn onClick={() => setSend(true)}><Plus className="w-4 h-4" />Send a notice</Btn>}>
+      <Muted>Notice: has a read list, so you can see who has read it. Broadcast (Announce to everyone): a message that appears in everyone's messages.</Muted>
+      <div><Btn kind="plain" onClick={() => nav.go('announce')}>Announce to everyone (Broadcast)</Btn></div>
       {loading && <Spinner />}
       {error && <ErrorBox onRetry={reload}>{error}</ErrorBox>}
       {data && data.length === 0 && <Empty>No notice has been sent yet.</Empty>}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutGrid, CalendarDays, FileText, ListChecks, PenLine, Megaphone, Mail, Library, Archive, MessageSquare, Settings, ScrollText, ClipboardCheck, FolderOpen } from 'lucide-react';
+import { LayoutGrid, CalendarDays, FileText, ListChecks, PenLine, Megaphone, Radio, Mail, Library, Archive, MessageSquare, Settings, ScrollText, ClipboardCheck, FolderOpen } from 'lucide-react';
 import RoleSidebar, { RoleNavItem } from './RoleSidebar';
 
 interface SecretariatSidebarProps {
@@ -17,6 +17,7 @@ const ITEMS: RoleNavItem[] = [
   { id: 'actions', title: 'Actions', icon: ListChecks },
   { id: 'letters', title: 'Letters', icon: PenLine },
   { id: 'notices', title: 'Notices', icon: Megaphone },
+  { id: 'announce', title: 'Announce to everyone', icon: Radio },
   { id: 'register', title: 'Register', icon: Mail },
   { id: 'matters', title: 'Matters', icon: FolderOpen },
   { id: 'attendance', title: 'Attendance', icon: ClipboardCheck },

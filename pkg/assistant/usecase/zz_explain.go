@@ -39,15 +39,11 @@ func init() {
 		},
 		"sec-add-action": func(db *gorm.DB, f fields) []string {
 			return []string{"The person is nudged the day before and on the day it is due, and chased every day once it is late.",
-				"After two days late the Admin is told. Nobody else is: the Secretary answers to the Admin."}
+				"After two days late the Secretary is told as well."}
 		},
 		"sec-draft-letter": func(db *gorm.DB, f fields) []string {
 			return []string{"The letter is filled from the records (operation, venue, dates, Gideon) so nothing is retyped wrongly.",
-				"It is only a draft. A letter gets its number and goes out only when the Admin approves it."}
-		},
-		"sec-approve": func(db *gorm.DB, f fields) []string {
-			return []string{"Only the Admin may approve a letter, because the Secretary answers to the Admin.",
-				"Approving numbers and seals it, and enters it in the correspondence register. A circular is also sent to its people."}
+				"It is only a draft. A letter gets its number and goes out when you send it; nobody has to approve it."}
 		},
 		"sec-send-notice": func(db *gorm.DB, f fields) []string {
 			return []string{"Every person it is sent to is recorded, so you can later see who has not read it and remind only them."}

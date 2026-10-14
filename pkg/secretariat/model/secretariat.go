@@ -4,8 +4,8 @@ package model
 // decisions and actions, letters and circulars with reference numbers, notices with read receipts, the
 // correspondence register, the document library, and the Operation File.
 //
-// The Secretary works with, and answers to, the Admin (owner decision 2026-10-12): letters are approved by the
-// Admin only, and overdue actions are escalated to the Admin, never to a Gideon. Nothing is ever deleted: a
+// Owner decision 2026-10-14: the Secretariat is the Secretary's alone. The Admin only RECEIVES what the Secretary
+// sends (notices, invitations, reminders), like everyone else; a letter needs no approval. Nothing is ever deleted: a
 // record is withdrawn with a reason and stays in the history. No money anywhere. No AI.
 
 import (
@@ -41,8 +41,8 @@ const (
 	KindMemo     = "memo"
 	KindCircular = "circular"
 
-	// Document status. A letter or memo is drafted by the Secretary, sent for approval, and sealed (numbered and
-	// sent) only when the Admin approves. A circular may be sealed directly by the Secretary.
+	// Document status. A letter, memo or circular is drafted by the Secretary and sealed (numbered and sent) when
+	// she sends it. DocAwaiting is legacy: documents an older version left waiting for the Admin become drafts.
 	DocDraft     = "draft"
 	DocAwaiting  = "awaiting"
 	DocSealed    = "sealed"
@@ -50,8 +50,8 @@ const (
 
 	// Who may open a record.
 	ConfNormal     = "normal"
-	ConfRestricted = "restricted" // only the named people (meeting people / addressee) and the Secretary and Admin
-	ConfAdminOnly  = "admin"      // the Admin (and the Secretary who wrote it)
+	ConfRestricted = "restricted" // only the named people (meeting people / addressee) and the Secretary
+	ConfAdminOnly  = "admin"      // only whoever wrote it and the people named on it (the Admin gets no exemption)
 
 	// Reference kinds: KSF/MIN/2026/0007.
 	RefMinutes  = "MIN"
@@ -147,7 +147,7 @@ type Decision struct {
 	Text      string    `gorm:"type:text;not null" json:"text"`
 }
 
-// Action is something a person must do by a day. It chases itself (see chase.go); escalation goes to the Admin.
+// Action is something a person must do by a day. It chases itself (see chase.go); escalation goes to the Secretary.
 type Action struct {
 	ID        uint       `json:"id"`
 	CreatedAt time.Time  `gorm:"index" json:"created_at"`
@@ -166,7 +166,7 @@ type Action struct {
 	// Chase memory so each step happens once.
 	NudgedDay string `gorm:"type:varchar(10)" json:"-"` // the day the "due tomorrow" nudge went out
 	ChasedDay string `gorm:"type:varchar(10)" json:"-"` // the last day the owner was chased for being overdue
-	AdminTold bool   `gorm:"default:false" json:"-"`    // the Admin was told it is badly overdue
+	AdminTold bool   `gorm:"default:false" json:"-"`    // the escalation (Secretary told) was done
 	// MatterID ties it to a matter (the thread of everything about one subject).
 	MatterID uint `gorm:"index" json:"matter_id,omitempty"`
 	// BlockedByID: this action cannot start until that other action is done (0 = not blocked).
@@ -190,7 +190,7 @@ type Document struct {
 	Body         string     `gorm:"type:text" json:"body"`
 	Audience     string     `gorm:"type:varchar(60)" json:"audience,omitempty"` // circular: "all", "role:<name>", "operation:<id>"
 	Status       string     `gorm:"type:varchar(12);index;not null;default:'draft'" json:"status"`
-	ReturnNote   string     `gorm:"type:varchar(255)" json:"return_note,omitempty"` // why the Admin sent it back
+	ReturnNote   string     `gorm:"type:varchar(255)" json:"return_note,omitempty"` // legacy: why it was sent back, or the note that an old waiting letter is ready to send
 	Withdrawn    string     `gorm:"type:varchar(255)" json:"withdrawn_reason,omitempty"`
 	Confidential string     `gorm:"type:varchar(12);default:'normal'" json:"confidentiality"`
 	OperationID  uint       `gorm:"index" json:"operation_id,omitempty"`

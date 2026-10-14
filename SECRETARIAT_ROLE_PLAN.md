@@ -113,3 +113,11 @@ Phone: same screens, rolePermissions + canAccessScreen guard (lesson learned) + 
 
 ## OWNER DECISIONS 2026-10-12
 - 'Your defaults, build all.' The Secretary WORKS WITH ADMIN and ANSWERS TO ADMIN, NOT to Gideon: Gideons cannot assign, approve or direct the Secretary; overdue-action escalation goes to the ADMIN (not to Gideon/team lead); letters and the Secretary's drafts are approved by Admin only. Gideons may still be INVITED to meetings and receive notices/actions like any account. Document Library: yes (every role reads, Secretary + Admin add).
+
+## ADMIN RECEIVES ONLY (owner decision 2026-10-14, supersedes the 2026-10-12 "answers to Admin" lines above)
+- The Secretariat is the Secretary's alone. The Admin is NOT a Secretariat user: every `/api/v1/secretariat` route except the "receive" ones is Secretary only (plain 403 "Only the Secretary can do that."); the Assistant refuses the Admin's Secretariat requests with one sentence; the Admin Secretariat tile/sidebar entries are removed from the screens.
+- The Admin RECEIVES, like everyone else: notices, circulars, meeting invitations, actions and reminders addressed to them (home "For you" card, notifications, Assistant look-ups "what notices did I get", "my meetings", "my actions").
+- Letters: the Secretary SENDS DIRECTLY. No approval step, no "waits for your approval" notification, no approve/return buttons. Old approve/return routes answer 410. Letters an older version left awaiting become drafts ready to send.
+- No Secretariat oversight goes to the Admin: no weekly digest, no overdue-action escalation (these go to the Secretary). "Admin only" confidentiality means the writer and the people named.
+- Announcements: the Secretary may send a Notice (to everyone, a role or an operation, with read tracking) AND an ordinary Broadcast Hub message to everyone (never an emergency alert). She sees receipts and recalls only her own.
+- Aggregates the Admin still sees that come from Secretariat data (not changed): findings (actions with nobody responsible, letters nobody has), morning findings (overdue Secretariat actions, letters waiting for a reply), Insights (actions created, letters sealed, roll calls, overdue actions), and the Assistant briefing line "action(s) given out in meetings are overdue".

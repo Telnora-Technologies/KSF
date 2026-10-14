@@ -52,7 +52,7 @@ func TestSecretaryWritesMinutesInOneSentenceAndOwnersAreGivenTheirActions(t *tes
 	require.Contains(t, said(r), "confirm radios")
 }
 
-func TestOnlyTheAdminApprovesLettersAndAGideonHasNoPartInThePaperwork(t *testing.T) {
+func TestNobodyApprovesLettersAndOnlyTheSecretaryDoesThePaperwork(t *testing.T) {
 	w := newSecAsstWorld(t)
 	// the Secretary drafts and submits a letter
 	r := say(t, w.sec, "draft a letter")
@@ -67,15 +67,22 @@ func TestOnlyTheAdminApprovesLettersAndAGideonHasNoPartInThePaperwork(t *testing
 		g := say(t, w.gideon, s)
 		require.NotContains(t, g.Flow, "sec-", s)
 	}
+	// the Admin is not a Secretariat user: one plain refusal
+	for _, s := range []string{"write the minutes", "draft a letter to the police"} {
+		a := say(t, w.admin, s)
+		require.Equal(t, "sec-refused", a.Flow, s)
+	}
 	_, err := Message(w.gideon, model.Request{Flow: "sec-minutes"})
 	require.Error(t, err, "a Gideon cannot reach the Secretary's flows by name either")
 
-	// the Secretary cannot approve her own letter through the Assistant
+	// there is no approval flow for anyone any more
 	_, err = Message(w.sec, model.Request{Flow: "sec-approve"})
 	require.Error(t, err)
-	// the Admin can
 	_, err = Message(w.admin, model.Request{Flow: "sec-approve"})
-	require.NoError(t, err)
+	require.Error(t, err)
+	// and the Admin cannot reach the Secretary's flows by name either
+	_, err = Message(w.admin, model.Request{Flow: "sec-draft-letter"})
+	require.Error(t, err)
 }
 
 func TestDeskOpeningForTheSecretaryAndPersonalLinesForEveryone(t *testing.T) {

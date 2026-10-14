@@ -1,6 +1,6 @@
 package model
 
-// Lessons for the Secretary (and the Admin, who uses the same Secretariat screens) and for the Guardian (inventory).
+// Lessons for the Secretary (the Secretariat is the Secretary's alone since 2026-10-14) and for the Guardian (inventory).
 // Same rules as catalog.go: the real words on the real screens, the one verb "tap", and any button that sends or changes
 // something is a step of kind "understand".
 
@@ -12,7 +12,7 @@ const (
 )
 
 func init() {
-	secAudience := []string{guideModel.AudienceSecretariat, guideModel.AudienceAdmin}
+	secAudience := []string{guideModel.AudienceSecretariat}
 	invAudience := []string{guideModel.AudienceInventory}
 
 	Lessons = append(Lessons,
@@ -68,7 +68,7 @@ func init() {
 		},
 		Lesson{
 			ID: "sec-letters", Title: "Write and send a letter", Category: catOfficeSec,
-			Summary: "Draft a letter from a template and send it for approval. Only the Admin approves.",
+			Summary: "Draft a letter from a template and send it. It goes out at once; nobody has to approve it.",
 			Minutes: 4, Audience: secAudience,
 			Steps: []Step{
 				{ID: "open", Kind: KindScreen, Screen: "sec-letters",
@@ -78,17 +78,19 @@ func init() {
 				{ID: "kind", Kind: KindLook, Screen: "sec-letters",
 					Text: "Pick a kind: invitation, reminder, venue change, commendation, operation order and more. If it is about an operation, choose it and the name, venue, dates and Gideon fill in for you."},
 				{ID: "send", Kind: KindUnderstand, Target: "sec.letters_send", Screen: "sec-letters",
-					Text: "Fill any blank in square brackets. Then the green button sends the draft to the Admin (the Admin sees “Approve and send now”). Do not tap it now."},
+					Text: "Fill any blank in square brackets. Then the green button numbers the letter and sends it at once. Nobody has to approve it. Do not tap it now."},
 				{ID: "tabs", Kind: KindLook, Target: "sec.letters_tabs", Screen: "sec-letters",
-					Text: "These tabs show where each letter is: Drafts, Waiting for the Admin, Sent. If the Admin sends one back, you see the note on the draft."},
-				{ID: "approve", Kind: KindUnderstand, Screen: "sec-letters",
-					Text: "Only the Admin approves a letter. Approving gives it its number, for example KSF/OUT/2026/0042, seals it and enters it in the register. A circular can go out straight away."},
+					Text: "These tabs show where each letter is: Drafts and Sent. A letter you have not sent yet stays in Drafts."},
+				{ID: "sealed", Kind: KindUnderstand, Screen: "sec-letters",
+					Text: "Sending gives the letter its number, for example KSF/OUT/2026/0042, seals it and enters it in the register. A circular goes out to its people as a notice."},
+				{ID: "announce", Kind: KindLook, Screen: "sec-letters",
+					Text: "To speak to everyone, use a Notice (you see who has read it) or a Broadcast Hub message (an ordinary message to everyone). Neither is an emergency alert."},
 			},
 			Quiz: []Question{
-				{Text: "Who approves a letter?", Choices: []string{"The Admin", "The Secretary", "A Gideon"}, Correct: 0,
-					Explanation: "Only the Admin can approve. A Gideon has no part in the Secretary's paperwork."},
-				{Text: "When does a letter get its number?", Choices: []string{"After the Admin approves it", "When you start the draft", "Never"}, Correct: 0,
-					Explanation: "The number is given when the Admin approves, and then it is entered in the correspondence register."},
+				{Text: "Who has to approve a letter before it goes out?", Choices: []string{"Nobody: you send it yourself", "The Admin", "A Gideon"}, Correct: 0,
+					Explanation: "The Secretary sends letters directly. The Admin receives what is sent, like everyone else."},
+				{Text: "When does a letter get its number?", Choices: []string{"When you send it", "When you start the draft", "Never"}, Correct: 0,
+					Explanation: "The number is given when you send it, and then it is entered in the correspondence register."},
 			},
 		},
 		Lesson{

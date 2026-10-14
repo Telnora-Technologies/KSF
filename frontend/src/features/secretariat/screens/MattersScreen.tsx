@@ -17,7 +17,7 @@ const KIND_LABEL: Record<string, string> = {
   meeting: 'Meeting', decision: 'Decision', action: 'Action', letter: 'Letter', register: 'Letter in the book', notice: 'Notice',
 }
 const STATUS_WORD: Record<string, string> = {
-  draft: 'Draft', awaiting: 'Waiting for the Admin', sealed: 'Sent and numbered', withdrawn: 'Withdrawn',
+  draft: 'Draft', awaiting: 'Ready to send', sealed: 'Sent and numbered', withdrawn: 'Withdrawn',
   received: 'Received', with: 'With someone', answered: 'Answered', closed: 'Closed',
 }
 

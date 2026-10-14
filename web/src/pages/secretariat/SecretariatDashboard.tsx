@@ -3,11 +3,10 @@ import { CalendarDays, FileText, ListChecks, Megaphone, Archive, Search, Sparkle
 import { secretariatApi, SecAction, SecHit, SecMeeting } from '../../services/api';
 import { GuideCard } from '../../components/shared/AttendanceCard';
 import ForYouCard from '../../components/shared/ForYouCard';
-import { useAuth } from '../../hooks/useAuth';
 import ApprovalRow from './ApprovalRow';
 import { Badge, Card, ErrorBox, Page, Spinner, errMsg, kindWord, plainDate, useLoad, useSecNav, watDay, watTime, inputCls } from './ui';
 
-// The morning view. The Secretary (and the Admin, who also approves letters here) sees what needs attention today,
+// The morning view. The Secretary sees what needs attention today,
 // and can ask the records a question in everyday words.
 const Big: React.FC<{ icon: React.ReactNode; title: string; sub: string; onClick: () => void }> = ({ icon, title, sub, onClick }) => (
   <button onClick={onClick} className="text-left bg-white rounded-2xl border border-gray-200 p-4 shadow-sm hover:shadow-md hover:border-gray-300 transition min-h-[88px] w-full">
@@ -37,8 +36,6 @@ const ActionLine: React.FC<{ a: SecAction; onClick: () => void }> = ({ a, onClic
 
 const SecretariatDashboard: React.FC = () => {
   const nav = useSecNav();
-  const { user } = useAuth();
-  const isAdmin = user?.selectedRole === 'admin';
   const { data: b, loading, error, reload } = useLoad(async () => {
     const r = await secretariatApi.brief();
     if (!r.success) throw new Error(r.message || 'Could not load the morning view.');
@@ -84,7 +81,7 @@ const SecretariatDashboard: React.FC = () => {
   const grouped = (hits ?? []).reduce<Record<string, SecHit[]>>((acc, h) => { (acc[h.kind] ||= []).push(h); return acc; }, {});
 
   return (
-    <Page title="Secretariat" subtitle={isAdmin ? 'The force paperwork, with the Admin view' : 'Your morning view'}>
+    <Page title="Secretariat" subtitle="Your morning view">
       <form onSubmit={ask} className="space-y-2">
         <label className="block text-sm font-bold text-gray-800" htmlFor="sec-ask">Ask the records</label>
         <div className="flex gap-2">
@@ -124,9 +121,9 @@ const SecretariatDashboard: React.FC = () => {
           <div className="text-lg font-extrabold text-gray-900">{b.greeting}</div>
 
           {b.letters_awaiting_approval.length > 0 && (
-            <Card title={isAdmin ? 'Letters waiting for approval' : 'Letters waiting for the Admin'} tone="amber">
+            <Card title="Letters ready to send" tone="amber">
               {b.letters_awaiting_approval.map((d) => (
-                <ApprovalRow key={d.id} doc={d} isAdmin={isAdmin} onOpen={() => nav.go('letters', { id: d.id })} onChanged={reload} />
+                <ApprovalRow key={d.id} doc={d} onOpen={() => nav.go('letters', { id: d.id })} />
               ))}
             </Card>
           )}
@@ -161,7 +158,6 @@ const SecretariatDashboard: React.FC = () => {
               {b.drafts.map((d) => (
                 <button key={d.id} onClick={() => nav.go('letters', { id: d.id })} className="w-full text-left rounded-xl border border-gray-200 p-3 hover:bg-gray-50 min-h-[56px]">
                   <div className="font-bold text-gray-900">{d.subject}</div>
-                  {d.return_note && <div className="text-sm text-amber-800 font-semibold">Sent back: {d.return_note}</div>}
                 </button>
               ))}
             </Card>

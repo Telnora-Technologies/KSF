@@ -17,25 +17,6 @@ import (
 
 func init() {
 	flows = append(flows, secretariatIntelFlows2()...)
-	// The Admin sees the approval briefing before approving a letter.
-	if fl := findFlow("sec-approve"); fl != nil {
-		orig := fl.Summary
-		fl.Summary = func(db *gorm.DB, f fields) []string {
-			base := orig(db, f)
-			if f["decision"] == "back" {
-				return base
-			}
-			b, err := secUsecase.PreviewApprovalBrief(secIDOf(f, "doc"))
-			if err != nil {
-				return base
-			}
-			lines := append([]string{}, b.Lines...)
-			for _, fl := range b.Flags {
-				lines = append(lines, "Check: "+fl)
-			}
-			return append(lines, base...)
-		}
-	}
 	// "Which actions are open?" now says what is blocked and what to do next.
 	if fl := findFlow("sec-open-actions"); fl != nil {
 		fl.Lookup = func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {

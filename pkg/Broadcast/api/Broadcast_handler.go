@@ -38,8 +38,13 @@ func CreateBroadCast(w http.ResponseWriter, r *http.Request) {
 				req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
 				return
 			}
+		case usecase.IsSecretaryRole(user):
+			if err := usecase.ValidateSecretaryBroadcast(Broadcast); err != nil {
+				req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
+				return
+			}
 		default:
-			req.SendSuccessResponse(w, false, nil, "only admin, gideon, team lead, a field-response role, or monitoring/evaluation (notify only) can send broadcasts", http.StatusForbidden)
+			req.SendSuccessResponse(w, false, nil, "only admin, gideon, team lead, the Secretary, a field-response role, or monitoring/evaluation (notify only) can send broadcasts", http.StatusForbidden)
 			return
 		}
 	}

@@ -61,8 +61,10 @@ func TestEditMeetingTitleAgendaVenueAndNoOp(t *testing.T) {
 	require.Zero(t, res.Meeting.Reschedules)
 	require.Equal(t, "Heads briefing", res.Meeting.Title)
 
-	res, err = EditMeeting(w.admin, mv.ID, MeetingEditIn{Venue: sp("Hall B")})
-	require.NoError(t, err, "the Admin may edit too")
+	_, err = EditMeeting(w.admin, mv.ID, MeetingEditIn{Venue: sp("Hall Z")})
+	require.ErrorContains(t, err, "Only the Secretary", "the Admin is not a Secretariat user")
+	res, err = EditMeeting(w.sec, mv.ID, MeetingEditIn{Venue: sp("Hall B")})
+	require.NoError(t, err)
 	require.True(t, res.Moved, "a new place is a move")
 	require.Equal(t, 1, res.Notified)
 

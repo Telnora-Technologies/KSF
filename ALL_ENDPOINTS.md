@@ -2216,3 +2216,12 @@ One place where the ADMIN browses everything that happened on one operation, wit
 - `GET /api/v1/attendance/devices/{user_id}` - Admin only (403 otherwise; 404 plain "Not found" for an unknown or inactive user). Returns `{user_id, name, registered, registered_at?}`. The phone's id is never returned; only the registration date is stored, and the app and the browser share this one slot.
 - `POST /api/v1/attendance/devices/{user_id}/reset` - unchanged rules (Admin only, audited). The reply message is now plain: "Phone reset. <Name> can now check in from a new phone, which becomes their only phone." or, when there was nothing to clear (nothing is recorded), "<Name> has no registered phone, nothing to reset."
 - Clients: web Edit User page (section "Check-in phone"), phone Users screen Edit User window, and the "Check-ins turned away" lists on web and phone.
+
+---
+
+## Secretariat and the Broadcast Hub (changed 2026-10-14)
+
+- `/api/v1/secretariat/*` (meetings, minutes, actions, letters, notices, register, library edits, attendance, priorities, matters, operation file): **Secretary only** (`AuthMiddlewareSecretariat`). Anyone else, the Admin included, gets 403 `Only the Secretary can do that.` Details: SECRETARIAT_NEXT_CONTRACT.md.
+- Open to every signed-in person (the Admin included), showing only what is addressed to them: `GET /api/v1/secretariat/my/summary`, `/my/actions`, `/my/invitations`, `/my/notices`; `POST /api/v1/secretariat/actions/{id}/done`; `GET /api/v1/secretariat/meetings/{id}`; `POST /api/v1/secretariat/meetings/{id}/reply`; `POST /api/v1/secretariat/notices/{id}/read`; `GET /api/v1/secretariat/minutes`, `/minutes/{id}`, `/library`, `/library/{id}`, `/search`, `/last-meeting` (each shows only what the person is allowed to open).
+- `POST /api/v1/secretariat/documents/{id}/submit`: numbers, seals and sends at once (no approval). `POST .../approve` and `POST .../return` answer 410 `Letters no longer need approval.`
+- `POST /api/v1/broadcast`: the Secretary (role `secretariat`) may send an ordinary text message to everyone (no targets) or to chosen roles; emergency, audio, a single person, an operation or team leads are refused (403). Receipts and recall only for her own broadcasts.

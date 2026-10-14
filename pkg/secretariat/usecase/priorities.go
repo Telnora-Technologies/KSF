@@ -1,6 +1,6 @@
 package usecase
 
-// What matters most today, ranked; the approval briefing for the Admin; and repeated-delay patterns. All of it is
+// What matters most today, ranked; the sending briefing for the Secretary; and repeated-delay patterns. All of it is
 // worked out from the records with plain rules and weights (no AI), and every item says WHY it ranks where it does.
 
 import (
@@ -37,8 +37,7 @@ func blockedCount(db *gorm.DB, id uint) int {
 	return int(n)
 }
 
-// Priorities ranks what needs attention now, highest first. Secretary or Admin; the Admin also sees what only the
-// Admin can act on (operations without a Gideon, serious incidents, equipment requests).
+// Priorities ranks what needs attention now, highest first. Secretary only (the Admin is not a Secretariat user).
 func Priorities(actor userModel.Users) ([]Priority, error) {
 	if err := requireSecretary(actor); err != nil {
 		return nil, err
@@ -50,21 +49,19 @@ func priorities(actor userModel.Users, withPatterns bool) []Priority {
 	db := dbh()
 	now := time.Now()
 	day := today()
-	admin := IsAdmin(actor)
 	var out []Priority
 	add := func(p Priority) { out = append(out, p) }
 
-	// letters waiting for the Admin
+	// drafts written but not yet sent
 	var docs []model.Document
-	db.Where("status = ?", model.DocAwaiting).Find(&docs)
+	db.Where("status = ?", model.DocDraft).Find(&docs)
 	for _, d := range docs {
 		age := daysBetween(dayOf(d.CreatedAt), day)
-		p := Priority{Score: minInt(55+6*age, 90), Kind: "letter", Title: fmt.Sprintf("A %s waits for the Admin's approval: %s", d.Kind, d.Subject),
-			Why: fmt.Sprintf("It has waited %d day(s). Nothing goes out until the Admin approves it.", age)}
-		if admin {
-			p.Flow = "sec-approve"
+		if age < 2 {
+			continue
 		}
-		add(p)
+		add(Priority{Score: minInt(30+3*age, 55), Kind: "letter", Title: fmt.Sprintf("A %s is written but not sent: %s", d.Kind, d.Subject),
+			Why: fmt.Sprintf("It has waited %d day(s) as a draft.", age)})
 	}
 
 	// overdue actions (an action that waits for another is ranked through the one holding it up)
@@ -145,52 +142,9 @@ func priorities(actor userModel.Users, withPatterns bool) []Priority {
 		}
 	}
 
-	if admin {
-		out = append(out, adminPriorities(db, now)...)
-	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Score > out[j].Score })
 	if len(out) > 10 {
 		out = out[:10]
-	}
-	return out
-}
-
-// adminPriorities are the things only the Admin can act on, read from the other modules' tables.
-func adminPriorities(db *gorm.DB, now time.Time) []Priority {
-	var out []Priority
-	if db.Migrator().HasTable("operations") {
-		var ops []opRow
-		db.Raw(`SELECT id, name, event_date, end_date, start_time, end_time, gideon_id FROM operations WHERE status IN ('scheduled','active')`).Scan(&ops)
-		for _, o := range ops {
-			s, _, ok := opWindow(o.EventDate, o.EndDate, o.StartTime, o.EndTime)
-			soon := ok && s.Before(now.Add(48*time.Hour))
-			var people int64
-			if db.Migrator().HasTable("special_role_assignments") {
-				db.Table("special_role_assignments").Where("operation_id = ?", o.ID).Distinct("user_id").Count(&people)
-			}
-			if o.GideonID == 0 && soon {
-				out = append(out, Priority{Score: 85, Kind: "operation", Title: o.Name + " has no Gideon", Why: "It starts within 48 hours or is already running.",
-					Flow: "assign-gideon", Fields: map[string]string{"operation": fmt.Sprint(o.ID)}})
-			}
-			if people == 0 && soon {
-				out = append(out, Priority{Score: 70, Kind: "operation", Title: o.Name + " has nobody on its roster", Why: "It starts within 48 hours or is already running.",
-					Flow: "add-roster", Fields: map[string]string{"operation": fmt.Sprint(o.ID)}})
-			}
-		}
-	}
-	if db.Migrator().HasTable("incidents") {
-		var n int64
-		db.Table("incidents").Where("archived = ? AND LOWER(status) IN ? AND LOWER(severity) IN ?", false, []string{"open", "in progress"}, []string{"high", "critical"}).Count(&n)
-		if n > 0 {
-			out = append(out, Priority{Score: 80, Kind: "incident", Title: fmt.Sprintf("%d serious incident(s) are still open", n), Why: "High or critical incidents that nobody has closed.", Flow: "incidents-summary"})
-		}
-	}
-	if db.Migrator().HasTable("inventory_requests") {
-		var n int64
-		db.Table("inventory_requests").Where("status = ?", "requested").Count(&n)
-		if n > 0 {
-			out = append(out, Priority{Score: 35, Kind: "equipment", Title: fmt.Sprintf("%d equipment request(s) wait for the Guardian", n), Why: "An operation is waiting for its equipment.", Flow: "inv-decide"})
-		}
 	}
 	return out
 }
@@ -439,7 +393,7 @@ func patterns(db *gorm.DB) []Pattern {
 	return out
 }
 
-// weeklyDigest tells the Admin and the Secretary, once on Monday morning, what to look at this week.
+// weeklyDigest tells the Secretary (only), once on Monday morning, what to look at this week.
 func weeklyDigest(now time.Time) int {
 	n := now.In(WAT)
 	if n.Weekday() != time.Monday || n.Hour() < 8 || n.Hour() >= 19 {
@@ -470,7 +424,7 @@ func weeklyDigest(now time.Time) int {
 		body += fmt.Sprintf(". %d repeated-delay pattern(s): %s", len(pats), pats[0].Text)
 	}
 	sent := 0
-	for _, id := range append(adminIDs(db), secretaryIDs(db)...) {
+	for _, id := range secretaryIDs(db) {
 		notify(id, "This week at the Secretariat", trimBody(body), "sec_digest", 0)
 		sent++
 	}

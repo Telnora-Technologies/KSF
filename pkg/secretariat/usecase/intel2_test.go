@@ -32,7 +32,8 @@ func TestAnActionThatWaitsIsNotChasedTheOneHoldingItUpIs(t *testing.T) {
 	require.Empty(t, mia, "Mia is waiting, so she is not chased")
 	require.Len(t, tom, 1, "Tom, who is holding it up, is told someone is waiting")
 	require.Contains(t, tom[0].Body, "cannot start")
-	require.Equal(t, 1, r.AdminTold, "the Admin is told it is badly overdue and why")
+	require.Equal(t, 1, r.AdminTold, "the Secretary is told it is badly overdue and why")
+	require.Empty(t, notesFor(w.db, w.admin.ID), "nothing about it goes to the Admin")
 	require.Empty(t, notesFor(w.db, w.gideon.ID))
 
 	_, err = MarkDone(w.tom, a.ID, "")
@@ -71,7 +72,9 @@ func TestPrioritiesRankByLatenessAndWhatTheyHoldUp(t *testing.T) {
 		require.NoError(t, err)
 	}
 	mkAction(t, w, "mild", w.mia.ID, time.Now().In(WAT).AddDate(0, 0, -1).Format("2006-01-02"))
-	require.NoError(t, w.db.Create(&model.Document{Kind: model.KindLetter, Subject: "Venue change", Body: "x", Status: model.DocAwaiting, CreatedBy: w.sec.ID}).Error)
+	old := model.Document{Kind: model.KindLetter, Subject: "Venue change", Body: "x", Status: model.DocDraft, CreatedBy: w.sec.ID}
+	require.NoError(t, w.db.Create(&old).Error)
+	require.NoError(t, w.db.Model(&model.Document{}).Where("id = ?", old.ID).Update("created_at", time.Now().AddDate(0, 0, -5)).Error)
 
 	ps, err := Priorities(w.sec)
 	require.NoError(t, err)
@@ -85,25 +88,17 @@ func TestPrioritiesRankByLatenessAndWhatTheyHoldUp(t *testing.T) {
 	for _, p := range ps {
 		if strings.Contains(p.Title, "Venue change") {
 			letter = true
-			require.Empty(t, p.Flow, "the Secretary cannot approve it")
+			require.Empty(t, p.Flow, "a written but unsent letter is a plain reminder")
 		}
 	}
 	require.True(t, letter)
 	_, err = Priorities(w.gideon)
 	require.Error(t, err)
 
-	// the Admin sees what only the Admin can act on, and can approve
+	// the Admin is not a Secretariat user: no priorities, and nothing the Admin alone acts on is mixed in
+	_, err = Priorities(w.admin)
+	require.Error(t, err)
 	require.NoError(t, w.db.Create(&opModel.Operations{Name: "Dawn Op", Venue: "v", EventDate: time.Now().In(WAT).Format("2006-01-02"), StartTime: "00:00", EndTime: "23:59", CreatorId: w.admin.ID, Status: "active"}).Error)
-	ap, err := Priorities(w.admin)
-	require.NoError(t, err)
-	titles := ""
-	for _, p := range ap {
-		titles += p.Title + " | "
-		if strings.Contains(p.Title, "Venue change") {
-			require.Equal(t, "sec-approve", p.Flow)
-		}
-	}
-	require.Contains(t, titles, "Dawn Op has no Gideon")
 	sp, _ := Priorities(w.sec)
 	for _, p := range sp {
 		require.NotContains(t, p.Title, "has no Gideon", "not for the Secretary")
@@ -158,13 +153,14 @@ func TestPatternsFindWhatKeepsSlipping(t *testing.T) {
 	_, err = Patterns(w.gideon)
 	require.Error(t, err)
 
-	// the weekly digest goes out once, on Monday morning, to the Admin and the Secretary
+	// the weekly digest goes out once, on Monday morning, to the Secretary only
 	monday := time.Date(2026, 10, 12, 9, 0, 0, 0, WAT)
 	require.Equal(t, time.Monday, monday.Weekday())
 	require.Greater(t, weeklyDigest(monday), 0)
 	require.Zero(t, weeklyDigest(monday.Add(time.Hour)), "only once that day")
 	require.Zero(t, weeklyDigest(monday.AddDate(0, 0, 1)), "only on Monday")
-	require.NotEmpty(t, notesFor(w.db, w.admin.ID))
+	require.NotEmpty(t, notesFor(w.db, w.sec.ID))
+	require.Empty(t, notesFor(w.db, w.admin.ID), "the Admin gets no Secretariat digest")
 	require.Empty(t, notesFor(w.db, w.gideon.ID))
 }
 
@@ -222,12 +218,12 @@ func TestAMatterGathersEverythingAboutOneSubject(t *testing.T) {
 	require.Zero(t, got.MatterID)
 }
 
-func TestApprovalBriefSaysWhatToCheckBeforeApproving(t *testing.T) {
+func TestSendingBriefSaysWhatToCheckBeforeSending(t *testing.T) {
 	w := newSecWorld(t)
 	require.NoError(t, w.db.Create(&model.RegisterEntry{Direction: "in", RefCode: "KSF/IN/2026/0001", Party: "Police", Subject: "Parade permit request", Status: model.RegWith, CreatedBy: w.sec.ID, CreatedAt: time.Now()}).Error)
 	d, err := DraftDocument(w.sec, DocIn{Template: "reminder", To: "", Subject: "Parade permit", Vars: map[string]string{"subject": "the parade permit"}})
 	require.NoError(t, err)
-	b, err := ApprovalBrief(w.admin, d.ID)
+	b, err := ApprovalBrief(w.sec, d.ID)
 	require.NoError(t, err)
 	all := strings.Join(b.Lines, "\n") + "\n" + strings.Join(b.Flags, "\n")
 	require.Contains(t, all, "Written by secretary T")

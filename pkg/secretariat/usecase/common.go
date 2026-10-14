@@ -1,7 +1,8 @@
 package usecase
 
 // Secretariat common helpers: who may do what, reference numbers, notifications, finding people by typed name.
-// The Secretary answers to the Admin, so approval and escalation always go to the Admin (never to a Gideon).
+// 2026-10-14: the Secretariat is the Secretary's alone. The Admin is not a Secretariat user: the Admin only RECEIVES
+// notices, invitations, reminders and actions addressed to them, like everyone else. Letters need no approval.
 
 import (
 	"errors"
@@ -25,25 +26,17 @@ func dbh() *gorm.DB { return database.GetDB() }
 
 func audit(actor userModel.Users, text string) { userrepo.UpdateAuditLog(actor, "secretariat", text) }
 
-// IsAdmin and IsSecretary: the Secretary's tier is the Secretary or the Admin (who can do everything).
-func IsAdmin(actor userModel.Users) bool {
-	return userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN)
-}
+// SecretaryOnlyMessage is the plain sentence everyone else gets on a Secretariat route (the Admin included).
+const SecretaryOnlyMessage = "Only the Secretary can do that."
 
+// IsSecretary: only the holder of the Secretariat role. The Admin is NOT one.
 func IsSecretary(actor userModel.Users) bool {
-	return userUsecase.CallerHasRole(actor, userModel.ROLE_SECRETARIAT) || IsAdmin(actor)
+	return userUsecase.CallerHasRole(actor, userModel.ROLE_SECRETARIAT)
 }
 
 func requireSecretary(actor userModel.Users) error {
 	if !IsSecretary(actor) {
-		return errors.New("only the Secretary or the Admin can do that")
-	}
-	return nil
-}
-
-func requireAdmin(actor userModel.Users) error {
-	if !IsAdmin(actor) {
-		return errors.New("only the Admin can do that")
+		return errors.New(SecretaryOnlyMessage)
 	}
 	return nil
 }
@@ -238,16 +231,6 @@ func notify(userID uint, title, body, refType string, refID uint) {
 	_, _ = notificationsUsecase.CreateNotification(userID, notificationsModel.NotifOperationalUpdate, title, body, refType, r)
 }
 
-// adminIDs: every active Admin. The Secretary answers to them.
-func adminIDs(db *gorm.DB) []uint {
-	var ids []uint
-	db.Raw(`SELECT DISTINCT u.id FROM users u
-		JOIN user_roles ur ON ur.user_id = u.id
-		JOIN roles r ON r.id = ur.role_id AND r.name = ?
-		WHERE u.deleted_at IS NULL AND u.status = ?`, string(userModel.ROLE_ADMIN), userModel.USER_STATUS_ACTIVE).Scan(&ids)
-	return ids
-}
-
 func secretaryIDs(db *gorm.DB) []uint {
 	var ids []uint
 	db.Raw(`SELECT DISTINCT u.id FROM users u
@@ -300,12 +283,18 @@ func audienceIDs(db *gorm.DB, audience string) ([]uint, string, error) {
 
 // canSee: who may open a record with this confidentiality. Named people are given by the caller.
 func canSee(actor userModel.Users, conf string, createdBy uint, named ...uint) bool {
-	if IsAdmin(actor) {
-		return true
-	}
 	switch conf {
 	case model.ConfAdminOnly:
-		return actor.ID == createdBy
+		// "Admin only" now means the creator and the people named on the record.
+		if actor.ID == createdBy {
+			return true
+		}
+		for _, n := range named {
+			if n == actor.ID {
+				return true
+			}
+		}
+		return false
 	case model.ConfRestricted:
 		if IsSecretary(actor) || actor.ID == createdBy {
 			return true

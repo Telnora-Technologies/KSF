@@ -1,6 +1,6 @@
 # Secretariat next batch: contract for the web and phone screens (2026-10-13)
 
-All routes are under `/api/v1/secretariat` and need the Secretary or Admin (same middleware as the other staff routes).
+All routes are under `/api/v1/secretariat`. CHANGED 2026-10-14: the routes below need the SECRETARY ONLY (middleware `AuthMiddlewareSecretariat`); the Admin gets 403 "Only the Secretary can do that." The Admin is not a Secretariat user; the few "receive" routes (my/summary, my/actions, my/invitations, my/notices, actions/{id}/done, meetings/{id} GET and reply, notices/{id}/read, minutes, library GET, search, last-meeting) stay open to every signed-in person, the Admin included, and show only what is addressed to them.
 Every answer uses the standard envelope `{success, data, message, error?}`. Errors are HTTP 400 with a plain-words `message`.
 Nothing here deletes anything. No money.
 
@@ -64,7 +64,7 @@ Show the list, then send the same request again with `"force": true` if the Secr
 * `POST /register/{id}/photo` body `{"photo": "data:image/jpeg;base64,..."}` attaches or replaces the photo. Answer (200): the register entry with `photo_url`.
 * Allowed: real jpeg, png or webp pictures (judged by their bytes, not the label), at most 8 MB after decoding. Errors in plain words: "that photo is too large: it can be at most 8 MB", "that is not a usable photo: send a jpeg, png or webp picture", "the photo could not be saved, please try again".
 * Replacing a photo keeps the old address in the audit line; the old file is never deleted.
-* Who sees it: exactly the people who may see that register entry (Admin always; an entry marked admin-only only its writer and the Admin). The list already hides such entries.
+* Who sees it: exactly the people who may see that register entry (the Secretary; an entry marked admin-only only its writer and the people named on it; the Admin has no exemption since 2026-10-14). The list already hides such entries.
 * `GET /register/{id}` is new: one entry with its photo, 400 "that register entry was not found" if hidden or withdrawn.
 
 ## 3. Roll call: removing a person is now a withdrawal with a reason
@@ -108,6 +108,23 @@ List rows (`GET /roll-calls`) show counts without the withdrawn lines.
 
 ## Assistant
 
-* New task `sec2-edit-meeting` (Secretary, Admin): which meeting, what to change (time, title, agenda, place, add a person, take a person off), the new value; the summary says who will be told; it checks the meeting afterwards.
+* New task `sec2-edit-meeting` (Secretary only since 2026-10-14): which meeting, what to change (time, title, agenda, place, add a person, take a person off), the new value; the summary says who will be told; it checks the meeting afterwards.
 * `sec2-roll-remove` now asks for a reason, says "withdrawn, not deleted" and checks the line is marked removed and not counted.
 * Letters waiting / update-a-letter say "photo attached" when there is a photo.
+
+## CHANGE 2026-10-14: Secretary only, letters sent directly, announcements
+* Every `/api/v1/secretariat/*` route in the contract above is SECRETARY ONLY. Everyone else (the Admin included) gets HTTP 403 and the message `Only the Secretary can do that.` The "receive" routes listed at the top stay open to every signed-in person.
+* `POST /api/v1/secretariat/documents/{id}/submit` now numbers, seals and SENDS at once (letters, memos and circulars) and returns the sealed document. Message: letter/memo `Sealed as KSF/OUT/2026/0042 and sent. It is entered in the correspondence register.`; circular `Sealed as KSF/CIR/2026/0003 and sent to 12 people.` (the circular goes out as a notice to its audience). A draft that still has blanks or no text is refused as before.
+* `POST .../documents/{id}/approve` and `.../return` are retired: they answer HTTP 410 `Letters no longer need approval.` (kept only so an old app gets a plain answer).
+* Documents an older version left in status `awaiting` become `draft` with return_note `Ready to send: letters no longer need the Admin's approval.` the first time the list, one document, the morning brief or a submit is read. So nothing is stuck: the Secretary sends them with the normal Send. The brief field `letters_awaiting_approval` stays in the JSON but is always an empty list.
+* No Secretariat notification goes to the Admin any more: no "waits for your approval", no weekly digest, no "badly overdue" escalation (the Secretary gets those). The Admin still receives notices, meeting invitations and actions addressed to him, like anyone.
+* `ConfAdminOnly` ("admin only") now means: the person who wrote it and the people named on it. The Admin is no longer able to open it unless named.
+* Announcing to everyone, two ways: a Notice (`POST /api/v1/secretariat/notices`, with read tracking), or an ordinary Broadcast Hub message (`POST /api/v1/broadcast`, see below).
+* `GET /api/v1/secretariat/priorities` is for the Secretary only and no longer carries the Admin-only items (operation without Gideon, serious incidents, equipment requests); "letters waiting for approval" became "a letter is written but not sent" (a draft older than two days).
+
+### Secretary's Broadcast Hub message to everyone
+`POST /api/v1/broadcast` (any signed-in person; the server decides). The exact JSON the web CommunicationCenter sends for "Everyone" is a broadcast with NO targets:
+`{ "title": "Parade moved", "message": "The parade is now on Friday.", "type": "text" }`  (the `targets` key is absent or an empty list; `type` is `text`).
+For the Secretary the server accepts ONLY this shape: `type` must be `text` (no `emergency`, no `audio`), and `targets` is either empty (everyone) or a list of `{ "role_name": "gideon" }` role targets. A person target (`user_id`), an `operation_id` or `team_leads_only` is refused with HTTP 403.
+Refusals (HTTP 403): `The Secretary can send an ordinary message to everyone, not an emergency alert.` / `the Secretary can send a written message to everyone` / `the Secretary can send a message to everyone or to a role, not to one person or an operation`.
+Success: HTTP 201 `Broadcast created and notifications recorded`, same body as for other senders. The Secretary reads receipts (`GET /api/v1/broadcast/{id}/receipts`) and recalls (`DELETE /api/v1/broadcast/{id}`, only while nobody has read it) for HER OWN broadcasts only; "remove for everyone" stays Admin only. Admin and Gideon abilities are unchanged.

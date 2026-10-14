@@ -1,7 +1,6 @@
 package usecase
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -38,15 +37,9 @@ func TestWhatMattersMostIsRankedWithReasonsAndTapToFix(t *testing.T) {
 	require.Contains(t, all, "1 other action(s) cannot start until it is done")
 	require.NotEmpty(t, r.Menu)
 
-	// the Admin can tap straight through to approving the letter
+	// the Admin is not a Secretariat user: asking gets the one plain refusal
 	ra := say(t, w.admin, "What matters most today?")
-	found := false
-	for _, o := range ra.Menu {
-		if o.Flow == "sec-approve" {
-			found = true
-		}
-	}
-	require.True(t, found, said(ra))
+	require.NotEqual(t, "sec-priorities", ra.Flow, said(ra))
 	// a Gideon cannot ask
 	_, err = Message(w.gideon, model.Request{Flow: "sec-priorities"})
 	require.Error(t, err)
@@ -126,18 +119,12 @@ func TestSayingOneActionWaitsForAnother(t *testing.T) {
 	require.Contains(t, said(r), "waiting for deliver the radios")
 }
 
-func TestTheAdminSeesWhatToCheckBeforeApproving(t *testing.T) {
+func TestTheAdminGetsOneRefusalForApprovingLettersAndNothingIsStarted(t *testing.T) {
 	w := newSecAsstWorld(t)
-	d := secModel.Document{Kind: "letter", Subject: "Parade permit", To: "", Body: "Dear [name], please act.", Status: secModel.DocAwaiting, CreatedBy: w.sec.ID}
+	d := secModel.Document{Kind: "letter", Subject: "Parade permit", To: "", Body: "Dear [name], please act.", Status: secModel.DocDraft, CreatedBy: w.sec.ID}
 	require.NoError(t, w.db.Create(&d).Error)
 	r := say(t, w.admin, "approve the letter")
-	require.Equal(t, "sec-approve", r.Flow, said(r))
-	r = send(t, w.admin, r, "", idText(d.ID), false)
-	r = send(t, w.admin, r, "", "approve", false)
-	require.True(t, r.NeedsConfirm, said(r))
-	sum := strings.Join(r.Summary, "\n")
-	require.Contains(t, sum, "Written by Sade Secretary")
-	require.Contains(t, sum, "Check: Some blanks in square brackets")
-	require.Contains(t, sum, "Check: Nobody is named as the addressee")
-	require.Contains(t, sum, "Approve the letter")
+	require.Equal(t, "sec-refused", r.Flow, said(r))
+	require.Contains(t, said(r), "The Secretariat is the Secretary's work. I can show you what was sent to you.")
+	require.False(t, r.NeedsConfirm)
 }

@@ -109,6 +109,40 @@ func ValidateFieldAlert(item model.Broadcast) error {
 	return nil
 }
 
+// IsSecretaryRole reports whether user holds the Secretariat role (the Secretary).
+func IsSecretaryRole(user userModel.Users) bool {
+	return userUsecase.CallerHasRole(user, userModel.ROLE_SECRETARIAT)
+}
+
+// SecretaryEmergencyRefusal is the plain sentence the Secretary gets when they try to sound an alert.
+const SecretaryEmergencyRefusal = "The Secretary can send an ordinary message to everyone, not an emergency alert."
+
+// ValidateSecretaryBroadcast enforces the one shape the Secretary may send from the Broadcast Hub (2026-10-14): an
+// ORDINARY text message to everyone (no targets) or to chosen roles. Never an emergency or force-alert, never a voice
+// message, never a single person, an operation or the team leads: those belong to Admin, Gideon and team leads.
+func ValidateSecretaryBroadcast(item model.Broadcast) error {
+	if item.Type == "emergency" {
+		return fmt.Errorf(SecretaryEmergencyRefusal)
+	}
+	if item.Type != "text" {
+		return fmt.Errorf("the Secretary can send a written message to everyone")
+	}
+	for _, t := range item.Targets {
+		if t.UserId != nil || t.OperationId != nil || t.TeamLeadsOnly {
+			return fmt.Errorf("the Secretary can send a message to everyone or to a role, not to one person or an operation")
+		}
+		if t.RoleName == nil || strings.TrimSpace(*t.RoleName) == "" {
+			return fmt.Errorf("choose a role, or send it to everyone")
+		}
+	}
+	return nil
+}
+
+// isSecretaryBroadcast is a broadcast in the narrow shape above, sent by a Secretary who is not Admin.
+func isSecretaryBroadcast(item model.Broadcast, user userModel.Users) bool {
+	return !isBroadcastUnrestricted(user) && IsSecretaryRole(user) && ValidateSecretaryBroadcast(item) == nil
+}
+
 // isBroadcastUnrestricted reports whether user bypasses all broadcast-target
 // scoping — only Admin broadcasts across everyone by design. Gideon used to
 // be unconditionally unrestricted too, but a Gideon is assigned to one
@@ -440,6 +474,11 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 		return deliverBroadcast(alertWithRecipients(item, recipients), user, "sounded an alert: "+item.Title)
 	}
 
+	if isSecretaryBroadcast(item, user) {
+		// The Secretary's ordinary message to everyone or to roles: no team or operation scoping applies.
+		return deliverBroadcast(item, user, "the Secretary sent a message: "+item.Title)
+	}
+
 	if userUsecase.CallerHasRole(user, userModel.ROLE_GIDEON) && !userUsecase.CallerHasRole(user, userModel.ROLE_ADMIN) {
 		if len(item.Targets) == 0 {
 			expanded, err := gideonEveryoneTargets(user)
@@ -468,8 +507,12 @@ func BroadCastMessage(item model.Broadcast, user userModel.Users) (model.Broadca
 			if err := ValidateMonitoringNotify(item); err != nil {
 				return model.Broadcast{}, err
 			}
+		case IsSecretaryRole(user):
+			if err := ValidateSecretaryBroadcast(item); err != nil {
+				return model.Broadcast{}, err
+			}
 		default:
-			return model.Broadcast{}, fmt.Errorf("only admin, gideon, team lead, a field-response role, or monitoring/evaluation (notify only) can send broadcasts")
+			return model.Broadcast{}, fmt.Errorf("only admin, gideon, team lead, the Secretary, a field-response role, or monitoring/evaluation (notify only) can send broadcasts")
 		}
 	}
 	return deliverBroadcast(item, user, "admin created a broadcast message: "+item.Title)
