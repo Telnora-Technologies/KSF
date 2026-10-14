@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gorilla/websocket"
 	chatRepo "github.com/ksf-service/pkg/chat/repository"
@@ -104,6 +105,12 @@ func (h *Handler) BroadcastNewMessage(conversationID uint, message *ChatMessageP
 		"conversation_id":   conversationID,
 		"data":              message,
 	})
+}
+
+// BroadcastConversationRead tells the other people viewing a conversation that
+// someone has now seen it (never sent back to the reader).
+func (h *Handler) BroadcastConversationRead(conversationID, readerID uint, readerName string, readAt time.Time) {
+	h.hub.BroadcastConversationRead(conversationID, readerID, readerName, readAt)
 }
 
 // BroadcastTypingStatus broadcasts typing indicator

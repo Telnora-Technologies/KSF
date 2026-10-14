@@ -22,6 +22,9 @@ type ChatRepository interface {
 	GetConversationMembers(conversationID uint) ([]chatModel.ChatConversationMember, error)
 	AddConversationMembers(members []chatModel.ChatConversationMember) error
 	UpdateMemberLastRead(memberID uint, lastReadAt time.Time) error
+	// AdvanceMemberLastRead moves last_read_at forward only, never backward and never
+	// into the future. moved is true only when the stored value really changed.
+	AdvanceMemberLastRead(memberID uint, readAt time.Time) (newReadAt time.Time, moved bool, err error)
 
 	// Message operations
 	GetMessagesByConversationID(conversationID uint) ([]chatModel.ChatMessage, error)
@@ -125,10 +128,29 @@ func (r *chatRepository) AddConversationMembers(members []chatModel.ChatConversa
 	return r.db.Create(&members).Error
 }
 
+// UpdateMemberLastRead only ever moves last_read_at forward: a stale or repeated
+// call can never make people look like they had read less than they already had.
 func (r *chatRepository) UpdateMemberLastRead(memberID uint, lastReadAt time.Time) error {
 	return r.db.Model(&chatModel.ChatConversationMember{}).
-		Where("id = ?", memberID).
+		Where("id = ? AND (last_read_at IS NULL OR last_read_at < ?)", memberID, lastReadAt).
 		Update("last_read_at", lastReadAt).Error
+}
+
+// AdvanceMemberLastRead is the "seen" version of UpdateMemberLastRead: it also
+// refuses a moment in the future (readAt is capped at the server's clock now) and
+// tells the caller whether anything actually moved, so a repeat call that changes
+// nothing does not tell the other members anything new.
+func (r *chatRepository) AdvanceMemberLastRead(memberID uint, readAt time.Time) (time.Time, bool, error) {
+	if now := time.Now(); readAt.After(now) {
+		readAt = now
+	}
+	res := r.db.Model(&chatModel.ChatConversationMember{}).
+		Where("id = ? AND (last_read_at IS NULL OR last_read_at < ?)", memberID, readAt).
+		Update("last_read_at", readAt)
+	if res.Error != nil {
+		return readAt, false, res.Error
+	}
+	return readAt, res.RowsAffected > 0, nil
 }
 
 // ============== Message Operations ==============
@@ -250,9 +272,9 @@ func (r *chatRepository) SendMessageWithUpdate(message *chatModel.ChatMessage, c
 		return err
 	}
 
-	// Update member last_read_at
+	// Update member last_read_at (forward only)
 	if err := tx.Model(&chatModel.ChatConversationMember{}).
-		Where("id = ?", memberID).
+		Where("id = ? AND (last_read_at IS NULL OR last_read_at < ?)", memberID, now).
 		Update("last_read_at", now).Error; err != nil {
 		tx.Rollback()
 		return err

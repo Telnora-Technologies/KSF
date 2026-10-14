@@ -138,6 +138,12 @@ export interface ChatMessage {
   sender_id: number;
   sender?: ChatParticipant;
   message: string;
+  // "Seen" details - the server fills these in ONLY for the asker's own messages
+  // (see CHAT_SEEN_CONTRACT.md). Absent on other people's messages.
+  seen_count?: number;
+  seen_total?: number;
+  seen_by?: { user_id: number; name: string; seen_at: string }[];
+  not_seen_by?: { user_id: number; name: string }[];
 }
 
 export interface ChatConversation {

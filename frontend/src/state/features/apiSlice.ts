@@ -1041,6 +1041,15 @@ export const apiSlice = createApi({
               }
             : undefined,
           message: message.message,
+          // "Seen" details (own messages only; absent on others' messages and from older servers).
+          seen_count: message.seen_count != null ? Number(message.seen_count) : undefined,
+          seen_total: message.seen_total != null ? Number(message.seen_total) : undefined,
+          seen_by: Array.isArray(message.seen_by)
+            ? message.seen_by.map((p: any) => ({ user_id: Number(p.user_id), name: p.name || '', seen_at: p.seen_at }))
+            : undefined,
+          not_seen_by: Array.isArray(message.not_seen_by)
+            ? message.not_seen_by.map((p: any) => ({ user_id: Number(p.user_id), name: p.name || '' }))
+            : undefined,
         }));
       },
       providesTags: (result, error, conversationId) => [{ type: 'Chat', id: `MESSAGES_${conversationId}` }],

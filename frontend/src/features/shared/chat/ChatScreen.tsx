@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   FlatList,
   Image,
   KeyboardAvoidingView,
@@ -16,7 +17,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import { useAppTheme } from '../../../theme/useAppTheme';
@@ -36,6 +37,16 @@ import { ChatConversation, ChatParticipant } from '../../../types';
 import { useWebSocket } from '../../../hooks/useWebSocket';
 import apiClient, { getStoredAuthToken } from '../../../api';
 import { TourTarget } from '../../tutor/TourTarget';
+import {
+  EffectiveSeen,
+  directSeenText,
+  effectiveSeen,
+  groupSeenText,
+  lastSeenOwnMessageId,
+  tickLabel,
+  tickState,
+} from '../../../utils/chatSeen';
+import { SeenSheet, TickBadge } from './SeenTicks';
 
 // Team Lead gets the same group-chat privilege via a separate leadership
 // check below (not a role in this set) - see canCreateGroup in ChatScreen.
@@ -128,6 +139,7 @@ export default function ChatScreen() {
     isConnected: isLiveConnected,
     newMessages: liveMessages,
     typingUsers: liveTypingUsers,
+    readsByConversation,
     sendTypingIndicator,
     clearMessages: clearLiveMessages,
   } = useWebSocket({
@@ -176,7 +188,8 @@ export default function ChatScreen() {
     const byId = new Map<number, any>();
     for (const m of messages) byId.set(m.id, m);
     for (const m of liveMessages) {
-      if (m.conversation_id === selectedConversationId) byId.set(m.id, m);
+      // Keep the seen details the REST copy already has; the live copy has none.
+      if (m.conversation_id === selectedConversationId) byId.set(m.id, { ...(byId.get(m.id) || {}), ...m });
     }
     return Array.from(byId.values()).sort(
       (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
@@ -211,15 +224,54 @@ export default function ChatScreen() {
   // Mark the open conversation read: when it is opened, and again whenever new messages
   // arrive while it is open (a short delay batches a burst into one call). Before, it ran
   // only once on opening, so messages read live still showed as unread in the list.
+  //
+  // "Seen" ticks: this is what tells the sender "seen", so it must only run when the person
+  // can really see the chat - the app in the foreground AND this screen in front. When the app
+  // is in the background (or another screen is on top) nothing is marked; it catches up the
+  // moment they come back (resumeTick).
   const openMessageCount = combinedMessages.length;
+  const screenFocusedRef = useRef(true);
+  const [resumeTick, setResumeTick] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      screenFocusedRef.current = true;
+      setResumeTick((n) => n + 1);
+      return () => {
+        screenFocusedRef.current = false;
+      };
+    }, [])
+  );
   useEffect(() => {
-    if (!selectedConversationId) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setResumeTick((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
+  const lookingAtChat = () => AppState.currentState === 'active' && screenFocusedRef.current;
+  useEffect(() => {
+    if (!selectedConversationId || !lookingAtChat()) return;
     const timeoutId = setTimeout(() => {
+      if (!lookingAtChat()) return;
       markConversationRead(selectedConversationId).catch(() => undefined);
     }, 800);
     return () => clearTimeout(timeoutId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedConversationId, openMessageCount]);
+  }, [selectedConversationId, openMessageCount, resumeTick]);
+
+  // ---- "Seen" ----
+  const [seenSheet, setSeenSheet] = useState<EffectiveSeen | null>(null);
+  const liveReads = (selectedConversationId && readsByConversation[selectedConversationId]) || undefined;
+  const seenMembers = useMemo(
+    () => (selectedConversation?.members || []).map((m) => ({ id: m.id, name: m.name })),
+    [selectedConversation]
+  );
+  const lastSeenId = useMemo(
+    () =>
+      selectedConversation && selectedConversation.type !== 'group' && currentUserId
+        ? lastSeenOwnMessageId(combinedMessages, currentUserId, seenMembers, liveReads)
+        : null,
+    [selectedConversation, combinedMessages, currentUserId, seenMembers, liveReads]
+  );
 
   // Typing in the "Start chat" box narrows the people list: every typed word must appear in the person's
   // name or username (any order, capitals ignored), so "mia ob" finds "Mia Obi".
@@ -430,17 +482,38 @@ export default function ChatScreen() {
 
   const renderMessageItem = ({ item }: { item: any }) => {
     const isOwnMessage = currentUserId === item.sender_id;
+    const isGroupChat = selectedConversation?.type === 'group';
+    const seen = isOwnMessage ? effectiveSeen(item, seenMembers, liveReads) : null;
+    const tick = seen ? tickState(seen.count, seen.total) : null;
 
     return (
       <View style={[styles.messageRow, isOwnMessage && styles.messageRowOwn]}>
-        <View style={[styles.messageBubble, isOwnMessage ? styles.messageBubbleOwn : styles.messageBubbleOther]}>
-          {!isOwnMessage && selectedConversation?.type === 'group' && (
-            <Text style={styles.messageSender}>{item.sender?.name || 'Unknown sender'}</Text>
+        <View style={[styles.messageColumn, isOwnMessage && styles.messageColumnOwn]}>
+          <View style={[styles.messageBubble, isOwnMessage ? styles.messageBubbleOwn : styles.messageBubbleOther]}>
+            {!isOwnMessage && isGroupChat && (
+              <Text style={styles.messageSender}>{item.sender?.name || 'Unknown sender'}</Text>
+            )}
+            <Text style={[styles.messageText, isOwnMessage && styles.messageTextOwn]}>{item.message}</Text>
+            <View style={styles.messageFooter}>
+              <Text style={[styles.messageTimeInline, isOwnMessage && styles.messageTimeOwn]}>
+                {formatRelativeTime(item.created_at)}
+              </Text>
+              {seen && tick && <TickBadge state={tick} label={tickLabel(tick, seen, !!isGroupChat)} />}
+            </View>
+          </View>
+          {seen && tick && isGroupChat && seen.count > 0 && (
+            <TouchableOpacity
+              style={styles.seenButton}
+              onPress={() => setSeenSheet(seen)}
+              accessibilityRole="button"
+              accessibilityLabel={`${groupSeenText(seen)}. Tap to see who.`}
+            >
+              <Text style={styles.seenText}>{groupSeenText(seen)}</Text>
+            </TouchableOpacity>
           )}
-          <Text style={[styles.messageText, isOwnMessage && styles.messageTextOwn]}>{item.message}</Text>
-          <Text style={[styles.messageTime, isOwnMessage && styles.messageTimeOwn]}>
-            {formatRelativeTime(item.created_at)}
-          </Text>
+          {seen && !isGroupChat && item.id === lastSeenId && (
+            <Text style={styles.seenText}>{directSeenText(seen)}</Text>
+          )}
         </View>
       </View>
     );
@@ -707,6 +780,8 @@ export default function ChatScreen() {
                 <Ionicons name="trash-outline" size={22} color={theme.colors.textSecondary} />
               </TouchableOpacity>
             </View>
+
+            <SeenSheet seen={seenSheet} onClose={() => setSeenSheet(null)} />
 
             <FlatList
               ref={messagesListRef}
@@ -1126,7 +1201,7 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       alignItems: 'flex-end',
     },
     messageBubble: {
-      maxWidth: '82%',
+      maxWidth: '100%', // the 82% limit now lives on messageColumn
       borderRadius: 18,
       paddingHorizontal: 14,
       paddingVertical: 12,
@@ -1160,6 +1235,36 @@ const createStyles = (theme: ReturnType<typeof useAppTheme>) =>
       color: theme.colors.textSecondary,
       fontSize: 11,
       alignSelf: 'flex-end',
+    },
+    messageColumn: {
+      maxWidth: '82%',
+      alignItems: 'flex-start',
+    },
+    messageColumnOwn: {
+      alignItems: 'flex-end',
+    },
+    messageFooter: {
+      marginTop: 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: 6,
+    },
+    messageTimeInline: {
+      color: theme.colors.textSecondary,
+      fontSize: 11,
+    },
+    seenButton: {
+      minHeight: 44,
+      paddingHorizontal: 8,
+      justifyContent: 'center',
+      marginTop: -6,
+    },
+    seenText: {
+      color: theme.colors.textSecondary,
+      fontSize: 12,
+      fontWeight: '600',
+      marginTop: 2,
     },
     // Own-message bubble background is always theme.colors.primary
     // (identical in both modes) - translucent white timestamp text stays

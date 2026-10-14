@@ -388,6 +388,7 @@ This document provides a comprehensive list of all API endpoints available in th
   - `conversation_id`: ID of the conversation (required)
 - **Request Body**: None
 - **Response**: Returns array of messages with sender information, sorted by creation time (ascending)
+- **"Seen" fields (own messages only)**: each message the CALLER sent also carries `seen_count`, `seen_total` (other active members who have / the number of other active members), `seen_by` (`[{user_id, name, seen_at}]`, most recent first, at most 50) and `not_seen_by` (`[{user_id, name}]`, at most 50). Messages sent by other people carry none of these. A message is seen by a member when that member's `last_read_at` is at or after the message's `created_at`. See `CHAT_SEEN_CONTRACT.md`.
 
 #### `POST /api/v1/chat/conversations/{conversation_id}/messages`
 - **Description**: Send a message to a conversation
@@ -403,7 +404,7 @@ This document provides a comprehensive list of all API endpoints available in th
 - **Note**: Automatically broadcasts to all WebSocket connections for that conversation
 
 #### `POST /api/v1/chat/conversations/{conversation_id}/read`
-- **Description**: Mark a conversation as read (updates last_read_at timestamp)
+- **Description**: Mark a conversation as read (moves last_read_at forward to the server's current time; it never moves backward and never into the future). When this really moves the caller's read time past messages from others, a `conversation_read` WebSocket event is sent to the OTHER people connected to that conversation (never to the caller).
 - **URL Parameters**:
   - `conversation_id`: ID of the conversation (required)
 - **Request Body**: None
@@ -426,6 +427,7 @@ This document provides a comprehensive list of all API endpoints available in th
   - `new_message`: New message sent to the conversation
   - `typing_indicator`: User typing status in the conversation
   - `user_online_status`: User online/offline status
+  - `conversation_read`: Someone else has now read the conversation up to `read_at` ("seen" ticks): `{type, conversation_id, user_id, name, read_at, timestamp}`. Never sent to the reader; clients that do not know this type ignore it.
   - `pong`: Heartbeat response
 
 - **Message Types Sent**:

@@ -13,6 +13,16 @@ import { useAuth } from '../../hooks/useAuth';
 import { useWebSocket } from '../../hooks/useWebSocket';
 import { cn } from '../../utils/cn';
 import {
+  EffectiveSeen,
+  directSeenText,
+  effectiveSeen,
+  groupSeenText,
+  lastSeenOwnMessageId,
+  tickLabel,
+  tickState,
+} from '../../utils/chatSeen';
+import { SeenSheet, TickBadge } from '../../components/chat/SeenTicks';
+import {
   chatApi,
   API_BASE_URL,
   ApiChatConversation,
@@ -96,11 +106,17 @@ const TeamChat: React.FC = () => {
   const [createError, setCreateError] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  // Group chat: the message whose "who has seen it" sheet is open.
+  const [seenSheet, setSeenSheet] = useState<EffectiveSeen | null>(null);
+  // Bumped when the tab becomes visible again, so a message that arrived while the tab was
+  // hidden is marked as read the moment the person is really looking at it.
+  const [visibleTick, setVisibleTick] = useState(0);
 
   const {
     isConnected: isLiveConnected,
     newMessages: liveMessages,
     typingUsers: liveTypingUsers,
+    readsByConversation,
     sendTypingIndicator,
     clearMessages: clearLiveMessages,
   } = useWebSocket({
@@ -169,7 +185,10 @@ const TeamChat: React.FC = () => {
     const byId = new Map<number, ApiChatMessage>();
     for (const m of messages) byId.set(m.id, m);
     for (const m of liveMessages) {
-      if (m.conversation_id === selectedConversationId) byId.set(m.id, m as unknown as ApiChatMessage);
+      // Keep the seen details the REST copy already has; the live copy has none.
+      if (m.conversation_id === selectedConversationId) {
+        byId.set(m.id, { ...(byId.get(m.id) || {}), ...(m as unknown as ApiChatMessage) });
+      }
     }
     return Array.from(byId.values()).sort(
       (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
@@ -184,6 +203,58 @@ const TeamChat: React.FC = () => {
     () => conversations.find((c) => c.id === selectedConversationId) || null,
     [conversations, selectedConversationId]
   );
+
+  // ---- "Seen" ----
+  const liveReads = (selectedConversationId && readsByConversation[selectedConversationId]) || undefined;
+  const seenMembers = useMemo(
+    () => (selectedConversation?.members || []).map((m) => ({ id: m.id, name: m.name })),
+    [selectedConversation]
+  );
+  const lastSeenId = useMemo(
+    () =>
+      selectedConversation && selectedConversation.type !== 'group' && currentUserId
+        ? lastSeenOwnMessageId(combinedMessages, currentUserId, seenMembers, liveReads)
+        : null,
+    [selectedConversation, combinedMessages, currentUserId, seenMembers, liveReads]
+  );
+
+  // Opening a chat marks it read (handleSelectConversation). This also marks it read when a
+  // new message from someone else arrives while the chat is open AND the tab is visible - never
+  // while the tab is hidden; it catches up when the tab comes back.
+  const latestIncomingId = useMemo(() => {
+    let latest = 0;
+    for (const m of combinedMessages) {
+      if (m.conversation_id === selectedConversationId && m.sender_id !== currentUserId && m.id > latest) latest = m.id;
+    }
+    return latest;
+  }, [combinedMessages, selectedConversationId, currentUserId]);
+  const markedIncomingRef = useRef<{ conversationId: number; messageId: number } | null>(null);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        markedIncomingRef.current = null;
+        setVisibleTick((n) => n + 1);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+
+  useEffect(() => {
+    if (!selectedConversationId || !latestIncomingId) return;
+    if (document.visibilityState !== 'visible') return;
+    const done = markedIncomingRef.current;
+    if (done && done.conversationId === selectedConversationId && done.messageId === latestIncomingId) return;
+    markedIncomingRef.current = { conversationId: selectedConversationId, messageId: latestIncomingId };
+    chatApi.markChatConversationRead(selectedConversationId)
+      .then(() => {
+        setConversations((prev) =>
+          prev.map((c) => (c.id === selectedConversationId ? { ...c, unread_count: 0 } : c))
+        );
+      })
+      .catch(() => undefined);
+  }, [selectedConversationId, latestIncomingId, visibleTick]);
 
   // Matches ChatScreen.tsx's typingNames exactly.
   const typingNames = useMemo(() => {
@@ -457,10 +528,14 @@ const TeamChat: React.FC = () => {
                 ) : (
                   combinedMessages.map((message) => {
                     const own = message.sender_id === currentUserId;
+                    const isGroupChat = selectedConversation.type === 'group';
+                    const seen = own ? effectiveSeen(message, seenMembers, liveReads) : null;
+                    const tick = seen ? tickState(seen.count, seen.total) : null;
                     return (
                       <div key={message.id} className={cn('flex', own ? 'justify-end' : 'justify-start')}>
+                        <div className={cn('max-w-[75%] flex flex-col', own ? 'items-end' : 'items-start')}>
                         <div className={cn(
-                          'max-w-[75%] rounded-2xl px-4 py-2',
+                          'rounded-2xl px-4 py-2',
                           own ? 'bg-primary-500 text-white rounded-br-sm' : 'bg-white border border-gray-200 text-gray-900 rounded-bl-sm'
                         )}>
                           {!own && selectedConversation.type === 'group' && (
@@ -469,9 +544,25 @@ const TeamChat: React.FC = () => {
                             </div>
                           )}
                           <div className="text-sm whitespace-pre-wrap break-words">{message.message}</div>
-                          <div className={cn('text-[10px] mt-1 text-right', own ? 'text-white/70' : 'text-gray-400')}>
-                            {formatRelativeTime(message.created_at)}
+                          <div className={cn('flex items-center justify-end gap-1.5 mt-1 text-[10px]', own ? 'text-white/70' : 'text-gray-400')}>
+                            <span>{formatRelativeTime(message.created_at)}</span>
+                            {seen && tick && (
+                              <TickBadge state={tick} label={tickLabel(tick, seen, isGroupChat)} />
+                            )}
                           </div>
+                        </div>
+                        {seen && tick && isGroupChat && seen.count > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setSeenSheet(seen)}
+                            className="min-h-[44px] px-2 -mt-1 text-xs font-medium text-gray-600 hover:text-gray-900 underline-offset-2 hover:underline"
+                          >
+                            {groupSeenText(seen)}
+                          </button>
+                        )}
+                        {seen && !isGroupChat && message.id === lastSeenId && (
+                          <div className="mt-0.5 text-xs text-gray-600">{directSeenText(seen)}</div>
+                        )}
                         </div>
                       </div>
                     );
@@ -507,6 +598,8 @@ const TeamChat: React.FC = () => {
           )}
         </div>
       </div>
+
+      {seenSheet && <SeenSheet seen={seenSheet} onClose={() => setSeenSheet(null)} />}
 
       {createModalOpen && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">

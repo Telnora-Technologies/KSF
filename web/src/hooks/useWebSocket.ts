@@ -17,6 +17,9 @@ export interface WebSocketMessage {
   is_typing?: boolean;
   user_id?: number;
   is_online?: boolean;
+  // conversation_read ("seen") event
+  name?: string;
+  read_at?: string;
 }
 
 export interface ChatMessagePayload {
@@ -50,6 +53,12 @@ export function useWebSocket({ conversationId, token, baseUrl }: UseWebSocketOpt
   const [newMessages, setNewMessages] = useState<ChatMessagePayload[]>([]);
   const [typingUsers, setTypingUsers] = useState<Set<number>>(new Set());
   const [onlineUsers, setOnlineUsers] = useState<Set<number>>(new Set());
+  // Who has read which conversation, from "conversation_read" events: conversation id ->
+  // reader id -> {name, read_at}. Kept per conversation so a late event from an older
+  // socket can never be mixed into the chat that is open now.
+  const [readsByConversation, setReadsByConversation] = useState<
+    Record<number, Record<number, { name: string; read_at: string }>>
+  >({});
 
   const wsUrl = useCallback(() => {
     if (!conversationId || !token) return null;
@@ -100,6 +109,22 @@ export function useWebSocket({ conversationId, token, baseUrl }: UseWebSocketOpt
                 return updated;
               });
               break;
+            case 'conversation_read': {
+              const convId = message.conversation_id;
+              const readerId = message.user_id;
+              const readAt = message.read_at;
+              if (!convId || !readerId || !readAt) break;
+              setReadsByConversation((prev) => {
+                const existing = prev[convId]?.[readerId];
+                // Only ever move forward.
+                if (existing && new Date(existing.read_at).getTime() >= new Date(readAt).getTime()) return prev;
+                return {
+                  ...prev,
+                  [convId]: { ...(prev[convId] || {}), [readerId]: { name: message.name || '', read_at: readAt } },
+                };
+              });
+              break;
+            }
             case 'pong':
               break;
             default:
@@ -191,6 +216,7 @@ export function useWebSocket({ conversationId, token, baseUrl }: UseWebSocketOpt
     newMessages,
     typingUsers,
     onlineUsers,
+    readsByConversation,
     sendTypingIndicator,
     clearMessages,
     disconnect,

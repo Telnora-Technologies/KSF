@@ -666,7 +666,7 @@ func hasMessageAfter(db *gorm.DB, conversationID uint, since time.Time) bool {
 	return count > 0
 }
 
-func GetMessages(currentUser userModel.Users, conversationID uint) ([]chatModel.ChatMessage, error) {
+func GetMessages(currentUser userModel.Users, conversationID uint) ([]MessageView, error) {
 	repo := chatRepo.NewChatRepository(database.GetDB())
 
 	// Verify user is member of conversation
@@ -691,11 +691,14 @@ func GetMessages(currentUser userModel.Users, conversationID uint) ([]chatModel.
 		messages = kept
 	}
 
-	if messages == nil {
-		messages = make([]chatModel.ChatMessage, 0)
+	// The "seen" information is worked out from the members' last-read times and
+	// attached to the asker's own messages only (see chat_seen.go).
+	members, err := repo.GetConversationMembers(conversationID)
+	if err != nil {
+		return nil, exception.HandleDBError(err)
 	}
 
-	return messages, nil
+	return buildMessageViews(currentUser.ID, messages, members), nil
 }
 
 // DeleteConversation removes a chat from THIS person's own list only - nobody else's
@@ -753,12 +756,10 @@ func MarkConversationRead(currentUser userModel.Users, conversationID uint) erro
 		return exception.HandleDBError(err)
 	}
 
-	now := time.Now()
-	if err := repo.UpdateMemberLastRead(member.ID, now); err != nil {
-		return exception.HandleDBError(err)
-	}
-
-	return nil
+	// Forward only, never into the future. MarkConversationReadWithEvent is the
+	// variant that also says whether the other members should be told.
+	_, err = advanceRead(repo, currentUser, member, time.Now())
+	return err
 }
 
 func buildConversationSummary(db *gorm.DB, conversation chatModel.ChatConversation, membership chatModel.ChatConversationMember, repo chatRepo.ChatRepository) (ConversationSummary, error) {

@@ -118,6 +118,10 @@ type broadcastEnvelope struct {
 	toAll          bool
 	conversationID uint
 	payload        interface{}
+	// excludeUserID, when not zero, is a person who must NOT get this payload
+	// even though they are connected to the conversation (used by the "seen"
+	// event, which is never sent back to the person who just read).
+	excludeUserID uint
 }
 
 // Hub manages WebSocket connections and broadcasts messages
@@ -167,6 +171,9 @@ func (h *Hub) Run() {
 				if !envelope.toAll && client.conversationID != envelope.conversationID {
 					continue
 				}
+				if envelope.excludeUserID != 0 && client.user != nil && client.user.ID == envelope.excludeUserID {
+					continue
+				}
 				sent, closed := client.trySend(envelope.payload)
 				if !sent && !closed {
 					// Client's send channel is full, skip this message
@@ -211,6 +218,30 @@ func (h *Hub) BroadcastTypingIndicator(conversationID, userID uint, isTyping boo
 		"timestamp":       time.Now(),
 	}
 	h.broadcast <- broadcastEnvelope{conversationID: conversationID, payload: payload}
+}
+
+// ConversationReadEvent is the small "seen" notice sent to the OTHER people in a
+// conversation when someone reads it. Older app versions have no case for the
+// type "conversation_read" and ignore it.
+func ConversationReadEvent(conversationID, readerID uint, readerName string, readAt time.Time) map[string]interface{} {
+	return map[string]interface{}{
+		"type":            "conversation_read",
+		"conversation_id": conversationID,
+		"user_id":         readerID,
+		"name":            readerName,
+		"read_at":         readAt,
+		"timestamp":       time.Now(),
+	}
+}
+
+// BroadcastConversationRead tells everyone connected to this conversation, except
+// the reader, that the reader has now seen it up to readAt.
+func (h *Hub) BroadcastConversationRead(conversationID, readerID uint, readerName string, readAt time.Time) {
+	h.broadcast <- broadcastEnvelope{
+		conversationID: conversationID,
+		payload:        ConversationReadEvent(conversationID, readerID, readerName, readAt),
+		excludeUserID:  readerID,
+	}
 }
 
 // BroadcastUserOnline broadcasts user online/offline presence to every

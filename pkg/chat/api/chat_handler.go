@@ -126,7 +126,7 @@ func SendMessageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	message, err := chatUsecase.SendMessage(req.GetLoggedInUser(r), uint(conversationID), request)
+	message, readEvent, err := chatUsecase.SendMessageWithReadEvent(req.GetLoggedInUser(r), uint(conversationID), request)
 	if err != nil {
 		req.SendErrorResponse(w, err.Error(), http.StatusBadRequest)
 		return
@@ -154,9 +154,21 @@ func SendMessageHandler(w http.ResponseWriter, r *http.Request) {
 		wsHandler.BroadcastNewMessage(uint(conversationID), payload)
 	}
 
+	// Writing in a chat also means the writer has seen what came before.
+	broadcastReadEvent(readEvent)
+
 	notifyOfflineMembers(uint(conversationID), message)
 
 	req.SendSuccessResponse(w, true, message, "Message sent", http.StatusCreated)
+}
+
+// broadcastReadEvent sends the small "conversation_read" notice to the other
+// people connected to that conversation. A nil event (nothing moved) sends nothing.
+func broadcastReadEvent(ev *chatUsecase.ReadEvent) {
+	if ev == nil || wsHandler == nil {
+		return
+	}
+	wsHandler.BroadcastConversationRead(ev.ConversationID, ev.UserID, ev.Name, ev.ReadAt)
 }
 
 // notifyOfflineMembers creates a "message" notification for every conversation member
@@ -218,9 +230,12 @@ func MarkConversationReadHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := chatUsecase.MarkConversationRead(req.GetLoggedInUser(r), uint(conversationID)); err != nil {
+	readEvent, err := chatUsecase.MarkConversationReadWithEvent(req.GetLoggedInUser(r), uint(conversationID))
+	if err != nil {
 		req.SendErrorResponse(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	// Tell the OTHER people in the chat they were seen (nil = nothing new to tell).
+	broadcastReadEvent(readEvent)
 	req.SendSuccessResponse(w, true, nil, "Conversation marked as read", http.StatusOK)
 }
