@@ -3150,6 +3150,11 @@ class ApiClient {
       return this.request(`/attendance/devices/${userId}/reset`, { method: 'POST' });
   }
 
+  // Admin: is this person's check-in phone registered, and since when (never the phone's id).
+  async getCheckInPhone(userId: number): Promise<{ success: boolean; data: ApiCheckInPhone; message?: string }> {
+      return this.request(`/attendance/devices/${userId}`);
+  }
+
   async sendAssistantMessage(payload: ApiAssistantRequest): Promise<{ success: boolean; data: ApiAssistantResponse }> {
       return this.request('/assistant/message', { method: 'POST', body: JSON.stringify(payload) });
   }
@@ -3751,8 +3756,16 @@ export const inventoryApi = {
     confirm: (moveId: number, b: Parameters<ApiClient['inventoryConfirm']>[1]) => apiClient.inventoryConfirm(moveId, b),
 };
 
+export interface ApiCheckInPhone {
+    user_id: number;
+    name: string;
+    registered: boolean;
+    registered_at?: string;
+}
+
 export const checkInSecurityApi = {
     resetPhone: (userId: number) => apiClient.resetCheckInPhone(userId),
+    status: (userId: number) => apiClient.getCheckInPhone(userId),
 };
 
 export const analyticsApi = {

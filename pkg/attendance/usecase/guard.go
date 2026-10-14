@@ -147,20 +147,74 @@ func venuePin(db *gorm.DB, operationID uint) (lat, lng, radius float64, ok bool)
 	return *pin.VenueLatitude, *pin.VenueLongitude, radius, true
 }
 
+var (
+	errOnlyAdminResets = errors.New("only the Admin can reset a person's phone")
+	// ErrPersonNotFound: no such person, or the account is not active.
+	ErrPersonNotFound = errors.New("that person was not found")
+)
+
+// IsNotAdmin / IsNotFound let the API pick 403 / 404 without comparing text.
+func IsNotAdmin(err error) bool { return errors.Is(err, errOnlyAdminResets) }
+func IsNotFound(err error) bool { return errors.Is(err, ErrPersonNotFound) }
+
+// DeviceStatus is what the Admin sees about a person's check-in phone. It never holds the phone's
+// id (that is the secret the check-in compares against) or anything biometric. Only the date the
+// phone was registered is stored; the app and browser share this one slot.
+type DeviceStatus struct {
+	UserID       uint       `json:"user_id"`
+	Name         string     `json:"name"`
+	Registered   bool       `json:"registered"`
+	RegisteredAt *time.Time `json:"registered_at,omitempty"`
+}
+
+// GetDeviceStatus tells the Admin whether a person has a registered check-in phone and since when.
+func GetDeviceStatus(actor userModel.Users, userID uint) (*DeviceStatus, error) {
+	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		return nil, errOnlyAdminResets
+	}
+	db := database.GetDB()
+	var u userModel.Users
+	if err := db.First(&u, userID).Error; err != nil || u.Status != userModel.USER_STATUS_ACTIVE {
+		return nil, ErrPersonNotFound
+	}
+	out := &DeviceStatus{UserID: u.ID, Name: strings.TrimSpace(u.Firstname + " " + u.Lastname)}
+	var d model.UserDevice
+	if err := db.Where("user_id = ?", userID).Limit(1).Find(&d).Error; err != nil {
+		return nil, exception.HandleDBError(err)
+	}
+	if d.ID != 0 {
+		out.Registered = true
+		t := d.RegisteredAt
+		out.RegisteredAt = &t
+	}
+	return out, nil
+}
+
 // ResetDevice lets the Admin clear a person's registered phone (new or lost phone); their next
 // secure check-in registers the phone they use then.
 func ResetDevice(actor userModel.Users, userID uint) error {
+	_, err := ResetDeviceWithMessage(actor, userID)
+	return err
+}
+
+// ResetDeviceWithMessage is ResetDevice that also says in plain words what happened. When the
+// person had no registered phone nothing is changed or recorded, and the message says so.
+func ResetDeviceWithMessage(actor userModel.Users, userID uint) (string, error) {
 	if !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
-		return errors.New("only the Admin can reset a person's phone")
+		return "", errOnlyAdminResets
 	}
 	db := database.GetDB()
 	var u userModel.Users
 	if err := db.First(&u, userID).Error; err != nil {
-		return errors.New("that person was not found")
+		return "", ErrPersonNotFound
 	}
-	if err := db.Where("user_id = ?", userID).Delete(&model.UserDevice{}).Error; err != nil {
-		return exception.HandleDBError(err)
+	res := db.Where("user_id = ?", userID).Delete(&model.UserDevice{})
+	if res.Error != nil {
+		return "", exception.HandleDBError(res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return u.Firstname + " has no registered phone, nothing to reset.", nil
 	}
 	userrepo.UpdateAuditLogAbout(actor, userID, "attendance", "admin reset the registered phone of "+u.Firstname+" "+u.Lastname)
-	return nil
+	return "Phone reset. " + u.Firstname + " can now check in from a new phone, which becomes their only phone.", nil
 }

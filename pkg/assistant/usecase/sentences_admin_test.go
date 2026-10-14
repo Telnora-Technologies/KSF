@@ -169,6 +169,12 @@ func TestSentencesAdmin(t *testing.T) {
 		sc("admin", "Mia lost her phone and cannot check in", "adm-reset-checkin-phone"),
 		a("let Tom check in with a new phone", "adm-reset-checkin-phone"),
 		a("reset check in phone", "adm-reset-checkin-phone"),
+		a("reset mia phone", "adm-reset-checkin-phone"),
+		a("mia got a new phone", "adm-reset-checkin-phone"),
+		a("new phone for mia", "adm-reset-checkin-phone"),
+		a("reste mia phone", "adm-reset-checkin-phone"),
+		a("reset mia fone", "adm-reset-checkin-phone"),
+		a("new fone for mia", "adm-reset-checkin-phone"),
 		// ---- shifts
 		a("create a shift", "adm-shift-create"),
 		a("create a shift for Kemi tomorrow 8am to 4pm", "adm-shift-create"),

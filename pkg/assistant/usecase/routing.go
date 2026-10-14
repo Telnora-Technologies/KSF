@@ -125,7 +125,7 @@ var spokenWords = map[string]string{
 	"dey": "is", "don": "has", "wahala": "problem", "wahalas": "problems", "abeg": "", "biko": "", "pls": "", "plz": "", "kindly": "",
 	"sned": "send", "notis": "notice", "meting": "meeting", "mi": "my", "ad": "add", "checkin": "check in", "checkins": "check ins",
 	"approv": "approve", "mesage": "message", "operaton": "operation", "opertion": "operation", "reciept": "receipt",
-	"evryone": "everyone", "everybody": "everyone", "dem": "them", "pikin": "child", "sef": "",
+	"fone": "phone", "fones": "phones", "reste": "reset", "evryone": "everyone", "everybody": "everyone", "dem": "them", "pikin": "child", "sef": "",
 }
 
 // spoken tidies a normalised sentence for the rules.

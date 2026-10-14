@@ -70,11 +70,32 @@ func ResetDevice(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "Invalid user id", http.StatusBadRequest)
 		return
 	}
-	if err := usecase.ResetDevice(req.GetLoggedInUser(r), uint(id)); err != nil {
+	msg, err := usecase.ResetDeviceWithMessage(req.GetLoggedInUser(r), uint(id))
+	if err != nil {
 		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
 		return
 	}
-	req.SendSuccessResponse(w, true, nil, "Phone reset. Their next check-in registers the phone they use.", http.StatusOK)
+	req.SendSuccessResponse(w, true, nil, msg, http.StatusOK)
+}
+
+// GetDevice tells the Admin whether a person has a registered check-in phone (Admin only).
+func GetDevice(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseUint(mux.Vars(r)["id"], 10, 64)
+	if err != nil || id == 0 {
+		req.SendSuccessResponse(w, false, nil, "Invalid user id", http.StatusBadRequest)
+		return
+	}
+	st, err := usecase.GetDeviceStatus(req.GetLoggedInUser(r), uint(id))
+	switch {
+	case usecase.IsNotAdmin(err):
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
+	case usecase.IsNotFound(err):
+		req.SendSuccessResponse(w, false, nil, "Not found", http.StatusNotFound)
+	case err != nil:
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
+	default:
+		req.SendSuccessResponse(w, true, st, "Check-in phone status retrieved", http.StatusOK)
+	}
 }
 
 // Router registers the attendance endpoints. Every route needs sign-in; what a
@@ -86,5 +107,6 @@ func Router(router *mux.Router) {
 	base.HandleFunc("/check-out", CheckOut).Methods("POST")
 	base.HandleFunc("/me", GetMyStatus).Methods("GET")
 	base.HandleFunc("/devices/{id}/reset", ResetDevice).Methods("POST")
+	base.HandleFunc("/devices/{id}", GetDevice).Methods("GET")
 	base.HandleFunc("", List).Methods("GET")
 }

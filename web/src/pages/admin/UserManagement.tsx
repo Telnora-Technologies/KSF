@@ -31,6 +31,7 @@ import {
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import AuditLogs from './AuditLogs';
+import CheckInPhoneSection from './CheckInPhoneSection';
 import { exportToCsv } from '../../utils/exportCsv';
 import { useAuth } from '../../hooks/useAuth';
 import {
@@ -756,6 +757,8 @@ const UserManagement: React.FC<UserManagementProps> = ({ initialPage = 'All User
                              </Button>
                          )}
                      </div>
+
+                     <CheckInPhoneSection userId={editingUser.id} firstName={editingUser.firstname} />
                  </div>
             </>
         );

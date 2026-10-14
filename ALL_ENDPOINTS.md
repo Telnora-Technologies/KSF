@@ -2211,3 +2211,8 @@ One place where the ADMIN browses everything that happened on one operation, wit
 - `GET /{op_id}/{category}?from=&to=&person_id=&q=&severity=&status=&kind=&order=&page=&limit=` - category = timeline | incidents | routine_checks | attendance | activity; returns `{items,total,page,limit,filters_used}`.
 - `GET /{op_id}/gps?person_id=&from=&to=&max_points=500` - location trails of people while checked in on the operation (down-sampled, distance from all points).
 - `GET /{op_id}/export?category=all|timeline|incidents|routine_checks|attendance|activity|gps&format=csv|pdf&...filters` - file download (CSV with BOM, formula-safe; or A4 PDF).
+
+### Check-in phone: Admin view and reset added 2026-10-14
+- `GET /api/v1/attendance/devices/{user_id}` - Admin only (403 otherwise; 404 plain "Not found" for an unknown or inactive user). Returns `{user_id, name, registered, registered_at?}`. The phone's id is never returned; only the registration date is stored, and the app and the browser share this one slot.
+- `POST /api/v1/attendance/devices/{user_id}/reset` - unchanged rules (Admin only, audited). The reply message is now plain: "Phone reset. <Name> can now check in from a new phone, which becomes their only phone." or, when there was nothing to clear (nothing is recorded), "<Name> has no registered phone, nothing to reset."
+- Clients: web Edit User page (section "Check-in phone"), phone Users screen Edit User window, and the "Check-ins turned away" lists on web and phone.

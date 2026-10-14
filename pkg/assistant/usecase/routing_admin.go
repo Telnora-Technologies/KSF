@@ -88,6 +88,9 @@ func init() {
 		// ---- (d) a lost phone is a check-in problem, never lost property
 		rule(`\b(cannot|cant|unable to|can not|couldnt|not able to)\b.*\bcheck in\b|\bregistered phone\b|\b(lost|changed|broke|broken|stolen|new)\b.*\bphone\b.*\bcheck in\b`, "adm-reset-checkin-phone"),
 		rule(`\b(cannot|cant|unable to|can not)\b.*\b(log in|login|sign in)\b`, "reset-password", "adm-reset-checkin-phone").needs(personNoOp),
+		// "reset Mia phone", "Mia got a new phone", "new phone for Mia": a person and a phone (not a phone NUMBER or lost property)
+		rule(`\b(reset|clear|new|changed|replaced|replace)\b.*\bphone\b|\bphone\b.*\b(reset|cleared)\b`, "adm-reset-checkin-phone").needs(personNoOp).
+			veto(`\b(number|numbers|email|contact|password|item|property|radio|found|lost and found|operation)\b|^(who|which|what|how|is)\b`),
 
 		// ---- (e) who is late with the routine check is not a request to ask for one
 		rule(`\bwho\b.*\b(yet to|never|late|not|hasnt|havent|behind|missing|forgot)\b.*\broutine`, "overdue-routine"),

@@ -1800,6 +1800,8 @@ export interface AnalyticsOverview {
   operation_options: { id: number; name: string }[];
   role_options: { role: string; label: string }[];
 }
+// Admin view of one person's check-in phone: whether it is registered and since when (never the phone's id).
+export interface CheckInPhoneStatus { user_id: number; name: string; registered: boolean; registered_at?: string }
 export interface AnalyticsParams { period: 'today' | 'yesterday' | '7d' | '30d'; operation_id?: number; role?: string }
 
 // Inventory (the Guardian): what the force owns and who holds it. No prices or money anywhere.

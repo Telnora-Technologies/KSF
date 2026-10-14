@@ -34,6 +34,7 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import TempPasswordModal from '../components/TempPasswordModal';
+import CheckInPhoneSection from '../components/CheckInPhoneSection';
 import { TourTarget } from '../../tutor/TourTarget';
 import type { TempPasswordInfo } from '../../../utils/tempPasswordShare';
 
@@ -539,6 +540,10 @@ const UsersScreen = () => {
                   <Text style={{ color: theme.colors.error, fontWeight: '700' }}>{isResettingPassword ? 'Resetting...' : 'Reset password'}</Text>
                 </TouchableOpacity>
               </>
+            )}
+
+            {editingUser && (
+              <CheckInPhoneSection userId={parseInt(editingUser.id, 10)} firstName={editingUser.firstname || editingUser.name.split(' ')[0] || editingUser.name} />
             )}
             </ScrollView>
 

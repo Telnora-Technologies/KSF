@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -236,4 +237,58 @@ func TestFirstCheckInMayBeOnDayTwo(t *testing.T) {
 	require.Equal(t, model.DayKey(time.Now()), v.Day)
 	_, err = CheckIn(una, at(0))
 	require.ErrorContains(t, err, "already checked in for this operation")
+}
+
+func TestDeviceStatusIsAdminOnlyAndNeverLeaksTheDeviceId(t *testing.T) {
+	db, admin, p := gWorld(t, "mia")
+
+	_, err := GetDeviceStatus(p[0], p[0].ID)
+	require.True(t, IsNotAdmin(err), "a non-Admin must be refused")
+
+	st, err := GetDeviceStatus(admin, p[0].ID)
+	require.NoError(t, err)
+	require.False(t, st.Registered)
+	require.Nil(t, st.RegisteredAt)
+
+	_, err = CheckIn(p[0], at(0)) // registers "dev-a"
+	require.NoError(t, err)
+	st, err = GetDeviceStatus(admin, p[0].ID)
+	require.NoError(t, err)
+	require.True(t, st.Registered)
+	require.NotNil(t, st.RegisteredAt)
+	raw, _ := json.Marshal(st)
+	require.NotContains(t, string(raw), "dev-a")
+	require.NotContains(t, string(raw), "device")
+
+	_, err = GetDeviceStatus(admin, 99999)
+	require.True(t, IsNotFound(err))
+	require.NoError(t, db.Model(&userModel.Users{}).Where("id = ?", p[0].ID).Update("status", userModel.USER_STATUS_INACTIVE).Error)
+	_, err = GetDeviceStatus(admin, p[0].ID)
+	require.True(t, IsNotFound(err), "an inactive account is not found")
+}
+
+func TestResetDeviceSaysWhenThereWasNothingToReset(t *testing.T) {
+	db, admin, p := gWorld(t, "mia")
+	msg, err := ResetDeviceWithMessage(admin, p[0].ID)
+	require.NoError(t, err)
+	require.Equal(t, "mia has no registered phone, nothing to reset.", msg)
+	var audits int64
+	db.Model(&userModel.Audit{}).Where("details LIKE ?", "%reset the registered phone%").Count(&audits)
+
+	_, err = CheckIn(p[0], at(0))
+	require.NoError(t, err)
+	msg, err = ResetDeviceWithMessage(admin, p[0].ID)
+	require.NoError(t, err)
+	require.Contains(t, msg, "Phone reset")
+	st, _ := GetDeviceStatus(admin, p[0].ID)
+	require.False(t, st.Registered)
+	// the audit line is written in the background
+	require.Eventually(t, func() bool {
+		var after int64
+		db.Model(&userModel.Audit{}).Where("details LIKE ?", "%reset the registered phone%").Count(&after)
+		return after > audits
+	}, 2*time.Second, 20*time.Millisecond, "a real reset is written to the audit log")
+
+	_, err = ResetDeviceWithMessage(p[0], p[0].ID)
+	require.True(t, IsNotAdmin(err))
 }

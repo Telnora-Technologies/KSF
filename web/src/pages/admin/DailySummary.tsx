@@ -98,7 +98,7 @@ const DailySummary: React.FC = () => {
     setConfirmReset(0);
     try {
       const res = await checkInSecurityApi.resetPhone(userId);
-      setPhoneNote(res.success ? `${name}'s phone was reset. Their next check-in registers the phone they use.` : (res.message || 'Could not reset the phone.'));
+      setPhoneNote(res.message || (res.success ? `${name}'s phone was reset. They can now check in from a new phone, which becomes their only phone.` : 'Could not reset the phone.'));
     } catch {
       setPhoneNote('Could not reset the phone. Please try again.');
     }
