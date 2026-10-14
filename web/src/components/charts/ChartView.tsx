@@ -532,7 +532,15 @@ const DataTable: React.FC<{ chart: ApiInsightsChart }> = ({ chart }) => {
 };
 
 // ---------------------------------------------------------------- the card
-export const ChartView: React.FC<{ chart: ApiInsightsChart; compact?: boolean }> = ({ chart, compact = false }) => {
+export const ChartView: React.FC<{ chart: ApiInsightsChart; compact?: boolean }> = ({ chart: rawChart, compact = false }) => {
+  // The server used to send "points": null for a chart with no data; read that as an empty list so one empty chart
+  // can never take the whole page down.
+  const chart = useMemo<ApiInsightsChart>(() => ({
+    ...rawChart,
+    series: (rawChart.series ?? []).map((s) => ({ ...s, points: s.points ?? [] })),
+    insights: rawChart.insights ?? [],
+    forecast: rawChart.forecast ? { ...rawChart.forecast, points: rawChart.forecast.points ?? [] } : rawChart.forecast,
+  }), [rawChart]);
   useChartCss();
   const [asTable, setAsTable] = useState(false);
   const [csvError, setCsvError] = useState('');

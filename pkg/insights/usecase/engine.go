@@ -258,8 +258,25 @@ func build(q model.Query) (model.Chart, error) {
 	if c.Insights == nil {
 		c.Insights = []string{}
 	}
+	noNullLists(&c)
 	cachePut(key, c)
 	return c, nil
+}
+
+// noNullLists turns every empty list of a chart into [] instead of null. A chart with no data (for example "no open
+// action is past its date") used to send "points": null, and the Analytics Studio page crashed on it.
+func noNullLists(c *model.Chart) {
+	if c.Series == nil {
+		c.Series = []model.Series{}
+	}
+	for i := range c.Series {
+		if c.Series[i].Points == nil {
+			c.Series[i].Points = []model.Point{}
+		}
+	}
+	if c.Forecast != nil && c.Forecast.Points == nil {
+		c.Forecast.Points = []model.ForecastPoint{}
+	}
 }
 
 func title(m *metricDef, group string) string {
@@ -893,6 +910,7 @@ func Drivers(actor userModel.Users, q model.Query) (model.Chart, error) {
 			c.Insights = append(c.Insights, "Biggest contributors: "+strings.Join(parts, ", ")+".")
 		}
 	}
+	noNullLists(&c)
 	return c, nil
 }
 

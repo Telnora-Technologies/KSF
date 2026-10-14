@@ -23,7 +23,14 @@ type Sel = { cat: number; ser: number } | null;
 
 const MAX_ROWS_COMPACT = 6;
 
-const ChartView: React.FC<Props> = ({ chart, compact = false }) => {
+const ChartView: React.FC<Props> = ({ chart: rawChart, compact = false }) => {
+  // The server used to send "points": null for a chart with no data; read that as an empty list.
+  const chart = useMemo<Chart>(() => ({
+    ...rawChart,
+    series: (rawChart.series ?? []).map((s) => ({ ...s, points: s.points ?? [] })),
+    insights: rawChart.insights ?? [],
+    forecast: rawChart.forecast ? { ...rawChart.forecast, points: rawChart.forecast.points ?? [] } : rawChart.forecast,
+  }), [rawChart]);
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [width, setWidth] = useState(300);
