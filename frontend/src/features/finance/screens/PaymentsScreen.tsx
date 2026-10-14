@@ -7,6 +7,7 @@ import type { PickedPhoto } from '../../secretariat/components/PhotoParts'
 import { financeApi, FinEntry, FinMethod } from '../financeApi'
 import { formatKobo } from '../money'
 import { AddReceiptPanel, ReceiptPhotoPicker, SeeReceipt } from '../ReceiptPhoto'
+import { DocumentButton } from '../documents'
 import { Async, Banner, Btn, Card, ConfirmSheet, Empty, Err, EntryCard, Field, FinPage, METHODS, MoneyInput, Muted, OptionPicker, Pager, Sheet, errText, plainDay, readAmount, useFin, useLoad, useLookups } from '../ui'
 
 // Payments: record money paid out (with an optional receipt photo), and see the payments with "receipt missing" badges.
@@ -96,6 +97,7 @@ const PaymentsScreen = () => {
           <Banner text={`Saved: ${done.amount} paid to ${done.counterparty} from ${done.account_name}.`} />
           {done.warnings?.map((w, i) => <Banner key={i} tone="warn" text={w} />)}
           {done.receipt_missing ? <Banner tone="warn" text={`There is no receipt photo yet. Please add one by ${done.receipt_due_on ? plainDay(done.receipt_due_on) : 'the due date'} (press "Add receipt" on the payment below).`} /> : null}
+          <DocumentButton kind="voucher" id={done.id} label="Payment voucher" primary />
           <Btn label="Record another payment" tone="plain" onPress={() => { setDone(null); setShowForm(true) }} />
           <Btn label="Close" tone="plain" small onPress={() => setDone(null)} />
         </Card>
@@ -112,6 +114,7 @@ const PaymentsScreen = () => {
               <EntryCard key={e.id} e={e}>
                 {e.has_receipt ? <SeeReceipt url={e.receipt_url} /> : null}
                 {!e.reversed && e.kind === 'expense' ? <AddReceiptPanel has={e.has_receipt} onSend={addReceipt(e.id)} /> : null}
+                {e.kind === 'expense' ? <DocumentButton kind="voucher" id={e.id} label="Payment voucher" primary /> : null}
               </EntryCard>
             ))}
             <Pager page={p.page} limit={p.limit} total={p.total} onPage={setPage} />

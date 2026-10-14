@@ -2,7 +2,8 @@
 // These calls go straight through the shared axios client and are NOT put in the Redux store or its cache:
 // money is read when a screen opens and is gone when it closes. Nothing here logs an answer or an amount.
 // Amounts are sent as plain naira text ("15000.50") built from whole kobo (see ./money.ts), never as a float.
-import api from '../../api'
+import * as FileSystem from 'expo-file-system'
+import api, { getStoredAuthToken } from '../../api'
 
 export type FinAccountType = 'cash' | 'bank' | 'petty' | 'fund'
 export type FinMethod = 'cash' | 'transfer' | 'other'
@@ -151,6 +152,52 @@ export interface FinForecast {
 }
 export interface FinCanAfford { ok: boolean; balance_kobo?: number; balance_after?: string; budget_period?: string; budget_left_after?: string; notes: string[] }
 
+// ---- Documents: official receipt, payment voucher, advance slip (see FINANCE_CONTRACT.md "Documents")
+export type FinDocKind = 'receipt' | 'voucher' | 'advance'
+export type FinDocStatus = 'original' | 'duplicate' | 'cancelled'
+export interface FinDocPreview {
+  kind: FinDocKind; number: string | null; status: FinDocStatus; copy_no: number; copies_issued?: number; subject_id?: number
+  amount: string | number; amount_kobo?: number; amount_words?: string; date: string; party_name: string
+  account_name?: string; category_name?: string; purpose?: string; method?: string; reference?: string; project_name?: string
+  issued_by_names?: string[] | string; department_header?: string
+  reversed: { reason: string; date: string } | null; signature_lines?: string[]
+}
+export interface FinDocIssued extends FinDocPreview { issue_id: number; pdf_url?: string }
+// One row per DOCUMENT (not per copy): subject_id is the ledger line or advance it is about; first/last_issue_id are its copies.
+export interface FinDocRow {
+  kind: FinDocKind; subject_id: number; number: string; party_name: string; amount: string | number; amount_kobo?: number; copies: number
+  issued_at: string; last_issued_at?: string; first_issue_id: number; last_issue_id: number; cancelled: boolean; first_issued_by?: string
+}
+export interface FinDocPage { items: FinDocRow[]; total: number; page: number; limit: number }
+
+/**
+ * Downloads a PDF with the sign-in header into the phone's cache folder and returns its path. The file is named after the
+ * document number. If the server refuses, its plain sentence is thrown and no file is kept.
+ */
+async function downloadPdf(path: string, name: string): Promise<string> {
+  const base = String(api.defaults.baseURL || '').replace(/\/+$/, '')
+  const token = await getStoredAuthToken()
+  const dir = FileSystem.cacheDirectory
+  if (!dir) throw new Error('This phone has no place to keep the file. Please free some space and try again.')
+  const target = `${dir}${name.replace(/[^A-Za-z0-9._-]+/g, '_')}.pdf`
+  let res: FileSystem.FileSystemDownloadResult
+  try {
+    res = await FileSystem.downloadAsync(`${base}${path}`, target, { headers: token ? { Authorization: `Bearer ${token}`, Accept: 'application/pdf' } : { Accept: 'application/pdf' } })
+  } catch {
+    throw new Error('Cannot reach the server. Please check the internet and try again.')
+  }
+  if (res.status !== 200) {
+    let msg = res.status === 401 ? 'Please sign in again.' : 'Something went wrong, please try again.'
+    try {
+      const j = JSON.parse(await FileSystem.readAsStringAsync(res.uri))
+      if (res.status !== 401 && j?.message) msg = String(j.message)
+    } catch { /* keep the plain sentence */ }
+    try { await FileSystem.deleteAsync(res.uri, { idempotent: true }) } catch { /* nothing to clean up */ }
+    throw new Error(msg)
+  }
+  return res.uri
+}
+
 /** "2026-10" -> month, "2026-Q4" -> quarter, "2026" -> year */
 const churchParams = (period: string): Record<string, string> => {
   if (/^\d{4}-Q[1-4]$/.test(period)) return { quarter: period }
@@ -270,4 +317,14 @@ export const financeApi = {
   reportMyAdvance: (id: number, b: FinReportBody) => call<FinMyAdvance>('POST', `/advances/${id}/retire`, b, undefined, '/finance-me'),
 
   audit: (page = 1, limit = 50) => call<FinAuditPage>('GET', '/audit', undefined, { page, limit }),
+
+  // ---- documents (PDFs)
+  documentPreview: (kind: FinDocKind, id: number) => call<FinDocPreview>('GET', `/documents/${kind}/${id}`),
+  issueDocument: (kind: FinDocKind, id: number) => call<FinDocIssued>('POST', `/documents/${kind}/${id}/issue`, {}),
+  /** Downloads the PDF of an issue that already exists (never creates an issue). Resolves with the file's path. */
+  downloadDocumentPdf: (kind: FinDocKind, id: number, issueId: number, name: string) => downloadPdf(`/finance/documents/${kind}/${id}/pdf?issue_id=${issueId}`, name),
+  documents: (p: { kind?: string; q?: string; from?: string; to?: string; page?: number; limit?: number }) =>
+    call<FinDocPage>('GET', '/documents', undefined, { kind: p.kind, q: p.q, from: p.from, to: p.to, page: p.page, limit: p.limit }),
+  /** The person's OWN advance slip (any signed-in person; the server refuses anyone else's). */
+  downloadMyAdvanceSlip: (id: number) => downloadPdf(`/finance-me/advances/${id}/slip.pdf`, `advance-slip-${id}`),
 }

@@ -32,12 +32,12 @@ func meRoutes(t *testing.T, r *mux.Router) []route {
 	return out
 }
 
-func TestFinanceMeRoutesAreOnlyTheThreeOwnAdvanceRoutesAndNeedASignIn(t *testing.T) {
+func TestFinanceMeRoutesAreOnlyTheFourOwnAdvanceRoutesAndNeedASignIn(t *testing.T) {
 	apiDB(t)
 	r := mux.NewRouter()
 	Router(r)
 	routes := meRoutes(t, r)
-	require.Len(t, routes, 3, "the only routes open to people who are not Finance holders")
+	require.Len(t, routes, 4, "the only routes open to people who are not Finance holders")
 	got := map[string]bool{}
 	for _, rt := range routes {
 		got[rt.method+" "+rt.path] = true
@@ -45,6 +45,7 @@ func TestFinanceMeRoutesAreOnlyTheThreeOwnAdvanceRoutesAndNeedASignIn(t *testing
 	require.True(t, got["GET /api/v1/finance-me/advances"])
 	require.True(t, got["POST /api/v1/finance-me/advances/1/confirm"])
 	require.True(t, got["POST /api/v1/finance-me/advances/1/retire"])
+	require.True(t, got["GET /api/v1/finance-me/advances/1/slip.pdf"])
 	for _, rt := range routes {
 		rq := httptest.NewRequest(rt.method, rt.path, strings.NewReader(`{}`))
 		w := httptest.NewRecorder()

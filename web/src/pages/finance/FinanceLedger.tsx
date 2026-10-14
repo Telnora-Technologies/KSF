@@ -3,6 +3,7 @@ import { Search, Undo2 } from 'lucide-react';
 import { financeApi, FinEntry } from '../../services/financeApi';
 import { Async, Btn, Empty, Field, inputCls, KIND_WORDS, monthLabel, Page, ReasonDialog, recentMonths, Select, useLoad, useLookups, Good } from './ui';
 import EntryRow from './EntryRow';
+import { DocumentButton } from './documents';
 import Pager from './Pager';
 import { useFinNav } from './nav';
 
@@ -90,7 +91,11 @@ const FinanceLedger: React.FC = () => {
             <div className="text-sm text-gray-600">{p.total} line{p.total === 1 ? '' : 's'}</div>
             {p.items.map((e) => (
               <EntryRow key={e.id} e={e} showReceipt
-                actions={!e.reversed && e.kind !== 'reversal' ? <Btn kind="plain" small onClick={() => setReversing(e)}><Undo2 className="w-4 h-4" />Reverse</Btn> : undefined} />
+                actions={(e.kind === 'income' || e.kind === 'expense' || !e.reversed) ? <>
+                  {!e.reversed && e.kind !== 'reversal' && <Btn kind="plain" small onClick={() => setReversing(e)}><Undo2 className="w-4 h-4" />Reverse</Btn>}
+                  {e.kind === 'income' && <DocumentButton kind="receipt" id={e.id} label="Document" />}
+                  {e.kind === 'expense' && <DocumentButton kind="voucher" id={e.id} label="Document" />}
+                </> : undefined} />
             ))}
             <Pager page={p.page} limit={p.limit} total={p.total} onPage={setPage} />
           </div>

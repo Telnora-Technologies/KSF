@@ -6,6 +6,7 @@ import { formatKobo } from './money';
 import { Async, Badge, Btn, Card, ConfirmDialog, Empty, ErrorBox, errMsg, Field, Good, inputCls, Modal, MoneyField, Muted, Page, plainDate, ReasonDialog, readAmount, Select, textareaCls, todayWat, useLoad, useLookups, useOnce, Warn } from './ui';
 import { AdvanceStatusBadge, AdvanceTimeline, PersonPicker, ReportForm, RetirementCard } from './advanceParts';
 import { useFinNav } from './nav';
+import { DocumentButton } from './documents';
 
 // Advances: cash given to a person to spend for the work, and the report they send back.
 // Steward only. Nothing is deleted: cancelling an advance adds a reversal line with the reason.
@@ -278,6 +279,7 @@ const AdvanceDetail: React.FC<{ id: number; back: () => void }> = ({ id, back })
               {a.send_back_note && a.status === 'open' && <Warn>You sent the last report back with: {a.send_back_note}</Warn>}
               <AdvanceTimeline a={a} />
               <div className="flex flex-wrap gap-2 pt-1">
+                <DocumentButton kind="advance" id={a.id} label="Advance slip" primary />
                 {a.status === 'open' && <Btn onClick={() => setDlg('report')}>Record their report for them</Btn>}
                 {a.status === 'retirement_pending' && <Btn kind="green" onClick={() => setDlg('accept')}>Accept the report</Btn>}
                 {a.status === 'retirement_pending' && <Btn kind="plain" onClick={() => setDlg('sendback')}>Send back with a note</Btn>}

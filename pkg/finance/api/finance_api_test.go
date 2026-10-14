@@ -72,6 +72,7 @@ func allRoutes(t *testing.T, r *mux.Router) []route {
 			p := tpl
 			p = strings.ReplaceAll(p, "{id:[0-9]+}", "1")
 			p = strings.ReplaceAll(p, "{month}", "2026-01")
+			p = strings.ReplaceAll(p, "{kind}", "receipt")
 			p = strings.ReplaceAll(p, "{check_key}", "budget_burn")
 			out = append(out, route{m, p})
 		}
@@ -94,7 +95,7 @@ func TestEveryFinanceRouteRefusesEveryoneButFinanceHolders(t *testing.T) {
 	r := mux.NewRouter()
 	RouterWith(r, testAuth(db), testAuth(db))
 	routes := allRoutes(t, r)
-	require.GreaterOrEqual(t, len(routes), 55, "the route list should not silently shrink")
+	require.GreaterOrEqual(t, len(routes), 59, "the route list should not silently shrink")
 
 	steward := mkUser(t, db, "steward", userModel.ROLE_FINANCE)
 	others := map[string]userModel.Users{
@@ -110,7 +111,7 @@ func TestEveryFinanceRouteRefusesEveryoneButFinanceHolders(t *testing.T) {
 	var before int64
 	count := func() int64 {
 		var total, n int64
-		for _, tbl := range []string{"fin_ledger", "fin_accounts", "fin_projects", "fin_budgets", "fin_allocations", "fin_months", "fin_settings", "fin_audit", "fin_advances", "fin_counts", "fin_bank_checks", "fin_warnings", "fin_warning_settings", "fin_job_runs"} {
+		for _, tbl := range []string{"fin_ledger", "fin_accounts", "fin_projects", "fin_budgets", "fin_allocations", "fin_months", "fin_settings", "fin_audit", "fin_advances", "fin_counts", "fin_bank_checks", "fin_warnings", "fin_warning_settings", "fin_job_runs", "fin_document_issues", "fin_doc_numbers"} {
 			db.Table(tbl).Count(&n)
 			total += n
 		}

@@ -27,6 +27,8 @@ func TestFinWallRefusesMoneyTalkFromEveryOtherRole(t *testing.T) {
 		"received 20k donation", "reverse the last payment", "set the transport budget to 80k", "how much cash do we have", "what are our expenses", "show the income for october",
 		"the treasurer", "how much is left in the budget", "pay the driver 5k", "I paid 3500 for diesel", "where did the money go", "how much money is in the bank",
 		"budget", "what is our balance", "how much funds do we have", "wetin be our balance", "abeg how much money we get", "send 10k to musa",
+		"give me the receipt for pastor john 50k", "print the receipt for the church allocation", "voucher for the fuel payment to musa", "advance slip for kemi", "reprint receipt KSF-2026-0004",
+		"show me last receipt", "how many copies of receipt KSF-2026-0004 have been issued", "print the payment voucher for musa", "print the last receipt",
 	}
 	for _, role := range nonFinanceRoles {
 		for _, s := range money {
@@ -49,7 +51,7 @@ func TestFinWallDoesNotSwallowOrdinarySentences(t *testing.T) {
 		"how much stock of vests do we have": "guardian", "how many vests are in the store": "guardian", "vest balance": "guardian", "budget a meeting for friday": "admin",
 		"balance the roster": "admin", "pay attention to the gate": "admin", "how much longer will the operation run": "admin", "who is my team lead": "member",
 		"what do i still owe": "member", "any problems?": "admin", "create an operation": "admin", "pay attention please": "member", "where is radio 14": "guardian",
-		"give kemi the finance role": "admin", "who holds the finance role": "admin", "make kemi a finance holder": "admin",
+		"acknowledge receipt of the letter": "admin", "who is on the slips of the roster": "admin", "give kemi the finance role": "admin", "who holds the finance role": "admin", "make kemi a finance holder": "admin",
 	}
 	for s, role := range ordinary {
 		forget(w.actors[role].ID)
@@ -102,7 +104,9 @@ func TestFinNoPhrasingReachesAFinanceFlowForOthers(t *testing.T) {
 		"set the transport budget to 80k", "the church released 500k for q4", "add an account called Welfare fund", "reverse the last payment", "move 40k from cash to the bank",
 		"received 50k from mrs ade", "mark the duplicate warning understood", "run the checks now", "how much do we have", "what is overdue", "receipts missing", "last 10 payments to musa",
 		"how is october looking", "can we afford 200k for transport", "forecast for transport", "give me the report for the church for october", "any warnings", "why did you flag that",
-		"what needs me today", "what can you do with money"}
+		"what needs me today", "what can you do with money",
+		"give me the receipt for pastor john 50k", "voucher for the fuel payment to musa", "advance slip for kemi", "reprint receipt KSF-2026-0004", "show me last receipt",
+		"how many copies of receipt KSF-2026-0004 have been issued"}
 	for _, role := range nonFinanceRoles {
 		for _, s := range sentences {
 			forget(w.actors[role].ID)

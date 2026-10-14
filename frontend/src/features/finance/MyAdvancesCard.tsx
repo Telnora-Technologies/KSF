@@ -8,6 +8,7 @@ import { financeApi, FinMyAdvance, FinMyAdvances } from './financeApi'
 import { formatKobo } from './money'
 import { ReportSheet } from './advanceParts'
 import { plainDay } from './ui'
+import { sharePdf } from './documents'
 
 // "My advances": money Finance has given this person for the work. They confirm they received it with their
 // fingerprint (or the phone's PIN), exactly like equipment, then report what they spent. Works for every signed-in
@@ -22,6 +23,7 @@ export const MyAdvancesCard: React.FC<{ showEmpty?: boolean }> = ({ showEmpty })
   const [busy, setBusy] = useState<number | null>(null)
   const [message, setMessage] = useState<{ text: string; warn?: boolean } | null>(null)
   const [reporting, setReporting] = useState<FinMyAdvance | null>(null)
+  const [slipBusy, setSlipBusy] = useState<number | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -46,6 +48,20 @@ export const MyAdvancesCard: React.FC<{ showEmpty?: boolean }> = ({ showEmpty })
       setMessage({ text: e?.message || 'Could not confirm. Please try again.', warn: true })
     } finally {
       setBusy(null)
+    }
+  }
+
+  // The person's own advance slip: downloaded with their sign-in header into the cache, then the share sheet opens.
+  const downloadSlip = async (a: FinMyAdvance) => {
+    if (slipBusy !== null) return
+    setSlipBusy(a.id); setMessage(null)
+    try {
+      const uri = await financeApi.downloadMyAdvanceSlip(a.id)
+      await sharePdf(uri, 'My advance slip')
+    } catch (e: any) {
+      setMessage({ text: e?.message || 'Could not get your slip. Please try again.', warn: true })
+    } finally {
+      setSlipBusy(null)
     }
   }
 
@@ -82,6 +98,11 @@ export const MyAdvancesCard: React.FC<{ showEmpty?: boolean }> = ({ showEmpty })
           {a.can_retire ? (
             <TouchableOpacity style={[styles.btn, { backgroundColor: theme.colors.primary }]} onPress={() => { setMessage(null); setReporting(a) }} accessibilityRole="button" accessibilityLabel="Report what you spent">
               <Text style={styles.btnText}>Report what you spent</Text>
+            </TouchableOpacity>
+          ) : null}
+          {a.status !== 'waiting_confirm' && a.status !== 'cancelled' ? (
+            <TouchableOpacity style={[styles.btn, { backgroundColor: theme.colors.primary }, slipBusy !== null && { opacity: 0.6 }]} onPress={() => downloadSlip(a)} disabled={slipBusy !== null} accessibilityRole="button" accessibilityLabel="Download my slip">
+              {slipBusy === a.id ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.btnText}>Download my slip</Text>}
             </TouchableOpacity>
           ) : null}
         </View>

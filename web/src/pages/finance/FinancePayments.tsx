@@ -4,6 +4,7 @@ import { financeApi, FinEntry, FinMethod } from '../../services/financeApi';
 import { AddReceiptButton, Async, Btn, Card, ConfirmDialog, Empty, ErrorBox, Field, Good, inputCls, METHODS, Modal, MoneyField, Muted, Page, plainDate, readAmount, ReceiptPhotoField, Select, textareaCls, todayWat, useLoad, useLookups, Warn } from './ui';
 import { formatKobo } from './money';
 import EntryRow from './EntryRow';
+import { DocumentButton } from './documents';
 import Pager from './Pager';
 import { useFinNav } from './nav';
 
@@ -123,6 +124,7 @@ const FinancePayments: React.FC = () => {
           {done.warnings && done.warnings.length > 0 && done.warnings.map((w, i) => <Warn key={i}>{w}</Warn>)}
           {done.receipt_missing && <Warn>There is no receipt photo yet. Please add one by {done.receipt_due_on ? plainDate(done.receipt_due_on) : 'the due date'} (press "Add receipt" on the payment below).</Warn>}
           <div className="flex flex-wrap gap-2">
+            <DocumentButton kind="voucher" id={done.id} label="Payment voucher" primary />
             <Btn kind="plain" onClick={() => { setDone(null); setShowForm(true); }}>Record another payment</Btn>
             <Btn kind="plain" onClick={() => setDone(null)}>Close</Btn>
           </div>
@@ -140,7 +142,7 @@ const FinancePayments: React.FC = () => {
           <div className="space-y-2">
             {items.map((e) => (
               <EntryRow key={e.id} e={e} showReceipt
-                actions={!e.reversed && e.kind === 'expense' ? <AddReceiptButton has={e.has_receipt} onSend={addReceipt(e.id)} /> : undefined} />
+                actions={e.kind === 'expense' ? <>{!e.reversed && <AddReceiptButton has={e.has_receipt} onSend={addReceipt(e.id)} />}<DocumentButton kind="voucher" id={e.id} label="Payment voucher" primary /></> : undefined} />
             ))}
             <Pager page={p.page} limit={p.limit} total={p.total} onPage={setPage} />
           </div>

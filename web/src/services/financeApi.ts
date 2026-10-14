@@ -172,6 +172,24 @@ const churchQs = (period: string): string => {
   return `?month=${period}`;
 };
 
+// ---- Documents: official receipt, payment voucher, advance slip (see FINANCE_CONTRACT.md "Documents")
+export type FinDocKind = 'receipt' | 'voucher' | 'advance';
+export type FinDocStatus = 'original' | 'duplicate' | 'cancelled';
+export interface FinDocPreview {
+  kind: FinDocKind; number: string | null; status: FinDocStatus; copy_no: number; copies_issued?: number; subject_id?: number;
+  amount: string | number; amount_kobo?: number; amount_words?: string; date: string; party_name: string;
+  account_name?: string; category_name?: string; purpose?: string; method?: string; reference?: string; project_name?: string;
+  issued_by_names?: string[] | string; department_header?: string;
+  reversed: { reason: string; date: string } | null; signature_lines?: string[];
+}
+export interface FinDocIssued extends FinDocPreview { issue_id: number; pdf_url?: string }
+// One row per DOCUMENT (not per copy): subject_id is the ledger line or advance it is about; first/last_issue_id are its copies.
+export interface FinDocRow {
+  kind: FinDocKind; subject_id: number; number: string; party_name: string; amount: string | number; amount_kobo?: number; copies: number;
+  issued_at: string; last_issued_at?: string; first_issue_id: number; last_issue_id: number; cancelled: boolean; first_issued_by?: string;
+}
+export interface FinDocPage { items: FinDocRow[]; total: number; page: number; limit: number }
+
 /** Sends one request. Resolves with the "data" of the answer; throws an Error whose message is the server's own sentence. */
 async function call<T>(method: string, path: string, body?: unknown, base = '/finance'): Promise<T> {
   let res: Response;
@@ -194,6 +212,24 @@ async function call<T>(method: string, path: string, body?: unknown, base = '/fi
     throw new Error(json?.message || 'Something went wrong, please try again.');
   }
   return (json && 'data' in json ? json.data : json) as T;
+}
+
+/** Fetches a file (a PDF) with the sign-in header. Throws the server's own plain sentence when it is refused. */
+async function fileBlob(path: string): Promise<Blob> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      headers: { ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}) }, mode: 'cors', credentials: 'omit',
+    });
+  } catch { throw new Error('Cannot reach the server. Please check the internet and try again.'); }
+  if (!res.ok) {
+    if (res.status === 401) throw new Error('Please sign in again.');
+    let msg = 'Something went wrong, please try again.';
+    try { const j = await res.json(); if (j?.message) msg = j.message; } catch { /* keep the plain sentence */ }
+    throw new Error(msg);
+  }
+  const b = await res.blob();
+  return new Blob([b], { type: 'application/pdf' });
 }
 
 export const financeApi = {
@@ -305,4 +341,13 @@ export const financeApi = {
   reportMyAdvance: (id: number, b: FinReportBody) => call<FinMyAdvance>('POST', `/advances/${id}/retire`, b, '/finance-me'),
 
   audit: (page = 1, limit = 50) => call<FinAuditPage>('GET', `/audit${qs({ page, limit })}`),
+
+  // ---- documents (PDFs). The PDF needs the sign-in header, so it is fetched here as a file and opened from a local address.
+  documentPreview: (kind: FinDocKind, id: number) => call<FinDocPreview>('GET', `/documents/${kind}/${id}`),
+  issueDocument: (kind: FinDocKind, id: number) => call<FinDocIssued>('POST', `/documents/${kind}/${id}/issue`, {}),
+  documentPdf: (kind: FinDocKind, id: number, issueId: number) => fileBlob(`/finance/documents/${kind}/${id}/pdf${qs({ issue_id: issueId })}`),
+  documents: (p: { kind?: string; q?: string; from?: string; to?: string; page?: number; limit?: number }) =>
+    call<FinDocPage>('GET', `/documents${qs({ kind: p.kind, q: p.q, from: p.from, to: p.to, page: p.page, limit: p.limit })}`),
+  /** The person's OWN advance slip (any signed-in person; the server refuses anyone else's). */
+  myAdvanceSlip: (id: number) => fileBlob(`/finance-me/advances/${id}/slip.pdf`),
 };

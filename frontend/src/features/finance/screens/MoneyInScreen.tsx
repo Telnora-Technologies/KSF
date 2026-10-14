@@ -1,10 +1,11 @@
 import React, { useState } from 'react'
-import { Share, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import DateField from '../../../components/DateField'
 import { todayWAT } from '../../../utils/calendarGrid'
 import { financeApi, FinEntry, FinMethod } from '../financeApi'
 import { formatKobo } from '../money'
+import { DocumentButton } from '../documents'
 import { Async, Banner, Btn, Card, ConfirmSheet, Empty, Err, EntryCard, Field, FinPage, METHODS, MoneyInput, Muted, OptionPicker, Pager, Sheet, errText, readAmount, useFin, useLoad, useLookups } from '../ui'
 
 // Money in: record money received (a receipt number is made), and see the list of money that came in.
@@ -87,10 +88,6 @@ const MoneyInScreen = () => {
   const [page, setPage] = useState(1)
   const list = useLoad(() => financeApi.ledger({ kind: 'income', page, limit: 25 }), [page])
 
-  const shareReceipt = async (e: FinEntry) => {
-    try { await Share.share({ message: `Receipt ${e.receipt_number}\nKoinonia Special Forces\nReceived from ${e.counterparty}: ${e.amount}\nPaid into ${e.account_name}` }) } catch { /* the person closed the sheet */ }
-  }
-
   return (
     <FinPage title="Money in" subtitle="Each with its own receipt number" icon="arrow-down-circle" refreshing={list.loading && !!list.data} onRefresh={list.reload}>
       <Btn label="Add money in" tone="success" onPress={() => { setDone(null); setShowForm(true) }} />
@@ -102,7 +99,7 @@ const MoneyInScreen = () => {
             <Text style={{ fontSize: 32, fontWeight: '800', color: theme.colors.text, letterSpacing: 1, textAlign: 'center' }} selectable>{done.receipt_number}</Text>
             <Text style={s.line}>{done.amount} from {done.counterparty}</Text>
           </View>
-          <Btn label="Share the receipt" onPress={() => shareReceipt(done)} />
+          <DocumentButton kind="receipt" id={done.id} label="Official receipt" primary />
           <Btn label="Add more money in" tone="plain" onPress={() => { setDone(null); setShowForm(true) }} />
           <Btn label="Close" tone="plain" small onPress={() => setDone(null)} />
         </Card>
@@ -111,7 +108,7 @@ const MoneyInScreen = () => {
         <View style={{ gap: 10 }}>
           {p.items.map((e) => (
             <EntryCard key={e.id} e={e}>
-              {e.receipt_number && !e.reversed ? <Btn label="Share receipt" tone="plain" small onPress={() => shareReceipt(e)} /> : null}
+              {e.receipt_number ? <DocumentButton kind="receipt" id={e.id} label="Official receipt" primary /> : null}
             </EntryCard>
           ))}
           <Pager page={p.page} limit={p.limit} total={p.total} onPage={setPage} />

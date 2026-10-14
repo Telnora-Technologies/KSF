@@ -5,6 +5,7 @@ import DateField from '../../../components/DateField'
 import { todayWAT, addDays } from '../../../utils/calendarGrid'
 import { financeApi, FinAdvance, FinRetirement } from '../financeApi'
 import { formatKobo } from '../money'
+import { DocumentButton } from '../documents'
 import { AdvanceStatusPill, AdvanceTimeline, CheckRow, Person, PersonPicker, ReportSheet, RetirementCard } from '../advanceParts'
 import { Async, Banner, Btn, Card, ConfirmSheet, Empty, Err, errText, Field, FinPage, Group, MoneyInput, Muted, OptionPicker, Pill, ReasonSheet, Sheet, plainDay, readAmount, useFin, useLoad, useLookups, useOnce } from '../ui'
 
@@ -241,6 +242,7 @@ const AdvanceDetail: React.FC<{ id: number; back: () => void }> = ({ id, back })
               {a.note ? <Text style={s.line}>Note: {a.note}</Text> : null}
               {a.send_back_note && a.status === 'open' ? <Banner tone="warn" text={`You sent the last report back with: ${a.send_back_note}`} /> : null}
               <AdvanceTimeline a={a} />
+              <DocumentButton kind="advance" id={a.id} label="Advance slip" primary />
               {a.status === 'open' ? <Btn label="Record their report for them" onPress={() => setDlg('report')} /> : null}
               {a.status === 'open' ? <Muted text="This is for a person without the app: you write down what they tell you and add their receipt photos." /> : null}
               {a.status === 'retirement_pending' ? <Btn label="Accept the report" tone="success" onPress={() => setDlg('accept')} /> : null}

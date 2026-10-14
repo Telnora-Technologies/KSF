@@ -228,7 +228,7 @@ func (Audit) TableName() string { return "fin_audit" }
 func Tables() []interface{} {
 	return []interface{}{&Account{}, &Category{}, &Project{}, &LedgerEntry{}, &Receipt{}, &ReceiptNumber{},
 		&Budget{}, &BudgetChange{}, &Allocation{}, &MonthStatus{}, &Setting{}, &Audit{},
-		&Advance{}, &Retirement{}, &RetirementLine{}, &AdvanceReminder{}, &Count{}, &BankCheck{}, &Warning{}, &WarningSetting{}, &JobRun{}}
+		&Advance{}, &Retirement{}, &RetirementLine{}, &AdvanceReminder{}, &Count{}, &BankCheck{}, &Warning{}, &WarningSetting{}, &JobRun{}, &DocumentNumber{}, &DocumentIssue{}}
 }
 
 // DefaultExpenseCategories and DefaultIncomeCategories are seeded once; the Steward edits them afterwards.

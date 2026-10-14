@@ -16,6 +16,7 @@ import FinanceAudit from './FinanceAudit';
 import FinanceAdvances from './FinanceAdvances';
 import FinanceReconcile from './FinanceReconcile';
 import FinanceWarnings from './FinanceWarnings';
+import FinanceDocuments from './FinanceDocuments';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -45,6 +46,7 @@ const FinanceLayout: React.FC = () => {
       case 'advances': return <FinanceAdvances />;
       case 'reconcile': return <FinanceReconcile />;
       case 'warnings': return <FinanceWarnings />;
+      case 'documents': return <FinanceDocuments />;
       case 'chat': return <TeamChat />;
       case 'notifications': return <NotificationsPage />;
       case 'settings': return <Settings />;

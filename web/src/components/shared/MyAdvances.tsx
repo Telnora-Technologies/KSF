@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Banknote, Loader2 } from 'lucide-react';
+import { Banknote, Download, Loader2 } from 'lucide-react';
 import { financeApi, FinMyAdvance, FinMyAdvances } from '../../services/financeApi';
 import { useAuth } from '../../hooks/useAuth';
 import { confirmItIsYou } from '../../utils/secureCheckIn';
 import { ReportForm } from '../../pages/finance/advanceParts';
 import { formatKobo } from '../../pages/finance/money';
 import { plainDate } from '../../pages/finance/ui';
+import { saveBlob } from '../../pages/finance/documents';
 
 // "My advances": money Finance has given this person for the work. They confirm they received it (fingerprint or
 // the device's own unlock, like equipment), then report what they spent. Works for every signed-in person and only ever
@@ -17,6 +18,7 @@ const MyAdvances: React.FC = () => {
   const [busy, setBusy] = useState<number | null>(null);
   const [message, setMessage] = useState<{ text: string; warn?: boolean } | null>(null);
   const [reporting, setReporting] = useState<FinMyAdvance | null>(null);
+  const [slipBusy, setSlipBusy] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -39,6 +41,21 @@ const MyAdvances: React.FC = () => {
       setMessage({ text: (e instanceof Error && e.message) || 'Could not confirm. Please try again.', warn: true });
     } finally {
       setBusy(null);
+    }
+  };
+
+  // The person's own advance slip: fetched with their sign-in header, saved as a file. Only their own advance works.
+  const downloadSlip = async (a: FinMyAdvance) => {
+    if (slipBusy !== null) return;
+    setSlipBusy(a.id); setMessage(null);
+    try {
+      const blob = await financeApi.myAdvanceSlip(a.id);
+      saveBlob(blob, `advance-slip-${a.id}.pdf`);
+      setMessage({ text: 'Your slip was downloaded.' });
+    } catch (e) {
+      setMessage({ text: (e instanceof Error && e.message) || 'Could not get your slip. Please try again.', warn: true });
+    } finally {
+      setSlipBusy(null);
     }
   };
 
@@ -78,6 +95,12 @@ const MyAdvances: React.FC = () => {
             {a.can_retire && (
               <button onClick={() => { setMessage(null); setReporting(a); }}
                 className="h-11 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold">Report what you spent</button>
+            )}
+            {a.status !== 'waiting_confirm' && a.status !== 'cancelled' && (
+              <button onClick={() => downloadSlip(a)} disabled={slipBusy !== null}
+                className="h-11 px-4 rounded-lg bg-white border border-gray-300 text-gray-800 hover:bg-gray-50 text-sm font-extrabold disabled:opacity-60 flex items-center gap-2">
+                {slipBusy === a.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Download my slip
+              </button>
             )}
           </div>
         </div>

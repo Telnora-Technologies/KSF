@@ -3,6 +3,7 @@ import { View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { financeApi, FinEntry } from '../financeApi'
 import { SeeReceipt } from '../ReceiptPhoto'
+import { DocumentButton } from '../documents'
 import { Async, Banner, Btn, Card, Empty, EntryCard, Field, FinPage, KIND_WORDS, Muted, OptionPicker, Pager, ReasonSheet, monthLabel, recentMonths, useLoad, useLookups } from '../ui'
 
 // The ledger: every line, newest first. Filter by account, category, project, month, kind or words.
@@ -57,6 +58,8 @@ const LedgerScreen = () => {
             <EntryCard key={e.id} e={e}>
               {e.has_receipt ? <SeeReceipt url={e.receipt_url} /> : null}
               {!e.reversed && e.kind !== 'reversal' ? <Btn label="Reverse" tone="plain" small onPress={() => setReversing(e)} /> : null}
+              {e.kind === 'income' ? <DocumentButton kind="receipt" id={e.id} label="Document" /> : null}
+              {e.kind === 'expense' ? <DocumentButton kind="voucher" id={e.id} label="Document" /> : null}
             </EntryCard>
           ))}
           <Pager page={p.page} limit={p.limit} total={p.total} onPage={setPage} />

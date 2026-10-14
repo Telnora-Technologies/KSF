@@ -830,6 +830,7 @@ func helpLookup() flowDef {
 				"• “how much do we have?”, “how much have we spent on transport this month?”, “what is left in welfare?”",
 				"• “who holds advances?”, “what is overdue?”, “last 10 payments to Musa”, “how is October looking?”",
 				"• “any warnings?”, “why did you flag that?”, “can we afford 200k for transport?”, “give me the report for the church for October”",
+				"• “give me the receipt for Pastor John 50k”, “voucher for the fuel payment to Musa”, “advance slip for Kemi”, “reprint receipt KSF-2026-0004”, “how many copies of receipt KSF-2026-0004 have been issued?”",
 				"I always show you what I will do and wait for Yes. Nothing is ever deleted: a mistake is reversed with a reason.",
 			}}, nil
 		},

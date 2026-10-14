@@ -116,6 +116,18 @@ var financeGuides = []guideTopic{
 		Tip: "You hand the report over yourself. Nobody else can see it, and the app never sends it anywhere.",
 	}},
 	{Topic: model.Topic{
+		ID: "fin-documents", Title: "How do I give out a receipt, a payment voucher or an advance slip?", Category: catFinance, Audience: forFinance,
+		Keywords: []string{"receipt", "official receipt", "payment voucher", "voucher", "advance slip", "print a receipt", "reprint", "duplicate", "copy", "pdf", "documents", "cancelled receipt", "give out a receipt"},
+		Intro:    "Three official papers can be made from the books: a receipt for money received, a payment voucher for money paid out, and an advance slip for cash handed to a person. Each has its own number.",
+		Steps: []string{
+			"Tell the Assistant, for example: “give me the receipt for Pastor John 50k”, “voucher for the fuel payment to Musa” or “advance slip for Kemi”. Or open Finance, then Documents.",
+			"Check the summary. The first time a paper is issued it is the ORIGINAL. Every later time it is a DUPLICATE, and the paper itself says “DUPLICATE - copy 2” and so on.",
+			"Tap Yes. The issue is recorded with your name. Open Finance, then Documents, to print the PDF or save it.",
+			"To see how often one was given out, ask: “how many copies of receipt KSF-2026-0004 have been issued”.",
+		},
+		Tip: "If the entry was reversed, the paper says CANCELLED with the reason. Numbers are never given twice and never changed. A person who holds an advance can also download their own advance slip.",
+	}},
+	{Topic: model.Topic{
 		ID: "fin-assistant", Title: "What can I tell the Assistant about money?", Category: catFinance, Audience: forFinance,
 		Keywords: []string{"assistant", "sentences", "what can i say", "voice", "ask the assistant", "examples", "money wording", "15k"},
 		Intro:    "Say it in your own words. I show what I will do and wait for Yes. Nobody else can use any of this.",

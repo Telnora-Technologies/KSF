@@ -207,6 +207,7 @@ Base path `/api/v1/finance-me`, any signed-in person (`AuthMiddleware`). Every c
 (`report_adds_up` and `report_difference_kobo` appear only while a report is waiting. The amount is shown to the recipient only.)
 - `POST /advances/{id}/confirm` `{"unlock_method":"biometric|pin","latitude":6.5,"longitude":3.3}` (coordinates optional) -> 200 `{"message":"Thank you. Your receipt is confirmed."}`. Errors: `Confirm with your fingerprint or your phone PIN.`, `You already confirmed this.`, `That advance was not found.` The Steward who gave it is told `An advance was confirmed`.
 - `POST /advances/{id}/retire` body = the report -> 200 MyAdvance (status `retirement_pending`). Errors as for the Steward's retire. The Finance holders are told `An advance report is waiting`.
+- `GET /advances/{id}/slip.pdf` -> the person's own advance slip as a PDF (see "Documents" below). Own advance only; counts as an issue in the Steward's log.
 
 ### Reminders
 A background round (every 30 minutes) reminds the RECIPIENT of an advance that is `waiting_confirm` or `open` and due: on the due day, 3 days after, 7 days after, then weekly (14, 21, 28...). Each reminder is sent once (a claim row per advance and milestone), even if the server was off on the exact day. Title `A reminder from Finance`, body `You have an advance that needs your attention. Please open it in the app.` No amount, no purpose. Reminders stop once the person has sent their report. Overdue advances also show on the Steward's warnings list (`advance_overdue`).
@@ -356,3 +357,55 @@ Started by `cmd.StartFinanceScheduler` (first round 3 minutes after start-up, th
 
 ## New tables (additive, automatic migration)
 `fin_advances`, `fin_retirements`, `fin_retirement_lines`, `fin_advance_reminders`, `fin_counts`, `fin_bank_checks`, `fin_warnings`, `fin_warning_settings`, `fin_job_runs`.
+
+## Documents (receipt, payment voucher, advance slip) - added 2026-10-14
+
+Official PDFs the Steward can give out. Same rules as everything else here: Finance holders only (the Admin and everyone else get 403 `Only the Finance role can see this.`), nothing deleted, amounts int64 kobo, integer maths only, no amounts in any notification (there are none). EXCEPT: the person who holds an advance may download THEIR OWN advance slip through `finance-me`.
+
+### Kinds, numbers, statuses
+| `kind` | made from | `subject_id` | number |
+|---|---|---|---|
+| `receipt` | a ledger line of kind `income` (money received) | the ledger line id (`EntryView.id`) | the number the income already has, `KSF-2026-0001` (`receipt_number`) |
+| `voucher` | a ledger line of kind `expense` (a payment) | the ledger line id | `PV-2026-0001`, given when the voucher is FIRST issued |
+| `advance` | a `fin_advances` row | the advance id | `AS-2026-0001`, given when the slip is FIRST issued |
+
+Numbers are one gap-free sequence per kind and year, given inside the same transaction as the first issue row (a failed or refused issue gives its number back), never given twice, never changed. A voucher or slip has `number: null` until it is first issued. Any other `kind` -> 400 `The document kind must be receipt, voucher or advance.` A subject that is not of that kind (an expense id asked as a receipt, an opening line, a reversal line, a missing id) -> 400 `That receipt was not found.` / `That payment was not found.` / `That advance was not found.`
+
+`status`: `original` (nothing issued yet, or this issue is the first), `duplicate` (this issue is the 2nd or later), `cancelled` (the ledger line - or, for an advance, its advance line - was REVERSED, whatever the copy number). `copy_no` is the position of the issue: the original is copy 1, the first duplicate is copy 2, and the paper prints `DUPLICATE - copy 2`. On a PREVIEW `copy_no` is the position the NEXT issue would get and `status` is what it would be. A reversed document can still be issued; it is never an original (the paper says CANCELLED with the reason and date, in place of ORIGINAL/DUPLICATE; the copy number is still counted). A PDF of an older issue is printed with CANCELLED if the line has been reversed since.
+
+### DocView (preview and issue answer)
+```json
+{"kind":"receipt","subject_id":12,"title":"RECEIPT","number":"KSF-2026-0004","status":"original","copy_no":1,"copies_issued":0,
+ "issue_id":0,"issued_at":null,
+ "amount_kobo":5000000,"amount":"₦50,000","amount_ngn":"NGN 50,000.00","amount_words":"Fifty thousand naira only",
+ "date":"2026-10-12","party_name":"Pastor John","party_role":"","account_name":"Cash on hand","category_name":"Donations",
+ "purpose":"","note":"","method":"cash","reference":"","project_name":"","due_on":"",
+ "steward_name":"Faith Steward","issued_by_names":[],"department_header":"Koinonia Special Forces - a department of Koinonia Global",
+ "reversed":null,"signature_lines":["Received by (the Steward): Faith Steward"],"file_name":"KSF-2026-0004.pdf","pdf_url":""}
+```
+- `number` is `null` when not assigned yet (vouchers and slips before their first issue). Empty strings are omitted except `number`, `status`, `reversed`, `issued_by_names`, `signature_lines`, `party_name`, `account_name` and the amount fields, which are always present. `issue_id`, `issued_at` and `pdf_url` appear only on an issued document. `party_role` is not filled yet (always absent).
+- `party_name`: receipt = who gave the money; voucher = the payee; advance = the person. `purpose` is the ledger note (receipt/voucher) or the advance purpose; `note` is the advance note; `due_on` only for advances.
+- `reversed`: `null`, or `{"reason":"recorded twice","date":"2026-10-14"}`.
+- `issued_by_names`: the distinct names of everyone who has issued it so far, oldest first. `steward_name` is the name on the signature line (the issuer of that issue; on a preview, the caller).
+- `signature_lines` (strings): receipt `["Received by (the Steward): NAME"]`; voucher `["Paid by (the Steward): NAME","Received by (payee): ____ Date: ____"]`; advance `["Given by (the Steward): NAME","Received by PERSON: ____ Date: ____","To be accounted for by 2026-10-20"]`.
+- `amount_ngn` is exactly what the PDF prints (the core PDF fonts have no naira sign). `amount_words` is British/Nigerian wording, always ending in `only` ("One thousand, two hundred and fifty naira, fifty kobo only").
+- `file_name`: `KSF-2026-0004.pdf`, a duplicate `KSF-2026-0004-copy2.pdf` (a not-yet-numbered preview falls back to `voucher-12.pdf`).
+
+### Endpoints (Finance holders only)
+- `GET /api/v1/finance/documents/{kind}/{id}` -> 200 DocView. A preview: changes NOTHING (no number, no issue row, no audit line).
+- `POST /api/v1/finance/documents/{kind}/{id}/issue` body `{"note":""}` (optional, may be empty or absent) -> **201** DocView with `issue_id`, `issued_at` and `pdf_url` = `/api/v1/finance/documents/{kind}/{id}/pdf?issue_id=N`. Records one issue row, assigns the number if needed, writes one `document_issued` line in `fin_audit` (who, which copy). Each POST is one issue.
+- `GET /api/v1/finance/documents/{kind}/{id}/pdf?issue_id=N` -> `application/pdf` (A5 portrait, one page), `Content-Disposition: attachment; filename="KSF-2026-0004.pdf"`, `Cache-Control: private, no-store`. Regenerated from the books, the same bytes every time for the same issue. Errors (400, plain sentence): `Say which issued copy to open (issue_id).`, `That issued copy was not found.`, `That issued copy belongs to a different document.` (an issue of another subject or another kind).
+- `GET /api/v1/finance/documents?kind=&q=&from=&to=&page=&limit=` -> 200
+```json
+{"items":[{"kind":"receipt","subject_id":12,"number":"KSF-2026-0004","party_name":"Pastor John","amount_kobo":5000000,"amount":"₦50,000","copies":2,
+  "issued_at":"2026-10-13T09:00:00Z","last_issued_at":"2026-10-13T09:05:00Z","first_issue_id":7,"last_issue_id":8,"cancelled":false,
+  "first_issued_by":"Faith Steward","last_pdf_url":"/api/v1/finance/documents/receipt/12/pdf?issue_id=8"}],"total":1,"page":1,"limit":50}
+```
+One row per DOCUMENT (not per issue), newest activity first. `copies` = number of issues; `issued_at` = the first issue (the original), times in UTC. `kind` filter as above; `q` matches the number or the party name (letter case ignored); `from`/`to` = `YYYY-MM-DD` Nigerian days, inclusive, applied to the issue time (a document is listed if any of its issues falls in the range). `limit` max 200, default 50. A bad kind or date -> 400 with the plain sentence.
+- `GET /api/v1/finance-me/advances/{id}/slip.pdf` -> `application/pdf` (any signed-in person; the caller's OWN advance only; a missing, someone else's or cancelled advance -> 400 `That advance was not found.`). It COUNTS AS AN ISSUE in the Steward's log (the first issue of that slip is then the recipient's, so a later one by the Steward is a duplicate; the issuer is the recipient) and the audit line says so. The PDF shows no account name; it shows the amount, purpose, due date and who gave it. Nothing else is returned to the person.
+
+### What the PDF holds
+A5 portrait, built-in Helvetica only: `KOINONIA SPECIAL FORCES` / `A department of Koinonia Global`, title, the big number, a banner (`ORIGINAL`, red `DUPLICATE - copy N`, or a boxed `CANCELLED` with `Reversed on DATE: REASON`; duplicate and cancelled also get a faint diagonal watermark), a two-column table of the fields, an amount box (`NGN 15,000.00` and the words), the signature block(s), and a footer `No. NUMBER`, `Generated 2026-10-13 10:00 WAT` (the issue time, so it never changes) and `Page 1 of 1`. Text is cut to fit, control characters and newlines become spaces and anything outside Latin-1 becomes `?`. The client-side printable receipt on the money-in screen stays, but this PDF is the official one.
+
+### Assistant (Finance holders only)
+Flows `fin-doc` (issue; summary and Yes; says ORIGINAL or DUPLICATE - copy N or CANCELLED beforehand and afterwards, then "Open Finance > Documents to print it."), `fin-doc-show` (look, nothing recorded) and `fin-doc-copies` ("how many copies of receipt KSF-2026-0004 have been issued"). Guide topic `fin-documents`. New tables `fin_doc_numbers` and `fin_document_issues`.

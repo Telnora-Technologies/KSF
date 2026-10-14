@@ -22,6 +22,7 @@ func financeAllFlows() []flowDef {
 	all = append(all, financePeopleFlows()...)
 	all = append(all, financeBooksFlows()...)
 	all = append(all, financeLookupFlows()...)
+	all = append(all, financeDocFlows()...)
 	all = append(all, financeWallFlows()...)
 	return all
 }

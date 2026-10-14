@@ -539,6 +539,10 @@ func RouterWith(router *mux.Router, auth mux.MiddlewareFunc, meAuth mux.Middlewa
 	g.HandleFunc("/summary", GetSummary).Methods("GET")
 	g.HandleFunc("/forecast", GetForecast).Methods("GET")
 	g.HandleFunc("/can-afford", CanAfford).Methods("POST")
+	g.HandleFunc("/documents", ListDocuments).Methods("GET")
+	g.HandleFunc("/documents/{kind}/{id:[0-9]+}", PreviewDocument).Methods("GET")
+	g.HandleFunc("/documents/{kind}/{id:[0-9]+}/issue", IssueDocument).Methods("POST")
+	g.HandleFunc("/documents/{kind}/{id:[0-9]+}/pdf", DocumentPDF).Methods("GET")
 
 	// The only routes open to people who are not Finance holders. They act on the caller's OWN advances only.
 	me := router.PathPrefix("/api/v1/finance-me").Subrouter()
@@ -546,6 +550,7 @@ func RouterWith(router *mux.Router, auth mux.MiddlewareFunc, meAuth mux.Middlewa
 	me.HandleFunc("/advances", MyAdvances).Methods("GET")
 	me.HandleFunc("/advances/{id:[0-9]+}/confirm", ConfirmMyAdvance).Methods("POST")
 	me.HandleFunc("/advances/{id:[0-9]+}/retire", RetireMyAdvance).Methods("POST")
+	me.HandleFunc("/advances/{id:[0-9]+}/slip.pdf", MyAdvanceSlip).Methods("GET")
 }
 
 func muxVar(r *http.Request, key string) string { return mux.Vars(r)[key] }

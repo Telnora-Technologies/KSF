@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Printer, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { financeApi, FinEntry, FinMethod } from '../../services/financeApi';
 import { Async, Btn, Card, ConfirmDialog, Empty, ErrorBox, Field, Good, inputCls, METHODS, Modal, MoneyField, Muted, Page, readAmount, Select, textareaCls, todayWat, useLoad, useLookups, Warn } from './ui';
 import { formatKobo } from './money';
 import EntryRow from './EntryRow';
 import Pager from './Pager';
-import { printIncomeReceipt } from './receiptPrint';
+import { DocumentButton } from './documents';
 import { useFinNav } from './nav';
 
 // Money in: record money received (a receipt number is made), and see the list of money that came in.
@@ -119,10 +119,7 @@ const FinanceMoneyIn: React.FC = () => {
   const [showForm, setShowForm] = useState(param('new') === '1');
   const [done, setDone] = useState<FinEntry | null>(null);
   const [page, setPage] = useState(1);
-  const [popupBlocked, setPopupBlocked] = useState(false);
   const list = useLoad(() => financeApi.ledger({ kind: 'income', page, limit: 25 }), [page]);
-
-  const print = (e: FinEntry) => setPopupBlocked(!printIncomeReceipt(e));
 
   return (
     <Page title="Money in" subtitle="Money that has come in, each with its own receipt number."
@@ -136,11 +133,10 @@ const FinanceMoneyIn: React.FC = () => {
             <div className="mt-1 text-gray-700">{done.amount} from {done.counterparty}</div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Btn onClick={() => print(done)}><Printer className="w-4 h-4" />Print receipt</Btn>
+            <DocumentButton kind="receipt" id={done.id} label="Official receipt" primary />
             <Btn kind="plain" onClick={() => { setDone(null); setShowForm(true); }}>Add more money in</Btn>
             <Btn kind="plain" onClick={() => setDone(null)}>Close</Btn>
           </div>
-          {popupBlocked && <Warn>Your browser did not open the receipt. Please allow pop-ups for this site and press Print receipt again.</Warn>}
         </Card>
       )}
 
@@ -148,7 +144,7 @@ const FinanceMoneyIn: React.FC = () => {
         p.items.length === 0 ? <Empty>No money has been recorded as coming in yet. Press "Add money in" when some arrives.</Empty> : (
           <div className="space-y-2">
             {p.items.map((e) => (
-              <EntryRow key={e.id} e={e} actions={e.receipt_number && !e.reversed ? <Btn kind="plain" small onClick={() => print(e)}><Printer className="w-4 h-4" />Print receipt</Btn> : undefined} />
+              <EntryRow key={e.id} e={e} actions={e.receipt_number ? <DocumentButton kind="receipt" id={e.id} label="Official receipt" primary /> : undefined} />
             ))}
             <Pager page={p.page} limit={p.limit} total={p.total} onPage={setPage} />
           </div>

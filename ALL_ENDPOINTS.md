@@ -2186,6 +2186,16 @@ Reconciliation: `POST|GET /counts` (`dry_run` previews), `POST|GET /bank-checks`
 Report for Koinonia Global: `GET /reports/church?month=|quarter=|year=` with `&format=json|csv|html`.
 Private warnings: `GET /warnings?status=`, `POST /warnings/{id}/understood`, `POST /warnings/run` (once a minute), `GET /warning-settings`, `PUT /warning-settings/{check_key}`, `GET /summary`, `GET /forecast?category_id=|budget_id=`, `POST /can-afford`.
 
-The ONLY routes open to people who are not Finance holders (any signed-in person, acting on their OWN advances only; someone else's answers "That advance was not found."): `GET /api/v1/finance-me/advances`, `POST /api/v1/finance-me/advances/{id}/confirm` (`unlock_method` biometric|pin, optional latitude/longitude), `POST /api/v1/finance-me/advances/{id}/retire`.
+The ONLY routes open to people who are not Finance holders (any signed-in person, acting on their OWN advances only; someone else's answers "That advance was not found."): `GET /api/v1/finance-me/advances`, `POST /api/v1/finance-me/advances/{id}/confirm` (`unlock_method` biometric|pin, optional latitude/longitude), `POST /api/v1/finance-me/advances/{id}/retire`, `GET /api/v1/finance-me/advances/{id}/slip.pdf` (own advance slip as a PDF; counts as an issue in the Steward's log).
 
 Notifications now exist for the advance flow and a once-a-day private digest to the Finance holders; none ever carries an amount. A background job (`cmd.StartFinanceScheduler`, every 30 minutes) runs the checks, the advance reminders and the digest.
+
+### Finance documents added 2026-10-14 (server only, not deployed)
+Official PDFs: receipt (money received, `KSF-2026-0001`), payment voucher (`PV-2026-0001`) and advance slip (`AS-2026-0001`). All under `/api/v1/finance` (Finance holders only, everyone else 403) unless stated. Exact JSON, enums and error sentences: `FINANCE_CONTRACT.md` ("Documents").
+
+- `GET /documents/{kind}/{id}` - preview (kind = receipt | voucher | advance; id = ledger line id, or advance id); changes nothing.
+- `POST /documents/{kind}/{id}/issue` - records one issue (first = ORIGINAL, later = DUPLICATE - copy N; a reversed line prints CANCELLED); 201 with `pdf_url`.
+- `GET /documents/{kind}/{id}/pdf?issue_id=N` - the PDF (A5, one page) of that issue.
+- `GET /documents?kind=&q=&from=&to=&page=&limit=` - issued documents, one row per document with `copies`.
+- `GET /api/v1/finance-me/advances/{id}/slip.pdf` - any signed-in person, their OWN advance only.
+- Assistant (Finance holders only): `fin-doc`, `fin-doc-show`, `fin-doc-copies`. Guide topic `fin-documents`. Tables `fin_doc_numbers`, `fin_document_issues`.

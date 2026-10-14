@@ -492,6 +492,7 @@ export default function AppLayout() {
     financeReconcile: { title: 'Reconciliation', icon: 'scale-outline' },
     financeWarnings: { title: 'Warnings', icon: 'shield-checkmark-outline' },
     financeMyAdvances: { title: 'My advances', icon: 'cash-outline' },
+    financeDocuments: { title: 'Documents', icon: 'document-text-outline' },
   };
 
   const roleTabConfigs: Record<string, Record<string, { title?: string; icon?: string }>> = {
@@ -529,6 +530,7 @@ export default function AppLayout() {
       financePayments: { title: 'Payments', icon: 'arrow-up-circle-outline' },
       financeAdvances: { title: 'Advances', icon: 'cash-outline' },
       financeLedger: { title: 'Ledger', icon: 'book-outline' },
+      financeDocuments: { title: 'Documents', icon: 'document-text-outline' },
       financeAccounts: { title: 'Accounts', icon: 'wallet-outline' },
       financeBudgets: { title: 'Budgets', icon: 'pie-chart-outline' },
       financeReconcile: { title: 'Reconciliation', icon: 'scale-outline' },
