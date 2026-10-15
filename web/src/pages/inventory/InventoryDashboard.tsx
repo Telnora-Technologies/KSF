@@ -6,6 +6,7 @@ import { GuideCard } from '../../components/shared/AttendanceCard';
 import PendingEquipment from '../../components/shared/PendingEquipment';
 import ForYouCard from '../../components/shared/ForYouCard';
 import { inventoryApi, ApiInventoryAttention } from '../../services/api';
+import { itemSentence } from '../../utils/inventoryLabel';
 
 // The Guardian's home: what needs attention in the store, the Assistant (type "issue 10 vests to Mia",
 // "where is radio 14", "what is low"), and the way in to items, requests and reports.
@@ -43,7 +44,7 @@ const InventoryDashboard: React.FC = () => {
               <div key={`low-${l.item_id}`} className="flex items-center gap-2 text-sm text-gray-800"><AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" /><b>{l.name}</b> is low: {l.reason}</div>
             ))}
             {a.overdue.map((h, i) => (
-              <div key={`od-${i}`} className="flex items-center gap-2 text-sm text-gray-800"><Clock className="w-4 h-4 text-red-600 shrink-0" /><b>{h.holder_name}</b> has {h.quantity} {h.item_code} overdue</div>
+              <div key={`od-${i}`} className="flex items-center gap-2 text-sm text-gray-800"><Clock className="w-4 h-4 text-red-600 shrink-0" /><b>{h.holder_name}</b> has {h.quantity} {itemSentence(h.item_name, h.item_code)} overdue</div>
             ))}
             {a.service.map((s) => (
               <div key={`sv-${s.item_id}`} className="flex items-center gap-2 text-sm text-gray-800"><AlertTriangle className="w-4 h-4 text-blue-600 shrink-0" /><b>{s.name}</b> is {s.reason}</div>

@@ -410,9 +410,12 @@ func roleOpening(db *gorm.DB, actor userModel.Users) model.Response {
 			if i >= 3 {
 				break
 			}
+			if financeOnly(db, actor) && strings.Contains(l, "not on a running operation") { // the Steward has no operation to be on
+				continue
+			}
 			msgs = append(msgs, l)
 		}
-		if len(me.Lines) == 0 {
+		if len(me.Lines) == 0 && !financeOnly(db, actor) { // the Steward has no operation to be on
 			msgs = append(msgs, "You are not on a running operation right now.")
 		}
 	}
@@ -444,7 +447,7 @@ func roleOpening(db *gorm.DB, actor userModel.Users) model.Response {
 	}
 	msgs = append(msgs, "Ask me, or tap one of these:")
 	resp.Messages = msgs
-	resp.Menu = append(fixes, menu(db, actor)...)
+	resp.Menu = dedupeOptions(append(fixes, menu(db, actor)...))
 	return resp
 }
 

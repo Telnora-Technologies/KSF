@@ -204,7 +204,7 @@ func inventoryFlows() []flowDef {
 			Keywords: []string{"returned", "return", "took back", "take back", "gave back", "brought back", "give back", "handed back"},
 			Pre:      preReturn,
 			Fields: []fieldDef{
-				itemField(), qtyField("How many came back?"),
+				itemField(), returnQtyField("How many came back?"),
 				{Key: "person", Kind: model.KindPerson, Prompt: "Who is returning it? Type a name to search."},
 				{Key: "condition", Kind: model.KindChoice, Prompt: "In what condition?", Optional: true, SkipLabel: "Good condition",
 					Options: fixedOptions(model.Option{Value: "damaged", Label: "Damaged"}, model.Option{Value: "needs_service", Label: "Needs service"})},
@@ -541,8 +541,17 @@ func inventoryFlows() []flowDef {
 				}
 				return nil
 			},
-			Fields: []fieldDef{{Key: "name", Kind: model.KindText, Prompt: "Which item?", Check: checkItem}},
+			Fields: []fieldDef{
+				// "what is Kemi holding" when two people are called Kemi: ask which one (set by Pre).
+				{Key: "holder", Kind: model.KindPerson, Prompt: "Which one? Tap the person, or type a name to search.", When: func(f fields) bool { return f["holder_ask"] == "1" }},
+				{Key: "name", Kind: model.KindText, Prompt: "Which item?", Check: checkItem, When: func(f fields) bool { return f["holder_ask"] != "1" }},
+			},
 			Lookup: func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
+				if f["holder_ask"] == "1" {
+					if id, ok := num(f["holder"]); ok {
+						return personHoldsLookup(actor, id)
+					}
+				}
 				if id, ok := personHoldsTarget(f["name"]); ok {
 					return personHoldsLookup(actor, id)
 				}

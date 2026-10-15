@@ -37,7 +37,7 @@ func seesEveryone(actor userModel.Users) bool {
 func candidateOperations(db *gorm.DB, actor userModel.Users) ([]model.OperationRef, error) {
 	var ops []model.OperationRef
 	err := db.Table("operations").
-		Select("DISTINCT operations.id AS id, operations.name AS name").
+		Select("DISTINCT operations.id AS id, operations.name AS name, operations.venue_latitude AS venue_latitude, operations.venue_longitude AS venue_longitude, COALESCE(operations.venue_radius_m, ?) AS venue_radius_m", operationsModel.DefaultVenueRadiusM).
 		Joins("LEFT JOIN special_role_assignments sra ON sra.operation_id = operations.id AND sra.user_id = ?", actor.ID).
 		Where("operations.status = ? AND (sra.user_id = ? OR operations.gideon_id = ?)", operationActive, actor.ID, actor.ID).
 		Order("operations.id").

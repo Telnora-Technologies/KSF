@@ -154,9 +154,8 @@ func cleanSpoken(db *gorm.DB, flowID, text string) string {
 // ---------------------------------------------------------------- commands and corrections
 
 var (
-	cancelRe  = regexp.MustCompile(`^(cancel|cancel that|never mind|nevermind|forget it|stop|abort|leave it|drop it)$`)
 	backRe    = regexp.MustCompile(`^(go back|back|go back one|previous|previous question|undo my last answer|undo that answer)$`)
-	restartRe = regexp.MustCompile(`^(start again|start over|restart|begin again|from the start|do it again|redo)$`)
+	restartRe = regexp.MustCompile(`^(start again|restart|begin again|from the start|do it again|redo)$`)
 	whyRe     = regexp.MustCompile(`^(why|why that|why this|why not|why do you ask|why do you ask that|why are you asking|why are you asking that|why did you ask that|why is that|explain|explain that|how come|what for|why am i asked this)$`)
 	strongCue = regexp.MustCompile(`^(change|changes|edit|update|correct|correction|replace|switch|remove|delete|make it|make the|make that|set the|set it|instead|i meant|i mean|should be|it should be|actually|no|nope|not|add)\b`)
 	hardCue   = regexp.MustCompile(`^(change|changes|edit|update|correct|correction|replace|switch)\b`)
@@ -251,8 +250,8 @@ func smartCommand(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in 
 	}
 	resp := model.Response{Messages: []string{}, Flow: fl.ID, Fields: f}
 	switch {
-	case cancelRe.MatchString(norm):
-		return model.Response{Messages: []string{"OK, I have cancelled that. Nothing was changed."}, Done: true, Fields: fields{}, Menu: menu(db, actor)}, true
+	case isExitPhrase(norm):
+		return model.Response{Messages: []string{exitMessage}, Done: true, Fields: fields{}, Menu: menu(db, actor)}, true
 	case restartRe.MatchString(norm):
 		keep := fields{}
 		withActor(keep, actor)
@@ -631,4 +630,49 @@ func chainNext(db *gorm.DB, actor userModel.Users, f fields, prev []string) (mod
 	msgs = append(msgs, "Next on your list: "+next)
 	r.Messages = append(msgs, r.Messages...)
 	return r, true
+}
+
+// ---------------------------------------------------------------- the way out of a half-finished task
+
+const exitMessage = "Okay, I stopped. Nothing was changed."
+
+// exitPhrases are the words that stop the task in progress, for every role and every task. They count only when they
+// are the WHOLE message: a note that merely contains the word ("stop the generator") is still taken as the answer.
+var exitPhrases = []string{
+	"cancel", "cancel that", "cancel it", "cancel this", "stop", "stop it", "stop that", "stop this", "abort", "drop it", "leave it", "leave it alone",
+	"forget it", "forget that", "forget about it", "never mind", "nevermind", "let it go", "start over", "new question",
+}
+
+// exitTypos are slips of the finger on the short words, which are too short for the general typo reading.
+var exitTypos = map[string]bool{"stpo": true, "sotp": true, "stopp": true, "stoop": true, "cancle": true, "canel": true, "cancell": true, "cacel": true, "cancl": true, "cancal": true, "cnacel": true, "cancelll": true, "abbort": true, "aboort": true, "nevermnd": true, "forgetit": true, "leaveit": true}
+
+var exitLead = regexp.MustCompile(`^(no |nah |ok |okay |please |just |oh |emm |hmm )+`)
+
+// isExitPhrase says whether a whole message is a way out ("cancel", "stop", "leave it", "forget it", "never mind",
+// "abeg stop", "no let it go", "start over", "new question"), typos included.
+func isExitPhrase(norm string) bool {
+	n := spoken(norm) // Nigerian English and fillers: "abeg stop" is "stop"
+	if n == "" {
+		return false
+	}
+	cands := []string{n}
+	if s := strings.TrimSpace(exitLead.ReplaceAllString(n, "")); s != "" && s != n {
+		cands = append(cands, s)
+	}
+	for _, c := range cands {
+		if exitTypos[c] {
+			return true
+		}
+		for _, p := range exitPhrases {
+			if c == p {
+				return true
+			}
+			// a typo in a longer phrase ("nevr mind", "forgt it", "leav it"). Short words are never guessed at: a name
+			// such as "Daniel" is two letters away from "cancel", and must stay a name.
+			if pl := len([]rune(p)); pl >= 8 && c[0] == p[0] && levenshtein(c, p) <= (pl+4)/6 && levenshtein(c, p) <= 2 {
+				return true
+			}
+		}
+	}
+	return false
 }

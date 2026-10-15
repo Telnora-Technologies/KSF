@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/ksf-service/pkg/assistant/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"gorm.io/gorm"
 )
@@ -32,6 +33,7 @@ type phraseCtx struct {
 
 	person, op, item       *bool
 	personOpts             int
+	personHints            []model.Option
 	opName                 string
 }
 
@@ -42,6 +44,7 @@ func (c *phraseCtx) HasPerson() bool {
 		v := id != "" || len(opts) > 0
 		c.person = &v
 		c.personOpts = len(opts)
+		c.personHints = opts
 	}
 	return *c.person
 }

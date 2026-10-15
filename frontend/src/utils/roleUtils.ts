@@ -38,3 +38,23 @@ export const getRoleIdsFromUserRoles = (
     })
     .filter((id): id is number => id !== undefined);
 };
+
+// The roles the Admin can give from the Roles screen, in the order and plain words they are shown in.
+export const GRANTABLE_ROLES: { name: string; label: string }[] = [
+  { name: 'admin', label: 'Admin' },
+  { name: 'monitoring_evaluation', label: 'Monitoring and Evaluation (M&E)' },
+  { name: 'finance', label: 'Finance (the Steward)' },
+  { name: 'secretariat', label: 'Secretariat (the Secretary)' },
+  { name: 'inventory', label: 'Inventory (the Guardian)' },
+  { name: 'transport_lead', label: 'Transport lead' },
+  { name: 'transport_dispatcher', label: 'Transport dispatcher' },
+  { name: 'transport_coordinator', label: 'Transport coordinator' },
+  { name: 'transport_conductor', label: 'Transport conductor' },
+];
+
+// Keeps only the grantable roles, in the shown order.
+export const sortGrantableRoles = <T extends { name: string }>(roles: T[]): T[] =>
+  GRANTABLE_ROLES.map((g) => roles.find((r) => r.name === g.name)).filter((r): r is T => r !== undefined);
+
+export const grantableRoleLabel = (name: string): string =>
+  GRANTABLE_ROLES.find((g) => g.name === name)?.label ?? formatRoleName(name);

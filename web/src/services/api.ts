@@ -811,7 +811,7 @@ export interface ApiRoutineCheck {
 }
 export interface ApiAttendanceStatus {
   day: string;
-  operations: { id: number; name: string }[];
+  operations: { id: number; name: string; venue_latitude?: number | null; venue_longitude?: number | null; venue_radius_m?: number | null }[];
   records: ApiAttendanceRecord[];
   // May open the list of who has checked in (Admin, M&E, Gideon, team lead).
   can_see_list?: boolean;

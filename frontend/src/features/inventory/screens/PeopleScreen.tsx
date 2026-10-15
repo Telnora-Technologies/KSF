@@ -9,6 +9,7 @@ import {
 import type { InventoryPersonHolding, HandOutOptions } from '../../../types'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
+import { itemParts, itemSentence } from '../../../utils/inventoryLabel'
 import DateField from '../../../components/DateField'
 import { todayWAT } from '../../../utils/calendarGrid'
 
@@ -144,12 +145,13 @@ const PersonView = ({ id, onBack }: { id: number; onBack: () => void }) => {
           const st = statusOf(h, first)
           return (
             <View key={`${h.item_id}-${h.operation_id ?? 0}`} style={styles.card}>
-              <Text style={styles.name}>{h.kind === 'counted' ? `${h.quantity} ${h.item_name}` : h.item_code}{h.overdue ? '  · OVERDUE' : ''}</Text>
+              <Text style={styles.name}>{h.kind === 'counted' ? `${h.quantity} ${h.item_name}` : itemParts(h.item_name, h.item_code).main}{h.overdue ? '  · OVERDUE' : ''}</Text>
+              {h.kind !== 'counted' && itemParts(h.item_name, h.item_code).sub ? <Text style={styles.code}>{itemParts(h.item_name, h.item_code).sub}</Text> : null}
               <Text style={styles.meta}>Since {day(h.since)}{h.due_at ? ` · back by ${day(h.due_at)}` : ''}{h.operation_name ? ` · for ${h.operation_name}` : ''}</Text>
               <Text style={[styles.status, { color: st.ok ? '#047857' : '#B45309' }]}>{st.ok ? '✓ ' : '… '}{st.text}</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-                <TouchableOpacity style={styles.btn} onPress={() => setDialog({ kind: 'return', line: h })} accessibilityRole="button" accessibilityLabel={`Mark ${h.item_code} returned`}><Text style={styles.btnText}>Mark returned</Text></TouchableOpacity>
-                <TouchableOpacity style={styles.btnOutline} onPress={() => setDialog({ kind: 'lost', line: h })} accessibilityRole="button" accessibilityLabel={`${h.item_code} is lost`}><Text style={styles.btnOutlineText}>Lost</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.btn} onPress={() => setDialog({ kind: 'return', line: h })} accessibilityRole="button" accessibilityLabel={`Mark ${itemSentence(h.item_name, h.item_code)} returned`}><Text style={styles.btnText}>Mark returned</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.btnOutline} onPress={() => setDialog({ kind: 'lost', line: h })} accessibilityRole="button" accessibilityLabel={`${itemSentence(h.item_name, h.item_code)} is lost`}><Text style={styles.btnOutlineText}>Lost</Text></TouchableOpacity>
               </View>
             </View>
           )
@@ -161,7 +163,7 @@ const PersonView = ({ id, onBack }: { id: number; onBack: () => void }) => {
         {view.earlier.length === 0 ? <Text style={styles.box}>Nothing has been returned or lost yet.</Text> : view.earlier.map((e) => (
           <View key={e.move_id} style={styles.card}>
             <Text style={styles.meta}>
-              <Text style={{ fontWeight: '800', color: theme.colors.text }}>{e.quantity > 1 ? `${e.quantity} ${e.item_name}` : e.item_code}</Text>
+              <Text style={{ fontWeight: '800', color: theme.colors.text }}>{e.quantity > 1 ? `${e.quantity} ${e.item_name}` : itemSentence(e.item_name, e.item_code)}</Text>
               {' '}{e.outcome === 'lost' ? 'lost' : 'returned'} · {day(e.at)}{e.condition ? ` · ${e.condition}` : ''}{e.operation_name ? ` · ${e.operation_name}` : ''}{e.note ? ` · “${e.note}”` : ''}
             </Text>
           </View>
@@ -222,7 +224,7 @@ const LineSheet = ({ dialog, view, first, onClose, onDone }: {
       setError(errText(e))
     }
   }
-  const title = dialog.kind === 'all' ? `Take everything back from ${first}` : dialog.kind === 'return' ? `Mark returned: ${dialog.line.item_code}` : `Lost: ${dialog.line.item_code}`
+  const title = dialog.kind === 'all' ? `Take everything back from ${first}` : dialog.kind === 'return' ? `Mark returned: ${itemSentence(dialog.line.item_name, dialog.line.item_code)}` : `Lost: ${itemSentence(dialog.line.item_name, dialog.line.item_code)}`
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.overlay}>
@@ -308,7 +310,8 @@ const HandOutForm = ({ personId, first, name, onDone }: { personId: number; firs
   const label = (r: Row) => {
     const it = byName.get(r.name)
     if (!it) return ''
-    if (it.kind === 'tracked' && r.itemId) return it.codes?.find((c) => c.item_id === r.itemId)?.code ?? it.name
+    if (it.kind === 'tracked' && r.itemId) { const c = it.codes?.find((x) => x.item_id === r.itemId)?.code
+      return c ? itemSentence(it.name, c) : it.name }
     return `${r.qty} ${it.name}`
   }
 
@@ -382,7 +385,7 @@ const HandOutForm = ({ personId, first, name, onDone }: { personId: number; firs
               </View>
               {it && it.kind === 'tracked' ? (
                 <TouchableOpacity style={styles.select} onPress={() => setPicker({ key: r.key, what: 'code' })} accessibilityRole="button" accessibilityLabel="Which number">
-                  <Text style={styles.selectText}>{r.itemId ? it.codes?.find((c) => c.item_id === r.itemId)?.code : `Any ${it.name} that is free`}</Text>
+                  <Text style={styles.selectText}>{r.itemId ? itemSentence(it.name, it.codes?.find((c) => c.item_id === r.itemId)?.code ?? it.name) : `Any ${it.name} that is free`}</Text>
                   <Ionicons name="chevron-down" size={18} color={theme.colors.textSecondary} />
                 </TouchableOpacity>
               ) : null}
@@ -434,7 +437,7 @@ const HandOutForm = ({ personId, first, name, onDone }: { personId: number; firs
         const row = rows.find((x) => x.key === (picker as any).key)
         const it = row ? byName.get(row.name) : undefined
         return (
-          <PickerSheet title="Which one?" options={[{ value: '0', label: `Any ${it?.name ?? ''} that is free` }, ...(it?.codes ?? []).map((c) => ({ value: String(c.item_id), label: c.code }))]}
+          <PickerSheet title="Which one?" options={[{ value: '0', label: `Any ${it?.name ?? ''} that is free` }, ...(it?.codes ?? []).map((c) => ({ value: String(c.item_id), label: itemSentence(it?.name, c.code) }))]}
             onPick={(v) => { update((picker as any).key, { itemId: Number(v), qty: 1 }); setPicker(null) }} onClose={() => setPicker(null)} />
         )
       })() : null}
@@ -474,6 +477,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   toggleText: { fontSize: 13, fontWeight: '800', color: theme.colors.text },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, backgroundColor: theme.colors.card, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border, padding: 12 },
   name: { fontSize: 15, fontWeight: '800', color: theme.colors.text },
+  code: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 1 },
   meta: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
   badge: { fontSize: 11, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', textTransform: 'uppercase' },
   badgeRed: { backgroundColor: '#FEE2E2', color: '#991B1B' },

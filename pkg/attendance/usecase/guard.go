@@ -48,6 +48,11 @@ func guardCheck(db *gorm.DB, actor userModel.Users, opID uint, kind string, req 
 			"Your phone says the location is fake. Turn off any fake-location app and try again.", nil, acc)
 	}
 
+	// Where first: someone far from the venue hears so before any fingerprint or phone check.
+	if err := guardVenue(db, actor, opID, kind, req); err != nil {
+		return "", err
+	}
+
 	// Which phone, and is it them: only newer app versions send these, older ones skip this part.
 	device := strings.TrimSpace(req.DeviceId)
 	if len(device) > 64 {
@@ -84,11 +89,18 @@ func guardCheck(db *gorm.DB, actor userModel.Users, opID uint, kind string, req 
 		}
 	}
 
+	return device, nil
+}
+
+// guardVenue is the position rule: inside the venue circle. It is checked BEFORE the fingerprint and phone rules, so a
+// person who is far away is told so at once and the attempt is still logged for the Admin.
+func guardVenue(db *gorm.DB, actor userModel.Users, opID uint, kind string, req model.CheckRequest) error {
+	acc := req.AccuracyM
 	// Where: inside the venue circle. Every operation has a pin; if one somehow has none there is
 	// nothing to measure against, so the position rule is skipped rather than locking people out.
 	if lat, lng, radius, ok := venuePin(db, opID); ok {
 		if acc != nil && *acc > worstAccuracyM {
-			return "", refuse(db, actor, opID, kind, model.ReasonWeakSignal,
+			return refuse(db, actor, opID, kind, model.ReasonWeakSignal,
 				"Your phone's GPS signal is too weak to confirm where you are. Move to open sky and try again.", nil, acc)
 		}
 		allowance := 0.0
@@ -101,12 +113,12 @@ func guardCheck(db *gorm.DB, actor userModel.Users, opID uint, kind string, req 
 		meters := geo.HaversineMeters(lat, lng, req.Latitude, req.Longitude)
 		if meters > radius+allowance {
 			rounded := float64(int(meters + 0.5))
-			return "", refuse(db, actor, opID, kind, model.ReasonOutside,
+			return refuse(db, actor, opID, kind, model.ReasonOutside,
 				fmt.Sprintf("You are %s from the venue. You must be within %d m of it to check %s. Go to the venue and try again.", farText(rounded), int(radius), kindWord(kind)),
 				&rounded, acc)
 		}
 	}
-	return device, nil
+	return nil
 }
 
 const wrongPhoneMsg = "This is not the phone you registered. Check in with your own phone. If you have a new phone, ask the Admin to reset your phone."

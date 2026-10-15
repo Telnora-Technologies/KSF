@@ -4476,6 +4476,7 @@ export const {
   useGetOperationTrailQuery,
   useFindPersonQuery,
   useGetRoutineChecksQuery,
+  useLazyGetRoutineChecksQuery,
   useCreateRoutineCheckMutation,
   useGetRoutineCheckAskOptionsQuery,
   useGetGuideMeQuery,

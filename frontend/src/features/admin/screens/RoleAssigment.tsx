@@ -19,7 +19,7 @@ import {
   useUpdateUserRolesMutation,
 } from '../../../state/features/apiSlice';
 import { User } from '../../../types';
-import { formatRoleName, getRoleIdsFromUserRoles } from '../../../utils/roleUtils';
+import { formatRoleName, getRoleIdsFromUserRoles, grantableRoleLabel, sortGrantableRoles } from '../../../utils/roleUtils';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 
@@ -38,7 +38,7 @@ const RoleAssignment: React.FC = () => {
   // The four Transport roles are permanent account roles too (a person keeps
   // them across programs and is then added to each program's team).
   const assignableRoles = useMemo(
-    () => roles.filter(r => ['admin', 'monitoring_evaluation', 'inventory', 'secretariat', 'finance', 'transport_lead', 'transport_dispatcher', 'transport_coordinator', 'transport_conductor'].includes(r.name)),
+    () => sortGrantableRoles(roles),
     [roles]
   );
   const [updateUserRoles] = useUpdateUserRolesMutation()
@@ -46,12 +46,15 @@ const RoleAssignment: React.FC = () => {
   const [selectedUser, setSelectedUser] = useState<User | null>(null)
   const [modalVisible, setModalVisible] = useState(false)
   const [userRoles, setUserRoles] = useState<number[]>([])
+  // False while the list of roles in the pop-up still has more below what is on screen.
+  const [rolesAtEnd, setRolesAtEnd] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
 
   const openModal = (user: User) => {
     setSelectedUser(user);
     const roleIds = getRoleIdsFromUserRoles(user.roles, roles);
     setUserRoles(roleIds);
+    setRolesAtEnd(false);
     setModalVisible(true);
   };
 
@@ -162,10 +165,20 @@ const RoleAssignment: React.FC = () => {
               Manage Roles for {selectedUser?.name}
             </Text>
             <Text style={styles.modalSubtitle}>
-              Admin, Monitoring/M&E and the four Transport roles are granted here — every other role
-              comes from an operation&apos;s roster instead.
+              Admin, Monitoring/M&E, Finance, Secretariat, Inventory and the four Transport roles are granted here. Every
+              other role comes from an operation&apos;s roster instead.
             </Text>
-            <ScrollView style={styles.modalScroll}>
+            <ScrollView
+              style={styles.modalScroll}
+              persistentScrollbar
+              showsVerticalScrollIndicator
+              scrollEventThrottle={64}
+              onScroll={(e) => {
+                const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent
+                setRolesAtEnd(layoutMeasurement.height + contentOffset.y >= contentSize.height - 12)
+              }}
+              onContentSizeChange={(_w, h) => { if (h < 1) setRolesAtEnd(true) }}
+            >
               {assignableRoles.map(role => (
                 <TouchableOpacity
                   key={role.id}
@@ -174,11 +187,11 @@ const RoleAssignment: React.FC = () => {
                     userRoles.includes(role.id) && styles.roleItemSelected
                   ]}
                   onPress={() => toggleRole(role.id)}
-                  accessibilityLabel={`Toggle ${formatRoleName(role.name)} role`}
+                  accessibilityLabel={`Toggle ${grantableRoleLabel(role.name)} role`}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: userRoles.includes(role.id) }}
                 >
-                  <Text style={styles.roleName}>{formatRoleName(role.name)}</Text>
+                  <Text style={styles.roleName}>{grantableRoleLabel(role.name)}</Text>
                   <View style={[
                     styles.checkbox,
                     userRoles.includes(role.id) && styles.checkboxSelected
@@ -190,6 +203,9 @@ const RoleAssignment: React.FC = () => {
                 </TouchableOpacity>
               ))}
             </ScrollView>
+            {assignableRoles.length > 4 && !rolesAtEnd ? (
+              <Text style={styles.scrollHint} accessibilityLabel="Scroll down for more roles">▼  Scroll for more roles ({assignableRoles.length} in all)</Text>
+            ) : null}
             <View style={styles.modalButtons}>
               <TouchableOpacity
                 style={[styles.button, styles.saveButton]}
@@ -316,7 +332,16 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     marginBottom: theme.spacing.m,
   },
   modalScroll: {
-    marginBottom: theme.spacing.m,
+    marginBottom: theme.spacing.s,
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  scrollHint: {
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '700',
+    color: theme.colors.primary,
+    marginBottom: theme.spacing.s,
   },
   roleItem: {
     flexDirection: 'row',

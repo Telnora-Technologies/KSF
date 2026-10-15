@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Shield, X, Save, Loader2 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { adminApi, authApi, ApiUser, ApiRole } from '../../services/api';
@@ -15,6 +15,20 @@ const getRoleIdsFromUserRoles = (userRoles: ApiUser['roles']): number[] =>
 
 const formatRoleName = (name: string) => name.replace(/_/g, ' ');
 
+// The roles the Admin can give here, in the order and plain words they are shown in.
+const GRANTABLE_ROLES: { name: string; label: string }[] = [
+  { name: 'admin', label: 'Admin' },
+  { name: 'monitoring_evaluation', label: 'Monitoring and Evaluation (M&E)' },
+  { name: 'finance', label: 'Finance (the Steward)' },
+  { name: 'secretariat', label: 'Secretariat (the Secretary)' },
+  { name: 'inventory', label: 'Inventory (the Guardian)' },
+  { name: 'transport_lead', label: 'Transport lead' },
+  { name: 'transport_dispatcher', label: 'Transport dispatcher' },
+  { name: 'transport_coordinator', label: 'Transport coordinator' },
+  { name: 'transport_conductor', label: 'Transport conductor' },
+];
+const grantableLabel = (name: string) => GRANTABLE_ROLES.find(g => g.name === name)?.label ?? formatRoleName(name);
+
 const RoleAssignment: React.FC = () => {
   const [users, setUsers] = useState<ApiUser[]>([]);
   const [roles, setRoles] = useState<ApiRole[]>([]);
@@ -22,9 +36,21 @@ const RoleAssignment: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   // Admin, M&E and the four Transport roles are permanent account roles.
-  const assignableRoles = roles.filter(r => ['admin', 'monitoring_evaluation', 'inventory', 'secretariat', 'finance', 'transport_lead', 'transport_dispatcher', 'transport_coordinator', 'transport_conductor'].includes(r.name));
+  const assignableRoles = GRANTABLE_ROLES
+    .map(g => roles.find(r => r.name === g.name))
+    .filter((r): r is ApiRole => r !== undefined);
+  // False while the list of roles in the pop-up still has more below what is on screen.
+  const [rolesAtEnd, setRolesAtEnd] = useState(false);
+  const rolesBox = useRef<HTMLDivElement>(null);
+  const checkRolesEnd = () => {
+    const el = rolesBox.current;
+    if (el) setRolesAtEnd(el.scrollTop + el.clientHeight >= el.scrollHeight - 8);
+  };
+
 
   const [selectedUser, setSelectedUser] = useState<ApiUser | null>(null);
+  // When the pop-up opens, work out at once whether every role fits (then no hint is needed).
+  useLayoutEffect(() => { if (selectedUser) checkRolesEnd(); }, [selectedUser, roles]); // eslint-disable-line react-hooks/exhaustive-deps
   const [userRoleIds, setUserRoleIds] = useState<number[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -124,19 +150,19 @@ const RoleAssignment: React.FC = () => {
 
       {selectedUser && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] flex flex-col">
             <div className="flex justify-between items-start mb-1">
               <h3 className="text-lg font-bold text-gray-900">Manage Roles for {selectedUser.firstname} {selectedUser.lastname}</h3>
               <button onClick={closeModal}><X className="w-5 h-5 text-gray-500" /></button>
             </div>
             <p className="text-xs text-gray-500 mb-4">
-              Admin, Monitoring/M&amp;E and the four Transport roles are granted here — every other
-              role comes from an operation&apos;s roster instead.
+              Admin, Monitoring/M&amp;E, Finance, Secretariat, Inventory and the four Transport roles are granted here.
+              Every other role comes from an operation&apos;s roster instead.
             </p>
-            <div className="space-y-2 mb-6">
+            <div ref={rolesBox} onScroll={checkRolesEnd} className="space-y-2 mb-2 overflow-y-auto min-h-0 pr-1">
               {assignableRoles.length > 0 ? assignableRoles.map(role => (
                 <label key={role.id} className="flex items-center justify-between p-3 border border-gray-200 rounded-md cursor-pointer hover:bg-gray-50">
-                  <span className="text-sm text-gray-900 capitalize">{formatRoleName(role.name)}</span>
+                  <span className="text-sm text-gray-900">{grantableLabel(role.name)}</span>
                   <input
                     type="checkbox"
                     checked={userRoleIds.includes(role.id)}
@@ -146,6 +172,10 @@ const RoleAssignment: React.FC = () => {
                 </label>
               )) : <p className="text-sm text-gray-500">No roles available.</p>}
             </div>
+            {assignableRoles.length > 4 && !rolesAtEnd && (
+              <div className="text-center text-xs font-bold text-blue-700 pt-1 pb-2" role="status">▼ Scroll for more roles ({assignableRoles.length} in all)</div>
+            )}
+            <div className="mb-4" />
             <div className="flex gap-3">
               <Button onClick={handleSave} disabled={isSaving} className="flex-1 bg-gray-900 hover:bg-gray-800 text-white">
                 {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}

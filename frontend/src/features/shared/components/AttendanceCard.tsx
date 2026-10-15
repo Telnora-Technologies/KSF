@@ -19,6 +19,7 @@ import type { AttendanceCheckPayload, AttendanceRecord } from '../../../types';
 import { venueDistanceText } from '../../../utils/distance';
 import { splitMyRequests, waitingDetail, waitingTitle } from '../../../utils/routineRequests';
 import { confirmItIsYou, getDeviceId } from '../../../utils/secureCheckIn';
+import { tooFarFromVenue, tooFarMessage } from '../../../utils/venueCheck';
 import { PendingEquipmentCard } from './PendingEquipmentCard'
 import { RequestEquipmentCard } from './RequestEquipmentCard';
 import { SecretariatForYouCard } from './SecretariatForYouCard';
@@ -92,9 +93,26 @@ const AttendanceMain: React.FC = () => {
     try {
       // Admin and M&E are exempt on the server, so they are not asked to prove it is them.
       const exempt = selectedRole === 'admin' || selectedRole === 'monitoring_evaluation';
-      const unlock_method = exempt ? undefined : await confirmItIsYou(kind === 'in' ? 'Confirm it is you to check in' : 'Confirm it is you to check out');
+      // Where first: a person who is far from the venue is told so at once, before any fingerprint is asked for.
       const where = await readPosition();
       const device_id = exempt ? undefined : await getDeviceId();
+      if (!exempt) {
+        const far = tooFarFromVenue(operations.find((o) => o.id === opId), where);
+        if (far) {
+          // Still tell the server, so the refused attempt is recorded for the Admin (it says "outside the venue"
+          // before it looks for a fingerprint). No fingerprint is sent, so nothing can be checked in by this.
+          let message = tooFarMessage(far.meters, far.radius, kind);
+          try {
+            await (kind === 'in' ? checkIn : checkOut)({ ...where, operation_id: opId, device_id }).unwrap();
+          } catch (e: any) {
+            const said = e?.data?.message;
+            if (typeof said === 'string' && said.includes('from the venue')) message = said;
+          }
+          Alert.alert('Could not ' + (kind === 'in' ? 'check in' : 'check out'), message);
+          return;
+        }
+      }
+      const unlock_method = exempt ? undefined : await confirmItIsYou(kind === 'in' ? 'Confirm it is you to check in' : 'Confirm it is you to check out');
       const payload: AttendanceCheckPayload = { ...where, operation_id: opId, device_id, unlock_method };
       if (kind === 'in') {
         const done = await checkIn(payload).unwrap();

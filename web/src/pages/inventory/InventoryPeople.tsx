@@ -3,6 +3,7 @@ import { Search, Plus, Minus, Loader2, X, Undo2, ChevronLeft, Clock, CheckCircle
 import {
   inventoryApi, ApiInventoryPerson, ApiInventoryPersonView, ApiInventoryPersonHolding, ApiInventoryHandOutOptions,
 } from '../../services/api';
+import { itemParts, itemSentence } from '../../utils/inventoryLabel';
 
 // The Hand-out desk: start from a PERSON. A searchable list of everyone, and for each person what they hold now
 // (with "Mark returned" and "Lost" on every line), what they gave back before, and a form to hand out several
@@ -196,9 +197,10 @@ const PersonPage: React.FC<{ id: number; onBack: () => void }> = ({ id, onBack }
                 <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="font-extrabold text-gray-900">
-                      {h.kind === 'counted' ? `${h.quantity} ${h.item_name}` : h.item_code}
+                      {h.kind === 'counted' ? `${h.quantity} ${h.item_name}` : itemParts(h.item_name, h.item_code).main}
                       {h.overdue && <span className="ml-2 text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-red-100 text-red-800">Overdue</span>}
                     </div>
+                    {h.kind !== 'counted' && itemParts(h.item_name, h.item_code).sub && <div className="text-xs text-gray-500">{itemParts(h.item_name, h.item_code).sub}</div>}
                     <div className="text-sm text-gray-600">
                       Since {day(h.since)}{h.due_at ? ` · back by ${day(h.due_at)}` : ''}{h.operation_name ? ` · for ${h.operation_name}` : ''}
                     </div>
@@ -224,7 +226,7 @@ const PersonPage: React.FC<{ id: number; onBack: () => void }> = ({ id, onBack }
             <div className="text-sm text-gray-600 bg-white rounded-xl border border-gray-200 p-4">Nothing has been returned or lost yet.</div>
           ) : view.earlier.map((e) => (
             <div key={e.move_id} className="bg-white rounded-xl border border-gray-200 p-3 text-sm text-gray-800">
-              <b>{e.quantity > 1 ? `${e.quantity} ${e.item_name}` : e.item_code}</b>{' '}
+              <b>{e.quantity > 1 ? `${e.quantity} ${e.item_name}` : itemSentence(e.item_name, e.item_code)}</b>{' '}
               {e.outcome === 'lost' ? <span className="text-red-700 font-bold">lost</span> : <span className="text-emerald-700 font-bold">returned</span>}
               <span className="text-gray-600"> · {day(e.at)}{e.condition ? ` · ${e.condition}` : ''}{e.operation_name ? ` · ${e.operation_name}` : ''}{e.note ? ` · “${e.note}”` : ''}</span>
             </div>
@@ -288,7 +290,7 @@ const LineDialogView: React.FC<{
     }
   };
 
-  const title = dialog.kind === 'all' ? `Take everything back from ${first}` : dialog.kind === 'return' ? `Mark returned: ${dialog.line.item_code}` : `Lost: ${dialog.line.item_code}`;
+  const title = dialog.kind === 'all' ? `Take everything back from ${first}` : dialog.kind === 'return' ? `Mark returned: ${itemSentence(dialog.line.item_name, dialog.line.item_code)}` : `Lost: ${itemSentence(dialog.line.item_name, dialog.line.item_code)}`;
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
       <div className="w-full max-w-md bg-white rounded-2xl p-5 space-y-3 max-h-[90vh] overflow-y-auto text-gray-900" onClick={(e) => e.stopPropagation()}>
@@ -341,7 +343,10 @@ const HandOutForm: React.FC<{ personId: number; first: string; name: string; onD
   const label = (r: Row) => {
     const it = byName.get(r.name);
     if (!it) return '';
-    if (it.kind === 'tracked' && r.itemId) return it.codes?.find((c) => c.item_id === r.itemId)?.code ?? it.name;
+    if (it.kind === 'tracked' && r.itemId) {
+      const c = it.codes?.find((x) => x.item_id === r.itemId)?.code;
+      return c ? itemSentence(it.name, c) : it.name;
+    }
     return `${r.qty} ${it.name}`;
   };
 
@@ -415,7 +420,7 @@ const HandOutForm: React.FC<{ personId: number; first: string; name: string; onD
               {it && it.kind === 'tracked' && (
                 <select className={field} value={r.itemId} aria-label="Which number" onChange={(e) => update(r.key, { itemId: Number(e.target.value), qty: 1 })}>
                   <option value={0}>Any {it.name} that is free</option>
-                  {(it.codes ?? []).map((c) => <option key={c.item_id} value={c.item_id}>{c.code}</option>)}
+                  {(it.codes ?? []).map((c) => <option key={c.item_id} value={c.item_id}>{itemSentence(it.name, c.code)}</option>)}
                 </select>
               )}
               {it && !(it.kind === 'tracked' && r.itemId) && (

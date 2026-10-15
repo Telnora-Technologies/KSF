@@ -89,8 +89,10 @@ var (
 	// Secretariat WORK, said by anybody who is not the Secretary.
 	secWallWork = []*regexp.Regexp{
 		regexp.MustCompile(`\b(plan|schedule|arrange|organi[sz]e|book|call|fix)\b.*\bmeetings?\b|\bset up (a|an|the) (new )?meeting\b|\bnew meeting\b`),
+		regexp.MustCompile(`^(a |the |our |new |another )?meetings? (with|for|about)\b|\b(want|need|like|have|got) to (have |hold |set up |arrange )?(a |an |the )?meetings? (with|for|about)\b`),
 		regexp.MustCompile(`\bap+rov\w*\b.*\b(letters?|memos?|circulars?)\b|\bsign off\b.*\b(letters?|memos?)\b|\bletters? (waiting|for approval)\b|\b(letters?|memos?|circulars?)\b.*\b(for|awaiting) approval\b`),
 		regexp.MustCompile(`\b(send|post|issue|put out|publish|write)\b (an? |the |a new |new )?(notices?|circulars?)\b|^notice (for|to)\b`),
+		regexp.MustCompile(`\b(send|issue|post)\b (an? |the |a new |new )?(letters?|memos?)\b`),
 		regexp.MustCompile(`\broll ?calls?\b|\btake attendance\b|\battendance (register|sheet)\b`),
 		regexp.MustCompile(`\b(register|log|enter|file)\b (an? |the )?(incoming |received )?letters?\b|\bwe received a letter\b|\bincoming letters?\b`),
 		regexp.MustCompile(`\b(draft|write|prepare|compose)\b.*\b(letters?|memos?)\b|\bletter to\b`),

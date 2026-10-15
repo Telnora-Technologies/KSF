@@ -5,6 +5,7 @@ import { useSelector } from 'react-redux';
 import { useLocalSearchParams } from 'expo-router';
 import {
   useGetRoutineChecksQuery,
+  useLazyGetRoutineChecksQuery,
   useCreateRoutineCheckMutation,
   useGetMyAttendanceQuery,
   useGetRoutineCheckAskOptionsQuery,
@@ -83,7 +84,7 @@ const RoutineCheckScreen = () => {
   // Requests that asked this person: still waiting, and the older ones (answered or expired).
   const { waiting, recent } = splitMyRequests(requests);
   // The request being answered right now (tapped in the list, or opened from a notification).
-  const { requestId } = useLocalSearchParams<{ requestId?: string }>();
+  const { requestId, checkId } = useLocalSearchParams<{ requestId?: string; checkId?: string }>();
   const [answeringId, setAnsweringId] = useState<number | null>(null);
   const [sentNote, setSentNote] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
@@ -100,6 +101,42 @@ const RoutineCheckScreen = () => {
       setGone(true);
     }
   }, [requestId, waiting, isLoadingRequests]);
+
+  // A notification about one check ("answered", "issue reported") opens the day that check was made on and
+  // highlights it. The server has no "find this check" call, so the last two weeks are searched, newest first.
+  const [findChecks] = useLazyGetRoutineChecksQuery();
+  const scrollRef = useRef<ScrollView>(null);
+  const [highlightId, setHighlightId] = useState<number | null>(null);
+  const cardTops = useRef<Record<number, number>>({});
+  const openedCheck = useRef<string | null>(null);
+  useEffect(() => {
+    const wanted = Number(checkId) || 0;
+    if (!wanted || openedCheck.current === checkId) return;
+    openedCheck.current = checkId ?? null;
+    (async () => {
+      for (let back = 0; back <= 14; back += 1) {
+        try {
+          const list = await findChecks({ day: back === 0 ? undefined : dayString(-back) }, true).unwrap();
+          if (list.some((c) => c.id === wanted)) {
+            setKind('');
+            setOpFilter(0);
+            setDayOffset(-back);
+            setHighlightId(wanted);
+            return;
+          }
+        } catch {
+          return;
+        }
+      }
+    })();
+  }, [checkId, findChecks]);
+  const scrollToCheck = (id: number) => {
+    const y = cardTops.current[id];
+    if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+  };
+  useEffect(() => {
+    if (highlightId !== null) scrollToCheck(highlightId);
+  }, [highlightId, checks.length]);
 
   const sendRequest = async () => {
     if (!askOption) return;
@@ -167,7 +204,7 @@ const RoutineCheckScreen = () => {
     <ScreenContainer edges={['top']}>
       <AppHeader title="Routine Check" subtitle="What is going on" icon="clipboard" showBackButton />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {sentNote && (
             <View style={[styles.banner, { borderColor: theme.colors.success }]}>
               <Ionicons name="checkmark-circle" size={18} color={theme.colors.success} />
@@ -451,7 +488,11 @@ const RoutineCheckScreen = () => {
             <Text style={styles.empty}>{dayOffset === 0 ? 'No routine checks yet today.' : 'No routine checks on this day.'}</Text>
           ) : (
             checks.map((c) => (
-              <View key={c.id} style={styles.checkCard}>
+              <View
+                key={c.id}
+                style={[styles.checkCard, c.id === highlightId && { borderColor: theme.colors.primary, borderWidth: 2 }]}
+                onLayout={(e) => { cardTops.current[c.id] = e.nativeEvent.layout.y; if (c.id === highlightId) scrollToCheck(c.id); }}
+              >
                 <View style={styles.checkTop}>
                   <Ionicons
                     name={c.status === 'issue' ? 'alert-circle' : 'checkmark-circle'}

@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native'
+import { useSelector } from 'react-redux'
+import { RootState } from '../../state/store'
 import type { PickedPhoto } from '../secretariat/components/PhotoParts'
 import { financeApi, FinPerson, FinAccount, FinAdvance, FinAdvanceStatus, FinReportBody, FinRetirement } from './financeApi'
 import { formatKobo, koboToPlain, parseNairaToKobo } from './money'
@@ -39,6 +41,8 @@ export type Person = FinPerson
 /** Search active people through the Finance-only list (name and roles only) and pick one. Typing waits a moment before it asks. */
 export const PersonPicker: React.FC<{ value: Person | null; onChange: (p: Person | null) => void }> = ({ value, onChange }) => {
   const { s, theme } = useFin()
+  // The server refuses an advance to the Steward herself, so she is not offered in her own list.
+  const myId = useSelector((state: RootState) => state.auth.user?.id)
   const [people, setPeople] = useState<FinPerson[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -53,10 +57,10 @@ export const PersonPicker: React.FC<{ value: Person | null; onChange: (p: Person
     let live = true
     setLoading(true); setLoadError(false)
     financeApi.people(asked, 20)
-      .then((r) => { if (live) { setPeople(r); setLoading(false) } })
+      .then((r) => { if (live) { setPeople(r.filter((p) => String(p.id) !== String(myId ?? ''))); setLoading(false) } })
       .catch(() => { if (live) { setLoadError(true); setLoading(false) } })
     return () => { live = false }
-  }, [asked, value])
+  }, [asked, value, myId])
   if (value) {
     return (
       <View style={{ gap: 4 }}>

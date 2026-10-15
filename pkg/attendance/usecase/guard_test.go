@@ -292,3 +292,30 @@ func TestResetDeviceSaysWhenThereWasNothingToReset(t *testing.T) {
 	_, err = ResetDeviceWithMessage(p[0], p[0].ID)
 	require.True(t, IsNotAdmin(err))
 }
+
+// The phone checks the distance before it asks for a fingerprint, and then sends the attempt with no unlock. The
+// server must log it as "outside the venue" (not as a missing unlock) and must not register the phone.
+func TestFarAttemptWithoutUnlockIsLoggedAsOutsideAndRegistersNothing(t *testing.T) {
+	db, _, p := gWorld(t, "una")
+	req := at(0.003) // ~333 m
+	req.UnlockMethod = ""
+	_, err := CheckIn(p[0], req)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "from the venue")
+	var a model.CheckAttempt
+	require.NoError(t, db.Where("user_id = ?", p[0].ID).First(&a).Error)
+	require.Equal(t, model.ReasonOutside, a.Reason)
+	var n int64
+	db.Model(&model.UserDevice{}).Where("user_id = ?", p[0].ID).Count(&n)
+	require.EqualValues(t, 0, n)
+}
+
+func TestMyStatusOperationsCarryTheVenueCircle(t *testing.T) {
+	_, _, p := gWorld(t, "una")
+	ops, err := CandidateOperations(p[0])
+	require.NoError(t, err)
+	require.Len(t, ops, 1)
+	require.NotNil(t, ops[0].VenueLatitude)
+	require.NotNil(t, ops[0].VenueRadiusM)
+	require.EqualValues(t, 100, *ops[0].VenueRadiusM)
+}

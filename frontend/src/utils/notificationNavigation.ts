@@ -109,10 +109,10 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
       // already answered or expired). Reachable by every role (see canAccessScreen).
       return referenceId ? `/(app)/routineCheck?requestId=${referenceId}` : '/(app)/routineCheck';
     case 'routine_check':
-      // A routine check that reported an issue, sent to the operation's Gideon.
-      // The Routine Check screen is reachable by every role and lists today's
-      // checks the person may see.
-      return '/(app)/routineCheck';
+      // A routine check that was answered, or that reported an issue; the reference id is the check itself.
+      // The Routine Check screen is reachable by every role. It opens the day of that check and highlights it
+      // (and just opens the screen when the check is not found).
+      return referenceId ? `/(app)/routineCheck?checkId=${referenceId}` : '/(app)/routineCheck';
     case 'left_area':
     case 'gone_quiet':
       // Someone checked in left (or is back in) the venue circle; the reference id

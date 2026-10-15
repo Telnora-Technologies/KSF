@@ -192,6 +192,7 @@ func menu(db *gorm.DB, actor userModel.Users) []model.Option {
 	opts := make([]model.Option, 0, len(mine))
 	admin := isAdmin(actor)
 	secretary := secUsecase.IsSecretary(actor)
+	finOnly := financeOnly(db, actor)
 	for _, fl := range mine {
 		// The Admin keeps a short menu: the Secretariat is the Secretary's work, so only "my actions" is offered.
 		if admin && strings.HasPrefix(fl.ID, "sec-") && fl.ID != "sec-my-actions" {
@@ -199,6 +200,10 @@ func menu(db *gorm.DB, actor userModel.Users) []model.Option {
 		}
 		// The analytics have two entry points on the menu; "why did it change" is reached by typing or a follow-up.
 		if fl.ID == "ins-why" || strings.HasPrefix(fl.ID, "adm-") {
+			continue
+		}
+		// A person who is only in Finance sees only Finance buttons (and "Teach me"): no equipment, check-ins or Secretariat.
+		if finOnly && !isFinanceFlow(fl.ID) && fl.ID != "tutor-menu" {
 			continue
 		}
 		// Finance (the Faithful Steward): only the few entry points on its own menu; nothing of it for anyone else.
@@ -358,9 +363,13 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 		first := advance(db, actor, fl, f, model.Request{})
 		// A name that could be several people: offer them as buttons straight away.
 		if first.Ask != nil {
-			if hints := u.hints[first.Ask.Field]; len(hints) > 0 && first.Ask.Kind == model.KindPerson {
+			hints := u.hints[first.Ask.Field]
+			if len(hints) == 0 && first.Ask.Field == "holder" && f["holder_ask"] == "1" { // set by the flow's own reading of the sentence
+				_, hints = possessiveHints(db, text)
+			}
+			if len(hints) > 0 && first.Ask.Kind == model.KindPerson {
 				first.Ask.Options = hints
-				pre = append(pre, "I found these people. Tap the right one:")
+				pre = append(pre, whichPersonLine(hints))
 			}
 		}
 		first.Messages = append(pre, first.Messages...)
@@ -499,7 +508,7 @@ func askFor(db *gorm.DB, fd fieldDef, f fields) *model.Ask {
 	switch fd.Kind {
 	case model.KindYesNo:
 		ask.Options = yesNoOptions()
-	case model.KindChoice, model.KindDate:
+	case model.KindChoice, model.KindDate, model.KindPerson:
 		if fd.Options != nil {
 			ask.Options = fd.Options(db, f)
 		}
@@ -654,6 +663,10 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 		}
 	}
 
+	// "Kemi returned the vest" with two Kemis: once the person is chosen, the number comes from what they hold.
+	if f["return_all"] == "1" || f["invitee_ask"] == "1" {
+		autoFill(db, fl, f)
+	}
 	remember(actor.ID, fl, f, false)
 
 	if pending = pendingField(fl, f); pending != nil {

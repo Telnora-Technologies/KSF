@@ -99,6 +99,8 @@ export function notificationOpenPath(referenceType: string | undefined, pathname
   const page = target.pages.find((p) => available.includes(p));
   if (!page) return null;
   if (referenceType === 'routine_check_request' && referenceId) return `${base}?page=${page}&request=${referenceId}`;
+  // A routine check that was answered or reported an issue: the page opens the day of that check and highlights it.
+  if (referenceType === 'routine_check' && referenceId) return `${base}?page=${page}&check=${referenceId}`;
   if (referenceType === 'finding' && referenceId) return `${base}?page=${page}&id=${referenceId}`;
   return `${base}?page=${page}`;
 }

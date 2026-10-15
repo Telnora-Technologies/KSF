@@ -6,6 +6,7 @@ import {
 } from '../../../state/features/apiSlice'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
+import { itemSentence } from '../../../utils/inventoryLabel'
 
 // Reports for the Guardian: who holds what, whether an operation is ready, and patterns worth a look. All worked
 // out from the real records. (The Assistant also answers these by typing: "is Rising Sun ready", "who has radio 14".)
@@ -53,7 +54,7 @@ const ReportsScreen = () => {
         ) : (
           <View style={{ gap: 6 }}>
             {holders.slice(0, 40).map((h, i) => (
-              <Text key={i} style={styles.line}>• {h.holder_name} has {h.quantity} {h.item_code}{h.overdue ? '  · OVERDUE' : ''}{h.confirmed ? '' : '  · not confirmed'}</Text>
+              <Text key={i} style={styles.line}>• {h.holder_name} has {h.quantity} {itemSentence(h.item_name, h.item_code)}{h.overdue ? '  · OVERDUE' : ''}{h.confirmed ? '' : '  · not confirmed'}</Text>
             ))}
           </View>
         ))}

@@ -12,6 +12,7 @@ import { AppHeader } from '../../shared/components/AppHeader'
 import DateField from '../../../components/DateField'
 import { todayWAT } from '../../../utils/calendarGrid'
 import { TourModalScope, TourTarget } from '../../tutor/TourTarget'
+import { itemParts, itemSentence } from '../../../utils/inventoryLabel'
 
 // Wraps a child in a tutor marker only when an id is given (used for "the first one on the list").
 const MaybeTour = ({ id, children }: { id?: string; children: React.ReactElement }) => (id ? <TourTarget id={id}>{children}</TourTarget> : children)
@@ -80,20 +81,21 @@ const ItemsScreen = () => {
             {rows.map((i) => (
               <View key={i.id} style={styles.row}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.name}>{i.code}{i.low ? '  · LOW' : ''}{i.condition !== 'good' ? `  · ${i.condition.replace('_', ' ')}` : ''}</Text>
+                  <Text style={styles.name}>{itemParts(i.name, i.code).main}{i.low ? '  · LOW' : ''}{i.condition !== 'good' ? `  · ${i.condition.replace('_', ' ')}` : ''}</Text>
+                  {itemParts(i.name, i.code).sub ? <Text style={styles.code}>{itemParts(i.name, i.code).sub}</Text> : null}
                   <Text style={styles.meta}>{i.on_hand} in the store · {i.out} out{i.location_name ? ` · ${i.location_name}` : ''}</Text>
                 </View>
                 <MaybeTour id={groups[0]?.[1][0]?.id === i.id ? 'inv.issue_button' : undefined}>
-                <TouchableOpacity style={[styles.btn, i.on_hand < 1 && { opacity: 0.4 }]} disabled={i.on_hand < 1} onPress={() => setDialog({ kind: 'issue', item: i })} accessibilityRole="button" accessibilityLabel={`Issue ${i.code}`}>
+                <TouchableOpacity style={[styles.btn, i.on_hand < 1 && { opacity: 0.4 }]} disabled={i.on_hand < 1} onPress={() => setDialog({ kind: 'issue', item: i })} accessibilityRole="button" accessibilityLabel={`Issue ${itemSentence(i.name, i.code)}`}>
                   <Text style={styles.btnText}>Issue</Text>
                 </TouchableOpacity>
                 </MaybeTour>
                 <MaybeTour id={groups[0]?.[1][0]?.id === i.id ? 'inv.return_button' : undefined}>
-                <TouchableOpacity style={[styles.btnOutline, i.out < 1 && { opacity: 0.4 }]} disabled={i.out < 1} onPress={() => setDialog({ kind: 'return', item: i })} accessibilityRole="button" accessibilityLabel={`Take back ${i.code}`}>
+                <TouchableOpacity style={[styles.btnOutline, i.out < 1 && { opacity: 0.4 }]} disabled={i.out < 1} onPress={() => setDialog({ kind: 'return', item: i })} accessibilityRole="button" accessibilityLabel={`Take back ${itemSentence(i.name, i.code)}`}>
                   <Text style={styles.btnOutlineText}>Back</Text>
                 </TouchableOpacity>
                 </MaybeTour>
-                <TouchableOpacity style={styles.btnIcon} onPress={() => setDialog({ kind: 'rename', item: i })} accessibilityRole="button" accessibilityLabel={`Rename ${i.code}`}>
+                <TouchableOpacity style={styles.btnIcon} onPress={() => setDialog({ kind: 'rename', item: i })} accessibilityRole="button" accessibilityLabel={`Rename ${itemSentence(i.name, i.code)}`}>
                   <Ionicons name="create-outline" size={20} color={theme.colors.primary} />
                 </TouchableOpacity>
               </View>
@@ -133,7 +135,7 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
     const list = words.length === 0 ? named : named.filter((p: any) => words.every((w) => `${p.name} ${p.user_name || ''}`.toLowerCase().includes(w)))
     return list.slice(0, 5)
   }, [people, personSearch])
-  const title = dialog.kind === 'add' ? 'Add stock' : dialog.kind === 'rename' ? `Rename ${dialog.item.code}` : dialog.kind === 'issue' ? `Issue ${dialog.item.code}` : `Take back ${dialog.item.code}`
+  const title = dialog.kind === 'add' ? 'Add stock' : dialog.kind === 'rename' ? `Rename ${itemSentence(dialog.item.name, dialog.item.code)}` : dialog.kind === 'issue' ? `Issue ${itemSentence(dialog.item.name, dialog.item.code)}` : `Take back ${itemSentence(dialog.item.name, dialog.item.code)}`
   const busy = issuing || returning || adding || renaming
 
   const go = async () => {
@@ -239,6 +241,7 @@ const createStyles = (theme: any) => StyleSheet.create({
   group: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: theme.colors.textSecondary, textTransform: 'uppercase', marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.colors.card, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border, padding: 12 },
   name: { fontSize: 15, fontWeight: '800', color: theme.colors.text },
+  code: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 1 },
   meta: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
   btn: { backgroundColor: theme.colors.primary, borderRadius: 10, paddingHorizontal: 14, height: 38, alignItems: 'center', justifyContent: 'center' },
   btnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },

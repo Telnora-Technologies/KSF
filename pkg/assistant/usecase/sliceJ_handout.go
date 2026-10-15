@@ -156,15 +156,21 @@ func possessivePerson(db *gorm.DB, text string, f fields) {
 	if _, set := f["person"]; set {
 		return
 	}
+	if id, _ := possessiveHints(db, text); id != "" {
+		f["person"] = id
+	}
+}
+
+// possessiveHints finds the person a sentence names ("kemi's radios" counts as kemi): the one person, or the few it
+// might be (several people with the same name).
+func possessiveHints(db *gorm.DB, text string) (string, []model.Option) {
 	toks := strings.Fields(normalise(text))
 	for i, t := range toks {
 		if len(t) > 3 && strings.HasSuffix(t, "s") {
 			toks[i] = strings.TrimSuffix(t, "s")
 		}
 	}
-	if id, _ := extractPerson(db, toks, strings.Join(toks, " "), map[string]bool{}); id != "" {
-		f["person"] = id
-	}
+	return extractPerson(db, toks, strings.Join(toks, " "), map[string]bool{})
 }
 
 // collectedRe: the Guardian says the person TOOK it from his hands ("Kemi collected 2 radios", "took", "collected in
@@ -444,6 +450,10 @@ func preReturn(db *gorm.DB, text string, f fields) []string {
 	}
 	pid := personID(f)
 	if pid == 0 {
+		// Two people share the name said: once they are chosen, everything that person holds of it comes back.
+		if _, hints := possessiveHints(db, text); sharedFirstName(hints) != "" {
+			f["return_all"] = "1"
+		}
 		return said
 	}
 	if held := heldByPerson(db, f["item"], pid); held > 0 {
@@ -459,14 +469,12 @@ const personHoldsPrefix = "person:"
 
 // personHoldsPre turns "what is Kemi holding" (a person and no item) into the question of "inv-who-has".
 func personHoldsPre(db *gorm.DB, text string, f fields) []string {
-	toks := strings.Fields(normalise(text))
-	for i, t := range toks {
-		if len(t) > 3 && strings.HasSuffix(t, "s") {
-			toks[i] = strings.TrimSuffix(t, "s")
-		}
-	}
-	id, _ := extractPerson(db, toks, strings.Join(toks, " "), map[string]bool{})
+	id, hints := possessiveHints(db, text)
 	if id == "" {
+		// Two people share the name said ("Kemi"): the flow asks "Which Kemi?" and goes on with the one chosen.
+		if sharedFirstName(hints) != "" {
+			f["holder_ask"] = "1"
+		}
 		return nil
 	}
 	f["name"] = personHoldsPrefix + id
@@ -521,4 +529,26 @@ func personHoldsLookup(actor userModel.Users, id uint) (result, error) {
 	}
 	follow = append([]model.Option{{Value: "takeback-" + idText(id), Label: "Take everything back from " + short, Flow: "inv2-takeback", Fields: map[string]string{"person": idText(id), "what": model.Skip}}}, follow...)
 	return result{Messages: msgs, Follow: follow}, nil
+}
+
+// returnQtyField is the "how many came back" question of a single-item return. When the sentence named a person who
+// has to be chosen first ("Kemi returned the vest" with two Kemis) and gave no number, the question waits for the
+// person and is then answered with everything that person holds of the item.
+func returnQtyField(prompt string) fieldDef {
+	fd := qtyField(prompt)
+	fd.When = func(f fields) bool { return f["return_all"] != "1" || f["person"] != "" }
+	fd.Auto = func(db *gorm.DB, f fields) (string, bool) {
+		if f["return_all"] != "1" || f["item"] == "" {
+			return "", false
+		}
+		pid := personID(f)
+		if pid == 0 {
+			return "", false
+		}
+		if held := heldByPerson(db, f["item"], pid); held > 0 {
+			return strconv.Itoa(held), true
+		}
+		return "", false
+	}
+	return fd
 }

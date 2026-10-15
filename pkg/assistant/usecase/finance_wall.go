@@ -17,6 +17,7 @@ package usecase
 import (
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/ksf-service/pkg/assistant/model"
 	finUsecase "github.com/ksf-service/pkg/finance/usecase"
@@ -63,6 +64,9 @@ var (
 		regexp.MustCompile(`\b(payment vouchers?|vouchers?|advance slips?)\b|\b(ksf|pv) 20\d\d \d{1,5}\b|\bas 20\d\d 0\d{3}\b`),
 		regexp.MustCompile(`\b(print|reprint|re print|issue|reissue|download|duplicate|copy of|copies of|another copy of)\b.*\b(receipts?|slips?)\b|\b(give|get|send|need|want)( me| us)?( the| a| an| my| our)?( official| new| another)? receipts?\b|\b(last|latest|recent)\b.*\breceipts?\b|\breceipts? (for|from|of) \w+.*\d{3,}`),
 	}
+	// paper and gatherings of the Secretariat, and "finance" as the place or the people they are for
+	wallPaperWord     = regexp.MustCompile(`\b(letters?|memos?|circulars?|notices?|meetings?|invit\w+|appointments?|minutes|agenda|visit|visiting|brief|briefing)\b`)
+	wallPlaceFinance  = regexp.MustCompile(`\bfinance (office|offices|department|departments|dept|team|teams|unit|desk|section|staff|people|folks|committee|head|heads|officers?)\b|\b(to|for|from|with|at|in|of|between) (the |our |a |your )?finance\b`)
 	strongMoneyVerbRe = regexp.MustCompile(`\b(pay|paid|pays|paying|payment|payments|spent|expense|advance|owe|owed|transfer|deposit|withdraw|donation|donated|tithe|budget|allocate|allocated|reverse|reversed)\b`)
 	payRecordRe       = regexp.MustCompile(`\b(record|log|enter|add|post|make|new)\b.*\b(payment|payments|expense|expenses|income)\b`)
 	moneyVerbRe       = regexp.MustCompile(`\b(pay|paid|pays|paying|payment|give|gave|send|sent|spent|spend|record|received|collected|transfer|move|reverse|budget|allocate|allocated|release|released|owe|afford|cost|count|counted|deposit|withdraw|advance|expense|buy|bought|settle)\b`)
@@ -74,6 +78,31 @@ func looksFinancial(raw string, hasItem bool) bool {
 	n := spoken(normalise(raw))
 	if n == "" || wallVeto.MatchString(n) {
 		return false
+	}
+	// "a letter to the finance office", "a meeting with the finance team": Finance is only the place or the people
+	// the Secretariat's paper goes to. Take that phrase out and judge what is left (a real money question that is
+	// also in the sentence still counts).
+	if wallPaperWord.MatchString(n) && wallPlaceFinance.MatchString(n) {
+		rest := strings.TrimSpace(wallPlaceFinance.ReplaceAllString(n, " "))
+		if wallStrong.MatchString(rest) || wallFinance.MatchString(rest) {
+			return true
+		}
+		if !hasItem {
+			for _, re := range wallSoft {
+				if re.MatchString(rest) {
+					return true
+				}
+			}
+		}
+		for _, re := range wallLoose {
+			if re.MatchString(rest) {
+				return true
+			}
+		}
+		if m, ok := findMoney(raw, false); ok && m.Problem == "" && (m.Marked || m.Kobo >= 10000) {
+			return true
+		}
+		return payRecordRe.MatchString(rest)
 	}
 	if wallStrong.MatchString(n) || wallFinance.MatchString(n) {
 		return true
@@ -196,4 +225,37 @@ func financeDeleteAnswer(actor userModel.Users, n string) (string, bool) {
 		return financeRefusal, true
 	}
 	return "", false
+}
+
+// financeOnly says whether the Finance role is all this person has: no other role, and no place on a running
+// operation. Their Assistant shows Finance buttons only (no equipment, check-ins or Secretariat buttons that mean
+// nothing to them). A Finance holder who also holds another role keeps that role's buttons.
+func financeOnly(db *gorm.DB, actor userModel.Users) bool {
+	if !finUsecase.IsFinance(actor) {
+		return false
+	}
+	for _, ur := range actor.Roles {
+		if ur.Role != nil && ur.Role.Name != userModel.ROLE_FINANCE {
+			return false
+		}
+	}
+	return !hasPlace(db, actor, func(myPlace) bool { return true })
+}
+
+// dedupeOptions drops a button that appears twice (same task, same label, same preset answers).
+func dedupeOptions(in []model.Option) []model.Option {
+	seen := map[string]bool{}
+	out := make([]model.Option, 0, len(in))
+	for _, o := range in {
+		key := o.Flow + "|" + o.Label + "|" + o.Value
+		if o.Flow != "" && len(o.Fields) == 0 {
+			key = o.Flow + "|" + o.Label
+		}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, o)
+	}
+	return out
 }

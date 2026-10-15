@@ -120,6 +120,11 @@ type View struct {
 type OperationRef struct {
 	ID   uint   `json:"id"`
 	Name string `json:"name"`
+	// The venue circle, so the phone can say "you are too far" before it asks for a fingerprint. Nil when the
+	// operation has no venue pin. The server still decides; this is only so the phone can warn early.
+	VenueLatitude  *float64 `json:"venue_latitude,omitempty"`
+	VenueLongitude *float64 `json:"venue_longitude,omitempty"`
+	VenueRadiusM   *uint    `json:"venue_radius_m,omitempty"`
 }
 
 // MyStatus is what the Check In card needs: where the person may check in,

@@ -95,6 +95,37 @@ const RoutineChecksPage: React.FC = () => {
   // Answering a request locks the check to that request's operation.
   const opId = answering ? answering.operation_id : needsChoice ? chosenOp ?? undefined : operations[0]?.id;
   const linkedRequest = new URLSearchParams(location.search).get('request');
+  // A notification about one check ("answered", "issue reported") opens the day that check was made on and
+  // highlights it. The server has no "find this check" call, so the last two weeks are searched, newest first.
+  const linkedCheck = new URLSearchParams(location.search).get('check');
+  const [highlightId, setHighlightId] = useState<number | null>(null);
+  const openedCheck = useRef<string | null>(null);
+  useEffect(() => {
+    const wanted = Number(linkedCheck) || 0;
+    if (!wanted || openedCheck.current === linkedCheck) return;
+    openedCheck.current = linkedCheck;
+    (async () => {
+      for (let back = 0; back <= 14; back += 1) {
+        const d = new Date(Date.now() + 3600 * 1000 - back * 86400 * 1000).toISOString().slice(0, 10);
+        try {
+          const res = await routineCheckApi.list({ day: back === 0 ? undefined : d });
+          if (res.success && Array.isArray(res.data) && res.data.some((c) => c.id === wanted)) {
+            setKind('');
+            setOpFilter(0);
+            setDay(back === 0 ? '' : d);
+            setHighlightId(wanted);
+            return;
+          }
+        } catch {
+          return;
+        }
+      }
+    })();
+  }, [linkedCheck]);
+  useEffect(() => {
+    if (highlightId === null) return;
+    document.getElementById(`routine-check-${highlightId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [highlightId, checks]);
   useEffect(() => {
     const wanted = Number(linkedRequest) || 0;
     if (!wanted || openedFromLink.current === linkedRequest || !requestsLoaded) return;
@@ -389,7 +420,7 @@ const RoutineChecksPage: React.FC = () => {
       ) : (
         <div className="space-y-2">
           {shownChecks.map((c) => (
-            <div key={c.id} className="bg-white rounded-xl border border-gray-200 p-4 space-y-1.5">
+            <div key={c.id} id={`routine-check-${c.id}`} className={`bg-white rounded-xl border p-4 space-y-1.5 ${c.id === highlightId ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-gray-200'}`}>
               <div className="flex items-center gap-2">
                 {c.status === 'issue' ? <AlertCircle className="w-4 h-4 text-red-600 shrink-0" /> : <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" />}
                 <span className="flex-1 font-extrabold text-gray-900">{`${c.firstname} ${c.lastname}`.trim() || `User #${c.user_id}`}</span>

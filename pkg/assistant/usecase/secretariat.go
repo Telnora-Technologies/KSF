@@ -189,17 +189,19 @@ func secretariatFlows() []flowDef {
 		{
 			ID: "sec-plan-meeting", Title: "Plan a meeting", Who: secretaryWho,
 			Keywords: []string{"plan a meeting", "schedule a meeting", "set a meeting", "call a meeting", "new meeting", "arrange a meeting", "book a meeting"},
+			Pre:      planMeetingPre,
 			Fields: []fieldDef{
 				{Key: "title", Kind: model.KindText, Prompt: "What is the meeting about? (its title)", Check: checkName(160, "title")},
 				{Key: "date", Kind: model.KindDate, Prompt: "Which day?", Options: dueOptions, Check: func(db *gorm.DB, v string, f fields) (string, error) { return parseDate(v) }},
 				{Key: "time", Kind: model.KindTime, Prompt: "At what time? (for example 10:00 or 2 pm)", Check: func(db *gorm.DB, v string, f fields) (string, error) { return parseTime(v) }},
-				{Key: "people", Kind: model.KindText, Prompt: "Who should come? Type names separated by commas.", Check: checkName(400, "names")},
+				meetingInviteeField(),
+				{Key: "people", Kind: model.KindText, Prompt: "Who should come? Type names separated by commas.", Check: checkName(400, "names"), Auto: meetingPeopleAuto},
 				{Key: "venue", Kind: model.KindText, Prompt: "Where? (optional)", Optional: true, SkipLabel: "Venue to be told", Check: checkName(160, "venue")},
 			},
 			Summary: func(db *gorm.DB, f fields) []string {
 				ids, guests := secSplitPeople(f["people"])
 				when := f["date"] + " " + f["time"]
-				lines := []string{fmt.Sprintf("Plan “%s” on %s at %s with %d invited.", f["title"], prettyDate(f["date"]), f["time"], len(ids)+len(guests))}
+				lines := []string{fmt.Sprintf("Plan “%s” on %s at %s with %d invited.", f["title"], prettyDate(f["date"]), f["time"], len(ids)+len(guests)), "Invited: " + f["people"]}
 				if len(guests) > 0 {
 					lines = append(lines, "Guests with no account (written in the minutes only): "+strings.Join(guests, ", "))
 				}

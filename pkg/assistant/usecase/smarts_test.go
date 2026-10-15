@@ -82,7 +82,7 @@ func TestGoBackStartAgainAndCancel(t *testing.T) {
 	require.NotContains(t, r.Fields, "date", "everything was cleared")
 	r = send(t, w.sec, r, "never mind", "", false)
 	require.True(t, r.Done)
-	require.Contains(t, said(r), "cancelled")
+	require.Contains(t, said(r), "I stopped")
 }
 
 func TestWhyExplainsTheQuestionAndTheSummary(t *testing.T) {

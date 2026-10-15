@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, Search } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
 import { financeApi, FinPerson, FinAccount, FinAdvance, FinAdvanceStatus, FinReportBody, FinRetirement } from '../../services/financeApi';
 import { formatKobo, koboToPlain, parseNairaToKobo } from './money';
 import { Badge, Btn, ConfirmDialog, ErrorBox, Field, inputCls, Modal, MoneyField, plainDate, ReceiptLink, ReceiptPhotoField, Select, textareaCls } from './ui';
@@ -19,6 +20,9 @@ export const AdvanceStatusBadge: React.FC<{ status: FinAdvanceStatus }> = ({ sta
 
 /** Search active people through the Finance-only list (name and roles only) and pick one. Typing waits a moment before it asks. */
 export const PersonPicker: React.FC<{ value: FinPerson | null; onChange: (p: FinPerson | null) => void }> = ({ value, onChange }) => {
+  // The server refuses an advance to the Steward herself, so she is not offered in her own list.
+  const { user } = useAuth();
+  const myId = user?.id;
   const [people, setPeople] = useState<FinPerson[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -33,10 +37,10 @@ export const PersonPicker: React.FC<{ value: FinPerson | null; onChange: (p: Fin
     let live = true;
     setLoading(true); setLoadError(false);
     financeApi.people(asked, 20)
-      .then((r) => { if (live) { setPeople(r); setLoading(false); } })
+      .then((r) => { if (live) { setPeople(r.filter((p) => String(p.id) !== String(myId ?? ''))); setLoading(false); } })
       .catch(() => { if (live) { setLoadError(true); setLoading(false); } });
     return () => { live = false; };
-  }, [asked, value]);
+  }, [asked, value, myId]);
   if (value) {
     return (
       <div className="space-y-1">

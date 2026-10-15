@@ -1500,7 +1500,7 @@ export interface AttendanceRecord {
 
 export interface AttendanceStatus {
   day: string;
-  operations: { id: number; name: string }[];
+  operations: { id: number; name: string; venue_latitude?: number | null; venue_longitude?: number | null; venue_radius_m?: number | null }[];
   records: AttendanceRecord[];
   // May open the list of who has checked in (Admin, M&E, Gideon, team lead).
   can_see_list?: boolean;
@@ -1810,7 +1810,7 @@ export interface InventoryItem {
   location_name?: string; on_hand: number; out: number; low: boolean; due_service: boolean; min_level: number;
 }
 export interface InventoryResult { moves: { id: number; item_code: string; quantity: number; can_undo: boolean }[]; warnings: string[]; message: string }
-export interface InventoryHolder { item_code: string; holder_name: string; quantity: number; since: string; due_at?: string; overdue: boolean; confirmed: boolean }
+export interface InventoryHolder { item_code: string; item_name?: string; holder_name: string; quantity: number; since: string; due_at?: string; overdue: boolean; confirmed: boolean }
 export interface InventoryLow { item_id: number; name: string; on_hand: number; min: number; reason: string }
 export interface InventoryAttention { low: InventoryLow[]; overdue: InventoryHolder[]; service: InventoryLow[]; damaged: InventoryLow[]; requests_waiting: number }
 export interface InventoryRequest { id: number; operation_name: string; requester_name: string; status: string; note?: string; decision_note?: string; lines: { name: string; quantity: number; available: number }[] }

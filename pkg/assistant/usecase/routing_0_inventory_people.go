@@ -7,6 +7,7 @@ package usecase
 // always went. Every rule is for a flow only the Guardian and the Admin may use: for anyone else nothing starts.
 
 import (
+	"github.com/ksf-service/pkg/assistant/model"
 	"regexp"
 	"strings"
 )
@@ -18,8 +19,29 @@ var (
 )
 
 // onePersonOnly: the sentence is about one person (a typo that leaves one candidate still counts), not an operation.
+// Two or more people who share the first name that was said ("Kemi" when there are two Kemis) still count as ONE
+// person who has to be chosen: the flow asks "Which Kemi?". Two different names ("Kemi and Tom") do not.
 func onePersonOnly(c *phraseCtx) bool {
-	return c.HasPerson() && c.personOpts <= 1 && !c.HasNamedOperation()
+	return c.HasPerson() && (c.personOpts <= 1 || sharedFirstName(c.personHints) != "") && !c.HasNamedOperation()
+}
+
+// sharedFirstName: when every candidate has the same first name it returns that name ("Kemi"), else "".
+func sharedFirstName(hints []model.Option) string {
+	name := ""
+	for _, h := range hints {
+		f := strings.Fields(h.Label)
+		if len(f) == 0 {
+			return ""
+		}
+		if name != "" && !strings.EqualFold(name, f[0]) {
+			return ""
+		}
+		name = f[0]
+	}
+	if len(hints) < 2 {
+		return ""
+	}
+	return name
 }
 
 func distinctItemCount(c *phraseCtx) int {
@@ -63,4 +85,13 @@ func init() {
 			veto(peopleMoveVeto + `|\b(issue|not|nt)\b`).
 			needs(func(c *phraseCtx) bool { return onePersonOnly(c) && distinctItemCount(c) == 1 }),
 	)
+}
+
+// whichPersonLine is what the Assistant says above the buttons of several people it found: "Which Kemi? Tap the
+// right one:" when they share the first name that was said, else the general line.
+func whichPersonLine(hints []model.Option) string {
+	if n := sharedFirstName(hints); n != "" {
+		return "Which " + n + "? Tap the right one:"
+	}
+	return "I found these people. Tap the right one:"
 }

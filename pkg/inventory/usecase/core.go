@@ -602,10 +602,10 @@ func issueTx(tx *gorm.DB, actor userModel.Users, req IssueRequest) ([]model.Move
 			q = 1
 		}
 		if have := onHandOf(tx, it.ID); have < q {
-			return nil, nil, nil, fmt.Errorf("only %d %s in the store (you asked for %d)", have, it.Code, q)
+			return nil, nil, nil, fmt.Errorf("only %d %s in the store (you asked for %d)", have, itemLabel(it), q)
 		}
 		if it.Kind == model.KindTracked && it.Condition != model.CondGood {
-			return nil, nil, nil, fmt.Errorf("%s is %s and cannot be issued", it.Code, strings.ReplaceAll(it.Condition, "_", " "))
+			return nil, nil, nil, fmt.Errorf("%s is %s and cannot be issued", itemLabel(it), strings.ReplaceAll(it.Condition, "_", " "))
 		}
 		if held := heldBy(tx, it.ID, req.HolderType, req.HolderID); held > 0 && it.Kind == model.KindCounted {
 			warns = append(warns, fmt.Sprintf("%s already holds %d %s", holderName(tx, req.HolderType, req.HolderID), held, it.Name))
@@ -637,6 +637,15 @@ func moveViews(db *gorm.DB, moves []model.Move) []MoveView {
 	return out
 }
 
+// itemLabel is how one item is named to people: its name first, with the code in brackets when a rename made them
+// different ("walkie 3 (Radio 3)"). An item whose code just starts with its name ("Radio 3") shows the code alone.
+func itemLabel(it model.Item) string {
+	if it.Name == "" || strings.EqualFold(it.Name, it.Code) || strings.HasPrefix(strings.ToLower(it.Code), strings.ToLower(it.Name)) {
+		return it.Code
+	}
+	return it.Name + " (" + it.Code + ")"
+}
+
 func describeMoves(db *gorm.DB, verb string, moves []model.Move, to string) string {
 	counts := map[string]int{}
 	var order []string
@@ -649,7 +658,7 @@ func describeMoves(db *gorm.DB, verb string, moves []model.Move, to string) stri
 		}
 		label := it.Name
 		if it.Kind == model.KindTracked {
-			label = it.Code
+			label = itemLabel(it)
 		}
 		if _, seen := counts[label]; !seen {
 			order = append(order, label)
@@ -775,7 +784,7 @@ func returnTx(tx *gorm.DB, actor userModel.Users, req ReturnRequest, cond, group
 		}
 		held := heldBy(tx, it.ID, req.HolderType, req.HolderID)
 		if held < q {
-			return nil, fmt.Errorf("%s holds only %d %s", holderName(tx, req.HolderType, req.HolderID), held, it.Code)
+			return nil, fmt.Errorf("%s holds only %d %s", holderName(tx, req.HolderType, req.HolderID), held, itemLabel(it))
 		}
 		op := req.OperationID
 		if op == 0 {
@@ -863,7 +872,7 @@ func MarkLost(actor userModel.Users, req ReturnRequest) (IssueResult, error) {
 				q = 1
 			}
 			if heldBy(tx, it.ID, req.HolderType, req.HolderID) < q {
-				return fmt.Errorf("%s holds fewer than %d %s", holderName(tx, req.HolderType, req.HolderID), q, it.Code)
+				return fmt.Errorf("%s holds fewer than %d %s", holderName(tx, req.HolderType, req.HolderID), q, itemLabel(it))
 			}
 			// tied to the operation it was issued for, so the holder's line for that operation goes down too
 			op := req.OperationID
@@ -922,7 +931,7 @@ func WriteOff(actor userModel.Users, itemID uint, name string, qty int, note str
 			q = 1
 		}
 		if have := onHandOf(tx, it.ID); have < q {
-			return fmt.Errorf("only %d %s in the store", have, it.Code)
+			return fmt.Errorf("only %d %s in the store", have, itemLabel(it))
 		}
 		m := model.Move{ItemID: it.ID, Kind: model.MoveWriteOff, Quantity: q, StoreDelta: -q, ActorID: actor.ID, Note: trim(note, 255)}
 		if err := writeMove(tx, &m); err != nil {
