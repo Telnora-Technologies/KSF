@@ -9,7 +9,7 @@ export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
     ? 'https://api.koinoniaspecialforces.com/api/v1'
     : '/api/v1');
 
-import { actingRoleHeaders } from '../utils/actingRole';
+import { actingRoleHeaders, noticeRoleChanged } from '../utils/actingRole';
 import { 
   TransportProgram, 
   TransportRoute, 
@@ -1400,6 +1400,8 @@ class ApiClient {
         }
         
         const message = errorJson?.message || errorJson?.error || errorText || `API Error: ${response.status} ${response.statusText}`;
+        // The hat this tab sends is no longer one of the person's roles: check the roles again (once, never in a loop).
+        noticeRoleChanged(response.status, errorJson?.message);
         throw new Error(message);
       }
       
@@ -4588,6 +4590,8 @@ export interface SecOperationFile {
 export interface SecPersonRow { id: number; name: string; user_name: string; rank?: string; status: string; roles: string[]; teams: string[] }
 export interface SecOpAttRow { user_id: number; name: string; role: string; is_lead?: boolean; on_roster: boolean; checked_in_at?: string; checked_out_at?: string; hours?: number; outside_venue?: boolean }
 export interface SecOpAttendance { id: number; name: string; status: string; dates: string; rows: SecOpAttRow[]; roster: number; checked_in: number; still_in: number; not_checked_in: string[]; lines: string[] }
+// One operation in a picker (the light list: no roster or check-in counts).
+export interface SecOpChoice { id: number; name: string; status: string; dates: string }
 export interface SecOpAttSummary { id: number; name: string; status: string; dates: string; roster: number; checked_in: number; still_in: number }
 export type SecRollKind = 'operation' | 'meeting' | 'other';
 export type SecAttStatus = 'present' | 'late' | 'absent' | 'excused' | 'unmarked';
@@ -4694,6 +4698,7 @@ export const secretariatApi = {
     // attendance
     allPeople: (search?: string) => secCall<{ people: SecPersonRow[]; total: number }>(`/people/all${secQs({ search })}`, 'GET'),
     personAttendance: (id: number) => secCall<SecPersonAttendance>(`/people/${id}/attendance`, 'GET'),
+    operationChoices: (scope: 'running' | 'all') => secCall<SecOpChoice[]>(`/operations${secQs({ scope })}`, 'GET'),
     opsAttendance: (scope: 'running' | 'all') => secCall<SecOpAttSummary[]>(`/attendance/operations${secQs({ scope })}`, 'GET'),
     opAttendance: (id: number) => secCall<SecOpAttendance>(`/attendance/operations/${id}`, 'GET'),
     rollCalls: (kind?: string, status?: string) => secCall<SecRollSummary[]>(`/roll-calls${secQs({ kind, status })}`, 'GET'),

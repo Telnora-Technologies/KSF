@@ -1,4 +1,4 @@
-import React, { useState , useMemo} from 'react';
+import React, { useState, useMemo, useRef} from 'react';
 import {
   View,
   Text,
@@ -53,6 +53,12 @@ const RoleAssignment: React.FC = () => {
   const [userRoles, setUserRoles] = useState<number[]>([])
   // False while the list of roles in the pop-up still has more below what is on screen.
   const [rolesAtEnd, setRolesAtEnd] = useState(false)
+  // Heights of the visible window and of the whole list: when everything fits (tall screen), there is nothing to scroll to.
+  const rolesBox = useRef({ view: 0, content: 0 })
+  const checkRolesFit = () => {
+    const { view, content } = rolesBox.current
+    if (view > 0 && content > 0 && content <= view + 1) setRolesAtEnd(true)
+  }
   const [refreshing, setRefreshing] = useState(false)
 
   const openModal = (user: User) => {
@@ -60,6 +66,7 @@ const RoleAssignment: React.FC = () => {
     const roleIds = getRoleIdsFromUserRoles(user.roles, roles);
     setUserRoles(roleIds);
     setRolesAtEnd(false);
+    rolesBox.current = { view: 0, content: 0 };
     setModalVisible(true);
   };
 
@@ -185,7 +192,8 @@ const RoleAssignment: React.FC = () => {
                 const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent
                 setRolesAtEnd(layoutMeasurement.height + contentOffset.y >= contentSize.height - 12)
               }}
-              onContentSizeChange={(_w, h) => { if (h < 1) setRolesAtEnd(true) }}
+              onLayout={(e) => { rolesBox.current.view = e.nativeEvent.layout.height; checkRolesFit() }}
+              onContentSizeChange={(_w, h) => { if (h < 1) setRolesAtEnd(true); rolesBox.current.content = h; checkRolesFit() }}
             >
               {assignableRoles.map(role => (
                 <TouchableOpacity

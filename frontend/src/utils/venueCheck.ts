@@ -35,3 +35,19 @@ export const tooFarMessage = (meters: number, radius: number, kind: 'in' | 'out'
   const far = rounded >= 1000 ? `${(rounded / 1000).toFixed(1)} km` : `${rounded} m`
   return `You are ${far} from the venue. You must be within ${Math.floor(radius)} m of it to check ${kind}. Go to the venue and try again.`
 }
+
+// What to show when the server turns a check-in or check-out away: ITS words, whatever the reason (already checked
+// in, fake location, weak GPS, no venue set, outside the venue). The app's own sentence is only for a reply that
+// carries no message.
+export const refusalMessage = (serverSaid: unknown, ownSentence: string): string =>
+  typeof serverSaid === 'string' && serverSaid.trim() ? serverSaid.trim() : ownSentence
+
+// Gives a slow job a limit: resolves with the job's answer, or rejects with the error from onTimeout() after ms.
+export const withTimeout = <T>(job: Promise<T>, ms: number, onTimeout: () => Error): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(onTimeout()), ms)
+    job.then(
+      (v) => { clearTimeout(timer); resolve(v) },
+      (e) => { clearTimeout(timer); reject(e) },
+    )
+  })

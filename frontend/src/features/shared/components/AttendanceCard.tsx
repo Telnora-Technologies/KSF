@@ -19,7 +19,7 @@ import { roleDetails } from '../../auth/roleDetails';
 import type { AttendanceCheckPayload, AttendanceRecord } from '../../../types';
 import { venueDistanceText } from '../../../utils/distance';
 import { splitMyRequests, waitingDetail, waitingTitle } from '../../../utils/routineRequests';
-import { tooFarFromVenue, tooFarMessage } from '../../../utils/venueCheck';
+import { refusalMessage, tooFarFromVenue, tooFarMessage, withTimeout } from '../../../utils/venueCheck';
 import { PendingEquipmentCard } from './PendingEquipmentCard'
 import { RequestEquipmentCard } from './RequestEquipmentCard';
 import { SecretariatForYouCard } from './SecretariatForYouCard';
@@ -44,13 +44,32 @@ const timeOf = (iso?: string) => {
 // The cards below have a margin of their own; the tutor's highlight leaves it out.
 const CARD_INSET = { left: 20, right: 20, bottom: 24 };
 
+// An Error whose words are already plain enough to show to the person as they are.
+const plainError = (message: string): Error => Object.assign(new Error(message), { plain: true });
+const CANNOT_FIND_POSITION = 'Could not find your position. Move outside, check that location is on, and try again.';
+
 // Reads where the phone is right now. Throws a plain-language Error when it can't.
 async function readPosition(): Promise<Omit<AttendanceCheckPayload, 'operation_id'>> {
   const { status } = await Location.requestForegroundPermissionsAsync();
   if (status !== 'granted') {
-    throw new Error('Location permission is needed so your check-in can show where you are. Allow it in Settings and try again.');
+    throw plainError('Location permission is needed so your check-in can show where you are. Allow it in Settings and try again.');
   }
-  const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+  let servicesOn = true;
+  try { servicesOn = await Location.hasServicesEnabledAsync(); } catch { /* ask for the position anyway */ }
+  if (!servicesOn) {
+    throw plainError('Location is switched off on this phone. Turn it on in the phone settings and try again.');
+  }
+  let position: Location.LocationObject;
+  try {
+    // Without a time limit a phone that cannot get a GPS fix would keep the button spinning for ever.
+    position = await withTimeout(
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+      20000,
+      () => plainError(CANNOT_FIND_POSITION),
+    );
+  } catch (e: any) {
+    throw e?.plain ? e : plainError(CANNOT_FIND_POSITION);
+  }
   const { latitude, longitude } = position.coords;
   let address = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
   try {
@@ -90,25 +109,17 @@ const AttendanceMain: React.FC = () => {
       return;
     }
     setBusy(true);
+    let tooFarSentence = '';
     try {
       // Admin and M&E are exempt on the server, so they are not checked against the venue.
       const exempt = selectedRole === 'admin' || selectedRole === 'monitoring_evaluation';
-      // The only rule is the venue: a person who is far from it is told so at once, with how far they are.
+      // The only rule is the venue. The attempt always goes to the server (it decides, and records a refused
+      // attempt for the Admin). If it refuses, the server's own words are shown; the app's too-far sentence
+      // is only used when the server's reply carries no message.
       const where = await readPosition();
       if (!exempt) {
         const far = tooFarFromVenue(operations.find((o) => o.id === opId), where);
-        if (far) {
-          // Still tell the server, so the refused attempt is recorded for the Admin.
-          let message = tooFarMessage(far.meters, far.radius, kind);
-          try {
-            await (kind === 'in' ? checkIn : checkOut)({ ...where, operation_id: opId }).unwrap();
-          } catch (e: any) {
-            const said = e?.data?.message;
-            if (typeof said === 'string' && said.includes('from the venue')) message = said;
-          }
-          Alert.alert('Could not ' + (kind === 'in' ? 'check in' : 'check out'), message);
-          return;
-        }
+        if (far) tooFarSentence = tooFarMessage(far.meters, far.radius, kind);
       }
       const payload: AttendanceCheckPayload = { ...where, operation_id: opId };
       if (kind === 'in') {
@@ -128,7 +139,8 @@ const AttendanceMain: React.FC = () => {
         Alert.alert('Checked out ✓', `Recorded at ${timeOf(done.checked_out_at)} · ${where.address}${dist ? `\n${dist}` : ''}\nHours worked: ${done.hours_worked}`);
       }
     } catch (e: any) {
-      Alert.alert('Could not ' + (kind === 'in' ? 'check in' : 'check out'), e?.data?.message || e?.message || 'Please try again.');
+      const own = tooFarSentence || (e?.plain ? e.message : 'Please try again.');
+      Alert.alert('Could not ' + (kind === 'in' ? 'check in' : 'check out'), refusalMessage(e?.data?.message, own));
     } finally {
       setBusy(false);
     }

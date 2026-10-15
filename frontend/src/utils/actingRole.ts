@@ -25,3 +25,25 @@ export function toServerRoleName(role: string | null | undefined): string | unde
   const name = ALIASES[key] ?? key
   return /^[a-z][a-z_]{1,40}$/.test(name) ? name : undefined
 }
+
+// The words the server uses when the hat the phone sends is no longer one of the person's roles.
+export const ROLE_CHANGED_MESSAGE = 'Your role changed. Please choose your role again.'
+
+let roleChangedHandler: (() => unknown) | null = null
+let lastRoleChangedAt = 0
+const ROLE_CHANGED_GAP_MS = 30000
+
+// The roles-check context registers its "check my roles again" path here (null to unregister).
+export const setRoleChangedHandler = (handler: (() => unknown) | null): void => {
+  roleChangedHandler = handler
+}
+
+// Called for every refused request. When it is the "role changed" refusal, runs the roles check again, at most once
+// every 30 seconds so a refusal that keeps coming can never loop. Returns true when the check was started.
+export const noticeRoleChanged = (status: number | undefined, message: unknown, now: number = Date.now()): boolean => {
+  if (status !== 403 || message !== ROLE_CHANGED_MESSAGE || !roleChangedHandler) return false
+  if (now - lastRoleChangedAt < ROLE_CHANGED_GAP_MS) return false
+  lastRoleChangedAt = now
+  try { void roleChangedHandler() } catch { /* the person can still choose their role by hand */ }
+  return true
+}

@@ -110,6 +110,11 @@ const ForYouCard: React.FC = () => {
     try { await secretariatApi.readNotice(n.id); setNotices((cur) => cur.filter((x) => x.id !== n.id)); } catch { /* it will still be unread next time */ }
   };
 
+  // Opening a letter changes the unread count: ask the server again, so the number is exact (a letter that was already
+  // read does not lower it). Kept in useCallback so the pop-up is not told about a new function on every draw.
+  const onLetterOpened = useCallback(() => { load(); }, [load]);
+  const closeLetters = useCallback(() => { setLetters(false); setLetterId(0); load(); }, [load]);
+
   if (!shown && !library && !letters) return null;
 
   const visible = showAll ? actions : actions.slice(0, 4);
@@ -214,7 +219,7 @@ const ForYouCard: React.FC = () => {
         </Modal>
       )}
       {library && <LibraryModal onClose={() => setLibrary(false)} />}
-      {letters && <LettersForMe openId={letterId || undefined} onClose={() => { setLetters(false); setLetterId(0); load(); }} onChanged={() => setLettersUnread((n) => Math.max(0, n - 1))} />}
+      {letters && <LettersForMe openId={letterId || undefined} onClose={closeLetters} onChanged={onLetterOpened} />}
     </>
   );
 };

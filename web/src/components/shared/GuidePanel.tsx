@@ -83,7 +83,6 @@ const GUIDE_PAGES: Record<string, { pages: string[]; notOn?: string[] }> = {
   'sec-actions': { pages: ['actions'] },
   'sec-blocked': { pages: ['actions'] },
   'sec-letter': { pages: ['letters'] },
-  'sec-approve': { pages: ['letters'] },
   'sec-notice': { pages: ['notices'] },
   'sec-meeting': { pages: ['meetings'] },
   'sec-brief': { pages: ['meetings'] },

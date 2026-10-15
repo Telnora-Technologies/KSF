@@ -103,7 +103,8 @@ const RoutineCheckScreen = () => {
   }, [requestId, waiting, isLoadingRequests]);
 
   // A notification about one check ("answered", "issue reported") opens the day that check was made on and
-  // highlights it. The server has no "find this check" call, so the last two weeks are searched, newest first.
+  // highlights it. The server has no "find this check" call, so the last two weeks are searched, newest first (always
+  // asked fresh: a stored list would miss a check that was only just made).
   const [findChecks] = useLazyGetRoutineChecksQuery();
   const scrollRef = useRef<ScrollView>(null);
   const [highlightId, setHighlightId] = useState<number | null>(null);
@@ -116,7 +117,7 @@ const RoutineCheckScreen = () => {
     (async () => {
       for (let back = 0; back <= 14; back += 1) {
         try {
-          const list = await findChecks({ day: back === 0 ? undefined : dayString(-back) }, true).unwrap();
+          const list = await findChecks({ day: back === 0 ? undefined : dayString(-back) }, false).unwrap();
           if (list.some((c) => c.id === wanted)) {
             setKind('');
             setOpFilter(0);

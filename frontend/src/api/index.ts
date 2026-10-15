@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LoginResponse } from '../types';
 import { extractRenewedToken } from '../utils/sessionRenewal';
 import { FALLBACK_AVATAR_URL } from '../utils/userAvatar';
-import { ACTING_ROLE_HEADER, toServerRoleName } from '../utils/actingRole';
+import { ACTING_ROLE_HEADER, noticeRoleChanged, toServerRoleName } from '../utils/actingRole';
 
 // Release builds stay quiet: these lines (token events, every request URL) only help
 // while developing, and cost time and logcat noise on a low-end phone.
@@ -139,6 +139,8 @@ apiClient.interceptors.response.use(
     (error) => {
         devLog('❌ API Error:', error.config?.url, 'Status:', error.response?.status);
         swapInRenewedToken(error.response?.headers);
+        // The hat the phone sends is no longer one of the person's roles: check the roles again (once, never in a loop).
+        noticeRoleChanged(error.response?.status, error.response?.data?.message);
         if (error.response?.status === 401) {
             clearAuthToken();
         }

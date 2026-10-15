@@ -47,7 +47,7 @@ const ConductorLayout: React.FC = () => {
       case 'settings':
         return <Settings />;
       case 'emergency-push':
-        return <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin, QRF and M&E" />;
+        return <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin and QRF" />;
       default:
         return <ConductorDashboard />;
     }

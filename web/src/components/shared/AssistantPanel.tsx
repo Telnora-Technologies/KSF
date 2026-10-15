@@ -26,11 +26,19 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
 
   const push = (items: Bubble[]) => setBubbles((b) => [...b, ...items]);
 
+  // The role being acted as, always the latest: a reply that comes back after the person switched role is dropped.
+  const actingRole = user?.selectedRole ?? '';
+  const hatNow = useRef(actingRole);
+  hatNow.current = actingRole;
+
   const send = async (req: ApiAssistantRequest, shown?: string) => {
+    const hatAtSend = hatNow.current;
+    let stale = false;
     if (shown) push([{ from: 'me', text: shown }]);
     setBusy(true);
     try {
       const res = await assistantApi.send(req);
+      if (hatNow.current !== hatAtSend) { stale = true; return; }
       if (!res.success) throw new Error('The Assistant could not answer.');
       const r = res.data;
       // a lesson may have been started or changed by this reply: tell the tutor overlay to look again
@@ -42,15 +50,15 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
       if (r.secret) setSecret(r.secret);
       setState(r);
     } catch (e) {
+      if (hatNow.current !== hatAtSend) { stale = true; return; }
       push([{ from: 'bot', text: errorText(e) }]);
     } finally {
-      setBusy(false);
+      if (!stale) setBusy(false);
     }
   };
 
   // Each hat has its own conversation: the opening line is asked once for the role being acted as, and
   // switching role clears the old hat's talk and starts a fresh one.
-  const actingRole = user?.selectedRole ?? '';
   const startedFor = useRef<string | null>(null);
   useEffect(() => {
     if (startedFor.current === actingRole) return; // dev mode runs effects twice; ask for the menu once per hat

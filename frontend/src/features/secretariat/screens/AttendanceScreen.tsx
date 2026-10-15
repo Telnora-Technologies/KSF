@@ -10,6 +10,7 @@ import type { SecAttStatus, SecRollCallView, SecRollCounts, SecRollEntry, SecRol
 import {
   Banner, Btn, Chips, Empty, Field, Loading, PersonPicker, ReasonSheet, SecPage, SectionTitle, Sheet, useDebounced, useSecRole, useSecStyles,
 } from '../components/ui'
+import { useSecOperationChoices } from '../components/AudiencePicker'
 import { errText, fmtDay, fmtWhen, shareText } from '../utils'
 import DateField from '../../../components/DateField'
 import { TourTarget } from '../../tutor/TourTarget'
@@ -197,7 +198,7 @@ const StartSheet: React.FC<{ onClose: () => void; onOpened: (id: number) => void
   const [note, setNote] = useState('')
   const [people, setPeople] = useState<SecPerson[]>([])
   const [err, setErr] = useState<string | null>(null)
-  const ops = useGetSecOperationsAttendanceQuery('all', { skip: kind !== 'operation' })
+  const ops = useSecOperationChoices(kind !== 'operation')
   const meetings = useGetSecMeetingsQuery('all', { skip: kind !== 'meeting' })
   const [start, { isLoading }] = useStartSecRollCallMutation()
 
@@ -228,8 +229,8 @@ const StartSheet: React.FC<{ onClose: () => void; onOpened: (id: number) => void
       <Chips options={[['meeting', 'Meeting'], ['operation', 'Operation'], ['other', 'Other gathering']]} value={kind} onChange={(k) => { setKind(k as any); setErr(null) }} />
 
       {kind === 'operation' && (
-        ops.isLoading ? <Loading /> : (ops.data ?? []).length === 0 ? <Empty text="No operations found." /> :
-          (ops.data ?? []).map((o) => pickRow(o.id, o.name, `${o.status} · ${o.dates}`, opId === o.id, () => setOpId(o.id)))
+        ops.isLoading ? <Loading /> : ops.ops.length === 0 ? <Empty text="No operations found." /> :
+          ops.ops.map((o) => pickRow(o.id, o.name, `${o.status} · ${o.dates}`, opId === o.id, () => setOpId(o.id)))
       )}
 
       {kind === 'meeting' && (

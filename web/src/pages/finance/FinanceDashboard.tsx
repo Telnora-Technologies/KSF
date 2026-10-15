@@ -7,6 +7,7 @@ import EntryRow from './EntryRow';
 import { AdvancesSection, WarningsSection } from './DashboardCards';
 import { useFinNav } from './nav';
 import AssistantPanel from '../../components/shared/AssistantPanel';
+import { GuideCard } from '../../components/shared/AttendanceCard';
 
 // The Steward's home: balances per account, this month in and out, receipts to chase, the two big buttons
 // (Add money in / Record a payment) and the latest ten ledger lines.
@@ -28,6 +29,9 @@ const FinanceDashboard: React.FC = () => {
   return (
     <div className="p-4 sm:p-6 pb-24 space-y-6 max-w-4xl">
       <PageHeader title="Finance" subtitle="The Faithful Steward" Icon={Landmark} />
+
+      {/* The Guide card opens the lessons; the Assistant button below already exists, so no second one here. */}
+      <GuideCard withAssistant={false} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button data-tour="fin.add_money_button" onClick={() => go('money-in', { new: '1' })} className="min-h-[64px] rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-lg font-extrabold flex items-center justify-center gap-3 px-4">

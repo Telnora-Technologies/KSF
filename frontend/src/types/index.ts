@@ -1924,6 +1924,8 @@ export interface SecUser { id: number; name: string; user_name: string; rank?: s
 export interface SecRollCounts { present: number; late: number; absent: number; excused: number; unmarked: number; total: number }
 export interface SecPersonEvent { day: string; kind: string; title: string; status: string }
 export interface SecPersonAttendance { name: string; roll_calls: SecRollCounts; meetings: SecRollCounts; operation_check_ins: number; recent: SecPersonEvent[] }
+// One operation in a picker (the light list: no roster or check-in counts).
+export interface SecOpChoice { id: number; name: string; status: string; dates: string }
 export interface SecOpAttSummary { id: number; name: string; status: string; dates: string; roster: number; checked_in: number; still_in: number }
 export interface SecOpAttRow { user_id: number; name: string; role: string; is_lead?: boolean; on_roster: boolean; checked_in_at?: string; checked_out_at?: string; hours?: number; outside_venue?: boolean }
 export interface SecOpAttendance extends SecOpAttSummary { rows: SecOpAttRow[]; not_checked_in: string[]; lines: string[] }

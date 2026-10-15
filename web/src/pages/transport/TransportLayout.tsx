@@ -59,7 +59,7 @@ const TransportLayout: React.FC = () => {
       case 'central-map':
         return <CentralMap />;
       case 'emergency-push':
-        return <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin, QRF and M&E" />;
+        return <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin and QRF" />;
       case 'blacklist':
         return <BlacklistReadOnly />;
       case 'chat':

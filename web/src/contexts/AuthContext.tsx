@@ -2,6 +2,7 @@ import React, { createContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, AuthContextType } from '../types';
 import { authApi, apiClient, userApi } from '../services/api';
+import { setActingRole, setRoleChangedHandler } from '../utils/actingRole';
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -66,6 +67,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const login = useCallback(async (username: string, password: string, rememberMe: boolean = false) => {
     setIsLoading(true);
+    setActingRole(undefined); // a new sign-in starts with no hat until a role is picked
 
     try {
       console.log('Attempting login for user:', username);
@@ -109,6 +111,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           const selectedUser = { ...userData, selectedRole: allowedRoles[0] };
           setUser(selectedUser);
           storeAuthData(token, selectedUser, rememberMe);
+          setActingRole(allowedRoles[0]); // before the page opens, so its first requests carry the right hat
           redirectToRole(allowedRoles[0]);
         } else {
           // Zero roles (not yet rostered on a running operation) or multiple
@@ -145,6 +148,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const selectRole = useCallback((role: Exclude<User['selectedRole'], undefined>) => {
     if (user && user.roles.includes(role)) {
       const updatedUser = { ...user, selectedRole: role };
+      setActingRole(role); // before the page opens, so its first requests carry the right hat
       setUser(updatedUser);
       setNeedsRoleSelection(false);
       
@@ -211,12 +215,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
       if (allowedRoles.length === 1) {
         const selectedUser = { ...user, roles: allowedRoles, selectedRole: allowedRoles[0] };
+        setActingRole(allowedRoles[0]);
         setUser(selectedUser);
         setNeedsRoleSelection(false);
         if (token) storeAuthData(token, selectedUser, rememberMe);
         redirectToRole(allowedRoles[0]);
       } else {
         const updatedUser = { ...user, roles: allowedRoles, selectedRole: undefined };
+        setActingRole(undefined);
         setUser(updatedUser);
         setNeedsRoleSelection(true);
         if (token) storeAuthData(token, updatedUser, rememberMe);
@@ -239,12 +245,25 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }, [user, getStoredToken, storeAuthData]);
 
   const logout = useCallback(() => {
+    setActingRole(undefined);
     clearAuthData();
     setUser(null);
     setNeedsRoleSelection(false);
     apiClient.clearToken();
     window.location.href = '/login';
   }, [clearAuthData]);
+
+  // The hat (the role this tab is acting as) is kept in memory for the requests: it follows the picked role of THIS
+  // tab, not whatever another open tab last saved.
+  useEffect(() => {
+    if (user) setActingRole(user.selectedRole);
+  }, [user?.selectedRole, user?.id]);
+
+  // When the server says the hat is no longer one of the person's roles, read the roles again.
+  useEffect(() => {
+    setRoleChangedHandler(() => refreshRoles());
+    return () => setRoleChangedHandler(null);
+  }, [refreshRoles]);
 
   // Check for existing authentication on mount
   useEffect(() => {

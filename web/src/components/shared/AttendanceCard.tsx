@@ -12,7 +12,7 @@ import ForYouCard from './ForYouCard';
 import { setGuideOpen, useGuideOpen } from './guideOpenState';
 import { useAuth } from '../../hooks/useAuth';
 import { roleDetails } from '../../constants/roleDetails';
-import { tooFarFromVenue, tooFarMessage } from '../../utils/venueCheck';
+import { geolocationErrorMessage, refusalMessage, tooFarFromVenue, tooFarMessage, withComputerHint } from '../../utils/venueCheck';
 
 // Twin of the phone's AttendanceCard: the morning Check In / evening Check Out
 // card. Each tap reads the browser's location and the server records the time
@@ -41,7 +41,7 @@ const readPosition = (): Promise<{ latitude: number; longitude: number; address:
         // what is saved, and it opens on a map from the check-in list.
         resolve({ latitude, longitude, address: `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`, accuracy_m: pos.coords.accuracy > 0 ? pos.coords.accuracy : undefined });
       },
-      () => reject(new Error('Location permission is needed so your check-in can show where you are. Allow location for this site and try again.')),
+      (err) => reject(new Error(geolocationErrorMessage(err?.code))),
       { enableHighAccuracy: true, timeout: 15000 },
     );
   });
@@ -87,25 +87,17 @@ const AttendanceMain: React.FC = () => {
       return;
     }
     setBusy(true);
+    let tooFarSentence = '';
     try {
       // Admin and M&E are exempt on the server, so they are not checked against the venue.
       const exempt = user?.selectedRole === 'admin' || user?.selectedRole === 'monitoring_evaluation';
-      // The only rule is the venue: a person who is far from it is told so at once, with how far they are.
+      // The only rule is the venue. The attempt always goes to the server (it decides, and records a refused
+      // attempt for the Admin). If it refuses, the server's own words are shown; the app's too-far sentence
+      // is only used when the server's reply carries no message.
       const where = await readPosition();
       if (!exempt) {
         const far = tooFarFromVenue(operations.find((o) => o.id === opId), where);
-        if (far) {
-          // Still tell the server, so the refused attempt is recorded for the Admin.
-          let text = tooFarMessage(far.meters, far.radius, kind);
-          try {
-            const early = { ...where, operation_id: opId };
-            if (kind === 'in') await attendanceApi.checkIn(early); else await attendanceApi.checkOut(early);
-          } catch (e: any) {
-            if (typeof e?.message === 'string' && e.message.includes('from the venue')) text = e.message;
-          }
-          setMessage({ ok: false, text });
-          return;
-        }
+        if (far) tooFarSentence = tooFarMessage(far.meters, far.radius, kind);
       }
       const payload = { ...where, operation_id: opId };
       const res = kind === 'in' ? await attendanceApi.checkIn(payload) : await attendanceApi.checkOut(payload);
@@ -121,7 +113,7 @@ const AttendanceMain: React.FC = () => {
       });
       await load();
     } catch (e: any) {
-      setMessage({ ok: false, text: e?.message || 'Please try again.' });
+      setMessage({ ok: false, text: withComputerHint(refusalMessage(e?.message, tooFarSentence || 'Please try again.')) });
     } finally {
       setBusy(false);
     }

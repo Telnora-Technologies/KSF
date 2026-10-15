@@ -38,16 +38,24 @@ const AssistantScreen = () => {
 
   const push = (items: Bubble[]) => setBubbles((b) => [...b, ...items])
 
+  // The role being acted as, always the latest: a reply that comes back after the person switched role is dropped.
+  const actingRole = useSelector((s: RootState) => s.auth.selectedRole) ?? ''
+  const hatNow = useRef(actingRole)
+  hatNow.current = actingRole
+
   const send = async (req: AssistantRequest, shown?: string) => {
+    const hatAtSend = hatNow.current
     if (shown) push([{ from: 'me', text: shown }])
     try {
       const r = await sendMessage(req).unwrap()
+      if (hatNow.current !== hatAtSend) return
       push((r.messages ?? []).map((m) => ({ from: 'bot' as const, text: m })))
       if (r.summary?.length) push([{ from: 'bot', text: r.summary.join('\n') }])
       if (r.ask) push([{ from: 'bot', text: r.ask.prompt }])
       if (r.secret) setSecret(r.secret)
       setState(r)
     } catch (e: any) {
+      if (hatNow.current !== hatAtSend) return
       push([{ from: 'bot', text: errorText(e) }])
     } finally {
       // a lesson step may be waiting for this reply
@@ -57,7 +65,6 @@ const AssistantScreen = () => {
 
   // Each hat has its own conversation: the opening line is asked once for the role being acted as, and
   // switching role clears the old hat's talk and starts a fresh one.
-  const actingRole = useSelector((s: RootState) => s.auth.selectedRole) ?? ''
   const startedFor = useRef<string | null>(null)
   useEffect(() => {
     if (startedFor.current === actingRole) return

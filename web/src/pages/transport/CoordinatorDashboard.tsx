@@ -305,7 +305,7 @@ const CoordinatorDashboard: React.FC = () => {
         <main className="max-w-6xl mx-auto"><Settings /></main>
       ) : currentPage === 'emergency-push' ? (
         <main className="max-w-6xl mx-auto">
-          <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin, QRF and M&E" />
+          <EmergencyPush reach="your team, your team lead, your operation's Gideon, plus Admin and QRF" />
         </main>
       ) : (
       <main className="p-6 max-w-6xl mx-auto">

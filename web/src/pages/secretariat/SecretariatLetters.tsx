@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Printer, FileText } from 'lucide-react';
 import { secretariatApi, SecDocument, SecTemplate } from '../../services/api';
-import ApprovalRow from './ApprovalRow';
 import AudiencePicker, { DeliverPicker } from './AudiencePicker';
 import OperationSelect from './OperationSelect';
 import {
@@ -239,7 +238,7 @@ const DocumentView: React.FC<{ id: number }> = ({ id }) => {
 };
 
 // ---------------------------------------------------------------- the list
-type Tab = 'awaiting' | 'draft' | 'sealed' | 'withdrawn';
+type Tab = 'draft' | 'sealed' | 'withdrawn';
 
 const SecretariatLetters: React.FC = () => {
   const nav = useSecNav();
@@ -252,7 +251,7 @@ const SecretariatLetters: React.FC = () => {
   if (nav.param('new')) return <NewLetter />;
   if (nav.id) return <DocumentView id={nav.id} />;
 
-  const tabs: [Tab, string][] = [['draft', 'Drafts'], ['awaiting', 'Ready to send'], ['sealed', 'Sent'], ['withdrawn', 'Withdrawn']];
+  const tabs: [Tab, string][] = [['draft', 'Drafts'], ['sealed', 'Sent'], ['withdrawn', 'Withdrawn']];
 
   return (
     <Page title="Letters" subtitle="Letters, memos and circulars" right={<Btn data-tour="sec.letters_write_button" onClick={() => nav.go('letters', { new: 1 })}><Plus className="w-4 h-4" />Write a letter</Btn>}>
@@ -264,8 +263,7 @@ const SecretariatLetters: React.FC = () => {
       {loading && <Spinner />}
       {error && <ErrorBox onRetry={reload}>{error}</ErrorBox>}
       {data && data.length === 0 && <Empty>Nothing here.</Empty>}
-      {tab === 'awaiting' && data && data.map((d) => <ApprovalRow key={d.id} doc={d} onOpen={() => nav.go('letters', { id: d.id })} />)}
-      {tab !== 'awaiting' && data && data.map((d) => (
+      {data && data.map((d) => (
         <button key={d.id} onClick={() => nav.go('letters', { id: d.id })} className="w-full text-left bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition min-h-[64px] space-y-1">
           <div className="flex items-center justify-between gap-2">
             <div className="font-extrabold text-gray-900 flex items-center gap-2"><FileText className="w-4 h-4 text-gray-500 shrink-0" />{d.subject}</div>

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { View, Text, TouchableOpacity } from 'react-native'
-import { useGetSecOperationsAttendanceQuery, useGetSecUsersQuery } from '../../../state/features/apiSlice'
+import { useGetSecOperationChoicesQuery, useGetSecOperationsAttendanceQuery, useGetSecUsersQuery } from '../../../state/features/apiSlice'
 import type { SecPerson } from '../../../types'
 import { Chips, PersonPicker, useSecStyles } from './ui'
 
@@ -24,10 +24,20 @@ export const ROLE_CHOICES: [string, string][] = [
   ['transport_conductor', 'Conductors'],
 ]
 
+// The operations to pick from: the Secretariat's light list (one quick request). If that fails (an older server), the
+// heavier attendance list is used instead, which also has names, dates and status.
+export const useSecOperationChoices = (skip = false): { ops: { id: number; name: string; status: string; dates: string }[]; isLoading: boolean } => {
+  const choices = useGetSecOperationChoicesQuery('all', { skip })
+  const fallback = useGetSecOperationsAttendanceQuery('all', { skip: skip || !choices.isError })
+  return choices.isError
+    ? { ops: fallback.data ?? [], isLoading: fallback.isLoading }
+    : { ops: choices.data ?? [], isLoading: choices.isLoading }
+}
+
 export const OperationChooser: React.FC<{ value: number; onChange: (id: number) => void }> = ({ value, onChange }) => {
   const { theme, s } = useSecStyles()
-  // The Secretary may not read the general operations list (403), so use the Secretariat's own operations list.
-  const { data: ops = [], isLoading } = useGetSecOperationsAttendanceQuery('all')
+  // The Secretary may not read the general operations list (403), so use the Secretariat's own light operations list.
+  const { ops, isLoading } = useSecOperationChoices()
   if (isLoading) return <Text style={s.hint}>Loading operations...</Text>
   if (ops.length === 0) return <Text style={s.hint}>There are no operations yet.</Text>
   return (

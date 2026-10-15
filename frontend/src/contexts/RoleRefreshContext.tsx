@@ -5,6 +5,7 @@ import type { RootState } from '../state/store';
 import { rolesRefreshed, sessionExpired } from '../state/features/authSlice';
 import { apiClient } from '../api';
 import { describeRoleChange, parseRoles, roleChangeNotice, RoleChange } from '../utils/roleRefresh';
+import { setRoleChangedHandler } from '../utils/actingRole';
 
 // Keeps the person's roles up to date wherever they are signed in, INCLUDING the
 // "you are not on an active operation" screen. Roles come and go with operations, and
@@ -52,6 +53,13 @@ export function RoleRefreshProvider({ children }: { children: React.ReactNode })
       return 'error'; // offline or a passing problem: try again next time
     }
   }, [dispatch]);
+
+  // The server says the role the phone is acting as is no longer the person's: read the roles again.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    setRoleChangedHandler(() => refreshNow());
+    return () => setRoleChangedHandler(null);
+  }, [isAuthenticated, refreshNow]);
 
   useEffect(() => {
     if (!isAuthenticated) return;

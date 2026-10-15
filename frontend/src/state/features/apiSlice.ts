@@ -131,7 +131,7 @@ import {
   EquipmentRequestOptions,
   InventoryHolder,
   InventoryReadiness,
-  SecBrief, SecHit, SecPerson, SecUser, SecPersonAttendance, SecOpAttSummary, SecOpAttendance, SecRollSummary, SecRollCallView, SecRollIn, SecAttStatus, SecMeeting, SecMeetingIn, SecMeetingEdit, SecMeetingEditResult, SecClashResult, SecMinutesResult, SecMinute, SecMinuteView, SecAction, SecMatter, SecMatterView,
+  SecBrief, SecHit, SecPerson, SecUser, SecPersonAttendance, SecOpAttSummary, SecOpChoice, SecOpAttendance, SecRollSummary, SecRollCallView, SecRollIn, SecAttStatus, SecMeeting, SecMeetingIn, SecMeetingEdit, SecMeetingEditResult, SecClashResult, SecMinutesResult, SecMinute, SecMinuteView, SecAction, SecMatter, SecMatterView,
   SecTemplate, SecDocument, SecDocIn, SecNotice, SecReaders, SecRegisterEntry, SecRegisterIn, SecLibraryItem, SecOperationFile, SecSummary, SecMyLetters, SecMyLetterFull, SecAudienceSummary,
   AssistantResponse,
   Chart, InsightsMetric, InsightsQuery,
@@ -3089,6 +3089,11 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: SecPersonAttendance }) => response.data,
         providesTags: ['Secretariat'],
     }),
+    getSecOperationChoices: builder.query<SecOpChoice[], string>({
+        query: (scope) => `secretariat/operations?scope=${scope}`,
+        transformResponse: (response: { data: SecOpChoice[] }) => response.data || [],
+        providesTags: ['Secretariat'],
+    }),
     getSecOperationsAttendance: builder.query<SecOpAttSummary[], string>({
         query: (scope) => `secretariat/attendance/operations?scope=${scope}`,
         transformResponse: (response: { data: SecOpAttSummary[] }) => response.data || [],
@@ -4506,6 +4511,7 @@ export const {
   useGetSecPeopleQuery,
   useGetSecUsersQuery,
   useGetSecPersonAttendanceQuery,
+  useGetSecOperationChoicesQuery,
   useGetSecOperationsAttendanceQuery,
   useGetSecOperationAttendanceQuery,
   useGetSecRollCallsQuery,

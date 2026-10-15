@@ -10,7 +10,7 @@ import { AppHeader } from '../../shared/components/AppHeader'
 import { financeApi } from '../financeApi'
 import { Async, Btn, Card, Empty, EntryCard, Group, monthLabel, useFin, useLoad } from '../ui'
 import { AdvancesSection, WarningsSection } from '../DashboardCards'
-import { AssistantCard } from '../../shared/components/AttendanceCard'
+import { AssistantCard, GuideCard } from '../../shared/components/AttendanceCard'
 
 // The Steward's home: the two big buttons (Add money in / Record a payment), balances per account, this month in and
 // out, receipts to chase, and the latest ten ledger lines.
@@ -60,6 +60,8 @@ const FinanceDashboard = () => {
           </TouchableOpacity></TourTarget>
         </View>
 
+        {/* The Guide card opens the lessons; this home already has its own Assistant card, so no second Assistant button. */}
+        <GuideCard withAssistant={false} />
         <AssistantCard />
 
         <View style={{ paddingHorizontal: 20, gap: 14 }}>

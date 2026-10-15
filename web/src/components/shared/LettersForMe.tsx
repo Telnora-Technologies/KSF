@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { secretariatApi, SecMyLetter, SecMyLetterFull } from '../../services/api';
 import { Badge, Btn, ErrorBox, Modal, Spinner, errMsg, watDay } from '../../pages/secretariat/ui';
 
@@ -13,6 +13,11 @@ const LettersForMe: React.FC<{ onClose: () => void; openId?: number; onChanged?:
   const [error, setError] = useState('');
   const [reading, setReading] = useState<SecMyLetterFull | null>(null);
   const [opening, setOpening] = useState<number | null>(null);
+  // The parent may pass a new onChanged function on every draw; the latest one is kept here so opening a letter
+  // never depends on it (it used to open the letter again and again).
+  const onChangedRef = useRef(onChanged);
+  onChangedRef.current = onChanged;
+  const openedFromNotice = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -30,12 +35,17 @@ const LettersForMe: React.FC<{ onClose: () => void; openId?: number; onChanged?:
       if (!r.success || !r.data) throw new Error(r.message || 'That letter was not found.');
       setReading(r.data);
       setItems((cur) => (cur ? cur.map((x) => (x.id === id ? { ...x, read: true } : x)) : cur));
-      onChanged?.();
+      onChangedRef.current?.();
     } catch (e) { setError(errMsg(e, 'That letter was not found.')); } finally { setOpening(null); }
-  }, [onChanged]);
+  }, []);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { if (openId) open(openId); }, [openId, open]);
+  // A letter asked for from outside (a tapped notification) opens once, however often the parent draws again.
+  useEffect(() => {
+    if (!openId || openedFromNotice.current === openId) return;
+    openedFromNotice.current = openId;
+    open(openId);
+  }, [openId, open]);
 
   if (reading) {
     return (

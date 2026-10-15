@@ -123,8 +123,12 @@ export const reachedText = (response: any): string => {
 };
 
 // Who an emergency alert reaches, by the role the sender is using.
+// The four Transport roles are not reached through M&E any more (M&E has no access to transport).
+const TRANSPORT_ROLES = ['transport_lead', 'transport_dispatcher', 'transport_coordinator', 'transport_conductor'];
+
 export const emergencyReach = (role: string | null | undefined): string => {
   if (role === 'admin') return 'everyone';
+  if (role && TRANSPORT_ROLES.includes(role)) return "your team, your team lead, your operation's Gideon, plus Admin and QRF";
   if (role === 'gideon') return 'the people on your operation, plus Admin, QRF and M&E';
   return "your team, your team lead, your operation's Gideon, plus Admin, QRF and M&E";
 };
