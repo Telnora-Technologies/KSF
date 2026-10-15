@@ -3,6 +3,7 @@ package middleware
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -88,5 +89,23 @@ func TestCorsResponses(t *testing.T) {
 	}
 	if bad.Header().Get("Access-Control-Allow-Credentials") != "" {
 		t.Error("credentials must not be allowed")
+	}
+}
+
+// The website sends X-Acting-Role on every call; the browser's pre-flight must be allowed to ask for it, or every web
+// call from the signed-in site would be blocked.
+func TestCorsAllowsTheActingRoleHeader(t *testing.T) {
+	t.Setenv("ENVIRONMENT", "production")
+	t.Setenv("CORS_ALLOWED_ORIGINS", "")
+	handler := Cors().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }))
+	r := httptest.NewRequest(http.MethodOptions, "/api/v1/assistant/message", nil)
+	r.Header.Set("Origin", "https://koinoniaspecialforces.site")
+	r.Header.Set("Access-Control-Request-Method", "POST")
+	r.Header.Set("Access-Control-Request-Headers", "authorization,content-type,x-acting-role")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, r)
+	allowed := strings.ToLower(w.Header().Get("Access-Control-Allow-Headers"))
+	if !strings.Contains(allowed, "x-acting-role") {
+		t.Errorf("pre-flight did not allow X-Acting-Role: Allow-Headers = %q", allowed)
 	}
 }

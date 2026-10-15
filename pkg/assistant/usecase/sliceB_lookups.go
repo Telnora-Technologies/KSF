@@ -91,7 +91,7 @@ func lookupSBAudit(db *gorm.DB, actor userModel.Users, f fields) (result, error)
 	from, to, label := periodRange(f["period"])
 	q := db.Table("audits").
 		Joins("LEFT JOIN users ON users.id = audits.user_id").
-		Where("audits.created_at >= ? AND audits.created_at < ?", from, to)
+		Where("audits.created_at >= ? AND audits.created_at < ? AND audits.action <> ?", from, to, "secretariat")
 	who := ""
 	if v := f["person"]; v != "" && v != model.Skip {
 		pid, _ := num(v)

@@ -83,6 +83,9 @@ const (
 	ReasonOutside      = "outside_venue"
 	ReasonWeakSignal   = "weak_signal"
 	ReasonMockLocation = "mock_location"
+	// ReasonNoVenue: the operation has no venue pin, so there is nothing to measure against (2026-10-15: refused
+	// for everyone except Admin and M&E, and the Admin's Problems page warns about it).
+	ReasonNoVenue = "no_venue"
 	ReasonWrongPhone   = "wrong_phone"
 	ReasonNoUnlock     = "not_verified"
 )

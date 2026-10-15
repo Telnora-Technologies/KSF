@@ -11,6 +11,7 @@ func TestValidateSecretaryBroadcast(t *testing.T) {
 	uid := uint(3)
 	op := uint(2)
 	blank := ""
+	nonsense := "wizards"
 	cases := []struct {
 		name string
 		item model.Broadcast
@@ -24,6 +25,7 @@ func TestValidateSecretaryBroadcast(t *testing.T) {
 		{"an operation refused", model.Broadcast{Type: "text", Targets: []model.BroadcastTarget{{OperationId: &op}}}, false},
 		{"team leads refused", model.Broadcast{Type: "text", Targets: []model.BroadcastTarget{{TeamLeadsOnly: true}}}, false},
 		{"empty role refused", model.Broadcast{Type: "text", Targets: []model.BroadcastTarget{{RoleName: &blank}}}, false},
+		{"unknown role refused", model.Broadcast{Type: "text", Targets: []model.BroadcastTarget{{RoleName: &nonsense}}}, false},
 	}
 	for _, c := range cases {
 		err := ValidateSecretaryBroadcast(c.item)

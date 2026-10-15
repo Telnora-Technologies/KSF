@@ -14,6 +14,11 @@ import (
 // means "no hat": everything works exactly as before, on the union of all the person's roles.
 const ActingRoleHeader = "X-Acting-Role"
 
+// ActingRoleStaleMessage is the plain refusal sent (403) when the hat names a role the person does not hold any more
+// (for instance a roster role or an operation they commanded that has ended). The apps look for this EXACT text and
+// reload the person's roles, so do not reword it.
+const ActingRoleStaleMessage = "Your role changed. Please choose your role again."
+
 // FieldRoles are the operational (roster) field roles. In one of these hats, and in the Gideon hat, the person's
 // place on a running operation (team lead, Gideon) counts; in every other hat it does not.
 var FieldRoles = []Role{
@@ -55,15 +60,16 @@ func (u Users) HoldsRole(name Role) bool {
 	return false
 }
 
-// IsGideonOfAnOperation: the person commands a running or coming-up operation (a Gideon even when the role row
-// is missing).
+// IsGideonOfAnOperation: the person commands a RUNNING operation (a Gideon even when the role row is missing).
+// A coming-up (scheduled) operation does not count: every place that reads the Gideon hat (the Assistant, the
+// Guide, attendance, the greeting) only looks at running operations, so they all have to agree.
 func (u Users) IsGideonOfAnOperation() bool {
 	if u.ID == 0 {
 		return false
 	}
 	var n int64
 	database.GetDB().Table("operations").
-		Where("gideon_id = ? AND status IN ?", u.ID, []string{"active", "scheduled"}).Count(&n)
+		Where("gideon_id = ? AND status IN ?", u.ID, []string{"active"}).Count(&n)
 	return n > 0
 }
 
@@ -74,7 +80,7 @@ func (u *Users) NarrowToActingRole(role Role) {
 	held := u.HoldsRole(role)
 	u.ActingRole = role
 	u.narrowRoles()
-	if !held && role == ROLE_GIDEON {
+	if !held && role == ROLE_GIDEON && !u.HoldsRole(ROLE_GIDEON) {
 		g := Roles{Name: ROLE_GIDEON}
 		u.Roles = append(u.Roles, UserRoles{UserId: u.ID, Role: &g})
 	}
@@ -95,6 +101,12 @@ func (u *Users) narrowRoles() {
 		if ur.Role != nil && ur.Role.Name == u.ActingRole {
 			keep = append(keep, ur)
 		}
+	}
+	// The Gideon hat of a person whose role row is missing but who commands a running operation: the in-memory
+	// Gideon role has to survive every reload of the roles (GetRoles narrows again each time).
+	if len(keep) == 0 && u.ActingRole == ROLE_GIDEON && u.IsGideonOfAnOperation() {
+		g := Roles{Name: ROLE_GIDEON}
+		keep = append(keep, UserRoles{UserId: u.ID, Role: &g})
 	}
 	u.Roles = keep
 }

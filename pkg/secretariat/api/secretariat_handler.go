@@ -1054,6 +1054,7 @@ func Router(router *mux.Router) {
 	g.HandleFunc("/people/all", ListUsers).Methods("GET")
 	g.HandleFunc("/people/{id:[0-9]+}/attendance", AttendanceOf).Methods("GET")
 	g.HandleFunc("/attendance/operations", OperationsAttendance).Methods("GET")
+	g.HandleFunc("/operations", OperationChoices).Methods("GET") // the light list for the pickers
 	g.HandleFunc("/attendance/operations/{id:[0-9]+}", OperationAttendance).Methods("GET")
 	g.HandleFunc("/roll-calls", ListRollCalls).Methods("GET")
 	g.HandleFunc("/roll-calls", StartRollCall).Methods("POST")

@@ -223,7 +223,7 @@ func UpdateDocument(actor userModel.Users, id uint, in DocIn) (DocView, error) {
 	}
 	db := dbh()
 	var d model.Document
-	if err := db.First(&d, id).Error; err != nil {
+	if err := db.First(&d, id).Error; err != nil || !canSee(actor, d.Confidential, d.CreatedBy) {
 		return DocView{}, errors.New("that document was not found")
 	}
 	if d.Status != model.DocDraft {
@@ -272,7 +272,7 @@ func SubmitDocument(actor userModel.Users, id uint) (DocView, string, error) {
 	db := dbh()
 	releaseAwaiting(db)
 	var d model.Document
-	if err := db.First(&d, id).Error; err != nil || d.Status != model.DocDraft {
+	if err := db.First(&d, id).Error; err != nil || d.Status != model.DocDraft || !canSee(actor, d.Confidential, d.CreatedBy) {
 		return DocView{}, "", errors.New("that draft was not found")
 	}
 	if strings.TrimSpace(d.Body) == "" {
@@ -327,13 +327,23 @@ func sealDocument(actor userModel.Users, d model.Document) (DocView, string, err
 		}
 	}
 	err := db.Transaction(func(tx *gorm.DB) error {
+		// Claim the document first: only ONE of two quick sends can change it from draft to sealed. The other
+		// finds nothing to change, stops here, and so takes no second number and makes no second register line.
+		now := time.Now()
+		claim := tx.Model(&model.Document{}).Where("id = ? AND status IN ?", d.ID, []string{model.DocDraft, model.DocAwaiting}).
+			Updates(map[string]interface{}{"status": model.DocSealed, "sealed_at": now, "approved_by": actor.ID})
+		if claim.Error != nil {
+			return claim.Error
+		}
+		if claim.RowsAffected == 0 {
+			return errAlreadySent
+		}
 		ref, err := nextRef(tx, kind)
 		if err != nil {
 			return err
 		}
-		now := time.Now()
 		d.RefCode, d.Status, d.SealedAt, d.ApprovedBy = ref, model.DocSealed, &now, actor.ID
-		if err := tx.Save(&d).Error; err != nil {
+		if err := tx.Model(&model.Document{}).Where("id = ?", d.ID).Update("ref_code", ref).Error; err != nil {
 			return err
 		}
 		if d.Kind == model.KindLetter {
@@ -359,8 +369,13 @@ func sealDocument(actor userModel.Users, d model.Document) (DocView, string, err
 		return DocView{}, "", err
 	}
 	// The notification says only that a letter has arrived: the letter itself is opened from "Letters for me".
+	// A confidential letter does not even show its subject on the phone's lock screen.
+	letterTitle := "You have a letter: " + d.Subject
+	if cleanConf(d.Confidential) != model.ConfNormal {
+		letterTitle = "You have a confidential letter"
+	}
 	for _, id := range deliverTo {
-		notify(id, "You have a letter: "+d.Subject, "Open Letters for me to read it.", "sec_document", d.ID)
+		notify(id, letterTitle, "Open Letters for me to read it.", "sec_document", d.ID)
 	}
 	if len(deliverTo) > 0 {
 		audit(actor, fmt.Sprintf("delivered %s %s to %d people in KSF", d.Kind, d.RefCode, len(deliverTo)))
@@ -372,7 +387,7 @@ func sealDocument(actor userModel.Users, d model.Document) (DocView, string, err
 		}
 	}
 	if d.Kind == model.KindCircular {
-		n, err := sendNotice(db, actor, d.Subject, d.Body, d.Audience, d.ID, d.RefCode)
+		n, err := sendNotice(db, actor, d.Subject, d.Body, d.Audience, d.ID, d.RefCode, d.Confidential)
 		if err != nil {
 			return DocView{}, "", fmt.Errorf("numbered %s but could not send it: %w", d.RefCode, err)
 		}
@@ -400,7 +415,7 @@ func WithdrawDocument(actor userModel.Users, id uint, reason string) error {
 	}
 	db := dbh()
 	var d model.Document
-	if err := db.First(&d, id).Error; err != nil || d.Status == model.DocWithdrawn {
+	if err := db.First(&d, id).Error; err != nil || d.Status == model.DocWithdrawn || !canSee(actor, d.Confidential, d.CreatedBy) {
 		return errors.New("that document was not found")
 	}
 	db.Model(&model.Document{}).Where("id = ?", id).Updates(map[string]interface{}{"status": model.DocWithdrawn, "withdrawn": reason})
@@ -463,7 +478,12 @@ type NoticeView struct {
 	ReadCount   int    `json:"read_count,omitempty"`
 }
 
-func sendNotice(db *gorm.DB, actor userModel.Users, title, body, audience string, docID uint, ref string) (model.Notice, error) {
+// errAlreadySent is what the second of two quick sends of the same document gets.
+var errAlreadySent = errors.New("That document was already sent.")
+
+// sendNotice stores a notice and tells its audience. A confidential circular (conf not normal) is announced with a
+// plain title and no text, so nothing of it shows on a lock screen.
+func sendNotice(db *gorm.DB, actor userModel.Users, title, body, audience string, docID uint, ref string, conf string) (model.Notice, error) {
 	ids, _, err := audienceIDs(db, audience)
 	if err != nil {
 		return model.Notice{}, err
@@ -480,7 +500,11 @@ func sendNotice(db *gorm.DB, actor userModel.Users, title, body, audience string
 			continue
 		}
 		db.Create(&model.NoticeRecipient{NoticeID: n.ID, UserID: id})
-		notify(id, "Notice: "+n.Title, trimBody(n.Body), "sec_notice", n.ID)
+		if cleanConf(conf) != model.ConfNormal {
+			notify(id, "You have a confidential notice", "", "sec_notice", n.ID)
+		} else {
+			notify(id, "Notice: "+n.Title, trimBody(n.Body), "sec_notice", n.ID)
+		}
 	}
 	return n, nil
 }
@@ -502,7 +526,7 @@ func SendNotice(actor userModel.Users, title, body, audience string) (NoticeView
 		return NoticeView{}, "", errors.New("a notice needs a title and some text")
 	}
 	db := dbh()
-	n, err := sendNotice(db, actor, title, body, audience, 0, "")
+	n, err := sendNotice(db, actor, title, body, audience, 0, "", model.ConfNormal)
 	if err != nil {
 		return NoticeView{}, "", err
 	}
@@ -512,7 +536,8 @@ func SendNotice(actor userModel.Users, title, body, audience string) (NoticeView
 	return NoticeView{Notice: n, CreatorName: personName(db, n.CreatedBy), Total: int(cnt)}, fmt.Sprintf("Sent to %d people.", cnt), nil
 }
 
-// MyNotices: notices sent to me, newest first.
+// MyNotices: notices sent to me, newest first. A circular is not listed here: it already appears under
+// "Letters for me", so it is never counted twice.
 func MyNotices(actor userModel.Users) ([]NoticeView, error) {
 	db := dbh()
 	type row struct {
@@ -521,7 +546,7 @@ func MyNotices(actor userModel.Users) ([]NoticeView, error) {
 	}
 	var rows []row
 	db.Raw(`SELECT n.*, r.read_at FROM sec_notices n JOIN sec_notice_recipients r ON r.notice_id = n.id
-		WHERE r.user_id = ? AND n.withdrawn = '' ORDER BY n.created_at DESC LIMIT 60`, actor.ID).Scan(&rows)
+		WHERE r.user_id = ? AND n.withdrawn = '' AND n.document_id = 0 ORDER BY n.created_at DESC LIMIT 60`, actor.ID).Scan(&rows)
 	out := make([]NoticeView, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, NoticeView{Notice: r.Notice, CreatorName: personName(db, r.CreatedBy), Read: r.ReadAt != nil})

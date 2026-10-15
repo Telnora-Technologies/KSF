@@ -50,7 +50,10 @@ func init() {
 
 	// Words that more than one role would say: the lesson named is the person's own, else its sibling that they have.
 	for id, alts := range map[string][]string{
-		"trn-lead-vehicles": {"trn-disp-queue"},
+		// "vehicles" is also what an Access Control officer logs at the gate and a Traffic officer tracks: they get their own.
+		"trn-lead-vehicles": {"trn-disp-queue", "ac-vehicle-log", "traffic-vip-vehicles"},
+		// "incident history" is the M&E lesson's name too: the field roles get the lesson about their own incident screens.
+		"me-incident-history": {"qrf-map-history", "surv-log", "cc-incident-log", "gideon-incidents"},
 		"trn-disp-queue":    {"trn-lead-vehicles"},
 		"trn-coord-mission": {"trn-cond-trip"},
 		"trn-cond-trip":     {"trn-coord-mission"},

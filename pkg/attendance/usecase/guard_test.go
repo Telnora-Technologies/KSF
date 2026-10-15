@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"sync"
 	"testing"
 	"time"
 
@@ -172,11 +173,108 @@ func TestRequireSecureSwitchIsIgnored(t *testing.T) {
 }
 
 func TestAdminIsExempt(t *testing.T) {
-	_, admin, _ := gWorld(t)
+	db, admin, _ := gWorld(t)
+	// The Admin is on the running operation (it has a venue pin), and checks in about 5.5 km away, with a fake
+	// location flag and a poor signal: none of it is held against the Admin.
+	var op opModel.Operations
+	require.NoError(t, db.First(&op).Error)
+	require.NoError(t, db.Create(&srModel.SpecialRoleAssignment{UserID: admin.ID, OperationID: op.ID, Role: "access_control", AssignedByID: admin.ID}).Error)
 	r := at(0.05)
 	r.UnlockMethod = "none"
-	_, err := CheckIn(admin, r)
+	r.MockLocation = true
+	r.AccuracyM = f(500)
+	v, err := CheckIn(admin, r)
 	require.NoError(t, err)
+	require.Equal(t, op.ID, v.OperationId, "it really was checked in against the pinned operation")
+	var refused int64
+	db.Model(&model.CheckAttempt{}).Count(&refused)
+	require.EqualValues(t, 0, refused)
+}
+
+func TestMonitoringIsExemptEvenWithFakeLocationFlag(t *testing.T) {
+	db, admin, _ := gWorld(t)
+	me := gUser(t, db, "me1", userModel.ROLE_MONITORING)
+	var op opModel.Operations
+	require.NoError(t, db.First(&op).Error)
+	require.NoError(t, db.Create(&srModel.SpecialRoleAssignment{UserID: me.ID, OperationID: op.ID, Role: "access_control", AssignedByID: admin.ID}).Error)
+	r := at(0.05)
+	r.MockLocation = true
+	_, err := CheckIn(me, r)
+	require.NoError(t, err)
+}
+
+// An operation with no venue pin: a member is refused (and the refusal is logged for the Admin's Problems page);
+// Admin and M&E still check in.
+func TestOperationWithNoVenuePin(t *testing.T) {
+	db, admin, p := gWorld(t, "una")
+	var op opModel.Operations
+	require.NoError(t, db.First(&op).Error)
+	require.NoError(t, db.Model(&op).Updates(map[string]interface{}{"venue_latitude": nil, "venue_longitude": nil}).Error)
+
+	_, err := CheckIn(p[0], at(0))
+	require.EqualError(t, err, "This operation has no venue set. Ask your Admin to set the venue.")
+	var a model.CheckAttempt
+	require.NoError(t, db.First(&a).Error)
+	require.Equal(t, model.ReasonNoVenue, a.Reason)
+	require.Equal(t, op.ID, a.OperationId)
+	var n int64
+	db.Model(&model.Attendance{}).Count(&n)
+	require.EqualValues(t, 0, n)
+
+	// checking out is refused the same way for a member who somehow has an open check-in
+	require.NoError(t, db.Create(&model.Attendance{UserId: p[0].ID, OperationId: op.ID, Day: model.DayKey(time.Now()), CheckedInAt: time.Now()}).Error)
+	_, err = CheckOut(p[0], at(0))
+	require.ErrorContains(t, err, "no venue set")
+
+	// the Admin and M&E are not held to a venue
+	require.NoError(t, db.Create(&srModel.SpecialRoleAssignment{UserID: admin.ID, OperationID: op.ID, Role: "access_control", AssignedByID: admin.ID}).Error)
+	_, err = CheckIn(admin, at(0.05))
+	require.NoError(t, err)
+	me := gUser(t, db, "me2", userModel.ROLE_MONITORING)
+	require.NoError(t, db.Create(&srModel.SpecialRoleAssignment{UserID: me.ID, OperationID: op.ID, Role: "access_control", AssignedByID: admin.ID}).Error)
+	_, err = CheckIn(me, at(0.05))
+	require.NoError(t, err)
+}
+
+// People on no running operation (Finance, Secretary, Inventory...) keep the behaviour they had: no venue to hold
+// them to.
+func TestPersonOnNoOperationIsNotHeldToAVenue(t *testing.T) {
+	db, _, _ := gWorld(t)
+	fin := gUser(t, db, "steward", userModel.ROLE_FINANCE)
+	_, err := CheckIn(fin, at(0.05))
+	require.NoError(t, err)
+}
+
+func TestRequestWithoutCoordinatesIsRefused(t *testing.T) {
+	_, _, p := gWorld(t, "una")
+	_, err := CheckIn(p[0], model.CheckRequest{})
+	require.ErrorContains(t, err, "location is required")
+	_, err = CheckOut(p[0], model.CheckRequest{})
+	require.ErrorContains(t, err, "location is required")
+}
+
+func TestTwoQuickCheckInsMakeOnlyOneRecord(t *testing.T) {
+	db, _, p := gWorld(t, "una")
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			_, errs[i] = CheckIn(p[0], at(0))
+		}(i)
+	}
+	wg.Wait()
+	ok := 0
+	for _, e := range errs {
+		if e == nil {
+			ok++
+		}
+	}
+	require.Equal(t, 1, ok, "exactly one check-in wins: %v", errs)
+	var n int64
+	db.Model(&model.Attendance{}).Where("user_id = ?", p[0].ID).Count(&n)
+	require.EqualValues(t, 1, n)
 }
 
 // ---- one check-in and one check-out per OPERATION, whichever day of it they are made on ----

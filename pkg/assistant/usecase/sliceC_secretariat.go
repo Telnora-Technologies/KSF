@@ -75,7 +75,7 @@ func scHeldIDs(db *gorm.DB, f fields) (ids []uint, notInvited []string) {
 			}
 		}
 	case "typed":
-		typed, guests := secSplitPeople(f["people"])
+		typed, guests := secSplitPeopleF(f)
 		for _, id := range typed {
 			if has[id] {
 				add(id)

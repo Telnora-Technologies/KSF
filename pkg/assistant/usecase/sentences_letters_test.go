@@ -45,6 +45,9 @@ func TestSentencesMyLetters(t *testing.T) {
 		sc("secretary", "draft a letter to the police", "sec-draft-letter"),
 		sc("secretary", "send the draft", "sec2-submit-document"),
 		sc("secretary", "which letters are waiting for a reply", "sec-waiting"),
+		// 2026-10-15: "letters" without "me/my" is NOT a look-up of my own letters
+		sc("admin", "show me letters for approval", "sec-refused"),
+		sc("admin", "list the letters", ""), // no longer taken for "my letters"
 		// the Admin still gets the one refusal for Secretariat work
 		sc("admin", "draft a letter to the police", "sec-refused"),
 		sc("admin", "write a letter to Mia about the radios", "sec-refused"),

@@ -802,8 +802,12 @@ type OversightGroup struct {
 // GetOversightTeams lists every team on every RUNNING operation (each roster role's people,
 // team lead first, plus the operation's Gideon), for M&E and Admin to see who is on which team.
 // Names only, no incidents. The caller (the API layer) restricts it to M&E and Admin.
-func GetOversightTeams() ([]OversightGroup, error) {
+//
+// An M&E-only caller (no Admin, no Transport role) gets no Transport data: roster rows of a transport_* role and
+// the teams made of them are left out. Admin, and anyone who also holds a Transport role, see everything.
+func GetOversightTeams(caller userModel.Users) ([]OversightGroup, error) {
 	db := database.GetDB()
+	hideTransport := caller.IsMonitoringOnly()
 
 	var ops []operationsModel.Operations
 	if err := db.Where("status = ?", operationsModel.OperationStatusActive).Order("id").Find(&ops).Error; err != nil {
@@ -846,6 +850,9 @@ func GetOversightTeams() ([]OversightGroup, error) {
 		}
 		for _, r := range rows {
 			if r.OperationID != o.ID {
+				continue
+			}
+			if hideTransport && userModel.IsTransportRoleName(string(r.Role)) {
 				continue
 			}
 			key := fmt.Sprintf("%d|%s", o.ID, r.Role)

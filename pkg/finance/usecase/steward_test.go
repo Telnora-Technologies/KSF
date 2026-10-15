@@ -177,7 +177,14 @@ func TestOldWaitingAdvancesAreOpenedOnce(t *testing.T) {
 	require.Equal(t, model.AdvOpen, v.Status)
 	require.True(t, v.CollectedInPerson)
 	require.NotNil(t, v.ConfirmedAt)
+	require.Equal(t, "migrated", v.ConfirmMethod, "marked as migrated, not as a real confirmation")
+	require.Equal(t, "2026-10-13", v.ConfirmedAt.In(time.FixedZone("WAT", 3600)).Format("2006-01-02"), "the day it was given, not the day of the upgrade")
+	var lines int64
+	w.db.Model(&model.Audit{}).Where("action = ? AND details LIKE ?", "advance_opened", "%opened at upgrade: recorded as handed over in person%").Count(&lines)
+	require.EqualValues(t, 1, lines, "one Finance trail line per advance opened")
 	require.EqualValues(t, 0, model.OpenWaitingAdvances(w.db), "safe to run again")
+	w.db.Model(&model.Audit{}).Where("action = ?", "advance_opened").Count(&lines)
+	require.EqualValues(t, 1, lines, "and no second line")
 	// and it can be accounted for straight away
 	_, err = RetireForPerson(w.steward, adv.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "5000")}})
 	require.NoError(t, err)

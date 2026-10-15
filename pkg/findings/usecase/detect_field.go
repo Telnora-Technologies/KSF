@@ -177,20 +177,22 @@ func detectIncidentStale(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, 
 	return out, nil
 }
 
-// detectCheckinRefusals: the same person refused 3 or more times in 24 hours for a different phone or a faked
-// location (6 or more is critical).
+// detectCheckinRefusals: the same person refused 3 or more times in 24 hours for being outside the venue, for a
+// GPS signal too weak to trust, or for a fake location (6 or more is critical). Rows left by the retired phone and
+// fingerprint rules (wrong_phone, not_verified) and the "operation has no venue" refusals (that is the operation's
+// problem, not the person's) are not counted.
 func detectCheckinRefusals(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
 	refusalWarn := cfg.Int(KindCheckinRefusals, "warn_count")
 	refusalCritical := cfg.Int(KindCheckinRefusals, "critical_count")
 	var rows []attModel.CheckAttempt
-	if err := db.Where("reason IN ? AND created_at >= ?", []string{attModel.ReasonWrongPhone, attModel.ReasonMockLocation}, now.Add(-refusalWindow).UTC()).
+	if err := db.Where("reason IN ? AND created_at >= ?", []string{attModel.ReasonOutside, attModel.ReasonWeakSignal, attModel.ReasonMockLocation}, now.Add(-refusalWindow).UTC()).
 		Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	type grp struct {
-		phone, mock int
-		last        time.Time
-		op          uint
+		outside, weak, mock int
+		last                time.Time
+		op                  uint
 	}
 	by := map[uint]*grp{}
 	for _, a := range rows {
@@ -202,9 +204,12 @@ func detectCheckinRefusals(db *gorm.DB, now time.Time, cfg Settings) ([]Detected
 			g = &grp{}
 			by[a.UserId] = g
 		}
-		if a.Reason == attModel.ReasonWrongPhone {
-			g.phone++
-		} else {
+		switch a.Reason {
+		case attModel.ReasonOutside:
+			g.outside++
+		case attModel.ReasonWeakSignal:
+			g.weak++
+		default:
 			g.mock++
 		}
 		if a.CreatedAt.After(g.last) {
@@ -213,7 +218,7 @@ func detectCheckinRefusals(db *gorm.DB, now time.Time, cfg Settings) ([]Detected
 	}
 	out := []Detected{}
 	for uid, g := range by {
-		n := g.phone + g.mock
+		n := g.outside + g.weak + g.mock
 		if n < refusalWarn {
 			continue
 		}
@@ -223,11 +228,14 @@ func detectCheckinRefusals(db *gorm.DB, now time.Time, cfg Settings) ([]Detected
 		}
 		name := personLabel(db, uid)
 		parts := []string{}
-		if g.phone > 0 {
-			parts = append(parts, fmt.Sprintf("%d from a phone that is not theirs", g.phone))
+		if g.outside > 0 {
+			parts = append(parts, fmt.Sprintf("%d outside the venue", g.outside))
+		}
+		if g.weak > 0 {
+			parts = append(parts, fmt.Sprintf("%d with a weak GPS signal", g.weak))
 		}
 		if g.mock > 0 {
-			parts = append(parts, fmt.Sprintf("%d with a faked location", g.mock))
+			parts = append(parts, fmt.Sprintf("%d with a fake location", g.mock))
 		}
 		out = append(out, Detected{
 			SubjectType: "user", SubjectID: uid, SubjectLabel: name, Severity: sev, OperationID: g.op,

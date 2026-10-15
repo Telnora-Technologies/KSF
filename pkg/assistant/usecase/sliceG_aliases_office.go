@@ -10,8 +10,8 @@ func init() {
 		"prepare for a meeting", "meeting", "meetings"}
 	tutorAliases["sec-minutes"] = []string{"minutes", "the minutes", "write minutes", "writing the minutes", "meeting minutes", "take minutes",
 		"file the minutes", "record the meeting", "minuts", "the minuts"}
-	tutorAliases["sec-letters"] = []string{"letter", "letters", "write a letter", "send a letter", "draft a letter", "send a letter for approval",
-		"letter approval", "memo", "send a memo", "circular", "leter", "leters", "a leter"}
+	tutorAliases["sec-letters"] = []string{"letter", "letters", "write a letter", "send a letter", "draft a letter",
+		"memo", "send a memo", "circular", "leter", "leters", "a leter"}
 	tutorAliases["sec-attendance"] = []string{"take attendance", "taking attendance", "mark attendance", "roll call", "roll calls", "rollcall",
 		"call the roll", "mark people present", "who attended", "take atendance", "taking atendance", "mark atendance", "roll cal"}
 	tutorAliases["sec-find-and-register"] = []string{"register", "the register", "letter book", "the letter book", "correspondence register",

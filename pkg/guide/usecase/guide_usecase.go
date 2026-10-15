@@ -726,11 +726,18 @@ func SaveQuestion(actor userModel.Users, req model.AskRequest) (model.Question, 
 	var to []uint
 	switch sendTo {
 	case "team_lead":
+		// Wearing a hat: only the team of that same field role counts (the Gideon hat and every other hat have none).
+		hatClause := ""
+		args := []interface{}{operationActive, true, actor.ID, actor.ID}
+		if actor.ActingRole != "" {
+			hatClause = " AND mine.role = ?"
+			args = append(args, string(actor.ActingRole))
+		}
 		if err := db.Raw(`SELECT DISTINCT l.user_id FROM special_role_assignments mine
 			JOIN operations op ON op.id = mine.operation_id AND op.status = ?
 			JOIN special_role_assignments l ON l.operation_id = mine.operation_id AND l.role = mine.role AND l.is_lead = ?
 			JOIN users u ON u.id = l.user_id AND u.deleted_at IS NULL
-			WHERE mine.user_id = ? AND l.user_id <> ?`, operationActive, true, actor.ID, actor.ID).Scan(&to).Error; err != nil {
+			WHERE mine.user_id = ? AND l.user_id <> ?`+hatClause, args...).Scan(&to).Error; err != nil {
 			return q, 0, exception.HandleDBError(err)
 		}
 	case "admin":
@@ -782,10 +789,23 @@ func upcomingLines(db *gorm.DB, actor userModel.Users) []string {
 		EventDate string
 		StartTime string
 	}
+	// Under a hat only that hat's places count: the roster rows of that same field role, or the Gideon's operations.
+	rosterJoin := "LEFT JOIN special_role_assignments sra ON sra.operation_id = operations.id AND sra.user_id = ?"
+	rosterArgs := []interface{}{actor.ID}
+	if actor.ActingRole != "" {
+		rosterJoin += " AND sra.role = ?"
+		rosterArgs = append(rosterArgs, string(actor.ActingRole))
+	}
+	mine := "sra.user_id = ?"
+	mineArgs := []interface{}{actor.ID}
+	if actor.GideonApplies() {
+		mine = "(sra.user_id = ? OR operations.gideon_id = ?)"
+		mineArgs = append(mineArgs, actor.ID)
+	}
 	err := db.Table("operations").
 		Select("DISTINCT operations.name AS name, operations.event_date AS event_date, operations.start_time AS start_time").
-		Joins("LEFT JOIN special_role_assignments sra ON sra.operation_id = operations.id AND sra.user_id = ?", actor.ID).
-		Where("operations.status = ? AND (sra.user_id = ? OR operations.gideon_id = ?)", "scheduled", actor.ID, actor.ID).
+		Joins(rosterJoin, rosterArgs...).
+		Where("operations.status = ? AND "+mine, append([]interface{}{"scheduled"}, mineArgs...)...).
 		Order("operations.event_date, operations.start_time").
 		Limit(3).Scan(&rows).Error
 	if err != nil {

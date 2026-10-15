@@ -18,10 +18,16 @@ import (
 
 // Router sets up all transport routes
 func Router(router *mux.Router) {
+	registerRoutes(router, req.AuthMiddleware)
+}
+
+// registerRoutes wires every transport route. The sign-in step is a parameter only so a test can serve the real
+// routes with a fake sign-in; Router always passes the real one.
+func registerRoutes(router *mux.Router, auth func(http.Handler) http.Handler) {
 	baseRoute := router.PathPrefix("/api/v1/transport").Subrouter()
 
 	// All transport routes require authentication
-	baseRoute.Use(req.AuthMiddleware)
+	baseRoute.Use(auth)
 	// Owner decision 2026-10-15: M&E has no business with transport at all.
 	baseRoute.Use(refuseMonitoringMiddleware)
 	// Program/route-scoped calls only for people on that program (Admin: all).

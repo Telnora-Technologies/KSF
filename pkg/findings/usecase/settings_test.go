@@ -8,6 +8,7 @@ import (
 	attModel "github.com/ksf-service/pkg/attendance/model"
 	"github.com/ksf-service/pkg/findings/model"
 	incModel "github.com/ksf-service/pkg/incident/model"
+	opModel "github.com/ksf-service/pkg/operations/model"
 	rcModel "github.com/ksf-service/pkg/routine_check/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/stretchr/testify/require"
@@ -32,7 +33,7 @@ func boolp(b bool) *bool { return &b }
 
 func TestCatalogCoversEveryDetectorWithTheOldDefaults(t *testing.T) {
 	cat := CheckCatalog()
-	require.Len(t, cat, 11)
+	require.Len(t, cat, 12)
 	byKind := map[string]CheckInfo{}
 	for _, c := range cat {
 		byKind[c.Kind] = c
@@ -61,6 +62,7 @@ func TestCatalogCoversEveryDetectorWithTheOldDefaults(t *testing.T) {
 		KindCheckinRefusals:    {"warn_count": 3, "critical_count": 6},
 		KindRoutineUnanswered:  {"hours": 6},
 		KindOpStuck:            {"hours_after_end": 12, "minutes_late_start": 30},
+		KindOpNoVenue:          {},
 		KindJobStale:           {"multiplier": 3},
 		KindNoPushTokenAdmin:   {},
 	}
@@ -80,7 +82,7 @@ func TestListChecksShowsDefaultsAndOpenCounts(t *testing.T) {
 	round(t, db, KindOpNoGideon, now)
 	list, err := ListChecks(admin)
 	require.NoError(t, err)
-	require.Len(t, list, 11)
+	require.Len(t, list, 12)
 	var got CheckState
 	for _, c := range list {
 		require.True(t, c.Enabled)
@@ -163,7 +165,7 @@ func TestCheckinRefusalsCounts(t *testing.T) {
 	db, admin, now := baseTest(t)
 	u := fuser(t, db, "Rex", "Refused")
 	for i := 0; i < 3; i++ {
-		require.NoError(t, db.Create(&attModel.CheckAttempt{UserId: u.ID, OperationId: 1, Kind: "in", Reason: attModel.ReasonWrongPhone,
+		require.NoError(t, db.Create(&attModel.CheckAttempt{UserId: u.ID, OperationId: 1, Kind: "in", Reason: attModel.ReasonOutside,
 			CreatedAt: now.Add(-time.Duration(i+1) * time.Hour)}).Error)
 	}
 	found := detect(t, db, KindCheckinRefusals, now)
@@ -421,4 +423,37 @@ func TestModerateStaleIncidentUsesTheFactor(t *testing.T) {
 	params(t, admin, KindIncidentStale, map[string]float64{"moderate_factor": 1})
 	db.Model(&inc).UpdateColumn("updated_at", now.Add(-8*time.Hour))
 	require.Len(t, detect(t, db, KindIncidentStale, now), 1, "factor 1 = the same 6 hours")
+}
+
+// An operation with no venue pin raises a finding (critical when running, a warning before it starts); it clears
+// by itself once a pin is set, and an operation that is over is not watched.
+func TestOperationWithoutAVenueRaisesAFindingAndClearsWhenPinned(t *testing.T) {
+	db, _, now := baseTest(t)
+	run := fop(t, db, "Rising Sun", "active", now.Add(-time.Hour), 1)
+	soon := fop(t, db, "Coming Soon", "scheduled", now.Add(48*time.Hour), 1)
+	fop(t, db, "Old One", "completed", now.Add(-72*time.Hour), 1)
+	found := detect(t, db, KindOpNoVenue, now)
+	require.Len(t, found, 2)
+	bySubject := map[uint]Detected{}
+	for _, d := range found {
+		bySubject[d.SubjectID] = d
+	}
+	require.Equal(t, "critical", bySubject[run.ID].Severity)
+	require.Equal(t, "warning", bySubject[soon.ID].Severity)
+	require.Equal(t, "Rising Sun has no venue set", bySubject[run.ID].Title)
+	require.Contains(t, bySubject[run.ID].Why, "nobody on it can check in")
+
+	round(t, db, KindOpNoVenue, now)
+	var open int64
+	db.Model(&model.Finding{}).Where("kind = ? AND status = ?", KindOpNoVenue, model.StatusOpen).Count(&open)
+	require.EqualValues(t, 2, open)
+
+	lat, lng := 6.5, 3.3
+	require.NoError(t, db.Model(&opModel.Operations{}).Where("id = ?", run.ID).Updates(map[string]interface{}{"venue_latitude": lat, "venue_longitude": lng}).Error)
+	found = detect(t, db, KindOpNoVenue, now)
+	require.Len(t, found, 1)
+	require.Equal(t, soon.ID, found[0].SubjectID)
+	round(t, db, KindOpNoVenue, now.Add(time.Minute))
+	db.Model(&model.Finding{}).Where("kind = ? AND status = ?", KindOpNoVenue, model.StatusOpen).Count(&open)
+	require.EqualValues(t, 1, open, "the finding for the pinned operation resolved by itself")
 }

@@ -157,3 +157,14 @@ Owner decision: a letter or memo the Secretary sends can be delivered to people 
 ### Assistant and Guide
 * New look-up task `sec-my-letters` for every role (the Admin included): "what letters did I get", "any letter for me", "my letters" (typos and Nigerian English work). It answers with the number of unread letters, the subjects of the newest three and where to open the list; it never reads the letter out. Sentences about writing, sending, registering or approving letters are unchanged (the Admin still gets the one Secretariat refusal line). The personal opening line adds `N new letter(s) were sent to you` with a `Show my letters` button.
 * Guide: `sec-my-letters` (everyone) is new; `sec-admin-receives` and `sec-letter` were updated.
+
+## CHANGE 2026-10-15 (bug-hunt fixes)
+* Confidential letters: notification title "You have a confidential letter", empty body. Confidential circulars: "You have a confidential notice", empty body. Ordinary letters keep "You have a letter: <subject>" and NEVER carry the letter text; ordinary circulars keep their short body.
+* Sending is once only: `POST /documents/{id}/submit` claims the document with `UPDATE ... WHERE status IN ('draft','awaiting')`; the loser of two quick calls gets "That document was already sent." (no second number, register line or notices).
+* `audience` over 1000 characters: "Too many named people for one letter. Send it in two parts or choose a role or an operation."
+* `GET /my/letters` pages first, batches the sender names and loads letter text only for the rows on the page. `GET /my/notices` skips circulars (document_id set); `my/summary.unread_notices` skips circulars and withdrawn notices.
+* A confidential ("admin") draft belongs to its writer: another Secretary gets "not found" on edit, send, withdraw, brief and open.
+* The overdue-action alert marks `admin_told` only when at least one Secretary exists to be told; otherwise it is tried again.
+* Minutes list, search and last-meeting check visibility before the 200 limit (so a person with few visible minutes still gets them).
+* Admin never reads audit lines with action `secretariat`.
+* Assistant: "my letters" look-up needs me/my/for me in the sentence ("show me letters for approval" and "list the letters" stay the Admin's Secretariat refusal; the Secretary keeps her own letter look-ups). The "send a letter for approval" lesson alias is gone (there is no approval step).

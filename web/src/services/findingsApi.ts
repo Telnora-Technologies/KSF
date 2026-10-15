@@ -159,6 +159,7 @@ export const FINDING_KIND_LABELS: Record<string, string> = {
   checkin_refusals: 'Repeated refused check-ins',
   routine_unanswered: 'Routine check not answered',
   op_stuck: 'Operation stuck',
+  operation_no_venue: 'Operation without a venue',
   job_stale: 'Background job stopped',
   no_push_token_admin: 'Admins who cannot get phone alerts',
 };

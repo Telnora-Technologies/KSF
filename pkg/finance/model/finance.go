@@ -7,6 +7,7 @@ package model
 // Money lives only in this package: Inventory and Secretariat never touch it.
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/ksf-service/config/database"
@@ -261,12 +262,43 @@ func Init() {
 // owner removed the person's confirmation step (2026-10-15): the Steward records every advance as handed over in
 // person, so each such advance becomes open at once and none is left stuck. It is safe to run on every start
 // (it does nothing when no row is waiting). It returns how many advances it opened.
+//
+// Each advance it opens gets ONE line in Finance's own trail, and is marked as "migrated" (not as a real
+// in-person confirmation) with the confirmed time set to the day the advance was given, not the day the server
+// was started.
 func OpenWaitingAdvances(db *gorm.DB) int64 {
-	now := time.Now()
-	res := db.Model(&Advance{}).Where("status = ?", AdvWaitingConfirm).
-		Updates(map[string]interface{}{"status": AdvOpen, "collected_in_person": true, "confirmed_at": now, "confirm_method": "in_person"})
-	if res.Error != nil {
+	var waiting []Advance
+	if err := db.Where("status = ?", AdvWaitingConfirm).Find(&waiting).Error; err != nil {
 		return 0
 	}
-	return res.RowsAffected
+	wat := time.FixedZone("WAT", 3600) // Nigerian time, the clock Finance works to
+	var opened int64
+	for _, a := range waiting {
+		when := time.Now()
+		if g, err := time.ParseInLocation("2006-01-02", a.GivenOn, wat); err == nil {
+			when = g
+		}
+		done := false
+		err := db.Transaction(func(tx *gorm.DB) error {
+			// Only the row still waiting is changed, so a second run (or a second server) cannot open it twice.
+			res := tx.Model(&Advance{}).Where("id = ? AND status = ?", a.ID, AdvWaitingConfirm).
+				Updates(map[string]interface{}{"status": AdvOpen, "collected_in_person": true, "confirmed_at": when, "confirm_method": "migrated"})
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected == 0 {
+				return nil
+			}
+			done = true
+			return tx.Create(&Audit{UserName: "System", Action: "advance_opened",
+				Details: "advance #" + itoaU(a.ID) + " for " + a.PersonName + " opened at upgrade: recorded as handed over in person"}).Error
+		})
+		// A failed one stays waiting and is tried again at the next start.
+		if err == nil && done {
+			opened++
+		}
+	}
+	return opened
 }
+
+func itoaU(n uint) string { return strconv.FormatUint(uint64(n), 10) }

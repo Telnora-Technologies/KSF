@@ -194,12 +194,12 @@ func secretariatFlows() []flowDef {
 				{Key: "title", Kind: model.KindText, Prompt: "What is the meeting about? (its title)", Check: checkName(160, "title")},
 				{Key: "date", Kind: model.KindDate, Prompt: "Which day?", Options: dueOptions, Check: func(db *gorm.DB, v string, f fields) (string, error) { return parseDate(v) }},
 				{Key: "time", Kind: model.KindTime, Prompt: "At what time? (for example 10:00 or 2 pm)", Check: func(db *gorm.DB, v string, f fields) (string, error) { return parseTime(v) }},
-				meetingInviteeField(),
+				meetingInviteeField(""), meetingInviteeField("_b"), meetingInviteeField("_c"), meetingInviteeField("_d"),
 				{Key: "people", Kind: model.KindText, Prompt: "Who should come? Type names separated by commas.", Check: checkName(400, "names"), Auto: meetingPeopleAuto},
 				{Key: "venue", Kind: model.KindText, Prompt: "Where? (optional)", Optional: true, SkipLabel: "Venue to be told", Check: checkName(160, "venue")},
 			},
 			Summary: func(db *gorm.DB, f fields) []string {
-				ids, guests := secSplitPeople(f["people"])
+				ids, guests := secSplitPeopleF(f)
 				when := f["date"] + " " + f["time"]
 				lines := []string{fmt.Sprintf("Plan “%s” on %s at %s with %d invited.", f["title"], prettyDate(f["date"]), f["time"], len(ids)+len(guests)), "Invited: " + f["people"]}
 				if len(guests) > 0 {
@@ -216,7 +216,7 @@ func secretariatFlows() []flowDef {
 				return lines
 			},
 			Execute: func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
-				ids, guests := secSplitPeople(f["people"])
+				ids, guests := secSplitPeopleF(f)
 				v, _, err := secUsecase.CreateMeeting(actor, secUsecase.MeetingIn{Title: f["title"], StartsAt: f["date"] + " " + f["time"], Venue: answered(f, "venue"),
 					PeopleIDs: ids, Guests: guests, Force: true})
 				if err != nil {

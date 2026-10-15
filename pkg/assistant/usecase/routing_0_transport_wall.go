@@ -6,7 +6,7 @@ package usecase
 func init() {
 	addPhraseRules(
 		rule(`.`, "me-transport-refused").needs(func(c *phraseCtx) bool {
-			return monitoringOnly(c.actor) && transportWallWords.MatchString(c.norm) && !transportWallNot.MatchString(c.norm)
+			return transportWallApplies(c.actor, c.norm)
 		}),
 	)
 }

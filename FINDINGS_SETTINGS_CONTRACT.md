@@ -148,3 +148,5 @@ Serious (critical, or the older "high") incidents use the limits as before. A MO
 limits multiplied by `moderate_factor` (1 = same limits) and its finding is never above `warning`. Minor incidents are never watched.
 
 2026-10-15: the Admin only RECEIVES from the Secretariat, so no Secretariat number is shown to the Admin. The two Secretariat checks (letters nobody holds, actions nobody owns) and the morning counts `secretariat_actions` and `letters_waiting` were removed.
+
+2026-10-15: new check `operation_no_venue` | Operation without a venue | (none). The catalog now has 12 checks.

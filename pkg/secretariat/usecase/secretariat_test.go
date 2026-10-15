@@ -222,21 +222,20 @@ func TestCircularGoesStraightOutWithReadReceipts(t *testing.T) {
 	require.Contains(t, msg, "sent to")
 
 	ns, _ := MyNotices(w.mia)
-	require.Len(t, ns, 1)
-	require.False(t, ns[0].Read)
-	require.NoError(t, MarkNoticeRead(w.mia, ns[0].ID))
-	ns, _ = MyNotices(w.mia)
-	require.True(t, ns[0].Read)
+	require.Empty(t, ns, "a circular shows under letters, not in the notices list")
+	require.Equal(t, 0, Summary(w.mia).UnreadNotices, "and is not counted twice")
+	require.Equal(t, 1, Summary(w.mia).LettersUnread)
+	require.NoError(t, MarkNoticeRead(w.mia, sealed.NoticeID))
 
-	rd, err := NoticeReaders(w.sec, ns[0].ID)
+	rd, err := NoticeReaders(w.sec, sealed.NoticeID)
 	require.NoError(t, err)
 	require.Contains(t, rd.Read, "mia T")
 	require.NotContains(t, rd.Unread, "mia T")
 	require.Contains(t, rd.Unread, "tom T")
-	n, err := RemindUnread(w.sec, ns[0].ID)
+	n, err := RemindUnread(w.sec, sealed.NoticeID)
 	require.NoError(t, err)
 	require.Equal(t, len(rd.Unread), n, "only people who have not read it are reminded")
-	n, _ = RemindUnread(w.sec, ns[0].ID)
+	n, _ = RemindUnread(w.sec, sealed.NoticeID)
 	require.Zero(t, n, "and not twice in a day")
 }
 

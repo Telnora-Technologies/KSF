@@ -127,6 +127,7 @@ func Detectors() []Detector {
 		{KindCheckinRefusals, detectCheckinRefusals},
 		{KindRoutineUnanswered, detectRoutineUnanswered},
 		{KindOpStuck, detectOpStuck},
+		{KindOpNoVenue, detectOpNoVenue},
 		{KindJobStale, detectJobStale},
 		{KindNoPushTokenAdmin, detectNoPushTokenAdmin},
 	}

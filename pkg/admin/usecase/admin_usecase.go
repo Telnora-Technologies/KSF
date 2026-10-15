@@ -231,8 +231,9 @@ func withPeople(db *gorm.DB) *gorm.DB {
 // server wrote one on every list open; they are hidden here (not deleted) so the
 // log and the dashboard's activity count show only things that were done.
 func realActivity(db *gorm.DB) *gorm.DB {
-	return db.Where("action <> ? AND details NOT LIKE ? AND details NOT LIKE ?",
-		"view", "user viewed all broadcast messages%", "gideon viewed operation details:%")
+	// "secretariat" is the Secretary's own trail (letters, roll calls, meetings). The Admin never reads it.
+	return db.Where("action <> ? AND action <> ? AND details NOT LIKE ? AND details NOT LIKE ?",
+		"view", "secretariat", "user viewed all broadcast messages%", "gideon viewed operation details:%")
 }
 
 // AdminGetAuditLogsForUser returns what a person did AND what was done to them,

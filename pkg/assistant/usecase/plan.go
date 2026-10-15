@@ -45,12 +45,12 @@ type plan struct {
 
 var planStore = struct {
 	sync.Mutex
-	byUser map[uint]map[string]*plan
-}{byUser: map[uint]map[string]*plan{}}
+	byUser map[convoKey]map[string]*plan
+}{byUser: map[convoKey]map[string]*plan{}}
 
 func resetPlans() {
 	planStore.Lock()
-	planStore.byUser = map[uint]map[string]*plan{}
+	planStore.byUser = map[convoKey]map[string]*plan{}
 	planStore.Unlock()
 }
 
@@ -93,7 +93,7 @@ func newPlanID() string {
 	return hex.EncodeToString(b)
 }
 
-func getPlan(actorID uint, id string) *plan {
+func getPlan(actorID convoKey, id string) *plan {
 	planStore.Lock()
 	defer planStore.Unlock()
 	p := planStore.byUser[actorID][id]
@@ -103,14 +103,14 @@ func getPlan(actorID uint, id string) *plan {
 	return p
 }
 
-func dropPlan(actorID uint, id string) {
+func dropPlan(actorID convoKey, id string) {
 	planStore.Lock()
 	defer planStore.Unlock()
 	delete(planStore.byUser[actorID], id)
 }
 
 // bankStep puts a ready action aside and returns the plan's id.
-func bankStep(actorID uint, fl *flowDef, f fields, summary []string) string {
+func bankStep(actorID convoKey, fl *flowDef, f fields, summary []string) string {
 	planStore.Lock()
 	defer planStore.Unlock()
 	m := planStore.byUser[actorID]
@@ -159,7 +159,7 @@ func planSummary(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, resp
 	summary := append(fl.Summary(db, f), warningLines(db, fl.ID, f)...)
 	if rest := strings.TrimSpace(f["plan_next"]); rest != "" {
 		// More to come: put this one aside, do nothing yet, and go on to the next action's questions.
-		pid := bankStep(actor.ID, fl, f, summary)
+		pid := bankStep(keyOf(actor), fl, f, summary)
 		parts := strings.Split(rest, "^^")
 		next := strings.TrimSpace(parts[0])
 		nf := fields{"plan_id": pid, "plan_mode": "batch"}
@@ -169,19 +169,19 @@ func planSummary(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, resp
 		r := start(db, actor, model.Request{Answer: next, Fields: nf})
 		if r.Flow == "" {
 			// The next part could not be understood: show what is ready and stop.
-			dropPlan(actor.ID, pid)
+			dropPlan(keyOf(actor), pid)
 			r.Messages = append([]string{"I put “" + strings.TrimRight(fl.Title, "?.") + "” aside but could not understand the next part (“" + next + "”). Nothing was done. Please ask again, one thing at a time."}, r.Messages...)
 			return r, true
 		}
 		k := 1
-		if p := getPlan(actor.ID, pid); p != nil {
+		if p := getPlan(keyOf(actor), pid); p != nil {
 			k = len(p.Steps)
 		}
 		r.Messages = append([]string{fmt.Sprintf("Step %d is ready: %s. I will not do anything until you say Yes at the end.", k, strings.TrimRight(fl.Title, "?."))}, r.Messages...)
 		return r, true
 	}
 	if pid := f["plan_id"]; pid != "" {
-		p := getPlan(actor.ID, pid)
+		p := getPlan(keyOf(actor), pid)
 		if p == nil {
 			resp.Done = true
 			resp.Fields = fields{}
@@ -264,7 +264,7 @@ func executePlan(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, hash
 	resp.Fields = fields{}
 	resp.Menu = []model.Option{{Value: "menu", Label: "Something else", Flow: ""}}
 	pid := f["plan_id"]
-	p := getPlan(actor.ID, pid)
+	p := getPlan(keyOf(actor), pid)
 	if p == nil {
 		resp.Messages = []string{"That plan is no longer here (I only keep it for 30 minutes). Nothing was done. Please ask again."}
 		return resp
@@ -313,7 +313,7 @@ func executePlan(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, hash
 			}
 			out = append(out, "Please check the records before you try the rest, so nothing is done twice.")
 			resp.Messages = out
-			dropPlan(actor.ID, pid)
+			dropPlan(keyOf(actor), pid)
 			return resp
 		}
 		auditFlow(sfl.ID, actor, "assistant", "used the KSF Assistant (step "+fmt.Sprint(i+1)+" of "+fmt.Sprint(len(steps))+"): "+sfl.Title+". "+summaryForAudit(lines))
@@ -329,7 +329,7 @@ func executePlan(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, hash
 			secret = res.Secret
 		}
 	}
-	dropPlan(actor.ID, pid)
+	dropPlan(keyOf(actor), pid)
 	resp.Messages = append([]string{fmt.Sprintf("Done. All %d steps were carried out.", len(steps))}, msgs...)
 	resp.Secret = secret
 	rememberDone(actor.ID, hash, resp.Messages)

@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/inventory/model"
@@ -349,7 +350,9 @@ func UpdateItem(actor userModel.Users, id uint, req UpdateItemRequest) (ItemView
 			return ItemView{}, fmt.Errorf("the name is too long: use at most %d letters", maxItemNameLen)
 		}
 		var clash int64
-		db.Model(&model.Item{}).Where("LOWER(name) = ? AND active = ? AND id <> ?", strings.ToLower(newName), true, it.ID).Count(&clash)
+		// A name may not be another item's name, and may not be the code of another numbered item either ("Radio 14"
+		// is that radio's code). A counted item's code is just its first name and stays free once it was renamed.
+		db.Model(&model.Item{}).Where("(LOWER(name) = ? OR (LOWER(code) = ? AND kind = ?)) AND active = ? AND id <> ?", strings.ToLower(newName), strings.ToLower(newName), model.KindTracked, true, it.ID).Count(&clash)
 		if clash > 0 {
 			return ItemView{}, fmt.Errorf("There is already an item called %s.", newName)
 		}
@@ -638,12 +641,29 @@ func moveViews(db *gorm.DB, moves []model.Move) []MoveView {
 }
 
 // itemLabel is how one item is named to people: its name first, with the code in brackets when a rename made them
-// different ("walkie 3 (Radio 3)"). An item whose code just starts with its name ("Radio 3") shows the code alone.
+// different ("walkie 3 (Radio 3)"). An item whose code just starts with its name as a WHOLE word ("Radio" for
+// "Radio 3") shows the code alone. A name that is only the first letters of the code ("Radio 1" renamed from
+// "Radio 14") is a different name, so both are shown: "Radio 1 (Radio 14)".
 func itemLabel(it model.Item) string {
-	if it.Name == "" || strings.EqualFold(it.Name, it.Code) || strings.HasPrefix(strings.ToLower(it.Code), strings.ToLower(it.Name)) {
+	if it.Name == "" || strings.EqualFold(it.Name, it.Code) || codeStartsWithWholeName(it.Code, it.Name) {
 		return it.Code
 	}
 	return it.Name + " (" + it.Code + ")"
+}
+
+// codeStartsWithWholeName: the code begins with the name and the name ends there (the code goes on with a space or a
+// symbol, not with more letters or digits of the same word).
+func codeStartsWithWholeName(code, name string) bool {
+	c, n := strings.ToLower(code), strings.ToLower(name)
+	if !strings.HasPrefix(c, n) {
+		return false
+	}
+	rest := []rune(c[len(n):])
+	if len(rest) == 0 {
+		return true
+	}
+	next := rest[0]
+	return !(unicode.IsLetter(next) || unicode.IsDigit(next))
 }
 
 func describeMoves(db *gorm.DB, verb string, moves []model.Move, to string) string {

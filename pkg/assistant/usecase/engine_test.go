@@ -48,7 +48,7 @@ func asstDB(t *testing.T) *gorm.DB {
 	database.SetTestDB(db)
 	// every test starts a fresh conversation
 	memoryStore.Lock()
-	memoryStore.byUser = map[uint]*convoMemory{}
+	memoryStore.byUser = map[convoKey]*convoMemory{}
 	memoryStore.Unlock()
 	resetGuards()
 	resetPlans()

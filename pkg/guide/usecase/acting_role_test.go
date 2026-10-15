@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	opModel "github.com/ksf-service/pkg/operations/model"
+	model "github.com/ksf-service/pkg/guide/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/stretchr/testify/require"
 )
@@ -135,4 +137,52 @@ func TestHatGuideInventoryAndQRFLead(t *testing.T) {
 	require.True(t, lead)
 	require.True(t, aud["quick_response"] && aud["team_lead"])
 	require.False(t, aud["inventory"])
+}
+
+// "Coming up" lines and "send to my team lead" follow the hat, like every other place on an operation.
+func TestHatGuideUpcomingLinesAndTeamLeadQuestion(t *testing.T) {
+	db := guideDB(t)
+	admin := guideUser(t, db, "Ada", "Admin", userModel.ROLE_ADMIN)
+	p := guideUser(t, db, "Pat", "Both", userModel.ROLE_INVENTORY)
+	qrfLead := guideUser(t, db, "Qlead", "One", userModel.ROLE_QUICK_RESPONSE)
+	acLead := guideUser(t, db, "Alead", "Two", userModel.ROLE_ACCESS_CONTROL)
+	require.NoError(t, db.Create(&userModel.Roles{Name: userModel.ROLE_QUICK_RESPONSE}).Error)
+
+	live := guideOp(t, db, "Ops Live", 0, admin.ID)
+	roster(t, db, p, live, userModel.ROLE_QUICK_RESPONSE, false, admin.ID)
+	roster(t, db, qrfLead, live, userModel.ROLE_QUICK_RESPONSE, true, admin.ID)
+	roster(t, db, p, live, userModel.ROLE_ACCESS_CONTROL, false, admin.ID)
+	roster(t, db, acLead, live, userModel.ROLE_ACCESS_CONTROL, true, admin.ID)
+
+	later := opModel.Operations{Name: "Ops Later", Status: "scheduled", CreatorId: admin.ID, EventDate: "2099-01-05", StartTime: "09:00"}
+	require.NoError(t, db.Create(&later).Error)
+	roster(t, db, p, later, userModel.ROLE_ACCESS_CONTROL, false, admin.ID)
+	cmd := opModel.Operations{Name: "Ops Command", Status: "scheduled", CreatorId: admin.ID, GideonId: p.ID, EventDate: "2099-02-05", StartTime: "09:00"}
+	require.NoError(t, db.Create(&cmd).Error)
+
+	all := userModel.Users{ID: p.ID, Firstname: p.Firstname}
+	require.NoError(t, all.GetRoles())
+	text := func(u userModel.Users) string { return strings.Join(upcomingLines(db, u), " | ") }
+
+	require.Contains(t, text(all), "Ops Later")
+	require.Contains(t, text(all), "Ops Command")
+	ac := text(all.WithActingRole(userModel.ROLE_ACCESS_CONTROL))
+	require.Contains(t, ac, "Ops Later")
+	require.NotContains(t, ac, "Ops Command", "the Gideon's operation does not count in a field hat")
+	require.Empty(t, text(all.WithActingRole(userModel.ROLE_QUICK_RESPONSE)), "QRF has no coming-up operation")
+	require.Empty(t, text(all.WithActingRole(userModel.ROLE_INVENTORY)))
+
+	// Question to my team lead: only the lead of the team in the hat is told.
+	_, n, err := SaveQuestion(all.WithActingRole(userModel.ROLE_QUICK_RESPONSE), model.AskRequest{Text: "How do I log fuel?", SendTo: "team_lead"})
+	require.NoError(t, err)
+	require.Equal(t, 1, n)
+	var notified []uint
+	require.NoError(t, db.Table("notifications").Pluck("user_id", &notified).Error)
+	require.Equal(t, []uint{qrfLead.ID}, notified)
+	_, n, err = SaveQuestion(all.WithActingRole(userModel.ROLE_INVENTORY), model.AskRequest{Text: "Any news on stock?", SendTo: "team_lead"})
+	require.NoError(t, err)
+	require.Equal(t, 0, n, "Inventory hat: no team lead")
+	_, n, err = SaveQuestion(all, model.AskRequest{Text: "No hat: both leads", SendTo: "team_lead"})
+	require.NoError(t, err)
+	require.Equal(t, 2, n)
 }

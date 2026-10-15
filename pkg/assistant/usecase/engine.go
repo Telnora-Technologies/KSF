@@ -11,7 +11,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 
@@ -51,6 +50,8 @@ type fieldDef struct {
 	Silent bool
 	// Why says, in plain words, why this question is asked (shown when the person taps "Why?").
 	Why string
+	// PromptFor, if set, writes the question from the answers so far (it replaces Prompt).
+	PromptFor func(db *gorm.DB, f fields) string
 	// Resolve, if set, reads a typed reply to a choice question that is not one of the buttons ("cash", "the
 	// bank", "october") and returns the value of the choice it means.
 	Resolve func(db *gorm.DB, f fields, typed string) (string, bool)
@@ -139,10 +140,8 @@ func Message(actor userModel.Users, in model.Request) (model.Response, error) {
 	}
 	f := cleanFields(in.Fields)
 	withActor(f, actor)
-	// A person who changes hat starts a fresh conversation: nothing remembered under one hat is used under another.
-	if hatChanged(actor) {
-		forget(actor.ID)
-	}
+	// Memory and banked plans are kept per person AND hat (see convoKey): nothing remembered under one hat is ever
+	// used under another, and two devices on different hats do not wipe each other's.
 	// Spoken or hurried words are tidied first (fillers, "comma", number words), so typing and speech behave alike.
 	in.Answer = cleanSpoken(db, in.Flow, in.Answer)
 	if in.Flow == "" {
@@ -186,24 +185,6 @@ func actorOf(f fields) userModel.Users {
 	return userModel.Users{ID: id, ActingRole: userModel.Role(f["acting_role"])}
 }
 
-var hatStore = struct {
-	sync.Mutex
-	last map[uint]string
-}{last: map[uint]string{}}
-
-// hatChanged says whether this person used the Assistant under a different hat last time (and notes this one).
-func hatChanged(actor userModel.Users) bool {
-	hatStore.Lock()
-	defer hatStore.Unlock()
-	prev, seen := hatStore.last[actor.ID]
-	cur := string(actor.ActingRole)
-	if len(hatStore.last) > 5000 {
-		hatStore.last = map[uint]string{}
-	}
-	hatStore.last[actor.ID] = cur
-	return seen && prev != cur
-}
-
 var fieldKey = regexp.MustCompile(`^[a-z_]{1,30}$`)
 
 // cleanFields keeps only well-formed answers: the app is not trusted to send sensible data.
@@ -230,6 +211,10 @@ func menu(db *gorm.DB, actor userModel.Users) []model.Option {
 	for _, fl := range mine {
 		// The Admin keeps a short menu: the Secretariat is the Secretary's work, so only "my actions" is offered.
 		if admin && strings.HasPrefix(fl.ID, "sec-") && fl.ID != "sec-my-actions" {
+			continue
+		}
+		// The two walls are plain refusals reached only by asking; they are never a button.
+		if fl.ID == "me-transport-refused" || fl.ID == "sec-refused" {
 			continue
 		}
 		// The analytics have two entry points on the menu; "why did it change" is reached by typing or a follow-up.
@@ -271,10 +256,10 @@ func start(db *gorm.DB, actor userModel.Users, in model.Request) model.Response 
 	resp := model.Response{Messages: []string{}, Fields: fields{}, Done: true}
 	text := strings.TrimSpace(in.Answer)
 	if text == "" {
-		forget(actor.ID) // opening the Assistant afresh starts a new conversation
+		forgetFor(actor) // opening the Assistant afresh starts a new conversation (under this hat only)
 		return opening(db, actor)
 	}
-	mem, haveMem := recall(actor.ID)
+	mem, haveMem := recall(keyOf(actor))
 	// Several tasks in one sentence ("plan a meeting and send a notice"): do them one at a time, each confirmed.
 	var planRest, planIntro []string
 	batch := false
@@ -539,6 +524,9 @@ func yesNoOptions() []model.Option {
 
 func askFor(db *gorm.DB, fd fieldDef, f fields) *model.Ask {
 	ask := &model.Ask{Field: fd.Key, Kind: fd.Kind, Prompt: fd.Prompt, Optional: fd.Optional}
+	if fd.PromptFor != nil {
+		ask.Prompt = fd.PromptFor(db, f)
+	}
 	switch fd.Kind {
 	case model.KindYesNo:
 		ask.Options = yesNoOptions()
@@ -701,7 +689,7 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 	if f["return_all"] == "1" || f["invitee_ask"] == "1" {
 		autoFill(db, fl, f)
 	}
-	remember(actor.ID, fl, f, false)
+	remember(keyOf(actor), fl, f, false)
 
 	if pending = pendingField(fl, f); pending != nil {
 		resp.Ask = askFor(db, *pending, f)
@@ -711,7 +699,7 @@ func advance(db *gorm.DB, actor userModel.Users, fl *flowDef, f fields, in model
 
 	// Every question is answered.
 	if fl.Lookup != nil {
-		remember(actor.ID, fl, f, true)
+		remember(keyOf(actor), fl, f, true)
 		res, err := fl.Lookup(db, actor, f)
 		resp.Done = true
 		if err != nil {

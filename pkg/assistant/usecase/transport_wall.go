@@ -16,9 +16,26 @@ import (
 const transportRefusal = "Transport is for the transport team."
 
 var (
-	transportWallWords = regexp.MustCompile(`\btrans?p?ort\w*\b|\bdispatchers?\b|\bconductors?\b|\bfleet\b|\bvehicles?\b|\bbus\b|\bbuses\b`)
-	transportWallNot   = regexp.MustCompile(`\b(teach|lesson|lessons|tutor|learn|walk me through|show me how)\b`)
+	// Only the plain transport words trigger the wall. "vehicle", "bus" and "fleet" are left out on purpose: an
+	// Access Control vehicle log, an inventory vehicle or a bus stop in an incident are not transport business.
+	transportWallWords = regexp.MustCompile(`\btrans?p?ort\w*\b|\bdispatchers?\b|\bconductors?\b`)
+	// Words that say the sentence is about something else (a lesson, or another desk's work).
+	transportWallNot = regexp.MustCompile(`\b(teach|lesson|lessons|tutor|learn|walk me through|show me how|blacklist|blacklisted|incidents?|budgets?|expenses?)\b`)
 )
+
+// transportWallApplies says whether an M&E-only person's sentence gets the transport refusal. A person who also holds
+// Finance, Inventory or Secretariat is not walled off by it: those desks have their own work with similar words.
+func transportWallApplies(actor userModel.Users, norm string) bool {
+	if !monitoringOnly(actor) {
+		return false
+	}
+	for _, r := range []userModel.Role{userModel.ROLE_FINANCE, userModel.ROLE_INVENTORY, userModel.ROLE_SECRETARIAT} {
+		if userUsecase.CallerHasRole(actor, r) {
+			return false
+		}
+	}
+	return transportWallWords.MatchString(norm) && !transportWallNot.MatchString(norm)
+}
 
 // monitoringOnly: M&E and nothing else that opens transport (not Admin, no transport role).
 func monitoringOnly(actor userModel.Users) bool {

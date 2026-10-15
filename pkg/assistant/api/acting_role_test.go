@@ -92,6 +92,6 @@ func TestAssistantApiFollowsTheActingRoleHeader(t *testing.T) {
 	// A role that is not theirs: a plain 403, nothing is answered.
 	code, env = say(t, both, "secretariat", "plan a meeting")
 	require.Equal(t, http.StatusForbidden, code)
-	require.Equal(t, "That role is not yours.", env["message"])
+	require.Equal(t, "Your role changed. Please choose your role again.", env["message"])
 	require.Equal(t, false, env["success"])
 }

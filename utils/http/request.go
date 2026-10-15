@@ -43,7 +43,7 @@ func GetLoggedInUser(r *http.Request) userModel.Users {
 // ActingRoleMiddleware puts the person's "hat" on for the routes behind it (the Assistant, the Guide and the
 // Tutor; every other route ignores the header and keeps working on all of the person's roles). It reads the
 // X-Acting-Role header: missing or empty means no hat (today's behaviour, all roles together); a role the person
-// does not hold (case-insensitive, roster roles count) is refused with a plain 403; otherwise the logged-in user
+// does not hold (any more; case-insensitive, roster roles and a running operation's Gideon count) is refused with a plain 403 saying "Your role changed. Please choose your role again." (the apps reload the roles on that exact text); otherwise the logged-in user
 // of this request keeps ONLY that role. Use it after an AuthMiddleware.
 func ActingRoleMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -55,7 +55,7 @@ func ActingRoleMiddleware(next http.Handler) http.Handler {
 		user := GetLoggedInUser(r)
 		role := userModel.ParseActingRole(raw)
 		if !user.HoldsRole(role) && !(role == userModel.ROLE_GIDEON && user.IsGideonOfAnOperation()) {
-			SendSuccessResponse(w, false, nil, "That role is not yours.", http.StatusForbidden)
+			SendSuccessResponse(w, false, nil, userModel.ActingRoleStaleMessage, http.StatusForbidden)
 			return
 		}
 		user.NarrowToActingRole(role)
@@ -931,38 +931,6 @@ func AuthMiddlewareSecretariat(next http.Handler) http.Handler {
 			}
 		}
 		SendSuccessResponse(w, false, nil, SecretaryOnlyMessage, http.StatusForbidden)
-	})
-}
-
-// AuthMiddlewareAdminOrSecretariat lets in the Admin and the Secretary (the Secretariat role): the tier that
-// keeps the force's minutes, letters, register and library. Everyone else reaches only the few secretariat
-// routes open to every signed-in person (their own actions, invitations and notices).
-func AuthMiddlewareAdminOrSecretariat(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, _, err := fetchUserFromToken(r)
-		if err != nil {
-			log.Println("error fetching user from token:", err)
-			SendSuccessResponse(w, false, nil, err.Error(), authFailureStatus(err))
-			return
-		}
-		if err = user.GetRoles(); err != nil {
-			log.Println("error getting user roles", err)
-			SendSuccessResponse(w, false, nil, "Invalid user", 405)
-			return
-		}
-		isAuthorized := false
-		for _, role := range user.Roles {
-			if role.Role != nil && (role.Role.Name == userModel.ROLE_ADMIN || role.Role.Name == userModel.ROLE_SECRETARIAT) {
-				isAuthorized = true
-				break
-			}
-		}
-		if !isAuthorized {
-			log.Println("user does not have admin or secretariat role")
-			SendSuccessResponse(w, false, nil, "Unauthorized access", http.StatusForbidden)
-			return
-		}
-		next.ServeHTTP(w, withLoggedInUser(r, user))
 	})
 }
 

@@ -481,21 +481,38 @@ func canSeeMinute(db *gorm.DB, actor userModel.Users, m model.Minute) bool {
 // ListMinutes: the minutes the person may open, newest first.
 func ListMinutes(actor userModel.Users, search string) ([]model.Minute, error) {
 	db := dbh()
-	q := db.Order("created_at DESC").Limit(200)
-	if s := strings.TrimSpace(search); s != "" {
-		q = q.Where("title LIKE ? OR body LIKE ? OR ref_code LIKE ?", "%"+s+"%", "%"+s+"%", "%"+s+"%")
-	}
-	var all []model.Minute
-	if err := q.Find(&all).Error; err != nil {
-		return nil, err
-	}
+	s := strings.TrimSpace(search)
+	out := visibleMinutes(db, actor, func() *gorm.DB {
+		q := db.Order("created_at DESC, id DESC")
+		if s != "" {
+			q = q.Where("title LIKE ? OR body LIKE ? OR ref_code LIKE ?", "%"+s+"%", "%"+s+"%", "%"+s+"%")
+		}
+		return q
+	}, 200)
+	return out, nil
+}
+
+// visibleMinutes collects up to max minutes the person may open. The visibility check is applied BEFORE the
+// limit: it reads the newest first in batches and keeps going, so a person who may only open a few minutes still
+// gets them even when 200 newer minutes belong to meetings they were not in.
+func visibleMinutes(db *gorm.DB, actor userModel.Users, base func() *gorm.DB, max int) []model.Minute {
 	out := []model.Minute{}
-	for _, m := range all {
-		if canSeeMinute(db, actor, m) {
-			out = append(out, m)
+	const batch = 200
+	for offset := 0; len(out) < max; offset += batch {
+		var rows []model.Minute
+		if err := base().Offset(offset).Limit(batch).Find(&rows).Error; err != nil || len(rows) == 0 {
+			break
+		}
+		for _, m := range rows {
+			if len(out) < max && canSeeMinute(db, actor, m) {
+				out = append(out, m)
+			}
+		}
+		if len(rows) < batch {
+			break
 		}
 	}
-	return out, nil
+	return out
 }
 
 func GetMinute(actor userModel.Users, id uint) (MinuteView, error) {

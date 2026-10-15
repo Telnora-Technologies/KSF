@@ -47,34 +47,49 @@ func TestTransportRoutes_RefuseMonitoringEvaluation(t *testing.T) {
 	}))
 	require.Greater(t, len(routes), 40, "expected to find the transport routes")
 
-	// The wall in front of the handlers, as the router wires it.
+	// The REAL routes, with a fake sign-in step that attaches an M&E-only account. If the wall is taken out of the
+	// router (baseRoute.Use(refuseMonitoringMiddleware)), the request falls through to the handlers and this fails.
+	meOnly := userWith(userModel.ROLE_MONITORING)
+	served := mux.NewRouter()
+	registerRoutes(served, func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, req.WithLoggedInUserForTest(r, meOnly))
+		})
+	})
+	for _, rt := range routes {
+		w := httptest.NewRecorder()
+		served.ServeHTTP(w, httptest.NewRequest(rt.method, rt.path, nil))
+		assert.Equal(t, http.StatusForbidden, w.Code, "%s %s as M&E", rt.method, rt.path)
+		assert.Contains(t, w.Body.String(), "Unauthorized - Transport staff access required", "%s %s as M&E", rt.method, rt.path)
+	}
+}
+
+// The wall itself, for each kind of account.
+func TestRefuseMonitoringMiddleware_EachKindOfAccount(t *testing.T) {
 	reached := false
 	wall := refuseMonitoringMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reached = true
 		w.WriteHeader(http.StatusOK)
 	}))
-
-	for _, rt := range routes {
-		for name, tc := range map[string]struct {
-			user userModel.Users
-			want int
-		}{
-			"M&E":         {userWith(userModel.ROLE_MONITORING), http.StatusForbidden},
-			"Admin":       {userWith(userModel.ROLE_ADMIN), http.StatusOK},
-			"Lead":        {userWith(userModel.ROLE_TRANSPORT_LEAD), http.StatusOK},
-			"Dispatcher":  {userWith(userModel.ROLE_TRANSPORT_DISPATCHER), http.StatusOK},
-			"Coordinator": {userWith(userModel.ROLE_TRANSPORT_COORDINATOR), http.StatusOK},
-			"Conductor":   {userWith(userModel.ROLE_TRANSPORT_CONDUCTOR), http.StatusOK},
-			"M&E + Lead":  {userWith(userModel.ROLE_MONITORING, userModel.ROLE_TRANSPORT_LEAD), http.StatusOK},
-			"M&E + Admin": {userWith(userModel.ROLE_MONITORING, userModel.ROLE_ADMIN), http.StatusOK},
-		} {
-			reached = false
-			r := req.WithLoggedInUserForTest(httptest.NewRequest(rt.method, rt.path, nil), tc.user)
-			w := httptest.NewRecorder()
-			wall.ServeHTTP(w, r)
-			assert.Equal(t, tc.want, w.Code, "%s %s as %s", rt.method, rt.path, name)
-			assert.Equal(t, tc.want == http.StatusOK, reached, "%s %s as %s", rt.method, rt.path, name)
-		}
+	for name, tc := range map[string]struct {
+		user userModel.Users
+		want int
+	}{
+		"M&E":         {userWith(userModel.ROLE_MONITORING), http.StatusForbidden},
+		"Admin":       {userWith(userModel.ROLE_ADMIN), http.StatusOK},
+		"Lead":        {userWith(userModel.ROLE_TRANSPORT_LEAD), http.StatusOK},
+		"Dispatcher":  {userWith(userModel.ROLE_TRANSPORT_DISPATCHER), http.StatusOK},
+		"Coordinator": {userWith(userModel.ROLE_TRANSPORT_COORDINATOR), http.StatusOK},
+		"Conductor":   {userWith(userModel.ROLE_TRANSPORT_CONDUCTOR), http.StatusOK},
+		"M&E + Lead":  {userWith(userModel.ROLE_MONITORING, userModel.ROLE_TRANSPORT_LEAD), http.StatusOK},
+		"M&E + Admin": {userWith(userModel.ROLE_MONITORING, userModel.ROLE_ADMIN), http.StatusOK},
+	} {
+		reached = false
+		r := req.WithLoggedInUserForTest(httptest.NewRequest("GET", "/api/v1/transport/x", nil), tc.user)
+		w := httptest.NewRecorder()
+		wall.ServeHTTP(w, r)
+		assert.Equal(t, tc.want, w.Code, name)
+		assert.Equal(t, tc.want == http.StatusOK, reached, name)
 	}
 }
 

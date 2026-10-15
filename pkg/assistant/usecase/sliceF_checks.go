@@ -228,13 +228,14 @@ var checkAliases = []aliasSet{
 	aliases("checkin_refusals", `refused check ins?`, `rejected check ins?`, `denied check ins?`, `failed check ins?`, `blocked check ins?`, `check ins? (refusals?|rejections?)`, `refusals?`, `repeated refus\w+`, `check in warnings?`),
 	aliases("routine_unanswered", `routine checks?`, `unanswered routine`, `routine (not answered|unanswered|requests?)`, `routine`),
 	aliases("op_stuck", `stuck operations?`, `operations? (is |are )?stuck`, `operations? (that )?(did not|didnt|has not|hasnt|have not) start(ed)?`, `late starts?`, `(not|never) started`, `still running`, `overrunning`, `overrun`),
+	aliases("operation_no_venue", `no venue`, `operations? with ?out (a )?venue`, `venue pins?`, `missing venues?`, `venues? (is |are )?(missing|not set)`, `operations? (with )?no venue`),
 	aliases("job_stale", `background jobs?`, `(stopped|stale|failing|dead) jobs?`, `jobs? (stopped|stale|failing)`, `server jobs?`, `scheduled jobs?`, `jobs?`),
 	aliases("no_push_token_admin", `phone alerts?`, `push tokens?`, `notification tokens?`, `admins? (who |that )?(can not|cannot|cant) (get|receive)`, `admins? with ?out (a )?(phone )?(alerts?|phones?)`, `admin phones?`, `admins? with no (phone )?(alerts?|phones?)`),
 }
 
 var titleWords = map[string]*regexp.Regexp{}
 
-// matchCheckKind says which of the 11 checks a (tidied) sentence is about, or "" when it names none or more than one.
+// matchCheckKind says which of the 12 checks a (tidied) sentence is about, or "" when it names none or more than one.
 func matchCheckKind(n string) string {
 	best, bestLen, tie := "", 0, false
 	consider := func(kind string, l int) {

@@ -332,13 +332,11 @@ type LastMeetingData struct {
 // meetings whose title or minutes mention the topic.
 func LastMeeting(actor userModel.Users, topic string) LastMeetingData {
 	db := dbh()
-	var mins []model.Minute
-	db.Where("status = ?", model.StatusFiled).Order("created_at DESC").Limit(200).Find(&mins)
+	mins := visibleMinutes(db, actor, func() *gorm.DB {
+		return db.Where("status = ?", model.StatusFiled).Order("created_at DESC, id DESC")
+	}, 200)
 	tw := sigWords(topic)
 	for _, min := range mins {
-		if !canSeeMinute(db, actor, min) {
-			continue
-		}
 		if len(tw) > 0 && len(overlap(tw, sigWords(min.Title+" "+min.Body))) == 0 {
 			continue
 		}

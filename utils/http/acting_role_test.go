@@ -120,7 +120,7 @@ func TestActingRoleMiddlewareRefusesARoleThatIsNotTheirs(t *testing.T) {
 	for _, v := range []string{"finance", "inventory", "not_a_role", "gideon"} {
 		rec, s := run(t, u, v, true)
 		require.Equal(t, http.StatusForbidden, rec.Code, v)
-		require.Contains(t, rec.Body.String(), "That role is not yours.")
+		require.Contains(t, rec.Body.String(), "Your role changed. Please choose your role again.")
 		require.False(t, s.called, "the request must not reach the handler")
 	}
 }
@@ -161,4 +161,41 @@ func TestActingRoleMiddlewareLeavesOtherRoutesAlone(t *testing.T) {
 	h.ServeHTTP(httptest.NewRecorder(), withLoggedInUser(req, u))
 	require.Equal(t, userModel.Role(""), got.ActingRole)
 	require.True(t, userUsecase.CallerHasRole(got, userModel.ROLE_ADMIN))
+}
+
+// The Gideon hat is for people who hold the Gideon role or command a RUNNING operation. A coming-up (scheduled)
+// operation does not count, because the Assistant, the Guide and the attendance checks only look at running ones.
+func TestActingRoleMiddlewareGideonHatNeedsARunningOperation(t *testing.T) {
+	db := hatDB(t)
+	admin := hatUser(t, db, "Ada", userModel.ROLE_ADMIN)
+	g := hatUser(t, db, "Gid", userModel.ROLE_MONITORING)
+	op := opModel.Operations{Name: "Later", Status: "scheduled", CreatorId: admin.ID, GideonId: g.ID}
+	require.NoError(t, db.Create(&op).Error)
+
+	rec, s := run(t, g, "gideon", true)
+	require.Equal(t, http.StatusForbidden, rec.Code, "a scheduled-only operation does not give the Gideon hat")
+	require.Contains(t, rec.Body.String(), userModel.ActingRoleStaleMessage)
+	require.False(t, s.called)
+
+	require.NoError(t, db.Model(&op).Update("status", "active").Error)
+	rec, s = run(t, g, "gideon", true)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, []string{"gideon"}, s.roles)
+
+	// The in-memory Gideon role survives every reload of the roles (GetRoles narrows again each time).
+	reload := userModel.Users{ID: g.ID, ActingRole: userModel.ROLE_GIDEON}
+	require.NoError(t, reload.GetRoles())
+	require.Len(t, reload.Roles, 1)
+	require.Equal(t, userModel.ROLE_GIDEON, reload.Roles[0].Role.Name)
+
+	// Once the operation ends the hat is stale again.
+	require.NoError(t, db.Model(&op).Update("status", "completed").Error)
+	reload2 := userModel.Users{ID: g.ID, ActingRole: userModel.ROLE_GIDEON}
+	require.NoError(t, reload2.GetRoles())
+	require.Len(t, reload2.Roles, 0)
+}
+
+// The stale-hat refusal has one fixed text: the apps reload the person's roles when they see it.
+func TestActingRoleStaleMessageIsFixed(t *testing.T) {
+	require.Equal(t, "Your role changed. Please choose your role again.", userModel.ActingRoleStaleMessage)
 }

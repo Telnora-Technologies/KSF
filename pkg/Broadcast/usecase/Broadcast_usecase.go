@@ -134,8 +134,21 @@ func ValidateSecretaryBroadcast(item model.Broadcast) error {
 		if t.RoleName == nil || strings.TrimSpace(*t.RoleName) == "" {
 			return fmt.Errorf("choose a role, or send it to everyone")
 		}
+		if !knownRoleNames[strings.ToLower(strings.TrimSpace(*t.RoleName))] {
+			return fmt.Errorf("that role does not exist. Choose a real role, or send it to everyone")
+		}
 	}
 	return nil
+}
+
+// knownRoleNames are the account roles a message can be aimed at.
+var knownRoleNames = map[string]bool{
+	string(userModel.ROLE_GIDEON): true, string(userModel.ROLE_ADMIN): true, string(userModel.ROLE_MONITORING): true,
+	string(userModel.ROLE_SURVEILLANCE): true, string(userModel.ROLE_ACCESS_CONTROL): true, string(userModel.ROLE_TRAFFIC_UNIT): true,
+	string(userModel.ROLE_CROWD_CONTROL): true, string(userModel.ROLE_QUICK_RESPONSE): true, string(userModel.ROLE_TRANSPORT_LEAD): true,
+	string(userModel.ROLE_TRANSPORT_DISPATCHER): true, string(userModel.ROLE_TRANSPORT_COORDINATOR): true,
+	string(userModel.ROLE_TRANSPORT_CONDUCTOR): true, string(userModel.ROLE_INVENTORY): true, string(userModel.ROLE_SECRETARIAT): true,
+	string(userModel.ROLE_FINANCE): true,
 }
 
 // isSecretaryBroadcast is a broadcast in the narrow shape above, sent by a Secretary who is not Admin.

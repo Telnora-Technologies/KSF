@@ -622,6 +622,7 @@ func lookupRecentActivity(db *gorm.DB, actor userModel.Users, f fields) (result,
 	db.Table("audits").
 		Select("audits.created_at AS created_at, audits.action AS action, audits.details AS details, users.firstname AS firstname, users.lastname AS lastname").
 		Joins("LEFT JOIN users ON users.id = audits.user_id").
+		Where("audits.action <> ?", "secretariat").
 		Order("audits.id DESC").Limit(12).Scan(&rows)
 	if len(rows) == 0 {
 		return result{Messages: []string{"Nothing has been recorded yet."}}, nil

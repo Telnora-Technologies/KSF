@@ -15,7 +15,7 @@ func init() {
 	for id, fn := range map[string]func(db *gorm.DB, f fields) []string{
 		"sec-plan-meeting": func(db *gorm.DB, f fields) []string {
 			out := []string{"I check every invited person against running operations and other meetings, so nobody is double-booked."}
-			ids, guests := secSplitPeople(f["people"])
+			ids, guests := secSplitPeopleF(f)
 			if cl, err := secUsecase.PreviewClash(f["date"]+" "+f["time"], 60, ids); err == nil {
 				if len(cl.Clashes) == 0 {
 					out = append(out, "Nobody invited has anything at that time.")

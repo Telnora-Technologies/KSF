@@ -54,7 +54,7 @@ func newSBWorld(t *testing.T) sbWorld {
 	))
 	database.SetTestDB(db)
 	memoryStore.Lock()
-	memoryStore.byUser = map[uint]*convoMemory{}
+	memoryStore.byUser = map[convoKey]*convoMemory{}
 	memoryStore.Unlock()
 	resetGuards()
 

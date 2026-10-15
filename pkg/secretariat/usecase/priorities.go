@@ -162,10 +162,15 @@ func ApprovalBrief(actor userModel.Users, docID uint) (ApprovalBriefData, error)
 	if err := requireSecretary(actor); err != nil {
 		return ApprovalBriefData{}, err
 	}
+	var d model.Document
+	if err := dbh().Select("id, confidential, created_by").First(&d, docID).Error; err != nil || !canSee(actor, d.Confidential, d.CreatedBy) {
+		return ApprovalBriefData{}, fmt.Errorf("that document was not found")
+	}
 	return PreviewApprovalBrief(docID)
 }
 
-// PreviewApprovalBrief is the read-only version used in the Assistant's summary (the approval itself is Admin only).
+// PreviewApprovalBrief is the read-only version (no approval step exists any more; callers must have checked the
+// reader may see the document).
 func PreviewApprovalBrief(docID uint) (ApprovalBriefData, error) {
 	db := dbh()
 	var d model.Document

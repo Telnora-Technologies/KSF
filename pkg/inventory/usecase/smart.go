@@ -889,19 +889,24 @@ func PendingHandovers(actor userModel.Users) ([]Pending, error) {
 			heldBy[r.ItemID] = r.Held
 		}
 		// newest handovers first: they are the ones the person still holds
-		keep := map[uint]bool{}
+		keep := map[uint]int{} // handover -> how many of it the person still holds
 		for i := len(moves) - 1; i >= 0; i-- {
 			m := moves[i]
 			if heldBy[m.ItemID] > 0 {
+				still := int64(m.Quantity)
+				if heldBy[m.ItemID] < still { // part of it was already given back: only what is left is to be confirmed
+					still = heldBy[m.ItemID]
+				}
 				if m.ConfirmedAt == nil {
-					keep[m.ID] = true
+					keep[m.ID] = int(still)
 				}
 				heldBy[m.ItemID] -= int64(m.Quantity)
 			}
 		}
 		kept := moves[:0]
 		for _, m := range moves {
-			if keep[m.ID] {
+			if left, ok := keep[m.ID]; ok {
+				m.Quantity = left
 				kept = append(kept, m)
 			}
 		}

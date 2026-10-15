@@ -172,7 +172,7 @@ func secretariatAttendanceFlows() []flowDef {
 				return said
 			},
 			Summary: func(db *gorm.DB, f fields) []string {
-				ids, guests := secSplitPeople(f["people"])
+				ids, guests := secSplitPeopleF(f)
 				var names []string
 				for _, id := range ids {
 					names = append(names, personName(db, idText(id)))
@@ -184,7 +184,7 @@ func secretariatAttendanceFlows() []flowDef {
 				return lines
 			},
 			Execute: func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
-				ids, guests := secSplitPeople(f["people"])
+				ids, guests := secSplitPeopleF(f)
 				callID := secIDOf(f, "call")
 				if len(ids) > 0 {
 					if _, err := secUsecase.MarkEntries(actor, callID, ids, f["status"], ""); err != nil {

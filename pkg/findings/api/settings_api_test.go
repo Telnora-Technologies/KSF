@@ -34,9 +34,9 @@ func TestChecksEndpoints(t *testing.T) {
 	code, env := call(t, admin, "GET", "/api/v1/findings/checks", "")
 	require.Equal(t, http.StatusOK, code)
 	require.True(t, env.Success)
-	require.EqualValues(t, 11, env.Data["count"])
+	require.EqualValues(t, 12, env.Data["count"])
 	checks := env.Data["checks"].([]interface{})
-	require.Len(t, checks, 11)
+	require.Len(t, checks, 12)
 	var inc map[string]interface{}
 	for _, c := range checks {
 		m := c.(map[string]interface{})

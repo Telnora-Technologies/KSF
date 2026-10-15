@@ -342,6 +342,16 @@ func TestRefusedAttemptsAreListed(t *testing.T) {
 	require.Equal(t, 4, o.Refused.Total)
 	require.Equal(t, 2, o.Refused.People)
 	require.Len(t, o.Refused.List, 4)
+	said := false
+	for _, i := range o.Insights {
+		if strings.Contains(i.Text, "were turned away") {
+			said = true
+			require.Contains(t, i.Text, "outside the venue, with a weak GPS signal or a fake location")
+			require.NotContains(t, i.Text, "another phone")
+			require.NotContains(t, i.Text, "not verified")
+		}
+	}
+	require.True(t, said)
 	found := false
 	for _, i := range o.Insights {
 		if i.Level == "bad" && strings.Contains(i.Text, "turned away 3 times") {

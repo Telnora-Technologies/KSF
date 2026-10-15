@@ -10,6 +10,7 @@ import (
 
 	"github.com/ksf-service/pkg/secretariat/model"
 	userModel "github.com/ksf-service/pkg/users/model"
+	"gorm.io/gorm"
 )
 
 type Hit struct {
@@ -143,12 +144,11 @@ func Search(actor userModel.Users, query string) ([]Hit, string) {
 		}
 		add(Hit{Kind: "decision", ID: m.ID, Title: "Decision in " + m.Title, When: dayOf(d.CreatedAt), Ref: m.RefCode}, d.Text, wantDecision)
 	}
-	var ms []model.Minute
-	db.Where("status = ?", model.StatusFiled).Order("id DESC").Limit(300).Find(&ms)
+	ms := visibleMinutes(db, actor, func() *gorm.DB {
+		return db.Where("status = ?", model.StatusFiled).Order("id DESC")
+	}, 300)
 	for _, m := range ms {
-		if canSeeMinute(db, actor, m) {
-			add(Hit{Kind: "minutes", ID: m.ID, Title: m.Title, When: dayOf(m.CreatedAt), Ref: m.RefCode}, m.Body, wantMeeting)
-		}
+		add(Hit{Kind: "minutes", ID: m.ID, Title: m.Title, When: dayOf(m.CreatedAt), Ref: m.RefCode}, m.Body, wantMeeting)
 	}
 	var as []model.Action
 	q := db.Where("status <> ?", model.ActionWithdrawn).Order("id DESC").Limit(500)

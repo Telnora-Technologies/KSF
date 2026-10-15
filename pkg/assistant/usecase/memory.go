@@ -35,17 +35,29 @@ type convoMemory struct {
 	lastLookupFields fields
 }
 
+// convoKey is whose conversation it is: the person AND the hat (the role they are acting as). Two devices of the
+// same person on different hats each keep their own memory and their own banked plans, so they never wipe each
+// other's, and nothing remembered under one hat is ever used under another.
+type convoKey struct {
+	ID  uint
+	Hat string
+}
+
+func keyOf(actor userModel.Users) convoKey {
+	return convoKey{ID: actor.ID, Hat: string(actor.ActingRole)}
+}
+
 var memoryStore = struct {
 	sync.Mutex
-	byUser map[uint]*convoMemory
-}{byUser: map[uint]*convoMemory{}}
+	byUser map[convoKey]*convoMemory
+}{byUser: map[convoKey]*convoMemory{}}
 
-func recall(userID uint) (convoMemory, bool) {
+func recall(key convoKey) (convoMemory, bool) {
 	memoryStore.Lock()
 	defer memoryStore.Unlock()
-	m, ok := memoryStore.byUser[userID]
+	m, ok := memoryStore.byUser[key]
 	if !ok || time.Since(m.updated) > memoryTTL {
-		delete(memoryStore.byUser, userID)
+		delete(memoryStore.byUser, key)
 		return convoMemory{}, false
 	}
 	cp := *m
@@ -56,21 +68,44 @@ func recall(userID uint) (convoMemory, bool) {
 	return cp, true
 }
 
+// forget clears everything remembered about a person, under every hat (memory and banked plans).
 func forget(userID uint) {
 	memoryStore.Lock()
-	defer memoryStore.Unlock()
-	delete(memoryStore.byUser, userID)
+	for k := range memoryStore.byUser {
+		if k.ID == userID {
+			delete(memoryStore.byUser, k)
+		}
+	}
+	memoryStore.Unlock()
+	planStore.Lock()
+	for k := range planStore.byUser {
+		if k.ID == userID {
+			delete(planStore.byUser, k)
+		}
+	}
+	planStore.Unlock()
+}
+
+// forgetFor clears the memory and the banked plans of this person under THIS hat only.
+func forgetFor(actor userModel.Users) {
+	key := keyOf(actor)
+	memoryStore.Lock()
+	delete(memoryStore.byUser, key)
+	memoryStore.Unlock()
+	planStore.Lock()
+	delete(planStore.byUser, key)
+	planStore.Unlock()
 }
 
 // remember notes what an action or look-up has settled so far. completedLookup is true when a
 // look-up was just answered (its answers are kept whole, for "and traffic only?").
-func remember(userID uint, fl *flowDef, f fields, completedLookup bool) {
-	if userID == 0 {
+func remember(key convoKey, fl *flowDef, f fields, completedLookup bool) {
+	if key.ID == 0 {
 		return
 	}
 	memoryStore.Lock()
 	defer memoryStore.Unlock()
-	m := memoryStore.byUser[userID]
+	m := memoryStore.byUser[key]
 	if m == nil || time.Since(m.updated) > memoryTTL {
 		if len(memoryStore.byUser) >= memoryMaxUsers {
 			for id, old := range memoryStore.byUser { // drop the stale ones first
@@ -83,7 +118,7 @@ func remember(userID uint, fl *flowDef, f fields, completedLookup bool) {
 			}
 		}
 		m = &convoMemory{}
-		memoryStore.byUser[userID] = m
+		memoryStore.byUser[key] = m
 	}
 	m.updated = time.Now()
 	set := func(dst *string, key string) {

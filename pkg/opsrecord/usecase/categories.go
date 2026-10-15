@@ -175,8 +175,12 @@ func (b *builder) routineRows() ([]Row, error) {
 
 // ---------------------------------------------------------------- attendance
 
+// unlockWords is the "method" column. Since 2026-10-15 a check-in is location-only, so a blank method (every new
+// check-in) reads "location"; older rows keep the fingerprint / PIN / no-lock word they were made with.
 func unlockWords(m string) string {
 	switch m {
+	case "":
+		return "location"
 	case "biometric":
 		return "fingerprint"
 	case "pin":

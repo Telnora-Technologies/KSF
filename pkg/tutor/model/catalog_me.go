@@ -26,7 +26,7 @@ var meLessons = []Lesson{
 			{ID: "events", Kind: KindLook, Target: "me.recent_events", Screen: "dashboard",
 				Text: "“Recent Trigger Events” shows the latest rules that fired, and who each one was sent to."},
 			{ID: "quick", Kind: KindLook, Target: "me.quick_actions", Screen: "dashboard",
-				Text: "“Quick Actions” are rows for the reports: View Trigger Logs, Export Compliance, Transport Reports, Incident History and VIP Report."},
+				Text: "“Quick Actions” are rows for the reports: View Trigger Logs, Export Compliance, Incident History and VIP Report."},
 			{ID: "bell", Kind: KindLook, Target: "header.notifications",
 				Text: "The bell brings your alerts, including every issue found in a routine check."},
 		},

@@ -764,9 +764,9 @@ func Overview(actor userModel.Users, in model.Request) (model.Overview, error) {
 		if out.Refused.People == 1 {
 			who = "1 person"
 		}
-		txt := fmt.Sprintf("%d check-in attempts were turned away (%s) because they were outside the venue, on another phone or not verified.", out.Refused.Total, who)
+		txt := fmt.Sprintf("%d check-in attempts were turned away (%s) because they were outside the venue, with a weak GPS signal or a fake location.", out.Refused.Total, who)
 		if out.Refused.Total == 1 {
-			txt = "1 check-in attempt was turned away because it was outside the venue, on another phone or not verified."
+			txt = "1 check-in attempt was turned away because it was outside the venue, with a weak GPS signal or a fake location."
 		}
 		for _, p := range out.Refused.List {
 			n := 0
@@ -788,6 +788,7 @@ func Overview(actor userModel.Users, in model.Request) (model.Overview, error) {
 
 var refusedReasonLabel = map[string]string{
 	"outside_venue": "outside the venue", "weak_signal": "weak GPS signal", "mock_location": "fake location",
+	"no_venue": "no venue set for the operation",
 }
 
 // refusedAttempts lists the check-ins and check-outs the server turned away in the period

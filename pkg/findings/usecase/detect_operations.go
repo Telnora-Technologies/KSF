@@ -4,6 +4,7 @@ package usecase
 
 import (
 	"fmt"
+	"sort"
 	"time"
 
 	opModel "github.com/ksf-service/pkg/operations/model"
@@ -15,6 +16,9 @@ const (
 	KindOpNoGideon   = "op_no_gideon"
 	KindOpThinRoster = "op_thin_roster"
 	KindOpStuck      = "op_stuck"
+	// KindOpNoVenue: a running or scheduled operation with no venue pin. Members cannot check in to it
+	// ("This operation has no venue set") until the Admin sets the venue.
+	KindOpNoVenue = "operation_no_venue"
 )
 
 // opStart is the moment a scheduled operation starts: its date and start time in Nigerian time.
@@ -143,6 +147,32 @@ func detectOpThinRoster(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, e
 			Suggestion: "Add the team (Access Control, Surveillance, Crowd Control, Quick Response and so on) to the roster.",
 		})
 	}
+	return out, nil
+}
+
+// detectOpNoVenue: any running or scheduled operation without a venue pin. The finding clears by itself as soon as a
+// pin is set (or the operation is over or cancelled).
+func detectOpNoVenue(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
+	var ops []opModel.Operations
+	if err := db.Where("status IN ? AND (venue_latitude IS NULL OR venue_longitude IS NULL)",
+		[]string{opModel.OperationStatusScheduled, opModel.OperationStatusActive}).Find(&ops).Error; err != nil {
+		return nil, err
+	}
+	out := []Detected{}
+	for _, op := range ops {
+		running := op.Status == opModel.OperationStatusActive
+		sev, why := "warning", fmt.Sprintf("%s has no venue set, so the team will not be able to check in when it starts.", op.Name)
+		if running {
+			sev, why = "critical", fmt.Sprintf("%s is running but has no venue set, so nobody on it can check in or out.", op.Name)
+		}
+		out = append(out, Detected{
+			SubjectType: "operation", SubjectID: op.ID, SubjectLabel: op.Name, Severity: sev, OperationID: op.ID,
+			Title:      fmt.Sprintf("%s has no venue set", op.Name),
+			Why:        why,
+			Suggestion: "Open the operation and place the venue on the map. This warning goes away by itself once the venue is set.",
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].SubjectID < out[j].SubjectID })
 	return out, nil
 }
 

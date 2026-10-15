@@ -133,7 +133,56 @@ func fieldAlertRecipientIds(item model.Broadcast, user userModel.Users) (ids []u
 	default:
 		return nil, false, nil
 	}
+	// Owner decision: an M&E-only account gets no transport data anywhere, so an alert sounded by Transport staff
+	// never reaches one (command roles and by-name targets included). Admin and people who also hold a Transport
+	// role still get it.
+	if holdsTransportRole(user) {
+		var e error
+		if ids, e = dropMonitoringOnly(ids); e != nil {
+			return nil, true, e
+		}
+	}
 	return activeRecipients(ids, user.ID), true, nil
+}
+
+// holdsTransportRole says whether the sender is Transport staff (any of the four Transport roles).
+func holdsTransportRole(user userModel.Users) bool {
+	for _, r := range userModel.TransportRoles {
+		if user.HoldsRoleNow(r) {
+			return true
+		}
+	}
+	return false
+}
+
+// dropMonitoringOnly removes M&E-only accounts (M&E with no Admin and no Transport role) from the list.
+func dropMonitoringOnly(ids []uint) ([]uint, error) {
+	me, err := roleHolderIds(string(userModel.ROLE_MONITORING))
+	if err != nil || len(me) == 0 {
+		return ids, err
+	}
+	keepNames := []string{string(userModel.ROLE_ADMIN)}
+	for _, r := range userModel.TransportRoles {
+		keepNames = append(keepNames, string(r))
+	}
+	others, err := roleHolderIds(keepNames...)
+	if err != nil {
+		return nil, err
+	}
+	meOnly := map[uint]bool{}
+	for _, id := range me {
+		meOnly[id] = true
+	}
+	for _, id := range others {
+		delete(meOnly, id)
+	}
+	out := make([]uint, 0, len(ids))
+	for _, id := range ids {
+		if !meOnly[id] {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }
 
 // activeRecipients removes the sender and repeats, and keeps only accounts that

@@ -122,7 +122,7 @@ func TestFindingsApi(t *testing.T) {
 	// run now: tables of other modules are missing here, so detectors fail one by one, and it still answers
 	code, env = call(t, admin, "POST", "/api/v1/findings/run", "")
 	require.Equal(t, http.StatusOK, code)
-	require.EqualValues(t, 11, env.Data["detectors"])
+	require.EqualValues(t, 12, env.Data["detectors"])
 	require.NotNil(t, env.Data["failed_detectors"])
 
 	require.Eventually(t, func() bool {

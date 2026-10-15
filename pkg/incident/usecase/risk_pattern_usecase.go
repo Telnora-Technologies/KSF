@@ -7,6 +7,7 @@ import (
 
 	"github.com/ksf-service/config/database"
 	"github.com/ksf-service/pkg/incident/model"
+	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/ksf-service/utils/exception"
 	"gorm.io/gorm"
 )
@@ -68,7 +69,7 @@ type RecurringRiskReport struct {
 // person from an algorithm with no review is a real harm risk (false
 // positives, no appeal), so a repeat subject is only ever a suggestion for
 // a human to review, never an automatic action.
-func GetRecurringRiskPatterns() (RecurringRiskReport, error) {
+func GetRecurringRiskPatterns(actor userModel.Users) (RecurringRiskReport, error) {
 	db := database.GetDB()
 	now := time.Now()
 
@@ -87,7 +88,11 @@ func GetRecurringRiskPatterns() (RecurringRiskReport, error) {
 	// MediaURLs, and the rest of Incident's free-text fields would otherwise
 	// be pulled across the wire for every incident in the window on every
 	// call, which the doc comment above already calls out as expensive.
-	if err := db.Select("id", "created_at", "incident_location_id", "suspect_id", "suspect_name", "other_suspect_id", "vehicle_plate").
+	q := db
+	if actor.IsMonitoringOnly() { // no transport data for an M&E-only account
+		q = withoutTransportReports(q)
+	}
+	if err := q.Select("id", "created_at", "incident_location_id", "suspect_id", "suspect_name", "other_suspect_id", "vehicle_plate").
 		Preload("IncidentLocation", func(db *gorm.DB) *gorm.DB {
 			return db.Select("id", "region")
 		}).

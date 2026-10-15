@@ -156,7 +156,9 @@ func Summary(actor userModel.Users) MySummary {
 			s.Unanswered++
 		}
 	}
-	db.Model(&model.NoticeRecipient{}).Where("user_id = ? AND read_at IS NULL", actor.ID).Count(&n)
+	// Circulars are counted under letters, and a withdrawn notice no longer asks to be read.
+	db.Raw(`SELECT COUNT(*) FROM sec_notice_recipients r JOIN sec_notices n ON n.id = r.notice_id
+		WHERE r.user_id = ? AND r.read_at IS NULL AND n.document_id = 0 AND n.withdrawn = ''`, actor.ID).Scan(&n)
 	s.UnreadNotices = int(n)
 	s.LettersUnread = UnreadLetters(actor.ID)
 	return s

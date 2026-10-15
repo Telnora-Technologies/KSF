@@ -272,7 +272,7 @@ func TestTutorApiFollowsTheActingRoleHeader(t *testing.T) {
 
 	code, env := callHat(t, both, "inventory", "GET", "/api/v1/tutor/lessons")
 	require.Equal(t, http.StatusForbidden, code)
-	require.Equal(t, "That role is not yours.", env.Message)
+	require.Equal(t, "Your role changed. Please choose your role again.", env.Message)
 	code, _ = callHat(t, both, "secretariat", "POST", "/api/v1/tutor/lessons/first-day/start")
 	require.Equal(t, http.StatusForbidden, code)
 }

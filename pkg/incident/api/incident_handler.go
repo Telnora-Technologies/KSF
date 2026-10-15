@@ -471,7 +471,7 @@ func GetIncidentByID(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "Invalid incident ID", http.StatusBadRequest)
 		return
 	}
-	incident, err := usecase.GetIncidentByID(uint(intID))
+	incident, err := usecase.GetIncidentByIDFor(uint(intID), req.GetLoggedInUser(r))
 	if err != nil {
 		req.SendSuccessResponse(w, false, nil, "Incident not found", http.StatusNotFound)
 		return
@@ -508,7 +508,7 @@ func GetAllIncidentsForExport(w http.ResponseWriter, r *http.Request) {
 		to = &t
 	}
 
-	incidents, err := usecase.GetAllIncidentsForExport(status, severity, from, to)
+	incidents, err := usecase.GetAllIncidentsForExport(req.GetLoggedInUser(r), status, severity, from, to)
 	if err != nil {
 		log.Println("internal server error:", err)
 		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
@@ -635,7 +635,7 @@ func GetOversightTeams(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
 		return
 	}
-	groups, err := specialRolesUsecase.GetOversightTeams()
+	groups, err := specialRolesUsecase.GetOversightTeams(req.GetLoggedInUser(r))
 	if err != nil {
 		log.Println("internal server error:", err)
 		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
@@ -695,7 +695,7 @@ func GetMyTeammates(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetRecurringRiskPatterns(w http.ResponseWriter, r *http.Request) {
-	report, err := usecase.GetRecurringRiskPatterns()
+	report, err := usecase.GetRecurringRiskPatterns(req.GetLoggedInUser(r))
 	if err != nil {
 		log.Println("internal server error:", err)
 		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)

@@ -90,7 +90,7 @@ var catalog = []CheckInfo{
 		Description: "Watches equipment that people or operations still hold after the day it was due back.",
 		Params:      []ParamInfo{}},
 	{Kind: KindCheckinRefusals, Title: "Repeated refused check-ins",
-		Description: "Watches people whose check-in was refused again and again in a day (a phone that is not theirs, or a faked location).",
+		Description: "Watches people whose check-in was refused again and again in a day (outside the venue, a weak GPS signal, or a fake location).",
 		Params: []ParamInfo{
 			{"warn_count", "Warn after this many refused check-ins in 24 hours", "count", 3, 1, 50},
 			{"critical_count", "Raise it as urgent after this many", "count", 6, 1, 100}}},
@@ -102,6 +102,9 @@ var catalog = []CheckInfo{
 		Params: []ParamInfo{
 			{"hours_after_end", "Warn when it is still running this many hours after its end", "hours", 12, 1, 72},
 			{"minutes_late_start", "Warn when it has not started this many minutes after its start time", "minutes", 30, 5, 720}}},
+	{Kind: KindOpNoVenue, Title: "Operation without a venue",
+		Description: "Watches running and coming operations that have no venue placed on the map. Without a venue nobody on the operation can check in.",
+		Params:      []ParamInfo{}},
 	{Kind: KindJobStale, Title: "Background job stopped",
 		Description: "Watches the server's own background jobs and warns when one has stopped or keeps failing.",
 		Params:      []ParamInfo{{"multiplier", "Call a job stopped when it is silent for this many times its normal interval", "count", 3, 2, 20}}},
@@ -110,7 +113,7 @@ var catalog = []CheckInfo{
 		Params:      []ParamInfo{}},
 }
 
-// CheckCatalog lists the 11 checks with their plain-language names and the limits that can be changed.
+// CheckCatalog lists the 12 checks with their plain-language names and the limits that can be changed.
 func CheckCatalog() []CheckInfo {
 	out := make([]CheckInfo, len(catalog))
 	for i, c := range catalog {

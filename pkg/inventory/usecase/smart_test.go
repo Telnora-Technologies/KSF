@@ -270,6 +270,25 @@ func TestOnlyTheReceiverConfirmsAHandover(t *testing.T) {
 	require.EqualValues(t, 1, notifCount(w, w.g), "the Guardian is told it was confirmed")
 }
 
+// A handover that was partly given back asks the person to confirm only what they still hold.
+func TestPartlyReturnedHandoverShowsWhatIsLeft(t *testing.T) {
+	w := newInvWorld(t)
+	_, err := AddStock(w.g, AddStockRequest{Name: "Vest", Quantity: 10, Kind: "counted"})
+	require.NoError(t, err)
+	_, err = Issue(w.g, IssueRequest{Name: "Vest", Quantity: 6, HolderType: "user", HolderID: w.mia.ID})
+	require.NoError(t, err)
+	p, _ := PendingHandovers(w.mia)
+	require.Len(t, p, 1)
+	require.Contains(t, p[0].Text, "6 Vest")
+
+	_, err = Return(w.g, ReturnRequest{Name: "Vest", Quantity: 2, HolderType: model.HolderUser, HolderID: w.mia.ID})
+	require.NoError(t, err)
+	p, _ = PendingHandovers(w.mia)
+	require.Len(t, p, 1)
+	require.Contains(t, p[0].Text, "4 Vest", "only the 4 still held are asked about")
+	require.NotContains(t, p[0].Text, "6 Vest")
+}
+
 func TestGuardianIsToldWhenAnOperationEndsWithEquipmentStillOut(t *testing.T) {
 	w := newInvWorld(t)
 	_, err := AddStock(w.g, AddStockRequest{Name: "Vest", Quantity: 10, Kind: "counted"})

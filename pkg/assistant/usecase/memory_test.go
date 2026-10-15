@@ -109,7 +109,7 @@ func TestMemoryExpiresAndBelongsToOneAdmin(t *testing.T) {
 
 	// old memory is dropped
 	memoryStore.Lock()
-	memoryStore.byUser[w.admin.ID].updated = time.Now().Add(-2 * memoryTTL)
+	memoryStore.byUser[convoKey{ID: w.admin.ID}].updated = time.Now().Add(-2 * memoryTTL)
 	memoryStore.Unlock()
 	r = send(t, w.admin, model.Response{}, "and traffic only?", "", false)
 	require.NotEqual(t, "who-checked-in", r.Flow, said(r))

@@ -35,3 +35,5 @@ When a finding opens, every active Admin gets one notification: `type = "finding
 Tapping it should open the finding (web: `?page=findings&id=<id>`; phone: `/findings` with param `id`).
 
 2026-10-15: the Admin only RECEIVES from the Secretariat, so no Secretariat number is shown to the Admin. The checks `letters_no_owner` and `actions_no_owner` were removed (11 checks now). At the next run their open and old findings and their heartbeat rows are deleted; any stored limit for them is ignored.
+
+2026-10-15 (bug-hunt): a 12th check `operation_no_venue` "Operation without a venue" (no limits) raises a finding for every running (critical) or scheduled (warning) operation with no venue pin and resolves itself once a pin is set. `checkin_refusals` now counts outside_venue, weak_signal and mock_location (not the retired wrong_phone / not_verified rows, nor no_venue).

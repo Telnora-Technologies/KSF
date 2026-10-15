@@ -87,6 +87,6 @@ func TestGuideApiFollowsTheActingRoleHeader(t *testing.T) {
 	for _, path := range []string{"/api/v1/guide/me", "/api/v1/guide/ask?q=hello"} {
 		code, env := guideCall(t, both, "inventory", path)
 		require.Equal(t, http.StatusForbidden, code, path)
-		require.Equal(t, "That role is not yours.", env["message"])
+		require.Equal(t, "Your role changed. Please choose your role again.", env["message"])
 	}
 }

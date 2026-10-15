@@ -154,7 +154,10 @@ func TestCircularAppearsInTheCombinedList(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, d.Body, "parade")
 	ns, _ := MyNotices(w.mia)
-	require.True(t, ns[0].Read, "opening the circular also marks its notice read")
+	require.Empty(t, ns, "a circular is listed under letters only, never twice")
+	var nr model.NoticeRecipient
+	require.NoError(t, w.db.Where("notice_id = ? AND user_id = ?", c.NoticeID, w.mia.ID).First(&nr).Error)
+	require.NotNil(t, nr.ReadAt, "opening the circular also marks its notice read")
 	require.Zero(t, Summary(w.mia).LettersUnread)
 	// a circular to named people works too
 	sendLetter(t, w, DocIn{Template: "circular", Subject: "Few", Body: "Few only.", Audience: fmt.Sprintf("user:%d", w.tom.ID)})

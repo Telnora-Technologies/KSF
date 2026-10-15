@@ -1053,7 +1053,18 @@ func GetOperationIncidents(operationId uint, unitFilter, typeFilter, sortBy stri
 	if err := authorizeOperationAccess(operation, actor); err != nil {
 		return nil, err
 	}
-	return incidentUsecase.GetIncidentsByOperation(operationId, unitFilter, typeFilter, sortBy)
+	incidents, err := incidentUsecase.GetIncidentsByOperation(operationId, unitFilter, typeFilter, sortBy)
+	if err != nil || !actor.IsMonitoringOnly() {
+		return incidents, err
+	}
+	// An M&E-only account gets no transport data anywhere (owner decision).
+	kept := incidents[:0]
+	for _, inc := range incidents {
+		if !incidentUsecase.HideFromMonitoringOnly(inc, actor) {
+			kept = append(kept, inc)
+		}
+	}
+	return kept, nil
 }
 
 // SendOperationReport compiles everything on record for an operation — its

@@ -206,7 +206,7 @@ func lookupSBIncidentDetail(db *gorm.DB, actor userModel.Users, f fields) (resul
 		return result{}, err
 	}
 	n, _ := num(f["incident"])
-	in, err := incidentUsecase.GetIncidentByID(n)
+	in, err := incidentUsecase.GetIncidentByIDFor(n, actor)
 	if err != nil {
 		return result{}, errors.New("I could not find that incident")
 	}

@@ -12,9 +12,12 @@ import (
 )
 
 // Check-in rule (owner decision 2026-10-15): a check-in or check-out is refused unless the person is
-// inside the venue circle, and that is the ONLY thing checked. There is no fingerprint, no phone PIN and
-// no registered phone: any device or unlock details an older app still sends are ignored. Admin and M&E
-// are exempt: they oversee, they do not stand a post.
+// inside the venue circle. Besides the position itself only two things are looked at: a fake-location flag
+// and a GPS signal that is too weak to trust. There is no fingerprint, no phone PIN and no registered phone:
+// any device or unlock details an older app still sends are ignored. Admin and M&E are exempt from all of
+// it: they oversee, they do not stand a post. An operation with NO venue pin cannot be checked in to by a
+// member at all ("Ask your Admin to set the venue."); people who are on no running operation (Finance,
+// Secretary, Inventory ...) are not held to a venue, as before.
 const (
 	// The phone's own accuracy is allowed on top of the venue radius, but never more than this.
 	maxAccuracyAllowanceM = 50.0
@@ -44,9 +47,15 @@ func guardCheck(db *gorm.DB, actor userModel.Users, opID uint, kind string, req 
 // guardVenue is the position rule: inside the venue circle. The attempt is logged for the Admin when refused.
 func guardVenue(db *gorm.DB, actor userModel.Users, opID uint, kind string, req model.CheckRequest) error {
 	acc := req.AccuracyM
-	// Inside the venue circle. Every operation has a pin; if one somehow has none there is
-	// nothing to measure against, so the position rule is skipped rather than locking people out.
-	if lat, lng, radius, ok := venuePin(db, opID); ok {
+	lat, lng, radius, ok := venuePin(db, opID)
+	if opID != 0 && !ok {
+		// An operation without a venue pin: there is nothing to measure against, so the check is refused
+		// (and logged, so the Admin's Problems page can warn about the missing pin).
+		return refuse(db, actor, opID, kind, model.ReasonNoVenue,
+			"This operation has no venue set. Ask your Admin to set the venue.", nil, acc)
+	}
+	// Inside the venue circle. A person on no operation (opID 0) has no venue to be inside.
+	if ok {
 		if acc != nil && *acc > worstAccuracyM {
 			return refuse(db, actor, opID, kind, model.ReasonWeakSignal,
 				"Your phone's GPS signal is too weak to confirm where you are. Move to open sky and try again.", nil, acc)

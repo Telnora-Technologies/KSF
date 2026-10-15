@@ -23,6 +23,7 @@ import (
 	"github.com/ksf-service/utils/misc"
 	"github.com/ksf-service/utils/safego"
 	"github.com/ksf-service/utils/timeutil"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -638,7 +639,12 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 		// Archived incidents (E5) are excluded from this default view - they
 		// still exist, in full, just not in the everyday list. See
 		// ArchiveOldIncidents/GetArchivedIncidents.
-		if err := db.Preload(clause.Associations).Where("archived = ?", false).Order("created_at DESC").Find(&incidents).Error; err != nil {
+		q := db.Preload(clause.Associations).Where("archived = ?", false)
+		// An M&E-only account gets no transport data anywhere (owner decision): transport reports stay out of its lists.
+		if user.IsMonitoringOnly() {
+			q = withoutTransportReports(q)
+		}
+		if err := q.Order("created_at DESC").Find(&incidents).Error; err != nil {
 			return nil, exception.HandleDBError(err)
 		}
 		return incidents, nil
@@ -692,6 +698,18 @@ func GetIncidents(user userModel.Users) ([]model.Incident, error) {
 	// colleagues: they see who filed it (name), nothing more.
 	redactIncidentPeople(incidents, user.ID)
 	return incidents, nil
+}
+
+// withoutTransportReports leaves transport reports (report_type "transport") out of a query. Used for M&E-only
+// accounts, which get no transport data anywhere. A report with no type at all is kept.
+func withoutTransportReports(q *gorm.DB) *gorm.DB {
+	return q.Where("(report_type IS NULL OR report_type <> ?)", model.ReportTypeTransport)
+}
+
+// HideFromMonitoringOnly says whether an incident must be hidden from this person: a transport report and an
+// M&E-only account.
+func HideFromMonitoringOnly(incident model.Incident, actor userModel.Users) bool {
+	return incident.ReportType == model.ReportTypeTransport && actor.IsMonitoringOnly()
 }
 
 // ArchiveOldIncidents (E5) marks incidents as archived - never deleted, see
@@ -820,8 +838,23 @@ func GetIncidentByID(incidentId uint) (model.Incident, error) {
 	return incident, nil
 }
 
-func GetAllIncidentsForExport(status, severity string, from, to *time.Time) ([]model.Incident, error) {
+// GetIncidentByIDFor is GetIncidentByID for a known caller: a transport report is "not found" for an M&E-only account.
+func GetIncidentByIDFor(incidentId uint, actor userModel.Users) (model.Incident, error) {
+	incident, err := GetIncidentByID(incidentId)
+	if err != nil {
+		return incident, err
+	}
+	if HideFromMonitoringOnly(incident, actor) {
+		return model.Incident{}, exception.HandleDBError(gorm.ErrRecordNotFound)
+	}
+	return incident, nil
+}
+
+func GetAllIncidentsForExport(actor userModel.Users, status, severity string, from, to *time.Time) ([]model.Incident, error) {
 	db := database.GetDB().Model(&model.Incident{})
+	if actor.IsMonitoringOnly() {
+		db = withoutTransportReports(db)
+	}
 	if status != "" {
 		db = db.Where("status = ?", status)
 	}
@@ -1815,6 +1848,9 @@ func GetQRFEscalationQueue(actor userModel.Users) ([]model.Incident, error) {
 // of any role could see every critical incident in the system).
 func GetEscalatedIncidents(actor userModel.Users) ([]model.Incident, error) {
 	db := database.GetDB().Preload(clause.Associations).Where("severity = ?", "critical")
+	if actor.IsMonitoringOnly() {
+		db = withoutTransportReports(db)
+	}
 
 	if userUsecase.CallerHasRole(actor, userModel.ROLE_GIDEON) && !userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		opIds, err := gideonOperationIds(actor)

@@ -25,15 +25,7 @@ func seesAllPrograms(actor userModel.Users) bool {
 // IsMonitoringOnly reports whether actor is M&E with no Admin or transport
 // role to fall back on. Such a person is refused everywhere in transport.
 func IsMonitoringOnly(actor userModel.Users) bool {
-	if !userUsecase.CallerHasRole(actor, userModel.ROLE_MONITORING) || userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
-		return false
-	}
-	for _, r := range userModel.TransportRoles {
-		if userUsecase.CallerHasRole(actor, r) {
-			return false
-		}
-	}
-	return true
+	return actor.IsMonitoringOnly()
 }
 
 // CanAccessProgram reports whether actor may see and work with the program.

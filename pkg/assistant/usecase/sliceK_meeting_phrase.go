@@ -15,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ksf-service/pkg/assistant/model"
 	"gorm.io/gorm"
 )
 
@@ -24,11 +23,11 @@ var (
 	meetDotRe     = regexp.MustCompile(`\b(\d{1,2})\.(\d{2})\s?(am|pm)\b`)
 	meetAmPmRe    = regexp.MustCompile(`\b(\d{1,2})\s?(am|pm)\b`)
 	meetOclockRe  = regexp.MustCompile(`\b(\d{1,2})\s?oclock\b`)
-	meetInThe     = regexp.MustCompile(`\b(\d{1,2}) in the (morn\w*|after\w*|even\w*|night)\b`)
+	meetInThe     = regexp.MustCompile(`\b(\d{1,2}) in the (morning|mornin|afternoon|evening|evenin|night)\b`)
 	meetAtHourRe  = regexp.MustCompile(`(?:\b(?:at|by|around|for|from)\s+|@\s?)(\d{1,2})\b`)
 	meetNoonRe    = regexp.MustCompile(`\b(noon|midday|mid day)\b`)
-	meetPeriodRe  = regexp.MustCompile(`\b(morn\w*|after\w*|even\w*|night)\b`)
-	meetNotAnHour = regexp.MustCompile(`^\s*(?:[:.]\d|st\b|nd\b|rd\b|th\b|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|day|week|month|year|people|persons?|minutes?|mins?|hours?|hrs?|times?|members?|percent|%)`)
+	meetPeriodRe  = regexp.MustCompile(`\b(morning|mornin|afternoon|evening|evenin|night|tonight)\b`)
+	meetNotAnHour = regexp.MustCompile(`^\s*(?:[:.]\d|st\b|nd\b|rd\b|th\b|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|day|week|month|year|people|persons?|staff|guests?|attendees?|officers?|volunteers?|minutes?|mins?|hours?|hrs?|times?|members?|percent|%)`)
 )
 
 // meetingClock reads the time of day a sentence names, as "HH:MM" (24 hours).
@@ -97,7 +96,9 @@ func meetingClock(text string) (string, bool) {
 			}
 			return done(apm(h, m[3]), min)
 		}
-		if period != "" && h <= 12 {
+		// No am/pm: the same guess as for "at 2" (a meeting at 2:30 means 2:30 pm), unless it was written as a 24 hour
+		// time with a leading zero ("07:30").
+		if h <= 12 && !(len(m[1]) == 2 && m[1][0] == '0') {
 			return done(withPeriod(h, period), min)
 		}
 		return done(h, min)
@@ -293,28 +294,53 @@ func planMeetingPre(db *gorm.DB, text string, f fields) []string {
 		}
 	}
 	if _, has := f["people"]; !has && f["invitee_ask"] == "" {
-		var sure []string
-		ambiguous := ""
+		var names, pins []string // the people who are sure (or kept as guests), in the order said, and who they are exactly
+		type unsure struct {
+			name  string
+			cands []string
+		}
+		var asks []unsure
+		var guests []string
 		for _, n := range meetingWith(text) {
 			toks := strings.Fields(normalise(n))
 			id, hints := extractPerson(db, toks, strings.ToLower(n), map[string]bool{})
 			switch {
 			case id != "":
-				sure = append(sure, personFullName(db, id))
-			case len(hints) == 1:
-				sure = append(sure, personFullName(db, hints[0].Value))
-			case len(hints) > 1 && ambiguous == "":
-				ambiguous = n
+				full := personFullName(db, id)
+				names, pins = append(names, full), append(pins, pinOf(full, id))
+			case len(hints) >= 1 && len(asks) < meetingInviteeSlots:
+				// One near match is never taken as sure: "Did you mean Bola Ade?" Several: "which one?"
+				u := unsure{name: n}
+				for _, h := range hints {
+					u.cands = append(u.cands, h.Value)
+				}
+				asks = append(asks, u)
+			default:
+				// Nobody matches (or too many are unsure to ask about): kept as a guest, never dropped.
+				names, pins = append(names, n), append(pins, pinOf(n, "0"))
+				guests = append(guests, n)
 			}
 		}
+		if len(guests) > 0 {
+			said = append(said, "No account found for "+strings.Join(guests, ", ")+": kept as a guest")
+		}
 		switch {
-		case ambiguous != "":
+		case len(asks) > 0:
 			f["invitee_ask"] = "1"
-			f["invitee_name"] = ambiguous
-			f["people_rest"] = strings.Join(sure, ", ")
-			said = append(said, "More than one person is called “"+ambiguous+"”: I will ask which one")
-		case len(sure) > 0:
-			f["people"] = strings.Join(sure, ", ")
+			for k, a := range asks {
+				f["invitee_name"+inviteeSuffix(k)] = a.name
+				f["invitee_cands"+inviteeSuffix(k)] = strings.Join(a.cands, ",")
+				if len(a.cands) == 1 {
+					said = append(said, "I am not sure who “"+a.name+"” is: I will ask")
+				} else {
+					said = append(said, "More than one person is called “"+a.name+"”: I will ask which one")
+				}
+			}
+			f["people_rest"] = strings.Join(names, ", ")
+			f["people_ids_rest"] = strings.Join(pins, "|")
+		case len(names) > 0:
+			f["people"] = strings.Join(names, ", ")
+			f["people_ids"] = strings.Join(pins, "|")
 			said = append(said, "With: "+f["people"])
 		}
 	}
@@ -337,28 +363,4 @@ func meetingClockWords(hhmm string) string {
 		h %= 12
 	}
 	return fmt.Sprintf("%d:%s %s", h, hhmm[3:], suffix)
-}
-
-// meetingInviteeField is the question that is asked only when two people share the name that was said.
-func meetingInviteeField() fieldDef {
-	return fieldDef{Key: "invitee", Kind: model.KindPerson, Prompt: "Which one do you mean? Tap the person to invite.",
-		When: func(f fields) bool { return f["invitee_ask"] == "1" },
-		Options: func(db *gorm.DB, f fields) []model.Option {
-			return searchPeople(db, f["invitee_name"])
-		}}
-}
-
-// meetingPeopleAuto fills "who should come" once the person was chosen: the ones named plainly, then the one picked.
-func meetingPeopleAuto(db *gorm.DB, f fields) (string, bool) {
-	if f["invitee_ask"] != "1" || f["invitee"] == "" {
-		return "", false
-	}
-	name := personFullName(db, f["invitee"])
-	if name == "" {
-		return "", false
-	}
-	if rest := strings.TrimSpace(f["people_rest"]); rest != "" {
-		return rest + ", " + name, true
-	}
-	return name, true
 }

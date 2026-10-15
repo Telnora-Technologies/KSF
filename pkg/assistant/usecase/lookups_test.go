@@ -216,6 +216,17 @@ func TestRecentActivityListsTheLatestActions(t *testing.T) {
 	require.Contains(t, said(r), "Ada Admin: admin created a new operation: Ops Michael")
 }
 
+// The Admin never reads the Secretary's own trail (action "secretariat").
+func TestRecentActivityHidesTheSecretariatsTrail(t *testing.T) {
+	w := newLookupWorld(t)
+	require.NoError(t, w.db.Create(&userModel.Audit{UserId: w.admin.ID, Action: "operation", Details: "admin created a new operation: Ops Michael"}).Error)
+	require.NoError(t, w.db.Create(&userModel.Audit{UserId: w.admin.ID, Action: "secretariat", Details: "drafted letter: Secret Disciplinary Matter"}).Error)
+	r := send(t, w.admin, model.Response{}, "what changed recently", "", false)
+	require.Equal(t, "recent-activity", r.Flow, said(r))
+	require.Contains(t, said(r), "Ops Michael")
+	require.NotContains(t, said(r), "Disciplinary")
+}
+
 func TestAUsernameInsideAnotherWordIsNotAMatch(t *testing.T) {
 	db := asstDB(t)
 	admin := asstUser(t, db, "Ada", "Admin", "ada", userModel.ROLE_ADMIN)

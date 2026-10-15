@@ -285,7 +285,7 @@ func AddAction(actor userModel.Users, in ActionIn) (ActionView, error) {
 	return actionView(db, a), nil
 }
 
-// MarkDone: the owner, the Secretary or the Admin marks it done, with an optional note.
+// MarkDone: the owner or a Secretary marks it done, with an optional note. (The Admin has no part in this.)
 func MarkDone(actor userModel.Users, id uint, note string) (ActionView, error) {
 	db := dbh()
 	var a model.Action
@@ -410,8 +410,10 @@ func RunChaseAt(now time.Time) ChaseResult {
 				for _, id := range secretaryIDs(db) {
 					notify(id, "A blocked action is badly overdue", fmt.Sprintf("“%s” (%s) is %d days overdue because it waits for “%s” (%s).", a.Text, personName(db, a.OwnerID), late, b.Text, personName(db, b.OwnerID)), "sec_action", a.ID)
 				}
-				db.Model(&model.Action{}).Where("id = ?", a.ID).Update("admin_told", true)
-				res.AdminTold++
+				if len(secretaryIDs(db)) > 0 { // only mark it told when somebody was told; otherwise try again next time
+					db.Model(&model.Action{}).Where("id = ?", a.ID).Update("admin_told", true)
+					res.AdminTold++
+				}
 			}
 			continue
 		}
@@ -441,8 +443,10 @@ func RunChaseAt(now time.Time) ChaseResult {
 				for _, id := range secretaryIDs(db) {
 					notify(id, "Action badly overdue", fmt.Sprintf("%s: %s, %d days overdue.", strings.TrimSpace(who), a.Text, late), "sec_action", a.ID)
 				}
-				db.Model(&model.Action{}).Where("id = ?", a.ID).Update("admin_told", true)
-				res.AdminTold++
+				if len(secretaryIDs(db)) > 0 { // only mark it told when somebody was told; otherwise try again next time
+					db.Model(&model.Action{}).Where("id = ?", a.ID).Update("admin_told", true)
+					res.AdminTold++
+				}
 			}
 		}
 	}

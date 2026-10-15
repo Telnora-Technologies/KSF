@@ -4,6 +4,7 @@ package usecase
 // time), typos included, and only what is still missing is asked.
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -48,6 +49,38 @@ func TestMeetingClockReadsEverydayWays(t *testing.T) {
 		"meeting on 20.10.2026":                 "",
 		"plan a meeting with Musa tomorrow":     "",
 		"meeting at 13 people":                  "",
+	}
+	for text, want := range cases {
+		got, ok := meetingClock(text)
+		if want == "" {
+			require.False(t, ok, "%q should have no time, got %s", text, got)
+			continue
+		}
+		require.True(t, ok, text)
+		require.Equal(t, want, got, text)
+	}
+}
+
+// The part-of-day words are whole words: "event" and "after" are not "evening" and "afternoon".
+func TestMeetingClockPeriodWordsAreWholeWords(t *testing.T) {
+	cases := map[string]string{
+		"plan a meeting about the event at 10": "10:00",
+		"meeting at 9 after the briefing":      "09:00",
+		"meeting after lunch at 3":             "15:00",
+		"tonight at 8":                         "20:00",
+		"meeting tonight at 8":                 "20:00",
+		"meeting at 2:30":                      "14:30",
+		"meeting at 2:30 in the morning":       "02:30",
+		"meeting at 10:30":                     "10:30",
+		"meeting at 07:30":                     "07:30",
+		"meeting at 12:30":                     "12:30",
+		"meeting 7 in the evening":             "19:00",
+		"meeting at 9 in the evenin":           "21:00",
+		"meeting for 10 staff":                 "",
+		"meeting for 8 guests":                 "",
+		"meeting from 5 attendees":             "",
+		"meeting for 6 officers":               "",
+		"meeting for 4 volunteers":             "",
 	}
 	for text, want := range cases {
 		got, ok := meetingClock(text)
@@ -121,7 +154,8 @@ func TestPlanAMeetingWithAPersonADayAndATime(t *testing.T) {
 	// next Monday, a date with a suffix, and a name that is nobody (asked as before)
 	r = sayTo(t, w.sec, "plan a meeting with Zedekiah next monday by 3 o'clock")
 	require.Equal(t, "15:00", r.Fields["time"], said(r))
-	require.NotContains(t, r.Fields, "people", "an unknown name is not guessed")
+	require.Equal(t, "Zedekiah", r.Fields["people"], "an unknown name is not guessed and not dropped: it is kept as a guest")
+	require.Contains(t, said(r), "kept as a guest")
 	r = sayTo(t, w.sec, "plan a meeting")
 	require.NotContains(t, r.Fields, "date")
 	require.NotContains(t, r.Fields, "time")
@@ -138,7 +172,7 @@ func TestPlanAMeetingAsksWhichMusa(t *testing.T) {
 	r = send(t, w.sec, r, "Weekly briefing", "", false)
 	require.NotNil(t, r.Ask, said(r))
 	require.Equal(t, "invitee", r.Ask.Field, "two Musas: it asks which one")
-	require.Len(t, r.Ask.Options, 2)
+	require.Len(t, r.Ask.Options, 3, "the two Musas, and “keep as a guest”")
 	var pick string
 	for _, o := range r.Ask.Options {
 		if strings.Contains(o.Label, "Ibrahim") {
@@ -173,4 +207,78 @@ func TestMeetingSentencesRoute(t *testing.T) {
 	if len(misses) > 0 {
 		t.Errorf("%d sentence(s) reached the wrong task:\n  %s", len(misses), strings.Join(misses, "\n  "))
 	}
+}
+
+// Two accounts with the very same name: the one that was tapped is the one invited, all the way to the Yes.
+func TestMeetingTappedAccountIsNeverSwapped(t *testing.T) {
+	w, _ := meetingWorld(t)
+	first := asstUser(t, w.db, "Bola", "Ade", "bola.a1")
+	second := asstUser(t, w.db, "Bola", "Ade", "bola.a2")
+	r := sayTo(t, w.sec, "plan a meeting with Bola Ade tomorrow at 10am")
+	r = send(t, w.sec, r, "Gate plan", "", false)
+	require.NotNil(t, r.Ask, said(r))
+	require.Equal(t, "invitee", r.Ask.Field)
+	ids := map[string]bool{}
+	for _, o := range r.Ask.Options {
+		ids[o.Value] = true
+	}
+	require.True(t, ids[strconv.Itoa(int(first.ID))] && ids[strconv.Itoa(int(second.ID))], "both accounts are offered")
+	for _, pick := range []uint{second.ID, first.ID} {
+		rr := send(t, w.sec, r, "", strconv.Itoa(int(pick)), false)
+		require.Equal(t, "Bola Ade", rr.Fields["people"], said(rr))
+		got, guests := secSplitPeopleF(rr.Fields)
+		require.Equal(t, []uint{pick}, got, "the tapped account is the one invited")
+		require.Empty(t, guests)
+	}
+}
+
+// Every unsure name is asked about, one after the other, and the buttons are the people the name was matched to.
+func TestMeetingAsksAboutEachUnsureName(t *testing.T) {
+	w, _ := meetingWorld(t)
+	musaI := asstUser(t, w.db, "Musa", "Ibrahim", "musa.i")
+	tola1 := asstUser(t, w.db, "Tola", "Ogun", "tola.o")
+	tola2 := asstUser(t, w.db, "Tola", "Yusuf", "tola.y")
+	// plenty of other people with "musa" inside their names must not fill the buttons
+	for i, n := range []string{"Amusa", "Musab", "Musala", "Musari", "Musara", "Musaba", "Musaka", "Musada"} {
+		asstUser(t, w.db, n, "Other", "other"+strconv.Itoa(i))
+	}
+	r := sayTo(t, w.sec, "plan a meeting with Musa and Tola and Mia tomorrow at 10am")
+	r = send(t, w.sec, r, "Weekly briefing", "", false)
+	require.Equal(t, "invitee", r.Ask.Field, said(r))
+	require.Contains(t, r.Ask.Prompt, "Musa")
+	for _, o := range r.Ask.Options {
+		require.NotContains(t, o.Label, "Other", "only the people the name was matched to are offered")
+	}
+	require.Len(t, r.Ask.Options, 3)
+	r = send(t, w.sec, r, "", strconv.Itoa(int(musaI.ID)), false)
+	require.Equal(t, "invitee_b", r.Ask.Field, "the second unsure name is asked next: "+said(r))
+	require.Contains(t, r.Ask.Prompt, "Tola")
+	r = send(t, w.sec, r, "", strconv.Itoa(int(tola2.ID)), false)
+	require.Equal(t, "Mia Obi, Musa Ibrahim, Tola Yusuf", r.Fields["people"], said(r))
+	ids, guests := secSplitPeopleF(r.Fields)
+	require.Len(t, ids, 3)
+	require.Empty(t, guests)
+	require.Contains(t, ids, tola2.ID)
+	require.NotContains(t, ids, tola1.ID)
+}
+
+// A single near match is confirmed, not assumed; "No" keeps the typed name as a guest.
+func TestMeetingNearMatchIsConfirmed(t *testing.T) {
+	w, _ := meetingWorld(t)
+	r := sayTo(t, w.sec, "plan a meeting with Mussa tomorrow at 10am")
+	require.Equal(t, "sec-plan-meeting", r.Flow, said(r))
+	require.NotContains(t, r.Fields, "people", "a near match is not taken as sure")
+	r = send(t, w.sec, r, "Gate plan", "", false)
+	require.Equal(t, "invitee", r.Ask.Field, said(r))
+	require.Contains(t, r.Ask.Prompt, "Did you mean Musa Bello")
+	require.Len(t, r.Ask.Options, 2)
+	require.True(t, strings.HasPrefix(r.Ask.Options[0].Label, "Yes"))
+	require.Contains(t, r.Ask.Options[1].Label, "No")
+	yes := send(t, w.sec, r, "", r.Ask.Options[0].Value, false)
+	require.Equal(t, "Musa Bello", yes.Fields["people"])
+	no := send(t, w.sec, r, "", r.Ask.Options[1].Value, false)
+	require.Equal(t, "Mussa", no.Fields["people"])
+	ids, guests := secSplitPeopleF(no.Fields)
+	require.Empty(t, ids)
+	require.Equal(t, []string{"Mussa"}, guests, "kept as a guest, not turned into somebody else")
 }

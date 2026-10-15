@@ -69,6 +69,9 @@ func Cors() *cors.Cors {
 		AllowedHeaders: []string{
 			"Content-Type",
 			"Authorization",
+				// The role the person is acting as (see utils/http ActingRoleMiddleware). A browser asks the server
+				// about every custom header first; without this line the website's calls would all be refused.
+				"X-Acting-Role",
 		},
 		// Lets a browser app read the fresh sign-in pass the server sends back.
 		ExposedHeaders: []string{SessionHeader},

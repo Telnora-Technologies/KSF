@@ -280,16 +280,42 @@ func hasRole(u userModel.Users, r userModel.Role) bool {
 	return false
 }
 
-// Changing hat starts a fresh conversation.
-func TestHatChangeForgetsTheConversation(t *testing.T) {
+// Memory and banked plans belong to the person AND the hat: two devices on different hats never wipe each other's,
+// and nothing remembered under one hat is used under another.
+func TestMemoryAndPlansAreKeptPerHat(t *testing.T) {
 	asstDB(t)
-	hatStore.Lock()
-	hatStore.last = map[uint]string{}
-	hatStore.Unlock()
+	forget(901)
 	u := userModel.Users{ID: 901}
-	require.False(t, hatChanged(u))
-	require.False(t, hatChanged(u))
-	require.True(t, hatChanged(u.WithActingRole(userModel.ROLE_ADMIN)))
-	require.False(t, hatChanged(u.WithActingRole(userModel.ROLE_ADMIN)))
-	require.True(t, hatChanged(u))
+	adm := u.WithActingRole(userModel.ROLE_ADMIN)
+	fl := &flowDef{ID: "x-flow", Title: "Do it"}
+
+	remember(keyOf(u), fl, fields{"operation": "Ops A"}, false)
+	remember(keyOf(adm), fl, fields{"operation": "Ops B"}, false)
+	noHat, ok := recall(keyOf(u))
+	require.True(t, ok)
+	require.Equal(t, "Ops A", noHat.operation)
+	hatMem, ok := recall(keyOf(adm))
+	require.True(t, ok)
+	require.Equal(t, "Ops B", hatMem.operation, "the other device's memory is untouched")
+
+	pidA := bankStep(keyOf(u), fl, fields{}, []string{"a"})
+	pidB := bankStep(keyOf(adm), fl, fields{}, []string{"b"})
+	require.NotNil(t, getPlan(keyOf(u), pidA))
+	require.Nil(t, getPlan(keyOf(adm), pidA), "a plan banked under one hat is not reachable under another")
+	require.NotNil(t, getPlan(keyOf(adm), pidB))
+
+	// Opening afresh under one hat clears only that hat's memory and plans.
+	forgetFor(adm)
+	_, ok = recall(keyOf(adm))
+	require.False(t, ok)
+	require.Nil(t, getPlan(keyOf(adm), pidB))
+	_, ok = recall(keyOf(u))
+	require.True(t, ok)
+	require.NotNil(t, getPlan(keyOf(u), pidA))
+
+	// forget(id) clears every hat.
+	forget(901)
+	_, ok = recall(keyOf(u))
+	require.False(t, ok)
+	require.Nil(t, getPlan(keyOf(u), pidA))
 }

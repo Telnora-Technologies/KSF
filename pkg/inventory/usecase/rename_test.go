@@ -90,3 +90,17 @@ func TestRenameATrackedItemChangesOnlyThatOne(t *testing.T) {
 	w.db.Model(&model.Item{}).Where("name = ?", "Radio").Count(&n)
 	require.EqualValues(t, 2, n)
 }
+
+// A new name may not be the code of another numbered item ("Radio 14"), or two things would answer to one name.
+func TestRenameRefusesAnotherNumberedItemsCode(t *testing.T) {
+	w := newInvWorld(t)
+	r, err := AddStock(w.g, AddStockRequest{Name: "Radio", Quantity: 3, Kind: "tracked"})
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, len(r.Items), 2)
+	first, second := r.Items[0], r.Items[1]
+	_, err = UpdateItem(w.g, first.ID, UpdateItemRequest{Name: strp(second.Code)})
+	require.EqualError(t, err, "There is already an item called "+second.Code+".")
+	// the item's own code is fine
+	_, err = UpdateItem(w.g, first.ID, UpdateItemRequest{Name: strp(first.Code)})
+	require.NoError(t, err)
+}
